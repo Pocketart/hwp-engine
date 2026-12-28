@@ -75,6 +75,21 @@ impl super::LayoutEngine {
         })
     }
 
+    /// 병합 칸이 걸친 행에서 이 행만의 칸이 여러 유닛으로 나뉘는가. 줄이나 행이 하나뿐인 표를
+    /// 품은 칸은 줄 수로는 나눌 수 없어 보이지만, 한 쪽보다 길면 그 표의 글줄에서 나눠야 한다.
+    pub(crate) fn row_has_several_cut_units(
+        &self,
+        table: &crate::model::table::Table,
+        row: usize,
+        styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    ) -> bool {
+        table
+            .cells
+            .iter()
+            .filter(|cell| usize::from(cell.row) == row && cell.row_span == 1)
+            .any(|cell| self.cell_units(cell, table, styles).len() > 1)
+    }
+
     /// 내용이 끝난 뒤 한 줄도 되지 않는 최소 공간만 남으면 빈 조각을 만들지 않는다.
     /// 줄이 남은 컷에는 적용하지 않으며, 큰 빈 최소는 기존 물리 원장으로 이어진다.
     pub(crate) fn row_blank_tail_is_line_sliver(

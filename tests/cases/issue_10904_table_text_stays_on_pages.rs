@@ -311,3 +311,17 @@ fn two_long_merged_cells_side_by_side_both_continue() {
     spec.lines.insert((0, 1), 60);
     assert_all_shown("나란한 병합 칸", &spec, 25);
 }
+
+/// 병합 칸 옆 행이 한 쪽보다 긴 안쪽 표를 품으면 그 표의 글줄에서 쪽을 나눈다.
+#[test]
+fn a_row_beside_a_merged_cell_is_split_inside_its_inner_table() {
+    for lines in [44, 50, 95, 130] {
+        let mut inner = Spec::new(1, 1);
+        inner.lines.insert((0, 0), lines);
+        let mut spec = Spec::new(2, 2);
+        spec.spans.push((0, 0, 2, 1));
+        spec.lines.insert((1, 1), 0);
+        spec.nested.push(((1, 1), inner));
+        assert_all_shown(&format!("안쪽 표 {lines}줄"), &spec, 0);
+    }
+}

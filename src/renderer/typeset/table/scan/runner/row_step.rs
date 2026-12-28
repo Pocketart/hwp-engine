@@ -106,7 +106,15 @@ impl TypesetEngine {
                 ));
         let physical_minimum_splittable =
             mt.allows_row_break_split() && reflow_minimum.is_some() && plain_reflow_line_units;
-        let row_units_splittable = mt.is_row_splittable(r) || physical_minimum_splittable;
+        // 병합 칸이 걸친 행도 한 쪽보다 높으면 통째로 놓을 자리가 없다.
+        let spanned_row_exceeds_page = rowspan_touched[r]
+            && !start_cut_is_block
+            && mt.allows_row_break_split()
+            && (cut_row_h[r] > st.base_available_height() - header_overhead
+                || (r == cursor_row && cut_row_h[r] > v.avail_for_rows))
+            && layout_engine.row_has_several_cut_units(table, r, styles);
+        let row_units_splittable =
+            mt.is_row_splittable(r) || physical_minimum_splittable || spanned_row_exceeds_page;
         let ordinary_row_can_split = !rowspan_touched[r]
             || (mt.allows_row_break_split() && can_intra_split && row_units_splittable);
         // 개체가 남은 행에서도 이번 물리 조각이 일반 글줄만 이어받으면

@@ -5,6 +5,7 @@ mod cut_alignment;
 mod declared_first_frame;
 mod deferred_flow_units;
 mod empty_line_flow;
+pub(crate) mod kept_measures;
 mod nested_empty_line_flow;
 mod nested_header_frame;
 mod nested_row_page_band;
@@ -5865,6 +5866,21 @@ impl LayoutEngine {
             self.seed_stored_frame_rows(table, &rows);
             return rows.to_vec();
         }
+        let kept_slot = context.and_then(|_| {
+            self.kept_slot(
+                table,
+                styles,
+                kept_measures::Question::RowHeights { relaxed_pad },
+            )
+        });
+        if let Some(kept_measures::Answer::RowHeights(rows)) =
+            kept_slot.as_ref().and_then(|slot| self.kept_answer(slot))
+        {
+            if let Some(context) = context {
+                self.table_row_heights.put(table, styles, context, &rows);
+            }
+            return rows.to_vec();
+        }
         let rows = self.resolve_row_heights_trusting_declared(
             table,
             col_count,
@@ -5877,6 +5893,12 @@ impl LayoutEngine {
         if let Some(context) = context {
             crate::diagnostics::perf_counters::record_table_row_height_solve();
             self.table_row_heights.put(table, styles, context, &rows);
+        }
+        if let Some(slot) = kept_slot {
+            self.keep_answer(
+                slot,
+                kept_measures::Answer::RowHeights(rows.as_slice().into()),
+            );
         }
         rows
     }
@@ -16386,6 +16408,7 @@ content_cell_y + pad_top + match cell.vertical_align {
     ) {
         // 편집한 셀을 품은 중첩 표의 높이가 바뀔 수 있다. 어느 표인지 좁히지 않고 모두 버린다.
         self.nested_table_body_height_cache.borrow_mut().clear();
+        self.forget_known_tables();
         let edited_cell_key = edited_cell as *const crate::model::table::Cell as usize;
         let owner_table_key = owner_table as *const crate::model::table::Table as usize;
         let cached_owner_flag = self
@@ -16551,6 +16574,17 @@ content_cell_y + pad_top + match cell.vertical_align {
             }
             return std::sync::Arc::clone(cached);
         }
+        let kept_slot = Self::cell_place(table, cell).and_then(|place| {
+            self.kept_slot(table, styles, kept_measures::Question::CellUnits(place))
+        });
+        if let Some(kept_measures::Answer::CellUnits(units)) =
+            kept_slot.as_ref().and_then(|slot| self.kept_answer(slot))
+        {
+            self.cell_units_cache
+                .borrow_mut()
+                .insert(key, std::sync::Arc::clone(&units));
+            return units;
+        }
         let issue2424_started = issue2424_profile_enabled().then(std::time::Instant::now);
         let mut units = self.cell_units_uncached(cell, table, styles);
         // 앞 글자가 이미 차지한 원점에서 이월된 독립 빈 줄은 원래 프레임의
@@ -16594,6 +16628,9 @@ content_cell_y + pad_top + match cell.vertical_align {
             self.cell_units_cache
                 .borrow_mut()
                 .insert(key, std::sync::Arc::clone(&units));
+        }
+        if let Some(slot) = kept_slot {
+            self.keep_answer(slot, kept_measures::Answer::CellUnits(units.clone()));
         }
         units
     }
@@ -17738,9 +17775,11 @@ content_cell_y + pad_top + match cell.vertical_align {
                     if let Control::Table(inner) = control {
                         // 복제한 칸 안의 표는 칸과 함께 해제되므로 표시를 남기지 않는다.
                         if source.owns_source(inner.as_ref()) {
-                            nested.insert(
-                                inner.as_ref() as *const crate::model::table::Table as usize
-                            );
+                            let inner =
+                                inner.as_ref() as *const crate::model::table::Table as usize;
+                            if nested.insert(inner) {
+                                self.table_state_changed(inner);
+                            }
                         }
                     }
                 }
@@ -32825,7 +32864,21 @@ content_cell_y + pad_top + match cell.vertical_align {
         styles: &ResolvedStyleSet,
         purpose: row_physical_band::CutHeight,
     ) -> f64 {
-        self.row_cut_height_in_source_band(
+        let kept_slot = (start_cut.is_empty() && end_cut.is_empty())
+            .then(|| {
+                self.kept_slot(
+                    table,
+                    styles,
+                    kept_measures::Question::WholeRow(row, purpose),
+                )
+            })
+            .flatten();
+        if let Some(kept_measures::Answer::WholeRow(height)) =
+            kept_slot.as_ref().and_then(|slot| self.kept_answer(slot))
+        {
+            return height;
+        }
+        let height = self.row_cut_height_in_source_band(
             table,
             row,
             start_cut,
@@ -32833,7 +32886,11 @@ content_cell_y + pad_top + match cell.vertical_align {
             styles,
             purpose,
             row_physical_band::ClosingLineBox::Flow,
-        )
+        );
+        if let Some(slot) = kept_slot {
+            self.keep_answer(slot, kept_measures::Answer::WholeRow(height));
+        }
+        height
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -6358,6 +6358,7 @@ impl DocumentCore {
             };
 
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
+            let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
             // 증분 측정: 이전 측정 데이터가 있으면 문단/표 수준 선택적 캐싱
             let issue2424_measure_started = issue2424_profile_enabled.then(std::time::Instant::now);
             let measured = if viewport.is_some() {
@@ -6562,6 +6563,7 @@ impl DocumentCore {
                         std::sync::Arc::clone(&self.render_normalization.overlay),
                     )
                     .with_section_column_spacing_hu(i32::from(section.section_def.column_spacing))
+                    .with_kept_measures(kept_measures.clone())
                 };
                 let input = crate::renderer::typeset::SectionLayoutInput {
                     paragraphs: para_src,
@@ -9225,6 +9227,7 @@ impl DocumentCore {
     /// The next pass measures everything again: fonts, styles or the caller ask for it.
     pub(crate) fn forget_kept_measures(&self) {
         self.styles.line_widths.forget();
+        self.render_normalization.kept_measures.forget();
     }
 
     /// 문서 내용과 화면 쪽 세대를 그대로 두고 렌더 트리와 셀 조판 캐시를 비운다.
@@ -9540,6 +9543,19 @@ impl DocumentCore {
                 .sections
                 .get(sec_idx)
                 .map_or(0, |section| i32::from(section.section_def.column_spacing)),
+        );
+        // As for the cell units of an unchanged section, one body height for all pages.
+        let mut heights = (self.pagination.iter()).flat_map(|section| {
+            section
+                .pages
+                .iter()
+                .map(|page| page.layout.body_area.height)
+        });
+        let first = heights.next();
+        self.layout_engine.draw_with_kept_measures(
+            heights
+                .all(|height| Some(height) == first)
+                .then_some((&self.render_normalization.kept_measures, sec_idx)),
         );
         let sec_page_offset: usize = self
             .pagination

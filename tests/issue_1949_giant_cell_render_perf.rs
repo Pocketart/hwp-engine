@@ -45,6 +45,9 @@ fn giant_cell_rowbreak_table_renders_all_pages_without_blowup() {
     // HWPX Contents/section0.xml에서 각 tc/subList의 직속 p를 센 값이다.
     const GIANT_CELL_PARAGRAPHS: u64 = 2507;
     const ALL_CELL_PARAGRAPHS: u64 = 2773;
+    // The pass that breaks the pages keeps the units of the cell for the drawing. Without them the
+    // counter sees the first computation while drawing.
+    doc.clear_render_caches();
     let before = WorkCounters::current();
     let mut nonempty_mid = false;
     for p in 0..pages {

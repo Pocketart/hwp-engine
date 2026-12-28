@@ -3,7 +3,7 @@
 //! The document is made here, so no coordinate of a printed page is pinned.
 #![cfg(not(target_arch = "wasm32"))]
 
-use rhwp::diagnostics::perf_counters::thread_line_widths_measured;
+use rhwp::diagnostics::perf_counters::{thread_line_widths_measured, WorkCounters};
 use rhwp::model::control::Control;
 use rhwp::DocumentCore;
 
@@ -187,6 +187,50 @@ fn any_series_of_changes_gives_the_pages_of_a_complete_run() {
 fn giant_cell() -> DocumentCore {
     let bytes = std::fs::read("samples/issue1949_giant_cell_nested_tables_perf.hwpx").unwrap();
     DocumentCore::from_bytes(&bytes).unwrap()
+}
+
+/// What `work` counts for a letter at the end of the text, with kept measures and without.
+fn letter_after_the_table(work: impl Fn(&mut DocumentCore) -> u64) -> (u64, u64) {
+    let mut doc = giant_cell();
+    let last = doc.document().sections[0].paragraphs.len() - 1;
+    // The first change also turns the stored lines of the paragraph into new ones.
+    doc.insert_text_native(0, last, 0, "가").unwrap();
+    doc.render_page_svg_native(5).unwrap();
+    let kept = work(&mut doc);
+    doc.clear_render_caches();
+    let complete = work(&mut doc);
+    eprintln!("work for a letter: {kept}, in a complete run: {complete}");
+    (kept, complete)
+}
+
+fn cell_paragraphs(work: impl FnOnce()) -> u64 {
+    let before = WorkCounters::current();
+    work();
+    WorkCounters::current().since(before).cell_unit_paragraphs
+}
+
+#[test]
+fn a_letter_does_not_measure_the_other_tables_again() {
+    let (kept, complete) = letter_after_the_table(|doc| {
+        let last = doc.document().sections[0].paragraphs.len() - 1;
+        cell_paragraphs(|| {
+            doc.insert_text_native(0, last, 0, "가").unwrap();
+        })
+    });
+    assert!(complete >= 2507);
+    assert!(kept < 100, "{kept} of {complete}");
+}
+
+#[test]
+fn drawing_a_page_uses_what_the_pass_has_measured() {
+    let (kept, _) = letter_after_the_table(|doc| {
+        let last = doc.document().sections[0].paragraphs.len() - 1;
+        doc.insert_text_native(0, last, 0, "가").unwrap();
+        cell_paragraphs(|| {
+            doc.render_page_svg_native(5).unwrap();
+        })
+    });
+    assert!(kept < 100, "{kept}");
 }
 
 #[test]

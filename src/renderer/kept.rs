@@ -10,6 +10,40 @@ use std::fmt::Write;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
+/// What was asked for in this pass and in the one before.
+pub(crate) struct TwoPasses<K, V> {
+    now: HashMap<K, V>,
+    before: HashMap<K, V>,
+}
+
+impl<K, V> Default for TwoPasses<K, V> {
+    fn default() -> Self {
+        Self {
+            now: HashMap::new(),
+            before: HashMap::new(),
+        }
+    }
+}
+
+impl<K: Copy + Eq + Hash, V: Clone> TwoPasses<K, V> {
+    pub(crate) fn turn(&mut self) {
+        self.before = std::mem::take(&mut self.now);
+    }
+
+    pub(crate) fn get(&mut self, key: K) -> Option<V> {
+        if let Some(value) = self.now.get(&key) {
+            return Some(value.clone());
+        }
+        let value = self.before.remove(&key)?;
+        self.now.insert(key, value.clone());
+        Some(value)
+    }
+
+    pub(crate) fn insert(&mut self, key: K, value: V) {
+        self.now.insert(key, value);
+    }
+}
+
 pub(crate) fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     value.lock().unwrap_or_else(|error| error.into_inner())
 }

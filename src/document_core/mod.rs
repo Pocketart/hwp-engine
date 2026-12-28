@@ -238,6 +238,7 @@ pub(crate) struct RenderNormalizationState {
     pub(crate) text_reflowed_tables: table_reflow_owners::TableReflowOwners,
     pub(crate) loaded_frames: Option<loaded_frame_restore::LoadedFrames>,
     pub(crate) overlay: Arc<RenderNormalizationOverlay>,
+    pub(crate) kept_measures: crate::renderer::layout::KeptMeasures,
 }
 
 type BinDataRetention =

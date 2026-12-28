@@ -415,6 +415,8 @@ pub struct TypesetEngine {
     format_next_stored_vpos: std::cell::Cell<Option<i32>>,
     render_normalization:
         std::sync::Arc<crate::renderer::render_normalization::RenderNormalizationOverlay>,
+    /// Units of unchanged cells, shared by all layout engines of this pass and with the next one.
+    kept_measures: Option<crate::renderer::layout::KeptMeasuresPass>,
     /// 같은 상태 세대에서 반복된 미주 단 측정 결과.
     endnote_measure_memo: std::cell::RefCell<notes::endnotes::measure_memo::EndnoteMeasureMemo>,
     /// 미주 단 재생이 이어 쓰는 문단·구성 자리. 구역의 미주 조판을 시작할 때 비운다.
@@ -3852,6 +3854,7 @@ impl TypesetEngine {
             float_carve_evidence: std::cell::RefCell::new(Vec::new()),
             format_next_stored_vpos: std::cell::Cell::new(None),
             render_normalization,
+            kept_measures: None,
             endnote_measure_memo: Default::default(),
             endnote_replay_slots: Default::default(),
             endnote_replay_resume: Default::default(),
@@ -3864,7 +3867,18 @@ impl TypesetEngine {
         self
     }
 
+    pub(crate) fn with_kept_measures(
+        mut self,
+        pass: crate::renderer::layout::KeptMeasuresPass,
+    ) -> Self {
+        self.kept_measures = Some(pass);
+        self
+    }
+
     fn prime_section_cell_context(&self, engine: &crate::renderer::layout::LayoutEngine) {
+        if let Some(pass) = &self.kept_measures {
+            engine.keep_measures_in(pass);
+        }
         if let Some(spacing) = self.section_column_spacing_hu.get() {
             engine.set_section_column_spacing_hu(spacing);
         }

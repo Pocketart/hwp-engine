@@ -30,6 +30,7 @@ thread_local! {
     static THREAD_TABLE_ROW_HEIGHT_SOLVES: Cell<u64> = const { Cell::new(0) };
     static THREAD_LINE_WIDTHS_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
+    static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_FRAME_LAYOUTS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_KEY_COPIES: Cell<u64> = const { Cell::new(0) };
@@ -202,6 +203,15 @@ pub fn thread_section_copies_for_formulas() -> u64 {
 
 pub(crate) fn record_section_copy_for_formulas() {
     THREAD_SECTION_COPIES_FOR_FORMULAS.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Tables whose stored lines this thread compared with their cells.
+pub fn thread_tables_normalized() -> u64 {
+    THREAD_TABLES_NORMALIZED.with(Cell::get)
+}
+
+pub(crate) fn record_table_normalized() {
+    THREAD_TABLES_NORMALIZED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// `DocumentCore::build_page_tree` (비캐시 빌드) 호출 누적.

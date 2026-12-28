@@ -3,7 +3,9 @@
 //! The document is made here, so no coordinate of a printed page is pinned.
 #![cfg(not(target_arch = "wasm32"))]
 
-use rhwp::diagnostics::perf_counters::{thread_line_widths_measured, WorkCounters};
+use rhwp::diagnostics::perf_counters::{
+    thread_line_widths_measured, thread_tables_normalized, WorkCounters,
+};
 use rhwp::model::control::Control;
 use rhwp::DocumentCore;
 
@@ -247,4 +249,16 @@ fn a_letter_in_a_cell_does_not_measure_its_other_lines_again() {
     let kept = letter();
     eprintln!("lines measured for a letter in the cell: {kept}");
     assert!(kept < 100, "{kept}");
+}
+
+#[test]
+fn a_letter_does_not_normalize_the_other_tables_again() {
+    let (kept, complete) = letter_after_the_table(|doc| {
+        let last = doc.document().sections[0].paragraphs.len() - 1;
+        let before = thread_tables_normalized();
+        doc.insert_text_native(0, last, 0, "가").unwrap();
+        thread_tables_normalized() - before
+    });
+    assert!(complete > 0);
+    assert_eq!(kept, 0);
 }

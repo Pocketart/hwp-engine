@@ -64,6 +64,7 @@ struct TableState {
 #[derive(Default)]
 struct Generations {
     answers: TwoPasses<Key, Arc<Kept>>,
+    settled: TwoPasses<u64, ()>,
 }
 
 /// Owned by the document, one entry for each section.
@@ -112,6 +113,20 @@ impl KeptMeasures {
         }
     }
 
+    /// For the normalization of a section, which precedes its pass.
+    pub(crate) fn settled_tables(
+        &self,
+        section: usize,
+        styles: &ResolvedStyleSet,
+    ) -> SettledTables {
+        let generations = self.section(section);
+        lock(&generations).settled.turn();
+        SettledTables {
+            generations,
+            styles: styles.section_tab_key(),
+        }
+    }
+
     /// The next pass measures everything again.
     pub(crate) fn forget(&self) {
         lock(&self.0).clear();
@@ -123,6 +138,35 @@ impl KeptMeasures {
             sections.resize_with(section + 1, Default::default);
         }
         Arc::clone(&sections[section])
+    }
+}
+
+/// Digests of the tables that normalization left as they are, in one section.
+pub(crate) struct SettledTables {
+    generations: Arc<Mutex<Generations>>,
+    styles: u64,
+}
+
+impl SettledTables {
+    /// `refresh_markers` is the one choice of normalization that can change within a session.
+    pub(crate) fn key(&self, table: &Table, refresh_markers: bool) -> Option<u64> {
+        // The copies made here do not outlive the call, so nothing is known by address.
+        let known = Digest {
+            known: &KnownTables::default(),
+            overlay: &RenderNormalizationOverlay::default(),
+        }
+        .table(table, 0)?;
+        let mut hasher = Fold::new();
+        (known.digest, self.styles, refresh_markers).hash(&mut hasher);
+        Some(hasher.finish())
+    }
+
+    pub(crate) fn contains(&self, key: u64) -> bool {
+        lock(&self.generations).settled.get(key).is_some()
+    }
+
+    pub(crate) fn insert(&self, key: u64) {
+        lock(&self.generations).settled.insert(key, ());
     }
 }
 

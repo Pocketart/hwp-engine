@@ -203,6 +203,8 @@ pub(crate) fn stored_closed_table_row_frames_with_storage<S: crate::storage::Sto
 struct NormalizationPolicy<'a> {
     refresh_markers: bool,
     previous_margin_styles: Option<&'a ResolvedStyleSet>,
+    /// Tables of the body which the last pass left as they are.
+    settled: Option<&'a crate::renderer::layout::SettledTables>,
 }
 
 pub(crate) fn normalize(
@@ -222,6 +224,7 @@ pub(crate) fn normalize(
         refresh_markers,
         dpi,
         previous_margin_styles,
+        None,
         &crate::storage::Unbounded,
     ) {
         Ok(value) => value,
@@ -237,6 +240,7 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     refresh_markers: bool,
     dpi: f64,
     previous_margin_styles: Option<&ResolvedStyleSet>,
+    settled: Option<&crate::renderer::layout::SettledTables>,
     storage: &S,
 ) -> Result<Option<Vec<Paragraph>>, S::Error> {
     normalize_flow_with_storage(
@@ -248,6 +252,7 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
         NormalizationPolicy {
             refresh_markers,
             previous_margin_styles,
+            settled,
         },
         dpi,
         storage,
@@ -293,6 +298,7 @@ fn normalize_flow_with_storage<S: crate::storage::Storage>(
         let NormalizationPolicy {
             refresh_markers,
             previous_margin_styles,
+            settled,
         } = policy;
         // 본문 상자의 모순과 실제 문자 경계 이동이 함께 확인된 흐름만 현재
         // 문단 간격 축을 발행한다. 유효한 저장 상자는 더 적게 채워져도 유지한다.
@@ -391,6 +397,18 @@ fn normalize_flow_with_storage<S: crate::storage::Storage>(
                 let Control::Table(table) = control else {
                     continue;
                 };
+                // The first level is enough: a table is compared with everything in it.
+                let key = settled
+                    .filter(|_| body_page.is_some())
+                    .and_then(|settled| settled.key(table, refresh_markers));
+                if settled
+                    .zip(key)
+                    .is_some_and(|(settled, key)| settled.contains(key))
+                {
+                    continue;
+                }
+                crate::diagnostics::perf_counters::record_table_normalized();
+                let changed_before = std::mem::replace(&mut changed, false);
                 let mut row_frames = std::collections::HashMap::<u16, u32>::new();
                 for cell in &table.cells {
                     if cell.row_span == 1 {
@@ -477,6 +495,10 @@ fn normalize_flow_with_storage<S: crate::storage::Storage>(
                         changed = true;
                     }
                 }
+                if let Some((settled, key)) = settled.zip(key).filter(|_| !changed) {
+                    settled.insert(key);
+                }
+                changed |= changed_before;
             }
             let mut origin_changed = false;
             for line in &mut paragraph.line_segs {

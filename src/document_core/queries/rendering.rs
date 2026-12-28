@@ -1377,6 +1377,7 @@ impl DocumentCore {
             .exact_font_measurement_context_snapshots();
         self.styles.kerning_measurement_context = kerning;
         self.styles.horizontal_shaping_context = shaping;
+        self.forget_kept_measures();
     }
 
     fn ensure_exact_font_measurement_contexts(&mut self) {
@@ -1444,6 +1445,7 @@ impl DocumentCore {
         self.layout_engine.clear_exact_font_sources();
         self.styles.kerning_measurement_context = None;
         self.styles.horizontal_shaping_context = None;
+        self.forget_kept_measures();
         let has_embedded_source = self
             .document
             .doc_info
@@ -9220,9 +9222,15 @@ impl DocumentCore {
         self.layout_engine.clear_layout_caches();
     }
 
+    /// The next pass measures everything again: fonts, styles or the caller ask for it.
+    pub(crate) fn forget_kept_measures(&self) {
+        self.styles.line_widths.forget();
+    }
+
     /// 문서 내용과 화면 쪽 세대를 그대로 두고 렌더 트리와 셀 조판 캐시를 비운다.
     pub fn clear_render_caches(&self) {
         self.embedded_font_cache.entries.take();
+        self.forget_kept_measures();
         self.clear_page_tree_storage();
         self.layout_engine.clear_layout_caches();
     }

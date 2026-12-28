@@ -394,6 +394,13 @@ pub(crate) fn estimate_composed_line_width_with_storage<S: crate::storage::Stora
     styles: &ResolvedStyleSet,
     storage: &S,
 ) -> Result<f64, S::Error> {
+    // An attempt with a budget has to pay for its own work.
+    let key = S::UNBOUNDED
+        .then(|| crate::renderer::kept::LineWidths::key(line, styles.section_tab_key()));
+    if let Some(width) = key.and_then(|key| styles.line_widths.get(key)) {
+        return Ok(width);
+    }
+    crate::diagnostics::perf_counters::record_line_width_measured();
     // Retain the original sum, stopping immediately at the first storage error.
     let mut error = None;
     let width = line
@@ -411,6 +418,11 @@ pub(crate) fn estimate_composed_line_width_with_storage<S: crate::storage::Stora
         .sum();
     match error {
         Some(error) => Err(error),
-        None => Ok(width),
+        None => {
+            if let Some(key) = key {
+                styles.line_widths.insert(key, width);
+            }
+            Ok(width)
+        }
     }
 }

@@ -6359,6 +6359,15 @@ impl DocumentCore {
 
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
             let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
+            // A viewport measures a section in parts and keeps those itself.
+            if viewport.is_none() {
+                if self.measured_sections[idx].fallback_paragraphs.is_empty()
+                    || self.dirty_paragraphs[idx].is_none()
+                {
+                    kept_measures.measures_all_tables();
+                }
+                measurer.keep_measures_in(&kept_measures);
+            }
             // 증분 측정: 이전 측정 데이터가 있으면 문단/표 수준 선택적 캐싱
             let issue2424_measure_started = issue2424_profile_enabled.then(std::time::Instant::now);
             let measured = if viewport.is_some() {

@@ -18,6 +18,7 @@ use super::{CellUnit, LayoutEngine, ResolvedStyleSet};
 use crate::model::control::Control;
 use crate::model::paragraph::{LineSeg, NumberingMarker, Paragraph};
 use crate::model::table::{Cell, Table};
+use crate::renderer::height_measurer::MeasuredTable;
 use crate::renderer::kept::{hash_debug, lock, Fold, TwoPasses};
 use crate::renderer::page_number::visit_child_paragraphs;
 use crate::renderer::render_normalization::RenderNormalizationOverlay;
@@ -65,6 +66,15 @@ struct TableState {
 struct Generations {
     answers: TwoPasses<Key, Arc<Kept>>,
     settled: TwoPasses<u64, ()>,
+    measured: MeasuredTables,
+}
+
+/// Heights of whole tables. A pass after a typed letter asks only for the edited one, so what
+/// it finds replaces the entry at the same place and the others stay.
+#[derive(Default)]
+struct MeasuredTables {
+    tables: TwoPasses<u64, Arc<MeasuredTable>>,
+    places: HashMap<(usize, usize), u64>,
 }
 
 /// Owned by the document, one entry for each section.
@@ -138,6 +148,55 @@ impl KeptMeasures {
             sections.resize_with(section + 1, Default::default);
         }
         Arc::clone(&sections[section])
+    }
+}
+
+impl KeptMeasuresPass {
+    /// Before a pass that asks for all tables of the section.
+    pub(crate) fn measures_all_tables(&self) {
+        let mut generations = lock(&self.generations);
+        generations.measured.tables.turn();
+        generations.measured.places.clear();
+    }
+
+    /// `context`: all that measuring reads outside of the table and its projection.
+    pub(crate) fn measured_table_key(
+        &self,
+        table: &Table,
+        overlay: &RenderNormalizationOverlay,
+        context: u64,
+    ) -> Option<u64> {
+        // A temporary copy is not the source of its address.
+        if !overlay.owns_source(table) {
+            return None;
+        }
+        let known = Digest {
+            known: &self.known,
+            overlay,
+        }
+        .table(table, 0)?;
+        let mut hasher = Fold::new();
+        (known.digest, context).hash(&mut hasher);
+        Some(hasher.finish())
+    }
+
+    pub(crate) fn measured_table(&self, key: u64, place: (usize, usize)) -> Option<MeasuredTable> {
+        let mut generations = lock(&self.generations);
+        let kept = generations.measured.tables.get(key)?;
+        generations.measured.places.insert(place, key);
+        drop(generations);
+        let mut table = MeasuredTable::clone(&kept);
+        (table.para_index, table.control_index) = place;
+        Some(table)
+    }
+
+    pub(crate) fn keep_measured_table(&self, key: u64, table: &MeasuredTable) {
+        let measured = &mut lock(&self.generations).measured;
+        let place = (table.para_index, table.control_index);
+        if let Some(old) = measured.places.insert(place, key) {
+            measured.tables.remove(old);
+        }
+        measured.tables.insert(key, Arc::new(table.clone()));
     }
 }
 

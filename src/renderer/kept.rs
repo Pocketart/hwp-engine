@@ -42,6 +42,11 @@ impl<K: Copy + Eq + Hash, V: Clone> TwoPasses<K, V> {
     pub(crate) fn insert(&mut self, key: K, value: V) {
         self.now.insert(key, value);
     }
+
+    pub(crate) fn remove(&mut self, key: K) {
+        self.now.remove(&key);
+        self.before.remove(&key);
+    }
 }
 
 pub(crate) fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

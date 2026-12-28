@@ -4,7 +4,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::diagnostics::perf_counters::{
-    thread_line_widths_measured, thread_tables_normalized, WorkCounters,
+    thread_line_widths_measured, thread_tables_measured, thread_tables_normalized, WorkCounters,
 };
 use rhwp::model::control::Control;
 use rhwp::DocumentCore;
@@ -261,4 +261,25 @@ fn a_letter_does_not_normalize_the_other_tables_again() {
     });
     assert!(complete > 0);
     assert_eq!(kept, 0);
+}
+
+#[test]
+fn a_new_row_does_not_measure_the_other_tables_again() {
+    let (mut doc, cells) = document();
+    let row = |doc: &mut DocumentCore| {
+        let before = thread_tables_measured();
+        doc.insert_table_row_native(0, cells[0].0, 0, 0, true)
+            .unwrap();
+        thread_tables_measured() - before
+    };
+    row(&mut doc);
+    // Letters elsewhere are laid out without asking for the other tables.
+    for _ in 0..3 {
+        doc.insert_text_native(0, 0, 0, "가").unwrap();
+    }
+    let kept = row(&mut doc);
+    doc.clear_render_caches();
+    let complete = row(&mut doc);
+    eprintln!("tables measured for a row: {kept}, in a complete run: {complete}");
+    assert!(kept < complete, "{kept} of {complete}");
 }

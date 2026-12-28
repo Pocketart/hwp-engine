@@ -2156,6 +2156,8 @@ pub struct HeightMeasurer {
     /// Measurement-session owner for the same derived probe used by layout.
     /// A new measurer starts a new source/style revision scope.
     single_line_overflow_cache: SingleLineOverflowCache,
+    /// Tables that earlier passes have measured. Only the measurer of a pass has it.
+    kept_measures: std::cell::RefCell<Option<crate::renderer::layout::KeptMeasuresPass>>,
 }
 
 /// [#6299] 이 저장 seg 가 **앞 줄의 가로 조각**인가 — 같은 물리 줄의 오른쪽 조각.
@@ -2260,7 +2262,46 @@ impl HeightMeasurer {
             ),
             float_carve_evidence: Vec::new(),
             single_line_overflow_cache: SingleLineOverflowCache::default(),
+            kept_measures: Default::default(),
         }
+    }
+
+    /// For the section that is measured next.
+    pub(crate) fn keep_measures_in(&self, pass: &crate::renderer::layout::KeptMeasuresPass) {
+        *self.kept_measures.borrow_mut() = Some(pass.clone());
+    }
+
+    /// Everything in here that measuring a table can read, except for its projection.
+    fn table_measuring_context(&self, styles: &ResolvedStyleSet) -> u64 {
+        use std::hash::{Hash, Hasher};
+        // Taken apart without `..`, so that a new field cannot be forgotten.
+        let Self {
+            dpi,
+            section_column_spacing_hu,
+            is_hwp3_variant,
+            stored_geometry_policy,
+            is_native_hwp5,
+            hwp5_origin_hwpx,
+            hwpx_stored_layout,
+            session_edited,
+            use_hwp3_origin_flow_spacing_before,
+            render_normalization: _,
+            float_carve_evidence,
+            single_line_overflow_cache: _,
+            kept_measures: _,
+        } = self;
+        let mut hasher = crate::renderer::kept::Fold::new();
+        dpi.to_bits().hash(&mut hasher);
+        section_column_spacing_hu.get().hash(&mut hasher);
+        (is_hwp3_variant, is_native_hwp5, hwp5_origin_hwpx).hash(&mut hasher);
+        (hwpx_stored_layout, session_edited).hash(&mut hasher);
+        use_hwp3_origin_flow_spacing_before.hash(&mut hasher);
+        crate::renderer::kept::hash_debug(
+            &(stored_geometry_policy, float_carve_evidence),
+            &mut hasher,
+        );
+        styles.section_tab_key().hash(&mut hasher);
+        hasher.finish()
     }
 
     /// [#6175] 구역 문단에서 모은 용지/쪽 기준 어울림 개체 흐름 증거를 싣는다.
@@ -3503,7 +3544,20 @@ impl HeightMeasurer {
         styles: &ResolvedStyleSet,
         storage: &S,
     ) -> Result<MeasuredTable, S::Error> {
-        self.measure_table_impl_with_storage(
+        // An attempt with a budget has to pay for its own work.
+        let pass = self.kept_measures.borrow().clone().filter(|_| S::UNBOUNDED);
+        let key = pass.as_ref().and_then(|pass| {
+            let context = self.table_measuring_context(styles);
+            pass.measured_table_key(table, &self.render_normalization, context)
+        });
+        let kept = pass.as_ref().zip(key);
+        if let Some(measured) =
+            kept.and_then(|(pass, key)| pass.measured_table(key, (para_index, control_index)))
+        {
+            return Ok(measured);
+        }
+        crate::diagnostics::perf_counters::record_table_measured();
+        let measured = self.measure_table_impl_with_storage(
             table,
             para_index,
             control_index,
@@ -3511,7 +3565,11 @@ impl HeightMeasurer {
             0,
             1.0,
             storage,
-        )
+        )?;
+        if let Some((pass, key)) = kept {
+            pass.keep_measured_table(key, &measured);
+        }
+        Ok(measured)
     }
 
     /// 재귀적 높이 제한

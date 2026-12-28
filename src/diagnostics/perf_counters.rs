@@ -30,6 +30,7 @@ thread_local! {
     static THREAD_TABLE_ROW_HEIGHT_SOLVES: Cell<u64> = const { Cell::new(0) };
     static THREAD_LINE_WIDTHS_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
+    static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_FRAME_LAYOUTS: Cell<u64> = const { Cell::new(0) };
@@ -203,6 +204,15 @@ pub fn thread_section_copies_for_formulas() -> u64 {
 
 pub(crate) fn record_section_copy_for_formulas() {
     THREAD_SECTION_COPIES_FOR_FORMULAS.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Outer tables whose rows and cells this thread measured for a pass.
+pub fn thread_tables_measured() -> u64 {
+    THREAD_TABLES_MEASURED.with(Cell::get)
+}
+
+pub(crate) fn record_table_measured() {
+    THREAD_TABLES_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Tables whose stored lines this thread compared with their cells.

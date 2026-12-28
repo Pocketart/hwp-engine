@@ -1,0 +1,313 @@
+//! 쪽을 넘는 표의 글은 모두 어느 쪽엔가 한 번 놓인다(#10904).
+//!
+//! 종전에는 끝 행의 일반 칸이 끝나면 그 행에서 닫히는 병합 칸의 남은 글줄을 어느 쪽에도
+//! 그리지 않았고, 한 쪽보다 긴 나머지는 본문 아래로 넘쳐 그렸다.
+//! 글자가 쪽 밖에 남을 수 있는 경우는 한/글과 같은 셋뿐이다 — 쪽보다 큰 표를 「나누지 않음」이나
+//! 「글자처럼 취급」으로 둔 경우와, 「셀 단위로 나눔」인 한 열 표의 첫 칸이 쪽보다 큰 경우다
+//! (뒤의 것은 issue_7288_oversized_cellbreak_row.rs 의 한/글 2020 Print).
+
+#![cfg(not(target_arch = "wasm32"))]
+
+use std::collections::BTreeMap;
+
+use rhwp::document_core::DocumentCore;
+use rhwp::model::control::Control;
+use rhwp::model::document::Document;
+use rhwp::model::paragraph::Paragraph;
+use rhwp::model::table::{Table, TablePageBreak};
+use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
+
+/// 표 하나. `spans` = (행, 열, 행 병합, 열 병합), `lines` = 칸마다 글줄 수,
+/// `nested` = 그 칸 끝에 넣을 표. 칸은 (행, 열)로 가리킨다.
+#[derive(Clone)]
+struct Spec {
+    rows: u16,
+    cols: u16,
+    spans: Vec<(u16, u16, u16, u16)>,
+    lines: BTreeMap<(u16, u16), usize>,
+    nested: Vec<((u16, u16), Spec)>,
+    page_break: TablePageBreak,
+    treat_as_char: bool,
+    /// 한 문단에 넣을 글줄 수.
+    lines_per_paragraph: usize,
+}
+
+impl Spec {
+    fn new(rows: u16, cols: u16) -> Self {
+        Self {
+            rows,
+            cols,
+            spans: Vec::new(),
+            lines: BTreeMap::new(),
+            nested: Vec::new(),
+            page_break: TablePageBreak::RowBreak,
+            treat_as_char: false,
+            lines_per_paragraph: 1,
+        }
+    }
+}
+
+fn blank() -> DocumentCore {
+    let mut core = DocumentCore::new_empty();
+    core.create_blank_document_native().expect("빈 문서");
+    core
+}
+
+/// 표를 가진 문단을 만든다. 표지 `L0001` 은 문서 차례대로 붙인다.
+fn table_paragraph(spec: &Spec, next: &mut usize) -> Paragraph {
+    let mut core = blank();
+    core.create_table_native(0, 0, 0, spec.rows, spec.cols)
+        .expect("표");
+    let at = core.document().sections[0]
+        .paragraphs
+        .iter()
+        .position(|para| matches!(para.controls.first(), Some(Control::Table(_))))
+        .or_else(|| {
+            core.document().sections[0]
+                .paragraphs
+                .iter()
+                .position(|para| para.controls.iter().any(|c| matches!(c, Control::Table(_))))
+        })
+        .expect("표 문단");
+    let control = core.document().sections[0].paragraphs[at]
+        .controls
+        .iter()
+        .position(|c| matches!(c, Control::Table(_)))
+        .unwrap();
+    for &(row, col, rows, cols) in &spec.spans {
+        core.merge_table_cells_native(0, at, control, row, col, row + rows - 1, col + cols - 1)
+            .expect("병합");
+    }
+    let mut para = core.document().sections[0].paragraphs[at].clone();
+    let Some(Control::Table(table)) = para.controls.get_mut(control) else {
+        unreachable!();
+    };
+    fill(table, spec, next);
+    if control > 0 {
+        // 구역 정의는 문서의 첫 문단이 이미 갖고 있다.
+        let table = para.controls.remove(control);
+        let mut host = core.document().sections[0].paragraphs[at].clone();
+        host.controls = vec![table];
+        return host;
+    }
+    para
+}
+
+fn fill(table: &mut Table, spec: &Spec, next: &mut usize) {
+    table.page_break = spec.page_break;
+    table.common.treat_as_char = spec.treat_as_char;
+    table.raw_ctrl_data.clear();
+    for cell in &mut table.cells {
+        let at = (cell.row, cell.col);
+        let template = cell.paragraphs[0].clone();
+        let count = spec.lines.get(&at).copied().unwrap_or(1);
+        cell.paragraphs = (0..count)
+            .collect::<Vec<_>>()
+            .chunks(spec.lines_per_paragraph)
+            .map(|chunk| {
+                let mut para = template.clone();
+                let text = chunk
+                    .iter()
+                    .map(|_| {
+                        *next += 1;
+                        format!("L{:04}", *next)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                para.insert_text_at(0, &text);
+                para.line_segs.clear();
+                para
+            })
+            .collect();
+        for (_, inner) in spec.nested.iter().filter(|(owner, _)| *owner == at) {
+            cell.paragraphs.push(table_paragraph(inner, next));
+        }
+        if cell.paragraphs.is_empty() {
+            cell.paragraphs.push(template);
+        }
+    }
+}
+
+/// 표 앞에 `before` 줄, 뒤에 한 줄을 둔 문서와 표지 수.
+fn document(spec: &Spec, before: usize) -> (DocumentCore, usize) {
+    let mut core = blank();
+    let mut next = 0;
+    let mut document: Document = core.document().clone();
+    let line = |next: &mut usize| {
+        *next += 1;
+        let mut para = Paragraph::new_empty();
+        para.insert_text_at(0, &format!("L{:04}", *next));
+        para
+    };
+    let paragraphs = &mut document.sections[0].paragraphs;
+    for _ in 0..before {
+        paragraphs.push(line(&mut next));
+    }
+    paragraphs.push(table_paragraph(spec, &mut next));
+    paragraphs.push(line(&mut next));
+    core.set_document(document);
+    (core, next)
+}
+
+/// 쪽마다 보이는 표지. 줄의 아래 끝이 종이나 자기 칸 상자를 넘으면 보이지 않는 것으로 센다.
+fn shown(core: &DocumentCore) -> Vec<Vec<usize>> {
+    fn walk(node: &RenderNode, clip: Option<BoundingBox>, paper: f64, out: &mut Vec<usize>) {
+        let mut clip = clip;
+        match &node.node_type {
+            RenderNodeType::TableCell(cell) if cell.clip => {
+                let own = node.bbox;
+                clip = Some(match clip {
+                    Some(outer) => {
+                        let top = own.y.max(outer.y);
+                        BoundingBox {
+                            y: top,
+                            height: (own.y + own.height).min(outer.y + outer.height) - top,
+                            ..own
+                        }
+                    }
+                    None => own,
+                });
+            }
+            RenderNodeType::TextRun(run) => {
+                let baseline = node.bbox.y + run.baseline;
+                let hidden = baseline > paper
+                    || clip.is_some_and(|clip| {
+                        baseline > clip.y + clip.height + 1.0 || baseline < clip.y
+                    });
+                if !hidden {
+                    out.extend(
+                        run.text
+                            .split('L')
+                            .skip(1)
+                            .filter_map(|mark| mark.get(..4)?.parse::<usize>().ok()),
+                    );
+                }
+            }
+            _ => {}
+        }
+        for child in &node.children {
+            walk(child, clip, paper, out);
+        }
+    }
+    (0..core.page_count())
+        .map(|page| {
+            let tree = core.build_page_render_tree(page).expect("렌더 트리");
+            let mut out = Vec::new();
+            // 본문 아래로 넘친 줄은 종이 안에 있어도 제자리가 아니다.
+            let page_def = &core.document().sections[0].section_def.page_def;
+            let bottom = tree.root.bbox.height
+                - rhwp::renderer::hwpunit_to_px(
+                    page_def.margin_bottom as i32,
+                    rhwp::renderer::DEFAULT_DPI,
+                );
+            walk(&tree.root, None, bottom, &mut out);
+            out
+        })
+        .collect()
+}
+
+/// 문단들과 그 안의 표에 든 표지.
+fn marks_in(paragraphs: &[Paragraph], out: &mut Vec<usize>) {
+    for para in paragraphs {
+        out.extend(
+            para.text
+                .split('L')
+                .skip(1)
+                .filter_map(|mark| mark.get(..4)?.parse::<usize>().ok()),
+        );
+        for control in &para.controls {
+            if let Control::Table(table) = control {
+                for cell in &table.cells {
+                    marks_in(&cell.paragraphs, out);
+                }
+            }
+        }
+    }
+}
+
+/// 한/글도 쪽 밖에 남길 수 있는 표지.
+fn may_stay_outside(core: &DocumentCore, before: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    let table = core.document().sections[0]
+        .paragraphs
+        .iter()
+        .flat_map(|para| &para.controls)
+        .find_map(|control| match control {
+            Control::Table(table) => Some(table),
+            _ => None,
+        })
+        .expect("표");
+    if table.common.treat_as_char || table.page_break == TablePageBreak::None {
+        for cell in &table.cells {
+            marks_in(&cell.paragraphs, &mut out);
+        }
+        // 쪽보다 작은 표는 새 쪽에 통째로 들어간다.
+        if out.len() < 20 {
+            out.clear();
+        }
+    } else if table.page_break == TablePageBreak::CellBreak && table.col_count == 1 {
+        marks_in(&table.cells[0].paragraphs, &mut out);
+    }
+    debug_assert!(out.iter().all(|&mark| mark > before));
+    out
+}
+
+/// 표지가 모두 한 번씩만 보이는지 검사하고 쪽마다의 수를 돌려준다.
+fn assert_all_shown(name: &str, spec: &Spec, before: usize) -> Vec<usize> {
+    let (core, marks) = document(spec, before);
+    let pages = shown(&core);
+    let mut count = vec![0usize; marks + 1];
+    for mark in pages.iter().flatten() {
+        count[*mark] += 1;
+    }
+    let outside = may_stay_outside(&core, before);
+    let missing: Vec<_> = (1..=marks)
+        .filter(|mark| count[*mark] == 0 && !outside.contains(mark))
+        .collect();
+    let twice: Vec<_> = (1..=marks).filter(|&mark| count[mark] > 1).collect();
+    let per_page: Vec<_> = pages.iter().map(Vec::len).collect();
+    assert!(
+        missing.is_empty() && twice.is_empty(),
+        "{name}: 글줄 {marks}개 가운데 보이지 않음 {missing:?}, 두 번 {twice:?} (쪽마다 {per_page:?})"
+    );
+    per_page
+}
+
+/// 병합 칸이 끝 행에서 닫힐 때.
+fn merged(rows: u16, lines: usize) -> Spec {
+    let mut spec = Spec::new(rows, 2);
+    spec.spans.push((0, 0, rows, 1));
+    spec.lines.insert((0, 0), lines);
+    spec
+}
+
+#[test]
+fn merged_cell_at_the_end_of_a_table_continues_on_the_next_page() {
+    for lines in [12, 20, 44, 70, 130] {
+        for before in [0, 30, 40] {
+            assert_all_shown(
+                &format!("병합 칸 {lines}줄, 앞 {before}줄"),
+                &merged(3, lines),
+                before,
+            );
+        }
+    }
+}
+
+#[test]
+fn merged_cell_inside_a_table_continues_before_the_rows_below_it() {
+    for lines in [20, 70, 130] {
+        let mut spec = merged(3, lines);
+        spec.rows = 6;
+        assert_all_shown(&format!("가운데 병합 칸 {lines}줄"), &spec, 30);
+    }
+}
+
+#[test]
+fn two_long_merged_cells_side_by_side_both_continue() {
+    let mut spec = Spec::new(3, 3);
+    spec.spans = vec![(0, 0, 3, 1), (0, 1, 3, 1)];
+    spec.lines.insert((0, 0), 100);
+    spec.lines.insert((0, 1), 60);
+    assert_all_shown("나란한 병합 칸", &spec, 25);
+}

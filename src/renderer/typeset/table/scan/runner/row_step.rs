@@ -224,6 +224,18 @@ impl TypesetEngine {
                     end_row_height_override = Some(opening_rest);
                     return true;
                 }
+                if r == cursor_row && !fits && mt.allows_row_break_split() && can_intra_split {
+                    // 병합 칸의 남은 내용이 한 쪽보다 길면 이 쪽 몫만 받고 같은 행을 잇는다(#10904).
+                    if let Some(end_cut) = row_query.ending_span_page_cut(opening_rest) {
+                        consumed += cs_before + opening_rest;
+                        r += 1;
+                        end_row = r;
+                        end_row_height_override = Some(opening_rest);
+                        split_end_cut = end_cut;
+                        split_end_limit = opening_rest;
+                        return false;
+                    }
+                }
                 if r == cursor_row || fits {
                     consumed += cs_before + h;
                     r += 1;

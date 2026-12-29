@@ -46,7 +46,10 @@ export class AboutDialog extends ModalDialog {
     // 제품 영문명
     const titleEn = document.createElement('div');
     titleEn.className = 'about-product-name';
-    titleEn.textContent = 'HWP/HWPX Compatible Module for Rust';
+    const logo = document.createElement('img');
+    logo.src = `${import.meta.env.BASE_URL}images/rocket-hwp.svg`;
+    logo.alt = 'rocket-hwp';
+    titleEn.appendChild(logo);
     body.appendChild(titleEn);
 
     // 제품 한글명

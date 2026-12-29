@@ -1,11 +1,11 @@
 # What this fork changes
 
-A fork of [rhwp](https://github.com/edwardkim/rhwp) (MIT). Compatibility work, so that Hancom documents can be shown and
-edited in AI workflows. Everything rhwp can do is described in its own [README](README_EN.md).
+A high-performance fork of [rhwp](https://github.com/edwardkim/rhwp) (MIT). [README.md](README.md) compares both versions in
+numbers. This page lists each change.
 
 Based on rhwp `915ddb6e8` of 25 December 2026 (v0.9.3 and later repairs).
 
-Each change is one commit with a test that fails without it, so that it can be offered to rhwp. Once rhwp has it, it
+Each change of the engine is one commit with a test that fails without it, so that rhwp can take it. If rhwp has it, it
 leaves this list.
 
 ## Repairs
@@ -49,10 +49,24 @@ leaves this list.
 | What | State | Commit | In rhwp |
 | --- | --- | --- | --- |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
+| Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
+| Measurements of speed and layout: [measure](measure) | Done | `measure/speed.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |
+
+## What this fork does not have
+
+The fork keeps the engine, its WebAssembly package, its command line, the editor in the browser and all tests of them. It
+does not have these parts of rhwp:
+
+- The extensions for browsers and VS Code, the apps for the desktop and phones, and the packages for Flutter, Swift and C#.
+- The skills and settings for coding agents, and the exercises and checkers for language models.
+- Work diaries, plans, reports, news, material for releases, and rules for contributors.
+- Scripts, samples and PDFs that no test, no script and no measurement reads.
+
+If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp). `scripts/not-from-rhwp.txt` has the exact list.
 
 ## New versions of rhwp
 
-Merged, never rebased, and only when no document gets worse.
+Merged, never rebased, and only when no document gets worse. [docs/MERGING.md](docs/MERGING.md) explains the steps.
 
 | Date | rhwp |
 | --- | --- |

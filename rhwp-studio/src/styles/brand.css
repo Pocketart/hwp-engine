@@ -1,0 +1,42 @@
+/* The colors of rocket-hwp for the default look: the night and the fire of the logo. brand/README.md lists them.
+ * They replace tokens of base.css, so that file stays the same as in rhwp. The other skins keep their own colors. */
+:root {
+  --ui-selected: #ffe9db;
+  --ui-menu-open: #1b2456;
+  --ui-menu-open-border: #2a3574;
+  --ui-accent-bg: #fdefe6;
+  --ui-accent-bg-light: #fef6f0;
+  --ui-link: #b93a08;
+  --ui-focus-soft: rgba(234, 88, 12, 0.2);
+  --focus-ring: #ea580c;
+  --ruler-marker: #ea580c;
+  --accent-primary: #c2410c;
+  --accent-strong: #9a3412;
+  --accent-light: #ea580c;
+  --accent-hover: #f5b895;
+  --accent-subtle: #d9682f;
+}
+
+:root[data-theme-effective="dark"] {
+  --ui-selected: #5a3320;
+  --ui-menu-open: #c2410c;
+  --ui-menu-open-border: #ea580c;
+  --ui-accent-bg: #4a2a1c;
+  --ui-accent-bg-light: #573222;
+  --ui-link: #ffb27d;
+  --ui-focus-soft: rgba(255, 154, 87, 0.24);
+  --focus-ring: #ff9a57;
+  --ruler-marker: #ff9a57;
+  --accent-primary: #e8590c;
+  --accent-strong: #ffb27d;
+  --accent-light: #ff8a4c;
+  --accent-hover: #8a4a2a;
+  --accent-subtle: #d9682f;
+}
+
+.about-product-name img {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  margin: 0 auto 8px;
+}

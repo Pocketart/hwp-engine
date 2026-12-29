@@ -1,4 +1,4 @@
-# hwp-engine
+# rocket-hwp
 
 > A fork of rhwp: an engine in Rust and WebAssembly for the document formats of Hancom (HWP 3, HWP 5, HWPX, HWPML). It reads, lays out, edits and writes documents. The command `rhwp` gives JSON with `--json`, and `rhwp mcp-serve` is an MCP server.
 

@@ -21,7 +21,7 @@ runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {
   const appUrl = new URL(page.url());
   await page.goto(`${appUrl.origin}/?chrome=embed`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.__canvasView);
-  await expectTitle(page, 'rhwp-studio');
+  await expectTitle(page, 'rocket-hwp');
 
   const failedInitial = await page.evaluate(() => {
     try { window.__wasm.loadDocument(new Uint8Array([1, 2, 3]), '손상.hwp'); }
@@ -29,11 +29,11 @@ runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {
     return false;
   });
   assert(failedInitial, '손상 파일 로드 실패를 실제 WASM에서 확인');
-  await expectTitle(page, 'rhwp-studio');
+  await expectTitle(page, 'rocket-hwp');
 
   await page.goto(appUrl.origin, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.__canvasView);
-  await expectTitle(page, '새 문서.hwp - rhwp-studio');
+  await expectTitle(page, '새 문서.hwp - rocket-hwp');
 
   const opened = await page.evaluate(async () => {
     const response = await fetch('/samples/para-001.hwp');
@@ -53,7 +53,7 @@ runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {
     return done;
   });
   assert(opened.ok, '실제 열기 경로 성공');
-  await expectTitle(page, '검토 <원본> & 001.hwp - rhwp-studio');
+  await expectTitle(page, '검토 <원본> & 001.hwp - rocket-hwp');
 
   const retained = await page.evaluate(() => {
     const generation = window.__wasm.documentGeneration;
@@ -62,7 +62,7 @@ runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {
     return false;
   });
   assert(retained, '두 번째 파일 로드 실패 시 기존 문서 보존');
-  await expectTitle(page, '검토 <원본> & 001.hwp - rhwp-studio');
+  await expectTitle(page, '검토 <원본> & 001.hwp - rocket-hwp');
 
   await page.evaluate(async () => {
     const { WasmBridge } = await import('/src/core/wasm-bridge.ts');
@@ -72,7 +72,7 @@ runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {
     auxiliary.fileName = '비교 전용.hwp';
     auxiliary.releaseDocument();
   });
-  await expectTitle(page, '검토 <원본> & 001.hwp - rhwp-studio');
+  await expectTitle(page, '검토 <원본> & 001.hwp - rocket-hwp');
 
   await page.evaluate(() => {
     window.__titleSaveWritten = false;
@@ -87,11 +87,11 @@ runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {
   await fileCommand(page, 'file:save-as-hwpx');
   await page.waitForSelector('.dialog-body input[type="text"]');
   await page.click('.dialog-footer .dialog-btn-primary');
-  await expectTitle(page, '다른 이름.hwpx - rhwp-studio');
+  await expectTitle(page, '다른 이름.hwpx - rocket-hwp');
   assert(await page.evaluate(() => window.__titleSaveWritten), '다른 이름 저장이 실제 바이트를 씀');
   await page.evaluate(() => window.rhwpStudio.notifySaved('호스트 저장.hwp'));
-  await expectTitle(page, '호스트 저장.hwp - rhwp-studio');
+  await expectTitle(page, '호스트 저장.hwp - rocket-hwp');
 
   await fileCommand(page, 'file:new-doc');
-  await expectTitle(page, '새 문서.hwp - rhwp-studio');
+  await expectTitle(page, '새 문서.hwp - rocket-hwp');
 });

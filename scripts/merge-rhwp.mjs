@@ -36,7 +36,7 @@ function naming() {
     for (const [found] of text.matchAll(/(?:mydocs|pdf|samples|scripts|tools)\/[^"'`\t\n]*/g)) {
       const one = found.replace(/[\s)\].,;:]+$/, '').replace(/\/$/, '')
       if (!/\{[^}]*\}/.test(one)) paths.add(one)
-      else if (one.split('/').length > 2)
+      else if (one.split('/').length > 2 && !one.split('/')[1].includes('{'))
         forms.push(new RegExp(`^${one.split(/\{[^}]*\}/).map((part) => part.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')).join('[^/]*')}$`))
     }
   }

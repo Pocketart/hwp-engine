@@ -1,13 +1,13 @@
 # How to merge a new version of rhwp
 
-rhwp gets many commits each day. This fork takes them with a merge, never with a rebase, so our commits keep their numbers.
+rhwp gets many commits each day, on its branch `devel`. Its branch `main` gets them with a release. This fork takes them with a merge, never with a rebase, so our commits keep their numbers.
 The fork has much fewer files than rhwp. A script removes the other files again, so that a merge stays small.
 
 ## Before you merge
 
 - Merge only if you can run all tests of [BUILDING.md](BUILDING.md) after it.
 - Make a new branch from `main`. Commit your work first.
-- The first merge downloads new documents and pictures of rhwp. This can be several hundred megabytes.
+- The script downloads only the files that the fork keeps. For one week of rhwp, this is about 400 megabytes.
 
 ## Merge
 
@@ -49,12 +49,12 @@ The fork has much fewer files than rhwp. A script removes the other files again,
 
 [scripts/not-from-rhwp.txt](../scripts/not-from-rhwp.txt) lists what the fork does not have. The script does these steps:
 
-1. It fetches the version of rhwp and merges it without a commit.
-2. It removes each file of the list that the merge brought back.
+1. It fetches the history of rhwp, without the files. For this, it adds the remote `rhwp` to your clone.
+2. It leaves out what the fork does not have: files that the fork deleted, and new files that the list names. Then it
+   merges without a commit. If rhwp moved a file, our change moves too.
 3. It keeps our version of the documents in the list with `=`, such as `README.md`.
-4. In the folders with `?`, it keeps a new file only if the code or a test names it. These folders are `mydocs`, `pdf`,
+4. In the folders with `?`, it takes a new file only if the code or a test names it. These folders are `mydocs`, `pdf`,
    `samples`, `scripts` and `tools`. If a test now names a file that the fork removed earlier, the file comes back.
-5. If rhwp changed another file that the fork removed, the file stays removed.
 
 If rhwp adds a new product or a new kind of report, add its path to the list. If you remove something, add it too.
 

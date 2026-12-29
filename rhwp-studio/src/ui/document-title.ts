@@ -13,8 +13,8 @@ export function installDocumentTitle(
   );
   const update = () => {
     document.title = bridge.hasLoadedDocument()
-      ? (appModes.matches ? bridge.fileName : `${bridge.fileName} - rhwp-studio`)
-      : 'rhwp-studio';
+      ? (appModes.matches ? bridge.fileName : `${bridge.fileName} - rocket-hwp`)
+      : 'rocket-hwp';
   };
   bridge.onFileNameChanged = update;
   appModes.addEventListener('change', update);

@@ -50,6 +50,9 @@ bindings/Flutter/
 bindings/csharp/
 bindings/swift/
 gym/
+tools/batch-convert/
+tools/font-metric-gen/
+tools/llm_verifier/
 rhwp-chrome/
 rhwp-desk/
 rhwp-firefox/

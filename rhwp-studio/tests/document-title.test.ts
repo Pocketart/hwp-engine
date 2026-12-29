@@ -7,7 +7,7 @@ test('파일명과 설치형 표시 모드 전환에 맞춰 제목을 갱신한�
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
   const media = new EventTarget() as EventTarget & { matches: boolean };
   media.matches = false;
-  const pageDocument = { title: 'rhwp-studio' };
+  const pageDocument = { title: 'rocket-hwp' };
   let loaded = false;
   const bridge = {
     fileName: 'document.hwp',
@@ -18,11 +18,11 @@ test('파일명과 설치형 표시 모드 전환에 맞춰 제목을 갱신한�
   Object.defineProperty(globalThis, 'document', { configurable: true, value: pageDocument });
   try {
     installDocumentTitle(bridge);
-    assert.equal(pageDocument.title, 'rhwp-studio', '문서 없는 상태는 기본 제목');
+    assert.equal(pageDocument.title, 'rocket-hwp', '문서 없는 상태는 기본 제목');
     loaded = true;
     bridge.fileName = '검토 <원본> & 001.hwp';
     bridge.onFileNameChanged?.(bridge.fileName);
-    assert.equal(pageDocument.title, '검토 <원본> & 001.hwp - rhwp-studio');
+    assert.equal(pageDocument.title, '검토 <원본> & 001.hwp - rocket-hwp');
     media.matches = true;
     media.dispatchEvent(new Event('change'));
     assert.equal(pageDocument.title, '검토 <원본> & 001.hwp', '설치형 창은 앱 이름 중복을 피한다');
@@ -31,7 +31,7 @@ test('파일명과 설치형 표시 모드 전환에 맞춰 제목을 갱신한�
     assert.equal(pageDocument.title, '저장.hwpx');
     media.matches = false;
     media.dispatchEvent(new Event('change'));
-    assert.equal(pageDocument.title, '저장.hwpx - rhwp-studio');
+    assert.equal(pageDocument.title, '저장.hwpx - rocket-hwp');
   } finally {
     for (const [key, descriptor] of [['window', originalWindow], ['document', originalDocument]] as const) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

@@ -2426,6 +2426,7 @@ impl DocumentCore {
                 self.set_caret_position_native(section_idx, para_idx, caret_char_offset);
                 return Ok(Some(page));
             }
+            self.forget_kept_positions(section_idx);
             let can_reuse_measurements = checkpoint_profile
                 .is_some_and(|profile| profile == self.effective_layout_profile());
             if let Some(layout) = &mut self.viewport_layout {

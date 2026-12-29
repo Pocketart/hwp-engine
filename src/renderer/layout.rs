@@ -4888,7 +4888,7 @@ impl LayoutEngine {
         let height = self.current_body_area.get().3;
         !self.cell_context_changed.get()
             && !self.cell_units_cache.borrow().is_empty()
-            && self.profile.get() == profile
+            && self.profile.get().with_session_edited(false) == profile.with_session_edited(false)
             && height > 0.0
             && body_heights.all(|h| h == height)
     }
@@ -5751,7 +5751,13 @@ impl LayoutEngine {
         &self,
         profile: crate::model::provenance::LayoutCompatibilityProfile,
     ) {
-        if self.profile.get() != profile && !self.cell_units_cache.borrow().is_empty() {
+        // The edit mark can differ between two sections. It is not a new context, because the
+        // kept units belong to sections without a change.
+        let shared =
+            |p: crate::model::provenance::LayoutCompatibilityProfile| p.with_session_edited(false);
+        if shared(self.profile.get()) != shared(profile)
+            && !self.cell_units_cache.borrow().is_empty()
+        {
             self.cell_context_changed.set(true);
         }
         self.profile.set(profile);

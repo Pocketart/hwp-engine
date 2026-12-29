@@ -44,6 +44,7 @@ mod font_environment;
 mod host_font_environment;
 mod print_job;
 pub use print_job::PrintJobContext;
+mod kept_positions;
 mod loaded_frame_restore;
 mod table_reflow_owners;
 mod tac_host_rows;
@@ -372,6 +373,8 @@ pub struct DocumentCore {
     pub(crate) measured_tables: Vec<Vec<MeasuredTable>>,
     /// 구역별 dirty 플래그 (true = 재페이지네이션 필요)
     pub(crate) dirty_sections: Vec<bool>,
+    /// The section of an edit that cannot move text, while this edit runs.
+    pub(crate) paint_only_section: Option<usize>,
     /// 구역별 측정 캐시 (증분 측정용)
     pub(crate) measured_sections: Vec<MeasuredSection>,
     /// 구역별 문단 dirty 비트맵.
@@ -861,6 +864,7 @@ impl DocumentCore {
             print_job_context: None,
             measured_tables: Vec::new(),
             dirty_sections: Vec::new(),
+            paint_only_section: None,
             measured_sections: Vec::new(),
             dirty_paragraphs: Vec::new(),
             para_column_map: Vec::new(),

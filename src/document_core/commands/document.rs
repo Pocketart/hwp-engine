@@ -568,6 +568,7 @@ impl DocumentCore {
             print_bmp_full_color: false,
             print_job_context: None,
             measured_tables: Vec::new(),
+            paint_only_section: None,
             dirty_sections: storage
                 .collect(std::iter::repeat_n(true, sec_count))
                 .map_err(storage_error)?,

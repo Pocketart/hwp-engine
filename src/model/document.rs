@@ -612,11 +612,22 @@ impl Document {
         // 발동). 봉인 존재를 함께 요구해 실제 로드된 문서의 편집만 잡는다.
         .with_session_edited(
             self.provenance.format == SourceFormat::Hwp5
-                && self
-                    .sections
-                    .iter()
-                    .any(|s| s.raw_provenance.is_some() && s.raw_stream.is_none()),
+                && self.sections.iter().any(Section::layout_edited),
         )
+    }
+
+    /// The layout rules for one section. An edit in a different section does not change them.
+    pub fn section_layout_profile(
+        &self,
+        section: usize,
+    ) -> crate::model::provenance::LayoutCompatibilityProfile {
+        let profile = self.layout_profile();
+        let edited = profile.session_edited()
+            && self
+                .sections
+                .get(section)
+                .is_some_and(Section::layout_edited);
+        profile.with_session_edited(edited)
     }
 
     /// 외부 이미지 binDataId가 이미 로드되었는지 확인한다.

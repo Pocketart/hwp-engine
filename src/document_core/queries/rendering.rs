@@ -5219,6 +5219,7 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.forget_kept_positions(section_idx);
         // 문단 dirty는 건드리지 않음 (셀 편집 시 문단 재측정 불필요)
     }
 
@@ -5635,7 +5636,7 @@ impl DocumentCore {
                 }
             },
         };
-        let profile = self.effective_layout_profile();
+        let profile = self.section_layout_profile(section_index);
         let hwp3_origin_flow_spacing_before = uses_hwp3_origin_flow_spacing_before(&self.document);
         let measurer = HeightMeasurer::new(self.dpi)
             .with_hwp3_variant(profile.hwp3_layout())
@@ -6166,13 +6167,12 @@ impl DocumentCore {
         // 판단은 Document::layout_profile 이 단일 소유 (Issue #1770 규칙 승계).
         // 세션 호환 모드(hangul2024)는 effective_layout_profile 이 합성한다.
         let profile = self.effective_layout_profile();
-        let measurer = HeightMeasurer::new(self.dpi)
+        let mut measurer = HeightMeasurer::new(self.dpi)
             .with_hwp3_variant(profile.hwp3_layout())
             .with_stored_geometry_policy(profile.stored_geometry_policy())
             .with_native_hwp5(profile.hwp5_stored_pagination_layout())
             .with_hwpx_stored_layout(profile.hwpx_stored_layout())
             .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
-            .with_session_edited(profile.session_edited())
             .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
             .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay));
 
@@ -6362,6 +6362,9 @@ impl DocumentCore {
                 }
             };
 
+            // An edit in a different section does not change the layout rules of this one.
+            let profile = self.section_layout_profile(idx);
+            measurer.set_session_edited(profile.session_edited());
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
             let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
             // A viewport measures a section in parts and keeps those itself.
@@ -6488,7 +6491,7 @@ impl DocumentCore {
             let mut result = if hidden_review_section {
                 crate::renderer::pagination::PaginationResult::default()
             } else if use_paginator && viewport.is_none() {
-                let profile = self.document.layout_profile();
+                let profile = self.document.section_layout_profile(idx);
                 paginator.paginate_with_measured_profile_with_storage(
                     para_src,
                     &measured,
@@ -7237,6 +7240,7 @@ impl DocumentCore {
                 storage.push(&mut out, previous[idx].take())?;
                 continue;
             }
+            let profile = self.section_layout_profile(idx);
             let section = &self.document.sections[idx];
             // 원고지 구역은 글 문단을 칸 격자로 짠다(렌더 사본에서만).
             let cell_grid = section.section_def.cell_grid();
@@ -7733,7 +7737,7 @@ impl DocumentCore {
         para_idx: usize,
     ) {
         let mut source_para = self.document.sections[section_idx].paragraphs[para_idx].clone();
-        let profile = self.effective_layout_profile();
+        let profile = self.section_layout_profile(section_idx);
         let source_composed = if profile.hwpx_stored_layout()
             && !profile.legacy_hwp3_stored_geometry()
             && has_widthless_stored_rows(&source_para)
@@ -8140,7 +8144,7 @@ impl DocumentCore {
         typesetter.apply_section_format_context(
             self.section_render_paragraphs(sec_idx),
             &self.styles,
-            self.effective_layout_profile(),
+            self.section_layout_profile(sec_idx),
             self.document.sections.get(sec_idx).map_or(0, |section| {
                 crate::model::page::PageAreas::from_page_def(&section.section_def.page_def)
                     .body_area
@@ -9466,7 +9470,7 @@ impl DocumentCore {
         // 단일 소유 (Issue #1770 규칙 승계). set_layout_profile 의 결합 부수효과
         // (variant → flow spacing_before)는 다음 줄이 종전 순서대로 덮어쓴다.
         self.layout_engine
-            .set_layout_profile(self.effective_layout_profile());
+            .set_layout_profile(self.page_layout_profile(page_num));
         self.layout_engine.set_hwp3_origin_flow_spacing_before(
             uses_hwp3_origin_flow_spacing_before(&self.document),
         );

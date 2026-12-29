@@ -262,6 +262,9 @@ pub struct SectionSeal {
     pub from_viewtext: bool,
     /// Source-owned cell metrics survive a rewrite of the section's wire records.
     pub preserves_source_line_cache: bool,
+    /// Every edit since the seal kept the place of all text, for example a text color. The saved
+    /// layout stays valid, although `raw_stream` is gone. See `Section::layout_edited`.
+    pub positions_kept: bool,
 }
 
 /// Section 모델 상태의 다이제스트 — raw 캐시 필드는 전수 구조분해로 뺀다.
@@ -307,7 +310,17 @@ impl crate::model::document::Section {
             raw_digest: bytes_digest(raw),
             from_viewtext,
             preserves_source_line_cache,
+            positions_kept: false,
         });
+    }
+
+    /// An edit of this session can have moved text of this loaded section.
+    pub fn layout_edited(&self) -> bool {
+        self.raw_stream.is_none()
+            && self
+                .raw_provenance
+                .as_ref()
+                .is_some_and(|seal| !seal.positions_kept)
     }
 
     /// 저장 시점 검증 — DocInfo 쪽과 동일 계약(봉인 없는 raw 는 종전대로 허용).

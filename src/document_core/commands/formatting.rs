@@ -5,6 +5,7 @@ use super::super::helpers::{
     json_has_border_keys, json_has_tab_keys, parse_char_shape_mods, parse_json_i16_array,
     parse_para_shape_mods,
 };
+use crate::document_core::kept_positions::char_shape_mods_only_paint;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::event::DocumentEvent;
@@ -1266,8 +1267,10 @@ impl DocumentCore {
             );
         }
 
+        self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
         self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1307,6 +1310,9 @@ impl DocumentCore {
             )));
         }
 
+        let old = self.document.sections[sec_idx].paragraphs[para_idx]
+            .char_shape_ids_in_range(start_offset, end_offset);
+        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
         let styles = self.resolve_render_styles();
         let available_box = {
@@ -1328,22 +1334,28 @@ impl DocumentCore {
         {
             let para = &mut self.document.sections[sec_idx].paragraphs[para_idx];
             para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
-            reflow_line_segs(para, available_box, &styles, self.dpi);
+            if !only_paint {
+                reflow_line_segs(para, available_box, &styles, self.dpi);
+            }
         }
-        self.fit_cell_grid(sec_idx, para_idx, &styles);
-        let hwp3 = self.document.layout_profile().hwp3_layout();
-        recalculate_section_vpos(
-            &mut self.document.sections[sec_idx].paragraphs,
-            para_idx,
-            None,
-            stored_end,
-            &styles,
-            self.dpi,
-            hwp3,
-        );
+        if !only_paint {
+            self.fit_cell_grid(sec_idx, para_idx, &styles);
+            let hwp3 = self.document.layout_profile().hwp3_layout();
+            recalculate_section_vpos(
+                &mut self.document.sections[sec_idx].paragraphs,
+                para_idx,
+                None,
+                stored_end,
+                &styles,
+                self.dpi,
+                hwp3,
+            );
+        }
 
+        self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
         self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1488,8 +1500,10 @@ impl DocumentCore {
             self.pending_cell_format_vpos = true;
         }
 
+        self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
         self.rebuild_section_deferred_in_batch(sec_idx);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1568,8 +1582,10 @@ impl DocumentCore {
         }
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
+        self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
         self.rebuild_section_deferred_in_batch(sec_idx);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1630,25 +1646,34 @@ impl DocumentCore {
                 self.document.doc_info.char_shapes.len()
             )));
         }
-        {
+        let old = {
             let cell_para = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)?;
+            let old = cell_para.char_shape_ids_in_range(start_offset, end_offset);
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
+            old
+        };
+        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        if !only_paint {
+            // [#2755] 깊이 ≥ 2 중첩 셀도 최내곽 셀 폭으로 재래핑한다(복원 대상 모양의 내용을 알 수
+            // 없으므로 flat set_char_shape_id_in_cell_native 처럼 무조건).
+            let inner_cpi = path.last().map(|e| e.2).unwrap_or(0);
+            self.reflow_cell_paragraph_by_path(sec_idx, parent_para_idx, path, inner_cpi);
+            // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
+            // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
+            // 배치 경계에서 조각마다 한 번만 돈다.
+            if let Ok(cell_para) =
+                self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)
+            {
+                cell_para.cell_format_vpos_dirty = true;
+            }
+            self.pending_cell_format_vpos = true;
+            let outer_ctrl = path[0].0;
+            self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
         }
-        // [#2755] 깊이 ≥ 2 중첩 셀도 최내곽 셀 폭으로 재래핑한다(복원 대상 모양의 내용을 알 수
-        // 없으므로 flat set_char_shape_id_in_cell_native 처럼 무조건).
-        let inner_cpi = path.last().map(|e| e.2).unwrap_or(0);
-        self.reflow_cell_paragraph_by_path(sec_idx, parent_para_idx, path, inner_cpi);
-        // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
-        // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
-        // 배치 경계에서 조각마다 한 번만 돈다.
-        if let Ok(cell_para) = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path) {
-            cell_para.cell_format_vpos_dirty = true;
-        }
-        self.pending_cell_format_vpos = true;
-        let outer_ctrl = path[0].0;
-        self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
+        self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
         self.rebuild_section_deferred_in_batch(sec_idx);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1678,7 +1703,7 @@ impl DocumentCore {
             )));
         }
 
-        {
+        let old = {
             let cell_para = self.get_cell_paragraph_mut(
                 sec_idx,
                 parent_para_idx,
@@ -1686,32 +1711,38 @@ impl DocumentCore {
                 cell_idx,
                 cell_para_idx,
             )?;
+            let old = cell_para.char_shape_ids_in_range(start_offset, end_offset);
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
+            old
+        };
+        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        if !only_paint {
+            self.reflow_cell_paragraph(
+                sec_idx,
+                parent_para_idx,
+                control_idx,
+                cell_idx,
+                cell_para_idx,
+            );
+            // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
+            // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
+            // 배치 경계에서 조각마다 한 번만 돈다.
+            if let Ok(cell_para) = self.get_cell_paragraph_mut(
+                sec_idx,
+                parent_para_idx,
+                control_idx,
+                cell_idx,
+                cell_para_idx,
+            ) {
+                cell_para.cell_format_vpos_dirty = true;
+            }
+            self.pending_cell_format_vpos = true;
+            self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         }
-
-        self.reflow_cell_paragraph(
-            sec_idx,
-            parent_para_idx,
-            control_idx,
-            cell_idx,
-            cell_para_idx,
-        );
-        // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
-        // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
-        // 배치 경계에서 조각마다 한 번만 돈다.
-        if let Ok(cell_para) = self.get_cell_paragraph_mut(
-            sec_idx,
-            parent_para_idx,
-            control_idx,
-            cell_idx,
-            cell_para_idx,
-        ) {
-            cell_para.cell_format_vpos_dirty = true;
-        }
-        self.pending_cell_format_vpos = true;
-        self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
+        self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
         self.rebuild_section_deferred_in_batch(sec_idx);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,

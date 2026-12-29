@@ -2359,6 +2359,11 @@ impl HeightMeasurer {
         self
     }
 
+    /// Each section of a document has its own edits, but one pass uses one measurer.
+    pub(crate) fn set_session_edited(&mut self, enabled: bool) {
+        self.session_edited = enabled;
+    }
+
     pub fn with_hwp3_origin_flow_spacing_before(mut self, enabled: bool) -> Self {
         self.use_hwp3_origin_flow_spacing_before = enabled;
         self

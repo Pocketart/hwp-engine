@@ -954,6 +954,8 @@ impl DocumentCore {
         location: &FieldLocation,
         value: &str,
     ) -> Result<(), HwpError> {
+        let normalized = crate::model::paragraph::normalize_text_newlines(value);
+        let value = normalized.as_ref();
         if location.nested_path.is_empty() {
             return Err(HwpError::InvalidField(
                 "셀 필드 위치에 중첩 경로 없음".into(),
@@ -1110,6 +1112,8 @@ impl DocumentCore {
         field_range_index: usize,
         value: &str,
     ) -> Result<(), HwpError> {
+        let normalized = crate::model::paragraph::normalize_text_newlines(value);
+        let value = normalized.as_ref();
         let fr = para
             .field_ranges
             .get(field_range_index)

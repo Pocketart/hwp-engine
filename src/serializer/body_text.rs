@@ -439,6 +439,9 @@ fn try_serialize_paragraph_with_msb<S: crate::storage::Storage>(
     records: &mut Vec<Record>,
     storage: &S,
 ) -> Result<(), S::Error> {
+    let cleaned = super::text_controls::without_unwritable_controls(para, storage)?;
+    let para = cleaned.as_ref().unwrap_or(para);
+
     // HWP는 모든 문단에 최소 1개의 PARA_CHAR_SHAPE 엔트리 필요
     // char_shapes가 비어있으면 기본 엔트리(위치 0, char_shape_id 0)를 사용
     let default_char_shape = [CharShapeRef {

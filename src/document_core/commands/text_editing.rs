@@ -1728,6 +1728,8 @@ impl DocumentCore {
                 section.paragraphs.len()
             )));
         }
+        let normalized = normalize_text_newlines(text);
+        let text = normalized.as_ref();
         let new_chars_count = text.chars().count();
         if delete_count > 8
             || new_chars_count > 8

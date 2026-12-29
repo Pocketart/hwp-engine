@@ -18,7 +18,7 @@ use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::event::DocumentEvent;
 use crate::model::header_footer::{Footer, Header, HeaderFooterApply};
-use crate::model::paragraph::{ParaMeta, Paragraph};
+use crate::model::paragraph::{normalize_text_keeping, ParaMeta, Paragraph};
 use crate::renderer::composer::{reflow_line_segs, restamp_indentation, ParagraphBox};
 
 /// HeaderFooterApply → 표시 레이블
@@ -371,6 +371,8 @@ impl DocumentCore {
                     Some(&[(control, 0, hf_para_idx)]),
                 )
             });
+        let normalized = normalize_text_keeping(text, is_hf_field_marker);
+        let text = normalized.as_ref();
         let hf_para = self.get_hf_paragraph_mut(section_idx, is_header, apply_to, hf_para_idx)?;
         let new_chars_count = text.chars().count();
         let inserted_at = super::text_editing::insert_area_text(hf_para, char_offset, text, active);
@@ -656,7 +658,7 @@ impl DocumentCore {
             }
         }
 
-        let normalized = replacement_text.replace("\r\n", "\n").replace('\r', "\n");
+        let normalized = normalize_text_keeping(replacement_text, is_hf_field_marker);
         let lines: Vec<&str> = normalized.split('\n').collect();
         let (cursor_para, cursor_offset);
         {

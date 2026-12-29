@@ -24,6 +24,7 @@ pub mod ole_container;
 pub mod record_writer;
 mod shadow_margin_metadata;
 mod shape_rendering;
+mod text_controls;
 
 pub use cfb_writer::{
     serialize_hwp, serialize_hwp_with_password, serialize_hwp_with_password_and_report,

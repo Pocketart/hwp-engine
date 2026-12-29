@@ -668,6 +668,34 @@ function doDeleteTextImmediate(wasm: WasmBridge, pos: DocumentPosition, count: n
   }
 }
 
+// A caret offset counts letters and inline objects. A text offset counts only letters. The cell
+// functions of the bridge convert the offset, but the body functions expect a text offset.
+
+/** Inserts body text at a caret offset. */
+function insertBodyTextAtCaret(wasm: WasmBridge, pos: DocumentPosition, text: string): void {
+  wasm.insertTextLogical(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, text);
+}
+
+/** Changes the caret offset of a body position into a text offset. */
+function bodyTextPosition(wasm: WasmBridge, pos: DocumentPosition): DocumentPosition {
+  return { ...pos, charOffset: wasm.logicalToTextOffset(pos.sectionIndex, pos.paragraphIndex, pos.charOffset) };
+}
+
+function hasBodyObjects(wasm: WasmBridge, pos: DocumentPosition): boolean {
+  return !isCell(pos) && !!wasm.hasBodyInlineCaretSlots?.(pos.sectionIndex, pos.paragraphIndex);
+}
+
+/** Inserts text at the caret, in the body or in a cell. */
+function insertTextAtCaret(wasm: WasmBridge, pos: DocumentPosition, text: string): void {
+  if (hasBodyObjects(wasm, pos)) insertBodyTextAtCaret(wasm, pos, text);
+  else doInsertTextImmediate(wasm, pos, text);
+}
+
+/** Deletes text that `insertTextAtCaret` inserted at the same position. */
+function deleteTextAtCaret(wasm: WasmBridge, pos: DocumentPosition, count: number): void {
+  doDeleteTextImmediate(wasm, hasBodyObjects(wasm, pos) ? bodyTextPosition(wasm, pos) : pos, count);
+}
+
 function doGetTextRange(wasm: WasmBridge, pos: DocumentPosition, count: number): string {
   if (isNestedCell(pos)) {
     return wasm.getTextInCellByPath(pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, count, true);
@@ -775,8 +803,7 @@ export class InsertTextCommand implements EditCommand {
 
   execute(wasm: WasmBridge): DocumentPosition {
     this.lastMutationEffects = NO_TEXT_MUTATION_EFFECTS;
-    if (!this.replacedText && !isCell(this.position)
-      && wasm.hasBodyInlineCaretSlots?.(this.position.sectionIndex, this.position.paragraphIndex)) {
+    if (!this.replacedText && hasBodyObjects(wasm, this.position)) {
       this.bodyLogical = true;
     }
     if (this.replacedText) {
@@ -801,9 +828,9 @@ export class InsertTextCommand implements EditCommand {
       const fragmentId = this.charFormat ? captureTextFragment(wasm, this.position) : null;
       if (fragmentId !== null) this.fragmentIds = [fragmentId];
       try {
-        wasm.insertTextLogical(this.position.sectionIndex, this.position.paragraphIndex, this.position.charOffset, this.text);
+        insertBodyTextAtCaret(wasm, this.position, this.text);
         if (this.charFormat) {
-          const from = wasm.logicalToTextOffset(this.position.sectionIndex, this.position.paragraphIndex, this.position.charOffset);
+          const from = bodyTextPosition(wasm, this.position).charOffset;
           applyCharShapeModsToRange(wasm, this.position, from, from + charCount(this.text), this.charFormat);
         }
       } catch (error) {
@@ -852,7 +879,7 @@ export class InsertTextCommand implements EditCommand {
     const position = isCell(this.position) ? this.position : {
       ...this.position,
       charOffset: this.bodyLogical
-        ? wasm.logicalToTextOffset(this.position.sectionIndex, this.position.paragraphIndex, this.position.charOffset)
+        ? bodyTextPosition(wasm, this.position).charOffset
         : Math.min(
         this.position.charOffset,
         wasm.getParagraphLength(this.position.sectionIndex, this.position.paragraphIndex) - charCount(this.text),
@@ -1065,13 +1092,13 @@ export class InsertLineBreakCommand implements EditCommand {
   constructor(private position: DocumentPosition) {}
 
   execute(wasm: WasmBridge): DocumentPosition {
-    doInsertTextImmediate(wasm, this.position, '\n');
+    insertTextAtCaret(wasm, this.position, '\n');
     const newPos = { ...this.position, charOffset: this.position.charOffset + 1 };
     return newPos;
   }
 
   undo(wasm: WasmBridge): DocumentPosition {
-    doDeleteTextImmediate(wasm, this.position, 1);
+    deleteTextAtCaret(wasm, this.position, 1);
     return { ...this.position };
   }
 
@@ -1087,13 +1114,13 @@ export class InsertTabCommand implements EditCommand {
   constructor(private position: DocumentPosition) {}
 
   execute(wasm: WasmBridge): DocumentPosition {
-    doInsertTextImmediate(wasm, this.position, '\t');
+    insertTextAtCaret(wasm, this.position, '\t');
     const newPos = { ...this.position, charOffset: this.position.charOffset + 1 };
     return newPos;
   }
 
   undo(wasm: WasmBridge): DocumentPosition {
-    doDeleteTextImmediate(wasm, this.position, 1);
+    deleteTextAtCaret(wasm, this.position, 1);
     return { ...this.position };
   }
 

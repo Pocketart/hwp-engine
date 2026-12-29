@@ -31,6 +31,7 @@ pub mod provenance;
 pub mod raw_provenance;
 pub mod section_tail;
 pub mod shape;
+pub(crate) mod stored_deflate;
 pub mod style;
 pub mod table;
 pub(crate) mod table_row_grid;

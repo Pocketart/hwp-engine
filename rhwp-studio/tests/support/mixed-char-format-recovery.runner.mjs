@@ -110,7 +110,7 @@ for (const cell of [false, true]) {
   assert.deepEqual(f.state, f.before);
   f.history.redo(f.wasm);
   assert.deepEqual(f.state, after);
-  assert.equal(f.batches() > 0, cell);
+  assert.ok(f.batches() > 0, 'a body selection also uses a batch');
 }
 
 {

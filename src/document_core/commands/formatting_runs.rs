@@ -3,7 +3,9 @@ use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::event::DocumentEvent;
 use crate::model::paragraph::{CharShapeRun, Paragraph};
-use crate::renderer::composer::{reflow_line_segs, ParagraphBox};
+use crate::renderer::composer::{
+    paragraph_flow_end, recalculate_section_vpos, reflow_line_segs, ParagraphBox,
+};
 use crate::renderer::page_layout::PageLayoutInfo;
 
 fn range_error(detail: impl std::fmt::Display) -> HwpError {
@@ -124,8 +126,21 @@ impl DocumentCore {
             self.dpi,
         );
         let paragraph = &mut self.document.sections[sec].paragraphs[para];
+        let stored_end = paragraph_flow_end(paragraph);
         paragraph.restore_char_shape_runs(start, end, &runs);
         reflow_line_segs(paragraph, available, &styles, self.dpi);
+        // The paragraphs below follow the new height, the same as in `apply_char_format_native`.
+        self.fit_cell_grid(sec, para, &styles);
+        let hwp3 = self.document.layout_profile().hwp3_layout();
+        recalculate_section_vpos(
+            &mut self.document.sections[sec].paragraphs,
+            para,
+            None,
+            stored_end,
+            &styles,
+            self.dpi,
+            hwp3,
+        );
         self.document.sections[sec].raw_stream = None;
         self.rebuild_paragraph_deferred_in_batch(sec, para);
         self.event_log.push(DocumentEvent::CharFormatChanged {
@@ -161,6 +176,11 @@ impl DocumentCore {
         } else {
             self.reflow_cell_paragraph_by_path(sec, para, path, cell_para);
         }
+        // The paragraphs below follow the new height, the same as in `set_char_shape_id_in_cell_by_path`.
+        if let Ok(paragraph) = self.get_cell_paragraph_mut_by_path(sec, para, path) {
+            paragraph.cell_format_vpos_dirty = true;
+        }
+        self.pending_cell_format_vpos = true;
         self.mark_cell_control_dirty(sec, para, path[0].0);
         self.document.sections[sec].raw_stream = None;
         self.rebuild_section_deferred_in_batch(sec);

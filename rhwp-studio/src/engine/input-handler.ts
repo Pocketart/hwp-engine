@@ -397,6 +397,7 @@ export class InputHandler {
   private protectedCellHoverEl: HTMLDivElement | null = null;
   private deferredPaginationFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private deferredPaginationPending = false;
+  private deferredPaginationNeedsIdleFlush = false;
   private readonly deferredPaginationRunner: DeferredPaginationRunner;
   private rawTextMutationEffects = new TextMutationEffectAccumulator();
   private pendingTextEditDamage: TextMutationEffects | null = null;
@@ -3817,7 +3818,17 @@ export class InputHandler {
   private scheduleDeferredPaginationFlush(): void {
     this.cancelDeferredPaginationFlush();
     this.deferredPaginationPending = true;
+    // No job in steps completes the layout after a letter in a nested table. Thus the page limit
+    // does not apply. One idle flush for a group of letters costs less than one layout for each.
+    if (this.deferredPaginationNeedsIdleFlush && !this.deferredPaginationRunner.hasPendingWork()) {
+      this.startDeferredPaginationFlushTimer();
+      return;
+    }
     if (!this.shouldAutoFlushDeferredPagination()) return;
+    this.startDeferredPaginationFlushTimer();
+  }
+
+  private startDeferredPaginationFlushTimer(): void {
     this.deferredPaginationFlushTimer = setTimeout(() => {
       this.flushDeferredPaginationIfNeeded('idle-auto');
     }, DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS);
@@ -3863,6 +3874,8 @@ export class InputHandler {
 
     const replacesPendingJob = this.deferredPaginationRunner.hasPendingWork();
     this.cancelDeferredPaginationFlush();
+    this.deferredPaginationNeedsIdleFlush = effects.needsIdleFlush === true
+      || (this.deferredPaginationPending && this.deferredPaginationNeedsIdleFlush);
     this.deferredPaginationPending = true;
     if (!effects.flowChanged && !replacesPendingJob) return false;
 

@@ -2072,7 +2072,7 @@ export class CursorState {
       if (ppi + 1 < paraCount) {
         this.position = { sectionIndex: sec, paragraphIndex: ppi + 1, charOffset: 0 };
       } else if (ppi > 0) {
-        const prevLen = this.wasm.getParagraphLength(sec, ppi - 1);
+        const prevLen = this.wasm.getParagraphLength(sec, ppi - 1, true);
         this.position = { sectionIndex: sec, paragraphIndex: ppi - 1, charOffset: prevLen };
       }
     }
@@ -2194,7 +2194,7 @@ export class CursorState {
       return { sectionIndex: sec, paragraphIndex: ppi + 1, charOffset: 0 };
     }
     if (ppi > 0) {
-      const prevLen = this.wasm.getParagraphLength(sec, ppi - 1);
+      const prevLen = this.wasm.getParagraphLength(sec, ppi - 1, true);
       return { sectionIndex: sec, paragraphIndex: ppi - 1, charOffset: prevLen };
     }
     return null;

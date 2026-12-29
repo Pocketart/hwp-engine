@@ -94,8 +94,8 @@ function insertNote(
     operationType: kind === 'footnote' ? 'insertFootnote' : 'insertEndnote',
     operation: (wasm) => {
       result = kind === 'footnote'
-        ? wasm.insertFootnote(pos.sectionIndex, pos.paragraphIndex, pos.charOffset)
-        : wasm.insertEndnote(pos.sectionIndex, pos.paragraphIndex, pos.charOffset);
+        ? wasm.insertFootnote(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, true)
+        : wasm.insertEndnote(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, true);
       if (!result.ok) throw new Error(`[insert:${kind}] 삽입 실패`);
       return pos;
     },
@@ -204,7 +204,7 @@ export const insertCommands: CommandDef[] = [
         operation: (wasm) => {
           result = wasm.insertEquation(
             pos.sectionIndex, pos.paragraphIndex, pos.charOffset,
-            '', defaultFontSize, defaultColor,
+            '', defaultFontSize, defaultColor, true,
           );
           if (!result.ok) throw new Error('[insert:equation] 삽입 실패');
           return pos;

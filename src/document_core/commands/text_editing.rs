@@ -5120,8 +5120,8 @@ impl DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
 
         // 문단 분리
-        let mut new_para =
-            self.document.sections[section_idx].paragraphs[para_idx].split_at(char_offset);
+        let mut new_para = self.document.sections[section_idx].paragraphs[para_idx]
+            .split_at_join(char_offset, restore_meta.as_ref());
         if let Some(meta) = restore_meta {
             restore_para_meta(&mut new_para, meta, &self.document.doc_info.para_shapes);
         }
@@ -5668,8 +5668,10 @@ impl DocumentCore {
         let current_para = self.document.sections[section_idx]
             .paragraphs
             .remove(para_idx);
-        let removed_meta =
-            super::super::helpers::removed_para_meta_field(&current_para.capture_meta());
+        let removed_meta = super::super::helpers::removed_para_meta_field(
+            &current_para
+                .capture_join_meta(&self.document.sections[section_idx].paragraphs[prev_idx]),
+        );
         let merge_point =
             self.document.sections[section_idx].paragraphs[prev_idx].merge_from(&current_para);
         self.inherit_text_reflowed_table_controls(
@@ -6015,7 +6017,7 @@ impl DocumentCore {
             cell_para_idx,
         )?;
         let original_vpos = cell_para.line_segs.first().map(|seg| seg.vertical_pos);
-        let mut new_para = cell_para.split_at(char_offset);
+        let mut new_para = cell_para.split_at_join(char_offset, restore_meta.as_ref());
         if let Some(meta) = restore_meta {
             restore_para_meta(&mut new_para, meta, &self.document.doc_info.para_shapes);
         }
@@ -6116,6 +6118,7 @@ impl DocumentCore {
     /// 셀 내부 문단 병합 (네이티브 에러 타입)
     ///
     /// cell_para_idx 문단을 이전 문단(cell_para_idx - 1)에 병합한다.
+    /// The returned `charOffset` is a caret offset, the same as the offset that a split expects.
     pub fn merge_paragraph_in_cell_native(
         &mut self,
         section_idx: usize,
@@ -6169,12 +6172,16 @@ impl DocumentCore {
                         HwpError::RenderError("지정된 표 컨트롤에 캡션이 없습니다".to_string())
                     })?;
                     let removed = cap.paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = cap.paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
+                    merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
+                    cap.paragraphs[prev_idx].merge_from(&removed);
                 } else {
                     let removed = table.cells[cell_idx].paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = table.cells[cell_idx].paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta =
+                        removed.capture_join_meta(&table.cells[cell_idx].paragraphs[prev_idx]);
+                    merge_point =
+                        logical_paragraph_length(&table.cells[cell_idx].paragraphs[prev_idx]);
+                    table.cells[cell_idx].paragraphs[prev_idx].merge_from(&removed);
                 }
             }
             Some(Control::Shape(shape)) if cell_idx == 65534 => {
@@ -6182,14 +6189,16 @@ impl DocumentCore {
                     HwpError::RenderError("지정된 도형 컨트롤에 캡션이 없습니다".to_string())
                 })?;
                 let removed = cap.paragraphs.remove(cell_para_idx);
-                removed_meta = removed.capture_meta();
-                merge_point = cap.paragraphs[prev_idx].merge_from(&removed);
+                removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
+                merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
+                cap.paragraphs[prev_idx].merge_from(&removed);
             }
             Some(Control::Shape(shape)) => {
                 if let Some(tb) = super::super::helpers::get_textbox_at_mut(shape, cell_idx) {
                     let removed = tb.paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = tb.paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta = removed.capture_join_meta(&tb.paragraphs[prev_idx]);
+                    merge_point = logical_paragraph_length(&tb.paragraphs[prev_idx]);
+                    tb.paragraphs[prev_idx].merge_from(&removed);
                 } else {
                     return Err(HwpError::RenderError(
                         "지정된 Shape 컨트롤에 텍스트 박스가 없습니다".to_string(),
@@ -6199,8 +6208,9 @@ impl DocumentCore {
             Some(Control::Picture(pic)) => {
                 if let Some(ref mut cap) = pic.caption {
                     let removed = cap.paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = cap.paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
+                    merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
+                    cap.paragraphs[prev_idx].merge_from(&removed);
                 } else {
                     return Err(HwpError::RenderError(
                         "지정된 그림 컨트롤에 캡션이 없습니다".to_string(),
@@ -7888,7 +7898,8 @@ impl DocumentCore {
                     .line_segs
                     .first()
                     .map(|seg| seg.vertical_pos);
-                let mut new_para = paragraphs[cell_para_idx].split_at(char_offset);
+                let mut new_para =
+                    paragraphs[cell_para_idx].split_at_join(char_offset, restore_meta.as_ref());
                 if let Some(meta) = restore_meta {
                     restore_para_meta(&mut new_para, meta, &self.document.doc_info.para_shapes);
                 }
@@ -8017,7 +8028,7 @@ impl DocumentCore {
                     .first()
                     .map(|seg| seg.vertical_pos);
                 let removed = paragraphs.remove(cell_para_idx);
-                removed_meta = Some(removed.capture_meta());
+                removed_meta = Some(removed.capture_join_meta(&paragraphs[prev_idx]));
                 let previous = &mut paragraphs[prev_idx];
                 merge_point = logical_paragraph_length(previous);
                 previous.merge_from(&removed);

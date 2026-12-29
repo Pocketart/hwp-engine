@@ -102,7 +102,7 @@ impl DocumentCore {
         if offset > paragraph.text.chars().count() {
             return Err(invalid("글자 자리가 문단 끝을 넘습니다"));
         }
-        let insert_idx = insert_point_bookmark(paragraph, offset, name);
+        let insert_idx = insert_point_bookmark(paragraph, offset, name, None);
         self.shift_active_field(place, insert_idx, true);
         self.bookmark_edited(place);
         Ok(r#"{"ok":true}"#.to_string())
@@ -443,6 +443,19 @@ impl DocumentCore {
         char_offset: usize,
         name: &str,
     ) -> Result<String, HwpError> {
+        self.add_bookmark_at_control(sec, para, char_offset, name, None)
+    }
+
+    /// `control_idx` is the place in `controls`. Without it, the bookmark goes after all controls
+    /// at `char_offset`.
+    pub(crate) fn add_bookmark_at_control(
+        &mut self,
+        sec: usize,
+        para: usize,
+        char_offset: usize,
+        name: &str,
+        control_idx: Option<usize>,
+    ) -> Result<String, HwpError> {
         if name.trim().is_empty() {
             return Ok(r#"{"ok":false,"error":"책갈피 이름을 입력하세요."}"#.to_string());
         }
@@ -466,7 +479,7 @@ impl DocumentCore {
             .get_mut(para)
             .ok_or_else(|| HwpError::RenderError("문단 범위 초과".into()))?;
 
-        let insert_idx = insert_point_bookmark(paragraph, char_offset, name);
+        let insert_idx = insert_point_bookmark(paragraph, char_offset, name, control_idx);
         if let Some(active) = self.active_field.as_mut() {
             if active.section_idx == sec
                 && active.para_idx == para
@@ -901,8 +914,14 @@ fn crosses(
 }
 
 /// 문단의 글자 자리에 보통 책갈피를 넣고 그 컨트롤 번호를 돌려준다. 같은 자리의 개체·각주 뒤에 든다.
-fn insert_point_bookmark(paragraph: &mut Paragraph, char_offset: usize, name: &str) -> usize {
-    let insert_idx = find_control_insert_index(paragraph, char_offset);
+fn insert_point_bookmark(
+    paragraph: &mut Paragraph,
+    char_offset: usize,
+    name: &str,
+    control_idx: Option<usize>,
+) -> usize {
+    let insert_idx =
+        control_idx.unwrap_or_else(|| find_control_insert_index(paragraph, char_offset));
     paragraph.controls.insert(
         insert_idx,
         Control::Bookmark(Bookmark {

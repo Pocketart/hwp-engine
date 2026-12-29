@@ -3,7 +3,7 @@
 use super::super::helpers::{
     get_textbox_from_shape, logical_paragraph_length, logical_to_text_offset,
 };
-use super::super::queries::rendering::FocusedPageTreePatch;
+use super::super::queries::rendering::{FocusedPageTreePatch, PageBeforeEdit};
 use super::clipboard::text_to_split_logical_offset;
 use super::formatting::restore_para_meta;
 use crate::document_core::{
@@ -1633,6 +1633,32 @@ pub(crate) struct LocalBodyTextEdit {
     flow_changed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) affected_page_index: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    focused_page_patch: Option<FocusedPagePatchReply>,
+}
+
+/// The same fields as `focused_page_tree_patch_json_suffix` writes for a cell.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FocusedPagePatchReply {
+    page_index: u32,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl From<FocusedPageTreePatch> for FocusedPagePatchReply {
+    fn from(patch: FocusedPageTreePatch) -> Self {
+        let rect = patch.dirty_rect;
+        Self {
+            page_index: patch.page_index,
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        }
+    }
 }
 
 /// The old single line and the first following line bound the effect of a
@@ -1642,6 +1668,7 @@ struct BodyEditPage {
     profile: crate::model::provenance::LayoutCompatibilityProfile,
     row: LineSeg,
     following: Option<(usize, i32)>,
+    kept: Option<PageBeforeEdit>,
 }
 
 impl BodyEditPage {
@@ -1650,7 +1677,7 @@ impl BodyEditPage {
         core: &DocumentCore,
         section_idx: usize,
         para_idx: usize,
-    ) -> Option<u32> {
+    ) -> Option<(u32, Option<PageBeforeEdit>)> {
         let paragraphs = &core.document.sections[section_idx].paragraphs;
         (self.profile == core.effective_layout_profile()
             && paragraphs[para_idx].line_segs.as_slice() == std::slice::from_ref(&self.row)
@@ -1660,7 +1687,7 @@ impl BodyEditPage {
                     .first()
                     .is_some_and(|row| row.vertical_pos == y)
             }))
-        .then_some(self.page)
+        .then_some((self.page, self.kept))
     }
 }
 
@@ -1716,6 +1743,7 @@ impl DocumentCore {
         let flow_before = body_paragraph_flow_signature(para);
         let local_page =
             self.page_for_plain_body_edit(section_idx, para_idx, char_offset, delete_count, text);
+        let mut focused_page_patch = None;
         let old_col = self
             .para_column_map
             .get(section_idx)
@@ -1769,11 +1797,13 @@ impl DocumentCore {
                 .cell_grid()
                 .is_some();
             let flow_changed = flow_before != flow_after || cell_grid_section;
-            let affected_page_index = local_page
+            let unchanged = local_page
                 .filter(|_| !flow_changed)
                 .and_then(|before| before.unchanged_page(self, section_idx, para_idx));
-            if let Some(page) = affected_page_index {
-                self.recompose_body_paragraph_on_page(section_idx, para_idx, page);
+            let affected_page_index = unchanged.as_ref().map(|(page, _)| *page);
+            if let Some((page, kept)) = unchanged {
+                focused_page_patch =
+                    self.recompose_body_paragraph_on_page(section_idx, para_idx, page, kept);
             } else {
                 self.recompose_paragraph(section_idx, para_idx);
                 if !self.batch_mode {
@@ -1858,6 +1888,7 @@ impl DocumentCore {
                 && (self.batch_mode || !flow_changed),
             flow_changed,
             affected_page_index,
+            focused_page_patch: focused_page_patch.map(Into::into),
         })
     }
 
@@ -1970,6 +2001,7 @@ impl DocumentCore {
             profile: self.effective_layout_profile(),
             row: para.line_segs[0].clone(),
             following,
+            kept: self.page_before_edit(*page, section_idx, para_idx),
         })
     }
 
@@ -2386,11 +2418,11 @@ impl DocumentCore {
                 stored_end_for_reset,
                 retained_origin,
             );
-            if let Some(page) = local_page
+            if let Some((page, kept)) = local_page
                 .filter(|_| retained_origin.is_none())
                 .and_then(|before| before.unchanged_page(self, section_idx, para_idx))
             {
-                self.recompose_body_paragraph_on_page(section_idx, para_idx, page);
+                self.recompose_body_paragraph_on_page(section_idx, para_idx, page, kept);
                 self.set_caret_position_native(section_idx, para_idx, caret_char_offset);
                 return Ok(Some(page));
             }

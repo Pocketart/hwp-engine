@@ -5,6 +5,9 @@ mod metafile_fonts;
 #[path = "rendering_metafile_resources.rs"]
 mod metafile_resources;
 
+mod edited_line;
+pub(crate) use edited_line::PageBeforeEdit;
+
 use super::super::helpers::color_ref_to_css;
 use crate::document_core::{
     header_footer_apply_from_u8, DeferredPaginationJobState, DeferredPaginationStepResult,
@@ -1662,7 +1665,7 @@ impl DocumentCore {
                 return Ok(Arc::clone(tree));
             }
         }
-        let result = self.build_page_tree_with_header_footer_override(page_num, None, false);
+        let result = self.build_page_tree_with_header_footer_override(page_num, None, None, false);
         self.layout_engine.set_show_editor_visuals(true);
         self.layout_engine
             .set_show_control_codes(self.show_control_codes);
@@ -5264,11 +5267,13 @@ impl DocumentCore {
         section_idx: usize,
         para_idx: usize,
         page: u32,
-    ) {
+        kept: Option<PageBeforeEdit>,
+    ) -> Option<FocusedPageTreePatch> {
         self.compose_edited_paragraph(section_idx, para_idx);
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
         self.invalidate_page_tree_cache_page(page);
+        self.keep_page_after_edit(page, section_idx, para_idx, kept?)
     }
 
     fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) {
@@ -9403,6 +9408,7 @@ impl DocumentCore {
         let tree = Arc::new(self.build_page_tree_with_header_footer_override(
             page_num,
             Some((section_idx, is_header, apply_to)),
+            None,
             true,
         )?);
         *self.header_footer_preview_tree_cache.borrow_mut() = Some((key, Arc::clone(&tree)));
@@ -9411,13 +9417,23 @@ impl DocumentCore {
 
     /// 페이지 렌더 트리를 빌드한다.
     pub(crate) fn build_page_tree(&self, page_num: u32) -> Result<PageRenderTree, HwpError> {
-        self.build_page_tree_with_header_footer_override(page_num, None, true)
+        self.build_page_tree_with_header_footer_override(page_num, None, None, true)
+    }
+
+    /// Of this page only one paragraph, without the numbers of the paragraphs before it.
+    fn build_tree_of_paragraph(
+        &self,
+        page_num: u32,
+        para_idx: usize,
+    ) -> Result<PageRenderTree, HwpError> {
+        self.build_page_tree_with_header_footer_override(page_num, None, Some(para_idx), true)
     }
 
     fn build_page_tree_with_header_footer_override(
         &self,
         page_num: u32,
         header_footer_override: Option<(usize, bool, u8)>,
+        only_paragraph: Option<usize>,
         show_editor_visuals: bool,
     ) -> Result<PageRenderTree, HwpError> {
         if let Some(error) = &self.body_page_field_error {
@@ -9428,7 +9444,9 @@ impl DocumentCore {
         use crate::renderer::pagination::PageItem;
 
         // [#4126/#4128 회귀 가드] 콜드 캐럿 질의의 O(pages) 빌드 폭증 판별용 작업량 카운터.
-        crate::diagnostics::perf_counters::record_page_tree_build();
+        if only_paragraph.is_none() {
+            crate::diagnostics::perf_counters::record_page_tree_build();
+        }
 
         self.layout_engine
             .set_show_transparent_borders(self.show_transparent_borders);
@@ -9464,7 +9482,19 @@ impl DocumentCore {
         let master_override = header_footer_override.and_then(|(section_idx, _, apply_to)| {
             crate::document_core::master_page_slot(apply_to).map(|slot| (section_idx, slot))
         });
-        let overridden_page_content = if let Some((section_idx, slot)) = master_override {
+        let overridden_page_content = if let Some(para_idx) = only_paragraph {
+            let mut page_content = base_page_content.clone();
+            page_content.active_header = None;
+            page_content.active_footer = None;
+            page_content.page_number_pos = None;
+            page_content.footnotes.clear();
+            page_content.active_master_page = None;
+            page_content.extra_master_pages.clear();
+            for column in &mut page_content.column_contents {
+                column.items.retain(|item| item.para_index() == para_idx);
+            }
+            Some(page_content)
+        } else if let Some((section_idx, slot)) = master_override {
             // 바탕쪽 편집 화면: 그 쪽 용지에 고칠 바탕쪽 하나만 그린다(아래에서 본문·머리말 등을 뺀다).
             self.master_page_ref(section_idx, slot)?;
             let mut page_content = base_page_content.clone();
@@ -9576,7 +9606,7 @@ impl DocumentCore {
             .map(|p| p.pages.len())
             .sum();
         let local_idx = (page_num as usize).saturating_sub(sec_page_offset);
-        {
+        if only_paragraph.is_none() {
             let mut replayed_partial: std::collections::HashSet<(usize, usize)> =
                 std::collections::HashSet::new();
             // 이전 구역들의 모든 페이지 replay

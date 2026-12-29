@@ -32,6 +32,7 @@ thread_local! {
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_PAGE_TREE_LINES_REPLACED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_FRAME_LAYOUTS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_KEY_COPIES: Cell<u64> = const { Cell::new(0) };
@@ -213,6 +214,15 @@ pub fn thread_tables_measured() -> u64 {
 
 pub(crate) fn record_table_measured() {
     THREAD_TABLES_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Pages whose tree this thread kept while an edit changed one line of it.
+pub fn thread_page_tree_lines_replaced() -> u64 {
+    THREAD_PAGE_TREE_LINES_REPLACED.with(Cell::get)
+}
+
+pub(crate) fn record_page_tree_line_replaced() {
+    THREAD_PAGE_TREE_LINES_REPLACED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Tables whose stored lines this thread compared with their cells.

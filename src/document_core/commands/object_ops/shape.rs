@@ -1418,7 +1418,6 @@ impl DocumentCore {
                     font_line_heights_refreshed: false,
                     paint_clip: None,
                     list_attr: 0,
-                    vertical_all: false,
                     text_margin_explicit: false,
                     vertical_align: crate::model::table::VerticalAlign::Top,
                     margin_left: 283,

@@ -161,13 +161,16 @@ impl<'a> PersistenceInputs<'a> {
 
 impl LoadedFrames {
     fn capture(document: &Document) -> Self {
-        match Self::capture_with_storage(document, &crate::storage::Unbounded) {
+        match Self::capture_with_storage(document, false, &crate::storage::Unbounded) {
             Ok(value) => value,
             Err(never) => match never {},
         }
     }
+    /// `just_sealed`: `seal_body_raw_provenance` ran and nothing changed the sections after it, so
+    /// its hash of each section is the hash of the current model.
     fn capture_with_storage<S: crate::storage::Storage>(
         document: &Document,
+        just_sealed: bool,
         storage: &S,
     ) -> Result<Self, S::Error> {
         Ok(Self {
@@ -175,7 +178,11 @@ impl LoadedFrames {
             sections: storage.try_collect(document.sections.iter().map(|section| {
                 let inputs = PersistenceInputs::section_with_storage(section, storage)?;
                 Ok(LoadedSection {
-                    model: section_model_digest(section),
+                    model: section
+                        .raw_provenance
+                        .as_ref()
+                        .filter(|_| just_sealed)
+                        .map_or_else(|| section_model_digest(section), |seal| seal.model_digest),
                     persistence: record_digest(&inputs.paragraphs),
                     characters: inputs.characters,
                     text_fingerprint: inputs.text_fingerprint,
@@ -226,17 +233,32 @@ impl LoadedFrames {
 impl DocumentCore {
     /// 로드 픽스업·첫 페이지 구성 또는 명시적인 문서 교체를 완료한 지점만 호출한다.
     pub(crate) fn capture_loaded_source_frames(&mut self) {
-        match self.capture_loaded_source_frames_with_storage(&crate::storage::Unbounded) {
+        match self.capture_source_frames(false, &crate::storage::Unbounded) {
             Ok(()) => (),
             Err(never) => match never {},
         }
     }
-    pub(crate) fn capture_loaded_source_frames_with_storage<S: crate::storage::Storage>(
+
+    /// Seals the sections of an opened document, then captures them. Each section is hashed one
+    /// time.
+    pub(crate) fn seal_and_capture_loaded_source_frames<S: crate::storage::Storage>(
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
-        self.render_normalization.loaded_frames =
-            Some(LoadedFrames::capture_with_storage(&self.document, storage)?);
+        self.document.seal_body_raw_provenance();
+        self.capture_source_frames(true, storage)
+    }
+
+    fn capture_source_frames<S: crate::storage::Storage>(
+        &mut self,
+        just_sealed: bool,
+        storage: &S,
+    ) -> Result<(), S::Error> {
+        self.render_normalization.loaded_frames = Some(LoadedFrames::capture_with_storage(
+            &self.document,
+            just_sealed,
+            storage,
+        )?);
         // [#8941] 같은 "불러온 원본" 시점에 참조 없는 BinData 도 기록한다.
         self.loaded_unreferenced_bin_data =
             crate::document_core::commands::bin_data_prune::unreferenced_bin_data_retention_keys(

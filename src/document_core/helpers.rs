@@ -1413,18 +1413,7 @@ pub(crate) fn css_color_to_hwp_bgr(css: &str) -> Option<u32> {
     }
 }
 
-/// HTML 엔티티를 디코딩한다.
-pub(crate) fn decode_html_entities(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&nbsp;", " ")
-        .replace("&#160;", " ")
-        .replace("&#xA0;", " ")
-}
+pub(crate) use super::html_entities::decode_html_entities;
 
 /// HTML 태그를 제거하고 텍스트만 추출한다.
 pub(crate) fn html_strip_tags(html: &str) -> String {

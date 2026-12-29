@@ -956,8 +956,7 @@ export class DeleteTextCommand implements EditCommand {
     } else {
       doInsertTextImmediate(wasm, this.position, this.deletedText);
     }
-    const restoredLen = this.deletedText.length;
-    return { ...this.position, charOffset: this.position.charOffset + restoredLen };
+    return { ...this.position, charOffset: this.position.charOffset + charCount(this.deletedText) };
   }
 
   failureRecovery(): RollbackOutcome {

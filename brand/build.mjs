@@ -49,6 +49,11 @@ const LETTERS = {
   w: [126, 'M0 0L31 98L62 14L93 98L124 0'],
   p: [104, 'M0 0V146M0 50A50 50 0 1 1 0 50.1'],
   '-': [60, 'M4 54H52'],
+  // The Korean name has the same height as a letter with a stem, from -46 to 100. The circle of 한 is the window of the rocket.
+  로: [124, 'M16-42H108V-9H16V25H110M62 34V84M2 84H122'],
+  켓: [122, 'M4-42H60C60-4 40 24 6 38M8-8H54M72-6H92M92-42V40M118-46V46M62 50C60 74 42 92 12 100M62 58C70 80 88 94 114 100'],
+  한: [124, 'M44-46V-42M8-24H80M44-8A22 22 0 1 1 43.9-8M104-46V48M104 2H124M20 64V100H112'],
+  글: [122, 'M16-46H108C108-34 107-27 105-20M2 8H120M16 38H106V68H16V98H110'],
 }
 function word(text, paint, weight = 23, gap = 32) {
   let x = 0
@@ -60,13 +65,19 @@ function word(text, paint, weight = 23, gap = 32) {
   }
   return { width: x - gap, svg: `<g fill="none" stroke="${paint}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round">${parts.join('')}</g>` }
 }
+const HEAT = [C.sun, C.orange, C.fire]
+/** The colors of a logo on a light page. The yellow of the fire is hard to read there. */
+const LIGHT = [C.night, ['#F2600C', C.fire, '#C4124A']]
+const NAMES = { en: ['rocket', '-hwp', 23, 32, 30], ko: ['로켓', '한글', 18, 26, 34] }
 /** The complete name, which leans to the right as if it moves. `ink` is the color of the first word, `heat` of the second. */
-function name(ink, heat = [C.sun, C.orange, C.fire]) {
-  const first = word('rocket', ink)
-  const second = word('-hwp', 'url(#word)')
-  const paint = `<linearGradient id="word" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${second.width}" y2="0">${heat.map((color, i) => `<stop offset="${i / 2}" stop-color="${color}"/>`).join('')}</linearGradient>`
+function name(ink, heat = HEAT, language = 'en') {
+  const [one, two, weight, gap, between] = NAMES[language]
+  const id = `word-${language}`
+  const first = word(one, ink, weight, gap)
+  const second = word(two, heat ? `url(#${id})` : ink, weight, gap)
+  const paint = heat ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${second.width}" y2="0">${heat.map((color, i) => `<stop offset="${i / 2}" stop-color="${color}"/>`).join('')}</linearGradient>` : ''
   const flat = (svg) => svg.replace(/<path transform="translate\((\d+)\)" d="([^"]+)"\/>/g, (_, x, d) => `<path d="${move(d, +x)}"/>`)
-  return { width: first.width + 30 + second.width, defs: paint, svg: `<g transform="skewX(-9)">${first.svg}<g transform="translate(${first.width + 30})">${flat(second.svg)}</g></g>` }
+  return { width: first.width + between + second.width, defs: paint, svg: `<g transform="skewX(-9)">${first.svg}<g transform="translate(${first.width + between})">${flat(second.svg)}</g></g>` }
 }
 /** Moves a path to the right, so one color can go over several letters. */
 function move(d, x) {
@@ -83,17 +94,46 @@ const svg = (width, height, body, more = '') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="rocket-hwp"><defs>${gradients}${more}</defs>${body}</svg>\n`
 
 const TILT = 'rotate(38)'
-/** The icon of an app: the rocket on the night sky. `round` is the radius of the corners, `size` the part that it fills. */
-const icon = (round, size = 1) => svg(512, 512, `<rect width="512" height="512" rx="${round}" fill="url(#sky)"/>
+/** What each drawing really covers, in its own units: left, top, right, bottom. Measured in the painted picture. */
+const BOUNDS = { ship: [-217, -134, 111, 229], en: [-28, -58, 1177, 158], ko: [-21, -55, 584, 109] }
+const wide = (kind) => BOUNDS[kind][2] - BOUNDS[kind][0]
+const high = (kind) => BOUNDS[kind][3] - BOUNDS[kind][1]
+/** Puts the middle of a drawing on a point. */
+function put(kind, x, y, scale, drawing) {
+  const [left, top, right, bottom] = BOUNDS[kind]
+  return `<g transform="translate(${+(x - ((left + right) / 2) * scale).toFixed(2)} ${+(y - ((top + bottom) / 2) * scale).toFixed(2)}) scale(${+scale.toFixed(4)})">${drawing}</g>`
+}
+const tilted = (drawing) => `<g transform="${TILT}">${drawing}</g>`
+/** The icon of an app: the rocket on the night sky. `round` is the radius of the corners, `size` the part of the height that it fills. */
+const icon = (round, size) => svg(512, 512, `<rect width="512" height="512" rx="${round}" fill="url(#sky)"/>
   <g fill="${C.paper}"><circle cx="92" cy="120" r="7"/><circle cx="168" cy="64" r="4"/><circle cx="426" cy="330" r="6"/><circle cx="360" cy="446" r="4"/><circle cx="70" cy="250" r="4"/></g>
-  <g transform="translate(${256 + 26 * size} ${256 - 32 * size}) ${TILT} scale(${1.02 * size})">${flame()}${rocket}</g>`)
-const mark = svg(512, 512, `<g transform="translate(300 208) ${TILT} scale(1.36)">${flame()}${rocket}</g>`)
+  ${put('ship', 256, 256, (512 * size) / high('ship'), tilted(flame() + rocket))}`)
 
-/** `plate` puts the night sky behind the logo, for a place that can be light or dark. */
-function logo(ink, heat, plate = false) {
-  const text = name(ink, heat)
-  const width = Math.round(326 + text.width * 1.02)
-  return svg(width, 260, `${plate ? `<rect width="${width}" height="260" rx="36" fill="url(#sky)"/>` : ''}<g transform="translate(146 112) ${TILT} scale(.58)">${flame()}${rocket}</g><g transform="translate(290 76) scale(1.02)">${text.svg}</g>`, text.defs)
+/** The rocket in one color, for a stamp, an engraving or a print without colors. The ㅎ is a hole in the body. */
+const mono = (ink) => `<g fill="${ink}"><path d="M-98 36C-134 66-146 112-138 176C-116 150-92 139-62 134C-81 104-95 72-98 36ZM98 36C134 66 146 112 138 176C116 150 92 139 62 134C81 104 95 72 98 36ZM-34 146C-60 192-22 228 0 290C22 228 60 192 34 146Z"/>
+  <path fill-rule="evenodd" d="${BODY}M-9.5-94A9.5 9.5 0 0 1 9.5-94V-80A9.5 9.5 0 0 1-9.5-80ZM-46-53.5H46A9.5 9.5 0 0 1 46-34.5H-46A9.5 9.5 0 0 1-46-53.5ZM-46.5 34A46.5 46.5 0 1 1 46.5 34A46.5 46.5 0 1 1-46.5 34ZM-27.5 34A27.5 27.5 0 1 1 27.5 34A27.5 27.5 0 1 1-27.5 34Z"/></g>`
+const ship = (ink) => (ink ? mono(ink) : flame() + rocket)
+const markOf = (ink) => svg(512, 512, put('ship', 256, 256, 480 / high('ship'), tilted(ship(ink))))
+
+/** The rocket with the name beside it, both on one middle line. `plate` puts the night sky behind it, `one` draws all of
+ * it in one color. */
+function logo(ink, heat, { plate = false, language = 'en', one = false } = {}) {
+  const text = name(ink, one ? null : heat, language)
+  const edge = plate ? 40 : 8
+  const tall = 196
+  const height = tall + 2 * edge
+  const first = tall / high('ship')
+  // The letters with a stem are as high as the rocket. The Korean letters have no such stems, so they are a little lower.
+  const second = (language === 'en' ? 1 : 0.84) * tall / high(language)
+  const gap = 34
+  const width = Math.round(2 * edge + wide('ship') * first + gap + wide(language) * second)
+  return svg(width, height, `${plate ? `<rect width="${width}" height="${height}" rx="40" fill="url(#sky)"/>` : ''}${put('ship', edge + (wide('ship') * first) / 2, height / 2, first, tilted(ship(one && ink)))}${put(language, width - edge - (wide(language) * second) / 2, height / 2, second, text.svg)}`, text.defs)
+}
+/** The rocket above both names, all on one line from top to bottom. */
+function stacked(ink, heat) {
+  const en = name(ink, heat)
+  const ko = name(ink, heat, 'ko')
+  return svg(620, 560, `${put('ship', 310, 158, 300 / high('ship'), tilted(ship()))}${put('en', 310, 386, 600 / wide('en'), en.svg)}${put('ko', 310, 512, 270 / wide('ko'), ko.svg)}`, en.defs + ko.defs)
 }
 
 /** A page of a document that flies in the tail of the rocket. */
@@ -122,7 +162,8 @@ function scene(width, height, { ship, words, planet, moving }) {
   seed = 7
   const stars = Array.from({ length: Math.round(width / 11) }, () => `<circle class="star" cx="${between(0, width)}" cy="${between(0, height * 0.86)}" r="${between(0.8, 2.8)}" style="animation-delay:-${between(0, 6)}s"/>`).join('')
   const text = name(C.paper)
-  const scale = words.width / text.width
+  const korean = name(C.paper, HEAT, 'ko')
+  const scale = words.width / wide('en')
   const body = `${moving ? MOTION : ''}<rect width="${width}" height="${height}" fill="url(#sky)"/>
   <circle cx="${ship.x}" cy="${ship.y}" r="${height * 0.62}" fill="url(#glow)"/>
   <g fill="${C.paper}">${stars}</g>
@@ -133,38 +174,52 @@ function scene(width, height, { ship, words, planet, moving }) {
   <g transform="translate(${planet.egg[0]} ${planet.egg[1]}) rotate(-8) scale(${planet.egg[2]})">${egg}</g>
   ${ship.pages.map(([x, y, turn, size], i) => page(x, y, turn, size, i % 2 ? TABLE : TEXT)).join('')}
   <g transform="translate(${ship.x} ${ship.y})"><g class="ship"><g transform="rotate(${ship.turn}) scale(${ship.size})">${flame(1.15)}${rocket}</g></g></g>
-  <g transform="translate(${words.x} ${words.y}) scale(${scale})">${text.svg}</g>`
-  const more = `${text.defs}<radialGradient id="glow"><stop offset="0" stop-color="${C.orange}" stop-opacity=".34"/><stop offset="1" stop-color="${C.orange}" stop-opacity="0"/></radialGradient><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4B2F8F"/><stop offset=".12" stop-color="${C.night}"/></linearGradient>`
+  ${put('en', words.x + words.width / 2, words.y, scale, text.svg)}
+  ${put('ko', words.x + (wide('ko') * scale) / 4, words.y + 178 * scale, scale / 2, korean.svg)}`
+  const more = `${text.defs}${korean.defs}<radialGradient id="glow"><stop offset="0" stop-color="${C.orange}" stop-opacity=".34"/><stop offset="1" stop-color="${C.orange}" stop-opacity="0"/></radialGradient><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4B2F8F"/><stop offset=".12" stop-color="${C.night}"/></linearGradient>`
   return svg(width, height, body, more)
 }
 const hero = (moving) => scene(1280, 420, {
   moving,
   ship: { x: 1010, y: 138, turn: 38, size: 0.74, tail: 430, pages: [[846, 112, -18, 0.62], [944, 318, 14, 0.66], [748, 236, 24, 0.5]] },
-  words: { x: 84, y: 168, width: 590 },
+  words: { x: 72, y: 174, width: 600 },
   planet: { x: 0.64, r: 1500, h: 58, egg: [812, 352, 0.66] },
 })
 const social = scene(1280, 640, {
   ship: { x: 930, y: 204, turn: 38, size: 1.02, tail: 450, pages: [[708, 138, -18, 0.86], [838, 470, 14, 0.9], [1130, 500, -12, 0.6]] },
-  words: { x: 72, y: 262, width: 560 },
+  words: { x: 60, y: 262, width: 570 },
   planet: { x: 0.51, r: 1500, h: 84, egg: [640, 545, 0.95] },
 })
 
 /** The name without the rocket. */
-function wordmark(ink, heat) {
-  const text = name(ink, heat)
-  return svg(Math.round(text.width + 60), 220, `<g transform="translate(34 60)">${text.svg}</g>`, text.defs)
+function wordmark(ink, heat, language = 'en') {
+  const text = name(ink, heat, language)
+  return svg(wide(language) + 16, high(language) + 16, put(language, wide(language) / 2 + 8, high(language) / 2 + 8, 1, text.svg), text.defs)
 }
 
 const files = {
-  'mark.svg': mark,
-  'icon.svg': icon(112, 1.14),
-  'icon-square.svg': icon(0, 1.05),
-  'icon-small.svg': icon(96, 1.27),
-  'logo-dark.svg': logo(C.paper),
-  'logo-light.svg': logo(C.night, ['#F2600C', C.fire, '#C4124A']),
-  'word-dark.svg': wordmark(C.paper),
-  'word-light.svg': wordmark(C.night, ['#F2600C', C.fire, '#C4124A']),
-  'logo-plate.svg': logo(C.paper, undefined, true),
+  'mark.svg': markOf(),
+  'mark-mono-dark.svg': markOf(C.paper),
+  'mark-mono-light.svg': markOf(C.night),
+  'icon.svg': icon(112, 0.8),
+  'icon-square.svg': icon(0, 0.68),
+  'icon-small.svg': icon(96, 0.9),
+  'logo-dark.svg': logo(C.paper, HEAT),
+  'logo-light.svg': logo(...LIGHT),
+  'logo-plate.svg': logo(C.paper, HEAT, { plate: true }),
+  'logo-mono-dark.svg': logo(C.paper, null, { one: true }),
+  'logo-mono-light.svg': logo(C.night, null, { one: true }),
+  'logo-ko-dark.svg': logo(C.paper, HEAT, { language: 'ko' }),
+  'logo-ko-light.svg': logo(...LIGHT, { language: 'ko' }),
+  'logo-ko-plate.svg': logo(C.paper, HEAT, { language: 'ko', plate: true }),
+  'logo-ko-mono-dark.svg': logo(C.paper, null, { language: 'ko', one: true }),
+  'logo-ko-mono-light.svg': logo(C.night, null, { language: 'ko', one: true }),
+  'stacked-dark.svg': stacked(C.paper, HEAT),
+  'stacked-light.svg': stacked(...LIGHT),
+  'word-dark.svg': wordmark(C.paper, HEAT),
+  'word-light.svg': wordmark(...LIGHT),
+  'word-ko-dark.svg': wordmark(C.paper, HEAT, 'ko'),
+  'word-ko-light.svg': wordmark(...LIGHT, 'ko'),
   'hero.svg': hero(true),
   'hero-still.svg': hero(false),
   'social.svg': social,

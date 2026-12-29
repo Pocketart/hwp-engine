@@ -3,11 +3,11 @@
 <linearGradient id="tail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A"/><stop offset=".5" stop-color="#FF3B2F" stop-opacity=".75"/><stop offset="1" stop-color="#FF3B2F" stop-opacity="0"/></linearGradient>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1030"/><stop offset="1" stop-color="#2A1B5E"/></linearGradient></defs><rect width="512" height="512" rx="0" fill="url(#sky)"/>
 <g fill="#FFFFFF"><circle cx="92" cy="120" r="7"/><circle cx="168" cy="64" r="4"/><circle cx="426" cy="330" r="6"/><circle cx="360" cy="446" r="4"/><circle cx="70" cy="250" r="4"/></g>
-<g transform="translate(283.3 222.4) rotate(38) scale(1.0710000000000002)">
+<g transform="translate(306.83 210.44) scale(0.9591)"><g transform="rotate(38)">
 <g class="flame"><path d="M-34 154C-60 200 -22 236 0 290C22 236 60 200 34 154Z" fill="url(#fire)"/><path d="M-17 154C-28 184 -10 200 0 228C10 200 28 184 17 154Z" fill="#FFF3C4"/></g>
 <path d="M-70 28C-128 58-146 112-138 176C-112 146-84 130-50 128Z" fill="#FF3B2F"/>
 <path d="M70 28C128 58 146 112 138 176C112 146 84 130 50 128Z" fill="#FF7A1A"/>
 <path d="M0-170C62-118 88-52 88 14C88 62 74 100 52 130H-52C-74 100-88 62-88 14C-88-52-62-118 0-170Z" fill="#FFFFFF"/>
 <path d="M0-170C62-118 88-52 88 14C88 62 74 100 52 130H0Z" fill="#CBD5EE"/>
 <path d="M-40 130H40L30 150H-30Z" fill="#1B3A6B"/>
-<g stroke="#0B1030" stroke-width="19" stroke-linecap="round" fill="none"><path d="M0-94V-80M-46-44H46"/><circle cy="34" r="37"/></g></g></svg>
+<g stroke="#0B1030" stroke-width="19" stroke-linecap="round" fill="none"><path d="M0-94V-80M-46-44H46"/><circle cy="34" r="37"/></g></g></g></svg>

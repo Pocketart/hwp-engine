@@ -426,6 +426,20 @@ export function cellAxisPath(pos: DocumentPosition): CellPathEntry[] {
   }];
 }
 
+/** Compares all levels of the cell path, because the flat numbers have only the outer cell. */
+function isSameParagraph(a: DocumentPosition, b: DocumentPosition): boolean {
+  if (a.sectionIndex !== b.sectionIndex || a.paragraphIndex !== b.paragraphIndex) return false;
+  if (isCell(a) !== isCell(b)) return false;
+  if (!isCell(a)) return true;
+  const pathA = cellAxisPath(a);
+  const pathB = cellAxisPath(b);
+  return a.parentParaIndex === b.parentParaIndex
+    && pathA.length === pathB.length
+    && pathA.every((entry, i) => entry.controlIndex === pathB[i].controlIndex
+      && entry.cellIndex === pathB[i].cellIndex
+      && entry.cellParaIndex === pathB[i].cellParaIndex);
+}
+
 /** 셀 문단 구조 편집 뒤 flat/path 커서 위치를 같은 문단으로 맞춘다. */
 export function cellParagraphPosition(
   pos: DocumentPosition,
@@ -858,15 +872,7 @@ export class InsertTextCommand implements EditCommand {
     if (!(other instanceof InsertTextCommand)) return null;
     if (other.bodyLogical !== this.bodyLogical) return null;
     // 같은 문단/셀인지 확인
-    if (other.position.sectionIndex !== this.position.sectionIndex) return null;
-    if (other.position.paragraphIndex !== this.position.paragraphIndex) return null;
-    if (isCell(this.position) !== isCell(other.position)) return null;
-    if (isCell(this.position)) {
-      if (other.position.parentParaIndex !== this.position.parentParaIndex) return null;
-      if (other.position.controlIndex !== this.position.controlIndex) return null;
-      if (other.position.cellIndex !== this.position.cellIndex) return null;
-      if (other.position.cellParaIndex !== this.position.cellParaIndex) return null;
-    }
+    if (!isSameParagraph(this.position, other.position)) return null;
     // 연속 위치 확인
     const expectedOffset = this.position.charOffset + charCount(this.text);
     if (other.position.charOffset !== expectedOffset) return null;
@@ -1023,15 +1029,7 @@ export class DeleteTextCommand implements EditCommand {
     if (other.direction !== this.direction) return null;
     if (other.timestamp - this.timestamp > 300) return null;
     // 같은 문단/셀 확인
-    if (other.position.sectionIndex !== this.position.sectionIndex) return null;
-    if (other.position.paragraphIndex !== this.position.paragraphIndex) return null;
-    if (isCell(this.position) !== isCell(other.position)) return null;
-    if (isCell(this.position)) {
-      if (other.position.parentParaIndex !== this.position.parentParaIndex) return null;
-      if (other.position.controlIndex !== this.position.controlIndex) return null;
-      if (other.position.cellIndex !== this.position.cellIndex) return null;
-      if (other.position.cellParaIndex !== this.position.cellParaIndex) return null;
-    }
+    if (!isSameParagraph(this.position, other.position)) return null;
 
     if (this.direction === 'backward') {
       // Backspace: 연속 앞쪽 삭제

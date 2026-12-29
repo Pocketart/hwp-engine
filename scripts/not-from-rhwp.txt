@@ -1,0 +1,74 @@
+# What a merge from rhwp does not bring back. scripts/merge-rhwp.mjs reads this file, docs/MERGING.md explains it.
+#
+#   path      this fork does not have this folder (with a slash at the end) or file. * stands for a part of a name
+#   ? path/   this fork has only those files of the folder that the code or a test names
+#   = path    this fork has its own version of this file
+
+# Settings, skills and rules for coding agents
+.agents/
+.amazonq/
+.augment/
+.claude/
+.clinerules
+.continue/
+.cursor/
+.goosehints
+.junie/
+.kilocode/
+.kiro/
+.mcp.json
+.roo/
+.rules
+.trae/
+.windsurfrules
+CONVENTIONS.md
+GEMINI.md
+QWEN.md
+replit.md
+
+# Rules for contributors, news, plans and releases
+.github/
+CHANGELOG*
+CONTRIBUTING*
+ROADMAP*
+SECURITY*
+README_EN.md
+diffprobe.json
+packaging/
+rhwp-logo.*
+
+# Products beside the engine
+.dockerignore
+.env.docker.example
+Dockerfile
+docker-compose.yml
+apps/
+assets/chrome/
+assets/edge/
+assets/screenshots/
+bindings/Flutter/
+bindings/csharp/
+bindings/swift/
+gym/
+rhwp-chrome/
+rhwp-desk/
+rhwp-firefox/
+rhwp-ios/
+rhwp-safari/
+rhwp-shared/security/
+rhwp-shared/sw/
+rhwp-vscode/
+typescript/
+
+# Work diaries, plans and reports, scripts and tools, samples and PDFs
+? mydocs/
+? pdf/
+? samples/
+? scripts/
+? tools/
+
+# Our own version
+= .gitignore
+= AGENTS.md
+= CLAUDE.md
+= README.md

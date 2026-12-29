@@ -494,7 +494,8 @@ impl DocumentCore {
                     hf_para_idx
                 )));
             }
-            let mut new_para = paragraphs[hf_para_idx].split_at(char_offset);
+            let mut new_para =
+                paragraphs[hf_para_idx].split_at_join(char_offset, restore_meta.as_ref());
             if let Some(meta) = restore_meta {
                 restore_para_meta(&mut new_para, meta, &para_shapes);
             }
@@ -555,7 +556,9 @@ impl DocumentCore {
             }
             merge_offset = paragraphs[hf_para_idx - 1].text.chars().count();
             let removed = paragraphs.remove(hf_para_idx);
-            removed_meta = super::super::helpers::removed_para_meta_field(&removed.capture_meta());
+            removed_meta = super::super::helpers::removed_para_meta_field(
+                &removed.capture_join_meta(&paragraphs[hf_para_idx - 1]),
+            );
             paragraphs[hf_para_idx - 1].merge_from(&removed);
         }
 

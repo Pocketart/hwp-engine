@@ -1,0 +1,91 @@
+# How to build, test and measure
+
+## What you need
+
+| For | Program |
+| --- | --- |
+| The engine and the command line | Rust 1.93.1. `rustup` installs it from `rust-toolchain.toml` |
+| The WebAssembly package | The target `wasm32-unknown-unknown` and [wasm-pack](https://github.com/drager/wasm-pack) |
+| The tests | [cargo-nextest](https://nexte.st) and Node.js 22 or later |
+| The editor | Node.js 22 or later |
+| The measurements | Python 3 with `pypdfium2`, and Chromium |
+
+## Build
+
+```bash
+cargo build --release                                  # target/release/rhwp, rhwp-q and rhwp-agent
+cargo build --release --features native-skia           # also writes PNG, and PDF without SVG
+scripts/wasm-pack-locked.sh --target web --out-dir pkg # the WebAssembly package in pkg/
+```
+
+The editor in `rhwp-studio` uses the package in `pkg/`:
+
+```bash
+cd rhwp-studio
+npm ci
+npm run dev            # opens the editor on http://localhost:7700
+npm run build          # writes it into rhwp-studio/dist
+```
+
+## Test
+
+Run all of this before a push of changed code:
+
+```bash
+node scripts/rust-test-suite-manifest.mjs --prepare    # writes tests/generated from tests/cases
+cargo nextest run --cargo-profile release-test --tests --no-fail-fast
+(cd rhwp-studio && npm test && npm run build)          # needs pkg/
+(cd npm/hwpctrl-ocx && npm run test:contract)
+```
+
+- A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
+- `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`.
+- `cargo test` and `cargo run` print the Korean texts of the command line, because the tests of rhwp read them.
+  `.cargo/config.toml` sets `RHWP_LANG=ko` for this. The program that you build prints English.
+- `cargo +nightly fuzz run TARGET` in `fuzz` looks for input that stops the engine.
+
+This repository has no server that runs the checks. The person or agent who pushes must run them.
+
+## Measure
+
+[measure](../measure) has three scripts. Each one compares two or more builds. Build the old version in a second folder.
+
+**Speed**, in Chromium with the WebAssembly packages:
+
+```bash
+CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg fork=pkg --rounds 5
+```
+
+The builds take turns, and the table shows the median. Stop other work on the computer first, because it changes the times.
+
+**Layout**, against PDFs that Hancom's program made. It takes about a minute, and with `--all` about 15 minutes:
+
+```bash
+python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=target/release/rhwp
+```
+
+The top of the script says how it selects the documents. All builds use the fonts of the computer.
+
+**Long tables** without a PDF. The first command makes documents with random tables. The second one counts the lines that
+are on no page:
+
+```bash
+node measure/tables.mjs pkg output/tables 100
+python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=target/release/rhwp --made output/tables
+```
+
+## Folders
+
+| Folder | Content |
+| --- | --- |
+| `src` | The engine: `parser`, `model`, `document_core`, `renderer`, `serializer`, `wasm_api`. The command line is in `src/cli` |
+| `crates`, `vendor` | Parts of the engine, and changed copies of other libraries |
+| `tests` | Tests. `tests/cases` has one file for each subject, `tests/fixtures` has their data |
+| `samples`, `pdf`, `saved` | Documents, and PDFs that Hancom's program made from them |
+| `mydocs` | Data that tests of rhwp read at this path. It has no documents for people |
+| `rhwp-studio` | The editor in the browser |
+| `npm` | The packages `@rhwp/editor` and `@rhwp/hwpctrl` |
+| `bindings/Native`, `rhwp-shared` | A C interface of the engine, and code that several parts use |
+| `assets`, `ttfs`, `data` | Free fonts and tables of widths, with their licences |
+| `scripts`, `tools` | Programs that make tables, fonts or test data, and the script for a merge |
+| `fuzz` | Programs that try random input |

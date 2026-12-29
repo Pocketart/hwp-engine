@@ -409,6 +409,42 @@ fn rows_joined_by_a_merged_cell_and_higher_than_a_page_together_are_split() {
     }
 }
 
+/// 위의 덩이에서 둘째 행 혼자 한 쪽보다 길 때. 종전에는 그 칸을 덩이 위에서부터 한 쪽만큼 잘라,
+/// 첫 행의 높이만큼 본문 아래로 나갔다.
+#[test]
+fn a_long_row_joined_to_the_row_above_it_is_cut_at_the_edge_of_the_page() {
+    for page_break in [TablePageBreak::RowBreak, TablePageBreak::CellBreak] {
+        for lines in [41, 60, 95] {
+            let boxed = |lines: usize| {
+                let mut inner = Spec::new(1, 1);
+                inner.lines.insert((0, 0), lines);
+                inner.flow_with_text = true;
+                inner
+            };
+            let mut spec = Spec::new(2, 2);
+            spec.page_break = page_break;
+            spec.spans.push((0, 1, 2, 1));
+            spec.lines.insert((0, 0), 15);
+            spec.lines.insert((0, 1), 12);
+            spec.lines.insert((1, 0), 0);
+            spec.nested.push(((0, 1), boxed(20)));
+            spec.nested.push(((1, 0), boxed(lines)));
+            assert_all_shown(&format!("{page_break:?}, 둘째 행 {lines}줄"), &spec, 0);
+        }
+    }
+}
+
+/// 「셀 단위로 나눔」 덩이가 쪽 중간에서 시작해도 끝은 쪽 끝이다.
+#[test]
+fn a_group_of_joined_rows_that_starts_inside_a_page_is_cut_at_its_edge() {
+    let mut spec = Spec::new(3, 2);
+    spec.page_break = TablePageBreak::CellBreak;
+    spec.spans.push((1, 1, 2, 1));
+    spec.lines.insert((1, 0), 5);
+    spec.lines.insert((2, 0), 44);
+    assert_all_shown("둘째 행에서 시작하는 덩이", &spec, 0);
+}
+
 /// 저장 줄이 없는 HWPX 의 한 칸 안쪽 표. 종전에는 부모가 픽셀 높이로 다시 나누어, 쪽을 넘을 때마다
 /// 경계의 한 줄이 어느 쪽에도 없었다.
 #[test]

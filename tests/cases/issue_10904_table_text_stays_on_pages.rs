@@ -16,6 +16,7 @@ use rhwp::model::document::Document;
 use rhwp::model::paragraph::Paragraph;
 use rhwp::model::table::{Table, TablePageBreak};
 use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
+use rhwp::serializer::hwpx::serialize_hwpx;
 
 /// 표 하나. `spans` = (행, 열, 행 병합, 열 병합), `lines` = 칸마다 글줄 수,
 /// `nested` = 그 칸 끝에 넣을 표. 칸은 (행, 열)로 가리킨다.
@@ -324,4 +325,123 @@ fn a_row_beside_a_merged_cell_is_split_inside_its_inner_table() {
         spec.nested.push(((1, 1), inner));
         assert_all_shown(&format!("안쪽 표 {lines}줄"), &spec, 0);
     }
+}
+
+fn first_table(document: &mut Document) -> &mut Table {
+    document.sections[0]
+        .paragraphs
+        .iter_mut()
+        .flat_map(|para| &mut para.controls)
+        .find_map(|control| match control {
+            Control::Table(table) => Some(table),
+            _ => None,
+        })
+        .expect("표 컨트롤")
+}
+
+/// `export_hwpx_native` 는 HWP 에서 온 문서에 표를 남겨 다시 열어도 HWP 규칙으로 조판한다. 여기서는
+/// 한/글이 적은 HWPX 처럼 표 없이 저장한다.
+fn saved_and_opened(core: &DocumentCore, hwpx: bool) -> DocumentCore {
+    let bytes = if hwpx {
+        serialize_hwpx(core.document()).expect("HWPX 저장")
+    } else {
+        core.export_hwp_native().expect("HWP 저장")
+    };
+    DocumentCore::from_bytes(&bytes).expect("다시 열기")
+}
+
+/// 저장 줄이 없는 문단의 두 그림이 두 줄에 놓이고 그 사이에서 쪽이 나뉘면, 앞 쪽에 그린 그림을
+/// 다음 쪽에 또 그리지 않는다. 또 그리면 그 높이만큼 뒤 글줄이 쪽 밖으로 밀린다.
+#[test]
+fn two_inline_pictures_on_two_lines_are_drawn_once_each() {
+    let png = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/logo/logo-16.png"
+    ))
+    .expect("그림 파일");
+    let mut failed = Vec::new();
+    for before in [0, 15, 18, 20, 22, 24, 26, 28, 30, 34] {
+        let mut core = blank();
+        core.create_table_native(0, 0, 0, 1, 1).expect("표");
+        let host = core.document().sections[0]
+            .paragraphs
+            .iter()
+            .position(|para| para.controls.iter().any(|c| matches!(c, Control::Table(_))))
+            .expect("표 문단");
+        let control = core.document().sections[0].paragraphs[host]
+            .controls
+            .iter()
+            .position(|c| matches!(c, Control::Table(_)))
+            .expect("표");
+        let template = {
+            let mut document = core.document().clone();
+            let mut para = first_table(&mut document).cells[0].paragraphs[0].clone();
+            para.line_segs.clear();
+            para
+        };
+        for _ in 0..2 {
+            core.insert_picture_in_cell_native(
+                0,
+                host,
+                0,
+                &[(control, 0, 0)],
+                &png,
+                30000,
+                15000,
+                16,
+                16,
+                "png",
+                "그림",
+                None,
+                None,
+            )
+            .expect("그림");
+        }
+        let mut document = core.document().clone();
+        let table = first_table(&mut document);
+        table.page_break = TablePageBreak::RowBreak;
+        table.common.treat_as_char = false;
+        table.raw_ctrl_data.clear();
+        let mut pictures = table.cells[0].paragraphs[0].clone();
+        pictures.line_segs.clear();
+        assert_eq!(pictures.controls.len(), 2);
+        for picture in &mut pictures.controls {
+            let Control::Picture(picture) = picture else {
+                unreachable!();
+            };
+            picture.common.treat_as_char = true;
+        }
+        let mut next = 0;
+        let mut line = || {
+            next += 1;
+            let mut para = template.clone();
+            para.insert_text_at(0, &format!("L{next:04}"));
+            para.line_segs.clear();
+            para
+        };
+        let mut paragraphs: Vec<_> = (0..before).map(|_| line()).collect();
+        paragraphs.push(pictures);
+        paragraphs.extend((0..30).map(|_| line()));
+        table.cells[0].paragraphs = paragraphs;
+        core.set_document(document);
+        let core = saved_and_opened(&core, true);
+
+        fn count(node: &RenderNode) -> usize {
+            usize::from(matches!(node.node_type, RenderNodeType::Image(_)))
+                + node.children.iter().map(count).sum::<usize>()
+        }
+        let drawn: Vec<_> = (0..core.page_count())
+            .map(|page| count(&core.build_page_render_tree(page).expect("렌더 트리").root))
+            .collect();
+        let mut marks: Vec<_> = shown(&core).into_iter().flatten().collect();
+        marks.sort_unstable();
+        if drawn.iter().sum::<usize>() != 2 || marks != (1..=before + 30).collect::<Vec<_>>() {
+            failed.push(format!(
+                "앞 {before}줄: 쪽마다 그림 {drawn:?}, 보이는 글줄 {} / {}",
+                marks.len(),
+                before + 30
+            ));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }

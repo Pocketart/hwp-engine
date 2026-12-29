@@ -19808,6 +19808,15 @@ content_cell_y + pad_top + match cell.vertical_align {
                                     || row_has_stored_in_paragraph_cut
                                     || (reflow_child_frames && row_has_plain_line_cuts)
                             };
+                            // 한 쪽보다 높은 행은 원자로 둘 자리가 없다. 어느 쪽에 두어도 아래 줄이 쪽 밖에
+                            // 남으므로 선언 높이나 병합 칸과 상관없이 줄에서 끊는다. 병합이 시작되는 행에 저장
+                            // 재시작이 있으면 나눌 자리는 위의 저장 근거만이 정한다(#10379).
+                            let row_exceeds_page = {
+                                let body = self.current_body_area.get().3;
+                                body > 0.0
+                                    && *rh > body
+                                    && !(starts_span && row_has_plain_restart_cut)
+                            };
                             if let Some(driver_index) = driver.filter(|driver_index| {
                                 (row_is_auto_height
                                     || row_has_plain_line_cuts
@@ -19815,8 +19824,9 @@ content_cell_y + pad_top + match cell.vertical_align {
                                     || driver_is_nested_table_rows
                                     || row_has_joint_source_boundary
                                     || row_has_plain_restart_cut
-                                    || row_has_stored_in_paragraph_cut)
-                                    && span_allows_cut
+                                    || row_has_stored_in_paragraph_cut
+                                    || row_exceeds_page)
+                                    && (span_allows_cut || row_exceeds_page)
                                     && row_units[*driver_index].len() > 1
                             }) {
                                 let driver_units = &row_units[driver_index];

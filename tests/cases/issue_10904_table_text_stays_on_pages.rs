@@ -364,6 +364,17 @@ fn a_row_higher_than_a_page_is_split_inside_the_table_that_fills_it() {
     }
 }
 
+/// 안쪽 표의 행도 한 쪽보다 높으면 병합 칸이 걸쳐 있어도 줄에서 나눈다.
+#[test]
+fn a_row_of_an_inner_table_higher_than_a_page_is_split_beside_a_merged_cell() {
+    let mut inner = Spec::new(2, 2);
+    inner.spans.push((0, 1, 2, 1));
+    inner.lines = BTreeMap::from([((0, 0), 50), ((0, 1), 1), ((1, 0), 1)]);
+    let mut spec = Spec::new(1, 1);
+    spec.nested.push(((0, 0), inner));
+    assert_all_shown("병합 칸 옆의 50줄", &spec, 0);
+}
+
 fn set_inner_flow(spec: &mut Spec, flow_with_text: bool) {
     for (_, inner) in &mut spec.nested {
         inner.flow_with_text = flow_with_text;

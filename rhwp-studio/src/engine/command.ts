@@ -1490,8 +1490,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       }
     };
     try {
-      if (cell) wasm.runInBatch(apply);
-      else apply();
+      wasm.runInBatch(apply);
     } catch (error) { applyFailures.push(error); }
     if (applyFailures.length > 0) {
       const failures: unknown[] = [];
@@ -1503,8 +1502,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       };
       if (attempted.length > 0) {
         try {
-          if (cell) wasm.runInBatch(rollback);
-          else rollback();
+          wasm.runInBatch(rollback);
         } catch (error) { failures.push(error); }
       }
       this.recoveryNeeded = failures.length > 0;
@@ -1552,8 +1550,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       }
     };
     try {
-      if (isCell(this.start)) wasm.runInBatch(restore);
-      else restore();
+      wasm.runInBatch(restore);
     } catch (error) { failures.push(error); }
     this.recoveryNeeded = failures.length > 0;
     if (this.recoveryNeeded) throw new CharFormatRecoveryError(failures);

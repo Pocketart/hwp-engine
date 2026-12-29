@@ -667,6 +667,43 @@ fn an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind() {
     );
 }
 
+/// 한/글이 쪽 경계에서 나눈 한 칸짜리 안쪽 표는 한 쪽보다 짧아도 HWP 와 HWPX 에서 같은 줄에서 나뉜다.
+#[test]
+fn a_short_inner_table_stored_across_two_pages_is_split_there_in_both_formats() {
+    assert_stored_pages("쪽에 걸친 안쪽 표", &blocks("20 X30 40"));
+}
+
+/// 쪽을 넘긴 안쪽 표 아래의 줄은 그 쪽 한가운데에 있다. 또 한 쪽을 열지 않는다.
+#[test]
+fn lines_below_an_inner_table_that_crossed_the_page_stay_on_its_page() {
+    assert_stored_pages("쪽을 넘긴 안쪽 표 아래", &blocks("20 X30 2 S R2000 40"));
+}
+
+/// 쪽을 넘긴 안쪽 표 아래에는 문단 아래 간격이 끼지 않는다. 끼면 쪽 끝 줄이 다음 쪽으로 밀린다.
+#[test]
+fn an_inner_table_that_crossed_the_page_adds_no_paragraph_spacing_below_it() {
+    let advance = LINE_HEIGHT + LINE_SPACING;
+    // 안쪽 표가 남긴 줄 뒤를 사각형 하나로 채워 문단 간격보다 작은 자리만 남긴다.
+    let filled = |height: i32| blocks(&format!("20 X35 R{height} 50"));
+    let (core, stored) = stored_long_cell(&filled(LINE_HEIGHT), 0, true);
+    let inner = core.document().sections[0]
+        .paragraphs
+        .iter()
+        .flat_map(|para| &para.controls)
+        .find_map(|control| match control {
+            Control::Table(table) => Some(table),
+            _ => None,
+        })
+        .expect("표")
+        .cells[0]
+        .paragraphs[21]
+        .line_segs[0]
+        .vertical_pos;
+    assert!(stored.len() > 2 && inner > 0, "사각형 자리 {inner}");
+    let height = cell_budget() - inner - advance - 100 - PARAGRAPH_SPACING / 4;
+    assert_stored_pages("안쪽 표 아래 간격", &filled(height));
+}
+
 /// 같은 표는 HWP 와 HWPX 어느 쪽으로 저장해도 같은 행에서 쪽을 닫는다. 병합 칸이 걸친 행도 선언
 /// 높이만 넘치고 내용이 들어가면 그 쪽에 남는다.
 #[test]

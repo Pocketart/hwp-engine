@@ -33,6 +33,8 @@ leaves this list.
 
 ## Speed
 
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md) compares rhwp, this fork and HWP for Mac.
+
 | What was slow | State | Before and after | Commit and test | In rhwp |
 | --- | --- | --- | --- | --- |
 | Every letter measured all lines and cells of the document again | Done | A letter, 72 pages made by a script: 266 → 67 ms | `f681fa73d9` `2530b89b2b` `48f73b1414` `b5322124ae`: `kept_measures_match_a_complete_run`, `a_letter_does_not_measure_the_other_tables_again` | No |

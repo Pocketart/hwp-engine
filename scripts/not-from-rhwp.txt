@@ -61,6 +61,11 @@ rhwp-vscode/
 typescript/
 
 # Work diaries, plans and reports, scripts and tools, samples and PDFs
+mydocs/manual/agent_codex/
+mydocs/manual/pr_review/
+mydocs/manual/render_backend_contract_catalog.md
+mydocs/tech/render_backend_fixture_catalog.md
+tests/agent_codex_contract.rs
 ? mydocs/
 ? pdf/
 ? samples/
@@ -72,3 +77,4 @@ typescript/
 = AGENTS.md
 = CLAUDE.md
 = README.md
+= llms.txt

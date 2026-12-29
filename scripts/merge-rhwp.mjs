@@ -3,7 +3,7 @@
 //   node scripts/merge-rhwp.mjs [COMMIT, TAG OR BRANCH OF RHWP] [--from ADDRESS OR FOLDER]
 //   node scripts/merge-rhwp.mjs --unnamed    lists the files that nothing names, of the folders with a question mark
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -31,7 +31,7 @@ function naming() {
   const forms = []
   for (const file of lines(git(['ls-files', '-z', '--', ...texts]))) {
     if (!kinds.test(file) || !existsSync(file)) continue
-    const text = readFileSync(file, 'utf8').normalize('NFC').replace(/^\s*(?:\/\/|\*).*$/gm, '')
+    const text = readFileSync(file, 'utf8').normalize('NFC').replace(/^\s*(?:\/\/|\*).*$|https?:\/\/\S+/gm, '')
     for (const [, one] of text.matchAll(/["'`\t,]([^"'`\t\n]*\.[A-Za-z0-9]{2,5})(?=["'`\t,\s])/g)) names.add(one.replace(/^.*\//, ''))
     for (const [found] of text.matchAll(/(?:mydocs|pdf|samples|scripts|tools)\/[^"'`\t\n]*/g)) {
       const one = found.replace(/[\s)\].,;:]+$/, '').replace(/\/$/, '')
@@ -61,72 +61,86 @@ if (args[0] === '--unnamed') {
 }
 
 const at = args.indexOf('--from')
-const [, from] = at < 0 ? [] : args.splice(at, 2)
+const [, from = 'https://github.com/edwardkim/rhwp.git'] = at < 0 ? [] : args.splice(at, 2)
 const [version = 'main'] = args
 if (git(['status', '--porcelain', '--untracked-files=no']).trim()) {
   console.error('Commit your changes first.')
   process.exit(1)
 }
-git(['fetch', '--no-tags', from ?? 'https://github.com/edwardkim/rhwp.git', version])
-const theirs = git(['rev-parse', 'FETCH_HEAD']).trim()
-const merge = spawnSync('git', ['-c', 'merge.renames=false', 'merge', '--no-commit', '--no-ff', theirs], { encoding: 'utf8', maxBuffer: 2 ** 30 })
-if (!existsSync(path.resolve(git(['rev-parse', '--git-path', 'MERGE_HEAD']).trim()))) {
-  console.log(merge.stdout.trim().slice(-2000) || merge.stderr.trim().slice(-2000))
-  process.exit(merge.status ?? 1)
+
+// Git fetches the history without the files. It gets a file only when a step needs it, so the many files that the fork does
+// not have stay away.
+for (const [key, value] of [['url', from], ['promisor', 'true'], ['partialclonefilter', 'blob:none']]) git(['config', `remote.rhwp.${key}`, value])
+const whole = git(['rev-parse', '--is-shallow-repository']).trim() === 'true' ? ['--unshallow'] : []
+git(['fetch', '--no-tags', '--filter=blob:none', ...whole, 'rhwp', version])
+const theirs = git(['rev-parse', 'FETCH_HEAD^{commit}']).trim()
+if (spawnSync('git', ['merge-base', '--is-ancestor', theirs, 'HEAD']).status === 0) {
+  console.log(`The fork already has rhwp ${theirs.slice(0, 9)}.`)
+  process.exit()
 }
 
-const states = () => {
-  const stages = new Map()
-  for (const entry of lines(git(['ls-files', '-z', '--unmerged']))) {
-    const [info, file] = entry.split('\t')
-    stages.set(file, `${stages.get(file) ?? ''}${info.split(' ')[2]}`)
-  }
-  return stages
-}
-const remove = (files) => {
-  if (!files.length) return
-  git(['update-index', '-z', '--force-remove', '--stdin'], files.map((file) => `${file}\0`).join(''))
-  for (const file of files) rmSync(file, { force: true })
-}
-/** Puts one side of the merge into the index and the folder. */
-const take = (commit, files) => {
-  if (!files.length) return
-  const tree = lines(git(['ls-tree', '-r', '-z', commit]))
-  const wanted = new Set(files)
-  const entries = tree.filter((entry) => wanted.has(entry.slice(entry.indexOf('\t') + 1)))
-  // The first line of a file removes its unfinished stages.
-  const zero = files.map((file) => `0 ${'0'.repeat(40)}\t${file}\0`).join('')
-  git(['update-index', '-z', '--index-info'], zero + entries.map((entry) => `${entry.replace(' blob ', ' ')}\0`).join(''))
-  git(['checkout-index', '-z', '--force', '--stdin'], files.map((file) => `${file}\0`).join(''))
+/** The files of a commit or tree: path to mode and blob. */
+const filesOf = (tree) => new Map(lines(git(['ls-tree', '-r', '-z', tree])).map((entry) => [entry.slice(entry.indexOf('\t') + 1), entry.slice(0, entry.indexOf('\t')).replace(/ (?:blob|commit) /, ' ')]))
+const treeOf = (files) => {
+  const env = { ...process.env, GIT_INDEX_FILE: path.resolve(git(['rev-parse', '--git-path', 'merge-rhwp-index']).trim()) }
+  const run = (args, input) => execFileSync('git', args, { env, input, encoding: 'utf8', maxBuffer: 2 ** 30 })
+  run(['read-tree', '--empty'])
+  run(['update-index', '-z', '--index-info'], [...files].map(([file, blob]) => `${blob}\t${file}\0`).join(''))
+  return run(['write-tree']).trim()
 }
 
-// 1. What the fork never has, and its own version of some files.
-const added = () => lines(git(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']))
+// 1. Leave out what the fork does not have: files that it deleted, and new ones that the list names.
+const ours = filesOf('HEAD')
+const old = filesOf(git(['merge-base', 'HEAD', theirs]).trim())
+const offered = filesOf(theirs)
 const isRemoved = (file) => removed.some((one) => one.test(file))
-let open = states()
-// Stages 1 and 3 without 2: the fork deleted this file, and rhwp changed it.
-const deletedHere = [...open].filter(([, stages]) => stages === '13').map(([file]) => file)
-remove([...new Set([...added(), ...deletedHere])].filter(isRemoved))
-take('HEAD', [...open.keys()].filter((file) => own.has(file) && open.get(file).includes('2')))
-
-// 2. New files of the folders with a question mark stay only if something names them.
-const isNamed = naming()
 const asked = (file) => !isRemoved(file) && ifNamed.some((one) => one.test(file))
-const inQuestion = [...new Set([...added(), ...deletedHere])].filter(asked)
-remove(inQuestion.filter((file) => !isNamed(file)))
-// The fork removed these earlier, because nothing named them. Now a test does.
-const now = new Set(lines(git(['ls-files', '-z'])))
-const missing = lines(git(['ls-tree', '-r', '-z', '--name-only', theirs])).filter((file) => asked(file) && isNamed(file))
-const back = missing.filter((file) => !now.has(file) || deletedHere.includes(file))
-take(theirs, back)
-// All other files that the fork deleted stay deleted.
-open = states()
-remove([...open].filter(([, stages]) => stages === '13').map(([file]) => file))
+const without = (files) => treeOf([...files].filter(([file]) => ours.has(file) || !(old.has(file) || isRemoved(file) || asked(file))))
 
-open = states()
-const count = (filter) => lines(git(['diff', '--cached', '--name-only', '-z', '--no-renames', `--diff-filter=${filter}`, 'HEAD'])).length
+// 2. Merge in the database of Git, without the folder. Git follows moved files. The result also has the files with a
+// conflict, with both versions in them.
+const options = ['-c', 'merge.renames=true', '-c', 'merge.renameLimit=0', '-c', 'merge.directoryRenames=false']
+const merge = spawnSync('git', [...options, 'merge-tree', '--write-tree', '-z', '--no-messages', `--merge-base=${without(old)}`, 'HEAD^{tree}', without(offered)], { encoding: 'utf8', maxBuffer: 2 ** 30 })
+if (merge.status > 1) {
+  console.error(merge.stderr.trim())
+  process.exit(1)
+}
+const [merged, ...unfinished] = lines(merge.stdout)
+const open = new Map()
+for (const entry of unfinished) {
+  const [info, file] = entry.split('\t')
+  open.set(file, [...(open.get(file) ?? []), info])
+}
+const result = filesOf(merged)
+for (const file of own) {
+  if (ours.has(file)) result.set(file, ours.get(file))
+  open.delete(file)
+}
+let now = treeOf(result)
+git(['read-tree', '-m', '-u', 'HEAD', now])
+
+// 3. New files of the folders with a question mark come only if something names them.
+const isNamed = naming()
+let back = 0
+for (const [file, blob] of offered) {
+  if (result.has(file) || ours.has(file) || !asked(file) || !isNamed(file)) continue
+  result.set(file, blob)
+  if (old.has(file)) back += 1
+}
+const last = treeOf(result)
+git(['read-tree', '-m', '-u', now, last])
+now = last
+
+// 4. Tell Git about the conflicts and the second parent.
+const stages = [...open].map(([file, infos]) => `0 ${'0'.repeat(40)}\t${file}\0${infos.map((info) => `${info}\t${file}\0`).join('')}`)
+if (stages.length) git(['update-index', '-z', '--index-info'], stages.join(''))
+const place = (name) => git(['rev-parse', '--git-path', name]).trim()
+writeFileSync(place('MERGE_HEAD'), `${theirs}\n`)
+writeFileSync(place('MERGE_MSG'), `Merge rhwp ${theirs.slice(0, 9)}\n`)
+
+const count = (kind) => lines(git(['diff-tree', '-r', '-z', '--name-only', '--no-renames', `--diff-filter=${kind}`, 'HEAD', now])).length
 console.log(`rhwp ${theirs.slice(0, 9)}: ${count('A')} files are new, ${count('M')} changed, ${count('D')} gone.`)
-console.log(`${back.length} files came back because a test names them now.`)
+console.log(`${back} files that the fork had removed came back, because a test names them now.`)
 console.log(`${open.size} files have a conflict:`)
 for (const file of open.keys()) console.log(`  ${file}`)
 console.log('Next: docs/MERGING.md, step 3.')

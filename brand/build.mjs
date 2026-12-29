@@ -49,11 +49,11 @@ const LETTERS = {
   w: [126, 'M0 0L31 98L62 14L93 98L124 0'],
   p: [104, 'M0 0V146M0 50A50 50 0 1 1 0 50.1'],
   '-': [60, 'M4 54H52'],
-  // The Korean name has the same height as a letter with a stem, from -46 to 100. The circle of 한 is the window of the rocket.
+  // The Korean name has the same height as a letter with a stem, from -46 to 100.
   로: [124, 'M16-42H108V-9H16V25H110M62 34V84M2 84H122'],
   켓: [122, 'M4-42H60C60-4 40 24 6 38M8-8H54M72-6H92M92-42V40M118-46V46M62 50C60 74 42 92 12 100M62 58C70 80 88 94 114 100'],
-  한: [124, 'M44-46V-42M8-24H80M44-8A22 22 0 1 1 43.9-8M104-46V48M104 2H124M20 64V100H112'],
-  글: [122, 'M16-46H108C108-34 107-27 105-20M2 8H120M16 38H106V68H16V98H110'],
+  문: [124, 'M20-42H104V0H20V-42M2 28H122M62 28V62M18 60V98H110'],
+  서: [116, 'M46-38C46 18 30 60 2 90M42 9C50 42 64 66 84 86M108-46V100M108 16H78'],
 }
 function word(text, paint, weight = 23, gap = 32) {
   let x = 0
@@ -68,7 +68,7 @@ function word(text, paint, weight = 23, gap = 32) {
 const HEAT = [C.sun, C.orange, C.fire]
 /** The colors of a logo on a light page. The yellow of the fire is hard to read there. */
 const LIGHT = [C.night, ['#F2600C', C.fire, '#C4124A']]
-const NAMES = { en: ['rocket', '-hwp', 23, 32, 30], ko: ['로켓', '한글', 18, 26, 34] }
+const NAMES = { en: ['rocket', '-hwp', 23, 32, 30], ko: ['로켓', '문서', 18, 26, 34] }
 /** The complete name, which leans to the right as if it moves. `ink` is the color of the first word, `heat` of the second. */
 function name(ink, heat = HEAT, language = 'en') {
   const [one, two, weight, gap, between] = NAMES[language]
@@ -95,7 +95,7 @@ const svg = (width, height, body, more = '') =>
 
 const TILT = 'rotate(38)'
 /** What each drawing really covers, in its own units: left, top, right, bottom. Measured in the painted picture. */
-const BOUNDS = { ship: [-217, -134, 111, 229], en: [-28, -58, 1177, 158], ko: [-21, -55, 584, 109] }
+const BOUNDS = { ship: [-217, -134, 111, 229], en: [-28, -58, 1177, 158], ko: [-21, -55, 581, 109] }
 const wide = (kind) => BOUNDS[kind][2] - BOUNDS[kind][0]
 const high = (kind) => BOUNDS[kind][3] - BOUNDS[kind][1]
 /** Puts the middle of a drawing on a point. */

@@ -1,11 +1,10 @@
 # The HFT font format
 
 HFT is the font format of old versions of Hancom Office. This is compatibility research, so that documents with these
-fonts work everywhere, also in AI workflows. The engine does not read
-HFT files yet.
+fonts work everywhere, also in AI workflows. The engine does not read HFT files yet.
 
 All numbers are little-endian. `u16`, `i16` and `u32` are the usual integers. A **block** begins at the position B. "Em"
-is the number of units in the height of a letter. What is a guess is marked with _(guess)_.
+is the number of units in the height of a letter. The mark _(guess)_ shows a guess.
 
 ## The file
 
@@ -43,8 +42,8 @@ syllables: the widths are then in the order of the 2,350 letters, not of the cod
 
 ## Sections and blocks
 
-**A section:** u32 size, u16 size it is meant for, u16 kind (0 dots, 1 outlines), u16 number of blocks, u32 distance to
-the first block. The next section begins at start + size. A file can hold several sections with outlines. **A letter
+**A section** begins with: u32 size, u16 the size of text for which it is made, u16 kind (0 dots, 1 outlines), u16 number
+of blocks, u32 distance to the first block. The next section begins at start + size. A file can hold several sections with outlines. **A letter
 in a later section wins over the same letter in an earlier one.** Inside a section a whole syllable wins over one made of
 parts. So a file can have every syllable twice, and Hancom draws the parts if they come later.
 
@@ -53,10 +52,10 @@ parts. So a file can have every syllable twice, and Hancom draws the parts if th
 | Type       | Content                                                                                                                                                               |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0x00, 0x10 | a range of codes                                                                                                                                                      |
-| 0x01, 0x11 | a list of codes: u16 length L of the list, u16 `0xffff` for the 2,350 syllables of KS X 1001 in their order, or else (L − 4) / 2 codes. The rest begins L bytes later |
+| 0x01, 0x11 | a list of codes: u16 length L of the list, then u16 `0xffff` or (L − 4) / 2 codes. `0xffff` means the 2,350 syllables of KS X 1001 in their order. The rest begins L bytes later |
 | 0x12       | [parts](#syllables-made-of-parts)                                                                                                                                     |
 | 0x04       | parts with positions                                                                                                                                                  |
-| 0x13       | whole syllables of old Hangul. Which ones is not known. Rare                                                                                                  |
+| 0x13       | whole syllables of old Hangul. It is not known which syllables. Rare                                                                                                  |
 | 0x20       | as 0x00, but with 38 more bytes after the offsets. Offsets still count from B + 22. The baseline is 0                                                                 |
 
 First come the offsets, a u32 for each letter, counted from their own beginning. **0 means that the letter does not
@@ -71,10 +70,10 @@ before that.
 | 0x3400 + 96 · row + column   | symbols of KS X 1001. Row 0 is 0xA1, columns begin at 1                                                               |
 | 0x4000 + n                   | the 4,888 Hanja of KS X 1001 in their order                                                                           |
 | from 0x8000                  | syllables in Johab                                                                                                    |
-| 0x1f00 + n                   | Japanese: U+3040 + n, so 0x1f2f is は and 0x1f75 is サ. Only ー is elsewhere, at 0x1fc4                               |
+| 0x1f00 + n                   | Japanese: U+3040 + n, so 0x1f2f is は and 0x1f75 is サ. Only ー has another place, 0x1fc4                               |
 | 0x2190 to 0x22ff             | arrows and mathematics, the same as in Unicode                                                                        |
 | the rest of 0x2000 to 0x33ff | Hancom's own symbols. Known: ○ 0x205a, ● 0x2530, △ 0x2058, ▲ 0x2f36, □ 0x2f00, ■ 0x2f06, ◇ 0x2f20, ◆ 0x2f26, ※ 0x203b |
-| 0x5318, 0x7e00               | more Hanja. Not worked out                                                                                            |
+| 0x5318, 0x7e00               | more Hanja. Not known                                                                                                 |
 
 ## Syllables made of parts
 
@@ -86,27 +85,27 @@ A type 0x12 block has pieces of syllables in place of letters. At B + 22:
 4. three tables of K = Ki · Kv · Kf bytes: which variant of the initial, the vowel and the final to take. 0xff is "none"
 5. the offsets, which begin at 300 + 3 · K
 
-Parts are numbered through: all variants of the first initial, of the second, and so on, then vowels, then finals.
-Initials count from 1, vowels from 1, finals from 0 (no final). A syllable is its two or three parts drawn on top of each
+The numbers of the parts continue: all variants of the first initial, then of the second, and so on. Then come the vowels
+and the finals. Initials count from 1, vowels from 1, finals from 0 (no final). A syllable is its two or three parts drawn on top of each
 other.
 
 In type 0x04 each part has one form only. Three tables of K × i16 follow the byte tables: how far the initial, the vowel
 and the final move to the right. Its parts have a box.
 
-**Two traps when parts are put together:**
+**When you put parts together, be careful with two things:**
 
-- Parts overlap. Fill them by the rule "nonzero", as Hancom's PDFs do. "Even-odd" leaves white spots at every crossing.
-- **Parts of one font are not all drawn in the same direction,** and then "nonzero" leaves white spots as well. **Hancom's
-  own PDFs have these spots,** so leave them to stay true to the original. To repair them, turn round each outer contour
-  that runs the wrong way, together with the contours inside it, before joining. Do this **only to parts**: in whole
-  letters an opposite direction can be a decoration that is meant to be white.
+- Parts overlap. Fill them by the rule "nonzero", as Hancom's PDFs do. "Even-odd" leaves a white spot at each crossing.
+- **Parts of one font are not all drawn in the same direction,** and then "nonzero" leaves white spots too. **Hancom's
+  own PDFs have these spots,** so leave them if the page must look the same. To repair them, reverse each outer contour
+  that has the wrong direction, together with the contours inside it. Then join the parts. Do this **only to parts**: in
+  whole letters an opposite direction can be a white decoration.
 
-**Syllables without a final are shorter in some typefaces**, so 서 seems to hang from the top beside 문. That is their design:
-they have one form of each letter for all syllables, 67 in all, and cannot stretch it. Hancom draws them exactly so.
+**Syllables without a final are shorter in some typefaces**, so "서" seems to hang from the top beside "문". That is their
+design: they have one form of each letter for all syllables, 67 in all, and cannot stretch it. Hancom draws them exactly so.
 
 ## Drawing commands
 
-A command is one byte, its numbers follow. All moves are relative to the last point. Curves are cubic.
+A command is one byte. Its numbers follow. All moves are relative to the last point. Curves are cubic.
 
 | Byte       | Numbers                             | Meaning                                                                                                                            |
 | ---------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,25 +132,26 @@ A command is one byte, its numbers follow. All moves are relative to the last po
 | 0x81 to 0x84 | −(124 + (0x84 − b) · 256 + next byte) |
 | 0x85 to 0xff | b − 256                               |
 
-**Baseline:** 0 is the bottom of the letter's square, and Hancom puts the baseline 150/1000 em above it, rounded to whole
-units (77 of 512, 154 of 1024, 180 of 1200). Only in blocks of type 0x20 it is 0. The TrueType versions of some fonts
+**Baseline:** 0 is the bottom of the letter's square. Hancom puts the baseline 150/1000 em above it, rounded to whole units
+(77 of 512, 154 of 1024, 180 of 1200). Only in blocks of type 0x20 it is 0. The TrueType versions of some fonts
 sit up to 50/1000 em lower or higher.
 
-**굵게:** the outline of the file for bold if `hftinfo.dat` names one, else the normal one. **In both cases with a line
-around it.** The line is 20/1000 em in PDFs from Windows, and one unit in those from a Mac, which is hardly to be seen in
-print. Without a file of its own a bold letter also takes 50/1000 em more room.
+**Bold ("굵게"):** the outline of the file for bold if `hftinfo.dat` names one, else the normal one. **In both cases with a
+line around it.** The line is 20/1000 em in PDFs from Windows. It is one unit in PDFs from a Mac, and you can hardly see it
+in print. If there is no file for bold, a bold letter also takes 50/1000 em more room.
 
-**기울임:** the italic file if there is one. **Otherwise Hancom on a Mac changes nothing:** 기울임 looks like normal text. In one older PDF from Windows letters were slanted by 1 : 3. 굵게 and 기울임 together use the file for
+**Italic ("기울임"):** the italic file if there is one. **Otherwise Hancom on a Mac changes nothing:** italic text looks like
+normal text. In one older PDF from Windows, the letters have a slant of 1 : 3. Bold and italic together use the file for
 both, else the italic one, with the line.
 
-**A syllable that the font does not have** comes from another font: 한컴바탕, 한컴돋움, 굴림, 궁서 and others, by the kind of
-typeface. Some fonts have all 11,172 syllables, most have the 2,350 of KS X 1001.
+**A syllable that the font does not have** comes from another font: "한컴바탕", "한컴돋움", "굴림", "궁서" and others, by
+the kind of typeface. Some fonts have all 11,172 syllables, most have the 2,350 of KS X 1001.
 
 ## Scrambled letters
 
-In the files of some makers the bytes of each letter are mixed by the method that Adobe published for
-Type 1 fonts, with other constants. They are the same in all files of a maker, and nothing depends on a licence, a user
-or a computer. Every letter starts again with r = R:
+The files of some makers mix the bytes of each letter. They use the method that Adobe published for Type 1 fonts, with
+other constants. These are the same in all files of a maker, and nothing depends on a licence, a user or a computer. Each
+letter starts again with r = R:
 
 ```
 plain = c ^ (r >> 8)
@@ -163,10 +163,14 @@ r = ((c + r) * 51006 + C) mod 65536
 | `Hangul Mapsi`            | 42793 | 59030 |
 | `Hanyang outline`         | 59029 | 36768 |
 
-A letter that is the single byte 0 is empty and not mixed. Decide for each block: it is mixed when fewer than 90 % of its
-letters begin with 0 to 3, 0x20 to 0x23 or 0x40 to 0x43.
+A letter that is the single byte 0 is empty and not mixed. Decide for each block. It is
+mixed if fewer than 90 % of its letters begin with 0 to 3, 0x20 to 0x23 or 0x40 to 0x43.
 
-## Not worked out
+## Not known
 
-Dots (some files have nothing else, and Hancom's PDFs contain pictures for them), old Hangul, the codes named above, files for vertical text (`…V`), the two flags of
-parts, and the u16 at 0x2a.
+- dots: some files have nothing else, and Hancom's PDFs contain pictures for them
+- old Hangul
+- the codes that this page names as not known
+- files for vertical text (`…V`)
+- the two flags of parts
+- the u16 at 0x2a

@@ -48,7 +48,7 @@ leaves this list.
 
 | What | State | Commit | In rhwp |
 | --- | --- | --- | --- |
-| [Description of the HFT font format](mydocs/eng/tech/hft_font_format.md) | Done | `263e0950` | No |
+| [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 
 ## New versions of rhwp
 

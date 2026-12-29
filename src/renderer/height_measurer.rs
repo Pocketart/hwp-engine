@@ -5498,6 +5498,17 @@ let body_height=match nested_body_heights
                             // 쓴다. 독립 Print의 200→0 HU 대조군도 그림·표 하단이 같다.
                             // 이 앞 간격까지 그림 자리에 흡수하며 앞 제목 문단은 보존한다.
                             if crate::renderer::para_has_no_stored_line_segs(pp) {
+                                // The columns of vertical text stand side by side, so the
+                                // paragraphs share one height, not a sum. This paragraph has no
+                                // column. It gave the height only if no other one has a column.
+                                if cell.text_direction != 0 {
+                                    let any_column = cell
+                                        .paragraphs
+                                        .iter()
+                                        .flat_map(|p| &p.line_segs)
+                                        .any(|seg| seg.segment_width > 0);
+                                    return if any_column { 0.0 } else { text_height };
+                                }
                                 let before = if para_relative_object {
                                     0.0
                                 } else {

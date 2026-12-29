@@ -28,6 +28,7 @@ export const MUTATING_METHODS: readonly string[] = [
   // 셀 텍스트/문단
   'insertTextInCell', 'insertTextInCellDeferredPagination', 'deleteTextInCell',
   'deleteTextInCellDeferredPagination', 'replaceTextInCellDeferredPagination',
+  'replaceTextInCellByPathDeferredPagination',
   'deleteRangeInCell', 'insertTextInCellByPath', 'deleteTextInCellByPath', 'deleteRangeInCellByPath',
   'splitParagraphInCell', 'mergeParagraphInCell', 'splitParagraphInCellByPath',
   'mergeParagraphInCellByPath',

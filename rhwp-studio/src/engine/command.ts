@@ -144,6 +144,8 @@ export interface TextMutationEffects {
   readonly documentPaginationPending: boolean;
   readonly flowChanged: boolean;
   readonly paginationCompleted: boolean;
+  /** The engine has no job in steps for this layout. The editor must complete it when idle. */
+  readonly needsIdleFlush?: boolean;
   readonly affectedPageIndex?: number;
   readonly bodyParagraph?: BodyParagraphAddress;
   readonly focusedCursorGeometry?: FocusedCellCursorGeometry;
@@ -202,6 +204,7 @@ export class TextMutationEffectAccumulator {
         this.effects.documentPaginationPending || effects.documentPaginationPending,
       flowChanged: this.effects.flowChanged || effects.flowChanged,
       paginationCompleted: this.effects.paginationCompleted || effects.paginationCompleted,
+      ...(this.effects.needsIdleFlush || effects.needsIdleFlush ? { needsIdleFlush: true } : {}),
       ...(affectedPageIndex !== undefined ? { affectedPageIndex } : {}),
       ...(bodyParagraph ? { bodyParagraph } : {}),
       ...(focusedCursorGeometry ? { focusedCursorGeometry } : {}),
@@ -305,14 +308,14 @@ function isNestedCell(pos: DocumentPosition): boolean {
 }
 
 export function canUseDeferredCellTextInsert(pos: DocumentPosition, text: string): boolean {
-  if (!isCell(pos) || isNestedCell(pos)) return false;
+  if (!isCell(pos)) return false;
   if (text.length === 0 || text.length > MAX_PAGE_LOCAL_TEXT_EDIT_CHARS) return false;
   if (/[\r\n\t]/.test(text)) return false;
   return true;
 }
 
 export function canUseDeferredCellTextDelete(pos: DocumentPosition, count: number): boolean {
-  if (!isCell(pos) || isNestedCell(pos)) return false;
+  if (!isCell(pos)) return false;
   return Number.isInteger(count) && count > 0 && count <= MAX_PAGE_LOCAL_TEXT_EDIT_CHARS;
 }
 
@@ -321,7 +324,7 @@ export function canUseDeferredCellTextReplace(
   deleteCount: number,
   text: string,
 ): boolean {
-  if (!isCell(pos) || isNestedCell(pos)) return false;
+  if (!isCell(pos)) return false;
   if (
     !Number.isInteger(deleteCount) ||
     deleteCount < 1 ||
@@ -508,6 +511,7 @@ export function insertTextWithMutationEffects(
   text: string,
 ): TextMutationEffects {
   if (isNestedCell(pos)) {
+    if (canUseDeferredCellTextInsert(pos, text)) return replaceNestedCellTextWithMutationEffects(wasm, pos, 0, text);
     wasm.insertTextInCellByPath(pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, text, true);
   } else if (isCell(pos)) {
     if (canUseDeferredCellTextInsert(pos, text)) {
@@ -557,12 +561,31 @@ export function replaceBodyTextWithMutationEffects(
   };
 }
 
+/** Shows a few letters in a table in a table before the layout of the pages is complete. */
+function replaceNestedCellTextWithMutationEffects(
+  wasm: WasmBridge,
+  pos: DocumentPosition,
+  deleteCount: number,
+  text: string,
+): TextMutationEffects {
+  const { paginationDeferred, cellFlowChanged } = wasm.replaceTextInCellByPathDeferredPagination(
+    pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, deleteCount, text, true,
+  );
+  return {
+    documentPaginationPending: paginationDeferred,
+    flowChanged: cellFlowChanged,
+    paginationCompleted: !paginationDeferred,
+    ...(paginationDeferred ? { needsIdleFlush: true } : {}),
+  };
+}
+
 export function replaceCellTextWithMutationEffects(
   wasm: WasmBridge,
   pos: DocumentPosition,
   deleteCount: number,
   text: string,
 ): TextMutationEffects {
+  if (isNestedCell(pos)) return replaceNestedCellTextWithMutationEffects(wasm, pos, deleteCount, text);
   const result = wasm.replaceTextInCellDeferredPagination(
     pos.sectionIndex,
     pos.parentParaIndex!,
@@ -635,6 +658,7 @@ export function deleteTextWithMutationEffects(
   count: number,
 ): TextMutationEffects {
   if (isNestedCell(pos)) {
+    if (canUseDeferredCellTextDelete(pos, count)) return replaceNestedCellTextWithMutationEffects(wasm, pos, count, '');
     wasm.deleteTextInCellByPath(pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, count, true);
   } else if (isCell(pos)) {
     if (canUseDeferredCellTextDelete(pos, count)) {

@@ -2130,6 +2130,35 @@ export class WasmBridge {
     };
   }
 
+  /**
+   * Replaces a few letters in a cell at any depth. If `paginationDeferred` is true, the caller
+   * must call `flushDeferredPagination` later.
+   */
+  replaceTextInCellByPathDeferredPagination(sec: number, parentPara: number, pathJson: string, charOffset: number, deleteCount: number, text: string, atCaret = false): DeferredCellTextMutationResult {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    const doc = this.doc;
+    // A cell with inline objects, and an engine without this function, use the immediate layout.
+    if (typeof doc.replaceTextInCellByPathDeferredPagination !== 'function'
+      || (atCaret && this.cellHasInlineCaretSlots(sec, parentPara, pathJson))) {
+      if (deleteCount > 0) this.deleteTextInCellByPath(sec, parentPara, pathJson, charOffset, deleteCount, atCaret);
+      if (text.length > 0) this.insertTextInCellByPath(sec, parentPara, pathJson, charOffset, text, atCaret);
+      return {
+        ok: true, charOffset: charOffset + [...text].length,
+        paginationDeferred: false, cellFlowChanged: false, focusedPageTreePatched: false,
+      };
+    }
+    const result = JSON.parse(doc.replaceTextInCellByPathDeferredPagination(sec, parentPara, pathJson, charOffset, deleteCount, text));
+    // For a table in the body, the engine always defers the layout and does not say so.
+    const paginationDeferred = result.documentPaginationPending !== false;
+    return {
+      ok: true,
+      charOffset: result.charOffset,
+      paginationDeferred,
+      cellFlowChanged: paginationDeferred && result.cellFlowChanged !== false,
+      focusedPageTreePatched: false,
+    };
+  }
+
   deleteTextInCell(sec: number, parentPara: number, controlIdx: number, cellIdx: number, cellParaIdx: number, charOffset: number, count: number, atCaret = false): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     const path = this.cellCaretPathIfInline(sec, parentPara, controlIdx, cellIdx, cellParaIdx, atCaret);

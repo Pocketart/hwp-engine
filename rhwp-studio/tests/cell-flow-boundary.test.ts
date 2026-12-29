@@ -151,6 +151,14 @@ class FakeWasm {
     return result;
   }
 
+  replaceTextInCellByPathDeferredPagination(...args) {
+    this.calls.push({ name: 'path-deferred', args });
+    return {
+      ok: true, charOffset: args[3] + [...args[5]].length,
+      paginationDeferred: true, cellFlowChanged: false, focusedPageTreePatched: false,
+    };
+  }
+
   insertTextInCell(...args) {
     this.calls.push({ name: 'cell-immediate', args });
     return JSON.stringify({ ok: true, charOffset: args[5] + String(args[6]).length });
@@ -379,7 +387,23 @@ test('history merge는 이전 effect를 누수하지 않고 redo 때 실제 결�
   );
 });
 
-test('insert helper는 depth 1 셀만 deferred로 보내고 depth 2 셀은 path immediate로 보낸다', () => {
+const NESTED_CELL_EFFECTS = {
+  documentPaginationPending: true, flowChanged: false, paginationCompleted: false, needsIdleFlush: true,
+};
+
+// Long text and text with a line break keep the immediate path in a nested cell.
+test('긴 글자와 줄바꿈은 중첩 셀에서 path immediate로 보낸다', () => {
+  for (const text of ['가나다라마바사아자', '가\n']) {
+    const wasm = new FakeWasm();
+    assert.deepEqual(insertTextWithMutationEffects(wasm, depth2Position(), text), IMMEDIATE_TEXT_MUTATION_EFFECTS);
+    assert.deepEqual(wasm.calls.map(call => call.name), ['path-immediate']);
+  }
+  const wasm = new FakeWasm();
+  assert.deepEqual(deleteTextWithMutationEffects(wasm, depth2Position(1), 9), IMMEDIATE_TEXT_MUTATION_EFFECTS);
+  assert.deepEqual(wasm.calls.map(call => call.name), ['delete-path']);
+});
+
+test('insert helper는 depth 1 셀은 deferred로, depth 2 셀은 path deferred로 보낸다', () => {
   const wasm = new FakeWasm(mutationResult(true));
 
   assert.deepEqual(insertTextWithMutationEffects(wasm, depth1Position(), '1'), {
@@ -393,10 +417,10 @@ test('insert helper는 depth 1 셀만 deferred로 보내고 depth 2 셀은 path 
   wasm.calls.length = 0;
   assert.deepEqual(
     insertTextWithMutationEffects(wasm, depth2Position(), '1'),
-    IMMEDIATE_TEXT_MUTATION_EFFECTS,
+    NESTED_CELL_EFFECTS,
   );
   assert.equal(wasm.calls.length, 1);
-  assert.equal(wasm.calls[0].name, 'path-immediate');
+  assert.equal(wasm.calls[0].name, 'path-deferred');
   assert.equal(JSON.parse(wasm.calls[0].args[2]).length, 2);
 
   const fallbackWasm = new FakeWasm({
@@ -412,7 +436,7 @@ test('insert helper는 depth 1 셀만 deferred로 보내고 depth 2 셀은 path 
   );
 });
 
-test('delete helper는 depth 1 셀만 deferred로 보내고 depth 2 셀은 path immediate로 보낸다', () => {
+test('delete helper는 depth 1 셀은 deferred로, depth 2 셀은 path deferred로 보낸다', () => {
   const wasm = new FakeWasm(mutationResult(false));
 
   assert.deepEqual(deleteTextWithMutationEffects(wasm, depth1Position(1), 1), {
@@ -426,10 +450,10 @@ test('delete helper는 depth 1 셀만 deferred로 보내고 depth 2 셀은 path 
   wasm.calls.length = 0;
   assert.deepEqual(
     deleteTextWithMutationEffects(wasm, depth2Position(1), 1),
-    IMMEDIATE_TEXT_MUTATION_EFFECTS,
+    NESTED_CELL_EFFECTS,
   );
   assert.equal(wasm.calls.length, 1);
-  assert.equal(wasm.calls[0].name, 'delete-path');
+  assert.equal(wasm.calls[0].name, 'path-deferred');
   assert.equal(JSON.parse(wasm.calls[0].args[2]).length, 2);
 
   const fallbackWasm = new FakeWasm({
@@ -477,8 +501,8 @@ test('flow boundary replace effect는 pre-caret flush 신호를 보존한다', (
   );
 });
 
-test('중첩 셀과 빈 replacement는 atomic cell replace 대상이 아니다', () => {
-  assert.equal(canUseDeferredCellTextReplace(depth2Position(), 1, '하'), false);
+test('중첩 셀도 atomic cell replace 대상이고, 빈 replacement는 아니다', () => {
+  assert.equal(canUseDeferredCellTextReplace(depth2Position(), 1, '하'), true);
   assert.equal(canUseDeferredCellTextReplace(depth1Position(), 1, ''), false);
   assert.equal(canUseDeferredCellTextReplace(depth1Position(), 0, '하'), false);
   assert.equal(canUseDeferredCellTextReplace(depth1Position(), 1, '가나다라마바사아자'), false);

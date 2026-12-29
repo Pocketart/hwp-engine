@@ -395,6 +395,20 @@ fn a_row_of_an_inner_table_higher_than_a_page_is_split_beside_a_merged_cell() {
     assert_all_shown("병합 칸 옆의 50줄", &spec, 0);
 }
 
+/// 병합 칸으로 묶인 세 행 이하는 「셀 단위로 나눔」에서 한 덩이다. 칸 하나하나는 쪽에 들어가도
+/// 행을 쌓으면 쪽보다 높을 때, 종전에는 덩이를 통째로 놓아 끝 행의 글이 본문 아래로 나갔다.
+#[test]
+fn rows_joined_by_a_merged_cell_and_higher_than_a_page_together_are_split() {
+    for (first, second) in [(4, 41), (20, 30), (41, 4)] {
+        let mut spec = Spec::new(2, 2);
+        spec.page_break = TablePageBreak::CellBreak;
+        spec.spans.push((0, 0, 2, 1));
+        spec.lines.insert((0, 1), first);
+        spec.lines.insert((1, 1), second);
+        assert_all_shown(&format!("{first}줄 행과 {second}줄 행"), &spec, 0);
+    }
+}
+
 fn set_inner_flow(spec: &mut Spec, flow_with_text: bool) {
     for (_, inner) in &mut spec.nested {
         inner.flow_with_text = flow_with_text;

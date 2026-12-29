@@ -178,6 +178,11 @@ impl BlockCutQuery<'_> {
         // 예산 520.4px, 행 16 시작 247.3px — 되감김 없는 「변경」 칸이 20줄을 받아 199.6px 넘침).
         let painted_cut_exceeds_budget =
             rows.fragment_height(block, block.b_end, blk_start_cut, &res.end_cut) > budget + 0.5;
+        // 쪽 머리의 블록은 더 미룰 곳이 없다. 칸마다 블록 위에서 센 컷이 모두 들어가도 행 시작 y 를
+        // 더하면 끝 행의 글이 본문 아래로 넘치므로, 「셀 단위로 나눔」도 행 오프셋으로 다시 자른다.
+        if r == cursor_row && res.fully_consumed && !rowbreak_use_row_offsets {
+            return can_intra_split && block_h > budget + 0.5 && budget >= MIN_TOP_KEEP_PX;
+        }
         (res.fully_consumed || !allow_block_split || painted_cut_exceeds_budget)
             && mt.allows_row_break_split()
             && can_intra_split

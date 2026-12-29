@@ -6,10 +6,17 @@ logo of [rhwp](https://github.com/edwardkim/rhwp), where this fork starts.
 | File | Use |
 | --- | --- |
 | `hero.svg` | The top of the first page. It moves, except for people who asked their computer for less motion |
-| `social.png` | The picture that other pages show for a link to the repository, 1280 by 640 |
+| `hero-still.svg` | The same picture without motion |
 | `logo-dark.svg`, `logo-light.svg` | The rocket with the name, for a dark and for a light page |
-| `mark.svg` | The rocket alone |
-| `icon.svg` | The rocket on the night sky, for an app |
+| `logo-plate.svg` | The same on a piece of night sky, for a page that can be dark or light |
+| `word-dark.svg`, `word-light.svg` | The name alone, for a dark and for a light page |
+| `mark.svg` | The rocket alone, without a background |
+| `icon.svg` | The icon of an app, with round corners |
+| `icon-square.svg` | The same without round corners, for systems that cut the corners themselves |
+| `icon-small.svg` | The same with a larger rocket, for 48 pixels or less |
+| `social.svg`, `social.png` | The picture that other pages show for a link to the repository. GitHub accepts only the PNG |
+
+All drawings are SVG and need no font. The PNG and ICO files are made from them.
 
 | Color | Value |
 | --- | --- |

@@ -150,7 +150,7 @@ export default defineConfig({
     },
     desktopPublicDir ? null : VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'icons/*.png'],
+      includeAssets: ['favicon.ico', 'icons/*.{png,svg}'],
       manifest: {
         name: 'rocket-hwp',
         short_name: 'rocket-hwp',
@@ -173,6 +173,7 @@ export default defineConfig({
           },
         ],
         icons: [
+          { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
           { src: 'icons/icon-128.png', sizes: '128x128', type: 'image/png' },
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-256.png', sizes: '256x256', type: 'image/png' },

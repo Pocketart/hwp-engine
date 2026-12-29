@@ -1,7 +1,7 @@
 /**
  * 제품 정보 / 라이센스 다이얼로그
  *
- * HWP 공개 스펙(hwp_spec_5.0) 저작권 조항에 따른 필수 고지 문구를 포함한다.
+ * 본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
  * 사용된 외부 크레이트의 오픈소스 라이선스 목록도 표시한다.
  */
 import { ModalDialog } from './dialog';
@@ -69,13 +69,6 @@ export class AboutDialog extends ModalDialog {
     tech.className = 'about-tech';
     tech.textContent = 'Rust + WebAssembly + TypeScript';
     body.appendChild(tech);
-
-    // HWP 스펙 고지 문구 (필수)
-    const notice = document.createElement('div');
-    notice.className = 'about-notice';
-    notice.textContent =
-      t('dialog.about.notice.text');
-    body.appendChild(notice);
 
     // 오픈소스 라이선스
     const licenseTitle = document.createElement('div');

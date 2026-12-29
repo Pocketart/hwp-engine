@@ -149,16 +149,30 @@ const social = scene(1280, 640, {
   planet: { x: 0.51, r: 1500, h: 84, egg: [640, 545, 0.95] },
 })
 
+/** The name without the rocket. */
+function wordmark(ink, heat) {
+  const text = name(ink, heat)
+  return svg(Math.round(text.width + 60), 220, `<g transform="translate(34 60)">${text.svg}</g>`, text.defs)
+}
+
 const files = {
   'mark.svg': mark,
-  'icon.svg': icon(112, 1.28),
+  'icon.svg': icon(112, 1.14),
+  'icon-square.svg': icon(0, 1.05),
+  'icon-small.svg': icon(96, 1.27),
   'logo-dark.svg': logo(C.paper),
   'logo-light.svg': logo(C.night, ['#F2600C', C.fire, '#C4124A']),
+  'word-dark.svg': wordmark(C.paper),
+  'word-light.svg': wordmark(C.night, ['#F2600C', C.fire, '#C4124A']),
+  'logo-plate.svg': logo(C.paper, undefined, true),
   'hero.svg': hero(true),
+  'hero-still.svg': hero(false),
+  'social.svg': social,
 }
 const write = (file, text) => fs.writeFileSync(file, text.replace(/\n\s+/g, '\n'))
 for (const [file, text] of Object.entries(files)) write(path.join(here, file), text)
-write(path.join(studio, 'images/rocket-hwp.svg'), logo(C.paper, undefined, true))
+write(path.join(studio, 'images/rocket-hwp.svg'), files['logo-plate.svg'])
+write(path.join(studio, 'icons/icon.svg'), files['icon-small.svg'])
 
 const chrome = [process.env.CHROME, '/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser'].find((file) => file && fs.existsSync(file))
 if (!chrome) {
@@ -177,12 +191,12 @@ async function paint(drawing, width, height, out) {
   return picture
 }
 await paint(social, 1280, 640, path.join(here, 'social.png'))
-for (const size of [128, 192, 256, 512]) await paint(icon(size === 512 ? 0 : 112, size === 512 ? 1.05 : 1.28), size, size, path.join(studio, `icons/icon-${size}.png`))
+for (const size of [128, 192, 256, 512]) await paint(files[size === 512 ? 'icon-square.svg' : 'icon.svg'], size, size, path.join(studio, `icons/icon-${size}.png`))
 
 // favicon.ico holds PNG files of three sizes.
 const sizes = [16, 32, 48]
 const pictures = []
-for (const size of sizes) pictures.push(await paint(icon(96, 1.42), size, size))
+for (const size of sizes) pictures.push(await paint(files['icon-small.svg'], size, size))
 const head = Buffer.alloc(6 + 16 * sizes.length)
 head.writeUInt16LE(1, 2)
 head.writeUInt16LE(sizes.length, 4)

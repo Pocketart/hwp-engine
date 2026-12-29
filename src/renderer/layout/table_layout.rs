@@ -17301,11 +17301,12 @@ content_cell_y + pad_top + match cell.vertical_align {
             && cell.col == 0
             && cell.row_span == 1
             && cell.col_span == 1
-            // 원본 HWP5에 저장 줄이 전혀 없는 셀도 현재 조판한 유닛만
+            // 원본(HWP5·HWPX)에 저장 줄이 전혀 없는 셀도 현재 조판한 유닛만
             // 소유한다. 부모가 픽셀 높이로 다시 나누면 자식의 줄 서수와
             // 달라져 이어지는 조각에서 같은 내용이 다시 그려진다.
             && (self.render_normalization.borrow().table_text_reflowed(child)
-                || (self.profile.get().hwp5_stored_pagination_layout()
+                || ((self.profile.get().hwp5_stored_pagination_layout()
+                    || self.profile.get().hwpx_stored_layout())
                     && cell
                         .paragraphs
                         .iter()

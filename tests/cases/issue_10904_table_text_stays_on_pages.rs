@@ -409,6 +409,26 @@ fn rows_joined_by_a_merged_cell_and_higher_than_a_page_together_are_split() {
     }
 }
 
+/// 저장 줄이 없는 HWPX 의 한 칸 안쪽 표. 종전에는 부모가 픽셀 높이로 다시 나누어, 쪽을 넘을 때마다
+/// 경계의 한 줄이 어느 쪽에도 없었다.
+#[test]
+fn an_opened_inner_table_without_stored_lines_keeps_the_line_at_each_page_border() {
+    for lines in [41, 47, 80, 95] {
+        let mut inner = Spec::new(1, 1);
+        inner.lines.insert((0, 0), lines);
+        inner.flow_with_text = true;
+        let mut spec = Spec::new(1, 1);
+        spec.nested.push(((0, 0), inner));
+        let (core, marks) = document(&spec, 0);
+        let opened = saved_and_opened(&core, true);
+        let (missing, repeated, pages) = misplaced_in(&opened, marks, 0);
+        assert!(
+            missing.is_empty() && repeated.is_empty(),
+            "{lines}줄: 보이지 않음 {missing:?}, 두 번 {repeated:?} (쪽마다 {pages:?})"
+        );
+    }
+}
+
 fn set_inner_flow(spec: &mut Spec, flow_with_text: bool) {
     for (_, inner) in &mut spec.nested {
         inner.flow_with_text = flow_with_text;

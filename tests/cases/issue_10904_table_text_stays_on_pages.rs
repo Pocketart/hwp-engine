@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 use rhwp::document_core::DocumentCore;
 use rhwp::model::control::Control;
 use rhwp::model::document::Document;
-use rhwp::model::paragraph::Paragraph;
+use rhwp::model::paragraph::{LineSeg, Paragraph};
+use rhwp::model::shape::TextWrap;
 use rhwp::model::table::{Table, TablePageBreak};
 use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
 use rhwp::serializer::hwpx::serialize_hwpx;
@@ -327,6 +328,32 @@ fn a_row_beside_a_merged_cell_is_split_inside_its_inner_table() {
     }
 }
 
+const LINE_HEIGHT: i32 = 1000;
+const LINE_SPACING: i32 = 600;
+
+fn stored_line(vertical_pos: i32, line_height: i32) -> LineSeg {
+    LineSeg {
+        text_start: 0,
+        vertical_pos,
+        line_height,
+        text_height: line_height,
+        baseline_distance: line_height * 85 / 100,
+        line_spacing: LINE_SPACING,
+        column_start: 0,
+        segment_width: 41000,
+        tag: 0x0006_0000,
+    }
+}
+
+fn without_outer_margins(table: &mut Table) {
+    table.raw_ctrl_data.clear();
+    table.outer_margin_top = 0;
+    table.outer_margin_bottom = 0;
+    table.common.margin.top = 0;
+    table.common.margin.bottom = 0;
+    table.common.vertical_offset = 0;
+}
+
 fn first_table(document: &mut Document) -> &mut Table {
     document.sections[0]
         .paragraphs
@@ -348,6 +375,54 @@ fn saved_and_opened(core: &DocumentCore, hwpx: bool) -> DocumentCore {
         core.export_hwp_native().expect("HWP 저장")
     };
     DocumentCore::from_bytes(&bytes).expect("다시 열기")
+}
+
+/// 같은 표는 HWP 와 HWPX 어느 쪽으로 저장해도 같은 행에서 쪽을 닫는다. 병합 칸이 걸친 행도 선언
+/// 높이만 넘치고 내용이 들어가면 그 쪽에 남는다.
+#[test]
+fn a_table_breaks_at_the_same_rows_in_both_formats() {
+    let mut failed = Vec::new();
+    for (row_height, group_rows) in (1500..3000)
+        .step_by(125)
+        .flat_map(|height| [7u16, 35, 70].map(|rows| (height, rows)))
+    {
+        let mut spec = Spec::new(70, 2);
+        spec.spans = (0..70 / group_rows)
+            .map(|group| (group * group_rows, 0, group_rows, 1))
+            .collect();
+        let filled = table_paragraph(&spec, &mut 0);
+        let mut core = blank();
+        core.create_table_native(0, 0, 0, spec.rows, spec.cols)
+            .expect("표");
+        let mut document = core.document().clone();
+        let table = first_table(&mut document);
+        let Some(Control::Table(filled)) = filled.controls.into_iter().next() else {
+            unreachable!();
+        };
+        *table = *filled;
+        without_outer_margins(table);
+        table.common.text_wrap = TextWrap::TopAndBottom;
+        for cell in &mut table.cells {
+            cell.height = row_height * u32::from(cell.row_span);
+            for para in &mut cell.paragraphs {
+                para.line_segs = vec![stored_line(0, LINE_HEIGHT)];
+            }
+        }
+        table.common.height = 58_000 / row_height * row_height;
+        core.set_document(document);
+        let [hwpx, hwp] = [true, false].map(|hwpx| {
+            shown(&saved_and_opened(&core, hwpx))
+                .iter()
+                .map(Vec::len)
+                .collect::<Vec<_>>()
+        });
+        if hwpx != hwp {
+            failed.push(format!(
+                "행 {row_height}HU, 병합 {group_rows}행: HWPX {hwpx:?}, HWP {hwp:?}"
+            ));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
 /// 저장 줄이 없는 문단의 두 그림이 두 줄에 놓이고 그 사이에서 쪽이 나뉘면, 앞 쪽에 그린 그림을

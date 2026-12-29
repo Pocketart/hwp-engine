@@ -388,15 +388,10 @@ impl TypesetEngine {
                         self.dpi,
                     );
                     let closing_box = rest - v.unreserved_outer_bottom - fragment_bottom_inset;
-                    // 저장 HWPX의 자리차지 어울림 표도 noAdjust가 지정한
-                    // 물리 하단에 내용이 들어오면 해당 행을 이 쪽에서 닫는다.
+                    // 같은 표는 HWP와 HWPX 어느 쪽으로 저장해도 같은 행에서 닫힌다. HWPX는
+                    // 저장 조각 좌표가 남아 있을 때만 그 물리 하단을 증언한다.
                     let stored_closing_frame = st.profile.hwp5_stored_pagination_layout()
                         || (st.profile.hwpx_stored_layout()
-                            && (table.attr | table.raw_table_record_attr) & 0x08 != 0
-                            && crate::renderer::float_placement::square_float_outer_margin_top_hu(
-                                table,
-                            )
-                            .is_some()
                             && layout_engine.table_uses_stored_fragment_coordinates(table));
                     if v.is_continuation
                         && !source_certified_band

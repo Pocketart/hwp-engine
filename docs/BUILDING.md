@@ -90,3 +90,5 @@ python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=ta
 | `assets`, `ttfs`, `data` | Free fonts and tables of widths, with their licences |
 | `scripts`, `tools` | Programs that make tables, fonts or test data, and the script for a merge |
 | `fuzz` | Programs that try random input |
+| `measure` | The measurements of speed and layout |
+| `brand` | The logo, the icons and the script that draws them |

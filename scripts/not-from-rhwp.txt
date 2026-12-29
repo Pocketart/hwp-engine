@@ -33,6 +33,7 @@ CONTRIBUTING*
 ROADMAP*
 SECURITY*
 README_EN.md
+THIRD_PARTY.md
 diffprobe.json
 packaging/
 rhwp-logo.*

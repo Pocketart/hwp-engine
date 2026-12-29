@@ -1,6 +1,6 @@
 # The brand of rocket-hwp
 
-A rocket carries the letter ㅎ, the first letter of 한글, as its window. It comes out of an egg in two colors. The egg is the
+A rocket carries the letter `ㅎ`, the first letter of `한글`, as its window. It comes out of an egg in two colors. The egg is the
 logo of [rhwp](https://github.com/edwardkim/rhwp), where this fork starts.
 
 | File | Use |

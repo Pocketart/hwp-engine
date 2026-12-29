@@ -1147,7 +1147,8 @@ export class MergeParagraphCommand implements EditCommand {
   execute(wasm: WasmBridge): DocumentPosition {
     const { sectionIndex: sec, paragraphIndex: para } = this.position;
     // 병합 전 이전 문단 길이 기억
-    this.mergePointOffset = wasm.getParagraphLength(sec, para - 1);
+    // `splitParagraph` and the caret also count inline objects.
+    this.mergePointOffset = wasm.getParagraphLength(sec, para - 1, true);
     this.removedParaMeta = JSON.parse(wasm.mergeParagraph(sec, para)).removedParaMeta;
     return { sectionIndex: sec, paragraphIndex: para - 1, charOffset: this.mergePointOffset };
   }

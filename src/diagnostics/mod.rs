@@ -47,6 +47,7 @@ pub(crate) fn read_hwp5_body_text_section_limited(
 
 pub mod bench;
 pub mod core_pages_probe;
+pub mod file_counters;
 pub mod hwp5_anchor_trace;
 pub mod hwp5_borderfill_diagonal_probe;
 pub mod hwp5_cell_header_probe;

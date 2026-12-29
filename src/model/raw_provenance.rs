@@ -266,6 +266,7 @@ pub struct SectionSeal {
 
 /// Section 모델 상태의 다이제스트 — raw 캐시 필드는 전수 구조분해로 뺀다.
 pub fn section_model_digest(section: &crate::model::document::Section) -> [u8; 32] {
+    crate::diagnostics::file_counters::record_section_hash();
     let crate::model::document::Section {
         section_def,
         paragraphs,

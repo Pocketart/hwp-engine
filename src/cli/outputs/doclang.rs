@@ -1,6 +1,5 @@
 //! DocLang XML output adapter.
 
-use crate::english::println;
 use std::fs;
 
 use rhwp::provenance;

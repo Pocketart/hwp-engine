@@ -1,7 +1,6 @@
 //! SVG 호환 및 direct PDF 출력 어댑터.
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::english::println;
 use std::fs;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;

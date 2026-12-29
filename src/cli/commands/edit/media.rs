@@ -1,6 +1,5 @@
 //! Image and picture command adapters.
 
-use crate::english::println;
 use std::fs;
 use std::path::Path;
 use std::process;

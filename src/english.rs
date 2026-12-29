@@ -166,7 +166,7 @@ macro_rules! eprintln {
     ($($arg:tt)*) => { std::eprintln!("{}", $crate::english::text(format!($($arg)*))) };
 }
 
-/// `println!` for a file that prints messages. It translates only if the text in the source is Korean, so the content of
+/// `println!` for `src/cli`. It translates only if the text in the source is Korean, so the content of
 /// a document stays as it is.
 macro_rules! println_in_english {
     ($text:literal $($arg:tt)*) => {{
@@ -179,4 +179,3 @@ macro_rules! println_in_english {
     }};
     ($($arg:tt)*) => { std::println!($($arg)*) };
 }
-pub(crate) use println_in_english as println;

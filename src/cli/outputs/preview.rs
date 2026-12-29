@@ -1,6 +1,5 @@
 //! 문서에 저장된 미리보기 자산 출력 어댑터.
 
-use crate::english::println;
 use std::fs;
 use std::path::Path;
 

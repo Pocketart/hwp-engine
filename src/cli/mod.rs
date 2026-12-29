@@ -4,12 +4,17 @@
 //! 고정한다. 하위 모듈은 application/service 계층이 아니며 도메인 로직을 소유하지
 //! 않는다.
 
+// The help has its own `println!`, so it comes before the one that prints English for all modules below it.
+pub(crate) mod metadata;
+macro_rules! println {
+    ($($arg:tt)*) => { println_in_english!($($arg)*) };
+}
+
 pub(crate) mod batch;
 pub(crate) mod catalog;
 pub(crate) mod commands;
 pub(crate) mod document_io;
 pub(crate) mod integrity;
-pub(crate) mod metadata;
 pub(crate) mod outputs;
 pub(crate) mod protocol;
 pub(crate) mod queries;

@@ -1,4 +1,3 @@
-use crate::english::println;
 use std::{fs, path::Path, process};
 
 use rhwp::{provenance, schema_registry::ENVELOPE_SCHEMA_VERSION};

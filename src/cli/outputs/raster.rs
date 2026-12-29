@@ -1,7 +1,6 @@
 //! native-skia 기반 PNG 출력 어댑터.
 
 #[cfg(feature = "native-skia")]
-use crate::english::println;
 use std::fs;
 #[cfg(feature = "native-skia")]
 use std::path::Path;

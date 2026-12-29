@@ -3,7 +3,6 @@
 //! Stage 2에서는 batch와 MCP도 소비하는 JSON envelope helper를 crate root에 보존한다.
 //! 재사용 가능한 application/service 경계로의 이행은 Stage 3의 책임이다.
 
-use crate::english::println;
 use std::fs;
 
 use crate::{load_document, search_json_value, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE};

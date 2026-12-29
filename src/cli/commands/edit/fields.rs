@@ -1,6 +1,5 @@
 //! Field targeting and form-fill command adapter.
 
-use crate::english::println;
 use std::fs;
 use std::path::Path;
 use std::process;

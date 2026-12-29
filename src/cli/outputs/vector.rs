@@ -1,6 +1,5 @@
 //! SVG와 render tree 출력 어댑터.
 
-use crate::english::println;
 use std::fs;
 use std::path::Path;
 

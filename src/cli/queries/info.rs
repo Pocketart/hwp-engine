@@ -3,7 +3,6 @@
 //! 사람용 출력과 JSON 봉투 선택만 소유한다. JSON schema의 단일 원천인
 //! `info_json_value`는 batch·digest·MCP와 공유하므로 crate root seam을 호출한다.
 
-use crate::english::println;
 use std::fs;
 
 use rhwp::model::control::Control;

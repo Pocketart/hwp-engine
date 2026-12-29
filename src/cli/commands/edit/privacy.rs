@@ -1,6 +1,5 @@
 //! Privacy redaction and metadata sanitization command adapters.
 
-use crate::english::println;
 use std::fs;
 use std::path::Path;
 use std::process;

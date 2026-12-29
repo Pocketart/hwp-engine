@@ -1,6 +1,5 @@
 //! 본문 텍스트, 문단, 나누기 편집 명령.
 
-use crate::english::println;
 use std::{fs, path::Path, process};
 
 use super::runtime::finish_edit_write;

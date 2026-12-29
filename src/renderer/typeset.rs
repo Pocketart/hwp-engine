@@ -149,7 +149,7 @@ fn empty_paragraph_fallback_line_metrics(
     // char_count == 0 배제는 순수 빈 문단(컨트롤 없음)에만 유지한다 — 글앞/글뒤
     // 도형·그림 앵커 문단은 char_count 0 으로 저장되는 경우가 있고(사용안내 pi1/pi6
     // 실측 0px 붕괴), 한글은 이들에도 완전한 em 줄박스를 부여한다.
-    if std::env::var("RHWP_DIAG_EMPTYP").is_ok() && !para.controls.is_empty() {
+    if crate::diagnostics::env::var("RHWP_DIAG_EMPTYP").is_ok() && !para.controls.is_empty() {
         eprintln!(
             "DIAG_EMPTYP text={:?} ctrls={} neutral={} segs={} cc={}",
             para.text.chars().take(6).collect::<String>(),
@@ -4935,7 +4935,7 @@ impl TypesetEngine {
                 .unwrap_or(ft.total_height);
             if carried_anchor_ladder {
                 st.record_reclaimed_host_spacing(charged);
-                if std::env::var("RHWP_DIAG_COMPAT24").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok() {
                     eprintln!(
                         "DIAG_COMPAT24 pi={para_idx} ci={ctrl_idx} carried_reclaim={charged:.1} \
                          total_reclaimed={:.1}",
@@ -5015,7 +5015,7 @@ impl TypesetEngine {
             // 저장 vpos 되감김 경계의 재적합 자격으로 적립한다.
             let reclaimed = (0..tac_seg_idx).map(|li| fmt.line_advance(li)).sum::<f64>();
             st.record_reclaimed_host_spacing(reclaimed);
-            if std::env::var("RHWP_DIAG_COMPAT24").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok() {
                 eprintln!(
                     "DIAG_COMPAT24 pi={para_idx} ci={ctrl_idx} anchor_reclaim={reclaimed:.1} \
                      tac_seg_idx={tac_seg_idx} total_reclaimed={:.1}",
@@ -5105,7 +5105,7 @@ impl TypesetEngine {
         let owns_tac_band =
             ladder_omits_band || hwpx_rowbreak_tac_missing_owned_line || unstored_cell_band;
         let table_height = if owns_tac_band {
-            if std::env::var("RHWP_5699_DBG").is_ok() {
+            if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                 eprintln!(
                     "DBG5699_TS pi={} ci={} th_charge={:.1} decl={:.1} meas={:.1} gap={:?} unowned_hwpx={}",
                     para_idx,
@@ -6490,7 +6490,7 @@ impl TypesetEngine {
                 st.mark_vpos_ladder_dirty();
             }
             // [#2279 sb+α 진단] host spacing 가산 내역. 동작 불변.
-            if std::env::var("RHWP_DIAG_TAC").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
                 eprintln!(
                     "DIAG_HOSTBOX pi={} add={:.1} host_sb={:.1} host_sa={:.1} stored_gap_hu={}",
                     para_idx,
@@ -6750,7 +6750,7 @@ impl TypesetEngine {
             }
         }
         // [#2243 진단] TAC 표 라인 회계 분해 — 동작 불변.
-        if std::env::var("RHWP_DIAG_TAC").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
             eprintln!(
                 "DIAG_TAC pi={} tac={} pre_h={:.1} table_total={:.1} fmt_total={:.1} fmt_fit={:.1} stored_ls={} cur_h_after={:.1} page={} computed_end={:?} line_heights={:?} line_spacings={:?} stored_row={:?} spacing_before={} spacing_after={} reflowed={}",
                 para_idx,
@@ -7381,7 +7381,7 @@ impl TypesetEngine {
             );
         }
         // [#2243 진단] 배치 종료 시 누적 — 동작 불변.
-        if std::env::var("RHWP_DIAG_TAC").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
             eprintln!(
                 "DIAG_TAC_END pi={} cur_h={:.1} trailing_fired={} has_post_text={} delta={:.1} accepted_origin={:?} page_base={:?} lazy_base={:?} row_advance={} inline={:?}",
                 para_idx,

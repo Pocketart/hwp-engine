@@ -256,7 +256,7 @@ impl TypesetEngine {
             measured_tables,
         );
         let occupied = geometry.and_then(|result| result.occupied_bottom);
-        if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
             eprintln!("EN_REWIND_OCCUPIED pi={para_index} items={} bottom={occupied:?} available={available:.3}", items.len());
         }
         occupied.is_some_and(|bottom| bottom <= available)
@@ -294,7 +294,7 @@ impl TypesetEngine {
             let changed = crate::renderer::composer::stored_row_projection::reissued_equation_rows(
                 original, &composed,
             );
-            if std::env::var_os("RHWP_EN_ROW_METRIC_DEBUG").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_EN_ROW_METRIC_DEBUG").is_some() {
                 let (first, end) = match item {
                     PageItem::PartialParagraph {
                         start_line,
@@ -393,7 +393,7 @@ impl TypesetEngine {
                     - i64::from(actual.line_spacing);
             }
         }
-        if std::env::var_os("RHWP_EN_ROW_METRIC_DEBUG").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_EN_ROW_METRIC_DEBUG").is_some() {
             eprintln!("EN_SAVED_TAIL cut={cut} reclaimed={reclaimed} advance={tail_advance}");
         }
         reclaimed >= tail_advance
@@ -461,7 +461,7 @@ impl TypesetEngine {
                     measured_tables,
                 )?
                 .occupied_bottom?;
-            if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
                 eprintln!("EN_PREFIX_OCCUPIED pi={para_index} end={end_line} bottom={occupied:.3} available={available:.3}");
             }
             if occupied <= available {
@@ -646,7 +646,7 @@ impl TypesetEngine {
                 column_width,
                 measured_tables,
             );
-        if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
             eprintln!(
                 "EN_HEAD_FIT pi={para_index} flow={:.3} occupied={occupied:.3} origin={origin:.3} head_height={:.3} gap={gap:.3} available={available:.3} overflows={natural_overflows} can_stay={can_stay}",
                 previous.flow_bottom,
@@ -697,7 +697,7 @@ impl TypesetEngine {
                 None,
                 measured_tables,
             );
-            if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
                 eprintln!(
                     "EN_FIRST_LINE_FIT pi={para_index} flow={:?} occupied={:?} available={available:.3}",
                     geometry.as_ref().map(|result| result.flow_bottom),
@@ -711,7 +711,7 @@ impl TypesetEngine {
                 .is_some_and(|bottom| bottom > available);
         }
         // 다줄의 분할 컷은 이 단일 줄 계약으로 바꾸지 않는다.
-        if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
             eprintln!(
                 "EN_SINGLE_FIT pi={para_index} items={} formatted_lines={} stored_lines={} break={:?} available={available:.3}",
                 st.current_items.len(), formatted.line_heights.len(), paragraph.line_segs.len(), paragraph.column_type,
@@ -738,7 +738,7 @@ impl TypesetEngine {
             measured_tables,
             true,
         );
-        if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
             eprintln!(
                 "EN_SINGLE_OCCUPIED pi={para_index} bottom={occupied:?} available={available:.3}"
             );

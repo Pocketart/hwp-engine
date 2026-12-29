@@ -73,7 +73,7 @@ impl TypesetState {
             witness.flow_end,
             dpi,
         ) {
-            if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                 eprintln!(
                     "DIAG_SCAN DEFERRED_TERMINAL_GAP pi={} ci={} next={} flow={:.3} gap={:.3}",
                     witness.para_index, witness.control_index, para_index, witness.flow_end, gap,

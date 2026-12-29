@@ -5496,7 +5496,7 @@ fn try_layout_paragraph_in_frame_impl<S: Storage>(
     ) {
         let prefix = crate::renderer::layout::leading_endnote_prefix_geometry(para, styles, 0);
         if prefix.advance > 0.0 && prefix.height > 0.0 {
-            if std::env::var_os("RHWP_PICTURE_ANCHOR_DEBUG").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_PICTURE_ANCHOR_DEBUG").is_some() {
                 eprintln!(
                     "PICTURE_ANCHOR_PREFIX advance={:.4} height={:.4} baseline={:.4}",
                     prefix.advance, prefix.height, prefix.baseline,
@@ -6590,7 +6590,7 @@ pub(crate) fn report_stored_row_key_mismatch_with_storage<S: crate::storage::Sto
     storage: &S,
 ) -> Result<(), S::Error> {
     let _: () = {
-        if std::env::var_os("RHWP_DIAG_STORED_ROW_KEY").is_none() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_STORED_ROW_KEY").is_none() {
             return Ok(());
         }
         let mut probe = crate::storage::try_clone(frame, storage)?;

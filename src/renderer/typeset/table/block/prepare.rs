@@ -469,7 +469,7 @@ impl TypesetEngine {
             };
 
         // [Task #1046 Stage 1] 분할 표 cut 행높이 vs 렌더러 MeasuredTable 행높이 비교.
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             let cut_sum: f64 = cut_row_h.iter().sum();
             let mt_sum: f64 = mt.row_heights.iter().sum();
             eprintln!(
@@ -610,7 +610,7 @@ impl TypesetEngine {
                 || native_hwp5_oversized_single_row_fragment_queues_footnotes
                 || native_hwp5_stored_page_footnote_split);
         if queue_table_footnotes {
-            if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                 eprintln!(
                     "TABLE_FOOTNOTE_QUEUE pi={} rows={} notes={} no_table_available={:.1} cur_h={:.1}",
                     para_idx,
@@ -814,7 +814,7 @@ impl TypesetEngine {
                 fragment_host_placement.as_ref(),
             )
             && (source_control_frame.is_none() || para_has_non_whitespace_text(para));
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "TABLE_FRAGMENT_HOST pi={para_idx} ci={ctrl_idx} source={source_control_frame:?} placement={fragment_host_placement:?} owns_lines={host_owns_text_lines} line_count={} computed_lines={} flow={:.6} origin={placement_para_start_height:.6}",
                 fmt.line_heights.len(),
@@ -1257,7 +1257,7 @@ impl TypesetEngine {
         // 이미 포함하므로, 이 경계 안에 들어오는지 한 번 계산해 뒤의 두 defer
         // gate에서 같은 계약으로 사용한다.
         // [#3674 진단] 분할 경로 도달 브래킷 — 동작 불변.
-        if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
             eprintln!(
                 "DIAG_PRESPLIT pi={} sec={} remaining={:.1} unit_h={:.1} blk=({},{},{:.1}) items={}",
                 para_idx, st.section_index,
@@ -1610,7 +1610,7 @@ impl TypesetEngine {
                 && !native_picture_caption_fits_actual_footnote
                 && !source_owned_atomic_first_fragment;
             // [#2097 진단] 첫 행 이월 결정 입력 — 동작 불변.
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                     "DIAG_SCAN FIRSTROW_DEFER? pi={} remaining={:.1} unit_h={:.1} min_content={:.1} splittable={} force={} clean_defer={}",
                     para_idx,
@@ -1987,11 +1987,12 @@ impl TypesetEngine {
         }
 
         #[cfg(not(target_arch = "wasm32"))]
-        let continuation_fragment_budget = std::env::var("RHWP_2424_FRAGMENT_BUDGET")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .filter(|budget| *budget > 0)
-            .unwrap_or(usize::MAX);
+        let continuation_fragment_budget =
+            crate::diagnostics::env::var("RHWP_2424_FRAGMENT_BUDGET")
+                .ok()
+                .and_then(|value| value.parse::<usize>().ok())
+                .filter(|budget| *budget > 0)
+                .unwrap_or(usize::MAX);
         #[cfg(target_arch = "wasm32")]
         let continuation_fragment_budget = usize::MAX;
         let terminal_host_spacing = native_terminal_child_host_line_spacing(

@@ -5211,6 +5211,18 @@ impl DocumentCore {
         self.invalidate_render_normalization_section(section_idx);
     }
 
+    /// For an edit of body text that knows which paragraphs it changed.
+    fn mark_section_dirty_here(
+        &mut self,
+        section_idx: usize,
+        paragraphs: std::ops::RangeInclusive<usize>,
+    ) {
+        let saved_rules = (self.render_normalization.edits).uses_saved_rules(section_idx);
+        self.mark_section_dirty(section_idx);
+        (self.render_normalization.edits).restore(section_idx, saved_rules);
+        self.keep_saved_rules_after_text_edit(section_idx, paragraphs);
+    }
+
     /// 구조가 안정적인 path edit에서 pagination만 dirty로 표시한다.
     ///
     /// 렌더 정규화의 section revision은 구조/기하 변경을 뜻하므로 여기서는 유지한다.
@@ -5219,6 +5231,8 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.render_normalization.edits.forget(section_idx);
+        self.forget_kept_positions(section_idx);
         // 문단 dirty는 건드리지 않음 (셀 편집 시 문단 재측정 불필요)
     }
 
@@ -5258,7 +5272,7 @@ impl DocumentCore {
     pub(crate) fn recompose_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
         self.compose_edited_paragraph(section_idx, para_idx);
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_here(section_idx, para_idx..=para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
     }
 
@@ -5272,6 +5286,7 @@ impl DocumentCore {
         self.compose_edited_paragraph(section_idx, para_idx);
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
+        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx);
         self.invalidate_page_tree_cache_page(page);
         self.keep_page_after_edit(page, section_idx, para_idx, kept?)
     }
@@ -5308,7 +5323,7 @@ impl DocumentCore {
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
         let composed = compose_paragraph_with_horizontal_shaping(para, &self.styles);
         self.composed[section_idx].insert(para_idx, composed);
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용 (전체 재측정 회피)
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_insert(para_idx);
@@ -5342,7 +5357,8 @@ impl DocumentCore {
         if para_idx < self.composed[section_idx].len() {
             self.composed[section_idx].remove(para_idx);
         }
-        self.mark_section_dirty(section_idx);
+        let joined = para_idx.saturating_sub(1);
+        self.mark_section_dirty_here(section_idx, joined..=joined);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_remove(para_idx);
@@ -5635,7 +5651,7 @@ impl DocumentCore {
                 }
             },
         };
-        let profile = self.effective_layout_profile();
+        let profile = self.section_layout_profile(section_index);
         let hwp3_origin_flow_spacing_before = uses_hwp3_origin_flow_spacing_before(&self.document);
         let measurer = HeightMeasurer::new(self.dpi)
             .with_hwp3_variant(profile.hwp3_layout())
@@ -6068,8 +6084,8 @@ impl DocumentCore {
             state.started = true;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let issue2424_profile_enabled =
-            std::env::var("RHWP_2424_PROFILE").is_ok_and(|value| !value.is_empty() && value != "0");
+        let issue2424_profile_enabled = crate::diagnostics::env::var("RHWP_2424_PROFILE")
+            .is_ok_and(|value| !value.is_empty() && value != "0");
         #[cfg(target_arch = "wasm32")]
         let issue2424_profile_enabled = false;
         let issue2424_pass_started = issue2424_profile_enabled.then(std::time::Instant::now);
@@ -6166,13 +6182,12 @@ impl DocumentCore {
         // 판단은 Document::layout_profile 이 단일 소유 (Issue #1770 규칙 승계).
         // 세션 호환 모드(hangul2024)는 effective_layout_profile 이 합성한다.
         let profile = self.effective_layout_profile();
-        let measurer = HeightMeasurer::new(self.dpi)
+        let mut measurer = HeightMeasurer::new(self.dpi)
             .with_hwp3_variant(profile.hwp3_layout())
             .with_stored_geometry_policy(profile.stored_geometry_policy())
             .with_native_hwp5(profile.hwp5_stored_pagination_layout())
             .with_hwpx_stored_layout(profile.hwpx_stored_layout())
             .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
-            .with_session_edited(profile.session_edited())
             .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
             .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay));
 
@@ -6309,7 +6324,24 @@ impl DocumentCore {
             let _tabs = self
                 .styles
                 .section_tab_scope(section.section_def.default_tab_spacing, self.dpi);
-            if !self.dirty_sections[idx] {
+            let received = super::section_carry::Received {
+                page_number_pos: crate::storage::try_clone(&carry_page_number_pos, storage)?,
+                last_page_number: carry_last_page_number,
+                headers: (
+                    crate::storage::try_clone(&carry_header_odd, storage)?,
+                    crate::storage::try_clone(&carry_header_even, storage)?,
+                ),
+                footers: (
+                    crate::storage::try_clone(&carry_footer_odd, storage)?,
+                    crate::storage::try_clone(&carry_footer_even, storage)?,
+                ),
+                master_pages: (
+                    crate::storage::try_clone(&carry_master_odd, storage)?,
+                    crate::storage::try_clone(&carry_master_even, storage)?,
+                ),
+            };
+            let clean = !self.dirty_sections[idx];
+            if clean && (viewport.is_some() || !self.section_carries.changed(idx, &received)) {
                 // dirty가 아닌 구역에서도 carry를 업데이트
                 if let Some(pages) = self.pagination.get(idx) {
                     if let Some(last) = pages.pages.last() {
@@ -6362,8 +6394,22 @@ impl DocumentCore {
                 }
             };
 
+            // Only the values from other sections are new. A filler page of HWP3 depends on them.
+            let keeps_pages = clean
+                && !should_insert_hwp3_title_filler_page(true, idx, section, 1)
+                && self
+                    .section_carries
+                    .restore(idx, &mut self.pagination[idx], storage)?;
+
+            // An edit in a different section does not change the layout rules of this one.
+            let profile = self.section_layout_profile(idx);
+            measurer.set_session_edited(profile.session_edited());
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
-            let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
+            let kept_measures = if keeps_pages {
+                self.render_normalization.kept_measures.same_pass(idx)
+            } else {
+                self.render_normalization.kept_measures.begin_pass(idx)
+            };
             // A viewport measures a section in parts and keeps those itself.
             if viewport.is_none() {
                 if self.measured_sections[idx].fallback_paragraphs.is_empty()
@@ -6375,7 +6421,15 @@ impl DocumentCore {
             }
             // 증분 측정: 이전 측정 데이터가 있으면 문단/표 수준 선택적 캐싱
             let issue2424_measure_started = issue2424_profile_enabled.then(std::time::Instant::now);
-            let measured = if viewport.is_some() {
+            let measured = if keeps_pages {
+                std::mem::replace(
+                    &mut self.measured_sections[idx],
+                    MeasuredSection {
+                        fallback_paragraphs: Vec::new(),
+                        tables: Vec::new(),
+                    },
+                )
+            } else if viewport.is_some() {
                 let columns = Self::find_initial_column_def(para_src);
                 let frame =
                     crate::renderer::page_layout::PageLayoutInfo::from_page_def_with_storage(
@@ -6473,7 +6527,7 @@ impl DocumentCore {
                 || uses_hwp3_origin_page_tolerance(&self.document);
             let column_def = Self::find_initial_column_def(para_src);
             // TypesetEngine을 main pagination으로 사용. RHWP_USE_PAGINATOR=1 로 fallback 가능.
-            let use_paginator = std::env::var("RHWP_USE_PAGINATOR")
+            let use_paginator = crate::diagnostics::env::var("RHWP_USE_PAGINATOR")
                 .map(|v| v == "1")
                 .unwrap_or(false);
             let mut section_done = true;
@@ -6485,10 +6539,12 @@ impl DocumentCore {
                     section,
                     &self.document.doc_info,
                 );
-            let mut result = if hidden_review_section {
+            let mut result = if keeps_pages {
+                std::mem::take(&mut self.pagination[idx])
+            } else if hidden_review_section {
                 crate::renderer::pagination::PaginationResult::default()
             } else if use_paginator && viewport.is_none() {
-                let profile = self.document.layout_profile();
+                let profile = self.document.section_layout_profile(idx);
                 paginator.paginate_with_measured_profile_with_storage(
                     para_src,
                     &measured,
@@ -6686,6 +6742,7 @@ impl DocumentCore {
             ) {
                 insert_hwp3_title_filler_page(&mut result, idx);
             }
+            self.section_carries.keep(idx, received, &result, storage)?;
 
             self.measured_tables[idx] = crate::storage::try_clone(&measured.tables, storage)?;
             storage.reserve(
@@ -7029,6 +7086,11 @@ impl DocumentCore {
             }
             self.pagination[idx] = result;
             self.dirty_sections[idx] = !section_done;
+            if viewport.is_none() {
+                self.render_normalization
+                    .edits
+                    .laid_out(idx, !section.layout_edited());
+            }
             // 문단 dirty 비트맵 초기화 (모든 문단 clean)
             let para_count = section.paragraphs.len();
             self.dirty_paragraphs[idx] = Some(storage.filled(para_count, false)?);
@@ -7237,6 +7299,7 @@ impl DocumentCore {
                 storage.push(&mut out, previous[idx].take())?;
                 continue;
             }
+            let profile = self.section_layout_profile(idx);
             let section = &self.document.sections[idx];
             // 원고지 구역은 글 문단을 칸 격자로 짠다(렌더 사본에서만).
             let cell_grid = section.section_def.cell_grid();
@@ -7733,7 +7796,7 @@ impl DocumentCore {
         para_idx: usize,
     ) {
         let mut source_para = self.document.sections[section_idx].paragraphs[para_idx].clone();
-        let profile = self.effective_layout_profile();
+        let profile = self.section_layout_profile(section_idx);
         let source_composed = if profile.hwpx_stored_layout()
             && !profile.legacy_hwp3_stored_geometry()
             && has_widthless_stored_rows(&source_para)
@@ -8140,7 +8203,7 @@ impl DocumentCore {
         typesetter.apply_section_format_context(
             self.section_render_paragraphs(sec_idx),
             &self.styles,
-            self.effective_layout_profile(),
+            self.section_layout_profile(sec_idx),
             self.document.sections.get(sec_idx).map_or(0, |section| {
                 crate::model::page::PageAreas::from_page_def(&section.section_def.page_def)
                     .body_area
@@ -9466,7 +9529,7 @@ impl DocumentCore {
         // 단일 소유 (Issue #1770 규칙 승계). set_layout_profile 의 결합 부수효과
         // (variant → flow spacing_before)는 다음 줄이 종전 순서대로 덮어쓴다.
         self.layout_engine
-            .set_layout_profile(self.effective_layout_profile());
+            .set_layout_profile(self.page_layout_profile(page_num));
         self.layout_engine.set_hwp3_origin_flow_spacing_before(
             uses_hwp3_origin_flow_spacing_before(&self.document),
         );

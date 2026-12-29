@@ -226,7 +226,7 @@ impl TypesetEngine {
             // 전역 축이 닫혀 있어도 이 실제 호스트 위치를 선언 프레임과 대조한다.
             // 단 맨 위의 앞 간격 수용은 별도 계약이므로 여기서 추정하지 않는다.
             .or_else(|| (anchor > 0.0).then_some(anchor + spacing_before));
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "COANCHORED_FIRST_FRAME: pi={} ci={} anchor={:.3} flow={:.3} top={:.3}",
                 input.source.para_index, input.source.control_index, anchor, st.current_height, top

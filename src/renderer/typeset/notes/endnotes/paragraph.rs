@@ -178,7 +178,7 @@ impl TypesetEngine {
                 prev_en_bottom_vpos = None;
                 prev_en_content_bottom_vpos = None;
             }
-            if std::env::var("RHWP_ENDNOTE_LINE_DEBUG").is_ok() {
+            if crate::diagnostics::env::var("RHWP_ENDNOTE_LINE_DEBUG").is_ok() {
                 debug_print_endnote_line_segments(
                     en_ref.number,
                     ep_idx,

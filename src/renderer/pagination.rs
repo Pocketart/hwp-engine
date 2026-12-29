@@ -544,7 +544,7 @@ pub struct PageContent {
 crate::storage::clone_fields!(PageContent, {page_index, page_number, section_index, layout, column_contents, active_header, active_footer, page_number_restarted, page_number_pos, page_hide, footnotes, active_master_page, extra_master_pages, ladder_band_tables});
 
 /// 바탕쪽 참조
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MasterPageRef {
     /// 구역 인덱스
     pub section_index: usize,
@@ -557,7 +557,7 @@ crate::storage::clone_fields!(MasterPageRef, {section_index, master_page_index})
 ///
 /// 최상위 문단 → 표 → 셀 → 셀 문단 순으로 내려간다. 여러 단계가 쌓이면
 /// 표 안의 표처럼 다중 중첩도 표현할 수 있다.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct HeaderFooterTableStep {
     /// 바깥 controls 리스트에서 Table 컨트롤의 인덱스
     pub table_control_index: usize,
@@ -569,7 +569,7 @@ pub struct HeaderFooterTableStep {
 crate::storage::clone_fields!(HeaderFooterTableStep, {table_control_index, cell_index, cell_para_index});
 
 /// 머리말/꼬리말 참조
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct HeaderFooterRef {
     /// Header/Footer 컨트롤이 있는 (최상위) 문단 인덱스
     pub para_index: usize,

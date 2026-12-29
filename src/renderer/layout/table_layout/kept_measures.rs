@@ -117,10 +117,15 @@ pub(crate) struct KeptMeasuresLink {
 impl KeptMeasures {
     /// Whoever changes fonts or styles calls `forget`. Everything else is in the keys.
     pub(crate) fn begin_pass(&self, section: usize) -> KeptMeasuresPass {
-        let generations = self.section(section);
-        lock(&generations).answers.turn();
+        let pass = self.same_pass(section);
+        lock(&pass.generations).answers.turn();
+        pass
+    }
+
+    /// For a section that is not measured again. Its answers stay for the next pass.
+    pub(crate) fn same_pass(&self, section: usize) -> KeptMeasuresPass {
         KeptMeasuresPass {
-            generations,
+            generations: self.section(section),
             known: Default::default(),
             drawing: false,
         }

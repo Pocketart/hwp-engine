@@ -327,7 +327,7 @@ pub(in crate::renderer::typeset) fn place_with_storage<S: crate::storage::Storag
     });
     let own_note_cost = note_levels.last().map_or(0.0, |level| level.cost);
     let whole_available = (available - own_note_cost).max(0.0);
-    if std::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() && own_note_cost > 0.0 {
+    if crate::diagnostics::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() && own_note_cost > 0.0 {
         eprintln!(
             "DIAG_OWN_WHOLE pi={para_idx} cost={own_note_cost:.1} available={whole_available:.1} current={:.1} fit_h={:.1} total={:.1}",
             st.current_height, fmt.height_for_fit, fmt.total_height

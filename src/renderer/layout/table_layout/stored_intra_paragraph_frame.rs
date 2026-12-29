@@ -265,7 +265,7 @@ impl LayoutEngine {
             + hwpunit_to_px(table.cell_spacing as i32, self.dpi)
                 * usize::from(cell.row_span).saturating_sub(1) as f64;
         let end = hwpunit_to_px(table.common.height as i32, self.dpi);
-        if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
             eprintln!(
                 "DIAG_SCAN STORED_CELL_FRAME table={:p} row={} span={} origin={:.6} current={:.6} end={:.6} cached={}",
                 table,

@@ -224,7 +224,7 @@ impl TypesetState {
                             - height
                             - self.data.current_zone_y_offset
                             - self.data.current_bottom_fixed_exclusion;
-                        if std::env::var_os("RHWP_DIAG_FLOW").is_some() {
+                        if crate::diagnostics::env::var_os("RHWP_DIAG_FLOW").is_some() {
                             eprintln!(
                                 "DIAG_EMPTY_FRAME first={first} reset={reset} base={base} source_bottom={source_bottom:?} actual_top={top} actual_bottom={bottom} current={} note={height} capacity={capacity}",
                                 self.data.current_height

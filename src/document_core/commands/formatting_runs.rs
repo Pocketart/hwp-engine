@@ -127,22 +127,30 @@ impl DocumentCore {
         );
         let paragraph = &mut self.document.sections[sec].paragraphs[para];
         let stored_end = paragraph_flow_end(paragraph);
+        let old = paragraph.char_shape_ids_in_range(start, end);
         paragraph.restore_char_shape_runs(start, end, &runs);
-        reflow_line_segs(paragraph, available, &styles, self.dpi);
-        // The paragraphs below follow the new height, the same as in `apply_char_format_native`.
-        self.fit_cell_grid(sec, para, &styles);
-        let hwp3 = self.document.layout_profile().hwp3_layout();
-        recalculate_section_vpos(
-            &mut self.document.sections[sec].paragraphs,
-            para,
-            None,
-            stored_end,
-            &styles,
-            self.dpi,
-            hwp3,
-        );
+        let new = paragraph.char_shape_ids_in_range(start, end);
+        let only_paint = self.char_shapes_only_paint(&old, &new);
+        if !only_paint {
+            let paragraph = &mut self.document.sections[sec].paragraphs[para];
+            reflow_line_segs(paragraph, available, &styles, self.dpi);
+            // The paragraphs below follow the new height, the same as in `apply_char_format_native`.
+            self.fit_cell_grid(sec, para, &styles);
+            let hwp3 = self.document.layout_profile().hwp3_layout();
+            recalculate_section_vpos(
+                &mut self.document.sections[sec].paragraphs,
+                para,
+                None,
+                stored_end,
+                &styles,
+                self.dpi,
+                hwp3,
+            );
+        }
+        self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
         self.rebuild_paragraph_deferred_in_batch(sec, para);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,
             para,
@@ -169,21 +177,30 @@ impl DocumentCore {
         if start == end {
             return Ok("{\"ok\":true}".into());
         }
+        let old = paragraph.char_shape_ids_in_range(start, end);
         paragraph.restore_char_shape_runs(start, end, &runs);
+        let new = paragraph.char_shape_ids_in_range(start, end);
+        let only_paint = self.char_shapes_only_paint(&old, &new);
         let &(control, cell, cell_para) = path.last().ok_or_else(|| range_error("빈 셀 경로"))?;
-        if path.len() == 1 {
+        if only_paint {
+            // The lines of the cell stay.
+        } else if path.len() == 1 {
             self.reflow_cell_paragraph(sec, para, control, cell, cell_para);
         } else {
             self.reflow_cell_paragraph_by_path(sec, para, path, cell_para);
         }
         // The paragraphs below follow the new height, the same as in `set_char_shape_id_in_cell_by_path`.
-        if let Ok(paragraph) = self.get_cell_paragraph_mut_by_path(sec, para, path) {
-            paragraph.cell_format_vpos_dirty = true;
+        if !only_paint {
+            if let Ok(paragraph) = self.get_cell_paragraph_mut_by_path(sec, para, path) {
+                paragraph.cell_format_vpos_dirty = true;
+            }
+            self.pending_cell_format_vpos = true;
         }
-        self.pending_cell_format_vpos = true;
         self.mark_cell_control_dirty(sec, para, path[0].0);
+        self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
         self.rebuild_section_deferred_in_batch(sec);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,
             para,

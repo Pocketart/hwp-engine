@@ -246,7 +246,7 @@ pub(super) fn place_decoration_table_with_storage<S: crate::storage::Storage>(
         },
     );
     if let Some(ref continuation) = continuation {
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "OVERLAY_CONT: pi={} ci={} start_row={} remaining={:.1} reserve={:.1} room={:.1}",
                 para_idx,
@@ -478,7 +478,7 @@ pub(super) fn reconcile_tac_height(
         st.tac_height_page().profile,
         &flow,
         |ci, prior_tac_count, lh, ls_extra| {
-            if std::env::var("RHWP_DIAG_TACSIB").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_TACSIB").is_ok() {
                 eprintln!(
                     "DIAG_TACSIB pi={} ci={} line_idx={} add={:.1} first_seg={:.1}",
                     para_idx,
@@ -498,7 +498,7 @@ pub(super) fn reconcile_tac_height(
     );
     if ladder_omits_spacing {
         st.commit_tac_spacing_omission(|| {
-            if std::env::var("RHWP_DIAG_LADSP").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_LADSP").is_ok() {
                 eprintln!(
                     "DIAG_LADSP pi={} OMIT step={:.1} cap={:.1} fmt_total={:.1} sb={:.1} sa={:.1}",
                     para_idx,
@@ -546,7 +546,7 @@ pub(super) fn reconcile_tac_height(
     } else {
         cap
     };
-    if std::env::var("RHWP_DIAG_TACCAP").is_ok() {
+    if crate::diagnostics::env::var("RHWP_DIAG_TACCAP").is_ok() {
         eprintln!(
             "DIAG_TACCAP pi={} tac_seg_total={:.1} cap={:.1} fmt_total={:.1} sb={:.1} cur_h={:.1} snapped_base={:.1} clamp={}",
             para_idx,

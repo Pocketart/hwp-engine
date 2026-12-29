@@ -1128,6 +1128,7 @@ impl DocumentCore {
 
         self.viewport_layout = staged.viewport_layout.take();
         self.pagination = std::mem::take(&mut staged.pagination);
+        self.section_carries = std::mem::take(&mut staged.section_carries);
         self.composed = std::mem::take(&mut staged.composed);
         self.render_normalization = std::mem::take(&mut staged.render_normalization);
         self.measured_tables = std::mem::take(&mut staged.measured_tables);
@@ -2426,6 +2427,7 @@ impl DocumentCore {
                 self.set_caret_position_native(section_idx, para_idx, caret_char_offset);
                 return Ok(Some(page));
             }
+            self.forget_kept_positions(section_idx);
             let can_reuse_measurements = checkpoint_profile
                 .is_some_and(|profile| profile == self.effective_layout_profile());
             if let Some(layout) = &mut self.viewport_layout {

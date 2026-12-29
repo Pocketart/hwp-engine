@@ -1,7 +1,9 @@
-//! The engine hashes a section to know if its original bytes are still correct. Opening a file
-//! makes this hash one time for each section.
+//! The engine hashes a section to know if its original bytes are still correct. Opening a file and
+//! one save make this hash one time for each section.
 
 use rhwp::diagnostics::file_counters::thread_section_hashes;
+use rhwp::model::control::Control;
+use rhwp::model::table::Cell;
 use rhwp::serializer::serialize_hwp;
 use rhwp::DocumentCore;
 
@@ -36,6 +38,23 @@ fn opening_a_file_hashes_each_section_one_time() {
 }
 
 #[test]
+fn a_save_hashes_each_section_one_time_at_most() {
+    for path in FILES {
+        let doc = open(path);
+        let sections = doc.document().sections.len() as u64;
+        let with_bytes = doc
+            .document()
+            .sections
+            .iter()
+            .filter(|section| section.raw_stream.is_some())
+            .count() as u64;
+        let (_, hashes) = counted(|| serialize_hwp(doc.document()).unwrap());
+        assert_eq!(hashes, with_bytes, "{path}");
+        assert!(hashes <= sections);
+    }
+}
+
+#[test]
 fn a_section_that_changed_in_the_model_is_written_again() {
     let mut doc = open(FILES[0]);
     let original = section_stream(&std::fs::read(FILES[0]).unwrap(), 1);
@@ -61,4 +80,42 @@ fn a_section_that_changed_in_the_model_is_written_again() {
         .paragraphs
         .iter()
         .any(|para| para.text == text));
+}
+
+#[test]
+fn a_cell_that_gets_its_old_text_again_gets_the_original_bytes_again() {
+    let path = "samples/k-water-rfp-2024.hwp";
+    let mut doc = open(path);
+    let (section, para, control, cell) = doc
+        .document()
+        .sections
+        .iter()
+        .enumerate()
+        .find_map(|(section, content)| {
+            content
+                .paragraphs
+                .iter()
+                .enumerate()
+                .find_map(|(index, para)| {
+                    para.controls
+                        .iter()
+                        .enumerate()
+                        .find_map(|(control, value)| {
+                            let Control::Table(table) = value else {
+                                return None;
+                            };
+                            let long = |cell: &Cell| cell.paragraphs[0].text.chars().count() > 5;
+                            Some((section, index, control, table.cells.iter().position(long)?))
+                        })
+                })
+        })
+        .unwrap();
+    let original = doc.document().sections[section].raw_stream.clone();
+    assert!(original.is_some());
+    doc.insert_text_in_cell_native(section, para, control, cell, 0, 2, "x")
+        .unwrap();
+    assert_eq!(doc.document().sections[section].raw_stream, None);
+    doc.delete_text_in_cell_native(section, para, control, cell, 0, 2, 1)
+        .unwrap();
+    assert!(doc.document().sections[section].raw_stream == original);
 }

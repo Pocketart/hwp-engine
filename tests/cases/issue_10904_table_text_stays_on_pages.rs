@@ -325,6 +325,26 @@ fn merged_cell_inside_a_table_continues_before_the_rows_below_it() {
     }
 }
 
+/// 병합 칸 옆의 행에 줄이 여럿이면 행 안에서 나누는 길로 간다. 그 길도 일반 칸이 끝난 뒤
+/// 쪽보다 긴 나머지를 이어야 한다.
+#[test]
+fn merged_cell_beside_rows_of_several_lines_continues_on_every_page() {
+    for rows in [2, 3] {
+        for above in [1, 5, 47] {
+            for below in [2, 41, 90] {
+                for lines in [95, 175] {
+                    let mut spec = merged(2, lines);
+                    spec.rows = rows;
+                    spec.lines.insert((0, 1), above);
+                    spec.lines.insert((1, 1), below);
+                    let name = format!("{rows}행, 옆 {above}줄과 {below}줄, 병합 {lines}줄");
+                    assert_all_shown(&name, &spec, 0);
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn two_long_merged_cells_side_by_side_both_continue() {
     let mut spec = Spec::new(3, 3);

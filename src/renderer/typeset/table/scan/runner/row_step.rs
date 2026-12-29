@@ -1023,6 +1023,24 @@ impl TypesetEngine {
                 r, budget, padding, res.consumed_height, res.fully_consumed, res.end_cut
             );
             }
+            // 줄이 여럿이라 나눌 수 있는 행도 이 행만의 칸이 모두 끝나면 더 나눌 일반 줄이 없다. 여기서
+            // 닫히는 병합 칸의 나머지가 쪽보다 길면 이 쪽 몫만 받고 같은 행을 잇는다(#10904).
+            if r == cursor_row && rowspan_touched[r] && mt.allows_row_break_split() {
+                let rest = (avail_for_rows - consumed - cs_before).max(0.0);
+                if let Some(end_cut) = res
+                    .fully_consumed
+                    .then(|| row_query.ending_span_page_cut(rest))
+                    .flatten()
+                {
+                    consumed += cs_before + rest;
+                    r += 1;
+                    end_row = r;
+                    end_row_height_override = Some(rest);
+                    split_end_cut = end_cut;
+                    split_end_limit = rest;
+                    return false;
+                }
+            }
             // 한 쪽의 기존 각주 위에서 가른 첫 조각은 표의 종료 바깥 여백을
             // 아직 소비하지 않는다. 칸 모두의 저장 되감김이 선언 상자를 닫고
             // 그 상자가 각주 영역 전에 들어갈 때에만 원본 컷과 물리 높이를 받는다.

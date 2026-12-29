@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 /** Documents that are not ours to write: licences and notices, data of the program and of the tests, and packages of others. */
-const SKIP = [/^LICENSE/, /^THIRD_PARTY/, /^(?:mydocs|vendor|samples|pdf|assets|licenses)\//, /(?:^|\/)fixtures\//, /LICENSE|NOTICE/]
+const SKIP = [/^LICENSE/, /^THIRD_PARTY/, /^(?:mydocs|vendor|samples|pdf|assets|data|ttfs|licenses)\//, /(?:^|\/)fixtures\//, /LICENSE|NOTICE/]
 /** STE allows 20 words for an instruction and 25 for a description. We ask for 70 to 80 percent of STE. */
 const LONG = 25
 const LIMITS = { mean: 14, long: 4, passive: 20, contractions: 0, Korean: 0 }

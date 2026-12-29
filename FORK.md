@@ -36,12 +36,12 @@ leaves this list.
 | What was slow | State | Before and after | Commit and test | In rhwp |
 | --- | --- | --- | --- | --- |
 | Every letter measured all lines and cells of the document again | Done | A letter, 72 pages made by a script: 266 → 67 ms | `f681fa73d9` `2530b89b2b` `48f73b1414` `b5322124ae`: `kept_measures_match_a_complete_run`, `a_letter_does_not_measure_the_other_tables_again` | No |
-| Every letter broke the lines of all paragraphs again | Done | In the line above. A new row: 591 → 141 ms | `0e49f7b2e6` `358b459385`: `a_letter_keeps_the_lines_of_other_paragraphs` | No |
+| Every letter broke the lines of all paragraphs again | Done | In the line above. A new row: 921 → 133 ms | `0e49f7b2e6` `358b459385`: `a_letter_keeps_the_lines_of_other_paragraphs` | No |
 | Every letter copied all paragraphs of a section to look for formulas | Done | In the line above | `bb76fa009b`: `a_letter_copies_no_section_for_unchanged_formulas` | No |
 | A letter in a cell resolved all styles several times | Done | Less than the noise | `ec2912aaeb` | No |
 | A letter in a plain line drew its whole page again | Done | 78 pages: letter 3.4 ms, caret 0.2 ms | `d004ad3fbf`: `an_edited_line_keeps_the_tree_of_its_page` | No |
 | A letter in a table in a table was shown only after all page breaks | Done | 457 → 133 ms | `39b126d9a0`: `a_letter_in_a_nested_table_is_drawn_before_the_pages` | No |
-| A part of a page was painted on fractions of pixels | Done | 37 → 11 ms | `6034e0c62c`: `a_part_of_a_page_is_painted_on_whole_pixels` | No |
+| A part of a page was painted on fractions of pixels | Done | A thin line no longer stays beside the part. It is not faster | `6034e0c62c`: `a_part_of_a_page_is_painted_on_whole_pixels` | No |
 | A picture was copied whole before it reached the canvas | Done | Memory for a photo of 7,000 × 4,500 pixels: 231 → 106 MB | `65ae7afcb2` | No |
 
 ## Additions

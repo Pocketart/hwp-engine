@@ -34,10 +34,10 @@ Not every step is faster, and a few are slower. These are three samples of this 
 | Paint a page | 40 → 41 | 3.0 → 4.3 | 43 → 50 |
 | Paint one line of a page | 3.9 → 5.1 | 0.8 → 1.2 | 3.5 → 4.9 |
 
-**These are first numbers from a busy computer.** Other work ran beside them, so small differences mean nothing. "Before" is
-always rhwp `915ddb6e8`. The long document was measured on 29 December 2026, with the changes for speed but before the repairs
-of tables. The samples were measured on 30 December 2026, one round, with both. All values are medians. The computer has an
-Intel Xeon E5-2683 v4 (2.10 GHz, 64 threads) and 125 GB of memory.
+**These are first numbers from a busy computer.** Other work ran beside them, so small differences mean nothing. The version of
+rhwp is always `915ddb6e8`. The long document was measured on 29 December 2026, with the changes for speed but before the repairs
+of tables. The samples were measured on 30 December 2026, with both, in one round. All values are medians. Both computers have
+an Intel Xeon E5-2683 v4 (2.10 GHz, 64 threads), the first with 125 GB of memory, the second with 91 GB.
 
 ## Layout
 

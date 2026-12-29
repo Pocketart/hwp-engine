@@ -1252,7 +1252,13 @@ impl TypesetEngine {
                         &[],
                         styles,
                     )
-                });
+                })
+                && !layout_engine.ending_spans_keep_content(
+                    row_geometry_table,
+                    cursor_row..end_row,
+                    straddle_page_bands,
+                    styles,
+                );
             if skip_terminal_empty_sliver {
                 continuation.finish(row_count, false);
                 return TableContinuationIteration::Complete;
@@ -3673,7 +3679,17 @@ impl TypesetEngine {
                 styles,
             )
             .or(next_start_row_height_override);
-        if defer_terminal_advance && next_start_row_height_override.is_some() {
+        // 일반 칸이 끝난 행도 병합 칸의 남은 내용은 다음 조각이 잇는다(#10904).
+        let ending_span_keeps_content = complete_physical_end_cut
+            && layout_engine.ending_spans_keep_content(
+                row_geometry_table,
+                end_row - 1..end_row,
+                &accepted_straddle_cells,
+                styles,
+            );
+        if defer_terminal_advance
+            && (next_start_row_height_override.is_some() || ending_span_keeps_content)
+        {
             st.advance_column_or_new_page();
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -3692,7 +3708,9 @@ impl TypesetEngine {
         };
         // 완료 일반 행을 다시 열지 않는다. 계속되는 병합 칸의 실제 공간은 공통 행 계획이 예약한다.
         let has_intra_row_tail = split_end_limit > 0.0
-            && !(complete_physical_end_cut && next_start_row_height_override.is_none());
+            && !(complete_physical_end_cut
+                && next_start_row_height_override.is_none()
+                && !ending_span_keeps_content);
         continuation.straddle_page_bands =
             crate::renderer::layout::LayoutEngine::straddle_page_bands_after_fragment(
                 row_geometry_table,

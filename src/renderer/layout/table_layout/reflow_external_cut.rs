@@ -72,6 +72,14 @@ impl LayoutEngine {
             if first == last {
                 continue;
             }
+            // 부모 글줄과 섞여 흐르는 자식의 컷은 일반 행 원장이 잰다. 여기서 자식 전체를 세면
+            // 어떤 컷도 쪽에 들지 않아 한 유닛씩만 남고 나머지 줄이 밀려난다.
+            if units[first..last]
+                .iter()
+                .any(|unit| unit.mixed_nested_fragment)
+            {
+                return None;
+            }
             for (pi, para) in cell.paragraphs.iter().enumerate() {
                 let Some(Control::Table(child)) = para
                     .controls

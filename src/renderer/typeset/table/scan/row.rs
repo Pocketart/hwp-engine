@@ -2,7 +2,10 @@
 
 use super::RowBlockQuery;
 use crate::model::control::Control;
-use crate::renderer::layout::{table_layout::RowCutResult, LayoutEngine};
+use crate::renderer::layout::{
+    table_layout::{RowCut, RowCutResult},
+    LayoutEngine,
+};
 use crate::renderer::typeset::{MIN_TOP_KEEP_PX, TERMINAL_ROW_BOTTOM_SQUEEZE_TOLERANCE_PX};
 
 pub(in crate::renderer::typeset) struct RowScanQuery<'a> {
@@ -195,6 +198,48 @@ impl RowScanQuery<'_> {
             self.start_row_height_override
                 .map_or(content, |physical| content.max(physical))
         }
+    }
+
+    /// 시작 행에서 끝나는 병합 칸의 남은 내용이 `rest` 보다 길면 이 쪽 몫만 받는 컷.
+    /// 한 유닛도 전진하지 못하면 `None` 이다 — 그때는 종전대로 행을 통째로 놓아야 끝난다.
+    pub(in crate::renderer::typeset) fn ending_span_page_cut(&self, rest: f64) -> Option<RowCut> {
+        let RowBlockQuery {
+            layout_engine,
+            mt,
+            table,
+            styles,
+            straddle_page_bands,
+            ..
+        } = *self.rows;
+        if self.r != self.cursor_row || self.start_cut_is_block || rest <= 0.0 {
+            return None;
+        }
+        let end_cut = self.probe_band(self.start_cut, rest).probe.end_cut;
+        let accepted = layout_engine.accepted_straddle_fragment_units(
+            table,
+            &mt.row_heights,
+            self.r,
+            self.r + 1,
+            self.start_cut,
+            &end_cut,
+            true,
+            self.start_row_height_override,
+            Some(rest),
+            &[],
+            straddle_page_bands,
+            styles,
+        );
+        let ending = |carry: &&crate::renderer::pagination::StraddleCellCarry| {
+            table.cells.get(carry.cell_index).is_some_and(|cell| {
+                usize::from(cell.row) + usize::from(cell.row_span) == self.r + 1
+            })
+        };
+        (layout_engine.ending_spans_keep_content(table, self.r..self.r + 1, &accepted, styles)
+            && accepted
+                .iter()
+                .filter(ending)
+                .any(|carry| carry.fragment_cut.is_some_and(|(start, end)| end > start)))
+        .then_some(end_cut)
     }
 
     pub(in crate::renderer::typeset) fn band_shape(&self) -> RowBandShape {

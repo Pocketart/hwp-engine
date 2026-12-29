@@ -106,7 +106,16 @@ impl TypesetEngine {
                 ));
         let physical_minimum_splittable =
             mt.allows_row_break_split() && reflow_minimum.is_some() && plain_reflow_line_units;
-        let row_units_splittable = mt.is_row_splittable(r) || physical_minimum_splittable;
+        // 한 쪽보다 높은 행은 통째로 놓을 자리가 없다. 줄이 하나뿐인 칸도 유닛에서 나눈다.
+        let oversized_row_has_units = !start_cut_is_block
+            && (cut_row_h[r] > st.base_available_height() - header_overhead
+                || (r == cursor_row && cut_row_h[r] > v.avail_for_rows))
+            && layout_engine.row_has_several_cut_units(table, r, styles);
+        // 병합 칸이 걸친 행도 마찬가지다.
+        let spanned_row_exceeds_page =
+            rowspan_touched[r] && mt.allows_row_break_split() && oversized_row_has_units;
+        let row_units_splittable =
+            mt.is_row_splittable(r) || physical_minimum_splittable || spanned_row_exceeds_page;
         let ordinary_row_can_split = !rowspan_touched[r]
             || (mt.allows_row_break_split() && can_intra_split && row_units_splittable);
         // 개체가 남은 행에서도 이번 물리 조각이 일반 글줄만 이어받으면
@@ -223,6 +232,18 @@ impl TypesetEngine {
                     end_row = r;
                     end_row_height_override = Some(opening_rest);
                     return true;
+                }
+                if r == cursor_row && !fits && mt.allows_row_break_split() && can_intra_split {
+                    // 병합 칸의 남은 내용이 한 쪽보다 길면 이 쪽 몫만 받고 같은 행을 잇는다(#10904).
+                    if let Some(end_cut) = row_query.ending_span_page_cut(opening_rest) {
+                        consumed += cs_before + opening_rest;
+                        r += 1;
+                        end_row = r;
+                        end_row_height_override = Some(opening_rest);
+                        split_end_cut = end_cut;
+                        split_end_limit = opening_rest;
+                        return false;
+                    }
                 }
                 if r == cursor_row || fits {
                     consumed += cs_before + h;
@@ -368,15 +389,10 @@ impl TypesetEngine {
                         self.dpi,
                     );
                     let closing_box = rest - v.unreserved_outer_bottom - fragment_bottom_inset;
-                    // 저장 HWPX의 자리차지 어울림 표도 noAdjust가 지정한
-                    // 물리 하단에 내용이 들어오면 해당 행을 이 쪽에서 닫는다.
+                    // 같은 표는 HWP와 HWPX 어느 쪽으로 저장해도 같은 행에서 닫힌다. HWPX는
+                    // 저장 조각 좌표가 남아 있을 때만 그 물리 하단을 증언한다.
                     let stored_closing_frame = st.profile.hwp5_stored_pagination_layout()
                         || (st.profile.hwpx_stored_layout()
-                            && (table.attr | table.raw_table_record_attr) & 0x08 != 0
-                            && crate::renderer::float_placement::square_float_outer_margin_top_hu(
-                                table,
-                            )
-                            .is_some()
                             && layout_engine.table_uses_stored_fragment_coordinates(table));
                     if v.is_continuation
                         && !source_certified_band
@@ -783,6 +799,7 @@ impl TypesetEngine {
                         || row_needs_whole_band
                 },
                 physical_minimum_splittable,
+                oversized_row_has_units,
             );
             if !splittable {
                 if r == cursor_row {
@@ -1005,6 +1022,24 @@ impl TypesetEngine {
                 "DIAG_SCAN CUT_TRY r={} budget={:.1} padding={:.1} consumed_h={:.1} fully={} end_cut={:?}",
                 r, budget, padding, res.consumed_height, res.fully_consumed, res.end_cut
             );
+            }
+            // 줄이 여럿이라 나눌 수 있는 행도 이 행만의 칸이 모두 끝나면 더 나눌 일반 줄이 없다. 여기서
+            // 닫히는 병합 칸의 나머지가 쪽보다 길면 이 쪽 몫만 받고 같은 행을 잇는다(#10904).
+            if r == cursor_row && rowspan_touched[r] && mt.allows_row_break_split() {
+                let rest = (avail_for_rows - consumed - cs_before).max(0.0);
+                if let Some(end_cut) = res
+                    .fully_consumed
+                    .then(|| row_query.ending_span_page_cut(rest))
+                    .flatten()
+                {
+                    consumed += cs_before + rest;
+                    r += 1;
+                    end_row = r;
+                    end_row_height_override = Some(rest);
+                    split_end_cut = end_cut;
+                    split_end_limit = rest;
+                    return false;
+                }
             }
             // 한 쪽의 기존 각주 위에서 가른 첫 조각은 표의 종료 바깥 여백을
             // 아직 소비하지 않는다. 칸 모두의 저장 되감김이 선언 상자를 닫고

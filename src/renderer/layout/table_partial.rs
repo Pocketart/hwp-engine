@@ -8020,6 +8020,15 @@ cell_y + pad_top + match cell.vertical_align {
                         );
                         continue;
                     }
+                    if end_block == Some((bs, be)) {
+                        self.open_wholly_merged_rows(
+                            table,
+                            (bs, be),
+                            &mut row_heights[bs..be.min(row_count).min(end_row.max(bs + 1))],
+                            end_cut,
+                            styles,
+                        );
+                    }
                     let mut target = 0.0f64;
                     for c in table.cells.iter().filter(|c| {
                         c.row_span > 1 && (c.row as usize) >= bs && (c.row as usize) < be

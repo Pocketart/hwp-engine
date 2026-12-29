@@ -608,7 +608,9 @@ impl LayoutEngine {
         if self.stored_reset_span_owns_closing_slot(table, cell, units, end) {
             return (0.0, 0.0);
         }
-        let following = self.stored_span_line_tail_spacing(last);
+        let following = self
+            .stored_span_line_tail_spacing(last)
+            .max(self.stored_inline_object_line_tail_spacing(cell, last, &units[end]));
         // 문단 끝 유닛에는 줄간격과 문단 뒤 간격이 함께 들어 있다.
         // 다음 문단이 다른 조각에 속하면 두 간격 모두 그 소유자에게 넘긴다.
         // 마지막 글줄의 뒤 간격을 확인한 일반 텍스트 유닛에만 적용한다.

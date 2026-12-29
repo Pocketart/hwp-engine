@@ -7,6 +7,64 @@ use crate::model::table::{Table, TablePageBreak};
 use crate::renderer::hwpunit_to_px;
 
 impl LayoutEngine {
+    /// 글자처럼 취급한 그림·도형만 든 문단의 마지막 저장 줄이 조각을 닫을 때, 줄 상자 아래의
+    /// 줄간격. 저장 줄 높이가 개체 상자(바깥 여백 포함)를 이미 품으므로 이 간격에는 아무것도
+    /// 그려지지 않는다. 글줄 끝의 줄간격처럼 쪽 경계 밖으로 흐르며, 이 간격 때문에만 넘치는
+    /// 그림을 다음 쪽으로 보내지 않는다. 다음 저장 줄이 위로 되감겨 새 쪽을 증언할 때만이다 —
+    /// 둘 다 0 이면 문단마다의 원점일 수 있어 간격을 그대로 둔다.
+    pub(super) fn stored_inline_object_line_tail_spacing(
+        &self,
+        cell: &crate::model::table::Cell,
+        unit: &super::CellUnit,
+        next: &super::CellUnit,
+    ) -> f64 {
+        if unit.nested_row.is_some()
+            || unit.mixed_nested_fragment
+            || unit.non_inline_control_range.is_some()
+            || unit.reflowed_line_slot
+        {
+            return 0.0;
+        }
+        let Some(para) = cell.paragraphs.get(unit.para_idx) else {
+            return 0.0;
+        };
+        let Some(line) = para.line_segs.last() else {
+            return 0.0;
+        };
+        let restarts = cell
+            .paragraphs
+            .get(next.para_idx)
+            .and_then(|para| para.line_segs.get(next.vis_start))
+            .is_some_and(|next| {
+                next.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0
+                    && next.vertical_pos < line.vertical_pos
+            });
+        let fits_line = |common: &crate::model::shape::CommonObjAttr| {
+            common.treat_as_char
+                && i64::from(common.height)
+                    + i64::from(common.margin.top)
+                    + i64::from(common.margin.bottom)
+                    <= i64::from(line.line_height)
+        };
+        if !restarts
+            || unit.vis_end != para.line_segs.len()
+            || para.controls.is_empty()
+            || para.stored_text_partition_is_dirty()
+            || para.cell_format_vpos_dirty
+            || line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0
+            || line.line_spacing <= 0
+            || !para.controls.iter().all(|control| match control {
+                Control::Picture(picture) => fits_line(&picture.common),
+                Control::Shape(shape) => fits_line(shape.common()),
+                _ => false,
+            })
+        {
+            return 0.0;
+        }
+        hwpunit_to_px(line.line_spacing, self.dpi)
+            .min((unit.height - hwpunit_to_px(line.line_height, self.dpi)).max(0.0))
+    }
+
     /// 첫 Common 상자와 첫 그림 줄의 잉크·안여백이 정수 원본 단위에서 닫히면,
     /// 원점 0으로 다시 시작한 다음 그림의 전진은 다음 조각이 소유한다.
     /// 문단 로컬 원점만으로 쪽을 추정하거나 그림 자체의 높이를 줄이지 않는다.

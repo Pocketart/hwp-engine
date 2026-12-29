@@ -49,6 +49,47 @@ impl super::LayoutEngine {
             .reduce(f64::max)
     }
 
+    /// `rows` 안에서 끝나는 병합 칸에 `carried` 뒤로 보이는 내용이 남았는가.
+    /// 일반 칸이 모두 끝났다는 사실만으로 표를 닫으면 남은 글줄이 어느 쪽에도 없다(#10904).
+    pub(crate) fn ending_spans_keep_content(
+        &self,
+        table: &crate::model::table::Table,
+        rows: std::ops::Range<usize>,
+        carried: &[crate::renderer::pagination::StraddleCellCarry],
+        styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    ) -> bool {
+        carried.iter().any(|carry| {
+            let next = carry.fragment_cut.map(|(_, end)| end).or(carry.next_unit);
+            let (Some(cell), Some(next)) = (table.cells.get(carry.cell_index), next) else {
+                return false;
+            };
+            cell.row_span > 1
+                && rows.contains(&(usize::from(cell.row) + usize::from(cell.row_span) - 1))
+                && self
+                    .cell_units(cell, table, styles)
+                    .get(next..)
+                    .is_some_and(|rest| {
+                        rest.iter()
+                            .any(|unit| Self::cell_unit_has_visible_content(cell, unit))
+                    })
+        })
+    }
+
+    /// 병합 칸이 걸친 행에서 이 행만의 칸이 여러 유닛으로 나뉘는가. 줄이나 행이 하나뿐인 표를
+    /// 품은 칸은 줄 수로는 나눌 수 없어 보이지만, 한 쪽보다 길면 그 표의 글줄에서 나눠야 한다.
+    pub(crate) fn row_has_several_cut_units(
+        &self,
+        table: &crate::model::table::Table,
+        row: usize,
+        styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    ) -> bool {
+        table
+            .cells
+            .iter()
+            .filter(|cell| usize::from(cell.row) == row && cell.row_span == 1)
+            .any(|cell| self.cell_units(cell, table, styles).len() > 1)
+    }
+
     /// 내용이 끝난 뒤 한 줄도 되지 않는 최소 공간만 남으면 빈 조각을 만들지 않는다.
     /// 줄이 남은 컷에는 적용하지 않으며, 큰 빈 최소는 기존 물리 원장으로 이어진다.
     pub(crate) fn row_blank_tail_is_line_sliver(

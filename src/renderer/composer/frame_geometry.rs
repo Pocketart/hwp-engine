@@ -38,6 +38,9 @@ impl ComposedParagraph {
                 frame.line_segs.iter().map(|segment| segment.text_start),
             );
         }
+        if let Some(line) = self.synthetic_object_line(para, index) {
+            return Some(line);
+        }
         let position = *para.control_text_positions().get(index)?;
         if self
             .lines
@@ -47,6 +50,24 @@ impl ComposedParagraph {
             return None;
         }
         self.inline_control_line_at(index, position)
+    }
+
+    /// 글자 없이 개체만 든 줄이 이어지면 줄마다의 글자 시작이 같아 글자 위치로는 개체의 줄을
+    /// 가르지 못한다. 그런 문단은 합성 줄이 적은 자리(개체도 한 자리를 차지한다)로 가른다.
+    fn synthetic_object_line(&self, para: &Paragraph, index: usize) -> Option<usize> {
+        (para.line_segs.len() == self.lines.len()
+            && self
+                .lines
+                .windows(2)
+                .any(|pair| pair[0].char_start == pair[1].char_start))
+        .then(|| {
+            super::control_slot_line_index_with_starts(
+                para,
+                index,
+                para.line_segs.iter().map(|segment| segment.text_start),
+            )
+        })
+        .flatten()
     }
 
     fn inline_control_line_at(&self, index: usize, position: usize) -> Option<usize> {
@@ -108,7 +129,8 @@ impl ComposedParagraph {
             (0..para.controls.len())
                 .map(|index| {
                     let position = *positions.get(index)?;
-                    self.inline_control_line_at(index, position)
+                    self.synthetic_object_line(para, index)
+                        .or_else(|| self.inline_control_line_at(index, position))
                 })
                 .collect()
         } else {

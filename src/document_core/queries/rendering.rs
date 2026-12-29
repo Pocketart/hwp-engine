@@ -7115,8 +7115,11 @@ impl DocumentCore {
         }
 
         // 편집으로 높이가 바뀐 글자처럼 취급 표의 저장 줄을 맞췄으면 그 줄로 다시 나눈다.
-        // 다시 나눌 때는 측정 높이가 그대로라 한 번만 반복한다.
-        if self.sync_tac_host_rows(&tac_host_rows) {
+        // 다시 나눌 때는 측정 높이가 그대로라 한 번으로 끝난다. 맞춘 높이가 측정을 다시 바꾸는
+        // 표도 정한 횟수만 되풀이한다 — 끝없이 거듭 부르면 스택이 넘쳐 엔진이 멈춘다.
+        if self.tac_host_row_reruns < crate::document_core::tac_host_rows::MAX_TAC_HOST_ROW_RERUNS
+            && self.sync_tac_host_rows(&tac_host_rows)
+        {
             if let Some((state, _)) = viewport.as_mut() {
                 let first = tac_host_rows.iter().map(|c| c.0).min().unwrap_or(0);
                 state.section = state.section.min(first);
@@ -7130,7 +7133,10 @@ impl DocumentCore {
                 self.dirty_sections[state.section..].fill(true);
                 self.measured_sections.truncate(state.section);
             } else {
-                return self.paginate_pass_with_storage(force_breaks, storage);
+                self.tac_host_row_reruns += 1;
+                let result = self.paginate_pass_with_storage(force_breaks, storage);
+                self.tac_host_row_reruns -= 1;
+                return result;
             }
         }
         Ok(())

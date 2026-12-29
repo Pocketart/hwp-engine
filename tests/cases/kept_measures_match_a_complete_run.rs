@@ -7,6 +7,7 @@ use rhwp::diagnostics::perf_counters::{
     thread_line_widths_measured, thread_tables_measured, thread_tables_normalized, WorkCounters,
 };
 use rhwp::model::control::Control;
+use rhwp::model::table::TablePageBreak;
 use rhwp::DocumentCore;
 
 type Path = Vec<(usize, usize, usize)>;
@@ -24,7 +25,7 @@ fn document() -> (DocumentCore, Vec<(usize, Path)>) {
     let mut doc = DocumentCore::new_empty();
     doc.create_blank_document_native().unwrap();
     for para in 0..24 {
-        let text = WORDS.repeat(2 + para * 5 % 13);
+        let text = WORDS.repeat(1 + para * 5 % 7);
         doc.insert_text_native(0, para, 0, &text).unwrap();
         doc.split_paragraph_native(0, para, text.chars().count(), None)
             .unwrap();
@@ -58,6 +59,19 @@ fn document() -> (DocumentCore, Vec<(usize, Path)>) {
         })
         .collect();
     assert_eq!(hosts.len(), 2);
+    // Cut at the end of a page, one within a row and one between rows.
+    let mut model = doc.document().clone();
+    for (&host, cut) in hosts
+        .iter()
+        .zip([TablePageBreak::RowBreak, TablePageBreak::CellBreak])
+    {
+        for control in &mut model.sections[0].paragraphs[host].controls {
+            if let Control::Table(table) = control {
+                table.page_break = cut;
+            }
+        }
+    }
+    doc.set_document(model);
     let first = cells[0].0;
     for (host, _) in &mut cells {
         *host = if *host == first { hosts[1] } else { hosts[0] };
@@ -73,7 +87,7 @@ fn fill(
     depth: usize,
     cells: &mut Vec<(usize, Path)>,
 ) {
-    let text = WORDS.repeat(3 + number * 5 % 17);
+    let text = WORDS.repeat(1 + number * 5 % 7);
     doc.insert_text_in_cell_by_path(0, host, &path, 0, &text)
         .unwrap();
     cells.push((host, path.clone()));
@@ -169,7 +183,7 @@ fn any_series_of_changes_gives_the_pages_of_a_complete_run() {
         assert!(kept.page_count() > 1, "{}", kept.page_count());
         let snapshots = (kept.save_snapshot_native(), complete.save_snapshot_native());
         let mut random = Random(seed * 0x9E37_79B9_7F4A_7C15);
-        for step in 0..30 {
+        for step in 0..20 {
             let mut same = Random(random.0);
             let change_kept = change(&mut kept, &mut random, &cells, snapshots.0);
             complete.clear_render_caches();

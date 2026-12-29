@@ -664,6 +664,41 @@ function doGetTextRange(wasm: WasmBridge, pos: DocumentPosition, count: number):
   }
 }
 
+/** Formats of consecutive letters: [number of letters, id of the letter format]. */
+type LetterFormats = [number, number][];
+
+/** Reads the formats of `count` letters after `pos`. The offset of `pos` is a caret offset. */
+function readLetterFormats(wasm: WasmBridge, pos: DocumentPosition, count: number): LetterFormats {
+  if (count === 0) return [];
+  let runs: CharShapeRun[] | undefined;
+  if (isCell(pos)) {
+    const path = cellPathJson(pos);
+    const start = wasm.textOffsetAtCaret?.(pos.sectionIndex, pos.parentParaIndex!, pos.charOffset, path) ?? pos.charOffset;
+    runs = wasm.getCharShapeRunsInCellByPath?.(pos.sectionIndex, pos.parentParaIndex!, path, start, start + count);
+  } else {
+    runs = wasm.getCharShapeRuns?.(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, pos.charOffset + count);
+  }
+  return (runs ?? []).map(run => [run.endOffset - run.startOffset, run.charShapeId]);
+}
+
+/**
+ * Gives inserted letters their former formats. New letters get the format of a neighbor, so most
+ * undo steps need no change here and no second layout.
+ */
+function restoreLetterFormats(wasm: WasmBridge, pos: DocumentPosition, formats: LetterFormats): void {
+  const count = formats.reduce((sum, [letters]) => sum + letters, 0);
+  if (count === 0) return;
+  const letterIds = (list: LetterFormats) => list.flatMap(([letters, id]) => Array<number>(letters).fill(id)).join();
+  if (letterIds(readLetterFormats(wasm, pos, count)) === letterIds(formats)) return;
+  const path = isCell(pos) ? cellPathJson(pos) : undefined;
+  let end = path === undefined ? pos.charOffset
+    : wasm.textOffsetAtCaret(pos.sectionIndex, pos.parentParaIndex!, pos.charOffset, path);
+  const start = end;
+  const runs = formats.map(([letters, charShapeId]) => ({ startOffset: end, endOffset: end += letters, charShapeId }));
+  if (path === undefined) wasm.setCharShapeRuns(pos.sectionIndex, pos.paragraphIndex, start, end, runs);
+  else wasm.setCharShapeRunsInCellByPath(pos.sectionIndex, pos.parentParaIndex!, path, start, end, runs);
+}
+
 /**
  * [#4162] 캐럿 대기 글자 모양(pending char shape) — 방금 삽입된 range 에 글자 서식을 건다.
  *
@@ -863,6 +898,8 @@ export class DeleteTextCommand implements EditCommand {
 
   /** undo용 삭제된 텍스트 (execute 시 보존) */
   private deletedText: string;
+  /** Letter formats of `deletedText`, as [number of letters, id of the letter format]. */
+  private deletedFormats: LetterFormats = [];
   private fragmentId: number | null = null;
   private inlineDelete: SnapshotCommand | null = null;
   private lastMutationEffects: TextMutationEffects = NO_TEXT_MUTATION_EFFECTS;
@@ -928,6 +965,9 @@ export class DeleteTextCommand implements EditCommand {
         this.fragmentId = wasm.captureDeleteRange(target.section, target.para, target.para);
       }
     }
+    if (this.fragmentId === null) {
+      this.deletedFormats = readLetterFormats(wasm, this.position, charCount(this.deletedText));
+    }
     try {
       this.lastMutationEffects = deleteTextWithMutationEffects(wasm, this.position, this.count);
     } catch (error) {
@@ -955,6 +995,7 @@ export class DeleteTextCommand implements EditCommand {
       this.fragmentId = null;
     } else {
       doInsertTextImmediate(wasm, this.position, this.deletedText);
+      restoreLetterFormats(wasm, this.position, this.deletedFormats);
     }
     return { ...this.position, charOffset: this.position.charOffset + charCount(this.deletedText) };
   }
@@ -995,18 +1036,22 @@ export class DeleteTextCommand implements EditCommand {
     if (this.direction === 'backward') {
       // Backspace: 연속 앞쪽 삭제
       if (other.position.charOffset === this.position.charOffset - other.count) {
-        return new DeleteTextCommand(
+        const merged = new DeleteTextCommand(
           other.position, this.count + other.count, 'backward',
           other.deletedText + this.deletedText, this.timestamp,
         );
+        merged.deletedFormats = [...other.deletedFormats, ...this.deletedFormats];
+        return merged;
       }
     } else {
       // Delete: 같은 위치에서 연속 삭제
       if (other.position.charOffset === this.position.charOffset) {
-        return new DeleteTextCommand(
+        const merged = new DeleteTextCommand(
           this.position, this.count + other.count, 'forward',
           this.deletedText + other.deletedText, this.timestamp,
         );
+        merged.deletedFormats = [...this.deletedFormats, ...other.deletedFormats];
+        return merged;
       }
     }
     return null;

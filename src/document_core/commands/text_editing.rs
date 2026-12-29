@@ -4198,13 +4198,31 @@ impl DocumentCore {
         path: &[(usize, usize, usize)],
         cell_para_idx: usize,
     ) {
+        let styles = self.resolve_render_styles();
+        self.reflow_cell_paragraph_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            cell_para_idx,
+            &styles,
+        );
+    }
+
+    /// Resolving the styles of a document takes longer than this: once is enough for an edit.
+    fn reflow_cell_paragraph_with_styles(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        cell_para_idx: usize,
+        styles: &ResolvedStyleSet,
+    ) {
         use crate::renderer::hwpunit_to_px;
 
         let Some(metrics) = self.resolve_innermost_cell_metrics(section_idx, parent_para_idx, path)
         else {
             return;
         };
-        let styles = self.resolve_render_styles();
         let dpi = self.dpi;
         let available_width = hwpunit_to_px(
             metrics.width.saturating_sub(metrics.horizontal_padding),
@@ -4237,7 +4255,7 @@ impl DocumentCore {
                 .with_line_wrap_squeeze(metrics.squeeze)
         };
         // 셀 내용 상자 — 열이 없으므로 미스냅.
-        reflow_line_segs(cell_para, paragraph_box, &styles, dpi);
+        reflow_line_segs(cell_para, paragraph_box, styles, dpi);
         cell_para.cell_lines_edited = true;
     }
 
@@ -4252,6 +4270,25 @@ impl DocumentCore {
         ignore_reset_at: Option<usize>,
     ) {
         let styles = self.resolve_render_styles();
+        self.recalculate_cell_paragraph_vpos_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            start_para,
+            ignore_reset_at,
+            &styles,
+        );
+    }
+
+    fn recalculate_cell_paragraph_vpos_with_styles(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        start_para: usize,
+        ignore_reset_at: Option<usize>,
+        styles: &ResolvedStyleSet,
+    ) {
         let dpi = self.dpi;
         let is_hwp3_variant = self.document.layout_profile().hwp3_layout();
         if let Ok(paras) = self.get_cell_paragraphs_mut_by_path(section_idx, parent_para_idx, path)
@@ -4260,7 +4297,7 @@ impl DocumentCore {
                 paras,
                 start_para,
                 ignore_reset_at,
-                &styles,
+                styles,
                 dpi,
                 is_hwp3_variant,
             );
@@ -7546,13 +7583,21 @@ impl DocumentCore {
         replace_paragraph_text(cell_para, start, count, text, active, after_control);
 
         let inner_cell_para_idx = path.last().map(|entry| entry.2).unwrap_or(0);
-        self.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, inner_cell_para_idx);
-        self.recalculate_cell_paragraph_vpos_by_path(
+        let styles = self.resolve_render_styles();
+        self.reflow_cell_paragraph_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            inner_cell_para_idx,
+            &styles,
+        );
+        self.recalculate_cell_paragraph_vpos_with_styles(
             section_idx,
             parent_para_idx,
             path,
             inner_cell_para_idx,
             None,
+            &styles,
         );
 
         // 최외곽 표 dirty 마킹

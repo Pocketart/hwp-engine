@@ -348,6 +348,26 @@ fn a_row_beside_a_merged_cell_is_split_inside_its_inner_table() {
     }
 }
 
+fn set_inner_flow(spec: &mut Spec, flow_with_text: bool) {
+    for (_, inner) in &mut spec.nested {
+        inner.flow_with_text = flow_with_text;
+        set_inner_flow(inner, flow_with_text);
+    }
+}
+
+/// 쪽 영역 안으로 제한하지 않은 안쪽 표도 쪽마다 들어가는 만큼 줄을 싣는다.
+#[test]
+fn an_inner_table_that_is_not_kept_inside_the_page_fills_each_page() {
+    let mut inner = Spec::new(1, 1);
+    inner.lines.insert((0, 0), 47);
+    let mut spec = Spec::new(1, 1);
+    spec.lines.insert((0, 0), 2);
+    spec.nested.push(((0, 0), inner));
+    set_inner_flow(&mut spec, false);
+    let pages = assert_all_shown("제한하지 않은 안쪽 표", &spec, 0);
+    assert!(pages.len() <= 2, "쪽마다 {pages:?}");
+}
+
 /// 한 칸짜리 긴 표의 내용. 저장 줄 자리는 한/글이 적는 방식대로 매긴다.
 enum Block {
     /// 글줄 하나.

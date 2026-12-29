@@ -444,7 +444,7 @@ fn attach_horizontal_shaping_initial_lane(
 /// Phase 1 (#517) — 본질 정정 (#467/#491/#496) 시 결함 측정·재현 자동화에 사용.
 #[inline]
 pub(crate) fn layout_debug_enabled() -> bool {
-    std::env::var("RHWP_LAYOUT_DEBUG")
+    crate::diagnostics::env::var("RHWP_LAYOUT_DEBUG")
         .map(|v| v == "1")
         .unwrap_or(false)
 }
@@ -7523,7 +7523,7 @@ impl LayoutEngine {
                     )
                 });
             // [#2279 진단] 줄별 pitch 분해 — 동작 불변.
-            if let Ok(pat) = std::env::var("RHWP_DIAG_PITCH") {
+            if let Ok(pat) = crate::diagnostics::env::var("RHWP_DIAG_PITCH") {
                 if para.map(|p| p.text.contains(&pat)).unwrap_or(false) {
                     eprintln!(
                         "DIAG_PITCH li={} raw_lh={:.2} raw_ls={:.2} max_fs={:.2} -> lh={:.2} ls={:.2} stored_ls_cnt={}",
@@ -8295,7 +8295,7 @@ impl LayoutEngine {
                         page_h,
                         text_y - page_h,
                     );
-                    if std::env::var("RHWP_DIAG_OVERFLOW_CELL").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_OVERFLOW_CELL").is_ok() {
                         eprintln!(
                             "DIAG_OVERFLOW_CELL_CTX: section={} pi={} line={} ctx={cell_ctx:?}",
                             section_index, para_index, line_idx,
@@ -9973,7 +9973,7 @@ impl LayoutEngine {
                 || skip_advance_empty_tac_picture
                 || skip_advance_empty_tac_lead;
             // RHWP_DEBUG_PARA_TAC="95,96,97" — 대상 pi 를 콤마 목록으로 지정 (빈 값/all=전체).
-            if std::env::var("RHWP_DEBUG_PARA_TAC").is_ok_and(|v| {
+            if crate::diagnostics::env::var("RHWP_DEBUG_PARA_TAC").is_ok_and(|v| {
                 v.is_empty()
                     || v == "all"
                     || v.split(',').any(|t| t.trim().parse() == Ok(para_index))

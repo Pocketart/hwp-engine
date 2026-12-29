@@ -6069,8 +6069,8 @@ impl DocumentCore {
             state.started = true;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let issue2424_profile_enabled =
-            std::env::var("RHWP_2424_PROFILE").is_ok_and(|value| !value.is_empty() && value != "0");
+        let issue2424_profile_enabled = crate::diagnostics::env::var("RHWP_2424_PROFILE")
+            .is_ok_and(|value| !value.is_empty() && value != "0");
         #[cfg(target_arch = "wasm32")]
         let issue2424_profile_enabled = false;
         let issue2424_pass_started = issue2424_profile_enabled.then(std::time::Instant::now);
@@ -6512,7 +6512,7 @@ impl DocumentCore {
                 || uses_hwp3_origin_page_tolerance(&self.document);
             let column_def = Self::find_initial_column_def(para_src);
             // TypesetEngine을 main pagination으로 사용. RHWP_USE_PAGINATOR=1 로 fallback 가능.
-            let use_paginator = std::env::var("RHWP_USE_PAGINATOR")
+            let use_paginator = crate::diagnostics::env::var("RHWP_USE_PAGINATOR")
                 .map(|v| v == "1")
                 .unwrap_or(false);
             let mut section_done = true;

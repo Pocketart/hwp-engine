@@ -1669,7 +1669,7 @@ impl HeightCursor {
                         // 측정/배치가 수용한 줄 상자 끝과 확정 원점이 모두 같은
                         // 간격을 증언할 때만 후행 bridge를 제거한다.
                         && rendered_spent_trailing;
-                    if std::env::var("RHWP_VPOS_DEBUG").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
                         eprintln!(
                             "VPOS_SOURCE_CONTINUOUS: pi={} prev_pi={} prev_snapshot={} curr_snapshot={} source_base={} plain_line_consumed={}",
                             item_para, prev_pi,
@@ -1755,7 +1755,7 @@ impl HeightCursor {
                 // 역산 무효(자리차지 표 등): 이전 개체 높이가 sequential y 에 이미
                 // 반영된 상태다. 여기서 vpos 보정을 적용하면 단 상단으로 되감겨
                 // 본문 표와 뒤따르는 미주가 겹친다.
-                if std::env::var("RHWP_VPOS_DEBUG").is_ok() {
+                if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
                     eprintln!(
                         "VPOS_CORR_SKIP: pi={} prev_pi={} y_in={:.2} prev_vpos_end={} lazy_base_corrected={} lazy_base={}",
                         item_para, prev_pi, y_offset, prev_vpos_end, lazy_base_corrected, lazy_base,
@@ -2990,7 +2990,7 @@ impl HeightCursor {
                 .map(|cap| end_y - cap > 8.0)
                 .unwrap_or(false)
             || compact_no_separator_large_title_tail_gap;
-        if std::env::var("RHWP_VPOS_DEBUG").is_ok() {
+        if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
             if current_is_endnote_title {
                 eprintln!(
                     "VPOS_NOTE_GAP pi={} gap_hu={} prev_content={:?} prev_flow={:?} gap_cap={:?} tall={} carries_gap={} title_regular={} title_upper={} page_mid={} page_default={}",
@@ -3130,7 +3130,7 @@ impl HeightCursor {
             self.shift_vpos_base_for_rendered_backtrack(result - y_offset);
             self.synthetic_forward_rejected_hu +=
                 ((result - y_offset) / self.dpi * 7200.0).round().max(0.0) as i32;
-            if std::env::var("RHWP_VPOS_DEBUG").is_ok() {
+            if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
                 eprintln!(
                     "VPOS_SYNTH_FWD_SKIP: pi={} prev_pi={} y_in={:.2} result={:.2}",
                     item_para, prev_pi, y_offset, result,

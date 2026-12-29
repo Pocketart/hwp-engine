@@ -63,7 +63,7 @@ pub(crate) fn project_with_storage<S: crate::storage::Storage>(
         else {
             return Ok(None);
         };
-        let trace = std::env::var_os("RHWP_DIAG_MARKER_FRAMES").is_some();
+        let trace = crate::diagnostics::env::var_os("RHWP_DIAG_MARKER_FRAMES").is_some();
         if trace {
             eprintln!(
                 "MARKER_FRAMES style={} source_rows={} projected_rows={} last_frame_start={}",

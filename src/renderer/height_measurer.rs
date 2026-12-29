@@ -6730,7 +6730,7 @@ let body_height=match nested_body_heights
                 let fire = declared_rows_sum > common_h * 1.01
                     && per_row.iter().all(|h| *h > 0.0)
                     && raw_table_height - declared_rows_sum <= shrink_threshold;
-                if fire && std::env::var("RHWP_DIAG_5757").is_ok() {
+                if fire && crate::diagnostics::env::var("RHWP_DIAG_5757").is_ok() {
                     eprintln!(
                         "DIAG5757 fire rows={row_count} common={common_h:.1} declared={declared_rows_sum:.1} raw={raw_table_height:.1} wrap={:?} pb={:?}",
                         table.common.text_wrap, table.layout_page_break(),
@@ -7261,7 +7261,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         let baseline_declared_row_heights = storage.collect(
             (0..row_heights.len()).map(|row| declared_row_height_px(table, row, self.dpi)),
         )?;
-        if std::env::var("RHWP_DIAG_MEASURED_TABLE").is_ok_and(|filter| {
+        if crate::diagnostics::env::var("RHWP_DIAG_MEASURED_TABLE").is_ok_and(|filter| {
             filter == "all"
                 || filter
                     .split(',')

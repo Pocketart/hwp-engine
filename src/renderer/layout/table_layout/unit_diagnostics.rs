@@ -7,7 +7,7 @@ fn selected(cell: &Cell) -> bool {
     static CELLS: std::sync::OnceLock<Vec<(u16, u16)>> = std::sync::OnceLock::new();
     CELLS
         .get_or_init(|| {
-            std::env::var("RHWP_DIAG_CELL_UNITS")
+            crate::diagnostics::env::var("RHWP_DIAG_CELL_UNITS")
                 .unwrap_or_default()
                 .split('|')
                 .filter_map(|pair| {

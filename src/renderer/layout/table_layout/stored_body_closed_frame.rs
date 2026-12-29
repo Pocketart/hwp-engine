@@ -487,7 +487,7 @@ impl LayoutEngine {
         // 이미 완료한 셀은 다음 쪽의 공동 소유자가 아니다. 한 셀의 정상 쪽
         // 재시작은 내용 종료를 증명해도 빈 띠를 포함한 행 전체 종료를 증명하지
         // 않는다. 실제 미소비 소유자 둘 이상이 같은 종료 컷을 공유해야 한다.
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "SOURCE_BODY_FRAME_OWNERS: row={} cut={:?} unfinished={}",
                 row, cut, unfinished

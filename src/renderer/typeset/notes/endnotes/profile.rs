@@ -35,7 +35,7 @@ pub(in crate::renderer::typeset) fn en_ssot_level() -> EnSsotLevel {
     //   Stage 4 — B(+TAC 그림 순차 적층, Divergence C): sep20/20 p22 overflow 50.1→0,
     //             cargo test 2126 pass·sweep flagged 불변으로 기본 승격. 미설정 시 B.
     // `legacy`/`off` 로 전 divergence 원복(긴급 롤백·비교), `A` 는 C 제외 단계, `on` 은 예약(현 B 동일).
-    match std::env::var("RHWP_EN_SSOT").ok().as_deref() {
+    match crate::diagnostics::env::var("RHWP_EN_SSOT").ok().as_deref() {
         Some("legacy") | Some("Legacy") | Some("off") => EnSsotLevel::Legacy,
         Some("A") => EnSsotLevel::A,
         Some("on") | Some("On") | Some("ON") => EnSsotLevel::On,
@@ -48,7 +48,7 @@ pub(in crate::renderer::typeset) fn en_ssot_level() -> EnSsotLevel {
 /// [Task #1363] 미주 para 단위 SSOT divergence 정량 측정 디버그(`RHWP_EN_SSOT_DEBUG=1`).
 /// `scripts/task1363_ssot_diff.py` 가 stderr 의 `EN_SSOT` 라인을 수집한다.
 pub(in crate::renderer::typeset) fn en_ssot_debug() -> bool {
-    std::env::var("RHWP_EN_SSOT_DEBUG").is_ok()
+    crate::diagnostics::env::var("RHWP_EN_SSOT_DEBUG").is_ok()
 }
 pub(in crate::renderer::typeset) fn endnote_separator_below_margin(shape: &FootnoteShape) -> i16 {
     shape.separator_below_margin_hu()

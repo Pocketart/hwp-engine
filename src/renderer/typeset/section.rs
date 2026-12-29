@@ -327,8 +327,8 @@ impl TypesetEngine {
         } = *input;
         // [#2424 프로파일] paginate_pass 와 같은 env var 로 하위 단계 게이트.
         #[cfg(not(target_arch = "wasm32"))]
-        let issue2424_ts_enabled =
-            std::env::var("RHWP_2424_PROFILE").is_ok_and(|value| !value.is_empty() && value != "0");
+        let issue2424_ts_enabled = crate::diagnostics::env::var("RHWP_2424_PROFILE")
+            .is_ok_and(|value| !value.is_empty() && value != "0");
         #[cfg(target_arch = "wasm32")]
         let issue2424_ts_enabled = false;
         let issue2424_ts_started = issue2424_ts_enabled.then(std::time::Instant::now);
@@ -413,7 +413,7 @@ impl TypesetEngine {
             st.classify_omitted_spacing(ladder_spacing_omitted_signature(
                 paragraphs, styles, self.dpi,
             ));
-            if std::env::var("RHWP_DIAG_OMITSIG").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_OMITSIG").is_ok() {
                 eprintln!(
                     "DIAG_OMITSIG sec={} eager={}",
                     section_index, st.omit_fresh_recalc_doc
@@ -669,7 +669,7 @@ impl TypesetEngine {
                     //    하나 더 생긴다(3075729 #1880: 잔여 10.4px, 13쪽 → 14쪽).
                     let page_room_left = body_bottom - st.current_height;
                     if defers && page_room_left > MIN_TOP_KEEP_PX {
-                        if std::env::var("RHWP_DIAG_VPOS_OVF").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_VPOS_OVF").is_ok() {
                             eprintln!(
                                 "[VPOS_OVF] pi={} own={} ({:.1}px) next={} avail={:.1} cur_h={:.1} items={}",
                                 para_idx,
@@ -747,7 +747,7 @@ impl TypesetEngine {
                             .saturating_add(line.line_spacing)
                     }),
             );
-            if std::env::var("RHWP_FLOW_DBG").is_ok() {
+            if crate::diagnostics::env::var("RHWP_FLOW_DBG").is_ok() {
                 eprintln!(
                     "FLOW_DBG pi={} page={} cur_h={:.1}",
                     para_idx,
@@ -757,7 +757,7 @@ impl TypesetEngine {
             }
             // 표 컨트롤 감지
             let has_table = self.paragraph_has_table(para, styles);
-            if std::env::var("RHWP_DIAG_FLOW").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
                 eprintln!("DIAG_ROUTE pi={} has_table={}", para_idx, has_table);
             }
 

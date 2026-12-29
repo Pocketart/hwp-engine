@@ -394,7 +394,7 @@ impl LayoutEngine {
                 physical_height = physical_height.max(row_offset + cell_physical_height);
             }
             // [#2097 진단] 오프셋 walk 셀별 결과 — 동작 불변.
-            if std::env::var("RHWP_DIAG_BLKCUT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_BLKCUT").is_ok() {
                 let stop = if j >= units.len() {
                     "end"
                 } else if units[j].hard_break_before {

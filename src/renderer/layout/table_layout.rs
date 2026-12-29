@@ -150,7 +150,8 @@ pub(crate) fn issue2424_profile_enabled() -> bool {
     {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ENABLED.get_or_init(|| {
-            std::env::var("RHWP_2424_PROFILE").is_ok_and(|value| !value.is_empty() && value != "0")
+            crate::diagnostics::env::var("RHWP_2424_PROFILE")
+                .is_ok_and(|value| !value.is_empty() && value != "0")
         })
     }
 }
@@ -4715,7 +4716,7 @@ impl LayoutEngine {
                 }
             }
         }
-        if std::env::var("RHWP_DIAG_TAC").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
             let decl: Vec<f64> = table
                 .cells
                 .iter()
@@ -4775,7 +4776,7 @@ impl LayoutEngine {
         } else {
             None
         };
-        if std::env::var("RHWP_DIAG_TAC").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
             eprintln!(
                 "[DIAG_TAC viewport] depth={} meta={:?} col_area=({:.1},{:.1},{:.1},{:.1}) y_start={:.1} row_y_end={:.1} explicit_split={:?} inferred={:?}",
                 depth,
@@ -6754,7 +6755,7 @@ impl LayoutEngine {
                 let combined: f64 = (r..r + span).map(|i| row_heights[i]).sum::<f64>()
                     + hwpunit_to_px(1, self.dpi) * table.inner_cell_spacing_hu(span) as f64;
                 #[cfg(not(target_arch = "wasm32"))]
-                if std::env::var_os("RHWP_DIAG_ROWH").is_some() {
+                if crate::diagnostics::env::var_os("RHWP_DIAG_ROWH").is_some() {
                     eprintln!(
                         "DIAG_SPANH layout id={} r={r} c={} span={span} declared={:.6} lines={line_based:.6} objects={object_based:.6} required={required_height:.6} combined={combined:.6}",
                         table.common.instance_id, cell.col,
@@ -8401,7 +8402,7 @@ impl LayoutEngine {
                                 && y_start <= body_bottom + table_height + 0.5
                                 && y_start + table_height <= page_h_approx + 0.5))
                     {
-                        if std::env::var("RHWP_5699_DBG").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                             eprintln!(
                                 "DBG5699_J3 bodybottom-clamp release: clamped={clamped:.1} < y_start={y_start:.1}, keep pushed={:.1}",
                                 pushed.max(min_y)
@@ -8833,7 +8834,7 @@ impl LayoutEngine {
             let use_saved_cell_para_vpos = use_top_vpos_anchor
                 || trust_stored_cell_flow
                 || has_initial_tac_shape_host(&cell.paragraphs);
-            if std::env::var("RHWP_DIAG_CELL_ANCHOR").is_ok_and(|filter| {
+            if crate::diagnostics::env::var("RHWP_DIAG_CELL_ANCHOR").is_ok_and(|filter| {
                 filter == "all"
                     || filter
                         .split(',')
@@ -8841,7 +8842,7 @@ impl LayoutEngine {
             }) {
                 eprintln!("CELL_ANCHOR id={} cp={cp_idx} current={para_y} inner={inner_height} source={:?} rows={}/{} restart={local_vpos_restart_seen} anchor={has_stored_para_anchor} saved={use_saved_cell_para_vpos} single_column={} block_flow={stored_block_flow} frame_reflowed={}", table.common.instance_id, para.line_segs.first().map(|line| line.vertical_pos), composed.lines.len(), para.line_segs.len(), single_column_flow.is_some(), self.render_normalization.borrow().cell_frame_reflowed(table, cell));
             }
-            if std::env::var("RHWP_DIAG_5601B").is_ok() && trust_stored_cell_flow {
+            if crate::diagnostics::env::var("RHWP_DIAG_5601B").is_ok() && trust_stored_cell_flow {
                 eprintln!(
                     "DIAG5601B cp={cp_idx} use={use_saved_cell_para_vpos} anchor={has_stored_para_anchor} restart={local_vpos_restart_seen} para_y_in={para_y:.1} first_vpos={:?}",
                     para.line_segs.first().map(|s| s.vertical_pos)
@@ -9821,7 +9822,9 @@ impl LayoutEngine {
                                     }
                                 }
                                 let picture_y = tac_img_y + baseline_offset;
-                                if std::env::var("RHWP_6313_DBG").is_ok() && tac_img_y > 700.0 {
+                                if crate::diagnostics::env::var("RHWP_6313_DBG").is_ok()
+                                    && tac_img_y > 700.0
+                                {
                                     let segs: Vec<(i32, i32)> = para
                                         .line_segs
                                         .iter()
@@ -10564,7 +10567,9 @@ content_cell_y + pad_top + match cell.vertical_align {
                                     pic_y
                                 }
                             };
-                            if std::env::var("RHWP_6313_DBG").is_ok() && pic_y > 700.0 {
+                            if crate::diagnostics::env::var("RHWP_6313_DBG").is_ok()
+                                && pic_y > 700.0
+                            {
                                 eprintln!(
                                     "[6313B] pic_y={pic_y:.1} pic_h={pic_h:.1} pic_x={pic_x:.1}"
                                 );
@@ -14709,7 +14714,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             _ => None,
         };
         if let Some(height) = height {
-            if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                 eprintln!(
                     "DIAG_SCAN NESTED_SOURCE_FRAME start={start_cut:?} end={end_cut:?} height={height:.3} margins={:.3}/{:.3}",
                     hwpunit_to_px(table.outer_margin_top as i32, self.dpi),
@@ -15379,7 +15384,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             let canonical_stored_frame_profile = self.profile.get().hwp5_stored_pagination_layout()
                 || self.profile.get().hwp5_origin_hwpx()
                 || declared_opening_reset.is_some();
-            if let Ok(pattern) = std::env::var("RHWP_DIAG_MIXFRAG") {
+            if let Ok(pattern) = crate::diagnostics::env::var("RHWP_DIAG_MIXFRAG") {
                 if cell
                     .paragraphs
                     .iter()
@@ -15843,7 +15848,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 cell_units.push((pad_bottom, true, 0.0, false, None));
             }
             // [#2279 진단] 1×1 중첩 셀 프래그먼트 분해 — 동작 불변.
-            if let Ok(pat) = std::env::var("RHWP_DIAG_MIXFRAG") {
+            if let Ok(pat) = crate::diagnostics::env::var("RHWP_DIAG_MIXFRAG") {
                 if cell.paragraphs.iter().any(|p| p.text.contains(&pat)) {
                     let total: f64 = cell_units.iter().map(|(h, _, _, _, _)| *h).sum();
                     eprintln!(
@@ -16609,7 +16614,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 coincident_closing_line || (shifted && !unit.stored_frame_break_before);
         }
         let units = std::sync::Arc::new(units);
-        if std::env::var_os("RHWP_DIAG_CELL_UNITS").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_CELL_UNITS").is_some() {
             for (i, unit) in units.iter().enumerate() {
                 eprintln!("DIAG_CELL_UNIT id={} r={} c={} u={} p={} lines={}..{} h={:.6} empty={} hard={} frame={}",
                     table.common.instance_id, cell.row, cell.col, i, unit.para_idx,
@@ -17241,7 +17246,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             && child.cells[0].paragraphs.len() <= 3
             && parent_declared_height > 0.0
             && child_flow_height > parent_declared_height + 0.5;
-        if std::env::var("RHWP_DIAG_SHORT_CHILD").is_ok()
+        if crate::diagnostics::env::var("RHWP_DIAG_SHORT_CHILD").is_ok()
             && child.row_count == 1
             && child.col_count == 1
             && child.cells.len() == 1
@@ -20459,7 +20464,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                     let frags = source_frames
                         .clone()
                         .unwrap_or_else(|| self.nested_table_mixed_fragment_heights(nt, styles));
-                    if std::env::var("RHWP_DIAG_NESTED_OWNER").is_ok()
+                    if crate::diagnostics::env::var("RHWP_DIAG_NESTED_OWNER").is_ok()
                         && nt.cells.len() == 1
                         && nt.cells[0].paragraphs.iter().any(|paragraph| {
                             paragraph
@@ -21935,7 +21940,7 @@ content_cell_y + pad_top + match cell.vertical_align {
         }
 
         let _ = (pad_top, pad_bottom); // [Task #1022] cell.height 필러 제거 — row_cut_content_height 가 셀별 max(cell.height, content+pad) 로 행 단계에서 정합.
-        if std::env::var("RHWP_DIAG_6923").is_ok() && units.len() > 40 {
+        if crate::diagnostics::env::var("RHWP_DIAG_6923").is_ok() && units.len() > 40 {
             let mut cum = 0.0;
             for (i, u) in units.iter().enumerate() {
                 cum += u.height;
@@ -28028,7 +28033,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                             &mut h,
                         );
                     }
-                    if std::env::var("RHWP_DIAG_6368").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
                         let over = h + u.height - avail_height;
                         if over > 0.0 && over <= 2.0 {
                             eprintln!(
@@ -28045,7 +28050,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 // 끝자리 초과만으로 한글과 달리 다음 쪽으로 이월되어 9개 쪽 경계의
                 // 줄 소유가 연쇄로 어긋났다. 관용 폭은 상수 문서 참조(0.5 는 실초과
                 // 0.19·0.4px 까지 삼켜 겹침·고아 가드 회귀를 냈다).
-                if std::env::var("RHWP_DIAG_6368").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
                     let over = h + u.height - avail_height;
                     if j > start && over > 0.0 && over <= ROW_CUT_CAPACITY_FP_EPSILON_PX {
                         eprintln!(
@@ -28071,7 +28076,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                         j += 1;
                         break;
                     }
-                    if std::env::var("RHWP_DIAG_6368").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
                         let over = h + u.height - avail_height;
                         if over <= 2.0 {
                             eprintln!(
@@ -28378,7 +28383,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 // [#6368] `advance_row_cut_inner` 기본 컷과 같은 부동소수 끝자리
                 // 관용(80168_regulatory 실측 0.0133px) — 끝자리 초과만으로 마지막
                 // 줄이 다음 쪽으로 이월되지 않게 한다. 관용 폭은 상수 문서 참조.
-                if std::env::var("RHWP_DIAG_6368").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
                     let over = h + u.height - avail_height;
                     if j > start && over > 0.0 && over <= ROW_CUT_CAPACITY_FP_EPSILON_PX {
                         eprintln!(
@@ -28396,7 +28401,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                     ROW_CUT_CAPACITY_FP_EPSILON_PX,
                 );
                 if j > start && h + u.height > avail_height + capacity_tolerance {
-                    if std::env::var("RHWP_DIAG_6368").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
                         let over = h + u.height - avail_height;
                         if over <= 2.0 {
                             eprintln!(
@@ -28480,7 +28485,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             }
             prev_row_h = prev_row_h.max(h);
             // [#2097 진단] 셀별 walk 결과 — 동작 불변.
-            if std::env::var("RHWP_DIAG_BLKCUT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_BLKCUT").is_ok() {
                 let stop = if j >= units.len() {
                     "end"
                 } else if units[j].hard_break_before {
@@ -29797,7 +29802,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 self.resolve_stored_nested_cell_padding(cell, table, styles);
             let h = content + pad_top + pad_bottom;
             // [#2287 진단] start_cut 적용 잔여 평가 분해 — 동작 불변.
-            if std::env::var("RHWP_DIAG_BLKH").is_ok() && !start_cut.is_empty() {
+            if crate::diagnostics::env::var("RHWP_DIAG_BLKH").is_ok() && !start_cut.is_empty() {
                 eprintln!(
                     "DIAG_BLKH cell[{}] r={} c={} units={} su={} eu={} content={:.1} h={:.1}",
                     i,
@@ -32684,7 +32689,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                     .map(|rr| row_heights.get(rr).copied().unwrap_or(0.0))
                     .sum::<f64>()
                     + cell_spacing * (r - start_row) as f64;
-                if std::env::var("RHWP_DIAG_6981").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_6981").is_ok() {
                     eprintln!(
                             "D6981R r={r} start_row={start_row} end_row={end_row} need={need:.1} have={have:.1}"
                         );

@@ -155,7 +155,9 @@ impl TypesetEngine {
                         || layout_engine.continues_nested_row_frame(table, r, row_start, styles))),
             plain_body_band,
         );
-        if avail_for_rows < v.avail_for_rows && std::env::var("RHWP_DIAG_SCAN").is_ok() {
+        if avail_for_rows < v.avail_for_rows
+            && crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok()
+        {
             eprintln!(
                 "DIAG_SCAN PLAIN_BODY_BUDGET r={} splittable={} legacy={:.6} physical={:.6}",
                 r, ordinary_row_can_split, v.avail_for_rows, avail_for_rows
@@ -291,7 +293,7 @@ impl TypesetEngine {
                         probe,
                         visible_height,
                     } = row_query.probe_band(row_start_cut, rest);
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                         "DIAG_SCAN RSPAN_BAND? r={} h={:.1} rest={:.1} visible={:.1} fully={} nested={}",
                         r, h, rest, visible_height, probe.fully_consumed, row_has_nested
@@ -340,7 +342,7 @@ impl TypesetEngine {
                         consumed += cs_before + source_blank_rest;
                         end_row = r + 1;
                         end_row_height_override = Some(source_blank_rest);
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                                 "DIAG_SCAN SOURCE_BAND_CLOSE r={} physical={:.6} visible={:.6}",
                                 r, source_blank_rest, visible_height
@@ -413,7 +415,7 @@ impl TypesetEngine {
                         r += 1;
                         end_row = r;
                         end_row_height_override = Some(closing_box);
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                                 "DIAG_SCAN RSPAN_CLOSE r={} box={:.2} visible={:.2} declared={:.1}",
                                 r - 1,
@@ -435,7 +437,7 @@ impl TypesetEngine {
                         // 밴드만 그린 뒤 다음 물리 행으로 넘어간다.
                         split_end_cut = probe.end_cut;
                         split_end_limit = rest;
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                             "DIAG_SCAN RSPAN_BAND r={} limit={:.1} visible={:.1} declared={:.1}",
                             r - 1, rest, visible_height, h
@@ -485,7 +487,7 @@ impl TypesetEngine {
                         .any(|cell| {
                             layout_engine.cell_records_internal_page_reset(cell, table, styles)
                         });
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN SPAN_OPEN_BAND r={r} h={h:.1} rest={rest:.1} visible={visible_height:.1} fully={} ordinary_fit={ordinary_fit} reset={span_records_page_reset}",
                             probe.fully_consumed
@@ -504,7 +506,7 @@ impl TypesetEngine {
                     }
                 }
                 // [#2236 진단] rowspan 행 경계 정지 — 동작 불변.
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SCAN RSPAN_STOP r={} consumed={:.1} h={:.1} avail={:.1} rest={:.1}",
                         r,
@@ -623,7 +625,7 @@ impl TypesetEngine {
                 let physical = layout_engine
                     .stored_restart_end_row_box(table, r, &cut, styles)
                     .min((avail_for_rows - consumed - cs_before).max(0.0));
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SCAN STORED_RESTART_PAGE_CUT r={} cut={:?} rest_after={:.1}",
                         r, cut, rest_after_whole_row
@@ -725,7 +727,9 @@ impl TypesetEngine {
             if landscape_whole_row_shape && landscape_query.boundary_splittable() {
                 landscape_boundary_splittable = true;
             }
-            if landscape_boundary_splittable && std::env::var("RHWP_DIAG_6307").is_ok() {
+            if landscape_boundary_splittable
+                && crate::diagnostics::env::var("RHWP_DIAG_6307").is_ok()
+            {
                 eprintln!(
                 "DIAG6307 r={} row_total={:.1} band={:.1} avail={:.1} hdr={:.1} reset={} tbl_reset={} rows={}",
                 r,
@@ -874,7 +878,7 @@ impl TypesetEngine {
                     styles,
                 )
             });
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                     "DIAG_SCAN CUT_BASE r={} cursor={} avail={:.3} prior={:.3} cs={:.3} padding={:.3} content_budget={:.3} cut_budget={:.3} height={:.3} fully={} end_cut={:?}",
                     r, cursor_row, avail_for_rows, consumed, cs_before, padding,
@@ -955,7 +959,7 @@ impl TypesetEngine {
                         mid_frame_only,
                         content_budget,
                     );
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN CUT_TAIL r={} enabled={} mid={} extension={:.3} fit={} owns={} candidate_height={:.3} candidate_fully={} candidate_cut={:?}",
                             r, source_tail_enabled, mid_frame_only, extension,
@@ -1017,7 +1021,7 @@ impl TypesetEngine {
                 }
             }
             // [#2236 진단] 인트라 컷 시도 결과 — 동작 불변.
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                 "DIAG_SCAN CUT_TRY r={} budget={:.1} padding={:.1} consumed_h={:.1} fully={} end_cut={:?}",
                 r, budget, padding, res.consumed_height, res.fully_consumed, res.end_cut
@@ -1096,7 +1100,7 @@ impl TypesetEngine {
                     styles,
                 )
             {
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SCAN DEFER_WRAPPER_PREFIX r={} end_cut={:?}",
                         r, res.end_cut
@@ -1124,7 +1128,7 @@ impl TypesetEngine {
                     );
                     res.end_cut = safe_end_cut;
                     res.consumed_height = (safe_total - padding).max(0.0);
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN SAFE_WRAPPER_PREFIX r={} consumed_h={:.1} end_cut={:?}",
                             r, res.consumed_height, res.end_cut
@@ -1188,7 +1192,7 @@ impl TypesetEngine {
                         styles,
                     ) <= closing_band
                 {
-                    if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+                    if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                         eprintln!(
                             "DIAG_SCAN CLOSING_SOURCE_BAND r={r} physical={closing_band:.6} content={:.6}",
                             res.consumed_height + padding
@@ -1328,7 +1332,7 @@ impl TypesetEngine {
                             })
                     });
                 if terminal_row_bottom_squeeze {
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                         "DIAG_SCAN TERMINAL_SQUEEZE r={} rest={:.1} row_total={:.1} content={:.1}",
                         r, squeeze_rest, row_total, res.consumed_height
@@ -1377,7 +1381,7 @@ impl TypesetEngine {
                         declared_overflow_rest,
                     )
                 {
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN DECLARED_OVERFLOW_ROW r={} rest={:.1} row_total={:.1} content={:.1}",
                             r, declared_overflow_rest, row_total, res.consumed_height
@@ -1432,7 +1436,7 @@ impl TypesetEngine {
                         split_end_limit = band;
                         end_row_height_override = Some(band);
                         consumed += cs_before + band;
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                                 "DIAG_SCAN SPAN_LINE_CUT r={} band={:.1} content={:.1} row_total={:.1}",
                                 r, band, res.consumed_height, row_total
@@ -1466,7 +1470,7 @@ impl TypesetEngine {
                     }) {
                         end_row_height_override = Some(band);
                         consumed += cs_before + band;
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                                 "DIAG_SCAN BAND_CLOSE r={} band={:.1} content={:.1} row_total={:.1}",
                                 r, band, res.consumed_height, row_total
@@ -1483,7 +1487,7 @@ impl TypesetEngine {
                     });
                     end_row_height_override = Some(physical);
                     consumed += cs_before + physical;
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN BAND_CUT r={} limit={:.1} content={:.1} row_total={:.1}",
                             r, split_end_limit, res.consumed_height, row_total
@@ -1511,7 +1515,7 @@ impl TypesetEngine {
                     r += 1;
                     end_row = r;
                     end_row_height_override = Some(band_rest);
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN COVERED_ROW_CLOSE r={} rest={:.1} content={:.1} row_total={:.1}",
                             r - 1,
@@ -1681,7 +1685,7 @@ impl TypesetEngine {
                     } else {
                         consumed += cs_before + split_end_limit;
                     }
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN ORDINARY_BAND_CUT r={} content={:.1} padding={:.1} row_total={:.1}",
                             r, res.consumed_height, padding, row_total

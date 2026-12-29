@@ -180,7 +180,7 @@ pub(super) fn prepare(
             )
         })
         .flatten();
-    if std::env::var_os("RHWP_DIAG_FLOAT_FRAME").is_some() {
+    if crate::diagnostics::env::var_os("RHWP_DIAG_FLOAT_FRAME").is_some() {
         eprintln!(
             "DIAG_FLOAT_FRAME pi={para_idx} ci={ctrl_idx} origin={para_start_height} height={} reflowed={table_reflowed} closed={closed_source_placement:?}",
             ft.effective_height,
@@ -559,7 +559,7 @@ pub(super) fn prepare(
         ft.effective_height + ft.host_spacing.after_for_fit
     };
     let lane_top = lanes.pushed_top(x_start, x_end, raw_top);
-    if std::env::var_os("RHWP_DIAG_FLOAT_FRAME").is_some() {
+    if crate::diagnostics::env::var_os("RHWP_DIAG_FLOAT_FRAME").is_some() {
         eprintln!(
             "DIAG_FLOAT_LANE pi={para_idx} ci={ctrl_idx} raw={raw_top} lane={lane_top} closed={closed_control_frame:?} before={} after={} reserved={reserved_height}",
             ft.host_spacing.before, ft.host_spacing.after,

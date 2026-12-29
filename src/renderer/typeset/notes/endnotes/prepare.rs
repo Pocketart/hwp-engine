@@ -485,7 +485,7 @@ impl TypesetEngine {
                             && st.current_height > st.available_height() * 0.45
                             && st.current_height < st.available_height() * 0.65
                     };
-                    if std::env::var("RHWP_ENDNOTE_BOUNDARY_DEBUG").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_ENDNOTE_BOUNDARY_DEBUG").is_ok() {
                         eprintln!(
                             "ENDNOTE_BOUNDARY note={} src=s{}:p{}:ci{} emitted={} col={}/{} cur={:.2} avail={:.2} between={} prev_spacing={} extra={} large_rewind={} large_tac_head={} continued={} visible_sep={}",
                             en_ref.number,

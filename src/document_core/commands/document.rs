@@ -374,7 +374,7 @@ impl DocumentCore {
         // 기계생성 결재문서의 부분-사다리 불신 실험 계측용 (기본 no-op).
         // 주의: 92셋 전수 실측(2026-07-18)에서 전면 fresh 는 88→76 광역 회귀 —
         // 부분 사다리의 정합을 fresh 가 아직 대체하지 못함. 판별-자동화 금지.
-        if std::env::var("RHWP_EXP_BODY_FRESH").is_ok() {
+        if crate::diagnostics::env::var("RHWP_EXP_BODY_FRESH").is_ok() {
             for sec in document.sections.iter_mut() {
                 for para in sec.paragraphs.iter_mut() {
                     para.line_segs.clear();
@@ -424,7 +424,7 @@ impl DocumentCore {
                 &styles,
                 DEFAULT_DPI,
             );
-            if std::env::var_os("RHWP_DIAG_HFT_EVIDENCE").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_HFT_EVIDENCE").is_some() {
                 eprintln!(
                     "[HFT_EVIDENCE] halfwidth={} proportional={} proves={}",
                     witnesses.halfwidth,
@@ -3481,7 +3481,7 @@ impl DocumentCore {
                             &self.styles,
                             storage,
                         )?;
-                        if std::env::var_os("RHWP_DIAG_WRITEBACK").is_some() {
+                        if crate::diagnostics::env::var_os("RHWP_DIAG_WRITEBACK").is_some() {
                             let normalized_table = self
                                 .section_render_paragraphs(section_idx)
                                 .get(para_idx)

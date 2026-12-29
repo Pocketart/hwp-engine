@@ -428,7 +428,7 @@ impl TypesetState {
     /// 표 문단 진입의 관측은 float 배타 영역 소비보다 먼저 수행한다.
     pub(super) fn trace_table_paragraph_entry(&self, para_idx: usize) {
         // [#2243 진단] 표 문단 진입 누적 — 동작 불변.
-        if std::env::var("RHWP_DIAG_TAC").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
             eprintln!(
                 "DIAG_TBLP pi={} cur_h={:.1} items={} page_base={:?} anchor={:.1}",
                 para_idx,

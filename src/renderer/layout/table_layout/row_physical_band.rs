@@ -765,7 +765,9 @@ impl LayoutEngine {
                 CutHeight::Capacity,
             );
             let excess = (required - physical_budget).max(0.0);
-            if excess > ROW_CUT_CAPACITY_FP_EPSILON_PX && std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if excess > ROW_CUT_CAPACITY_FP_EPSILON_PX
+                && crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok()
+            {
                 let owners: Vec<_> = Self::row_cut_cell_order(table, row)
                     .iter()
                     .enumerate()

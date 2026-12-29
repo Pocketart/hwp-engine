@@ -265,7 +265,7 @@ impl TypesetState {
             return;
         }
         // [#2097 진단] 각주 예약 시점 — 동작 불변.
-        if std::env::var("RHWP_DIAG_FN").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_FN").is_ok() {
             eprintln!(
                 "DIAG_FN add h={:.1} cur_total={:.1} page={} cur_h={:.1} first={}",
                 height,
@@ -675,7 +675,7 @@ impl TypesetState {
             .cloned()
             .collect();
         for note in notes {
-            if std::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() {
                 eprintln!(
                     "DIAG_OWN_NOTE_REG pi={para_idx} lines={lines:?} note_line={} number={} h={:.1} page={} cur_h={:.1} nlines={} stored={:?} deferred={}",
                     note.line, note.number, note.content_height, self.data.pages.len(), self.data.current_height,

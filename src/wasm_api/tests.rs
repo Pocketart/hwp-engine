@@ -1785,6 +1785,26 @@ fn test_normalize_canvas_scale_clamps_request_and_canvas_extent() {
 }
 
 #[test]
+fn a_part_of_a_page_is_painted_on_whole_pixels() {
+    use crate::renderer::render_tree::BoundingBox;
+    let patch = BoundingBox::new(75.6, 100.3, 600.0, 20.0);
+    for scale in [1.0, 1.25, 1.7, 2.0] {
+        let part = patch_on_whole_pixels(&patch, scale, 4000, 4000).unwrap();
+        for edge in [part.x, part.y, part.x + part.width, part.y + part.height] {
+            assert!((edge * scale - (edge * scale).round()).abs() < 1e-6);
+        }
+        assert!(part.x <= patch.x && part.x + part.width >= patch.x + patch.width);
+        assert!(part.y <= patch.y && part.y + part.height >= patch.y + patch.height);
+    }
+    let edge = patch_on_whole_pixels(&patch, 1.0, 100, 110).unwrap();
+    assert_eq!(
+        (edge.x, edge.width, edge.y, edge.height),
+        (75.0, 25.0, 100.0, 10.0)
+    );
+    assert!(patch_on_whole_pixels(&patch, 1.0, 70, 2000).is_none());
+}
+
+#[test]
 fn test_scaled_canvas_extent_keeps_fractional_a4_edge() {
     // A4를 CSS 96dpi 좌표로 환산한 뒤 144dpi(1.5x) bitmap으로 옮기는 경계값이다.
     // `as u32` 절사 회귀 시 각각 1190 × 1683이 되어 마지막 물리 픽셀이 사라진다.

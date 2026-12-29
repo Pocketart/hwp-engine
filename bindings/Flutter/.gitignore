@@ -1,7 +1,0 @@
-.dart_tool/
-build/
-pubspec.lock
-/android/.gradle/
-example/.dart_tool/
-example/build/
-example/pubspec.lock

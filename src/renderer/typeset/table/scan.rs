@@ -255,7 +255,18 @@ impl RowBlockQuery<'_> {
             .map(|row| self.row_cut_height(block, row, start_cut, end_cut))
             .collect();
         let range = (block.b_start, block.b_end);
-        if !start_cut.is_empty() && !self.mt.fragment_block_frames.contains(&range) {
+        if self.mt.fragment_block_frames.contains(&range) {
+            return rows;
+        }
+        if start_cut.is_empty() {
+            self.layout_engine.open_wholly_merged_rows(
+                self.table,
+                range,
+                &mut rows,
+                end_cut,
+                self.styles,
+            );
+        } else {
             self.layout_engine.reserve_block_continuation_span_heights(
                 self.table,
                 range,

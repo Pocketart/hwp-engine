@@ -434,6 +434,27 @@ fn a_long_row_joined_to_the_row_above_it_is_cut_at_the_edge_of_the_page() {
     }
 }
 
+/// 모든 칸이 병합 칸인 행을 품은 덩이. 그 행만의 칸이 없어 첫 조각에서 높이가 0 이 되고, 종전에는
+/// 그 행에 걸친 칸의 글을 소비만 하고 어느 쪽에도 그리지 않았다.
+#[test]
+fn a_row_of_merged_cells_only_keeps_its_height_where_the_page_cuts_it() {
+    // (첫 열의 병합, 둘째 열의 병합, 칸마다의 글줄)
+    for (left, right, lines) in [
+        ((0, 3), (0, 2), [((0, 0), 1), ((0, 1), 1), ((2, 1), 42)]),
+        ((0, 3), (1, 2), [((0, 0), 1), ((0, 1), 1), ((1, 1), 42)]),
+        ((0, 2), (0, 3), [((0, 0), 1), ((0, 1), 1), ((2, 0), 46)]),
+        ((0, 2), (1, 2), [((0, 0), 42), ((0, 1), 1), ((1, 1), 5)]),
+        ((1, 2), (0, 2), [((0, 0), 5), ((0, 1), 5), ((1, 0), 42)]),
+    ] {
+        let mut spec = Spec::new(3, 2);
+        spec.page_break = TablePageBreak::CellBreak;
+        spec.spans.push((left.0, 0, left.1, 1));
+        spec.spans.push((right.0, 1, right.1, 1));
+        spec.lines.extend(lines);
+        assert_all_shown(&format!("{left:?} 옆의 {right:?}"), &spec, 0);
+    }
+}
+
 /// 「셀 단위로 나눔」 덩이가 쪽 중간에서 시작해도 끝은 쪽 끝이다.
 #[test]
 fn a_group_of_joined_rows_that_starts_inside_a_page_is_cut_at_its_edge() {

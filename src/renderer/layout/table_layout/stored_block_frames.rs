@@ -631,6 +631,55 @@ impl LayoutEngine {
         true
     }
 
+    /// 블록의 첫 조각에서 모든 칸이 병합 칸인 행은 그 행만의 칸이 없어 내용 높이가 0 이다. 컷은 그 행에
+    /// 걸친 칸의 글을 소비하는데 상자가 모자라 어느 쪽에도 그리지 않으므로, 모자란 높이를 그런 행이
+    /// 갖는다. 아직 열리지 않은 일반 행은 건드리지 않는다. 배치와 그리기가 함께 쓴다.
+    pub(crate) fn open_wholly_merged_rows(
+        &self,
+        table: &Table,
+        block: (usize, usize),
+        rows: &mut [f64],
+        end_cut: &[usize],
+        styles: &ResolvedStyleSet,
+    ) {
+        let (first, end) = block;
+        let mut cells = Self::row_block_cells(table, first, end);
+        cells.sort_by_key(|cell| (cell.row, cell.col));
+        let mut owns_cell = vec![false; rows.len()];
+        for cell in cells.iter().filter(|cell| cell.row_span == 1) {
+            if let Some(owns) = owns_cell.get_mut(usize::from(cell.row) - first) {
+                *owns = true;
+            }
+        }
+        let mut spans: Vec<_> = cells
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, cell)| {
+                let start = usize::from(cell.row).checked_sub(first)?;
+                let stop = (start + usize::from(cell.row_span)).min(rows.len());
+                let units = end_cut.get(index).copied().unwrap_or(0);
+                (cell.row_span > 1 && start < stop && units > 0)
+                    .then_some((stop, start, index, units, cell))
+            })
+            .collect();
+        spans.sort_by_key(|&(stop, start, index, ..)| (stop, start, index));
+        let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
+        for (stop, start, _, units, cell) in spans {
+            let merged_only = (start..stop).rfind(|&row| !owns_cell[row]);
+            let Some(row) = merged_only else { continue };
+            let required = self.cell_cut_visible_height(cell, table, styles, 0, units);
+            let occupied = rows[start..stop].iter().filter(|&&height| height > 0.0);
+            let gaps = occupied
+                .clone()
+                .count()
+                .saturating_sub(usize::from(rows[row] > 0.0));
+            let missing = required - occupied.sum::<f64>() - spacing * gaps as f64;
+            if missing > super::ROW_CUT_CAPACITY_FP_EPSILON_PX {
+                rows[row] += missing;
+            }
+        }
+    }
+
     /// 이어받은 병합 셀의 미소비 내용은 자기 행 범위에서 공간을 예약한다.
     /// 블록에 속하더라도 셀 바깥의 행 높이는 그 셀의 가시 상자가 될 수 없다.
     pub(crate) fn reserve_block_continuation_span_heights(

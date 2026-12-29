@@ -18785,6 +18785,44 @@ content_cell_y + pad_top + match cell.vertical_align {
                         _ => false,
                     }
             };
+            // 다음 문단이 글자처럼 취급한 개체만 품으면 그 vpos 는 개체 배치 좌표가 아니라 줄 자리다.
+            // 전진이 이 빈 줄의 슬롯에 두 문단 사이의 간격을 더한 것과 같으면 한/글이 이 줄을
+            // 조판한 것이다. 접으면 배치는 저장 자리에 그대로 그리는데 조각 상자만 짧아져 끝
+            // 줄들이 잘린다.
+            let stored_line_before_inline_object = is_empty_spacer_para
+                && is_block_rowbreak
+                && table.row_count == 1
+                && table.col_count == 1
+                && matches!(p.line_segs.as_slice(), [seg] if !line_seg_is_synthetic(seg))
+                && cell.paragraphs.get(pi + 1).is_some_and(|next_para| {
+                    !next_para.controls.is_empty()
+                        && next_para.controls.iter().all(|control| match control {
+                            Control::Table(child) => child.common.treat_as_char,
+                            Control::Picture(picture) => picture.common.treat_as_char,
+                            Control::Shape(shape) => shape.common().treat_as_char,
+                            _ => false,
+                        })
+                        && next_para
+                            .line_segs
+                            .first()
+                            .filter(|next| !line_seg_is_synthetic(next))
+                            .is_some_and(|next| {
+                                let seg = &p.line_segs[0];
+                                let slot =
+                                    i64::from(seg.line_height) + i64::from(seg.line_spacing.max(0));
+                                let gap = i64::from(next.vertical_pos)
+                                    - i64::from(seg.vertical_pos)
+                                    - slot;
+                                let between = para_style.map_or(0.0, |style| style.spacing_after)
+                                    + styles
+                                        .para_styles
+                                        .get(usize::from(next_para.para_shape_id))
+                                        .map_or(0.0, |style| style.spacing_before);
+                                i32::try_from(gap).is_ok_and(|gap| {
+                                    (hwpunit_to_px(gap, self.dpi) - between).abs() <= 0.05
+                                })
+                            })
+                });
             let preserve_vpos_empty_spacer = is_empty_spacer_para
                 && ((preserve_linear_single_cell_vpos
                     && p.line_segs.len() == 1
@@ -18800,6 +18838,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                     // 다음 문단이 중첩 control을 host하면 그 vpos는 control 배치
                     // 좌표이므로 빈 Enter의 독립 줄박스 증거로 사용하지 않는다.
                     || preserve_forward_stored_empty_spacer
+                    || stored_line_before_inline_object
                     // 마지막 빈 줄은 앞 줄의 전진으로 닫히고, 개체의 첫 물리 상자가
                     // 원본 사다리의 실제 페이지 분할을 입증한다.
                     || (authenticated_hwpx_frame

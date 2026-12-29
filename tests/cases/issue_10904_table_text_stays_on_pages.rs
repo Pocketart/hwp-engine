@@ -658,6 +658,17 @@ fn blocks(text: &str) -> Vec<Block> {
     out
 }
 
+/// 상자 앞의 빈 문단도 제 줄을 차지한다. 조각 상자가 그 줄을 세지 않으면 끝 줄들이 잘린다.
+#[test]
+fn blank_lines_before_boxes_count_in_every_part_of_a_long_cell() {
+    for text in [
+        "1 T4000 2 T2600 T7000 T6800 1 E T8600 1 T6600 1 E T5400 T7200",
+        "T3800 S T4000 T6800 T7200 T5400 T1800 S T7000 T2200 T6800 T7600 E T5200 T1600 E E T2600 E E T2200",
+    ] {
+        assert_stored_pages(&format!("상자 앞 빈 줄 {text}"), &blocks(text));
+    }
+}
+
 /// 쪽 끝의 그림 줄은 줄 상자가 들어가면 그 쪽에 남는다. 아래 줄간격은 쪽 밖으로 흐른다.
 #[test]
 fn an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind() {

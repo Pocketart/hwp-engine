@@ -32,6 +32,8 @@ struct Spec {
     treat_as_char: bool,
     /// 한 문단에 넣을 글줄 수.
     lines_per_paragraph: usize,
+    /// 쪽 영역 안으로 제한.
+    flow_with_text: bool,
 }
 
 impl Spec {
@@ -45,6 +47,7 @@ impl Spec {
             page_break: TablePageBreak::RowBreak,
             treat_as_char: false,
             lines_per_paragraph: 1,
+            flow_with_text: false,
         }
     }
 }
@@ -98,6 +101,7 @@ fn table_paragraph(spec: &Spec, next: &mut usize) -> Paragraph {
 fn fill(table: &mut Table, spec: &Spec, next: &mut usize) {
     table.page_break = spec.page_break;
     table.common.treat_as_char = spec.treat_as_char;
+    table.common.flow_with_text = spec.flow_with_text;
     table.raw_ctrl_data.clear();
     for cell in &mut table.cells {
         let at = (cell.row, cell.col);
@@ -254,23 +258,39 @@ fn may_stay_outside(core: &DocumentCore, before: usize) -> Vec<usize> {
     out
 }
 
-/// 표지가 모두 한 번씩만 보이는지 검사하고 쪽마다의 수를 돌려준다.
-fn assert_all_shown(name: &str, spec: &Spec, before: usize) -> Vec<usize> {
+/// 어느 쪽에도 보이지 않는 표지, 두 쪽에 보이는 표지, 쪽마다의 수. 한/글도 쪽 밖에 남기는
+/// 표지는 세지 않는다.
+fn misplaced(spec: &Spec, before: usize) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
     let (core, marks) = document(spec, before);
-    let pages = shown(&core);
+    misplaced_in(&core, marks, before)
+}
+
+fn misplaced_in(
+    core: &DocumentCore,
+    marks: usize,
+    before: usize,
+) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    let pages = shown(core);
     let mut count = vec![0usize; marks + 1];
     for mark in pages.iter().flatten() {
         count[*mark] += 1;
     }
-    let outside = may_stay_outside(&core, before);
-    let missing: Vec<_> = (1..=marks)
-        .filter(|mark| count[*mark] == 0 && !outside.contains(mark))
-        .collect();
-    let twice: Vec<_> = (1..=marks).filter(|&mark| count[mark] > 1).collect();
-    let per_page: Vec<_> = pages.iter().map(Vec::len).collect();
+    let outside = may_stay_outside(core, before);
+    (
+        (1..=marks)
+            .filter(|mark| count[*mark] == 0 && !outside.contains(mark))
+            .collect(),
+        (1..=marks).filter(|&mark| count[mark] > 1).collect(),
+        pages.iter().map(Vec::len).collect(),
+    )
+}
+
+/// 표지가 모두 한 번씩만 보이는지 검사하고 쪽마다의 수를 돌려준다.
+fn assert_all_shown(name: &str, spec: &Spec, before: usize) -> Vec<usize> {
+    let (missing, twice, per_page) = misplaced(spec, before);
     assert!(
         missing.is_empty() && twice.is_empty(),
-        "{name}: 글줄 {marks}개 가운데 보이지 않음 {missing:?}, 두 번 {twice:?} (쪽마다 {per_page:?})"
+        "{name}: 글줄 가운데 보이지 않음 {missing:?}, 두 번 {twice:?} (쪽마다 {per_page:?})"
     );
     per_page
 }
@@ -328,8 +348,28 @@ fn a_row_beside_a_merged_cell_is_split_inside_its_inner_table() {
     }
 }
 
+/// 한 칸짜리 긴 표의 내용. 저장 줄 자리는 한/글이 적는 방식대로 매긴다.
+enum Block {
+    /// 글줄 하나.
+    Line,
+    /// 문단 아래 간격이 있는 글줄.
+    Spaced,
+    /// 빈 문단.
+    Empty,
+    /// 글자처럼 취급한 상자(표지 하나를 품은 1×1 표). 높이는 HWPUNIT. 문단 위 간격이 있다.
+    InlineTable(i32),
+    /// 글자처럼 취급한 사각형. 높이는 HWPUNIT.
+    InlineShape(i32),
+    /// 바깥 여백이 없는 자리차지 1×1 표. 글줄 수만큼 쪽을 넘긴다.
+    SplitTable(usize),
+    /// 바깥 여백이 없는 자리차지 표. 한 줄짜리 행의 수만큼 쪽을 넘긴다.
+    SplitRows(usize),
+}
+
 const LINE_HEIGHT: i32 = 1000;
 const LINE_SPACING: i32 = 600;
+/// `InlineTable` 문단의 위 간격과 `Spaced`·`SplitTable`·`SplitRows` 문단의 아래 간격.
+const PARAGRAPH_SPACING: i32 = 200;
 
 fn stored_line(vertical_pos: i32, line_height: i32) -> LineSeg {
     LineSeg {
@@ -379,6 +419,186 @@ fn cell_budget() -> i32 {
         - i32::from(table.padding.bottom)
 }
 
+/// 저장 줄 자리를 가진 1×1 표를 HWPX 로 저장했다가 다시 연 문서와, 저장 자리가 말하는 쪽마다의 표지.
+/// `offset` 은 표가 문단에서 내려앉은 거리(HWPUNIT)다.
+fn stored_long_cell(blocks: &[Block], offset: i32, hwpx: bool) -> (DocumentCore, Vec<Vec<usize>>) {
+    let mut core = blank();
+    core.create_table_native(0, 0, 0, 1, 1).expect("표");
+    let mut document: Document = core.document().clone();
+    let mut next = 0;
+    let budget = cell_budget();
+    let table = first_table(&mut document);
+    let plain_shape = table.cells[0].paragraphs[0].para_shape_id;
+    table.page_break = TablePageBreak::RowBreak;
+    table.common.treat_as_char = false;
+    without_outer_margins(table);
+    table.common.text_wrap = TextWrap::TopAndBottom;
+    table.common.vertical_offset = offset as u32;
+    let padding = i32::from(table.padding.top) + i32::from(table.padding.bottom);
+    let template = table.cells[0].paragraphs[0].clone();
+    let mut style = document.doc_info.para_shapes[usize::from(plain_shape)].clone();
+    style.raw_data = None;
+    // 문단 모양은 간격을 두 배로 적는다.
+    style.spacing_after = PARAGRAPH_SPACING * 2;
+    document.doc_info.para_shapes.push(style.clone());
+    let spaced_shape = (document.doc_info.para_shapes.len() - 1) as u16;
+    style.spacing_after = 0;
+    style.spacing_before = PARAGRAPH_SPACING * 2;
+    document.doc_info.para_shapes.push(style);
+    let boxed_shape = spaced_shape + 1;
+    let mut paragraphs = Vec::new();
+    let mut pages = vec![Vec::new()];
+    let mut y = 0;
+    let mut room = budget - LINE_HEIGHT - LINE_SPACING - offset;
+    let mut opening = 0;
+    for block in blocks {
+        let line = |next: &mut usize| {
+            *next += 1;
+            let mut para = template.clone();
+            para.insert_text_at(0, &format!("L{next:04}"));
+            para
+        };
+        let mut para_shape = plain_shape;
+        let (mut para, height, mark) = match block {
+            Block::Line => (line(&mut next), LINE_HEIGHT, Some(next)),
+            Block::Spaced => {
+                para_shape = spaced_shape;
+                (line(&mut next), LINE_HEIGHT, Some(next))
+            }
+            Block::Empty => (template.clone(), LINE_HEIGHT, None),
+            Block::InlineTable(height) => {
+                let mut spec = Spec::new(1, 1);
+                spec.treat_as_char = true;
+                let mut para = table_paragraph(&spec, &mut next);
+                let Some(Control::Table(inner)) = para.controls.first_mut() else {
+                    unreachable!();
+                };
+                without_outer_margins(inner);
+                para_shape = boxed_shape;
+                inner.common.height = *height as u32;
+                inner.cells[0].height = *height as u32;
+                for line in &mut inner.cells[0].paragraphs {
+                    line.line_segs = vec![stored_line(0, LINE_HEIGHT)];
+                }
+                (para, *height, Some(next))
+            }
+            Block::InlineShape(height) => {
+                let mut core = blank();
+                core.create_shape_control_native(
+                    0,
+                    0,
+                    0,
+                    20000,
+                    *height as u32,
+                    0,
+                    0,
+                    true,
+                    "TopAndBottom",
+                    "rectangle",
+                    false,
+                    false,
+                    &[],
+                )
+                .expect("사각형");
+                let mut para = core.document().sections[0].paragraphs[0].clone();
+                let shape = para
+                    .controls
+                    .iter()
+                    .position(|control| matches!(control, Control::Shape(_)))
+                    .expect("사각형 컨트롤");
+                para.controls = vec![para.controls.remove(shape)];
+                (para, *height, None)
+            }
+            Block::SplitTable(count) | Block::SplitRows(count) => {
+                let by_rows = matches!(block, Block::SplitRows(_));
+                let mut spec = Spec::new(if by_rows { *count as u16 } else { 1 }, 1);
+                spec.lines.insert((0, 0), if by_rows { 1 } else { *count });
+                spec.flow_with_text = true;
+                let first = next + 1;
+                let mut para = table_paragraph(&spec, &mut next);
+                let Some(Control::Table(inner)) = para.controls.first_mut() else {
+                    unreachable!();
+                };
+                without_outer_margins(inner);
+                inner.common.text_wrap = TextWrap::TopAndBottom;
+                let inner_padding = i32::from(inner.padding.top) + i32::from(inner.padding.bottom);
+                // 글줄은 안쪽 칸 하나를 나눠 쓰고, 행은 저마다 안 여백을 갖는다.
+                let (step, tail, frame) = if by_rows {
+                    (LINE_HEIGHT + inner_padding, 0, 0)
+                } else {
+                    (LINE_HEIGHT + LINE_SPACING, LINE_SPACING, inner_padding)
+                };
+                para.para_shape_id = spaced_shape;
+                para.line_segs = vec![stored_line(y, LINE_HEIGHT)];
+                let mut inner_y = 0;
+                let mut inner_opening = 0;
+                for cell in &mut inner.cells {
+                    cell.height = if by_rows { step as u32 } else { 0 };
+                }
+                let lines = inner
+                    .cells
+                    .iter_mut()
+                    .flat_map(|cell| &mut cell.paragraphs)
+                    .enumerate();
+                for (index, line) in lines {
+                    if y + frame + inner_y + step - tail > room {
+                        if inner_opening == 0 {
+                            inner_opening = inner_y - tail + frame;
+                        }
+                        if pages.len() == 1 {
+                            opening = y + inner_opening;
+                        }
+                        pages.push(Vec::new());
+                        (y, inner_y, room) = (0, 0, budget);
+                    }
+                    line.line_segs =
+                        vec![stored_line(if by_rows { 0 } else { inner_y }, LINE_HEIGHT)];
+                    inner_y += step;
+                    pages.last_mut().unwrap().push(first + index);
+                }
+                if inner_opening == 0 {
+                    // 쪽을 넘지 않은 표 아래에는 문단 간격이 그대로 있다.
+                    inner_opening = inner_y - tail + frame;
+                    y += PARAGRAPH_SPACING;
+                }
+                inner.common.height = if by_rows {
+                    count.saturating_mul(step as usize) as u32
+                } else {
+                    inner_opening as u32
+                };
+                y += inner_y - tail + frame;
+                paragraphs.push(para);
+                continue;
+            }
+        };
+        let end = y - LINE_SPACING;
+        if para_shape == boxed_shape && y > 0 {
+            y += PARAGRAPH_SPACING;
+        }
+        if y + height > room {
+            if pages.len() == 1 {
+                opening = end;
+            }
+            pages.push(Vec::new());
+            (y, room) = (0, budget);
+        }
+        para.para_shape_id = para_shape;
+        para.line_segs = vec![stored_line(y, height)];
+        pages.last_mut().unwrap().extend(mark);
+        y += height + LINE_SPACING;
+        if matches!(block, Block::Spaced) {
+            y += PARAGRAPH_SPACING;
+        }
+        paragraphs.push(para);
+    }
+    let table = first_table(&mut document);
+    table.cells[0].paragraphs = paragraphs;
+    table.cells[0].height = padding as u32;
+    table.common.height = (opening + padding) as u32;
+    core.set_document(document);
+    (saved_and_opened(&core, hwpx), pages)
+}
+
 /// `export_hwpx_native` 는 HWP 에서 온 문서에 표를 남겨 다시 열어도 HWP 규칙으로 조판한다. 여기서는
 /// 한/글이 적은 HWPX 처럼 표 없이 저장한다.
 fn saved_and_opened(core: &DocumentCore, hwpx: bool) -> DocumentCore {
@@ -388,6 +608,63 @@ fn saved_and_opened(core: &DocumentCore, hwpx: bool) -> DocumentCore {
         core.export_hwp_native().expect("HWP 저장")
     };
     DocumentCore::from_bytes(&bytes).expect("다시 열기")
+}
+
+fn assert_stored_pages(name: &str, blocks: &[Block]) {
+    let mut failed = Vec::new();
+    for (kind, hwpx, offset) in [
+        ("hwpx", true, 0),
+        ("hwp", false, 0),
+        ("내려앉은 hwpx", true, 675),
+        ("내려앉은 hwp", false, 675),
+    ] {
+        let (core, stored) = stored_long_cell(blocks, offset, hwpx);
+        let mut pages = shown(&core);
+        for page in &mut pages {
+            page.sort_unstable();
+        }
+        if pages != stored {
+            let ends = |pages: &[Vec<usize>]| -> Vec<_> {
+                pages
+                    .iter()
+                    .map(|page| (page.first().copied(), page.last().copied(), page.len()))
+                    .collect()
+            };
+            failed.push(format!(
+                "{kind}: 쪽마다 (첫, 끝, 수) {:?}, 저장 {:?}",
+                ends(&pages),
+                ends(&stored)
+            ));
+        }
+    }
+    assert!(failed.is_empty(), "{name}: {}", failed.join("\n"));
+}
+
+/// 글로 적은 내용. 수는 글줄 수, 글자는 `Block` 의 종류와 그 높이나 줄 수다.
+fn blocks(text: &str) -> Vec<Block> {
+    let mut out = Vec::new();
+    for word in text.split_whitespace() {
+        let count = || word[1..].parse::<i32>().expect("수");
+        match &word[..1] {
+            "S" => out.push(Block::Spaced),
+            "E" => out.push(Block::Empty),
+            "T" => out.push(Block::InlineTable(count())),
+            "R" => out.push(Block::InlineShape(count())),
+            "X" => out.push(Block::SplitTable(count() as usize)),
+            "Y" => out.push(Block::SplitRows(count() as usize)),
+            _ => out.extend((0..word.parse().expect("글줄 수")).map(|_| Block::Line)),
+        }
+    }
+    out
+}
+
+/// 쪽 끝의 그림 줄은 줄 상자가 들어가면 그 쪽에 남는다. 아래 줄간격은 쪽 밖으로 흐른다.
+#[test]
+fn an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind() {
+    assert_stored_pages(
+        "쪽 끝 사각형",
+        &blocks("R27000 R27000 R27500 7 R26000 R22000 R18500"),
+    );
 }
 
 /// 같은 표는 HWP 와 HWPX 어느 쪽으로 저장해도 같은 행에서 쪽을 닫는다. 병합 칸이 걸친 행도 선언

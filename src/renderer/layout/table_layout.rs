@@ -27576,14 +27576,15 @@ content_cell_y + pad_top + match cell.vertical_align {
                 {
                     break;
                 }
+                // 글자처럼 취급한 그림의 줄은 아래 줄간격을 쪽 밖으로 흘리면 들어가는 동안 이 쪽에 남는다.
                 if self.inline_picture_line_needs_next_fragment(cell, u, h, avail_height)
-                    || self.should_defer_overflowing_top_and_bottom_entry(
+                    || (self.should_defer_overflowing_top_and_bottom_entry(
                         u,
                         j,
                         start,
                         h,
                         avail_height,
-                    )
+                    ) && trimmed_capacity_fit(j, h, avail_height).is_none())
                 {
                     break;
                 }

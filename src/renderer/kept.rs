@@ -4,11 +4,14 @@
 //! copy can leave its address to something else. The key is a digest of everything that the
 //! answer follows from.
 
-use crate::renderer::composer::{ComposedLine, ComposedTextRun};
+use crate::model::paragraph::{LineSeg, Paragraph};
+use crate::renderer::composer::{ComposedLine, ComposedParagraph, ComposedTextRun};
+use crate::renderer::layout_frame::LayoutFrame;
+use crate::renderer::style_resolver::ResolvedStyleSet;
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::hash::{BuildHasher, Hash, Hasher};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// What was asked for in this pass and in the one before.
 pub(crate) struct TwoPasses<K, V> {
@@ -207,5 +210,154 @@ impl crate::storage::CloneWithStorage for LineWidths {
 impl std::fmt::Debug for LineWidths {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("LineWidths(..)")
+    }
+}
+
+/// Characters, lines and exclusions of the paragraphs kept at most, in each of two halves.
+const MAX_PARAGRAPH_WEIGHT: usize = 1 << 19;
+
+/// Where the older half goes when the newer one is full: whatever was asked for since is in
+/// the newer one again.
+struct Weighed<V> {
+    halves: TwoPasses<u64, (usize, Arc<V>)>,
+    weight: usize,
+}
+
+impl<V> Default for Weighed<V> {
+    fn default() -> Self {
+        Self {
+            halves: TwoPasses::default(),
+            weight: 0,
+        }
+    }
+}
+
+impl<V> Weighed<V> {
+    fn get(&mut self, key: u64) -> Option<Arc<V>> {
+        if let Some((_, value)) = self.halves.now.get(&key) {
+            return Some(Arc::clone(value));
+        }
+        let (weight, value) = self.halves.before.remove(&key)?;
+        self.insert(key, weight, Arc::clone(&value));
+        Some(value)
+    }
+
+    fn insert(&mut self, key: u64, weight: usize, value: Arc<V>) {
+        // One huge paragraph would drive out all others with every letter.
+        if weight > MAX_PARAGRAPH_WEIGHT / 8 {
+            return;
+        }
+        if self.weight + weight > MAX_PARAGRAPH_WEIGHT {
+            self.halves.turn();
+            self.weight = 0;
+        }
+        self.weight += weight;
+        self.halves.insert(key, (weight, value));
+    }
+}
+
+/// The lines that filling a frame gave, and the frame afterwards.
+type FilledFrame = (Option<Vec<LineSeg>>, LayoutFrame);
+
+/// Composed paragraphs and broken lines, found with one set of styles, which owns them. Every
+/// pass projects and formats all paragraphs of a section again, also when one letter changed.
+#[derive(Default)]
+pub(crate) struct KeptParagraphs {
+    composed: Mutex<Weighed<ComposedParagraph>>,
+    filled: Mutex<Weighed<FilledFrame>>,
+}
+
+/// What is asked about a paragraph: the key of the answer and its weight.
+#[derive(Clone, Copy)]
+pub(crate) struct ParagraphKey {
+    key: u64,
+    weight: usize,
+}
+
+impl KeptParagraphs {
+    /// None: as fast to find again, or it has a table, whose contents are not looked through.
+    fn key(paragraph: &Paragraph, styles: &ResolvedStyleSet) -> Option<(Fold, usize)> {
+        if paragraph.text.is_empty() {
+            return None;
+        }
+        let digest =
+            crate::renderer::layout::table_layout::kept_measures::paragraph_digest(paragraph)?;
+        let mut hasher = Fold::new();
+        (digest, styles.section_tab_key()).hash(&mut hasher);
+        Some((
+            hasher,
+            64 + paragraph.text.len() + paragraph.line_segs.len(),
+        ))
+    }
+
+    pub(crate) fn composed_key(
+        paragraph: &Paragraph,
+        styles: &ResolvedStyleSet,
+    ) -> Option<ParagraphKey> {
+        let (hasher, weight) = Self::key(paragraph, styles)?;
+        let key = hasher.finish();
+        Some(ParagraphKey { key, weight })
+    }
+
+    pub(crate) fn filled_key(
+        paragraph: &Paragraph,
+        frame: &LayoutFrame,
+        dpi: f64,
+        styles: &ResolvedStyleSet,
+    ) -> Option<ParagraphKey> {
+        let (mut hasher, weight) = Self::key(paragraph, styles)?;
+        (frame, dpi.to_bits()).hash(&mut hasher);
+        let key = hasher.finish();
+        let weight = weight + frame.weight();
+        Some(ParagraphKey { key, weight })
+    }
+
+    pub(crate) fn composed(&self, key: ParagraphKey) -> Option<ComposedParagraph> {
+        let kept = lock(&self.composed).get(key.key)?;
+        Some(ComposedParagraph::clone(&kept))
+    }
+
+    pub(crate) fn keep_composed(&self, key: ParagraphKey, composed: &ComposedParagraph) {
+        let value = Arc::new(composed.clone());
+        lock(&self.composed).insert(key.key, key.weight, value);
+    }
+
+    pub(crate) fn filled(&self, key: ParagraphKey) -> Option<FilledFrame> {
+        let kept = lock(&self.filled).get(key.key)?;
+        Some(FilledFrame::clone(&kept))
+    }
+
+    pub(crate) fn keep_filled(
+        &self,
+        key: ParagraphKey,
+        lines: &Option<Vec<LineSeg>>,
+        frame: &LayoutFrame,
+    ) {
+        let value = Arc::new((lines.clone(), frame.clone()));
+        lock(&self.filled).insert(key.key, key.weight, value);
+    }
+
+    pub(crate) fn forget(&self) {
+        *lock(&self.composed) = Weighed::default();
+        *lock(&self.filled) = Weighed::default();
+    }
+}
+
+/// A copy is made to change something in it, so it finds its own answers.
+impl Clone for KeptParagraphs {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl crate::storage::CloneWithStorage for KeptParagraphs {
+    fn clone_with_storage<S: crate::storage::Storage>(&self, _: &S) -> Result<Self, S::Error> {
+        Ok(Self::default())
+    }
+}
+
+impl std::fmt::Debug for KeptParagraphs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KeptParagraphs(..)")
     }
 }

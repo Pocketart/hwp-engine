@@ -9244,6 +9244,7 @@ impl DocumentCore {
     /// The next pass measures everything again: fonts, styles or the caller ask for it.
     pub(crate) fn forget_kept_measures(&self) {
         self.styles.line_widths.forget();
+        self.styles.kept_paragraphs.forget();
         self.render_normalization.kept_measures.forget();
     }
 

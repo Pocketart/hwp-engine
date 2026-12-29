@@ -891,6 +891,7 @@ fn try_resolve_styles_with_variant<S: storage::Storage>(
 
     let mut styles = ResolvedStyleSet {
         line_widths: Default::default(),
+        kept_paragraphs: Default::default(),
         source_hwp3_native: false,
         legacy_body_symbols: false,
         word_compat_target: false,

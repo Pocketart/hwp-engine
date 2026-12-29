@@ -380,7 +380,7 @@ impl ParagraphBox {
     }
 }
 /// The vertical values shared by every horizontal segment in one physical row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct FrameRowMetrics {
     pub(crate) vertical_pos: i32,
     pub(crate) line_height: i32,
@@ -392,7 +392,7 @@ crate::storage::clone_copy!(FrameRowMetrics);
 
 /// One horizontal part of a physical row before it is flattened into a
 /// `LineSeg`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct RowSegment {
     pub(crate) text_range: Range<u32>,
     pub(crate) horizontal: Range<i32>,
@@ -417,7 +417,7 @@ impl RowSegment {
 
 /// A completed physical row. Its vertical values are recorded once, while its
 /// horizontal segments retain their left-to-right order until projection.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct PhysicalRow {
     metrics: FrameRowMetrics,
     segments: Vec<RowSegment>,
@@ -464,7 +464,7 @@ fn stored_row_matches_frame_expectation(
 
 /// The side-wrap choices represented by this physical-row frame. This is
 /// layout geometry, rather than a mirror of model `TextFlow`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum FrameExclusionPolicy {
     BothSides,
     LargestSide,
@@ -473,7 +473,7 @@ pub(crate) enum FrameExclusionPolicy {
 }
 crate::storage::clone_copy!(FrameExclusionPolicy);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct FrameExclusion {
     pub(crate) horizontal: Range<i32>,
     pub(crate) vertical: Range<i32>,
@@ -485,7 +485,7 @@ crate::storage::clone_fields!(FrameExclusion, {horizontal, vertical, policy});
 ///
 /// A carve is tentative. It may move the candidate row to an exact geometry
 /// event, but it does not commit text or advance past a completed row.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct LayoutFrame {
     pub(crate) horizontal: Range<i32>,
     pub(crate) top: i32,
@@ -520,6 +520,11 @@ pub(crate) struct FrameAppendCheckpoint {
 }
 
 impl LayoutFrame {
+    /// How many parts it has, for what keeps copies of it.
+    pub(crate) fn weight(&self) -> usize {
+        self.exclusions.len() + self.rows.len()
+    }
+
     /// Start a paragraph-local physical frame at a known horizontal extent.
     pub(crate) fn new(horizontal: Range<i32>, top: i32, exclusions: Vec<FrameExclusion>) -> Self {
         Self {

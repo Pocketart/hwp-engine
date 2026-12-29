@@ -615,6 +615,8 @@ pub struct ResolvedStyleSet {
     pub(crate) section_tab_width_bits: std::sync::Arc<std::sync::atomic::AtomicU64>,
     /// Widths of lines measured with exactly these styles.
     pub(crate) line_widths: crate::renderer::kept::LineWidths,
+    /// Paragraphs composed and broken into lines with exactly these styles.
+    pub(crate) kept_paragraphs: crate::renderer::kept::KeptParagraphs,
     /// 원본 HWP3 또는 그 HWPX 변환의 글꼴 꾸밈 출처.
     pub(crate) source_hwp3_native: bool,
     /// Body text is decoded before composition; original UTF-16 offsets stay in the IR.
@@ -852,6 +854,6 @@ crate::storage::clone_fields!(ResolvedParaStyle, {alignment, vertical_alignment,
 
 crate::storage::clone_fields!(ResolvedBorderStyle, {borders, fill_color, pattern, gradient, image_fill, diagonal_attr, break_cell_separate_line, diagonal, center_line});
 
-crate::storage::clone_fields!(ResolvedStyleSet, {section_tab_width_bits, line_widths, script_metrics, hangul2024_layout, modern_hft_triangle_advance, stored_rows_before_hancom_2024, legacy_hft_symbol_point, preserve_hwp2007_hft_round_marker, source_hwp3_native, legacy_body_symbols, word_compat_target, word_spacing, source_program_projection_slots, native_pua_fonts, display_only_otf_slots, inferred_ttf_requires_selection, unsubstituted_font_slots, char_overlap_size_bounds, source_char_shapes, resolved_dpi, isolated_jamo_font, page_number_char_style_id, page_number_font_is_hft, supplemental_metrics, style_char_shapes, char_styles, para_styles, border_styles, numberings, bullets, hwp3_variant, hft_ascii_halfwidth, kerning_measurement_context, horizontal_shaping_context, word_line_factors});
+crate::storage::clone_fields!(ResolvedStyleSet, {section_tab_width_bits, line_widths, kept_paragraphs, script_metrics, hangul2024_layout, modern_hft_triangle_advance, stored_rows_before_hancom_2024, legacy_hft_symbol_point, preserve_hwp2007_hft_round_marker, source_hwp3_native, legacy_body_symbols, word_compat_target, word_spacing, source_program_projection_slots, native_pua_fonts, display_only_otf_slots, inferred_ttf_requires_selection, unsubstituted_font_slots, char_overlap_size_bounds, source_char_shapes, resolved_dpi, isolated_jamo_font, page_number_char_style_id, page_number_font_is_hft, supplemental_metrics, style_char_shapes, char_styles, para_styles, border_styles, numberings, bullets, hwp3_variant, hft_ascii_halfwidth, kerning_measurement_context, horizontal_shaping_context, word_line_factors});
 
 crate::storage::clone_fields!(ResolvedImageFill, {bin_data_id, fill_mode, brightness, contrast, effect});

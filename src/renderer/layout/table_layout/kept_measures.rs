@@ -274,6 +274,21 @@ fn hash_markers_inside(control: &Control, depth: usize, hasher: &mut Fold) -> Op
     .ok()
 }
 
+/// All of a paragraph without a table, whichever pass or copy it is in.
+pub(crate) fn paragraph_digest(paragraph: &Paragraph) -> Option<u64> {
+    let has_table = |control: &Control| matches!(control, Control::Table(_));
+    if paragraph.controls.iter().any(has_table) {
+        return None;
+    }
+    let mut hasher = Fold::new();
+    Digest {
+        known: &KnownTables::default(),
+        overlay: &RenderNormalizationOverlay::default(),
+    }
+    .paragraph(paragraph, 0, &mut Vec::new(), &mut hasher)?;
+    Some(hasher.finish())
+}
+
 struct Digest<'a> {
     known: &'a KnownTables,
     overlay: &'a RenderNormalizationOverlay,

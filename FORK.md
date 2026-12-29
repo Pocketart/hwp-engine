@@ -25,7 +25,6 @@ leaves this list.
 | An inline picture was drawn on two pages | Done | `c2717390a8`: `two_inline_pictures_on_two_lines_are_drawn_once_each` | No |
 | A picture moved to the next page because only the space below it did not fit | Done | `e442797d8c`: `an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind` | No |
 | Text is still lost in some long cells: a merged cell longer than a page in a table inside another cell, a long inner table in a cell that is divided between cells, some tables three deep, and merged cells that overlap over more than two pages | Known | | No |
-| Text from `.hwp` stands too close with some TrueType fonts, and is right from `.hwpx` | Known | | No |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |

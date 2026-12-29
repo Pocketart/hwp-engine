@@ -10,6 +10,21 @@ Its aims are speed, and pages that look the same as in Hancom's program.
 3. [docs/BUILDING.md](docs/BUILDING.md): how to build, test and measure, and what is in each folder.
 4. [docs/MERGING.md](docs/MERGING.md): how to take a new version of rhwp.
 
+## How to write
+
+**Write all documentation in English, in ASD-STE100 Simplified Technical English, at about 70 to 80 percent.** This is a
+requirement of the owner. It applies to documents, new code comments, commit messages, pull requests and reports.
+[docs/WRITING.md](docs/WRITING.md) has all rules and the word list. The most important ones:
+
+- One idea in each sentence. An instruction has 20 words or fewer, a description 25 or fewer.
+- Active voice and simple tenses. Start an instruction with the verb. Put the condition first.
+- One word for one thing. No idioms, no contractions, no semicolons.
+- Say what is true now. Leave out history, repetition and reasons that are clear.
+- Korean text is only a quotation of document content, a menu item or the name of a font.
+
+Run `node scripts/writing.mjs` before each push. It refuses documents that do not follow these rules, and Korean text. No
+server checks this. `git config core.hooksPath .githooks` runs it for you at each push.
+
 ## Rules
 
 - **Never lose text.** If a layout is not certain, a line in a wrong place is better than a line on no page.

@@ -36,6 +36,7 @@ node scripts/rust-test-suite-manifest.mjs --prepare    # writes tests/generated 
 cargo nextest run --cargo-profile release-test --tests --no-fail-fast
 (cd rhwp-studio && npm test && npm run build)          # needs pkg/
 (cd npm/hwpctrl-ocx && npm run test:contract)
+node scripts/writing.mjs                               # the documents, see WRITING.md
 ```
 
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.

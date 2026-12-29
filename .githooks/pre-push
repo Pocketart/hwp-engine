@@ -1,0 +1,3 @@
+#!/bin/sh
+# Checks the documents before each push. Turn it on once: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/scripts/writing.mjs"

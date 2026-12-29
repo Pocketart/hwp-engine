@@ -39,9 +39,24 @@ impl LayoutEngine {
                 .iter()
                 .all(|height| height.is_finite() && *height >= 0.0)
         {
-            self.stored_frame_row_plans
-                .borrow_mut()
-                .insert(table as *const Table as usize, rows.to_vec());
+            self.set_stored_frame_rows(table as *const Table as usize, rows);
+        }
+    }
+
+    pub(super) fn set_stored_frame_rows(&self, table: usize, rows: &[f64]) {
+        let before = self
+            .stored_frame_row_plans
+            .borrow_mut()
+            .insert(table, rows.to_vec());
+        let same = before.is_some_and(|before| {
+            before.len() == rows.len()
+                && before
+                    .iter()
+                    .zip(rows)
+                    .all(|(a, b)| a.to_bits() == b.to_bits())
+        });
+        if !same {
+            self.table_state_changed(table);
         }
     }
 

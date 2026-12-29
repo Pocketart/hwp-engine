@@ -301,7 +301,7 @@ impl PageControlEvents {
 }
 
 /// 묶음의 장식 도형은 편집 주소의 글상자 번호를 소비하지 않는다.
-fn visit_child_paragraphs<E>(
+pub(crate) fn visit_child_paragraphs<E>(
     control: &crate::model::control::Control,
     mut visit: impl FnMut(usize, usize, &crate::model::paragraph::Paragraph) -> Result<(), E>,
 ) -> Result<(), E> {

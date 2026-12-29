@@ -747,6 +747,59 @@ impl RenderNormalizationOverlay {
         Ok(frames)
     }
 
+    /// All that this projection says about one table, for a key of results derived from it.
+    pub(crate) fn hash_table_projection(&self, table: &Table, hasher: &mut impl std::hash::Hasher) {
+        use std::hash::Hash;
+        let address = table as *const Table as usize;
+        // Every map of tables. The address itself is no part of what it says.
+        let Self {
+            nested_table_widths_by_path: _,
+            nested_table_widths_by_pointer,
+            text_reflowed_tables_by_pointer,
+            rendered_cell_frame_changes,
+            cell_text_reflow_starts,
+            rebased_table_frames_by_pointer,
+            expanded_inline_host_tables_by_pointer,
+            nested_tables_with_reflowed_hosts,
+            cell_hosted_tables_by_pointer,
+            stored_nested_text_frames_by_pointer,
+            source_memory: _,
+        } = self;
+        if let Some(width) = nested_table_widths_by_pointer.get(&address) {
+            (width.source_width, width.effective_width).hash(hasher);
+            (width.width_scale.to_bits(), width.use_owner_content_box).hash(hasher);
+        }
+        for tables in [
+            text_reflowed_tables_by_pointer,
+            rebased_table_frames_by_pointer,
+            expanded_inline_host_tables_by_pointer,
+            nested_tables_with_reflowed_hosts,
+            cell_hosted_tables_by_pointer,
+        ] {
+            tables.contains(&address).hash(hasher);
+        }
+        match rendered_cell_frame_changes.get(&address) {
+            Some(cells) => {
+                let mut cells: Vec<_> = cells.iter().copied().collect();
+                cells.sort_unstable();
+                cells.hash(hasher);
+            }
+            None => hasher.write_usize(usize::MAX),
+        }
+        cell_text_reflow_starts.get(&address).hash(hasher);
+        if let Some(frames) = stored_nested_text_frames_by_pointer.get(&address) {
+            frames.units.len().hash(hasher);
+            for unit in &frames.units {
+                (unit.paragraph, unit.line).hash(hasher);
+                (unit.physical_height_hu, unit.starts_frame).hash(hasher);
+            }
+            for frame in &frames.frames {
+                (frame.start, frame.end, frame.body_height_hu).hash(hasher);
+            }
+            frames.parent_opening_owns_bottom_padding.hash(hasher);
+        }
+    }
+
     #[inline]
     pub(crate) fn table_text_reflowed(&self, table: &Table) -> bool {
         self.text_reflowed_tables_by_pointer

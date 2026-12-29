@@ -3,6 +3,8 @@
 //! IR(Document Model)로부터 변환된 렌더링 전용 트리 구조.
 //! 각 노드는 페이지 내 위치와 크기가 계산된 상태를 가진다.
 
+mod body_line;
+
 use serde::Serialize;
 use std::ops::{Deref, DerefMut};
 

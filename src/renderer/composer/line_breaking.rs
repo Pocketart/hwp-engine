@@ -10,6 +10,7 @@ use crate::model::control::{Control, CTRL_CHAR_CODE_UNITS};
 use crate::model::paragraph::{CharShapeRef, ColumnBreakType, LineSeg, Paragraph, SpaceMetric};
 use crate::model::style::{Alignment, HeadType, LineSpacingType};
 use crate::renderer::equation_tac_flow::indent_leaves_line_room_hwp;
+use crate::renderer::kept::KeptParagraphs;
 use crate::renderer::layout::{
     estimate_text_width, glyph_letter_spacing_advance, hancom_regenerated_space_width, is_cjk_char,
     kopub_space_advance_em, line_break_text_width, resolved_letter_spacing,
@@ -5221,7 +5222,16 @@ pub(crate) fn layout_paragraph_in_frame_with_storage<S: Storage>(
     dpi: f64,
     storage: &S,
 ) -> Result<Option<Vec<LineSeg>>, S::Error> {
-    try_layout_paragraph_in_frame_impl(
+    // An attempt with a budget pays for its own work, or its outcome would depend on earlier ones.
+    let key = S::UNBOUNDED
+        .then(|| KeptParagraphs::filled_key(para, frame, dpi, styles))
+        .flatten();
+    if let Some((lines, filled)) = key.and_then(|key| styles.kept_paragraphs.filled(key)) {
+        *frame = filled;
+        return Ok(lines);
+    }
+    crate::diagnostics::perf_counters::record_paragraph_broken();
+    let lines = try_layout_paragraph_in_frame_impl(
         para,
         frame,
         styles,
@@ -5230,7 +5240,11 @@ pub(crate) fn layout_paragraph_in_frame_with_storage<S: Storage>(
         FrameStart::Scalar(0),
         FramePurpose::Body,
         storage,
-    )
+    )?;
+    if let Some(key) = key {
+        styles.kept_paragraphs.keep_filled(key, &lines, frame);
+    }
+    Ok(lines)
 }
 
 /// 번호 문단 첫 줄의 미주 참조와 글자처럼 취급 수식은 같은 인라인 폭을 소비한다.

@@ -191,6 +191,25 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
         if !has_math_table(original) {
             return None;
         }
+        // Most tables stay as they are. Up to the first change nothing is shifted either, so the
+        // copy of all paragraphs waits for it.
+        let mut first = None;
+        for (index, paragraph) in original.iter().enumerate() {
+            if !can_change(paragraph) {
+                continue;
+            }
+            let mut copy = crate::storage::optional(storage.clone_paragraph(paragraph), failure)?;
+            let (changed, delta) = crate::storage::optional(
+                normalize_paragraph_with_storage(&mut copy, styles, storage),
+                failure,
+            )?;
+            if changed {
+                first = Some((index, copy, delta));
+                break;
+            }
+        }
+        let (first, copy, mut shift) = first?;
+        crate::diagnostics::perf_counters::record_section_copy_for_formulas();
         let mut result = crate::storage::optional(
             storage.try_collect(
                 original
@@ -199,24 +218,9 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
             ),
             failure,
         )?;
-        let mut shift = 0_i32;
-        let mut previous_vpos = None;
-        let mut changed = false;
-        for paragraph in &mut result {
-            for control in &mut paragraph.controls {
-                let children = match control {
-                    Control::Endnote(note) => &mut note.paragraphs,
-                    Control::Footnote(note) => &mut note.paragraphs,
-                    _ => continue,
-                };
-                if let Some(projected) = crate::storage::optional(
-                    normalize_with_storage(children, styles, storage),
-                    failure,
-                )? {
-                    *children = projected;
-                    changed = true;
-                }
-            }
+        let mut previous_vpos = copy.line_segs.last().map(|line| line.vertical_pos);
+        result[first] = copy;
+        for paragraph in &mut result[first + 1..] {
             for line in &mut paragraph.line_segs {
                 let source_vpos = line.vertical_pos;
                 if previous_vpos.is_some_and(|previous| source_vpos < previous) {
@@ -225,14 +229,45 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
                 previous_vpos = Some(source_vpos);
                 line.vertical_pos = source_vpos.saturating_add(shift);
             }
-            if let Some(delta) = crate::storage::optional(
-                normalize_host_with_storage(paragraph, styles, storage),
+            let (_, delta) = crate::storage::optional(
+                normalize_paragraph_with_storage(paragraph, styles, storage),
                 failure,
-            )? {
-                shift = shift.saturating_add(delta);
-                changed = true;
-            }
+            )?;
+            shift = shift.saturating_add(delta);
         }
-        changed.then_some(result)
+        Some(result)
     })
+}
+
+/// False only where `normalize_paragraph_with_storage` leaves everything as it is.
+fn can_change(paragraph: &Paragraph) -> bool {
+    paragraph
+        .controls
+        .iter()
+        .any(|control| matches!(control, Control::Endnote(_) | Control::Footnote(_)))
+        || (paragraph.controls.len() == 1
+            && paragraph.line_segs.len() == 1
+            && matches!(&paragraph.controls[0], Control::Table(table) if table.common.treat_as_char))
+}
+
+/// Whether the notes or the table of a paragraph changed, and by how much it grew.
+fn normalize_paragraph_with_storage<S: crate::storage::Storage>(
+    paragraph: &mut Paragraph,
+    styles: &ResolvedStyleSet,
+    storage: &S,
+) -> Result<(bool, i32), S::Error> {
+    let mut changed = false;
+    for control in &mut paragraph.controls {
+        let children = match control {
+            Control::Endnote(note) => &mut note.paragraphs,
+            Control::Footnote(note) => &mut note.paragraphs,
+            _ => continue,
+        };
+        if let Some(projected) = normalize_with_storage(children, styles, storage)? {
+            *children = projected;
+            changed = true;
+        }
+    }
+    let delta = normalize_host_with_storage(paragraph, styles, storage)?;
+    Ok((changed || delta.is_some(), delta.unwrap_or(0)))
 }

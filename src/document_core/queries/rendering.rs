@@ -5,6 +5,9 @@ mod metafile_fonts;
 #[path = "rendering_metafile_resources.rs"]
 mod metafile_resources;
 
+mod edited_line;
+pub(crate) use edited_line::PageBeforeEdit;
+
 use super::super::helpers::color_ref_to_css;
 use crate::document_core::{
     header_footer_apply_from_u8, DeferredPaginationJobState, DeferredPaginationStepResult,
@@ -1377,6 +1380,7 @@ impl DocumentCore {
             .exact_font_measurement_context_snapshots();
         self.styles.kerning_measurement_context = kerning;
         self.styles.horizontal_shaping_context = shaping;
+        self.forget_kept_measures();
     }
 
     fn ensure_exact_font_measurement_contexts(&mut self) {
@@ -1444,6 +1448,7 @@ impl DocumentCore {
         self.layout_engine.clear_exact_font_sources();
         self.styles.kerning_measurement_context = None;
         self.styles.horizontal_shaping_context = None;
+        self.forget_kept_measures();
         let has_embedded_source = self
             .document
             .doc_info
@@ -1660,7 +1665,7 @@ impl DocumentCore {
                 return Ok(Arc::clone(tree));
             }
         }
-        let result = self.build_page_tree_with_header_footer_override(page_num, None, false);
+        let result = self.build_page_tree_with_header_footer_override(page_num, None, None, false);
         self.layout_engine.set_show_editor_visuals(true);
         self.layout_engine
             .set_show_control_codes(self.show_control_codes);
@@ -5262,11 +5267,13 @@ impl DocumentCore {
         section_idx: usize,
         para_idx: usize,
         page: u32,
-    ) {
+        kept: Option<PageBeforeEdit>,
+    ) -> Option<FocusedPageTreePatch> {
         self.compose_edited_paragraph(section_idx, para_idx);
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
         self.invalidate_page_tree_cache_page(page);
+        self.keep_page_after_edit(page, section_idx, para_idx, kept?)
     }
 
     fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) {
@@ -6356,6 +6363,16 @@ impl DocumentCore {
             };
 
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
+            let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
+            // A viewport measures a section in parts and keeps those itself.
+            if viewport.is_none() {
+                if self.measured_sections[idx].fallback_paragraphs.is_empty()
+                    || self.dirty_paragraphs[idx].is_none()
+                {
+                    kept_measures.measures_all_tables();
+                }
+                measurer.keep_measures_in(&kept_measures);
+            }
             // 증분 측정: 이전 측정 데이터가 있으면 문단/표 수준 선택적 캐싱
             let issue2424_measure_started = issue2424_profile_enabled.then(std::time::Instant::now);
             let measured = if viewport.is_some() {
@@ -6560,6 +6577,7 @@ impl DocumentCore {
                         std::sync::Arc::clone(&self.render_normalization.overlay),
                     )
                     .with_section_column_spacing_hu(i32::from(section.section_def.column_spacing))
+                    .with_kept_measures(kept_measures.clone())
                 };
                 let input = crate::renderer::typeset::SectionLayoutInput {
                     paragraphs: para_src,
@@ -7345,6 +7363,8 @@ impl DocumentCore {
                 || profile.hwpx_stored_layout())
                 && !profile.legacy_hwp3_stored_geometry();
             let stored_word_tails = if !profile.session_edited() {
+                let settled =
+                    (self.render_normalization.kept_measures).settled_tables(idx, &self.styles);
                 // 구판 자체 변환본은 원 HWP의 줄을 보존했지만 XML 1.2의
                 // 여백 단위는 달라졌다. marker 2 이후와 한컴 원본은 제외한다.
                 let previous_margins = if self
@@ -7372,6 +7392,7 @@ impl DocumentCore {
                     refresh_markers,
                     self.dpi,
                     previous_margins.as_ref(),
+                    Some(&settled),
                     storage,
                 )?
             } else {
@@ -9220,9 +9241,17 @@ impl DocumentCore {
         self.layout_engine.clear_layout_caches();
     }
 
+    /// The next pass measures everything again: fonts, styles or the caller ask for it.
+    pub(crate) fn forget_kept_measures(&self) {
+        self.styles.line_widths.forget();
+        self.styles.kept_paragraphs.forget();
+        self.render_normalization.kept_measures.forget();
+    }
+
     /// 문서 내용과 화면 쪽 세대를 그대로 두고 렌더 트리와 셀 조판 캐시를 비운다.
     pub fn clear_render_caches(&self) {
         self.embedded_font_cache.entries.take();
+        self.forget_kept_measures();
         self.clear_page_tree_storage();
         self.layout_engine.clear_layout_caches();
     }
@@ -9380,6 +9409,7 @@ impl DocumentCore {
         let tree = Arc::new(self.build_page_tree_with_header_footer_override(
             page_num,
             Some((section_idx, is_header, apply_to)),
+            None,
             true,
         )?);
         *self.header_footer_preview_tree_cache.borrow_mut() = Some((key, Arc::clone(&tree)));
@@ -9388,13 +9418,23 @@ impl DocumentCore {
 
     /// 페이지 렌더 트리를 빌드한다.
     pub(crate) fn build_page_tree(&self, page_num: u32) -> Result<PageRenderTree, HwpError> {
-        self.build_page_tree_with_header_footer_override(page_num, None, true)
+        self.build_page_tree_with_header_footer_override(page_num, None, None, true)
+    }
+
+    /// Of this page only one paragraph, without the numbers of the paragraphs before it.
+    fn build_tree_of_paragraph(
+        &self,
+        page_num: u32,
+        para_idx: usize,
+    ) -> Result<PageRenderTree, HwpError> {
+        self.build_page_tree_with_header_footer_override(page_num, None, Some(para_idx), true)
     }
 
     fn build_page_tree_with_header_footer_override(
         &self,
         page_num: u32,
         header_footer_override: Option<(usize, bool, u8)>,
+        only_paragraph: Option<usize>,
         show_editor_visuals: bool,
     ) -> Result<PageRenderTree, HwpError> {
         if let Some(error) = &self.body_page_field_error {
@@ -9405,7 +9445,9 @@ impl DocumentCore {
         use crate::renderer::pagination::PageItem;
 
         // [#4126/#4128 회귀 가드] 콜드 캐럿 질의의 O(pages) 빌드 폭증 판별용 작업량 카운터.
-        crate::diagnostics::perf_counters::record_page_tree_build();
+        if only_paragraph.is_none() {
+            crate::diagnostics::perf_counters::record_page_tree_build();
+        }
 
         self.layout_engine
             .set_show_transparent_borders(self.show_transparent_borders);
@@ -9441,7 +9483,19 @@ impl DocumentCore {
         let master_override = header_footer_override.and_then(|(section_idx, _, apply_to)| {
             crate::document_core::master_page_slot(apply_to).map(|slot| (section_idx, slot))
         });
-        let overridden_page_content = if let Some((section_idx, slot)) = master_override {
+        let overridden_page_content = if let Some(para_idx) = only_paragraph {
+            let mut page_content = base_page_content.clone();
+            page_content.active_header = None;
+            page_content.active_footer = None;
+            page_content.page_number_pos = None;
+            page_content.footnotes.clear();
+            page_content.active_master_page = None;
+            page_content.extra_master_pages.clear();
+            for column in &mut page_content.column_contents {
+                column.items.retain(|item| item.para_index() == para_idx);
+            }
+            Some(page_content)
+        } else if let Some((section_idx, slot)) = master_override {
             // 바탕쪽 편집 화면: 그 쪽 용지에 고칠 바탕쪽 하나만 그린다(아래에서 본문·머리말 등을 뺀다).
             self.master_page_ref(section_idx, slot)?;
             let mut page_content = base_page_content.clone();
@@ -9533,6 +9587,19 @@ impl DocumentCore {
                 .get(sec_idx)
                 .map_or(0, |section| i32::from(section.section_def.column_spacing)),
         );
+        // As for the cell units of an unchanged section, one body height for all pages.
+        let mut heights = (self.pagination.iter()).flat_map(|section| {
+            section
+                .pages
+                .iter()
+                .map(|page| page.layout.body_area.height)
+        });
+        let first = heights.next();
+        self.layout_engine.draw_with_kept_measures(
+            heights
+                .all(|height| Some(height) == first)
+                .then_some((&self.render_normalization.kept_measures, sec_idx)),
+        );
         let sec_page_offset: usize = self
             .pagination
             .iter()
@@ -9540,7 +9607,7 @@ impl DocumentCore {
             .map(|p| p.pages.len())
             .sum();
         let local_idx = (page_num as usize).saturating_sub(sec_page_offset);
-        {
+        if only_paragraph.is_none() {
             let mut replayed_partial: std::collections::HashSet<(usize, usize)> =
                 std::collections::HashSet::new();
             // 이전 구역들의 모든 페이지 replay

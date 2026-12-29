@@ -59,7 +59,7 @@ fn web_canvas_decodes_bitmap_bytes_before_html_image_fallback() {
         "WebCanvas should have a synchronous bitmap decode path"
     );
     assert!(
-        WEB_CANVAS_SOURCE.contains("put_image_data(&image_data, 0.0, 0.0)"),
+        WEB_CANVAS_SOURCE.contains("put_image_data(&strip, 0.0, f64::from(top))"),
         "decoded image bytes should be copied into an offscreen canvas"
     );
     assert!(

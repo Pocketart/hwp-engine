@@ -4508,6 +4508,8 @@ pub struct LayoutEngine {
     /// Actual row origins supplied by measurement, before fragment overrides.
     /// Saved cell frames use these origins rather than raw row minima.
     stored_frame_row_plans: std::cell::RefCell<std::collections::HashMap<usize, Vec<f64>>>,
+    /// Cell units of earlier passes. Only engines made for a layout pass have it.
+    kept_measures: std::cell::RefCell<table_layout::kept_measures::KeptMeasuresLink>,
     /// [Issue #2063] 표 단위 불변량 `has_visible_text_with_nested_table` 를 표 포인터로
     /// 캐시한다. 이 값은 (측정 대상 셀과 무관한) 표 전체 스캔 결과인데 셀별
     /// `cell_units_uncached` 안에서 계산되어 52,694 셀 표에서 O(셀²)(≈28억) 로 폭증했다.
@@ -4645,6 +4647,7 @@ pub(crate) use shape_layout::{
     normalized_single_line_inline_textbox_host_with_storage,
 };
 pub(crate) use table_layout::border_style_has_diagonal;
+pub(crate) use table_layout::kept_measures::{KeptMeasures, KeptMeasuresPass, SettledTables};
 pub(crate) use table_layout::CellSquareStackTextFloor;
 pub(crate) use table_layout::SavedZeroOriginWitness;
 pub(crate) use table_partial::cell_crosses_fragment_end;
@@ -4801,6 +4804,7 @@ impl LayoutEngine {
             cell_units_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             nested_table_ptrs: std::cell::RefCell::new(std::collections::HashSet::new()),
             stored_frame_row_plans: std::cell::RefCell::new(std::collections::HashMap::new()),
+            kept_measures: Default::default(),
             table_nested_text_flag_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             nested_table_body_height_cache: std::cell::RefCell::new(
                 std::collections::HashMap::new(),
@@ -4819,6 +4823,7 @@ impl LayoutEngine {
     /// 경계에서 호출해 포인터 키 재사용으로 인한 오재사용을 방지한다.
     pub fn clear_layout_caches(&self) {
         self.cell_context_changed.set(false);
+        self.forget_table_states();
         self.cell_units_cache.borrow_mut().clear();
         self.nested_table_ptrs.borrow_mut().clear();
         self.stored_frame_row_plans.borrow_mut().clear();
@@ -5195,6 +5200,7 @@ impl LayoutEngine {
     ) {
         self.single_line_overflow_cache.use_source(&overlay);
         if !std::sync::Arc::ptr_eq(&self.render_normalization.borrow(), &overlay) {
+            self.forget_table_states();
             // 앞선 출처의 정규화 사본은 해제될 수 있다. 새 출처가 소유한 주소만 남긴다.
             let owned = |address: &usize| overlay.owns_source_address(*address);
             self.cell_units_cache

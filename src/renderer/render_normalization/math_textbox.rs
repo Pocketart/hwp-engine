@@ -138,15 +138,31 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     storage: &S,
 ) -> Result<Option<Vec<Paragraph>>, S::Error> {
     crate::storage::with_optional(|failure| {
-        if !original.iter().any(|paragraph| {
+        let is_host = |paragraph: &Paragraph| {
             paragraph.controls.iter().any(|control| {
                 matches!(control, Control::Shape(shape)
                 if matches!(shape.as_ref(), ShapeObject::Rectangle(rectangle)
                     if rectangle.common.treat_as_char && rectangle.drawing.text_box.is_some()))
             })
-        }) {
-            return None;
+        };
+        // Most text boxes stay as they are. Up to the first that does not, nothing is shifted
+        // either, so the copy of all paragraphs waits for it.
+        let mut first = None;
+        for (index, paragraph) in original.iter().enumerate() {
+            if !is_host(paragraph) {
+                continue;
+            }
+            let mut host = crate::storage::optional(storage.clone_paragraph(paragraph), failure)?;
+            if let Some(delta) = crate::storage::optional(
+                normalize_host_with_storage(&mut host, styles, storage),
+                failure,
+            )? {
+                first = Some((index, host, delta));
+                break;
+            }
         }
+        let (first, host, mut shift) = first?;
+        crate::diagnostics::perf_counters::record_section_copy_for_formulas();
         let mut result = crate::storage::optional(
             storage.try_collect(
                 original
@@ -155,10 +171,9 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
             ),
             failure,
         )?;
-        let mut shift = 0_i32;
-        let mut previous_vpos = None;
-        let mut changed = false;
-        for paragraph in &mut result {
+        let mut previous_vpos = host.line_segs.last().map(|line| line.vertical_pos);
+        result[first] = host;
+        for paragraph in &mut result[first + 1..] {
             for line in &mut paragraph.line_segs {
                 let source_vpos = line.vertical_pos;
                 if previous_vpos.is_some_and(|previous| source_vpos < previous) {
@@ -172,9 +187,8 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
                 failure,
             )? {
                 shift = shift.saturating_add(delta);
-                changed = true;
             }
         }
-        changed.then_some(result)
+        Some(result)
     })
 }

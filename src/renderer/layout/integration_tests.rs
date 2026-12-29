@@ -127,6 +127,7 @@ mod tests {
             horizontal_shaping_context: None,
             word_line_factors: None,
             supplemental_metrics: None,
+            ..Default::default()
         };
 
         let page_content = PageContent {

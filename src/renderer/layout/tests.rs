@@ -767,6 +767,7 @@ fn test_layout_with_composed_styles() {
         horizontal_shaping_context: None,
         word_line_factors: None,
         supplemental_metrics: None,
+        ..Default::default()
     };
 
     let page_content = PageContent {
@@ -936,6 +937,7 @@ fn test_layout_multi_run_x_position() {
         horizontal_shaping_context: None,
         word_line_factors: None,
         supplemental_metrics: None,
+        ..Default::default()
     };
 
     let page_content = PageContent {
@@ -1060,6 +1062,7 @@ fn test_resolved_to_text_style() {
         horizontal_shaping_context: None,
         word_line_factors: None,
         supplemental_metrics: None,
+        ..Default::default()
     };
 
     let ts = resolved_to_text_style(&styles, 0, 0);
@@ -1117,6 +1120,7 @@ fn test_resolved_to_text_style_with_ratio() {
         horizontal_shaping_context: None,
         word_line_factors: None,
         supplemental_metrics: None,
+        ..Default::default()
     };
 
     let ts = resolved_to_text_style(&styles, 0, 0);

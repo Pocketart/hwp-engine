@@ -384,19 +384,19 @@ fn conversion_key(conversion: Conversion, data: &[u8]) -> u64 {
 //
 // 레이어 트리를 만들 때 회색 JPEG 판정이 그림 전체를 디코드한다. 바로 뒤의 캔버스
 // 그리기는 같은 바이트를 Rust 로 다시 디코드했다 — 32Mpix 사진이 첫 그리기마다 두 번
-// 풀렸다. 판정이 얻은 RGBA 를 캔버스가 그릴 바이트(색 사진은 원본 JPEG, 회색은 PNG)의
+// 풀렸다. 판정이 얻은 픽셀을 캔버스가 그릴 바이트(색 사진은 원본 JPEG, 회색은 PNG)의
 // 지문으로 맡기고, 캔버스가 그 바이트를 디코드할 때 꺼낸다.
 //
 // 맡긴 픽셀은 한 장만 들고, 캔버스 한 쪽 그리기가 끝나면 버린다(`with_decoded_handoff`).
 // 그 사이 다른 그림을 디코드할 때(엔진의 `decode_image_with_format_limited`, 다른 바이트를
-// 디코드하는 캔버스)는 그 그림이 맡긴 그림의 4분의 1 이하일 때만 들고 있다. 판정 디코드는
-// RGB 와 RGBA(1.75배)를 함께 들었으므로, 맡긴 RGBA 옆에서 작은 그림을 풀어도(최대 0.5배)
-// 그 최고치를 넘지 않는다. 큰 그림이 여럿이면 수정 전처럼 디코드 버퍼가 한 번에 하나다.
+// 디코드하는 캔버스)는 그 그림이 맡긴 그림의 4분의 1 이하일 때만 들고 있다. 맡긴 것은
+// 디코드한 형식(사진은 RGB) 그대로라, 그 옆에서 작은 그림을 풀어도(최대 0.5배) RGB 와
+// RGBA 를 함께 드는 디코드(1.75배)의 최고치를 넘지 않는다. 큰 그림이 여럿이면 수정 전처럼 디코드 버퍼가 한 번에 하나다.
 // 캔버스 그리기 밖(SVG·JSON)에서는 맡기지 않는다.
 #[cfg(any(target_arch = "wasm32", test))]
 thread_local! {
     /// `None` 이면 캔버스 그리기 밖이라 맡기지 않는다. `Some(None)` 은 그리기 중이지만 빈 자리.
-    static DECODED_HANDOFF: RefCell<Option<Option<(u64, image::RgbaImage)>>> =
+    static DECODED_HANDOFF: RefCell<Option<Option<(u64, image::DynamicImage)>>> =
         const { RefCell::new(None) };
 }
 
@@ -434,19 +434,21 @@ fn make_room_for_decode(bytes: &[u8]) {
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-fn fits_beside(held: &image::RgbaImage, bytes: &[u8]) -> bool {
+fn fits_beside(held: &image::DynamicImage, bytes: &[u8]) -> bool {
+    let area = |width: u32, height: u32| u128::from(width) * u128::from(height);
     canvaskit_encoded_image_header(bytes).is_some_and(|header| {
-        u128::from(header.width) * u128::from(header.height) * 16 <= held.as_raw().len() as u128
+        area(header.width, header.height) * 4 <= area(held.width(), held.height())
     })
 }
 
-/// `bytes` 를 `image::load_from_memory(bytes)?.to_rgba8()` 로 디코드한 것과 같은 픽셀을 맡긴다.
+/// `bytes` 를 `image::load_from_memory(bytes)?` 로 디코드한 것과 같은 픽셀을 맡긴다. The canvas
+/// makes RGBA of a few rows at a time, so a photo is not held a second time in four bytes a pixel.
 /// 캔버스는 형식을 추측해 디코드하므로 추측이 `format` 과 다르면 맡기지 않는다.
 #[allow(unused_variables)]
 fn hand_off_decoded(
     bytes: &[u8],
     format: image::ImageFormat,
-    pixels: impl FnOnce() -> image::RgbaImage,
+    pixels: impl FnOnce() -> image::DynamicImage,
 ) {
     #[cfg(any(target_arch = "wasm32", test))]
     DECODED_HANDOFF.with(|handoff| {
@@ -461,7 +463,7 @@ fn hand_off_decoded(
 
 /// 회색 판정이 맡긴 `bytes` 의 디코드 픽셀을 꺼낸다. 다른 바이트면 그 디코드에 자리를 낸다.
 #[cfg(any(target_arch = "wasm32", test))]
-pub(crate) fn take_decoded(bytes: &[u8]) -> Option<image::RgbaImage> {
+pub(crate) fn take_decoded_image(bytes: &[u8]) -> Option<image::DynamicImage> {
     let taken = DECODED_HANDOFF.with(|handoff| {
         let mut handoff = handoff.borrow_mut();
         let slot = handoff.as_mut()?;
@@ -474,6 +476,11 @@ pub(crate) fn take_decoded(bytes: &[u8]) -> Option<image::RgbaImage> {
         make_room_for_decode(bytes);
     }
     taken
+}
+
+#[cfg(test)]
+fn take_decoded(bytes: &[u8]) -> Option<image::RgbaImage> {
+    take_decoded_image(bytes).map(image::DynamicImage::into_rgba8)
 }
 
 /// 원본 해상도에서 흑백을 확정할 수 있는 무보정 raster 그림이다.
@@ -1341,8 +1348,7 @@ fn grayscale_jpeg_bytes_to_png_bytes_uncached(data: &[u8]) -> Option<Vec<u8>> {
                 .windows(b"Adobe_CM".len())
                 .any(|chunk| chunk == b"Adobe_CM"));
     if !is_gray && !is_luma_plane_gray {
-        // 캔버스가 실제로 픽셀을 넘겨받을 때만 RGB 사진을 RGBA로 확장한다.
-        hand_off_decoded(data, ImageFormat::Jpeg, || img.into_rgba8());
+        hand_off_decoded(data, ImageFormat::Jpeg, || img);
         return None;
     }
 
@@ -1357,7 +1363,7 @@ fn grayscale_jpeg_bytes_to_png_bytes_uncached(data: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     img.write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
         .ok()?;
-    hand_off_decoded(&out, ImageFormat::Png, || img);
+    hand_off_decoded(&out, ImageFormat::Png, || img.into());
     Some(out)
 }
 

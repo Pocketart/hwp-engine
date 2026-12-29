@@ -185,29 +185,36 @@ fn drawing_context(canvas: &HtmlCanvasElement) -> Result<CanvasRenderingContext2
     context.dyn_into().map_err(JsValue::from)
 }
 
+/// 1 MB of RGBA at a time.
+#[cfg(target_arch = "wasm32")]
+const CANVAS_STRIP_PIXELS: u32 = 1 << 18;
+
 #[cfg(target_arch = "wasm32")]
 fn decode_image_to_canvas(data: &[u8]) -> Option<HtmlCanvasElement> {
     // 레이어 트리의 회색 JPEG 판정이 같은 바이트를 막 디코드했으면 그 픽셀을 쓴다.
-    let rgba = match super::image_resolver::take_decoded(data) {
-        Some(rgba) => rgba,
-        None => image::load_from_memory(data).ok()?.to_rgba8(),
+    let decoded = match super::image_resolver::take_decoded_image(data) {
+        Some(decoded) => decoded,
+        None => image::load_from_memory(data).ok()?,
     };
-    let (iw, ih) = (rgba.width(), rgba.height());
+    let (iw, ih) = (decoded.width(), decoded.height());
     if iw == 0 || ih == 0 {
         return None;
     }
-
-    let buf = rgba.into_raw();
-    let image_data =
-        web_sys::ImageData::new_with_u8_clamped_array_and_sh(wasm_bindgen::Clamped(&buf), iw, ih)
-            .ok()?;
 
     let canvas = scratch_canvas()?;
     canvas.set_width(iw);
     canvas.set_height(ih);
 
+    // The memory of WebAssembly never shrinks, so no copy of the whole picture is made here.
     let ctx = drawing_context(&canvas).ok()?;
-    ctx.put_image_data(&image_data, 0.0, 0.0).ok()?;
+    let rows = (CANVAS_STRIP_PIXELS / iw).max(1);
+    for top in (0..ih).step_by(rows as usize) {
+        let rows = rows.min(ih - top);
+        let strip = decoded.crop_imm(0, top, iw, rows).into_rgba8();
+        let strip = wasm_bindgen::Clamped(strip.as_raw().as_slice());
+        let strip = web_sys::ImageData::new_with_u8_clamped_array_and_sh(strip, iw, rows).ok()?;
+        ctx.put_image_data(&strip, 0.0, f64::from(top)).ok()?;
+    }
     Some(canvas)
 }
 

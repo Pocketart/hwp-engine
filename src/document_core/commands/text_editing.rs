@@ -3,7 +3,7 @@
 use super::super::helpers::{
     get_textbox_from_shape, logical_paragraph_length, logical_to_text_offset,
 };
-use super::super::queries::rendering::FocusedPageTreePatch;
+use super::super::queries::rendering::{FocusedPageTreePatch, PageBeforeEdit};
 use super::clipboard::text_to_split_logical_offset;
 use super::formatting::restore_para_meta;
 use crate::document_core::{
@@ -1633,6 +1633,32 @@ pub(crate) struct LocalBodyTextEdit {
     flow_changed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) affected_page_index: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    focused_page_patch: Option<FocusedPagePatchReply>,
+}
+
+/// The same fields as `focused_page_tree_patch_json_suffix` writes for a cell.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FocusedPagePatchReply {
+    page_index: u32,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl From<FocusedPageTreePatch> for FocusedPagePatchReply {
+    fn from(patch: FocusedPageTreePatch) -> Self {
+        let rect = patch.dirty_rect;
+        Self {
+            page_index: patch.page_index,
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        }
+    }
 }
 
 /// The old single line and the first following line bound the effect of a
@@ -1642,6 +1668,7 @@ struct BodyEditPage {
     profile: crate::model::provenance::LayoutCompatibilityProfile,
     row: LineSeg,
     following: Option<(usize, i32)>,
+    kept: Option<PageBeforeEdit>,
 }
 
 impl BodyEditPage {
@@ -1650,7 +1677,7 @@ impl BodyEditPage {
         core: &DocumentCore,
         section_idx: usize,
         para_idx: usize,
-    ) -> Option<u32> {
+    ) -> Option<(u32, Option<PageBeforeEdit>)> {
         let paragraphs = &core.document.sections[section_idx].paragraphs;
         (self.profile == core.effective_layout_profile()
             && paragraphs[para_idx].line_segs.as_slice() == std::slice::from_ref(&self.row)
@@ -1660,7 +1687,7 @@ impl BodyEditPage {
                     .first()
                     .is_some_and(|row| row.vertical_pos == y)
             }))
-        .then_some(self.page)
+        .then_some((self.page, self.kept))
     }
 }
 
@@ -1716,6 +1743,7 @@ impl DocumentCore {
         let flow_before = body_paragraph_flow_signature(para);
         let local_page =
             self.page_for_plain_body_edit(section_idx, para_idx, char_offset, delete_count, text);
+        let mut focused_page_patch = None;
         let old_col = self
             .para_column_map
             .get(section_idx)
@@ -1769,11 +1797,13 @@ impl DocumentCore {
                 .cell_grid()
                 .is_some();
             let flow_changed = flow_before != flow_after || cell_grid_section;
-            let affected_page_index = local_page
+            let unchanged = local_page
                 .filter(|_| !flow_changed)
                 .and_then(|before| before.unchanged_page(self, section_idx, para_idx));
-            if let Some(page) = affected_page_index {
-                self.recompose_body_paragraph_on_page(section_idx, para_idx, page);
+            let affected_page_index = unchanged.as_ref().map(|(page, _)| *page);
+            if let Some((page, kept)) = unchanged {
+                focused_page_patch =
+                    self.recompose_body_paragraph_on_page(section_idx, para_idx, page, kept);
             } else {
                 self.recompose_paragraph(section_idx, para_idx);
                 if !self.batch_mode {
@@ -1858,6 +1888,7 @@ impl DocumentCore {
                 && (self.batch_mode || !flow_changed),
             flow_changed,
             affected_page_index,
+            focused_page_patch: focused_page_patch.map(Into::into),
         })
     }
 
@@ -1970,6 +2001,7 @@ impl DocumentCore {
             profile: self.effective_layout_profile(),
             row: para.line_segs[0].clone(),
             following,
+            kept: self.page_before_edit(*page, section_idx, para_idx),
         })
     }
 
@@ -2386,11 +2418,11 @@ impl DocumentCore {
                 stored_end_for_reset,
                 retained_origin,
             );
-            if let Some(page) = local_page
+            if let Some((page, kept)) = local_page
                 .filter(|_| retained_origin.is_none())
                 .and_then(|before| before.unchanged_page(self, section_idx, para_idx))
             {
-                self.recompose_body_paragraph_on_page(section_idx, para_idx, page);
+                self.recompose_body_paragraph_on_page(section_idx, para_idx, page, kept);
                 self.set_caret_position_native(section_idx, para_idx, caret_char_offset);
                 return Ok(Some(page));
             }
@@ -4166,13 +4198,31 @@ impl DocumentCore {
         path: &[(usize, usize, usize)],
         cell_para_idx: usize,
     ) {
+        let styles = self.resolve_render_styles();
+        self.reflow_cell_paragraph_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            cell_para_idx,
+            &styles,
+        );
+    }
+
+    /// Resolving the styles of a document takes longer than this: once is enough for an edit.
+    fn reflow_cell_paragraph_with_styles(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        cell_para_idx: usize,
+        styles: &ResolvedStyleSet,
+    ) {
         use crate::renderer::hwpunit_to_px;
 
         let Some(metrics) = self.resolve_innermost_cell_metrics(section_idx, parent_para_idx, path)
         else {
             return;
         };
-        let styles = self.resolve_render_styles();
         let dpi = self.dpi;
         let available_width = hwpunit_to_px(
             metrics.width.saturating_sub(metrics.horizontal_padding),
@@ -4205,7 +4255,7 @@ impl DocumentCore {
                 .with_line_wrap_squeeze(metrics.squeeze)
         };
         // 셀 내용 상자 — 열이 없으므로 미스냅.
-        reflow_line_segs(cell_para, paragraph_box, &styles, dpi);
+        reflow_line_segs(cell_para, paragraph_box, styles, dpi);
         cell_para.cell_lines_edited = true;
     }
 
@@ -4220,6 +4270,25 @@ impl DocumentCore {
         ignore_reset_at: Option<usize>,
     ) {
         let styles = self.resolve_render_styles();
+        self.recalculate_cell_paragraph_vpos_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            start_para,
+            ignore_reset_at,
+            &styles,
+        );
+    }
+
+    fn recalculate_cell_paragraph_vpos_with_styles(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        start_para: usize,
+        ignore_reset_at: Option<usize>,
+        styles: &ResolvedStyleSet,
+    ) {
         let dpi = self.dpi;
         let is_hwp3_variant = self.document.layout_profile().hwp3_layout();
         if let Ok(paras) = self.get_cell_paragraphs_mut_by_path(section_idx, parent_para_idx, path)
@@ -4228,7 +4297,7 @@ impl DocumentCore {
                 paras,
                 start_para,
                 ignore_reset_at,
-                &styles,
+                styles,
                 dpi,
                 is_hwp3_variant,
             );
@@ -7504,30 +7573,13 @@ impl DocumentCore {
         text: &str,
         local_page: Option<(u32, LineSeg)>,
     ) -> Result<Option<u32>, HwpError> {
-        let active = active_field_control(
-            self.active_field.as_ref(),
-            section_idx,
-            parent_para_idx,
-            Some(path),
-        );
-        let cell_para = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
-        replace_paragraph_text(cell_para, start, count, text, active, after_control);
-
-        let inner_cell_para_idx = path.last().map(|entry| entry.2).unwrap_or(0);
-        self.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, inner_cell_para_idx);
-        self.recalculate_cell_paragraph_vpos_by_path(
+        self.replace_and_reflow_cell_text(
             section_idx,
             parent_para_idx,
             path,
-            inner_cell_para_idx,
-            None,
-        );
-
-        // 최외곽 표 dirty 마킹
-        let outer_ctrl = path[0].0;
-        self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
-
-        self.document.sections[section_idx].raw_stream = None;
+            (start, count, after_control),
+            text,
+        )?;
         let page = local_page.and_then(|(page, old_row)| {
             (self.plain_cell_line(section_idx, parent_para_idx, path)? == &old_row).then_some(page)
         });
@@ -7545,10 +7597,117 @@ impl DocumentCore {
         self.event_log.push(DocumentEvent::CellTextChanged {
             section: section_idx,
             para: parent_para_idx,
-            ctrl: outer_ctrl,
+            ctrl: path[0].0,
             cell: path[0].1,
         });
         Ok(page)
+    }
+
+    /// The text of a cell and its lines, without the pages.
+    fn replace_and_reflow_cell_text(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        (start, count, after_control): (usize, usize, bool),
+        text: &str,
+    ) -> Result<(), HwpError> {
+        let active = active_field_control(
+            self.active_field.as_ref(),
+            section_idx,
+            parent_para_idx,
+            Some(path),
+        );
+        let cell_para = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
+        replace_paragraph_text(cell_para, start, count, text, active, after_control);
+
+        let inner_cell_para_idx = path.last().map(|entry| entry.2).unwrap_or(0);
+        let styles = self.resolve_render_styles();
+        self.reflow_cell_paragraph_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            inner_cell_para_idx,
+            &styles,
+        );
+        self.recalculate_cell_paragraph_vpos_with_styles(
+            section_idx,
+            parent_para_idx,
+            path,
+            inner_cell_para_idx,
+            None,
+            &styles,
+        );
+
+        // 최외곽 표 dirty 마킹
+        let outer_ctrl = path[0].0;
+        self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
+
+        self.document.sections[section_idx].raw_stream = None;
+        Ok(())
+    }
+
+    /// Replace text in a cell at any depth and leave the breaking of pages to the caller, who
+    /// calls `flush_deferred_pagination`. Until then the pages stay where they are, and the page
+    /// shows the new text. `cellFlowChanged` tells whether the paragraph became higher or lower.
+    pub fn replace_text_in_cell_by_path_native_deferred_pagination(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        char_offset: usize,
+        delete_count: usize,
+        text: &str,
+    ) -> Result<String, HwpError> {
+        let normalized = normalize_text_newlines(text);
+        let text = normalized.as_ref();
+        let paragraph = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
+        let length = paragraph.text.chars().count();
+        if char_offset > length || delete_count > length - char_offset {
+            return Err(HwpError::RenderError(
+                "text range outside of the cell paragraph".to_string(),
+            ));
+        }
+        let advance = relative_paragraph_flow_advance(paragraph);
+        if let &[(control, cell, cell_para)] = path {
+            return self.replace_text_in_cell_native_impl(
+                section_idx,
+                parent_para_idx,
+                control,
+                cell,
+                cell_para,
+                char_offset,
+                delete_count,
+                text,
+                false,
+            );
+        }
+        let range = (char_offset, delete_count, false);
+        // A batch and a partial layout have their own order of work.
+        let pending = !self.batch_mode && self.viewport_layout.is_none();
+        if pending {
+            self.replace_and_reflow_cell_text(section_idx, parent_para_idx, path, range, text)?;
+            // A job begun for an earlier edit does not know this one.
+            self.cancel_deferred_pagination();
+            self.deferred_pagination_descriptor = None;
+            self.mark_section_dirty(section_idx);
+            self.compute_render_normalized();
+            self.invalidate_page_tree_cache();
+            self.event_log.push(DocumentEvent::CellTextChanged {
+                section: section_idx,
+                para: parent_para_idx,
+                ctrl: path[0].0,
+                cell: path[0].1,
+            });
+        } else {
+            self.apply_cell_text_range(section_idx, parent_para_idx, path, range, text, None)?;
+        }
+        let paragraph = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
+        Ok(super::super::helpers::json_ok_with(&format!(
+            "\"charOffset\":{},\"cellFlowChanged\":{},\"documentPaginationPending\":{pending}",
+            char_offset + text.chars().count(),
+            advance != relative_paragraph_flow_advance(paragraph),
+        )))
     }
 
     /// path 기반 셀 내 범위 삭제 (중첩 표 지원). `deleteRangeInCell`(flat)의 cellPath 변형.

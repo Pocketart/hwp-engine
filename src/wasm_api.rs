@@ -266,6 +266,27 @@ fn render_page_to_canvas_filtered_with_profile_impl(
     })
 }
 
+/// The pixels of the canvas that a part of the page touches, in units of the page. A clip through
+/// the middle of a pixel mixes the old and the new paint there, which leaves a thin line.
+#[cfg(any(target_arch = "wasm32", test))]
+fn patch_on_whole_pixels(
+    patch: &crate::renderer::render_tree::BoundingBox,
+    scale: f64,
+    canvas_width: u32,
+    canvas_height: u32,
+) -> Option<crate::renderer::render_tree::BoundingBox> {
+    let extent = |start: f64, length: f64, pixels: u32| {
+        let first = (start * scale).floor().max(0.0);
+        let end = ((start + length) * scale).ceil().min(f64::from(pixels));
+        (end > first).then_some((first / scale, (end - first) / scale))
+    };
+    let (x, width) = extent(patch.x, patch.width, canvas_width)?;
+    let (y, height) = extent(patch.y, patch.height, canvas_height)?;
+    Some(crate::renderer::render_tree::BoundingBox::new(
+        x, y, width, height,
+    ))
+}
+
 /// 부분 재도색 본체.
 ///
 /// `patch` 는 page-space 요청 사각형이다 — `x/y/width/height` 를 편 인자로 받으면 이 함수의
@@ -283,7 +304,6 @@ fn render_page_patch_to_canvas_filtered_with_profile_impl(
 ) -> Result<(), JsValue> {
     use crate::paint::RenderProfile;
     use crate::renderer::layer_renderer::LayerRenderer;
-    use crate::renderer::render_tree::BoundingBox;
     use crate::renderer::web_canvas::WebCanvasRenderer;
 
     if ![patch.x, patch.y, patch.width, patch.height]
@@ -312,15 +332,11 @@ fn render_page_patch_to_canvas_filtered_with_profile_impl(
         ));
     }
 
-    let left = patch.x.max(0.0).min(tree.page_width);
-    let top = patch.y.max(0.0).min(tree.page_height);
-    let right = (patch.x + patch.width).max(left).min(tree.page_width);
-    let bottom = (patch.y + patch.height).max(top).min(tree.page_height);
-    if right <= left || bottom <= top {
+    let Some(patch) = patch_on_whole_pixels(&patch, scale, expected_width, expected_height) else {
         return Err(JsValue::from_str(
             "page patch rectangle does not intersect the page",
         ));
-    }
+    };
 
     let mut renderer = WebCanvasRenderer::new(canvas)?;
     renderer.set_hft_outline_fonts(&document.legacy_font_outlines);
@@ -328,7 +344,7 @@ fn render_page_patch_to_canvas_filtered_with_profile_impl(
     renderer.show_control_codes = document.show_control_codes;
     renderer.set_scale(scale);
     renderer.set_layer_filter(filter);
-    renderer.set_partial_clip(BoundingBox::new(left, top, right - left, bottom - top));
+    renderer.set_partial_clip(patch);
     renderer.render_page(&tree).map_err(JsValue::from)?;
     Ok(())
 }
@@ -2579,6 +2595,31 @@ impl HwpDocument {
             parent_para_idx as usize,
             &path,
             char_offset as usize,
+            text,
+        )
+        .map_err(|e| e.into())
+    }
+
+    /// The letter first, also in a table in a table. The caller breaks the pages later with
+    /// `flushDeferredPagination` when the answer says `documentPaginationPending` or, for a
+    /// table in the body, as after `insertTextInCellDeferredPagination`.
+    #[wasm_bindgen(js_name = replaceTextInCellByPathDeferredPagination)]
+    pub fn replace_text_in_cell_by_path_deferred_pagination(
+        &mut self,
+        section_idx: u32,
+        parent_para_idx: u32,
+        path_json: &str,
+        char_offset: u32,
+        delete_count: u32,
+        text: &str,
+    ) -> Result<String, JsValue> {
+        let path = DocumentCore::parse_cell_path(path_json)?;
+        self.replace_text_in_cell_by_path_native_deferred_pagination(
+            section_idx as usize,
+            parent_para_idx as usize,
+            &path,
+            char_offset as usize,
+            delete_count as usize,
             text,
         )
         .map_err(|e| e.into())

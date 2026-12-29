@@ -224,7 +224,10 @@ pub(crate) fn compose_paragraph_in_context(
     para: &Paragraph,
     styles: &ResolvedStyleSet,
 ) -> ComposedParagraph {
-    compose_paragraph_scoped(para, styles.supplemental_metrics.is_some(), Some(styles))
+    match compose_paragraph_in_context_with_storage(para, styles, &crate::storage::Unbounded) {
+        Ok(composed) => composed,
+        Err(never) => match never {},
+    }
 }
 
 pub(crate) fn compose_paragraph_in_context_with_storage<S: crate::storage::Storage>(
@@ -232,12 +235,24 @@ pub(crate) fn compose_paragraph_in_context_with_storage<S: crate::storage::Stora
     styles: &ResolvedStyleSet,
     storage: &S,
 ) -> Result<ComposedParagraph, S::Error> {
-    try_compose_paragraph_scoped(
+    // An attempt with a budget pays for its own work, or its outcome would depend on earlier ones.
+    let key = S::UNBOUNDED
+        .then(|| crate::renderer::kept::KeptParagraphs::composed_key(para, styles))
+        .flatten();
+    if let Some(composed) = key.and_then(|key| styles.kept_paragraphs.composed(key)) {
+        return Ok(composed);
+    }
+    crate::diagnostics::perf_counters::record_paragraph_composed();
+    let composed = try_compose_paragraph_scoped(
         para,
         styles.supplemental_metrics.is_some(),
         Some(styles),
         storage,
-    )
+    )?;
+    if let Some(key) = key {
+        styles.kept_paragraphs.keep_composed(key, &composed);
+    }
+    Ok(composed)
 }
 pub(crate) fn compose_paragraph_for_metric_requests(
     para: &Paragraph,

@@ -258,7 +258,7 @@ pub enum NumberingMarker {
 }
 
 /// 줄 구성에서 선택한 공백 측정 규칙. 저장 형식의 bit나 글꼴 대체 규칙이 아니다.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SpaceMetric {
     /// 기존 저장 줄의 공백 측정.
     #[default]

@@ -28,6 +28,13 @@ thread_local! {
     static THREAD_DOCUMENT_SNAPSHOTS: Cell<u64> = const { Cell::new(0) };
     static THREAD_CELL_UNIT_PARAGRAPHS: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLE_ROW_HEIGHT_SOLVES: Cell<u64> = const { Cell::new(0) };
+    static THREAD_LINE_WIDTHS_MEASURED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_PARAGRAPHS_BROKEN: Cell<u64> = const { Cell::new(0) };
+    static THREAD_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
+    static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_PAGE_TREE_LINES_REPLACED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_FRAME_LAYOUTS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_KEY_COPIES: Cell<u64> = const { Cell::new(0) };
@@ -182,6 +189,69 @@ pub fn thread_table_row_height_solves() -> u64 {
 
 pub(crate) fn record_table_row_height_solve() {
     THREAD_TABLE_ROW_HEIGHT_SOLVES.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Composed lines whose width this thread added up letter by letter.
+pub fn thread_line_widths_measured() -> u64 {
+    THREAD_LINE_WIDTHS_MEASURED.with(Cell::get)
+}
+
+pub(crate) fn record_line_width_measured() {
+    THREAD_LINE_WIDTHS_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Times that a paragraph was broken into lines in a frame, not counting kept answers.
+pub fn thread_paragraphs_broken() -> u64 {
+    THREAD_PARAGRAPHS_BROKEN.with(Cell::get)
+}
+
+pub(crate) fn record_paragraph_broken() {
+    THREAD_PARAGRAPHS_BROKEN.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Times that a projected paragraph was composed into runs, not counting kept answers.
+pub fn thread_paragraphs_composed() -> u64 {
+    THREAD_PARAGRAPHS_COMPOSED.with(Cell::get)
+}
+
+pub(crate) fn record_paragraph_composed() {
+    THREAD_PARAGRAPHS_COMPOSED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Copies of all paragraphs of a flow because a formula could change a line in it.
+pub fn thread_section_copies_for_formulas() -> u64 {
+    THREAD_SECTION_COPIES_FOR_FORMULAS.with(Cell::get)
+}
+
+pub(crate) fn record_section_copy_for_formulas() {
+    THREAD_SECTION_COPIES_FOR_FORMULAS.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Outer tables whose rows and cells this thread measured for a pass.
+pub fn thread_tables_measured() -> u64 {
+    THREAD_TABLES_MEASURED.with(Cell::get)
+}
+
+pub(crate) fn record_table_measured() {
+    THREAD_TABLES_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Pages whose tree this thread kept while an edit changed one line of it.
+pub fn thread_page_tree_lines_replaced() -> u64 {
+    THREAD_PAGE_TREE_LINES_REPLACED.with(Cell::get)
+}
+
+pub(crate) fn record_page_tree_line_replaced() {
+    THREAD_PAGE_TREE_LINES_REPLACED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Tables whose stored lines this thread compared with their cells.
+pub fn thread_tables_normalized() -> u64 {
+    THREAD_TABLES_NORMALIZED.with(Cell::get)
+}
+
+pub(crate) fn record_table_normalized() {
+    THREAD_TABLES_NORMALIZED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// `DocumentCore::build_page_tree` (비캐시 빌드) 호출 누적.

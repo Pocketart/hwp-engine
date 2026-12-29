@@ -55,12 +55,12 @@ leaves this list.
 ## What this fork does not have
 
 The fork keeps the engine, its WebAssembly package, its command line, the editor in the browser and all tests of them. It
-does not have these parts of rhwp:
+also keeps all test documents and PDFs. It does not have these parts of rhwp:
 
 - The extensions for browsers and VS Code, the apps for the desktop and phones, and the packages for Flutter, Swift and C#.
 - The skills and settings for coding agents, and the exercises and checkers for language models.
 - Work diaries, plans, reports, news, material for releases, and rules for contributors.
-- Scripts, samples and PDFs that no test, no script and no measurement reads.
+- Scripts that no test, no other script and no measurement uses.
 
 If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp). `scripts/not-from-rhwp.txt` has the exact list.
 

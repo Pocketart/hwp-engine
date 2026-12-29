@@ -17,8 +17,9 @@ const rules = readFileSync('scripts/not-from-rhwp.txt', 'utf8')
   .filter((line) => line && !line.startsWith('#'))
 const pattern = (rule) =>
   new RegExp(`^${rule.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}${rule.endsWith('/') ? '' : '$'}`)
-const removed = rules.filter((rule) => !/^[?=] /.test(rule)).map(pattern)
+const removed = rules.filter((rule) => !/^[?=+] /.test(rule)).map(pattern)
 const ifNamed = rules.filter((rule) => rule.startsWith('? ')).map((rule) => pattern(rule.slice(2)))
+const documents = rules.filter((rule) => rule.startsWith('+ ')).map((rule) => rule.slice(2))
 const own = new Set(rules.filter((rule) => rule.startsWith('= ')).map((rule) => rule.slice(2)))
 
 /** Says whether the code, a test or a kept script names a file: its path, its folder, or its name in quotation marks. */
@@ -93,8 +94,9 @@ const treeOf = (files) => {
 const ours = filesOf('HEAD')
 const old = filesOf(git(['merge-base', 'HEAD', theirs]).trim())
 const offered = filesOf(theirs)
-const isRemoved = (file) => removed.some((one) => one.test(file))
-const asked = (file) => !isRemoved(file) && ifNamed.some((one) => one.test(file))
+const isDocument = (file) => documents.some((ending) => file.toLowerCase().endsWith(ending))
+const isRemoved = (file) => !isDocument(file) && removed.some((one) => one.test(file))
+const asked = (file) => !isDocument(file) && !isRemoved(file) && ifNamed.some((one) => one.test(file))
 const without = (files) => treeOf([...files].filter(([file]) => ours.has(file) || !(old.has(file) || isRemoved(file) || asked(file))))
 
 // 2. Merge in the database of Git, without the folder. Git follows moved files. The result also has the files with a

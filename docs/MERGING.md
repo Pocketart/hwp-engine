@@ -53,8 +53,9 @@ The fork has much fewer files than rhwp. A script removes the other files again,
 2. It leaves out what the fork does not have: files that the fork deleted, and new files that the list names. Then it
    merges without a commit. If rhwp moved a file, our change moves too.
 3. It keeps our version of the documents in the list with `=`, such as `README.md`.
-4. In the folders with `?`, it takes a new file only if the code or a test names it. These folders are `mydocs`, `pdf`,
-   `samples`, `scripts` and `tools`. If a test now names a file that the fork removed earlier, the file comes back.
+4. In the folders with `?`, it takes a new file only if the code or a test names it. These folders are `mydocs`, `scripts` and
+   `tools`. If a test now names a file that the fork removed earlier, the file comes back.
+5. It takes each new document and PDF, from all folders. The lines with `+` list their endings.
 
 If rhwp adds a new product or a new kind of report, add its path to the list. If you remove something, add it too.
 

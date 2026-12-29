@@ -82,8 +82,8 @@ python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=ta
 | `src` | The engine: `parser`, `model`, `document_core`, `renderer`, `serializer`, `wasm_api`. The command line is in `src/cli` |
 | `crates`, `vendor` | Parts of the engine, and changed copies of other libraries |
 | `tests` | Tests. `tests/cases` has one file for each subject, `tests/fixtures` has their data |
-| `samples`, `pdf`, `saved` | Documents, and PDFs that Hancom's program made from them |
-| `mydocs` | Data that tests of rhwp read at this path. It has no documents for people |
+| `samples`, `pdf`, `saved`, `template` | Documents, and PDFs that Hancom's program made from them |
+| `mydocs` | Documents and data that tests of rhwp read at this path. It has no pages for people |
 | `rhwp-studio` | The editor in the browser |
 | `npm` | The packages `@rhwp/editor` and `@rhwp/hwpctrl` |
 | `bindings/Native`, `rhwp-shared` | A C interface of the engine, and code that several parts use |

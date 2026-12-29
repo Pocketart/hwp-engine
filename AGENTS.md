@@ -33,7 +33,8 @@ server checks this. `git config core.hooksPath .githooks` runs it for you at eac
 - After you change the layout, run `measure/layout.py` with the engine before and after. If a document is worse, find out
   why.
 - Keep merges from rhwp easy. Do not translate, format or move code and comments of rhwp. Put new code into new files.
-- Before you delete a sample, a PDF or a file in `mydocs`, look for tests that read it.
+- **Never delete a test document, a PDF or a picture of one because no test reads it.** Write a test for it.
+- Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.
 - Never rewrite the history of `main`, and never force-push.
 - Do not discard work that is not committed. Another person or agent can have work in the same folder.

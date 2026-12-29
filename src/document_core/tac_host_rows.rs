@@ -18,6 +18,9 @@ use crate::renderer::px_to_hwpunit;
 /// px 왕복 반올림 오차는 높이 변화로 보지 않는다.
 const ROUNDING_HU: i64 = 10;
 
+/// 저장 줄을 맞춘 뒤 쪽을 다시 나누는 횟수의 끝. 한 번이면 측정과 저장 줄이 만난다.
+pub(crate) const MAX_TAC_HOST_ROW_RERUNS: u8 = 4;
+
 /// 직전 쪽 나누기 측정과 비교할 표: (구역, 문단, 컨트롤, 직전 측정 높이 px).
 pub(crate) type TacHostRowCandidate = (usize, usize, usize, f64);
 

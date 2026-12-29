@@ -543,6 +543,7 @@ impl DocumentCore {
             host_font_environment: None,
             composed: Vec::new(),
             body_page_field_error: None,
+            tac_host_row_reruns: 0,
             render_normalization: super::super::RenderNormalizationState::default(),
             dpi: DEFAULT_DPI,
             fallback_font: storage

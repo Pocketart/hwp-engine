@@ -6491,6 +6491,9 @@ let body_height=match nested_body_heights
             raw_table_height
         } else if table.common.treat_as_char
             && !self.session_edited
+            // HWPX 문서는 편집해도 `session_edited` 가 켜지지 않는다. 칸의 글을 고친 표의
+            // 선언 높이도 옛 내용의 높이라 다른 행을 그 안으로 누르지 않는다.
+            && !self.render_normalization.table_text_edited(table)
             && !reflowed_cell_rows
             && common_h > 0.0
             && raw_table_height > common_h + shrink_threshold

@@ -753,6 +753,15 @@ impl RenderNormalizationOverlay {
             .contains(&(table as *const Table as usize))
     }
 
+    /// 이 세션의 편집 명령이 칸의 글을 다시 조판한 표인가. 불러올 때의 정규화나 앞 흐름의
+    /// 이동으로만 다시 조판한 표는 제외한다.
+    pub(crate) fn table_text_edited(&self, table: &Table) -> bool {
+        let pointer = table as *const Table as usize;
+        self.table_text_reflowed(table)
+            && !self.rendered_cell_frame_changes.contains_key(&pointer)
+            && !self.rebased_table_frames_by_pointer.contains(&pointer)
+    }
+
     /// 실제 표 상자로 확장한 줄 뒤에서는 옛 저장 줄의 spill 허용을 재사용하지 않는다.
     pub(crate) fn inline_host_frame_expanded(&self, table: &Table) -> bool {
         self.expanded_inline_host_tables_by_pointer

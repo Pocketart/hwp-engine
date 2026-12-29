@@ -366,6 +366,19 @@ fn first_table(document: &mut Document) -> &mut Table {
         .expect("표 컨트롤")
 }
 
+/// 본문에서 표 칸의 위아래 안 여백을 뺀 높이(HWPUNIT). 첫 쪽에는 표 앞의 빈 줄이 하나 더 있다.
+fn cell_budget() -> i32 {
+    let mut core = blank();
+    core.create_table_native(0, 0, 0, 1, 1).expect("표");
+    let mut document = core.document().clone();
+    let page = document.sections[0].section_def.page_def.clone();
+    let table = first_table(&mut document);
+    (page.height - page.margin_top - page.margin_bottom - page.margin_header - page.margin_footer)
+        as i32
+        - i32::from(table.padding.top)
+        - i32::from(table.padding.bottom)
+}
+
 /// `export_hwpx_native` 는 HWP 에서 온 문서에 표를 남겨 다시 열어도 HWP 규칙으로 조판한다. 여기서는
 /// 한/글이 적은 HWPX 처럼 표 없이 저장한다.
 fn saved_and_opened(core: &DocumentCore, hwpx: bool) -> DocumentCore {
@@ -519,4 +532,72 @@ fn two_inline_pictures_on_two_lines_are_drawn_once_each() {
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// 한 쪽을 다 채운 글자처럼 취급한 표의 칸에 글을 치면 표가 길어진다. 표 높이를 저장 줄에 맞추고
+/// 쪽을 다시 나누는 일은 한 번에 끝나야 한다. 늘어난 만큼 다른 행을 누르면 내용이 꽉 찬 병합 칸이
+/// 도로 커져 높이가 매번 달라지고, 거듭 부르다가 브라우저의 1MB 스택이 넘쳐 엔진이 멈춘다.
+#[test]
+fn typing_into_an_inline_table_as_long_as_the_page_never_stops_the_engine() {
+    let rows = 42;
+    let row_height = cell_budget() / rows;
+    let mut spec = Spec::new(rows as u16, 2);
+    spec.spans.push((0, 0, 2, 1));
+    spec.lines.insert((0, 0), 2);
+    let filled = table_paragraph(&spec, &mut 0);
+    let mut core = blank();
+    core.create_table_native(0, 0, 0, spec.rows, spec.cols)
+        .expect("표");
+    let mut document = core.document().clone();
+    let host = document.sections[0]
+        .paragraphs
+        .iter()
+        .position(|para| para.controls.iter().any(|c| matches!(c, Control::Table(_))))
+        .expect("표 문단");
+    let table = first_table(&mut document);
+    let Some(Control::Table(filled)) = filled.controls.into_iter().next() else {
+        unreachable!();
+    };
+    *table = *filled;
+    table.common.treat_as_char = true;
+    without_outer_margins(table);
+    for cell in &mut table.cells {
+        cell.height = row_height as u32 * u32::from(cell.row_span);
+        for (line, para) in cell.paragraphs.iter_mut().enumerate() {
+            let y = line as i32 * (LINE_HEIGHT + LINE_SPACING);
+            para.line_segs = vec![stored_line(y, LINE_HEIGHT)];
+        }
+    }
+    table.common.height = (rows * row_height) as u32;
+    document.sections[0].paragraphs[host].line_segs = vec![stored_line(0, rows * row_height)];
+    core.set_document(document);
+    // 셋째는 HWP 에서 온 문서를 HWPX 로 내보낸 것이다. 한/글이 적은 HWPX 와 조판 규칙이 다르다.
+    let exported = core.export_hwpx_native().expect("HWPX 내보내기");
+    for core in [
+        saved_and_opened(&core, true),
+        saved_and_opened(&core, false),
+        DocumentCore::from_bytes(&exported).expect("다시 열기"),
+    ] {
+        std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || {
+                let mut core = core;
+                let control = core.document().sections[0].paragraphs[host]
+                    .controls
+                    .iter()
+                    .position(|c| matches!(c, Control::Table(_)))
+                    .expect("표");
+                for line in 0..45 {
+                    let path = [(control, 9, line)];
+                    core.insert_text_in_cell_by_path(0, host, &path, 0, "L0001")
+                        .expect("입력");
+                    core.split_paragraph_in_cell_by_path(0, host, &path, 5, None)
+                        .expect("줄 바꿈");
+                }
+                assert!(core.page_count() >= 1);
+            })
+            .expect("스레드")
+            .join()
+            .expect("입력이 끝난다");
+    }
 }

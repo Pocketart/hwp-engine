@@ -486,6 +486,59 @@ fn an_opened_inner_table_without_stored_lines_keeps_the_line_at_each_page_border
     }
 }
 
+/// 반복 가능한 난수(xorshift64*).
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, bound: usize) -> usize {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        (self.0.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as usize % bound
+    }
+
+    fn table(&mut self, depth: usize) -> Spec {
+        let rows = 1 + self.below(6);
+        let cols = 1 + self.below(3);
+        let mut spec = Spec::new(rows as u16, cols as u16);
+        spec.lines_per_paragraph = [1, 1, 3, 200][self.below(4)];
+        // 병합은 서로 겹치지 않게 열마다 고른다.
+        let mut covered = Vec::new();
+        for col in 0..cols {
+            let mut row = 0;
+            while row < rows {
+                let span = 1 + self.below(rows - row);
+                if span > 1 && span < rows.max(2) + 1 && self.below(3) == 0 && cols > 1 {
+                    spec.spans.push((row as u16, col as u16, span as u16, 1));
+                    covered.extend((row + 1..row + span).map(|r| (r, col)));
+                    row += span;
+                } else {
+                    row += 1;
+                }
+            }
+        }
+        for row in 0..rows {
+            for col in 0..cols {
+                if covered.contains(&(row, col)) {
+                    continue;
+                }
+                let lines = match self.below(8) {
+                    0 => 40 + self.below(80),
+                    1 | 2 => 5 + self.below(25),
+                    3 => 0,
+                    _ => 1 + self.below(3),
+                };
+                spec.lines.insert((row as u16, col as u16), lines);
+                if depth > 0 && self.below(8) == 0 {
+                    spec.nested
+                        .push(((row as u16, col as u16), self.table(depth - 1)));
+                }
+            }
+        }
+        spec
+    }
+}
+
 fn set_inner_flow(spec: &mut Spec, flow_with_text: bool) {
     for (_, inner) in &mut spec.nested {
         inner.flow_with_text = flow_with_text;
@@ -504,6 +557,73 @@ fn an_inner_table_that_is_not_kept_inside_the_page_fills_each_page() {
     set_inner_flow(&mut spec, false);
     let pages = assert_all_shown("제한하지 않은 안쪽 표", &spec, 0);
     assert!(pages.len() <= 2, "쪽마다 {pages:?}");
+}
+
+/// 씨앗 하나가 정하는 표와 그 앞의 줄 수.
+fn seeded(seed: u64) -> (Spec, usize) {
+    let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let mut spec = random.table(1);
+    // 쪽보다 긴 병합 칸을 품은 안쪽 표는 아직 나머지 줄을 잇지 못한다.
+    for (_, inner) in &mut spec.nested {
+        inner.spans.clear();
+    }
+    match random.below(8) {
+        0 => spec.page_break = TablePageBreak::None,
+        1 => spec.treat_as_char = true,
+        2..=4 => spec.page_break = TablePageBreak::CellBreak,
+        _ => {}
+    }
+    if spec.page_break == TablePageBreak::CellBreak {
+        // 셀 단위로 나눈 행이 품은 표가 쪽보다 길 때 한/글이 어떻게 하는지는 확인한 자료가 없다.
+        spec.nested.clear();
+    }
+    // 한/글은 칸 안의 표를 쪽 영역 안으로 제한하고, 이 엔진이 만드는 표는 제한하지 않는다.
+    set_inner_flow(&mut spec, seed.is_multiple_of(2));
+    let before = random.below(48);
+    (spec, before)
+}
+
+/// 병합·중첩·긴 칸과 「쪽 경계에서」 세 값을 섞은 표. 메모리에서 만든 문서와 HWPX 로 저장하고 다시
+/// 연 문서를 모두 본다 — 조판 규칙이 다르다. `RHWP_RANDOM_TABLES=시작..끝` 으로 더 돌린다.
+/// 여러 칸인 안쪽 표가 쪽을 넘을 때 경계의 줄이 두 쪽에 나오는 것은 여기서 보지 않는다.
+#[test]
+fn random_tables_keep_every_line_on_a_page() {
+    let (from, to) = std::env::var("RHWP_RANDOM_TABLES")
+        .ok()
+        .and_then(|range| {
+            let (from, to) = range.split_once("..")?;
+            Some((from.parse().ok()?, to.parse().ok()?))
+        })
+        .unwrap_or((1u64, 41));
+    let failed: Vec<_> = (from..to)
+        .flat_map(|seed| [(seed, false), (seed, true)])
+        .filter_map(|(seed, opened)| {
+            let name = format!("표 {seed}{}", if opened { "(다시 연 것)" } else { "" });
+            let checked = std::panic::catch_unwind(|| {
+                let (spec, before) = seeded(seed);
+                let (core, marks) = document(&spec, before);
+                if opened {
+                    misplaced_in(&saved_and_opened(&core, true), marks, before)
+                } else {
+                    misplaced_in(&core, marks, before)
+                }
+            });
+            match checked {
+                Ok((missing, _, _)) if missing.is_empty() => None,
+                Ok((missing, _, pages)) => Some(format!(
+                    "{name}: 보이지 않음 {missing:?} (쪽마다 {pages:?})"
+                )),
+                Err(_) => Some(format!("{name}: 멈춤")),
+            }
+        })
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "표 {}개 가운데 {}개\n{}",
+        to - from,
+        failed.len(),
+        failed.join("\n")
+    );
 }
 
 /// 한 칸짜리 긴 표의 내용. 저장 줄 자리는 한/글이 적는 방식대로 매긴다.

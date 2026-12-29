@@ -1128,6 +1128,7 @@ impl DocumentCore {
 
         self.viewport_layout = staged.viewport_layout.take();
         self.pagination = std::mem::take(&mut staged.pagination);
+        self.section_carries = std::mem::take(&mut staged.section_carries);
         self.composed = std::mem::take(&mut staged.composed);
         self.render_normalization = std::mem::take(&mut staged.render_normalization);
         self.measured_tables = std::mem::take(&mut staged.measured_tables);

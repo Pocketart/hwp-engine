@@ -6309,7 +6309,24 @@ impl DocumentCore {
             let _tabs = self
                 .styles
                 .section_tab_scope(section.section_def.default_tab_spacing, self.dpi);
-            if !self.dirty_sections[idx] {
+            let received = super::section_carry::Received {
+                page_number_pos: crate::storage::try_clone(&carry_page_number_pos, storage)?,
+                last_page_number: carry_last_page_number,
+                headers: (
+                    crate::storage::try_clone(&carry_header_odd, storage)?,
+                    crate::storage::try_clone(&carry_header_even, storage)?,
+                ),
+                footers: (
+                    crate::storage::try_clone(&carry_footer_odd, storage)?,
+                    crate::storage::try_clone(&carry_footer_even, storage)?,
+                ),
+                master_pages: (
+                    crate::storage::try_clone(&carry_master_odd, storage)?,
+                    crate::storage::try_clone(&carry_master_even, storage)?,
+                ),
+            };
+            let clean = !self.dirty_sections[idx];
+            if clean && (viewport.is_some() || !self.section_carries.changed(idx, &received)) {
                 // dirty가 아닌 구역에서도 carry를 업데이트
                 if let Some(pages) = self.pagination.get(idx) {
                     if let Some(last) = pages.pages.last() {
@@ -6362,11 +6379,22 @@ impl DocumentCore {
                 }
             };
 
+            // Only the values from other sections are new. A filler page of HWP3 depends on them.
+            let keeps_pages = clean
+                && !should_insert_hwp3_title_filler_page(true, idx, section, 1)
+                && self
+                    .section_carries
+                    .restore(idx, &mut self.pagination[idx], storage)?;
+
             // An edit in a different section does not change the layout rules of this one.
             let profile = self.section_layout_profile(idx);
             measurer.set_session_edited(profile.session_edited());
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
-            let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
+            let kept_measures = if keeps_pages {
+                self.render_normalization.kept_measures.same_pass(idx)
+            } else {
+                self.render_normalization.kept_measures.begin_pass(idx)
+            };
             // A viewport measures a section in parts and keeps those itself.
             if viewport.is_none() {
                 if self.measured_sections[idx].fallback_paragraphs.is_empty()
@@ -6378,7 +6406,15 @@ impl DocumentCore {
             }
             // 증분 측정: 이전 측정 데이터가 있으면 문단/표 수준 선택적 캐싱
             let issue2424_measure_started = issue2424_profile_enabled.then(std::time::Instant::now);
-            let measured = if viewport.is_some() {
+            let measured = if keeps_pages {
+                std::mem::replace(
+                    &mut self.measured_sections[idx],
+                    MeasuredSection {
+                        fallback_paragraphs: Vec::new(),
+                        tables: Vec::new(),
+                    },
+                )
+            } else if viewport.is_some() {
                 let columns = Self::find_initial_column_def(para_src);
                 let frame =
                     crate::renderer::page_layout::PageLayoutInfo::from_page_def_with_storage(
@@ -6488,7 +6524,9 @@ impl DocumentCore {
                     section,
                     &self.document.doc_info,
                 );
-            let mut result = if hidden_review_section {
+            let mut result = if keeps_pages {
+                std::mem::take(&mut self.pagination[idx])
+            } else if hidden_review_section {
                 crate::renderer::pagination::PaginationResult::default()
             } else if use_paginator && viewport.is_none() {
                 let profile = self.document.section_layout_profile(idx);
@@ -6689,6 +6727,7 @@ impl DocumentCore {
             ) {
                 insert_hwp3_title_filler_page(&mut result, idx);
             }
+            self.section_carries.keep(idx, received, &result, storage)?;
 
             self.measured_tables[idx] = crate::storage::try_clone(&measured.tables, storage)?;
             storage.reserve(

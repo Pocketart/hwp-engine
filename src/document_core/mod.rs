@@ -375,6 +375,8 @@ pub struct DocumentCore {
     pub(crate) dirty_sections: Vec<bool>,
     /// The section of an edit that cannot move text, while this edit runs.
     pub(crate) paint_only_section: Option<usize>,
+    /// What each section received from the sections before it.
+    pub(crate) section_carries: queries::section_carry::SectionCarries,
     /// 구역별 측정 캐시 (증분 측정용)
     pub(crate) measured_sections: Vec<MeasuredSection>,
     /// 구역별 문단 dirty 비트맵.
@@ -865,6 +867,7 @@ impl DocumentCore {
             measured_tables: Vec::new(),
             dirty_sections: Vec::new(),
             paint_only_section: None,
+            section_carries: Default::default(),
             measured_sections: Vec::new(),
             dirty_paragraphs: Vec::new(),
             para_column_map: Vec::new(),

@@ -569,6 +569,7 @@ impl DocumentCore {
             print_job_context: None,
             measured_tables: Vec::new(),
             paint_only_section: None,
+            section_carries: Default::default(),
             dirty_sections: storage
                 .collect(std::iter::repeat_n(true, sec_count))
                 .map_err(storage_error)?,

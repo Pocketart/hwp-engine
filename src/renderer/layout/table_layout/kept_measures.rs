@@ -16,8 +16,11 @@
 use super::row_physical_band::CutHeight;
 use super::{CellUnit, LayoutEngine, ResolvedStyleSet};
 use crate::model::control::Control;
+use crate::model::image::Picture;
 use crate::model::paragraph::{LineSeg, NumberingMarker, Paragraph};
+use crate::model::shape::{CommonObjAttr, ShapeComponentAttr};
 use crate::model::table::{Cell, Table};
+use crate::model::Padding;
 use crate::renderer::height_measurer::MeasuredTable;
 use crate::renderer::kept::{hash_debug, lock, Fold, TwoPasses};
 use crate::renderer::page_number::visit_child_paragraphs;
@@ -246,6 +249,159 @@ fn hash_line(line: &LineSeg, hasher: &mut impl Hasher) {
     (segment_width, tag).hash(hasher);
 }
 
+/// Pictures and tables are many and have a hundred fields, which take long to format. Rarely
+/// set ones and small groups are still formatted. No `..`, as below.
+fn hash_picture(picture: &Picture, h: &mut Fold) {
+    let Picture {
+        common,
+        border_paint_fingerprint,
+        shape_attr,
+        border_color,
+        border_width,
+        border_attr,
+        border_x,
+        border_y,
+        crop,
+        padding,
+        image_attr,
+        href,
+        border_opacity,
+        instance_id,
+        raw_picture_extra,
+        effects,
+        caption,
+        img_dim,
+        reverse,
+        lock,
+    } = picture;
+    hash_common(common, h);
+    hash_shape_attr(shape_attr, h);
+    (border_paint_fingerprint, border_color, border_width).hash(h);
+    (border_x, border_y, href, border_opacity, instance_id).hash(h);
+    (raw_picture_extra, img_dim, reverse, lock).hash(h);
+    hash_padding(padding, h);
+    hash_debug(&(border_attr, crop, image_attr, effects, caption), h);
+}
+
+fn hash_common(common: &CommonObjAttr, h: &mut Fold) {
+    let CommonObjAttr {
+        cell_frame_paint,
+        cell_border_paint,
+        outside_cell_border_paint,
+        ctrl_id,
+        attr,
+        vertical_offset,
+        horizontal_offset,
+        width,
+        height,
+        z_order,
+        margin,
+        hwp_shadow_margin,
+        instance_id,
+        prevent_page_break,
+        treat_as_char,
+        flow_with_text,
+        allow_overlap,
+        affect_line_spacing,
+        size_protect,
+        hwp5_gen_shape_attr_bit28,
+        vert_rel_to,
+        vert_align,
+        horz_rel_to,
+        horz_align,
+        text_wrap,
+        text_flow,
+        width_criterion,
+        height_criterion,
+        description,
+        numbering_type,
+        drop_cap_style,
+        hwp5_header_ctrl_data,
+        raw_extra,
+        locked,
+    } = common;
+    (cell_frame_paint, ctrl_id, attr, vertical_offset).hash(h);
+    (horizontal_offset, width, height, z_order, instance_id).hash(h);
+    (prevent_page_break, treat_as_char, flow_with_text).hash(h);
+    (allow_overlap, affect_line_spacing, size_protect).hash(h);
+    (hwp5_gen_shape_attr_bit28, description, locked).hash(h);
+    (hwp5_header_ctrl_data, raw_extra).hash(h);
+    hash_padding(margin, h);
+    std::mem::discriminant(vert_rel_to).hash(h);
+    std::mem::discriminant(vert_align).hash(h);
+    std::mem::discriminant(horz_rel_to).hash(h);
+    std::mem::discriminant(horz_align).hash(h);
+    std::mem::discriminant(text_wrap).hash(h);
+    std::mem::discriminant(text_flow).hash(h);
+    std::mem::discriminant(width_criterion).hash(h);
+    std::mem::discriminant(height_criterion).hash(h);
+    std::mem::discriminant(numbering_type).hash(h);
+    std::mem::discriminant(drop_cap_style).hash(h);
+    let rare = (
+        cell_border_paint,
+        outside_cell_border_paint,
+        hwp_shadow_margin,
+    );
+    if !matches!(rare, (None, None, None)) {
+        hash_debug(&rare, h);
+    }
+}
+
+fn hash_padding(padding: &Padding, h: &mut Fold) {
+    let Padding {
+        left,
+        right,
+        top,
+        bottom,
+    } = padding;
+    (left, right, top, bottom).hash(h);
+}
+
+fn hash_shape_attr(shape: &ShapeComponentAttr, h: &mut Fold) {
+    let ShapeComponentAttr {
+        ctrl_id,
+        is_two_ctrl_id,
+        offset_x,
+        offset_y,
+        group_level,
+        local_file_version,
+        original_width,
+        original_height,
+        original_width_was_zero,
+        original_height_was_zero,
+        current_width,
+        current_height,
+        current_width_was_zero,
+        current_height_was_zero,
+        flip,
+        horz_flip,
+        vert_flip,
+        rotation_angle,
+        rotate_image,
+        rotation_center,
+        raw_rendering,
+        render_tx,
+        render_ty,
+        render_sx,
+        render_sy,
+        render_b,
+        render_c,
+        ctrl_data,
+    } = shape;
+    (ctrl_id, is_two_ctrl_id, offset_x, offset_y, group_level).hash(h);
+    (local_file_version, original_width, original_height).hash(h);
+    (original_width_was_zero, original_height_was_zero).hash(h);
+    (current_width, current_height, current_width_was_zero).hash(h);
+    (current_height_was_zero, flip, horz_flip, vert_flip).hash(h);
+    (rotation_angle, rotate_image, raw_rendering, ctrl_data).hash(h);
+    (rotation_center.x, rotation_center.y).hash(h);
+    for value in [
+        render_tx, render_ty, render_sx, render_sy, render_b, render_c,
+    ] {
+        value.to_bits().hash(h);
+    }
+}
+
 /// `Debug` of a marker hides its value on purpose.
 fn hash_marker(marker: &NumberingMarker, hasher: &mut impl Hasher) {
     match marker {
@@ -348,7 +504,12 @@ impl Digest<'_> {
         (outer_margin_top, outer_margin_bottom).hash(h);
         (raw_ctrl_data, raw_ctrl_seal).hash(h);
         (raw_table_record_attr, raw_table_record_extra).hash(h);
-        hash_debug(&(padding, zones, page_break, caption, common), h);
+        hash_common(common, h);
+        hash_padding(padding, h);
+        std::mem::discriminant(page_break).hash(h);
+        if !zones.is_empty() || caption.is_some() {
+            hash_debug(&(zones, caption), h);
+        }
         self.overlay.hash_table_projection(table, h);
         cells.len().hash(h);
         for cell in cells {
@@ -382,7 +543,8 @@ impl Digest<'_> {
         (border_fill_id, list_header_width_ref, text_direction).hash(h);
         (line_wrap, apply_inner_margin, is_header).hash(h);
         (raw_list_extra, field_name, dirty_flag).hash(h);
-        hash_debug(&(padding, vertical_align), h);
+        hash_padding(padding, h);
+        std::mem::discriminant(vertical_align).hash(h);
         paragraphs.len().hash(h);
         for paragraph in paragraphs {
             self.paragraph(paragraph, depth, tables, h)?;
@@ -507,7 +669,11 @@ impl Digest<'_> {
                 }
             } else {
                 h.write_u8(2);
-                hash_debug(control, h);
+                if let Control::Picture(picture) = control {
+                    hash_picture(picture, h);
+                } else {
+                    hash_debug(control, h);
+                }
                 hash_markers_inside(control, depth, h)?;
             }
         }

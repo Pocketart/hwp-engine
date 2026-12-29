@@ -941,6 +941,12 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
     ),
     (
         "commands/text_editing.rs",
+        "replace_text_in_cell_by_path_native_deferred_pagination",
+        Exempt::DelegatesTo("replace_and_reflow_cell_text"),
+        "The shared helper changes the text and clears the raw_stream of the section. A cell of an outer table goes to replace_text_in_cell_native_impl, which clears it too. a_letter_in_a_nested_table_is_drawn_before_the_pages saves an opened HWP file at every depth.",
+    ),
+    (
+        "commands/text_editing.rs",
         "delete_text_in_cell_native",
         Exempt::DelegatesTo("delete_text_in_cell_native_impl"),
         "얇은 래퍼 — 실제 삭제·무효화는 `_impl` 이 수행.",

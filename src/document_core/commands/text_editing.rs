@@ -7573,6 +7573,45 @@ impl DocumentCore {
         text: &str,
         local_page: Option<(u32, LineSeg)>,
     ) -> Result<Option<u32>, HwpError> {
+        self.replace_and_reflow_cell_text(
+            section_idx,
+            parent_para_idx,
+            path,
+            (start, count, after_control),
+            text,
+        )?;
+        let page = local_page.and_then(|(page, old_row)| {
+            (self.plain_cell_line(section_idx, parent_para_idx, path)? == &old_row).then_some(page)
+        });
+        if let Some(page) = page {
+            // Layout caches also hold text-dependent single-line overflow
+            // decisions keyed by paragraph address. The frame alone is reusable.
+            self.layout_engine.clear_layout_caches();
+            self.invalidate_render_normalization_section(section_idx);
+            self.invalidate_page_tree_cache_page(page);
+        } else {
+            self.mark_section_dirty(section_idx);
+            self.paginate_if_needed();
+        }
+
+        self.event_log.push(DocumentEvent::CellTextChanged {
+            section: section_idx,
+            para: parent_para_idx,
+            ctrl: path[0].0,
+            cell: path[0].1,
+        });
+        Ok(page)
+    }
+
+    /// The text of a cell and its lines, without the pages.
+    fn replace_and_reflow_cell_text(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        (start, count, after_control): (usize, usize, bool),
+        text: &str,
+    ) -> Result<(), HwpError> {
         let active = active_field_control(
             self.active_field.as_ref(),
             section_idx,
@@ -7605,27 +7644,70 @@ impl DocumentCore {
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
 
         self.document.sections[section_idx].raw_stream = None;
-        let page = local_page.and_then(|(page, old_row)| {
-            (self.plain_cell_line(section_idx, parent_para_idx, path)? == &old_row).then_some(page)
-        });
-        if let Some(page) = page {
-            // Layout caches also hold text-dependent single-line overflow
-            // decisions keyed by paragraph address. The frame alone is reusable.
-            self.layout_engine.clear_layout_caches();
-            self.invalidate_render_normalization_section(section_idx);
-            self.invalidate_page_tree_cache_page(page);
-        } else {
-            self.mark_section_dirty(section_idx);
-            self.paginate_if_needed();
-        }
+        Ok(())
+    }
 
-        self.event_log.push(DocumentEvent::CellTextChanged {
-            section: section_idx,
-            para: parent_para_idx,
-            ctrl: outer_ctrl,
-            cell: path[0].1,
-        });
-        Ok(page)
+    /// Replace text in a cell at any depth and leave the breaking of pages to the caller, who
+    /// calls `flush_deferred_pagination`. Until then the pages stay where they are, and the page
+    /// shows the new text. `cellFlowChanged` tells whether the paragraph became higher or lower.
+    pub fn replace_text_in_cell_by_path_native_deferred_pagination(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        char_offset: usize,
+        delete_count: usize,
+        text: &str,
+    ) -> Result<String, HwpError> {
+        let normalized = normalize_text_newlines(text);
+        let text = normalized.as_ref();
+        let paragraph = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
+        let length = paragraph.text.chars().count();
+        if char_offset > length || delete_count > length - char_offset {
+            return Err(HwpError::RenderError(
+                "text range outside of the cell paragraph".to_string(),
+            ));
+        }
+        let advance = relative_paragraph_flow_advance(paragraph);
+        if let &[(control, cell, cell_para)] = path {
+            return self.replace_text_in_cell_native_impl(
+                section_idx,
+                parent_para_idx,
+                control,
+                cell,
+                cell_para,
+                char_offset,
+                delete_count,
+                text,
+                false,
+            );
+        }
+        let range = (char_offset, delete_count, false);
+        // A batch and a partial layout have their own order of work.
+        let pending = !self.batch_mode && self.viewport_layout.is_none();
+        if pending {
+            self.replace_and_reflow_cell_text(section_idx, parent_para_idx, path, range, text)?;
+            // A job begun for an earlier edit does not know this one.
+            self.cancel_deferred_pagination();
+            self.deferred_pagination_descriptor = None;
+            self.mark_section_dirty(section_idx);
+            self.compute_render_normalized();
+            self.invalidate_page_tree_cache();
+            self.event_log.push(DocumentEvent::CellTextChanged {
+                section: section_idx,
+                para: parent_para_idx,
+                ctrl: path[0].0,
+                cell: path[0].1,
+            });
+        } else {
+            self.apply_cell_text_range(section_idx, parent_para_idx, path, range, text, None)?;
+        }
+        let paragraph = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
+        Ok(super::super::helpers::json_ok_with(&format!(
+            "\"charOffset\":{},\"cellFlowChanged\":{},\"documentPaginationPending\":{pending}",
+            char_offset + text.chars().count(),
+            advance != relative_paragraph_flow_advance(paragraph),
+        )))
     }
 
     /// path 기반 셀 내 범위 삭제 (중첩 표 지원). `deleteRangeInCell`(flat)의 cellPath 변형.

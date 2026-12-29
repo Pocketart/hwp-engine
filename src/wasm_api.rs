@@ -2600,6 +2600,31 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
+    /// The letter first, also in a table in a table. The caller breaks the pages later with
+    /// `flushDeferredPagination` when the answer says `documentPaginationPending` or, for a
+    /// table in the body, as after `insertTextInCellDeferredPagination`.
+    #[wasm_bindgen(js_name = replaceTextInCellByPathDeferredPagination)]
+    pub fn replace_text_in_cell_by_path_deferred_pagination(
+        &mut self,
+        section_idx: u32,
+        parent_para_idx: u32,
+        path_json: &str,
+        char_offset: u32,
+        delete_count: u32,
+        text: &str,
+    ) -> Result<String, JsValue> {
+        let path = DocumentCore::parse_cell_path(path_json)?;
+        self.replace_text_in_cell_by_path_native_deferred_pagination(
+            section_idx as usize,
+            parent_para_idx as usize,
+            &path,
+            char_offset as usize,
+            delete_count as usize,
+            text,
+        )
+        .map_err(|e| e.into())
+    }
+
     /// Studio의 커서 좌표는 인라인 개체도 한 자리로 센다. 문자 범위 API와 구별한다.
     #[wasm_bindgen(js_name = replaceTextAtCellCaretByPath)]
     pub fn replace_text_at_cell_caret_by_path(

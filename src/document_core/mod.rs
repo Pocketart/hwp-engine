@@ -240,6 +240,7 @@ pub(crate) struct RenderNormalizationState {
     pub(crate) loaded_frames: Option<loaded_frame_restore::LoadedFrames>,
     pub(crate) overlay: Arc<RenderNormalizationOverlay>,
     pub(crate) kept_measures: crate::renderer::layout::KeptMeasures,
+    pub(crate) edits: queries::section_edits::SectionEdits,
 }
 
 type BinDataRetention =
@@ -721,6 +722,7 @@ impl DocumentCore {
         // 정규화한 줄과 인라인 프레임은 현재 글꼴 메트릭·DPI에서 파생된다.
         // source revision이 같아도 스타일 재해소 뒤에는 이전 투영을 재사용하지 않는다.
         self.render_normalization.sections.fill_with(|| None);
+        self.render_normalization.edits.forget_all();
         self.styles = self.resolve_render_styles();
         self.forget_kept_measures();
         self.styles.supplemental_metrics = self

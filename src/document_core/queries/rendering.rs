@@ -5211,6 +5211,18 @@ impl DocumentCore {
         self.invalidate_render_normalization_section(section_idx);
     }
 
+    /// For an edit of body text that knows which paragraphs it changed.
+    fn mark_section_dirty_here(
+        &mut self,
+        section_idx: usize,
+        paragraphs: std::ops::RangeInclusive<usize>,
+    ) {
+        let saved_rules = (self.render_normalization.edits).uses_saved_rules(section_idx);
+        self.mark_section_dirty(section_idx);
+        (self.render_normalization.edits).restore(section_idx, saved_rules);
+        self.keep_saved_rules_after_text_edit(section_idx, paragraphs);
+    }
+
     /// 구조가 안정적인 path edit에서 pagination만 dirty로 표시한다.
     ///
     /// 렌더 정규화의 section revision은 구조/기하 변경을 뜻하므로 여기서는 유지한다.
@@ -5219,6 +5231,7 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.render_normalization.edits.forget(section_idx);
         self.forget_kept_positions(section_idx);
         // 문단 dirty는 건드리지 않음 (셀 편집 시 문단 재측정 불필요)
     }
@@ -5259,7 +5272,7 @@ impl DocumentCore {
     pub(crate) fn recompose_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
         self.compose_edited_paragraph(section_idx, para_idx);
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_here(section_idx, para_idx..=para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
     }
 
@@ -5273,6 +5286,7 @@ impl DocumentCore {
         self.compose_edited_paragraph(section_idx, para_idx);
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
+        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx);
         self.invalidate_page_tree_cache_page(page);
         self.keep_page_after_edit(page, section_idx, para_idx, kept?)
     }
@@ -5309,7 +5323,7 @@ impl DocumentCore {
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
         let composed = compose_paragraph_with_horizontal_shaping(para, &self.styles);
         self.composed[section_idx].insert(para_idx, composed);
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용 (전체 재측정 회피)
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_insert(para_idx);
@@ -5343,7 +5357,8 @@ impl DocumentCore {
         if para_idx < self.composed[section_idx].len() {
             self.composed[section_idx].remove(para_idx);
         }
-        self.mark_section_dirty(section_idx);
+        let joined = para_idx.saturating_sub(1);
+        self.mark_section_dirty_here(section_idx, joined..=joined);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_remove(para_idx);
@@ -7071,6 +7086,11 @@ impl DocumentCore {
             }
             self.pagination[idx] = result;
             self.dirty_sections[idx] = !section_done;
+            if viewport.is_none() {
+                self.render_normalization
+                    .edits
+                    .laid_out(idx, !section.layout_edited());
+            }
             // 문단 dirty 비트맵 초기화 (모든 문단 clean)
             let para_count = section.paragraphs.len();
             self.dirty_paragraphs[idx] = Some(storage.filled(para_count, false)?);

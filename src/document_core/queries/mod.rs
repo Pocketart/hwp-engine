@@ -48,6 +48,7 @@ mod note_search;
 pub mod pii_scan;
 pub(crate) mod search_query;
 pub(crate) mod section_carry;
+pub(crate) mod section_edits;
 /// 숨은 마크(제로폭·호모글리프·공백 스테가노) 탐지 + 방어적 정화 코어 — 읽기 전용 판정.
 pub mod stego_scan;
 pub mod structure;

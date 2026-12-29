@@ -4,8 +4,14 @@
 //! its section. An edit that only paints differently, for example a text color, keeps them, and so
 //! does an edit in a different section. `Section::raw_stream` is `None` after each edit, because
 //! the save code needs that. The seal of the section keeps the difference.
+//!
+//! An edit of plain body text keeps the saved rules too. The edited paragraph gets new lines, and
+//! each rule checks the lines that it uses. A file with this edit has the same paragraphs, and it
+//! opens with the saved rules. Without them here, the page count on the screen was a different one.
+//! An edit in a table or in a paragraph with an object still turns the rules off.
 
 use super::DocumentCore;
+use crate::model::control::Control;
 use crate::model::provenance::LayoutCompatibilityProfile;
 use crate::model::style::{CharShape, CharShapeMods};
 
@@ -92,6 +98,41 @@ impl DocumentCore {
             if let Some(seal) = &mut section.raw_provenance {
                 seal.positions_kept |= unedited;
             }
+        }
+    }
+
+    /// Call this after an edit of body text, a Return or a join. `paragraphs` have the text now.
+    pub(crate) fn keep_saved_rules_after_text_edit(
+        &mut self,
+        section: usize,
+        paragraphs: std::ops::RangeInclusive<usize>,
+    ) {
+        if !self.render_normalization.edits.uses_saved_rules(section) {
+            return;
+        }
+        let Some(section_ref) = self.document.sections.get_mut(section) else {
+            return;
+        };
+        let has_object = section_ref
+            .paragraphs
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| paragraphs.contains(index))
+            .flat_map(|(_, paragraph)| &paragraph.controls)
+            .any(|control| {
+                matches!(
+                    control,
+                    Control::Table(_)
+                        | Control::Shape(_)
+                        | Control::Picture(_)
+                        | Control::Equation(_)
+                        | Control::Form(_)
+                )
+            });
+        if has_object {
+            self.render_normalization.edits.forget(section);
+        } else if let Some(seal) = &mut section_ref.raw_provenance {
+            seal.positions_kept = true;
         }
     }
 

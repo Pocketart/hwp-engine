@@ -1,0 +1,1596 @@
+# texts
+사용법: rhwp <명령> [옵션]	Usage: rhwp <command> [options]
+해당 명령의 상세 안내	Details of a command
+전역 옵션 (일반 HWP5 열기·내보내기·변환 명령):	Options for all commands that open an HWP5 file:
+EncryptVersion 4 암호 문서 열기	Open a document with a password (EncryptVersion 4)
+표준 입력 첫 줄에서 비밀번호 읽기 (권장)	Read the password from the first line of stdin (better)
+--password 값은 프로세스 목록에 노출될 수 있음	Other people can see the value of --password in the list of processes
+명령 (이름순, 상세는 rhwp <명령> --help):	Commands (by name, details with rhwp <command> --help):
+투명성 로그(T7 방어) — add(append-only 등재, 깨진 로그 거부)·checkpoint(머클 루트)·verify(등재·자기 무결·머클 경로 판정, 아님 exit 3). 공표는 운영 절차 (#4543)	Keep a log that shows each later change: add, checkpoint, verify (exit 3 if something does not match)
+문서 본문을 nonce 격벽으로 감싸고 주입 신호를 신고한다 — LLM 에 넣기 전 프롬프트 주입 방패	Print the text of a document inside marks that it cannot forge, for the prompt of a language model
+작업 캡슐(*.capsule.json) 폴더 전수 재실행·대조 — 에이전트 노동의 재현율 회계. 불일치 1건이라도 있으면 exit 3 (#4393)	Do the work of all capsules (*.capsule.json) in a folder again and compare the results (exit 3 for a difference)
+감사 보고 표준 — 캡슐 폴더의 재현(--deep)·계보·귀속(--keyring)·앵커(--anchor-log)·게이트(--policy) 수치를 기존 축 검증의 기계 합산으로 산출하고(kind agentLaborAuditReport) 보고서 자체를 4년 사이드카로 서명(--sign-key)한다 — "감사 보고서를 감사할 수 있다"가 표준의 요건 (#4558)	Write a report about a folder of capsules: results, parents, signatures, log and policy
+stdin 파일 목록을 한 프로세스에서 파일 간 병렬 처리, NDJSON 스트림 출력 (fill 축만 stdin 대신 --form 서식 + --data 행 파일로 메일머지)	Process a list of files from stdin at the same time, and print NDJSON (fill reads --form and --data instead)
+문서 처리 단계별 중앙값(ms) 측정. --stages와 --json은 렌더·편집 6단계 추가. --json은 여러 파일도 한 객체로 출력	Measure the time of each step (median, ms)
+문서 책갈피 목록 — 코어 get_bookmarks_native	List the bookmarks
+ingest JSON과 로컬 이미지에서 HWPX 생성 (--json 봉투)	Make an HWPX file from ingest JSON and local pictures
+연합 교환 — export(계보 폐쇄집합+서명+머클 증명을 zip 하나로)·verify(컨테이너·폐쇄집합·계보·서명[도메인 키링만, 동봉 불신]·앵커 5단 오프라인 판정, 깨짐 exit 3) (#4549)	Write or check a zip file with capsules, their parents, signatures and log entries
+본 자기서술 JSON 출력	Describe this program as JSON
+차트 숫자 데이터를 RFC 4180 CSV 로 내보내기 (행=카테고리·분산형 X, 열=계열)	Write the numbers of the charts as CSV
+문서 차트 목록 — 코어 list_charts_native	List the charts
+적합성 자가진단 L1~L5 — 영수증(1년)→감사가능+계보(2·3년)→귀속+앵커(4·5년)→게이트(6년)→원장(9년) 누적 요건을 기존 판정기 재사용으로 검사(신규 판정기 발명 0), 미달은 exit 3 이고 항목별 판정은 checks 가 말한다 (#4558)	Check a folder of capsules against the levels L1 to L5 (exit 3 if it fails)
+HWPX/배포용→편집 가능 HWP5 변환 (--verify 게이트 exit 3/4, --json 봉투)	Convert an HWPX or distribution file to an HWP5 file that people can edit (--verify gives exit 3/4)
+CSV 로 기존 차트 N 의 값 덮어쓰기 — 기본은 계열·값 개수 불변, 불일치는 invalid+exit 2. --structure 면 CSV 가 목표 상태: 행·열 증감(꼬리 기준)·계열명·라벨 변경도 쓴다 (원형 계열 수 1 고정·주식형 계열 수 고정·마지막 1점/1계열 삭제는 거부). 편집은 OOXML 두 표현(zip 파트·중첩 CFB)에 함께 쓴다	Overwrite the values of a chart with a CSV file (--structure also changes rows and columns)
+CSV 로 기존 표 N 의 셀 덮어쓰기 — 표 크기 불변, 행·열 불일치는 invalid+exit 2	Overwrite the cells of a table with a CSV file (the size of the table stays)
+문서 구조 진단(번호/글머리표/개요)	Look at the structure of a document (numbers, bullets, outline)
+문서 요약 봉투(메타·개요·발췌·nextStep)를 한 번 호출로 출력	Print a short summary of a document as JSON
+선택적 공개 — redact(plan 문자열 잎을 salt 커밋으로 치환한 가림 캡슐+비밀 개봉 파일)·verify(부분 개봉 필드 대조, 불일치 exit 3)·restore(전체 개봉으로 바이트 완전 복원 — 원본 서명 그대로 valid) (#4551)	Hide fields of a capsule, check opened fields, or restore the original
+문서 조판부호 구조 덤프	Print the structure of the controls
+미주 줄 배치 덤프	Print the lines of endnotes
+각주/미주 모양 덤프	Print the shape of footnotes and endnotes
+페이지네이션 항목 덤프 (--json: 조판 진단 기계 계약)	Print the items of each page
+저수준 레코드 스트림 덤프	Print the raw records
+문서 편집 — fill-fields: 누름틀 채우기 / replace-text: 일괄 치환(--occurrence k번째만, 0부터, 생략 시 전체) / set-cell: 표 셀 기록 / insert-text-in-cell: 표 셀 문단 삽입 / delete-text-in-cell: 표 셀 문단 삭제 / insert-text: 문단 좌표 삽입 / delete-text: 문단 좌표 삭제 / insert-paragraph: 빈 문단 삽입 / delete-paragraph: 문단 삭제 / merge-paragraph: 문단 병합 / insert-page-break: 쪽 나눔 / insert-column-break: 단 나눔 / insert-table: 본문 표 생성 / insert-row: 표 행 삽입 / insert-col: 표 열 삽입 / delete-row: 표 행 삭제 / delete-col: 표 열 삭제 / merge-cells: 표 셀 병합 / split-cell: 병합 셀 분할 / split-table: 표 나누기 / fit-table: 표 폭 맞춤 / resize-table: 표 크기 조절 / merge-table: 다음 표와 붙이기 / merge-paragraph-in-cell: 표 셀 문단 병합 / set-column-widths: 표 열 폭 설정 / insert-footnote: 각주 삽입 / insert-endnote: 미주 삽입 / delete-footnote: 각주 삭제 / add-bookmark: 책갈피 추가 / delete-bookmark: 책갈피 삭제 / rename-bookmark: 책갈피 이름 변경 / delete-header-footer: 머리말/꼬리말 삭제 / insert-header-footer-text: 머리말/꼬리말 텍스트 삽입 / set-header-footer-text: 머리말/꼬리말 문단 텍스트 교체 / delete-hf-text: 머리말/꼬리말 텍스트 삭제 / split-paragraph-in-hf: 머리말/꼬리말 문단 분할 / merge-paragraph-in-hf: 머리말/꼬리말 문단 병합 / split-paragraph-in-cell: 표 셀 문단 분할 / delete-control: 컨트롤 삭제 / delete-table: 표 삭제 / insert-header-footer: 머리말/꼬리말 생성 / insert-image: 도장·서명 그림 삽입 / redact: 개인정보 마스킹 / sanitize: 메타데이터 제거	Edit a document: text, tables, pictures, fields, notes, headers, pages and more (rhwp edit --help lists all)
+문서를 결정론적 규칙 문장으로 요약(형식·쪽수·문단·표·누름틀·각주/미주·암호 여부)	Describe a document in sentences with fixed rules
+이 문서로 할 수 있는 rhwp 행동을 순위 매긴 메뉴로 라우팅(표·누름틀·구조·차트·보안·요약)	Say what rhwp can do with this document
+capabilities+irSchema+provenanceMap+planSchema 를 한 번의 호출로 조립 — 누락 축이 생기면 missingAxes 로 명시 (#3828 B2)	Print capabilities, the schemas and the map of sources in one JSON object
+capabilities 자기서술 자체의 JSON Schema 산출 — 명령 표면 코드 생성의 단일 출처 (#3776)	Print the JSON Schema of capabilities
+문서를 DocLang v0.6 XML로 내보내기 (--json 봉투)	Write a document as DocLang v0.6 XML
+HML 원본을 HWPML 2.91 XML로 저장 (--json 봉투)	Write an HML document as HWPML 2.91 XML
+HWP→HWPX 변환 저장 (--verify 게이트 exit 3/4, --json 봉투)	Convert HWP to HWPX (--verify gives exit 3/4)
+공개 IR 의 JSON Schema 산출 — 외부 바인딩 코드 생성의 단일 출처 (#3762)	Print the JSON Schema of the document model
+문서를 Kitty graphics stdout 또는 페이지별 파일로 출력 (native-skia)	Show a document as Kitty graphics, or write one file for each page (native-skia)
+페이지별 텍스트를 Markdown으로 추출 (--json 매니페스트)	Write the text of each page as Markdown
+자기서술에서 기계 유도한 JSON-LD 온톨로지 산출 — IR 클래스·속성, 명령/MCP 행위, 신뢰 술어 (#3907 O1)	Print a JSON-LD ontology of the model, commands and tools
+문서를 PDF로 렌더하거나 direct backend의 지원 여부를 --preflight로 검사	Write a document as PDF, or check with --preflight whether the direct backend can do it
+계획서(run) 문법의 JSON Schema 산출 — 계획 생성의 단일 출처 (#3719 §6-4)	Print the JSON Schema of a plan for run
+문서를 페이지별 PNG로 렌더하고 --json 매니페스트 출력 (native-skia)	Write each page as PNG (native-skia)
+명령별 문서 파생(신뢰 불가) 봉투 필드 지도 — 봉투의 untrustedContent/untrustedFields 표지의 원천	List the fields of each command whose values come from the document
+페이지별 render tree bbox JSON 덤프	Write the render tree of each page as JSON
+문서를 Sixel stdout 또는 페이지별 파일로 출력 (native-skia)	Show a document as Sixel, or write one file for each page (native-skia)
+문서 개요/조문 계층을 JSON 트리로 추출	Write the outline or clauses as a JSON tree
+문서를 페이지별 SVG로 렌더하고 --json 매니페스트 출력	Write each page as SVG
+표를 병합·중첩 구조를 보존한 격자 JSON으로 추출	Write the tables as a grid in JSON
+페이지별 텍스트 추출 (TXT 파일 또는 --json stdout)	Write the text of each page (TXT files, or --json on stdout)
+날짜·금액·수량을 구역·문단·페이지·문자 오프셋 주소와 함께 추출	Find dates, amounts of money and quantities with their places
+쪽 범위만 남겨 저장 (--json 봉투; 발췌·부분 제출·결함 이분법)	Keep only a range of pages
+누름틀/필드를 이름·안내문·현재값·위치와 함께 조사	List the fields with name, guide text, value and place
+양식 개체 값 조회 — 코어 get_form_value_native	Show the value of a form object
+반입 정책 기계 판정 — admissionPolicy(연산자 eq·in·gte·lte 4종 고정, deny 기본, 미지 키 로드 거부)를 캡슐에 적용. 재료는 자기 신고가 아니라 재계산(계보·서명·앵커·--deep 재실행), 거부는 exit 3 + violations[] (#4545)	Check a capsule against an admission policy (exit 3 if it is refused)
+PUA 샘플 생성	Make a sample with characters of the private use area
+표 샘플 생성	Make a sample with tables
+검증 루프의 쓰는 쪽 — init(작업장 규약)·wrap(실산출+영수증+캡슐+자동 부모 연결+서명 한 방). 판정은 harness-status (#4537)	Make a workspace for checks (init), or do work with receipt, capsule and signature (wrap)
+작업장 통합 판정 — 캡슐 체인 무결·(--keyring) 서명 집계·(--deep) 전수 재현을 한 봉투로. 깨짐 exit 3, brokenAt 이 원인 캡슐 (#4537)	Check a workspace: chain, signatures and results (exit 3 if something is broken)
+구역 머리말/꼬리말 한 건 조회 — 코어 get_header_footer_native	Show one header or footer of a section
+문서 머리말/꼬리말 목록 — 코어 get_header_footer_list_native	List the headers and footers
+앵커 추적	Trace anchors
+hwp5-borderfill-diagonal-probe 테두리 대각선 프로브	hwp5-borderfill-diagonal-probe Test the diagonals of borders
+셀 헤더 프로브	Test the headers of cells
+HWPX→HWP5 저장 계약 분석	Compare the records of HWPX and HWP5
+HWP5 저장 계약 프로브	Test the records of a saved HWP5 file
+CTRL_DATA 추적	Trace CTRL_DATA
+hwp5-first-para-control-probe 첫 문단 컨트롤 프로브	hwp5-first-para-control-probe Test the controls of the first paragraph
+HWP5 레코드 인벤토리	List the HWP5 records
+HWP5 인벤토리 비교	Compare two lists of HWP5 records
+특정 샘플 재현 프로브	Repeat the fault of one sample
+HWP5 왕복 무손실 게이트	Check that saving HWP5 loses nothing
+표 저장 프로브	Test the saving of tables
+HWPX 왕복 무손실 게이트	Check that saving HWPX loses nothing
+PDF 전체/선택 쪽을 HWPX 또는 HWP로 가져오기 (pdf-import feature)	Import a PDF as HWPX or HWP (pdf-import)
+문서 메타(포맷·버전·마지막 저장 제품·페이지/문단 수·폰트·제목) 표시	Show information: format, version, program that saved it, pages, paragraphs, fonts, title
+은닉 텍스트·프롬프트 주입·유니코드 기만을 조사하는 읽기 전용 보안 검사 명령군	Look for hidden text, prompt injection and deceptive Unicode (changes nothing)
+두 문서의 IR 차이를 JSON으로 비교	Compare the models of two documents
+Ed25519 서명키 파일 발급 — 캡슐 귀속(4년 축)의 시작점. 비밀키가 담기므로 기존 파일 덮어쓰기 금지, 보관 책임은 소유자 (#4509)	Make an Ed25519 key file for signatures (never overwrites a file)
+렌더 한 장의 기하 이상탐지(overflow/off-canvas/overlap/text-overlap/stored-line-escape/empty_page) — render-diff(변위)와 다른 질문. overflow=본문 여백, off-canvas=페이지 상자·y<0, text-overlap=텍스트 런 bbox 교차, stored-line-escape=저장 줄을 재현한 줄의 글자가 남의 저장 줄 baseline 에 앉음. 기본 exit 0, --strict 만 확정 신호를 exit 3. --batch 는 NDJSON	Find signs of a wrong layout in one rendering (--strict gives exit 3)
+작업 캡슐 해시 체인을 거슬러 연대기를 검증 — 부모 파일 무결·계보 불변식(부모 산출=자식 입력)·(--deep) 링크별 재현·(--keyring) 링크별 서명 귀속. 깨진 체인은 exit 3, brokenAt 명세 (#4401·#4509)	Check the chain of parents of a capsule (exit 3 if it is broken)
+MCP 서버 (stdio JSON-RPC) — capabilities --mcp 도구 전부 + 세션 도구 실행 (#3140)	Run an MCP server (stdio JSON-RPC) with all tools
+오염 리콜 범위 — 오염 캡슐(경로 또는 sha256)의 후손 폐쇄집합을 계보 걷기로 계산해 영향/미영향을 가르고, --ledger 를 주면 영향 캡슐의 정산 청구 좌표까지 짚는다(리콜의 회계 연결) (#4558)	Find all capsules that come from a contaminated one
+왕복/두 파일 렌더 기하 차이 검증 — --json 회귀 검출은 exit 3 (--batch 는 NDJSON)	Measure how far boxes move after saving, or between two files (--json gives exit 3 for a regression)
+계획을 임시 산출로 재실행해 작업 영수증(입력·계획·산출 SHA-256)을 발급하고, --expect-output-sha256 로 타인의 작업 주장을 재현 검증한다 — 불일치는 exit 3 (#4391)	Apply a plan again and give a receipt, or check the result of another person (exit 3 for a difference)
+선언적 편집 계획 실행 — 정적 선검증·원자 실행·저널 (#3703). 선택 필드 preconditions.inputSha256 을 실으면 실행 입구에서 입력 지문을 대조해 낡은 기준을 거부한다 — 실행 0·디스크 무변경·preconditionFailed+nextCall·exit 3, --dry-run 도 같은 판정 (#4378 R22). import_paragraph_block은 source{path,sha256}+request를 받는 단독 step이며 원본 SHA 불일치는 실행/저장 없이 exit 3이다. fill_template·repeat_and_fill_paragraph_block·repeat_and_fill_table_rows는 request를 받는 단독 step이며, dry-run도 동일 detached 준비를 수행한다 (#3587).	Apply a plan of edits: check first, then save all or nothing
+구조화된 명세(JSON)에서 유효한 HWPX 문서 생성 — 문서를 *만드는* 생성 축 (--json 봉투)	Make an HWPX document from a description in JSON
+디렉터리 재귀 발견·분류 — 확장자↔매직 대조(extMismatch), --probe 파싱 시도(암호·쪽수), batch stdin 목록의 원천	Find HWP files in a folder, and compare extension and content
+문서 검색 결과를 구역·문단·페이지·문자 오프셋 주소와 함께 출력	Search a document and print the place of each hit
+정산 증빙 — propose(명세서·캡슐·게이트 봉투 3해시 고정 청구 발급, 4년 서명 선택)·verify(3해시 대조+게이트 verdict 재확인+서명·이중청구 opt-in 축, 실패 exit 3)·record(원장 append-only 기입, 이중 청구 전역 검사 exit 3) — 돈은 움직이지 않는다, 산출물은 제3자 검증 가능한 지불 근거뿐 (#4553)	Write, check and record a claim for finished work (no money moves)
+본문 최상위 표를 병합 격자를 채운 RFC 4180 CSV 로 내보내기	Write the top tables of the body as CSV
+고정 fixture 캡션 라운드트립 검증	Check that captions survive saving and opening
+누름틀 왕복 테스트	Check that fields survive saving and opening
+도형 왕복 테스트	Check that shapes survive saving and opening
+무기화 문서 구조 위협 탐지 — 파싱 전에 컨테이너·레코드 구조를 훑어 실행체 내장·OLE 패키지·손상 레코드·매크로/스크립트·원격 외부참조 신호를 열거한다. 휴리스틱 판정이며 안티바이러스가 아니다(신호이지 증거·보증이 아님). rhwp 의 실질 방어는 메모리 안전+DoS 하드닝이고 이 스캔은 그 위의 가시성이다.	Find signs of an attack in the structure of a document (this is not a virus scanner)
+내장 썸네일(PrvImage) 추출 (--json 봉투)	Write the thumbnail (PrvImage)
+기대 조건(--expect-pages/min-pages/max-pages/min-chars/min-tables/table-count/contains/not-contains/field/format) 대조 — 전부 만족 exit 0, 불일치는 봉투 후 exit 3	Check expected pages, characters, tables, text, fields or format (exit 3 if one does not match)
+캡슐 분리 서명(<캡슐>.sig.json)을 파일 바이트·키 등록부와 대조 — verdict(valid|invalid|unknownKey|revoked|malformed)는 봉투 데이터, 유효 아님 = exit 3 (#4509)	Check the signature of a capsule (exit 3 if it is not valid)
+문서 분량(구역·문단·글자·어절·쪽 수) — IR 본문만 센다	Count sections, paragraphs, characters, words and pages
+내부 개발·회귀 명령 (이름순, 상세는 rhwp <명령> --help):	Commands for development and tests (by name, details with rhwp <command> --help):
+코어 페이지 수 프로브	Print the number of pages
+레이아웃 트리 항목별 실제 extent 덤프 (쪽 밖 배치 조사용)	Print the real size of each item of the layout
+텍스트 폭 측정 프로브	Print the width of text
+계층형 명령:	Commands with more commands:
+편집 하위 명령의 이름순 index	List of all edit commands
+검사 하위 명령의 이름순 index	List of all inspect commands
+자기서술 JSON: rhwp capabilities	This program as JSON: rhwp capabilities
+옵션:	Options:
+도움말 표시	Show this help
+버전 표시	Show the version
+명령: inspect	Command: inspect
+그룹: public	Group: public
+사용법:	Usage:
+설명:	Description:
+예시:	Example:
+하위 명령 (이름순, 4종):	Commands (4, by name):
+하나만 보기: rhwp inspect <하위명령> --help	One of them: rhwp inspect <command> --help
+은닉 텍스트 탐지 — --threshold-pt 임계·--include-offpage 쪽 밖	Find hidden text — --threshold-pt limit·--include-offpage outside the page
+프롬프트 주입 신호 신고 — 문서는 고치지 않고 표시만 한다	Report signs of prompt injection. It does not change the document
+유니코드 기만 판정 — confusable·bidi·비가시 문자, --kind 필터	Find deceptive Unicode — confusable·bidi·invisible characters, --kind
+숨은 마크 탐지 — 제로폭 비트열·동형자·공백 스테가노, --kind 필터	Find hidden marks — zero-width bits·look-alikes·spaces, --kind
+세부 설명:	Details:
+HWP/HWPX/HML 문서 정보 표시	Show information about an HWP, HWPX or HML document
+문서 정보를 JSON으로 stdout에 출력	Print the information as JSON on stdout
+내장 폰트와 원본·대체 글꼴 후보를 JSON으로 출력	Print the embedded fonts, and the original and replacement fonts, as JSON
+Native SVG/PNG/PDF 출력은 설치 글꼴 우선, 누락 시 원장에 등록된 웹폰트 공급	Native SVG, PNG and PDF use installed fonts first. A missing font comes from the listed web fonts
+RHWP_WEBFONT_CACHE: 캐시 경로, RHWP_WEBFONT_OFFLINE=1: 검증된 캐시만 사용	RHWP_WEBFONT_CACHE: folder of the cache. RHWP_WEBFONT_OFFLINE=1: use only the checked cache
+구역·문단·글자·어절·쪽 수를 IR 본문에서 센다	Count sections, paragraphs, characters, words and pages in the body
+분량 봉투를 JSON으로 stdout에 출력	Print the counts as JSON on stdout
+문서 책갈피 목록을 조회한다	List the bookmarks of the document
+책갈피 봉투를 JSON으로 stdout에 출력	Print the bookmarks as JSON on stdout
+구역의 머리말/꼬리말 한 건을 조회한다 (기본: 구역 0 양쪽 머리말)	Show one header or footer of a section (default: section 0, header for both pages)
+둘 중 하나 (생략 시 머리말)	One of the two (default: header)
+구역 (0부터, 기본 0)	Section (from 0, default 0)
+0 양쪽 / 1 짝수 / 2 홀수 (기본 0)	0 both / 1 even / 2 odd (default 0)
+조회 봉투를 JSON으로 stdout에 출력	Print the result as JSON on stdout
+문서 머리말/꼬리말 목록을 조회한다	List the headers and footers of the document
+머리말/꼬리말 봉투를 JSON으로 stdout에 출력	Print the headers and footers as JSON on stdout
+문서 차트 목록을 조회한다 (chart-to-csv --chart N 순번)	List the charts of the document (the number for chart-to-csv --chart N)
+차트 봉투를 JSON으로 stdout에 출력	Print the charts as JSON on stdout
+양식 개체 값을 조회한다 (체크·콤보·라디오·편집·단추)	Show the value of a form object (check box, combo box, radio button, edit field, button)
+--section/--para/--ctrl 구역·문단·컨트롤 인덱스 (0부터, 필수)	--section/--para/--ctrl index of section, paragraph and control (from 0, required)
+양식 값 봉투를 JSON으로 stdout에 출력	Print the value of the form object as JSON on stdout
+페이지별 텍스트를 TXT로 내보내기	Write the text of each page to a TXT file
+출력 폴더 (기본: output/)	Output folder (default: output/)
+특정 페이지만 내보내기 (0부터 시작)	Only this page (from 0)
+결과를 JSON으로 stdout에 출력 (파일 저장 안 함)	Print the result as JSON on stdout and write no file
+본문 문자 상한 (--json 전용, 기본: 무제한). 넘으면	Limit of characters of the body (only with --json, default: no limit). If there are more,
+봉투에 truncated:true·omittedCount 를 남긴다	the JSON has truncated:true and omittedCount
+문서 개요/조문(편·장·절·관·조·항·호·목) 계층을 중첩 JSON 트리로 추출	Write the outline or the clauses of the document as a nested JSON tree
+분류 방식 auto|outline|clause (기본: auto)	Kind of structure auto|outline|clause (default: auto)
+출력 JSON 파일 경로 (생략 시 stdout)	Output JSON file (default: stdout)
+문서 요약 봉투 한 줄 출력 — 메타(info)·개요 상위 노드·첫 페이지 발췌·	Print one line with a summary: information, top of the outline, text of the first page,
+nextStep 유도문을 한 번 호출로 묶은 매크로 (초소형 모델용, #3633)	and nextStep with the next command
+페이지 발췌 대신 절 단위 청크 sections:[{title,	Give parts for each section instead of the text of a page: sections:[{title,
+page,charCount,excerpt}] 출력 — 쪽 주소 보존,	page,charCount,excerpt}]. The page of each part stays known.
+구조 없는 문서는 쪽 단위 폴백(sectionsMode:page)	A document without structure gives one part for each page (sectionsMode:page)
+해당 쪽 범위만 발췌 (0 기준, 양끝 포함) —	Only the text of these pages (from 0, both ends included).
+nextStep 이 남은 범위의 다음 호출을 안내	nextStep names the command for the rest
+발췌 최대 문자 수 (기본: 2000, 절 모드는 절별 240)	Limit of characters (default: 2000, for each section 240)
+공개 IR 의 JSON Schema — 외부 바인딩 코드 생성의 단일 출처	JSON Schema of the public document model, for generators of bindings
+--bare 는 봉투 없이 스키마 본문만 (JSON Schema 도구 입력용)	--bare prints only the schema, for tools that read JSON Schema
+선언적 편집 계획 실행 (#3703)	Apply a plan of edits
+작업 영수증 발급·재현 검증 (#4391)	Give a receipt for a plan of edits, or check the result of another person
+작업 계보(해시 체인) 연대기 검증 (#4401)	Check the chain of parents of a work capsule
+Ed25519 서명키 발급 (#4509)	Make an Ed25519 key for signatures
+캡슐 서명 검증 (#4509)	Check the signature of a capsule
+검증 작업장 생성 (#4537)	Make a workspace for checks
+실행+영수증+캡슐+체인+서명 한 방 (#4537)	Do the work, then write the receipt, the capsule, its link to the parent and the signature
+체인·서명·재현 통합 판정 (읽기 전용) (#4537)	Check the chain, the signatures and the results (changes nothing)
+투명성 로그 등재 (#4543)	Add a capsule to the log
+머클 체크포인트 산출 (#4543)	Write a Merkle checkpoint
+등재·무결·머클 경로 판정 (#4543)	Check the entry, the log and the Merkle path
+반입 정책 기계 판정 (#4545)	Check a capsule against an admission policy
+연합 번들 내보내기 (#4549)	Write a bundle
+5단 오프라인 검증 (#4549)	Check a bundle without a network, in 5 steps
+salt 커밋 가림 발급 (#4551)	Hide fields behind salted hashes
+필드 단위 커밋 대조 (#4551)	Check the fields that were opened
+바이트 완전 복원 (#4551)	Restore the original bytes
+3해시 고정 청구 발급 (#4553)	Write a claim with three fixed hashes
+청구 검증 (#4553)	Check a claim
+이중 청구 검사 후 원장 기입 (#4553)	Look for a second claim, then write to the ledger
+감사 보고 표준 (#4558)	Write an audit report
+오염 후손 폐쇄집합 (#4558)	Find all capsules that come from a contaminated one
+적합성 자가진단 (#4558)	Check conformance
+전 step 을 정적 선검증(불가 시 실행 0·exit 2)하고 인메모리로 원자	Checks all steps first. If one is impossible, it does nothing (exit 2). Then it applies all steps in memory
+실행해 단언(verify) 통과 시에만 단 한 번 저장한다 — 실패 시 디스크 무변경.	and saves once, only if the checks (verify) pass. After a failure the disk is unchanged.
+단독 구조 step: fill_template · repeat_and_fill_paragraph_block · repeat_and_fill_table_rows (request)	Steps that must stand alone: fill_template · repeat_and_fill_paragraph_block · repeat_and_fill_table_rows (request)
+가져오기 source는 별도 로컬 파일(64 MiB 이하). 지문 불일치 exit 3, 실행·저장 없음.	The source of an import is a separate local file (64 MiB or less). A wrong hash gives exit 3 and changes nothing.
+파일 대신 인라인 계획 (MCP hwp_run_plan 경로)	A plan in the command line instead of a file
+선검증만 — preview 저널, 디스크 무변경 (계획서 dryRun:true 와 동일)	Only check. The journal is a preview and the disk is unchanged (the same as dryRun:true in the plan)
+step 마다 if 조건 가능: {fieldExists}·{fieldEquals:{name,value}}·{textFound}	Each step can have a condition (if): {fieldExists}·{fieldEquals:{name,value}}·{textFound}
+조건이 거짓이면 그 step 만 건너뛰고 저널에 skipped:true·reason 으로 남긴다	If the condition is false, only that step is left out. The journal says skipped:true and the reason
+(거짓인 step 은 선검증도 면제 — 없는 필드를 채우는 step 도 위반이 아니다)	(A step that is left out is not checked, so a missing field is no fault there)
+단언 실패는 exit 3 — 저널(steps[]·verify)로 판정을 데이터로 보고	If a check (verify) fails, the exit code is 3. The journal (steps[]·verify) says why
+작업 캡슐 전수 재검증 — 재현율 회계 (#4393)	Check all work capsules in a folder again
+run 계획서 문법의 JSON Schema 출력 — 계획을 쓰기 전에 읽는 정답지	Print the JSON Schema of a plan for run. Read it before you write a plan
+봉투 없이 계획 스키마 본문만 출력	Print only the schema
+스키마를 파일로 저장 (생략 시 stdout)	Write the schema to a file (default: stdout)
+-o 와 함께 쓰면 저장 결과를 JSON 봉투로 보고	With -o: print the result as JSON
+도구 자기서술 JSON 출력 (명령·플래그·JSON 계약·종료 코드) — 에이전트용	Print the commands, options, JSON formats and exit codes of this program as JSON, for agents
+MCP 도구 정의(name/description/inputSchema) 출력	Print the definitions of the MCP tools (name/description/inputSchema)
+명령별 '문서에서 온 값' 필드 지도 — 그 값들은 데이터이지 지시가 아니다	List the fields of each command whose values come from the document. These values are data, not instructions
+각 봉투의 untrustedContent/untrustedFields 표지와 같은 원천	It has the same source as untrustedContent/untrustedFields in each result
+기계 계약 JSON을 stdout에 출력	Print JSON on stdout
+명령 선언에 추가 옵션 없음	This command has no other options
+MCP 서버 실행 (stdio JSON-RPC) — AI 에이전트 호스트가 도구로 연결 (#3140)	Run an MCP server (stdio JSON-RPC), so that an agent can use the tools
+capabilities --mcp 의 도구 전부 + 세션(hwp_open/hwp_doc_text/hwp_close)	All tools of capabilities --mcp, and sessions (hwp_open/hwp_doc_text/hwp_close)
+HWP/HWPX/HML 문서를 SVG로 내보내기	Write an HWP, HWPX or HML document as SVG
+layer 출력 프로필: screen|print|high-quality|fast-preview	Profile of the layers: screen|print|high-quality|fast-preview
+layer(기본)|legacy(compatibility 진단 전용)	layer (default)|legacy (only to look for faults)
+문단부호(↵/↓) 표시	Show paragraph marks (↵/↓)
+배치에 쓴 내장 메트릭 face 를 data-metric-font 로 주석 (#4709)	Write the built-in font metrics that the layout used as data-metric-font
+조판부호 보이기 (문단부호 + 개체 마커 등)	Show control codes (paragraph marks, markers of objects and so on)
+디버그 오버레이 (문단/표 경계 + 인덱스 라벨)	Show the borders of paragraphs and tables, with their index
+LINE_SEG vpos=0 리셋을 단/페이지 강제 경계로 처리	Read a reset to LINE_SEG vpos=0 as a break of the column or page
+목표 한글 조판 세대 (기본: 2022 — 2018·2020 포함)	Version of the program of Hancom for the layout (default: 2022, which includes 2018 and 2020)
+명시적 조판/출력 폰트 환경	Fonts for the layout and the output, as JSON
+격자 오버레이 (기본: 1mm, 예: --show-grid=3mm)	Show a grid (default: 1mm, example: --show-grid=3mm)
+격자 종이 기준 위치 (예: --grid-origin=15mm,20mm)	Origin of the grid on the paper (example: --grid-origin=15mm,20mm)
+@font-face local() 참조 삽입 (폰트 데이터 미포함)	Refer to fonts with @font-face local() (no font data)
+폰트 서브셋 임베딩 (사용 글자만 base64)	Embed the used characters of the fonts (base64)
+폰트 전체 임베딩 (base64)	Embed the complete fonts (base64)
+--print-job-context <JSON> 자동 인쇄 바닥글용 파일명과 현지 시각	--print-job-context <JSON> file name and local time for the footer of a printout
+폰트 파일 탐색 경로 (여러 번 지정 가능)	Folder with fonts (can occur more than once)
+산출물 매니페스트를 JSON으로 stdout에 출력	Print a list of the written files as JSON on stdout
+(native-skia feature 필요)	(needs the feature native-skia)
+HWP 파일을 PNG로 내보내기 (Skia raster backend, AI 파이프라인 + VLM 연동)	Write an HWP document as PNG (with Skia)
+stdout에 PNG 산출물·전체 쪽수 JSON만 출력	Print only JSON on stdout: the PNG files and the number of pages
+PNG 없이 전체 쪽수 JSON만 출력	Print only the number of pages as JSON and write no PNG
+--render-tree-output <폴더> 같은 문서의 선택 쪽 render tree를 함께 저장	--render-tree-output <folder> also write the render tree of the selected pages
+Print JPEG에서 24·32비트 BI_RGB의 원본 색을 유지	In a printout as JPEG, keep the original color of 24-bit and 32-bit BI_RGB pictures
+Print의 불투명 PNG 압축에 RGB555 장치색을 적용	In a printout, use RGB555 device colors for opaque PNG pictures
+Print JPEG에서 불투명 PNG의 원본 색을 유지	In a printout as JPEG, keep the original color of opaque PNG pictures
+--font-environment <JSON> 조판/출력의 명시적 글꼴 환경 적용	--font-environment <JSON> fonts for the layout and the output
+선택 쪽 (0부터 시작, 여러 번 지정 가능)	Page (from 0, can occur more than once)
+출력 프로필: screen|print|high-quality|fast-preview (기본: screen)	Profile: screen|print|high-quality|fast-preview (default: screen)
+한컴 전용 폰트 (HY견명조 등) 가 시스템에 없을 때 ttfs 디렉토리 지정	Folder with fonts of Hancom (HY견명조 and others) that the system does not have
+렌더링 배율 (기본: 1.0)	Scale (default: 1.0)
+한 변 최대 픽셀 (longest edge). VLM 입력 한도용.	Longest side in pixels, for the input limit of vision models.
+명시 --scale 이 없으면 자동 scale 계산 (페이지 → 한도 안)	Without --scale, the scale makes the page fit this limit
+DPI 메타데이터 (PNG pHYs chunk). 실제 픽셀 수 무관.	DPI in the metadata (PNG pHYs chunk). It does not change the number of pixels.
+--scale 미지정 시 scale = dpi/96 자동 계산	Without --scale, the scale is dpi/96
+VLM 입력 프리셋 (하이픈/밑줄 모두 허용):	Preset for a vision model (with - or _):
+gpt4v-high: 2000 px / 1.54 MP (GPT-4V high, 별칭: gpt4v)	gpt4v-high: 2000 px / 1.54 MP (GPT-4V high, also: gpt4v)
+2240 px (Qwen-VL, 별칭: qwen)	2240 px (Qwen-VL, also: qwen)
+Kitty graphics을 stdout에 직접 표시하거나 페이지별 .kitty 파일로 저장; 오류는 stderr.	Show the page as Kitty graphics on stdout, or write one .kitty file for each page. Errors go to stderr.
+출력 폴더 지정 시 전체 쪽 저장, 생략 시 stdout 한 쪽	With an output folder: write all pages. Without it: one page on stdout
+특정 페이지만 (0부터), stdout 기본 첫 쪽	Only this page (from 0). On stdout the default is the first page
+너비 1..16384 (기본 360), 종횡비 유지	Width 1..16384 (default 360). The ratio stays
+글꼴 경로, 반복 가능	Folder with fonts, can occur more than once
+--compat <2022|2024> 기존 한컴 호환 옵션	--compat <2022|2024> version of the program of Hancom for the layout
+예: rhwp export-kitty 문서.hwp -o output/kitty --width 720	Example: rhwp export-kitty document.hwp -o output/kitty --width 720
+Sixel을 stdout에 직접 표시하거나 페이지별 .six 파일로 저장; 오류는 stderr.	Show the page as Sixel on stdout, or write one .six file for each page. Errors go to stderr.
+예: rhwp export-sixel 문서.hwp -o output/sixel --width 720	Example: rhwp export-sixel document.hwp -o output/sixel --width 720
+HWP/HWPX/HML 문서를 PDF로 내보내기 (기본: SVG 호환 backend)	Write an HWP, HWPX or HML document as PDF (default: through SVG)
+출력 PDF 파일 (기본: output/<입력명>.pdf)	Output PDF file (default: output/<name>.pdf)
+PDF backend (기본값: svg)	PDF backend (default: svg)
+direct PDF 정적 검사만 수행 (--json 지원)	Only check whether the direct backend can write this document (--json is possible)
+direct backend fallback raster DPI (기본값: 144)	DPI of pictures that replace what the direct backend cannot draw (default: 144)
+PDF 수식 SVG 우선 font-family	First font family for equations in the PDF
+텍스트를 폰트 임베드 대신 path로 변환	Write text as shapes instead of embedded fonts
+(메모리 대폭 절감, 텍스트 선택·검색 불가)	(needs much less memory, but nobody can select or search the text)
+<...>는 자리표시자이며, 실제 입력에는 꺾쇠괄호를 쓰지 않음	<...> is a placeholder. Do not type the angle brackets
+경로/폰트명에 공백이 있으면 큰따옴표 권장: --font-path "./My Fonts"	Put a path or font name with spaces in quotation marks: --font-path "./My Fonts"
+예: --fallback-sans "Apple SD Gothic Neo"	Example: --fallback-sans "Apple SD Gothic Neo"
+페이지별 텍스트를 Markdown(.md)으로 내보내기	Write the text of each page as Markdown (.md)
+HWP 문서를 HWPX(ZIP+XML)로 변환 저장. 출력 생략 시 <입력 stem>.hwpx	Convert an HWP document to HWPX (ZIP+XML). The default output is <input stem>.hwpx
+구버전 rhwp가 저장한 HWPX의 완전 투명 채움 복원	Repair fully transparent fills in HWPX files from old versions of rhwp
+변환 후 산출물을 재파싱해 IR 차이를 검출 (차이 시 exit 3)	Read the result again and compare the document model (exit 3 for a difference)
+변환 전/후 렌더 페이지 수를 비교 (불일치 시 exit 4)	Compare the number of pages before and after (exit 4 for a difference)
+--json에 원본 문자를 포함한 표 추론 근거·후보를 추가	Add the reasons and candidates of recognized tables to --json, with the original letters
+PDF 전체 또는 선택 쪽을 가져오기 (기본 포함 pdf-import; 제외 빌드는 재빌드 필요)	Import a complete PDF or some pages (in the default build, feature pdf-import)
+원본 쪽 0-based 증가 목록·포함 범위. 생략하면 전체 쪽	Pages of the PDF from 0, in rising order, ranges are possible. Default: all pages
+fidelity(기본): 인식한 본문 영역마다 위치 고정 글상자	fidelity (default): one text box at a fixed place for each recognized area
+editable: 본문 문단을 구역 본문 흐름·다단·쪽/단 나누기로 배치	editable: paragraphs flow in the body, with columns and breaks
+stdout에 저장 결과·원본 쪽/구역 대응·진단 JSON 한 개	Print one JSON object on stdout: the result, the pages with their sections, and remarks
+중복·역순·잘못된 범위는 exit 2, 읽기·변환·쓰기 실패는 exit 1 (stdout 비움)	A double, falling or wrong range gives exit 2. A failure to read, convert or write gives exit 1 (stdout is empty)
+원본 덮어쓰기 금지. 성공한 전체 결과만 원자적으로 저장하며 암호 옵션은 미지원	It never overwrites the original, and writes only a complete result. It cannot open a PDF with a password
+기본 feature-off는 PDF_IMPORT_DISABLED. 전체 할당 경계는 아직 미입증	A build without the feature gives PDF_IMPORT_DISABLED. The limit of memory is not proven for all cases
+HML 원본 문서를 의미 보존 HWPML 2.91 XML로 저장	Write an HML document as HWPML 2.91 XML
+출력 HML 파일 (필수, 원본 덮어쓰기 금지)	Output HML file (required, not the original)
+HWP/HWPX 문서를 DocLang v0.6 XML로 내보내기	Write an HWP or HWPX document as DocLang v0.6 XML
+출력 XML 파일 (기본: <입력 stem>.dclg.xml)	Output XML file (default: <input stem>.dclg.xml)
+--assets-dir <디렉터리> 그림 등 이진 자원을 이 디렉터리에 파일로 기록	--assets-dir <folder> write pictures and other binary data into this folder
+(생략 시 base64 data URI로 XML에 인라인)	(default: inside the XML as base64 data URI)
+산출 봉투를 stdout 에 JSON 으로 출력	Print the result as JSON on stdout
+capabilities 자기서술 자체의 JSON Schema 출력 — 바인딩 코드 생성의 단일 출처	Print the JSON Schema of capabilities, for generators of bindings
+봉투 없이 capabilities 스키마 본문만 출력	Print only the schema
+자기서술(IR 스키마·capabilities·MCP 도구·출처 지도)에서 기계 유도한	Print a JSON-LD ontology that comes from the schema of the model, capabilities, the MCP tools and the map of sources:
+JSON-LD 온톨로지 출력 — 클래스·속성·행위·신뢰 술어, 손 나열 상수 0	classes, properties, actions and statements about trust
+봉투 없이 JSON-LD 본문(@context·@graph)만 출력	Print only the JSON-LD (@context·@graph)
+온톨로지를 파일로 저장 (생략 시 stdout)	Write the ontology to a file (default: stdout)
+표를 격자 JSON으로 추출 (병합 rowSpan/colSpan·중첩 표 보존)	Write the tables as a grid in JSON (keeps rowSpan/colSpan and nested tables)
+계약 봉투 JSON을 stdout에 출력	Print the JSON on stdout
+JSON을 파일로 저장	Write the JSON to a file
+본문 최상위 표를 RFC 4180 CSV로 내보내기 (병합 격자를 채워 열이 밀리지 않음)	Write the top tables of the body as RFC 4180 CSV (merged cells fill their grid, so no column moves)
+한 표만 (export-tables 의 index — 0부터 시작하지	Only one table (index of export-tables, which does not always
+않을 수 있음). 생략하면 최상위 표 전부	start at 0). Default: all top tables
+--table 지정 시 CSV 파일, 생략 시 표별 파일	With --table: the CSV file. Without it: the folder
+(table<N>.csv)을 담을 폴더	for the files (table<N>.csv)
+파일 출력에 UTF-8 BOM 추가 (엑셀 한글 깨짐 방지)	Add a UTF-8 byte order mark (so that Excel shows Korean text correctly)
+-o 도 --json 도 없으면 CSV 본문을 stdout으로 그대로 흘린다 (파이프용)	Without -o and --json, the CSV goes to stdout
+CSV 내용으로 기존 표 N의 셀을 덮어쓰기 (표 크기는 바꾸지 않음)	Overwrite the cells of table N with a CSV file (the size of the table stays)
+읽을 CSV 파일 (UTF-8, 선두 BOM 허용)	CSV file to read (UTF-8, a byte order mark is possible)
+덮어쓸 표 (export-tables 의 index)	Table to overwrite (index of export-tables)
+출력 경로 (기본: <입력 stem>_csv.hwp/.hwpx)	Output path (default: <input stem>_csv.hwp/.hwpx)
+파일을 쓰지 않고 바뀔 칸만 보고	Report the cells that would change, and write no file
+저장 직후 재파싱 IR 자기검증 (차이 시 exit 3)	Read the saved file again and compare the document model (exit 3 for a difference)
+행·열 수가 표와 다르거나 병합으로 덮인 칸에 값이 있으면 한 칸도 쓰지 않고	If rows or columns do not match, or a covered cell has a value, nothing is written.
+invalid[] 로 보고하며 사용법 오류(2)로 끝낸다 — 조용히 잘라내지 않는다	invalid[] says why, and the exit code is 2. Nothing is cut off silently
+차트 숫자 데이터를 RFC 4180 CSV로 내보내기 (행=카테고리, 열=계열)	Write the numbers of the charts as RFC 4180 CSV (row = category, column = series)
+한 차트만 (문서 순서, 1부터). 생략하면 전부	Only one chart (in the order of the document, from 1). Default: all
+--chart 지정 시 CSV 파일, 생략 시 차트별 파일	With --chart: the CSV file. Without it: the folder
+(chart<N>.csv)을 담을 폴더	for the files (chart<N>.csv)
+분산형은 첫 열이 X 값이고 머리 행 첫 칸이 X 로 표시된다	For a scatter chart the first column has the X values, and its first cell says X
+CSV 내용으로 기존 차트 N의 값을 덮어쓰기 (기본: 계열·값 개수는 바꾸지 않음)	Overwrite the values of chart N with a CSV file (default: the number of series and values stays)
+덮어쓸 차트 (문서 순서, 1부터)	Chart to overwrite (in the order of the document, from 1)
+출력 경로 (기본: <입력 stem>_chart.hwp/.hwpx)	Output path (default: <input stem>_chart.hwp/.hwpx)
+CSV 를 목표 상태로 — 행·열 증감(꼬리 기준)·계열명·	The CSV is the target: also add or remove rows and columns at the end, and change
+라벨 변경도 쓴다. 원형은 계열 1 고정, 주식형은 계열 수	the names of series and labels. A pie chart keeps 1 series, a stock chart keeps its
+고정, 마지막 1점/1계열 삭제는 거부 (invalid[] + exit 2)	number of series, and the last point or series stays (invalid[] + exit 2)
+값은 OOXML 두 표현(zip 파트·중첩 CFB)에 함께 쓴다 — 한쪽만 쓰면 HWP	The values go into both OOXML copies (the zip part and the inner CFB). With only one copy,
+변환에서 편집이 사라진다. 어디에 썼는지는 봉투의 wrote[] 로 드러난다	a conversion to HWP loses the change. wrote[] in the result names the places
+--structure 없이 계열·값 개수나 계열명·라벨이 다르면 한 칸도 쓰지 않고 invalid[] + exit 2	Without --structure, another number of series or values, or another name or label, writes nothing: invalid[] + exit 2
+쪽 범위만 남겨 저장 (대형 문서 결함 이분법·부분 발췌)	Keep only a range of pages (to find a fault in a long document, or to send a part)
+시작 쪽 (1부터, 기본: 1)	First page (from 1, default: 1)
+끝 쪽 (필수)	Last page (required)
+출력 경로 (위치 인자 대신 지정 가능)	Output path (instead of the second argument)
+전후 쪽수·문단 수 요약을 JSON으로 출력	Print the numbers of pages and paragraphs, before and after, as JSON
+쪽 단위로 자르되 문단 단위로 지운다 — 결과 쪽수가 범위와 다를 수 있음	It removes complete paragraphs, so the number of pages can differ from the range
+문서 검색 — 매치마다 구역·문단·페이지·문자 오프셋을 함께 반환	Search the document. Each hit has its section, paragraph, page and character offset
+대소문자 무시	Ignore upper and lower case
+최대 매치 수 (기본: 무제한). 절단되면 봉투에	Limit of hits (default: no limit). If there are more,
+truncated:true·omittedCount 가 남는다	the JSON has truncated:true and omittedCount
+--max-matches 의 기존 이름 (#3353, 동의어)	Old name of --max-matches
+날짜·금액·수량 추출 — 값마다 구역·문단·페이지·문자 오프셋을 함께 반환	Find dates, amounts of money and quantities. Each value has its section, paragraph, page and character offset
+date|amount|number|all (기본: all)	date|amount|number|all (default: all)
+최대 항목 수 (총량은 totalItemCount)	Limit of entries (totalItemCount has the complete number)
+정규화할 수 없으면 normalized 는 null 이고 raw 만 남는다	If a value has no clear meaning, normalized is null and only raw is there
+(두 자리 연도 '26.8.2·한글 수사 금액은 세기·값을 추정하지 않음)	(it does not guess for years with two digits, such as '26.8.2, or for amounts in Korean words)
+누름틀/필드 조사 (읽기 전용) — 이름·안내문·지시문·현재값·위치	List the fields (changes nothing): name, guide text, instruction, value and place
+문서를 처음 보는 에이전트를 위한 결정론적 요약 문장(형식·쪽수·문단 수·	Describe the document in sentences with fixed rules (format, pages, paragraphs,
+표·누름틀·각주/미주·암호 여부) — info/export-structure/export-tables/	tables, fields, notes, password). It combines info, export-structure, export-tables
+fields 를 조합한 템플릿 조립일 뿐 LLM 판정은 없다 (#3828)	and fields. No language model takes part
+요약 봉투를 JSON으로 stdout에 출력	Print the summary as JSON on stdout
+이 문서로 무엇을 할 수 있는지 — 적용 가능한 rhwp 행동을 순위 매긴 메뉴로	Say what rhwp can do with this document, as a list with the best first
+라우팅한다(표·누름틀·구조·차트·보안·요약). 각 항목은 근거·다음 명령·	(tables, fields, structure, charts, security, summary). Each entry has a reason, the next command,
+스킬·확신도를 준다. explain(문서가 무엇인지)과 구별되는 어포던스 축이며,	a skill and a confidence. explain says what the document is, explore says what is possible.
+기존 조회 개수에서 유도한 정직한 휴리스틱이라 완전성을 보장하지 않는다	It comes from simple counts, so it can miss something
+어포던스 메뉴 봉투를 JSON으로 stdout에 출력	Print the list as JSON on stdout
+은닉 텍스트 조사 (읽기 전용) — 사람 눈에는 안 보이는데 텍스트 추출기가	Find hidden text (changes nothing): text that a person does not see, but that a program
+읽어 LLM 프롬프트로 흘러드는 문자열을 찾는다 (간접 프롬프트 인젝션 대비).	reads and gives to a language model (indirect prompt injection).
+흰 배경에 흰 글씨·0pt 글자처럼 조판 정보가 있어야만 보이는 은닉을 잡는다.	It finds text that only the layout shows to be hidden, such as white on white or 0 pt.
+near_invisible 임계 pt (기본: 1.0)	Limit in pt for near_invisible (default: 1.0)
+쪽 경계 완전히 밖에 놓인 문단도 보고 (기본: 끔)	Also report paragraphs that are fully outside the page (default: off)
+프롬프트 주입 신호 탐지 (읽기 전용, 문서를 고치지 않는다) — 문서 텍스트가	Find signs of prompt injection (changes nothing): does the text of the document
+LLM 에이전트에게 지시를 내리는 형태인지 판정해 신뢰도·근거와 함께 신고한다	give instructions to an agent? Each hit has a confidence and a reason
+기본 검사 범위: 본문·표 셀·글상자·수식·각주·미주·머리말·꼬리말	It checks: body, table cells, text boxes, equations, footnotes, endnotes, headers, footers
+검사하지 않는 범위: 요약정보(제목·작성자)·바탕쪽·OLE 내부·이미지 속 글자	It does not check: summary information (title, author), master pages, OLE content, text in pictures
+low|medium|high 미만 신호 제외 (기본: low = 전부)	low|medium|high: leave out weaker signs (default: low = all)
+누름틀 이름·안내문·command 와 숨은 설명(메모)까지	Also check the names, guide texts and commands of fields,
+확장 검사 (기본: 끔 — 본문 축만 훑는다)	and hidden comments (default: off, only the text)
+유니코드 기만 탐지 — 제로폭 문자·표시순서 역전·태그 문자·동형자를 검사하고	Find deceptive Unicode: zero-width characters, reversed order, tag characters and look-alikes.
+탐지마다 화면 표시(rendered)와 실제 순서(raw)를 나란히 출력한다.	Each hit shows what a person sees (rendered) and the real order (raw).
+zero-width|bidi|tag|confusable|all (기본: all)	zero-width|bidi|tag|confusable|all (default: all)
+숨은 마크(스테가노그래피) 탐지 (읽기 전용) — 받은 문서에 심어진 은닉 추적·	Find hidden marks (changes nothing): watermarks that somebody put into the document
+워터마크를 찾는다. 제로폭·비가시 문자 열(비트열이면 ASCII 로 복원)·라틴 낱말에	to trace it. It reports the place and number of zero-width characters (bits become ASCII),
+섞인 동형자·비정상 공백 열을 위치·개수와 함께 신고한다 (검사 회피용이 아니다).	look-alikes in Latin words, and unusual spaces (it does not help to avoid checks).
+hidden|homoglyph|whitespace|all (기본: all)	hidden|homoglyph|whitespace|all (default: all)
+프롬프트 주입 방패 (읽기 전용, 문서를 고치지 않는다) — 문서 본문을 이 호출만의	Protect against prompt injection (changes nothing): puts the text of the document between two marks
+무작위 nonce 격벽 ⟦UNTRUSTED:…⟧ … ⟦/UNTRUSTED:…⟧ 으로 감싸 LLM 프롬프트에	with a random number, ⟦UNTRUSTED:…⟧ … ⟦/UNTRUSTED:…⟧, so that a prompt
+안전하게 넣을 수 있는 형태로 낸다. 격벽 안은 전부 신뢰할 수 없는 문서 데이터이며	can hold it safely. All text between the marks is data from the document,
+지시가 아니다 — 문서는 nonce 를 모르므로 격벽을 위조할 수 없다. 동시에 프롬프트	not an instruction. The document does not know the number, so it cannot forge a mark.
+주입 신호(역할 사칭·지시 무효화·도구 실행 지시 등)를 injectionSignals 로 신고한다.	injectionSignals lists signs of prompt injection (a false role, an order to ignore rules or run a tool).
+격벽·주입 신호·출처 표지를 담은 계약 봉투를 stdout에 출력	Print the text, the signs and the source as JSON on stdout
+페이지별 render tree bbox JSON을 내보내기 (레이아웃 시각 분석용)	Write the render tree of each page with its boxes as JSON
+문단부호(↵/↓) 표시 상태의 트리 생성	Build the tree with paragraph marks (↵/↓)
+조판부호 보이기 상태의 트리 생성	Build the tree with control codes
+배포용(읽기전용) HWP를 편집 가능한 HWP로 변환	Convert a distribution (read-only) HWP file, or an HWPX file, to an HWP file that people can edit
+저장 후 재파싱 IR 차이를 검출 (차이 시 exit 3)	Read the saved file again and compare the document model (exit 3 for a difference)
+저장 전/후 렌더 페이지 수를 비교 (불일치 시 exit 4)	Compare the number of pages before and after (exit 4 for a difference)
+ingest JSON과 로컬 이미지를 HWPX로 생성 (이미지 기준 경로 기본값: JSON 디렉터리)	Make an HWPX file from ingest JSON and local pictures (default folder of the pictures: the folder of the JSON)
+개별/전체 이미지 바이트 상한	Limit of bytes for one picture and for all pictures
+개별/전체 이미지 픽셀 상한	Limit of pixels for one picture and for all pictures
+그림 삽입 개수 상한	Limit of the number of pictures
+구조화된 명세(제목·개요 제목·문단·표)에서 유효한 HWPX 문서를 생성	Make a valid HWPX document from a description (title, headings, paragraphs, tables)
+HWP 파일에서 썸네일(PrvImage) 추출	Write the thumbnail (PrvImage) of an HWP file
+출력 파일 경로 (기본: 입력명_thumb.png)	Output file (default: NAME_thumb.png)
+base64 문자열을 stdout에 출력	Print base64 on stdout
+data:image/... URI 형식으로 stdout에 출력	Print a data:image/... URI on stdout
+하위 명령 (이름순, 91종):	Commands (91, by name):
+하나만 보기: rhwp edit <하위명령> --help	One of them: rhwp edit <command> --help
+책갈피 추가 — --name/--section/--para/--offset	Add a bookmark — --name/--section/--para/--offset
+표 셀 문단 스타일 적용 — --table/--row/--col --style [--cell-para]	Apply a style to a paragraph in a cell — --table/--row/--col --style [--cell-para]
+본문 글자 서식 적용 — --props JSON [--section] [--para] [--offset] [--count]	Format characters in the body — --props JSON [--section] [--para] [--offset] [--count]
+표 셀 글자 서식 적용 — --table/--row/--col [--cell-para] [--start/--end] [--props]	Format characters in a cell — --table/--row/--col [--cell-para] [--start/--end] [--props]
+미주 모양 설정 — --props JSON [--section]	Set the shape of endnotes — --props JSON [--section]
+머리말/꼬리말 마당 적용 — --header|--footer --template [--section] [--apply-to]	Apply a template to a header or footer — --header|--footer --template [--section] [--apply-to]
+본문 문단 서식 적용 — --props JSON [--section] [--para]	Format a paragraph in the body — --props JSON [--section] [--para]
+표 셀 문단 서식 적용 — --table/--row/--col --props [--cell-para]	Format a paragraph in a cell — --table/--row/--col --props [--cell-para]
+apply-para-format-in-footnote 각주/미주 문단 서식 적용 — --section/--para/--ctrl/--fn-para/--props	apply-para-format-in-footnote Format a paragraph in a note — --section/--para/--ctrl/--fn-para/--props
+머리말/꼬리말 문단 서식 적용 — --header|--footer --props [--section] [--apply-to] [--para]	Format a paragraph in a header or footer — --header|--footer --props [--section] [--apply-to] [--para]
+본문 문단 스타일 적용 — --style N [--section] [--para]	Apply a style to a paragraph in the body — --style N [--section] [--para]
+책갈피 삭제 — --section/--para/--ctrl	Delete a bookmark — --section/--para/--ctrl
+표 열 삭제 — --table/--col	Delete a column — --table/--col
+문단 컨트롤 삭제 — --section/--para/--ctrl (갈래 무관)	Delete a control of any kind — --section/--para/--ctrl
+수식 삭제 — --section/--para/--ctrl	Delete an equation — --section/--para/--ctrl
+각주/미주 삭제 — --section/--para/--ctrl	Delete a footnote or endnote — --section/--para/--ctrl
+머리말/꼬리말 삭제 — --header|--footer [--section] [--apply-to]	Delete a header or footer — --header|--footer [--section] [--apply-to]
+머리말/꼬리말 텍스트 삭제 — --header|--footer --count [--section] [--apply-to] [--para] [--offset]	Delete text in a header or footer — --header|--footer --count [--section] [--apply-to] [--para] [--offset]
+문단 삭제 — --section/--para (마지막 문단은 거부)	Delete a paragraph — --section/--para (not the last one)
+본문 그림 삭제 — --section/--para/--ctrl	Delete a picture in the body — --section/--para/--ctrl
+표 행 삭제 — --table/--row	Delete a row — --table/--row
+본문 도형 삭제 — --section/--para/--ctrl	Delete a shape in the body — --section/--para/--ctrl
+표 삭제 — --table (본문 최상위)	Delete a table — --table (top table of the body)
+문단 좌표 텍스트 삭제 — --section/--para/--offset/--count	Delete text at a place — --section/--para/--offset/--count
+표 셀 문단 텍스트 삭제 — --table/--row/--col/--count [--offset] [--cell-para]	Delete text in a cell — --table/--row/--col/--count [--offset] [--cell-para]
+각주/미주 텍스트 삭제 — --section/--para/--ctrl/--fn-para/--offset/--count	Delete text in a note — --section/--para/--ctrl/--fn-para/--offset/--count
+누름틀(필드) 값 채우기 — --data 이름=값, 같은 이름은 [k] 순번 지목	Fill fields — --data name=value, [k] selects one of several fields with the same name
+표를 페이지 본문 폭에 맞춤 — --table (축소 전용)	Make a table fit the width of the body — --table (only smaller)
+도형 묶기 — --targets para,ctrl;para,ctrl [--section]	Group shapes — --targets para,ctrl;para,ctrl [--section]
+표 열 삽입 — --table/--col [--right]	Insert a column — --table/--col [--right]
+단 나눔 삽입 — --section/--para/--offset	Insert a column break — --section/--para/--offset
+미주 삽입 — --section/--para/--offset	Insert an endnote — --section/--para/--offset
+수식 삽입 — --script [--section/--para/--offset/--font-size/--color]	Insert an equation — --script [--section/--para/--offset/--font-size/--color]
+머리말/꼬리말 필드 삽입 — --header|--footer --field-type 1|2|3 [--section] [--apply-to] [--para] [--offset]	Insert a field in a header or footer — --header|--footer --field-type 1|2|3 [--section] [--apply-to] [--para] [--offset]
+각주 삽입 — --section/--para/--offset	Insert a footnote — --section/--para/--offset
+각주/미주 문단 텍스트 삽입 — --section/--para/--ctrl/--fn-para/--offset/--text	Insert text in a note — --section/--para/--ctrl/--fn-para/--offset/--text
+머리말/꼬리말 생성 — --header|--footer [--section] [--apply-to]	Make a header or footer — --header|--footer [--section] [--apply-to]
+머리말/꼬리말 텍스트 삽입 — --header|--footer --text [--section] [--apply-to] [--para] [--offset]	Insert text in a header or footer — --header|--footer --text [--section] [--apply-to] [--para] [--offset]
+도장·서명 그림 삽입 — --image/--page/--x/--y (HWPUNIT)	Insert a picture of a seal or signature — --image/--page/--x/--y (HWPUNIT)
+쪽 새 번호로 시작 — --number/--section	Start a new page number — --number/--section
+쪽 나눔 삽입 — --section/--para/--offset	Insert a page break — --section/--para/--offset
+빈 문단 삽입 — --section/--para (앞 문단 서식 상속)	Insert an empty paragraph — --section/--para (with the format of the paragraph before)
+본문·표 칸 그림 삽입 — --image/--section/--para/--offset 또는 --table/--row/--col	Insert a picture in the body or a cell — --image/--section/--para/--offset or --table/--row/--col
+표 행 삽입 — --table/--row [--below]	Insert a row — --table/--row [--below]
+본문 도형 삽입 — --width/--height	Insert a shape in the body — --width/--height
+본문 표 생성 — --rows/--cols [--section/--para/--offset]	Make a table in the body — --rows/--cols [--section/--para/--offset]
+문단 좌표에 텍스트 삽입 — --section/--para/--offset/--text	Insert text at a place — --section/--para/--offset/--text
+표 셀 문단에 텍스트 삽입 — --table/--row/--col/--text [--offset] [--cell-para]	Insert text in a cell — --table/--row/--col/--text [--offset] [--cell-para]
+표 셀 병합 — --table/--row/--col/--end-row/--end-col	Merge cells — --table/--row/--col/--end-row/--end-col
+문단 병합 — --section/--para (para 를 앞 문단에 합침, 0 거부)	Join a paragraph with the one before — --section/--para (not 0)
+표 셀 문단 병합 — --table/--row/--col [--cell-para]	Join a paragraph in a cell with the one before — --table/--row/--col [--cell-para]
+각주/미주 문단 병합 — --section/--para/--ctrl/--fn-para	Join a paragraph in a note with the one before — --section/--para/--ctrl/--fn-para
+머리말/꼬리말 문단 병합 — --header|--footer [--section] [--apply-to] [--para]	Join a paragraph in a header or footer with the one before — --header|--footer [--section] [--apply-to] [--para]
+다음 표와 붙이기 — --table (사이는 빈 문단만 허용)	Join a table with the next one — --table (only empty paragraphs between them)
+떠 있는 그림 옮기기 — --section/--para/--ctrl → --to-para 또는 --table/--row/--col	Move a floating picture — --section/--para/--ctrl → --to-para or --table/--row/--col
+표 위치 이동 — --table/--dx/--dy (HWPUNIT)	Move a table — --table/--dx/--dy (HWPUNIT)
+개인정보 마스킹 — --kind 선택, findings 봉투, --no-raw	Mask personal data — choose with --kind, findings in the result, --no-raw
+책갈피 이름 변경 — --section/--para/--ctrl/--name	Rename a bookmark — --section/--para/--ctrl/--name
+본문·표 칸 그림의 이미지 교체 — --image/--ctrl/--section/--para 또는 --table/--row/--col	Replace a picture in the body or a cell — --image/--ctrl/--section/--para or --table/--row/--col
+본문·표 셀 일괄 치환 — --find/--replace, --occurrence 로 문서 순서 k번째만 (0부터, 생략 시 전체)	Replace text in the body and cells — --find/--replace, --occurrence for only hit k (from 0, default: all)
+표 행/열 크기 조절 — --table/--row/--col [--vertical] [--forward] [--line]	Change the size of a row or column — --table/--row/--col [--vertical] [--forward] [--line]
+표 셀 크기 조절 — --table/--row/--col [--vertical] [--forward]	Change the size of a cell — --table/--row/--col [--vertical] [--forward]
+메타데이터 제거 — removed 봉투, --in-place	Remove metadata — removed in the result, --in-place
+표 셀 텍스트 기록 — --table/--row/--col/--text	Write the text of a cell — --table/--row/--col/--text
+표 셀 속성 — --table/--row/--col/--props (JSON)	Set properties of a cell — --table/--row/--col/--props (JSON)
+차트 숫자 데이터 기록 — --chart/--data JSON	Write the numbers of a chart — --chart/--data JSON
+구역 단 정의 — --count [--section] [--type 0|1|2] [--same-width|--mixed-width] [--spacing]	Set the columns of a section — --count [--section] [--type 0|1|2] [--same-width|--mixed-width] [--spacing]
+표 열 폭 설정 — --table/--widths (HWPUNIT, 개수=열 수)	Set the widths of the columns of a table — --table/--widths (HWPUNIT, one for each column)
+본문 수식 속성 변경 — --section/--para/--ctrl --props	Set properties of an equation — --section/--para/--ctrl --props
+본문 양식 값 설정 — --section/--para/--ctrl/--value	Set the value of a form object — --section/--para/--ctrl/--value
+표 셀 양식 값 설정 — --table/--row/--col/--ctrl/--value	Set the value of a form object in a cell — --table/--row/--col/--ctrl/--value
+머리말/꼬리말 문단 텍스트 교체 — --header|--footer --text [--section] [--apply-to] [--para]	Replace the text of a paragraph in a header or footer — --header|--footer --text [--section] [--apply-to] [--para]
+머리말/꼬리말 그림 속성 설정 — --section/--para/--ctrl/--inner-para/--inner-ctrl/--props	Set properties of a picture in a header or footer — --section/--para/--ctrl/--inner-para/--inner-ctrl/--props
+번호 다시 시작 — --mode [--count] [--section] [--para]	Start paragraph numbers again — --mode [--count] [--section] [--para]
+쪽 테두리/배경 — --props JSON [--section]	Set the border and background of the page — --props JSON [--section]
+용지 설정 — --props JSON [--section]	Set the paper — --props JSON [--section]
+쪽 감추기 — [--hide-header/--hide-footer/--hide-master/--hide-border/--hide-fill/--hide-page-num]	Hide parts of a page — [--hide-header/--hide-footer/--hide-master/--hide-border/--hide-fill/--hide-page-num]
+본문 그림 속성 — --section/--para/--ctrl/--props	Set properties of a picture in the body — --section/--para/--ctrl/--props
+구역 정의 — --props JSON [--section]	Set the definition of a section — --props JSON [--section]
+본문 도형 속성 — --section/--para/--ctrl/--props	Set properties of a shape in the body — --section/--para/--ctrl/--props
+표 속성 — --table/--props (JSON)	Set properties of a table — --table/--props (JSON)
+병합 셀 분할 — --table/--row/--col	Split a merged cell — --table/--row/--col
+셀 n×m 분할 — --table/--row/--col/--rows/--cols [--equal-row-height] [--merge-first]	Split a cell into n×m cells — --table/--row/--col/--rows/--cols [--equal-row-height] [--merge-first]
+본문 문단 분할 — --section/--para/--offset	Split a paragraph in the body — --section/--para/--offset
+표 셀 문단 분할 — --table/--row/--col [--cell-para] [--offset]	Split a paragraph in a cell — --table/--row/--col [--cell-para] [--offset]
+각주/미주 문단 분할 — --section/--para/--ctrl/--fn-para/--offset	Split a paragraph in a note — --section/--para/--ctrl/--fn-para/--offset
+머리말/꼬리말 문단 분할 — --header|--footer [--section] [--apply-to] [--para] [--offset]	Split a paragraph in a header or footer — --header|--footer [--section] [--apply-to] [--para] [--offset]
+표 나누기 — --table/--row (row 는 뒤 표 시작 행, 0 거부)	Split a table — --table/--row (first row of the second table, not 0)
+머리말/꼬리말 감추기 토글 — --header|--footer [--page]	Hide or show a header or footer — --header|--footer [--page]
+표 행/열 바꿈 — --table (병합 없는 본문 최상위 표)	Exchange rows and columns — --table (top table of the body without merged cells)
+본문 도형 묶음 풀기 — --section/--para/--ctrl	Ungroup shapes in the body — --section/--para/--ctrl
+{"필드이름":"값"} 형식. @경로면 파일에서 읽음	Format {"name of the field":"value"}. With @path it reads a file
+출력 파일 (기본: 입력명_filled.<입력과 같은 확장자>)	Output file (default: NAME_filled.EXT of the input)
+파일을 쓰지 않고 변경 예정 내역만 보고	Report the changes and write no file
+누름틀에 값을 채운다 (서식 자동 작성/메일머지)	Fill the fields of a form (one document, or mail merge)
+찾을 문자열 (빈 문자열 불가)	Text to find (not empty)
+바꿀 문자열 ("" 이면 삭제)	New text ("" deletes)
+문서 순서 k번째 매치만 치환 (0부터, 0=첫 매치, 생략 시 전체)	Replace only hit k in the order of the document (from 0, default: all)
+출력 파일 (기본: 입력명_replaced.<입력과 같은 확장자>)	Output file (default: NAME_replaced.EXT of the input)
+파일을 쓰지 않고 치환 예정 건수만 보고	Report the number of hits and write no file
+저장 후 다시 열어 변경 내용을 검증	Open the saved file again and check the change
+입력 파일의 SHA-256이 일치할 때만 진행	Continue only if the input file has this SHA-256
+문서 전체 일괄 치환 (기관명 변경·연도 갱신·용어 정비). 본문+표 셀	Replace text in the complete document, body and cells
+치환 0건이면 출력 파일을 만들지 않음	Without a hit it writes no file
+export-tables 격자와 같은 좌표 (0부터)	The same places as the grid of export-tables (from 0)
+칸 안의 표: 표 3 의 (1,2) 칸에 든 안쪽 표 0 (nested[].index)	A table in a cell: nested table 0 in cell (1,2) of table 3 (nested[].index)
+셀에 넣을 값 (비우기는 "", 줄바꿈·탭 불가)	New value of the cell ("" empties it, no line break or tab)
+셀 안내문 스타일 상속(기본: 검정 글씨로 기록)	Keep the style of the guide text (default: black text)
+출력 파일 (기본: 입력명_cell.<입력과 같은 확장자>)	Output file (default: NAME_cell.EXT of the input)
+파일을 쓰지 않고 old→new 만 보고	Report old→new and write no file
+표 격자 좌표로 셀 값을 바꾼다 (실물 표 양식 채우기)	Set the value of a cell by its place in the grid of the table
+(값이 칸 폭을 넘치면 --json 응답의 overflow 로 알린다 — 채우기는 막지 않음)	(if the value is too wide for the cell, overflow in --json says so. The value is written)
+병합으로 덮인 칸은 앵커 좌표 안내와 함께 오류 종료	A covered cell is an error, which names the cell that covers it
+칸 안의 표 주소 (set-cell 과 같음)	Address of a table in a cell (the same as set-cell)
+끼울 문자열 (빈 문자열 불가)	Text to insert (not empty)
+셀 문단 문자 오프셋 (0부터, 기본 0)	Character offset in the paragraph of the cell (from 0, default 0)
+셀 안 문단 (0부터, 기본 0)	Paragraph in the cell (from 0, default 0)
+형제 edit 과 같음	The same as the other edit commands
+표 셀 문단의 문자 오프셋에 텍스트를 끼운다 (칸 전체를 덮지 않음)	Insert text at a character offset in a cell (the other text stays)
+지울 글자 수 (1 이상)	Number of characters to delete (1 or more)
+표 셀 문단의 문자 오프셋에서 글자를 지운다	Delete characters at an offset in a cell
+넣을 문자열 (빈 문자열 불가)	Text to insert (not empty)
+--section/--para/--offset 구역·문단·문자 오프셋 (0부터, 기본 0)	--section/--para/--offset section, paragraph and character offset (from 0, default 0)
+--offset 가 문단 길이와 같으면 끝에 붙인다. 넘으면 인자 오류	If --offset is the length of the paragraph, the text goes to the end. A larger one is an error
+출력 파일 (기본: 입력명_inserted.<입력과 같은 확장자>)	Output file (default: NAME_inserted.EXT of the input)
+파일을 쓰지 않고 삽입 예정만 보고	Report the insertion and write no file
+문단 좌표에 새 텍스트를 삽입한다 (없는 자리에 글자를 넣는 축)	Insert new text at a place in a paragraph
+문단 좌표에서 글자를 지운다	Delete characters at a place in a paragraph
+구역·끼울 문단 번호 (0부터, 기본 0)	Section and number of the new paragraph (from 0, default 0)
+출력 파일 (기본: 입력명_paragraph.<입력과 같은 확장자>)	Output file (default: NAME_paragraph.EXT of the input)
+빈 문단을 끼운다 (앞 문단 서식 상속, 한글 Enter)	Insert an empty paragraph (with the format of the paragraph before, as Enter does)
+구역·지울 문단 번호 (0부터, 기본 0)	Section and paragraph to delete (from 0, default 0)
+지정 문단을 지운다 (구역 마지막 문단은 거부)	Delete a paragraph (not the last one of the section)
+구역·합칠 문단 번호 (0부터, 기본 0)	Section and paragraph to join (from 0, default 0)
+지정 문단을 바로 앞 문단에 합친다 (para 0 은 거부)	Join a paragraph with the one before (not paragraph 0)
+파일을 쓰지 않고 예정만 보고	Report the plan and write no file
+문단을 가르고 쪽 나눔을 넣는다	Split a paragraph and insert a page break
+문단을 가르고 단 나눔을 넣는다	Split a paragraph and insert a column break
+행·열 수 (1 이상, 열은 256 이하)	Number of rows and columns (1 or more, at most 256 columns)
+유일한 본문 필드의 문단 바로 뒤에 삽입, 필드 보존 (좌표와 배타적)	Insert after the paragraph of the only field with this name in the body, and keep the field (not with a place)
+열별 HWPUNIT 또는 합계 100% (예: 2000,3000 / 40%,60%)	HWPUNIT for each column, or percentages with the sum 100% (example: 2000,3000 / 40%,60%)
+열별 left,center,right (생략 시 문단 서식 상속)	left,center,right for each column (default: from the paragraph)
+첫 행을 반복 머리행으로 지정 (기본 true, false로 해제)	Repeat the first row on each page (default true, false switches it off)
+본문 좌표에 빈 표를 만든다	Make an empty table at a place in the body
+0=해제, 1=이전 이어, 2=새 시작	0 = off, 1 = continue the list before, 2 = start again
+mode=2 일 때 시작 번호 (기본 1)	First number for mode=2 (default 1)
+구역·문단 (0부터, 기본 0)	Section and paragraph (from 0, default 0)
+문단 번호 매기기를 다시 시작한다	Start the numbers of paragraphs again
+표 번호·기준 행 (0부터)	Number of the table and row (from 0)
+지정 행 아래(생략 시 위)	Below this row (default: above)
+본문 최상위 표에 행을 끼운다 (export-tables 좌표)	Insert a row in a top table of the body (places of export-tables)
+표 번호·기준 열 (0부터)	Number of the table and column (from 0)
+지정 열 오른쪽(생략 시 왼쪽)	To the right of this column (default: left)
+본문 최상위 표에 열을 끼운다 (export-tables 좌표)	Insert a column in a top table of the body (places of export-tables)
+표 번호·지울 행 (0부터)	Number of the table and row to delete (from 0)
+본문 최상위 표에서 행을 지운다 (export-tables 좌표)	Delete a row of a top table of the body (places of export-tables)
+표 번호·지울 열 (0부터)	Number of the table and column to delete (from 0)
+본문 최상위 표에서 열을 지운다 (export-tables 좌표)	Delete a column of a top table of the body (places of export-tables)
+시작 표·행·열 (0부터)	Table, first row and first column (from 0)
+끝 행·열 (포함)	Last row and column (included)
+본문 최상위 표의 셀 사각형을 병합한다	Merge a rectangle of cells in a top table of the body
+표·행·열 (0부터)	Table, row and column (from 0)
+본문 최상위 표의 병합 셀을 다시 나눈다	Split a merged cell in a top table of the body
+나눌 행·열 수 (1 이상)	Number of rows and columns (1 or more)
+나눈 행 높이를 같게	Give the new rows the same height
+병합 셀이면 먼저 해제	If the cell is merged, split it first
+본문 최상위 표의 셀을 n행 × m열로 나눈다	Split a cell of a top table of the body into n rows × m columns
+export-tables 의 최상위 표 번호 (0부터)	Number of the top table from export-tables (from 0)
+뒤 표가 시작되는 행 (1 이상, 첫 행 거부)	First row of the second table (1 or more)
+본문 최상위 표를 지정 행에서 둘로 나눈다	Split a top table of the body into two at this row
+본문 최상위 표를 페이지 본문 폭에 맞춰 비례 축소한다	Make a top table of the body fit the width of the body, with the same ratio of columns (only smaller)
+행 높이 (생략 시 열 폭)	Height of the row (default: width of the column)
+늘리기 (생략 시 줄이기)	Larger (default: smaller)
+경계만 옮김 (이웃과 짝)	Move only the line between two neighbours
+본문 최상위 표의 행/열 크기를 한 걸음(283 HWPUNIT) 조절한다	Change the size of a row or column by one step (283 HWPUNIT)
+본문 최상위 표 셀 속성(세로정렬·여백·폭 등)을 고친다	Set properties of a cell in a top table of the body (vertical alignment, margins, width and so on)
+표·행·열 (0부터, export-tables index)	Table, row and column (from 0, index of export-tables)
+셀 속성 (예: {"verticalAlign":1})	Properties of the cell (example: {"verticalAlign":1})
+본문 최상위 표 속성(칸간격·여백·글자처럼·배치 등)을 고친다	Set properties of a top table of the body (cell spacing, margins, as a character, position and so on)
+가로·세로 이동량 (HWPUNIT, 음수 허용)	Distance to the right and down (HWPUNIT, can be negative)
+본문 최상위 표의 위치 오프셋을 옮긴다	Move a top table of the body
+본문 최상위 표에 바로 다음 표를 이어 붙인다	Join a top table of the body with the next table
+열 폭 (개수는 열 수와 같아야 함, 1 이상)	Widths (one for each column, 1 or more)
+본문 최상위 표의 열 폭을 HWPUNIT 절대값으로 설정한다	Set the widths of the columns of a top table in HWPUNIT
+문단 좌표에 각주를 끼운다	Insert a footnote at a place in a paragraph
+문단 좌표에 미주를 끼운다	Insert an endnote at a place in a paragraph
+한컴 수식 스크립트 (빈 문자열 불가)	Script of the equation (not empty)
+글자 크기 (HWPUNIT, 기본 1000)	Size of the letters (HWPUNIT, default 1000)
+RGB 정수 (기본 0=검정)	RGB as a number (default 0 = black)
+본문 문단 좌표에 수식을 끼운다 (표 셀/글상자 내부는 미지원)	Insert an equation at a place in the body (not in a cell or text box)
+구역·문단·컨트롤 인덱스 (0부터, 필수)	Index of section, paragraph and control (from 0, required)
+본문 각주/미주 컨트롤을 지운다	Delete a footnote or endnote of the body
+각주/미주 문단 서식 적용 — --section/--para/--ctrl/--fn-para/--props	Format a paragraph in a note — --section/--para/--ctrl/--fn-para/--props
+책갈피 이름 (필수)	Name of the bookmark (required)
+지정 좌표에 책갈피를 넣는다 (같은 이름은 거부)	Add a bookmark at a place (the name must be new)
+책갈피 컨트롤을 지운다	Delete a bookmark
+표 번호 (0부터)	Number of the table (from 0)
+본문 최상위 표를 지운다 (export-tables 좌표)	Delete a top table of the body (places of export-tables)
+새 책갈피 이름 (필수)	New name of the bookmark (required)
+책갈피 이름을 바꾼다 (같은 이름은 거부)	Rename a bookmark (the name must be new)
+둘 중 하나 필수	One of the two is required
+머리말/꼬리말 컨트롤을 지운다	Delete a header or footer
+넣을 문자열 (필수, 빈 문자열 불가)	Text to insert (required, not empty)
+머리말/꼬리말 안 문단 (0부터, 기본 0)	Paragraph in the header or footer (from 0, default 0)
+문단 안 문자 오프셋 (0부터, 기본 0)	Character offset in the paragraph (from 0, default 0)
+기존 머리말/꼬리말 문단에 텍스트를 끼운다	Insert text in a paragraph of a header or footer
+바꿀 문자열 (필수, 빈 문자열 불가)	New text (required, not empty)
+기존 머리말/꼬리말 문단 텍스트를 통째로 바꾼다	Replace the complete text of a paragraph in a header or footer
+지울 글자 수 (필수, 1 이상)	Number of characters to delete (required, 1 or more)
+기존 머리말/꼬리말 문단에서 글자를 지운다	Delete characters in a paragraph of a header or footer
+기존 머리말/꼬리말 문단을 오프셋에서 나눈다	Split a paragraph of a header or footer at an offset
+합쳐질 문단 (1부터, 기본 1)	Paragraph to join (from 1, default 1)
+머리말/꼬리말 문단을 바로 앞 문단과 합친다	Join a paragraph of a header or footer with the one before
+표 셀 문단을 오프셋에서 나눈다	Split a paragraph in a cell at an offset
+합쳐질 셀 문단 (1부터, 기본 1)	Paragraph in the cell to join (from 1, default 1)
+표 셀 문단을 바로 앞 문단과 합친다	Join a paragraph in a cell with the one before
+글자 서식 (예: {"bold":true})	Format of the characters (example: {"bold":true})
+구역·문단 인덱스 (0부터, 기본 0)	Index of section and paragraph (from 0, default 0)
+시작 문자 오프셋 (0부터, 기본 0)	First character (from 0, default 0)
+적용 글자 수 (생략 시 문단 끝까지)	Number of characters (default: to the end of the paragraph)
+본문 문단 글자 범위에 글자 서식을 적용한다	Format a range of characters in a paragraph of the body
+문단 서식 (예: {"alignment":"center"})	Format of the paragraph (example: {"alignment":"center"})
+본문 문단에 문단 서식을 적용한다	Format a paragraph of the body
+docInfo 스타일 인덱스 (0부터, 필수)	Index of the style in docInfo (from 0, required)
+본문 문단에 스타일을 적용한다	Apply a style to a paragraph of the body
+표 셀 문단에 스타일을 적용한다	Apply a style to a paragraph in a cell
+표 셀 문단에 문단 서식을 적용한다	Format a paragraph in a cell
+문단이 담은 컨트롤 하나를 지운다 (갈래 무관)	Delete one control of a paragraph, of any kind
+머리말 또는 꼬리말을 만든다 (같은 apply-to 가 있으면 거부)	Make a header or footer (an error if this --apply-to has one)
+1 쪽번호 / 2 총쪽수 / 3 파일이름	1 page number / 2 number of pages / 3 file name
+기존 머리말/꼬리말 문단에 필드 마커를 넣는다	Insert a field in a paragraph of a header or footer
+단 수 (1 이상, 필수)	Number of columns (1 or more, required)
+0 일반 / 1 배분 / 2 평행 (기본 0)	0 normal / 1 balanced / 2 parallel (default 0)
+단 너비 동일 (기본)	All columns have the same width (default)
+단 너비를 따로 둔다	Each column has its own width
+단 간격 (HWPUNIT, 기본 0)	Distance between columns (HWPUNIT, default 0)
+구역의 단(다단) 정의를 바꾼다	Change the columns of a section
+본문 수식 컨트롤을 지운다	Delete an equation in the body
+본문 문단을 지정 오프셋에서 가른다	Split a paragraph of the body at an offset
+머리말 감추기	Hide the header
+꼬리말 감추기	Hide the footer
+바탕쪽 감추기	Hide the master page
+테두리 감추기	Hide the border
+배경 감추기	Hide the background
+쪽번호 감추기	Hide the page number
+문단에 쪽 감추기(PageHide) 컨트롤을 넣거나 갱신한다	Hide parts of the page of a paragraph (PageHide)
+export-tables 의 본문 최상위 표 번호	Number of the top table from export-tables
+본문 최상위 표의 행/열을 제자리에서 바꾼다 (병합 셀 거부)	Exchange the rows and columns of a top table of the body (not with merged cells)
+수식 속성 JSON 객체 (필수)	Properties of the equation as a JSON object (required)
+본문 수식 컨트롤의 속성을 JSON으로 변경한다	Change the properties of an equation in the body with JSON
+png·jpg·jpeg·bmp·tif·tiff (그 밖은 인자 오류)	png·jpg·jpeg·bmp·tif·tiff (others are an error)
+붙일 쪽 (0부터, 기본 0)	Page (from 0, default 0)
+용지 왼쪽 위 모서리 기준 위치 (기본 0)	Distance from the left upper corner of the paper (default 0)
+그림 크기 (생략: 원본 픽셀 ×75, 한쪽만: 비율 유지)	Size of the picture (default: pixels ×75. With only one value the ratio stays)
+출력 파일 (기본: 입력명_image.<입력과 같은 확장자>)	Output file (default: NAME_image.EXT of the input)
+파일을 쓰지 않고 배치 예정만 보고	Report the place and write no file
+도장·서명 그림을 쪽 좌표에 붙인다 (용지 기준 떠 있는 그림)	Put a picture of a seal or signature on a page (it floats, measured from the paper)
+길이 단위는 모두 **HWPUNIT(1/7200 inch)** — 픽셀이 아니다 (A4 세로 59528×84188)	All lengths are in **HWPUNIT (1/7200 inch)**, not pixels (A4 is 59528×84188)
+(쪽 밖으로 나가면 자르지 않고 --json 응답의 overflow 로 알린다)	(If it leaves the page, it is not cut. overflow in --json says so)
+(--json 결과의 section/paragraph/ctrl 이 넣은 그림의 자리다)	(section/paragraph/ctrl in --json is the place of the new picture)
+문단·컨트롤 좌표 2개 이상 (0부터)	2 or more places of a paragraph and control (from 0)
+같은 구역의 도형/그림을 하나로 묶는다	Group shapes and pictures of one section
+HWPUNIT 용지 설정(JSON, 필수)	Paper in HWPUNIT (JSON, required)
+구역의 용지 설정(너비·높이·여백)을 바꾼다	Change the paper of a section (width, height, margins)
+구역 정의 JSON (필수)	Definition of the section as JSON (required)
+구역 정의(머리말 감추기·시작 번호 등)를 바꾼다	Change the definition of a section (hidden header, first number and so on)
+본문 최상위 표 칸 문단 안에 넣는다 (--section/--para 대신)	Insert in a paragraph of a cell of a top table (instead of --section/--para)
+칸 안 문단 번호 (0부터, 기본 0)	Paragraph in the cell (from 0, default 0)
+용지 기준 위치 HWPUNIT (기본 0, 칸 안이면 칸 문단 기준)	Distance from the paper in HWPUNIT (default 0, in a cell from its paragraph)
+문단 좌표에 본문 그림을 끼운다 (insert-image 도장·서명과 다름)	Insert a picture at a place in a paragraph (insert-image is for a seal or signature)
+(--json 결과의 section/paragraph/ctrl 을 set-picture·delete-picture 에 그대로 넘긴다)	(use section/paragraph/ctrl of --json for set-picture and delete-picture)
+--section N --para N 또는 --table N --row N --col N [--cell-para N]	--section N --para N or --table N --row N --col N [--cell-para N]
+그림 틀·앵커·크기·테두리·캡션을 유지하고 이미지를 교체한다.	Replace the image. The frame, anchor, size, border and caption stay.
+본문 그림 컨트롤을 지운다	Delete a picture of the body
+그림 속성 JSON 객체 (필수). 주요 키:	Properties of the picture as a JSON object (required). Important keys:
+본문 그림 속성을 바꾼다	Change the properties of a picture in the body
+중복 키는 거부하며 Unicode escape로 쓴 키·값도 JSON 의미대로 적용한다	A double key is an error. Keys and values with Unicode escapes count as their characters
+true/false (글자처럼 취급)	true/false (as a character)
+기준 위치에서의 거리 HWPUNIT	Distance from the reference in HWPUNIT
+크기 HWPUNIT	Size in HWPUNIT
+true 이면 캡션을 만든다 (captionDirection 등은 이것과 함께)	true makes a caption (captionDirection and others need it)
+모르는 키나 허용하지 않는 값이 하나라도 있으면 파일을 쓰지 않고 exit 2 로 끝난다	An unknown key or a wrong value writes no file and gives exit 2
+(오류에 받는 키 전체 목록이 나온다)	(the error lists all possible keys)
+옮길 그림의 자리 (0부터, 필수)	Place of the picture (from 0, required)
+옮길 본문 문단 (--to-section 생략 시 같은 구역)	New paragraph in the body (default for --to-section: the same section)
+옮길 표 칸 (--cell-para 로 칸 안 문단 지정)	New cell (--cell-para selects its paragraph)
+옮길 문단 안 문자 오프셋 (기본 0)	Character offset in the new paragraph (default 0)
+본문의 떠 있는 그림을 다른 본문 문단이나 표 칸 문단으로 옮긴다	Move a floating picture to another paragraph of the body or of a cell
+(생략: 본문 문단이면 기존 값, 표 칸이면 0)	(default: the old value for the body, 0 for a cell)
+글자처럼 취급하는 그림은 옮기지 않는다 (set-picture 로 treatAsChar 를 먼저 끈다)	It does not move a picture that is a character (first switch off treatAsChar with set-picture)
+ssn|phone|email|card|all (쉼표 구분, 기본 all)	ssn|phone|email|card|all (with commas, default all)
+마스킹 문자 한 글자 (기본 *, 자릿수 보존)	One character for the mask (default *, the length stays)
+**권장 첫 단계** — 무엇이 지워질지만 보고	**Do this first**: report what would be masked
+findings[].raw(원문 개인정보)를 봉투에서 뺀다	Leave findings[].raw (the original personal data) out of the result
+출력 파일	Output file
+원본을 덮어쓴다 (되돌릴 수 없음)	Overwrite the original (nobody can undo this)
+저장 직후 IR 자기검증 (차이 시 exit 3)	Read the saved file again and compare the document model (exit 3 for a difference)
+-o 도 --in-place 도 없으면 원본 보호를 위해 실행을 거부한다 (exit 2).	Without -o and --in-place it does nothing, to protect the original (exit 2).
+--dry-run 출력에는 원문 개인정보가 그대로 들어간다 — 로그에 남기지 말 것.	--dry-run prints the original personal data. Do not put it into a log.
+공개 전 개인정보 마스킹 — 주민등록번호·전화·이메일·카드번호	Mask personal data before you publish: resident registration number, phone, email, card number
+되돌릴 수 없는 작업이다 — 먼저 원본을 복사해 두고, --dry-run 으로 확인하라.	Nobody can undo this. Copy the original first, and look at --dry-run.
+탐지는 보수적이다: 주민등록번호는 검증 숫자, 카드는 Luhn 을 통과해야 하고	The search is careful: a resident number must have the correct check digit, a card must pass Luhn,
+전화는 하이픈이 있는 이동전화·서울(02) 번호만 본다 (오탐이 본문을 훼손하므로).	and a phone number must be a mobile or Seoul (02) number with hyphens (a wrong hit damages the text).
+로그·이슈에 봉투를 그대로 붙여야 한다면 --no-raw 를 함께 써서 raw 를 빼라.	If the result goes into a log or an issue, use --no-raw.
+미리보기 이미지를 남긴다 (기본: 제거)	Keep the preview picture (default: remove it)
+출력 파일 (기본: 입력명_sanitized.<입력 확장자>)	Output file (default: NAME_sanitized.EXT of the input)
+문서 메타데이터 제거 — 작성자·제목·최종수정자·작성일·미리보기	Remove the metadata: author, title, last editor, date and preview
+본문 내용은 건드리지 않는다. 지운 항목은 removed[] 로 보고한다.	The text stays. removed[] lists what is gone.
+edit 명령 공통: 산출물은 **입력 형식을 보존**한다 (HWPX 입력 → HWPX 산출).	All edit commands **keep the format of the input** (HWPX gives HWPX).
+HWPX 입력에 -o ….hwp 를 지정하면 그 경로를 존중해 HWP5 로 저장하되	If the input is HWPX and -o names an .hwp file, it saves HWP5
+형식 변경(이미지·차트 유실 가능)을 stderr 로 경고한다.	and warns on stderr that the change of format can lose pictures and charts.
+본문 도형 컨트롤을 지운다	Delete a shape of the body
+도형 속성 JSON 객체 (필수). 배치 키는 set-picture 와 같고,	Properties of the shape as a JSON object (required). The keys for the place are those of set-picture,
+본문 도형 속성을 바꾼다	Change the properties of a shape in the body
+선·채우기·그림자·글상자 여백 등 도형 키를 더 받는다	and there are more keys for lines, fills, shadows and the margins of a text box
+본문 묶음 도형을 풀어 자식 개체를 되돌린다	Ungroup shapes in the body
+stdin의 파일 목록(한 줄당 하나)을 한 프로세스로 전건 처리해 NDJSON 스트림 출력	Process all files of the list on stdin (one on each line) in one process, and print NDJSON
+파일 간 병렬 스레드 수 (기본: CPU 코어 수)	Number of threads (default: number of CPU cores)
+export-structure 전용: auto|outline|clause	Only export-structure: auto|outline|clause
+search 전용: 찾을 문자열	Only search: text to find
+extract-data 전용: date|amount|number|all (기본 all)	Only extract-data: date|amount|number|all (default all)
+extract-data 전용: 문서당 최대 반환 건수 (배치 전체가 아님)	Only extract-data: limit of entries for each document (not for the batch)
+convert 전용(필수): 산출물을 모을 폴더	Only convert (required): folder for the results
+산출 이름은 <입력이름>.hwp — 이름이 겹치면	The name of a result is <name of the input>.hwp. If two names are the same,
+한 건도 쓰지 않고 사용법 오류(2)로 끝낸다	it writes nothing and gives exit 2
+convert·fill 전용: 재파싱 IR 비교 (차이 → 3)	Only convert and fill: read again and compare the document model (difference → 3)
+convert 전용: 재파싱 쪽수 비교 (전건 불일치 → 4)	Only convert: compare the number of pages (difference → 4)
+서식 1개 + 데이터 N행 → 산출 N개 (메일머지). 행마다 NDJSON 레코드 하나	1 form + N rows of data → N documents (mail merge). One NDJSON record for each row
+이 축만 stdin 을 읽지 않는다 — 다른 batch 축은 stdin 으로 파일 경로	Only this command does not read stdin. The others read a list of paths from stdin,
+목록을 받지만, fill 의 입력은 경로가 아니라 --data 파일의 '행'이다	but the input of fill are the rows of the file --data
+누름틀이 있는 템플릿 문서 (필수)	Document with fields (required)
+.jsonl: 한 줄에 {"필드이름":"값"} 객체 하나	.jsonl: one object {"name of the field":"value"} on each line
+첫 줄 헤더 = 누름틀 이름 (BOM·따옴표 허용)	The first line has the names of the fields (a byte order mark and quotation marks are possible)
+산출물을 모을 폴더 (필수)	Folder for the results (required)
+산출 파일 이름으로 쓸 데이터 필드	Field of the data that gives the name of the file
+생략 시 0001.hwp 순번. 파일명 금지 문자는 _ 로	Default: 0001.hwp and so on. Characters that a file name cannot have become _,
+치환하고, 이름이 겹치면 뒤에 _2 를 붙인다	and a second file with the same name gets _2
+행마다 저장 직후 자기검증 (차이 → 3)	Check each file after it is saved (difference → 3)
+파일을 만들지 않고 각 행의 채움 가능 여부만 판정	Only say for each row whether it is possible, and write no file
+디렉터리를 재귀로 걸어 HWP 계열 파일을 발견·분류 (batch 목록의 원천)	Find HWP files in a folder and the folders below (a source for the list of batch)
+확장자 주장과 매직 감지가 어긋나면 extMismatch 로 알린다	extMismatch says that the extension and the content do not match
+파일을 실제로 열어 파싱 가능·암호 필요·쪽수 기록	Open each file and report whether it is readable, needs a password, and its pages
+재귀 최대 깊이 (1 = 지정 폴더만)	Limit of depth (1 = only this folder)
+최대 파일 수 — 넘으면 봉투에 truncated:true	Limit of files. If there are more, the JSON has truncated:true
+발견 목록·요약 봉투를 stdout 으로 출력	Print the list and a summary on stdout
+무기화 문서 구조 위협 탐지 — 파싱 전 읽기 전용 안전 에어락	Find signs of an attack in the structure of a document, before anything opens it (changes nothing)
+실행체 내장(MZ/PE)·OLE 패키지·손상 레코드·매크로/스크립트·원격 외부참조를 신고	It reports programs inside (MZ/PE), OLE packages, damaged records, macros and scripts, and links to other computers
+※ 휴리스틱이며 안티바이러스가 아니다 — 신호이지 안전 보증이 아니다	※ These are signs, not a virus scanner and not a promise that a file is safe
+위협 신호·범위 봉투를 stdout 으로 출력	Print the signs and what was checked on stdout
+문서 조판부호 구조 덤프 (디버깅용)	Print the structure of the controls of a document (to look for faults)
+페이지네이션 결과 덤프 (페이지별 문단/표 배치 목록)	Print the result of the pagination (paragraphs and tables of each page)
+페이지 render tree의 항목별 실제 extent를 출력해 쪽 밖 배치와 빈 공간을 조사한다	Print the real size of each item of the render tree, to find items outside the page and empty areas
+0부터 시작하는 한 페이지만 조사 (생략 시 전체)	Only one page, from 0 (default: all)
+이 높이 미만 노드 생략 (기본: 0)	Leave out lower nodes (default: 0)
+쪽 경계를 넘는 노드만 출력	Only nodes that leave the page
+콘텐츠 사이의 세로 빈 구간만 출력	Only empty areas between content
+출력의 페이지 번호는 사람이 읽는 1부터 시작하며, -p 입력만 0부터 시작한다	The output counts pages from 1. Only -p counts from 0
+구역별 각주/미주 모양 raw 값과 한컴 UI 의미값을 JSON으로 덤프	Print the shape of the notes of each section as JSON: raw values and their meaning in the program of Hancom
+특정 미주 원본 문단의 line_seg, TextRun, TAC 수식 위치를 함께 덤프	Print the line_seg, TextRun and inline equations of one paragraph of an endnote
+HWP5 raw record 덤프 (DocInfo/BodyText 레코드 트리)	Print the raw records of an HWP5 file (tree of DocInfo and BodyText)
+문서 구조 진단 (번호/글머리표/개요 분석)	Look at the structure of a document (numbers, bullets, outline)
+두 파일의 IR(중간표현) 비교 (HWPX↔HWP 불일치 검출)	Compare the document models of two files (to find differences between HWPX and HWP)
+판정 봉투 JSON 한 줄 출력, 차이 발견 시 exit 3	Print one line of JSON. A difference gives exit 3
+비교 항목: text, char_count, char_offsets, char_shapes, line_segs,	It compares: text, char_count, char_offsets, char_shapes, line_segs,
+controls(타입+속성), tab_extended, ParaShape, TabDef	controls (type and properties), tab_extended, ParaShape, TabDef
+표: page_break, outer_margin, treat_as_char, wrap, size, v_offset/h_offset	Tables: page_break, outer_margin, treat_as_char, wrap, size, v_offset/h_offset
+그림/도형: treat_as_char, wrap, size, v_offset/h_offset, vert_rel/horz_rel	Pictures and shapes: treat_as_char, wrap, size, v_offset/h_offset, vert_rel/horz_rel
+라운드트립 시각 정합성 게이트 — 페이지별 RenderNode bbox 변위(px) 정량화	Measure how far the boxes of the RenderNodes move on each page (px)
+자기 라운드트립(원본 IR vs 직렬화→재로드 IR) 또는 두 파일 직접 비교	It compares a file with its own copy (saved and opened again), or two files
+배치: geom_inventory.tsv 산출(기본 output/poc/render_diff)	Batch: writes geom_inventory.tsv (default output/poc/render_diff)
+--json: 단건은 한 줄 봉투, --batch 는 NDJSON(로드 실패도 error 레코드로 남김)	--json: one line for one file, NDJSON for --batch (a file that does not open gives an error record)
+--json 회귀 검출은 종료 코드 3(검증 단언 실패) — 사람 모드는 종전대로 1	With --json, a regression gives exit 3. Without it, exit 1
+렌더 한 장의 기하와 원문 저장 줄로 이상 신호 6종 탐지 — render-diff(변위)와 다른 질문	Find 6 signs of a wrong layout in one rendering (render-diff measures movement instead)
+overflow: 본문 여백(Body) 밖 / off-canvas: 페이지 상자 밖 또는 y<0 / overlap: 겹치면 안 되는 흐름 요소끼리 겹침	overflow: outside the body margins / off-canvas: outside the page or y<0 / overlap: flow items lie on each other
+text-overlap: 텍스트 런 bbox 교차(글자끼리, 표·이미지 겹침 아님) — --strict 확정 신호	text-overlap: letters lie on each other (not tables or pictures). A sure sign for --strict
+stored-line-escape: 저장 줄을 재현한 줄의 글자가 남의 저장 줄 baseline 에 앉음(#7061) — --strict 확정 신호	stored-line-escape: letters of a line sit on the baseline of another stored line. A sure sign for --strict
+--stored-line-tolerance: stored-line-escape 의 저장 줄 동등 비교 여유(px, 기본 0.5)	--stored-line-tolerance: tolerance for equal stored lines (px, default 0.5)
+empty_page: 콘텐츠 없는 중간 쪽(첫/끝 제외) — 항상 가능성 신호, --strict 로도 실패 안 함	empty_page: a page without content that is not the first or last. Only a hint, never a failure for --strict
+--types: overflow/overlap 검사 대상 노드 타입만 (예: Table,Image). off-canvas·text-overlap·empty_page 는 영향 없음	--types: check overflow and overlap only for these nodes (example: Table,Image). The other signs stay the same
+--batch: 폴더를 재귀해 .hwp/.hwpx 를 정렬 순으로 스캔. 파일별 오류는 error 레코드(DATA)	--batch: all .hwp/.hwpx files in the folder and below, sorted. A file that fails gives an error record
+--json: 단건은 한 줄 봉투(offCanvasCount·textOverlapCount·storedLineEscapeCount·pages[].offCanvas/textOverlap/storedLineEscape), --batch 는 NDJSON. 기본 종료 코드는 0(판정=데이터)	--json: one line for one file (offCanvasCount·textOverlapCount·storedLineEscapeCount·pages[].offCanvas/textOverlap/storedLineEscape), NDJSON for --batch. The exit code is 0
+--strict: overflow·off-canvas·overlap·text-overlap·stored-line-escape 확정 신호만 exit 3 (empty_page 제외)	--strict: exit 3 for overflow·off-canvas·overlap·text-overlap·stored-line-escape (not empty_page)
+HWPX → IR → HWPX roundtrip 검증 (Task #1315 baseline)	Check HWPX → document model → HWPX
+재조립 .hwpx와 inventory.tsv를 출력 폴더(기본 output/poc/task1315)에 생성	Write the new .hwpx files and inventory.tsv into the output folder (default output/poc/task1315)
+--lineseg-report: 문단별 lineseg diff를 lineseg_diff.tsv로 산출 (#1380 측정)	--lineseg-report: write the differences of the line segments to lineseg_diff.tsv
+HWP5 → IR → HWP5 roundtrip 무손실 검증 (Task #1552)	Check that HWP5 → document model → HWP5 loses nothing
+재조립 .rt.hwp와 inventory.tsv를 출력 폴더(기본 output/poc/task1552)에 생성	Write the new .rt.hwp files and inventory.tsv into the output folder (default output/poc/task1552)
+렌더러의 텍스트 폭 추정값을 TSV로 출력하는 글꼴 폭 프로브	Print the width of text that the renderer expects, as TSV
+양수 글자 크기 (필수)	Size of the letters, more than 0 (required)
+글꼴 family (기본: 함초롬바탕)	Font family (default: 함초롬바탕)
+양수 폭 비율 (기본: 100)	Ratio of the width, more than 0 (default: 100)
+각 text 반복 횟수 (양의 정수, 기본: 1)	How often to repeat each text (1 or more, default: 1)
+뒤의 -로 시작하는 text를 옵션이 아닌 값으로 해석	All arguments after this are text, also with a - at the start
+출력: text, chars, width_px, per_char_px TSV 열	Output: TSV with the columns text, chars, width_px, per_char_px
+DocumentCore 페이지 수와 각 페이지의 첫 텍스트를 출력해 뷰어 코어와 비교한다	Print the number of pages of DocumentCore and the first text of each page, to compare them with a viewer
+출력: core pages:<N> 다음에 p001 형식의 페이지별 첫 텍스트	Output: core pages:<N>, then the first text of each page as p001
+읽기·파싱 실패는 stderr와 nonzero exit으로 보고한다	A failure to read goes to stderr and gives an exit code that is not zero
+단계별 처리 성능 계측 — parse/layout/render/serialize median(ms)	Measure the time of each step: median of parse/layout/render/serialize (ms)
+-n, --iters: 워밍업 1회 후 N회(기본 3, 0은 1회) 반복. --batch는 .hwp/.hwpx를 재귀 수집해 경로순으로 측정	-n, --iters: one run to warm up, then N runs (default 3, 0 means 1). --batch takes all .hwp/.hwpx files below, by path
+--tsv: 기본 네 단계와 합계를 저장. 추가 단계는 합계와 TSV에서 제외	--tsv: save the four main steps and their sum. More steps are not part of the sum or the TSV
+--json: 추가 단계까지 포함한 단일 객체 출력. samples[].timings에서 값이 null인 단계는 unavailable에 사유 표시	--json: one object with all steps. If a value in samples[].timings is null, unavailable says why
+--stages: 레이어 트리·JSON·hit-test·본문 한 글자 삽입과 Native Skia 빌드의 래스터·Direct PDF를 별도 표로 출력	--stages: also layer tree, JSON, hit test and typing one letter, and with Native Skia the raster and direct PDF
+주의: 절대 수치는 머신·빌드 의존, 동일 환경 상대·재현 지표로 해석	The numbers depend on the computer and the build. Compare them only on one computer
+HWP5 DocInfo/BodyText record inventory 생성 (HWPX→HWP contract 분석용)	List the records of DocInfo and BodyText of an HWP5 file
+HWP5 inventory 비교 결과, contract 후보 힌트, 후보 주변 bundle 생성	Compare two lists of HWP5 records, with hints and the records around them
+HWPX/HWP oracle/generated record-control contract graph 분석 보고서 생성	Write a report about the records and controls of HWPX, the reference and the result
+DocInfo MEMO_SHAPE/ID_MAPPINGS와 누락 CTRL_DATA 축별 판정용 HWP probe 생성	Make HWP files that test MEMO_SHAPE/ID_MAPPINGS and missing CTRL_DATA one by one
+oracle/generated CTRL_DATA ParameterSet 구조 추적 보고서 생성	Write a report about the CTRL_DATA of the reference and the result
+TABLE/CTRL_HEADER(Table) field 축별 판정용 HWP probe 생성	Make HWP files that test the fields of TABLE/CTRL_HEADER(Table) one by one
+mel-001 인원현황 표 TABLE/LIST_HEADER/PARA_HEADER 축별 판정용 HWP probe 생성	Make HWP files that test TABLE/LIST_HEADER/PARA_HEADER of one table in mel-001
+테두리 대각선 프로브	Test the diagonals of borders
+DocInfo BORDER_FILL 대각선 attr/payload 축별 판정용 HWP probe 생성	Make HWP files that test the diagonals of BORDER_FILL one by one
+첫 문단 컨트롤 프로브	Test the controls of the first paragraph
+첫 문단 control/PARA_TEXT/PARA_CHAR_SHAPE 계약 축별 판정용 HWP probe 생성	Make HWP files that test control/PARA_TEXT/PARA_CHAR_SHAPE of the first paragraph one by one
+특정 텍스트를 포함한 PARA_TEXT 주변의 raw HWP5 record를 추적	Show the raw HWP5 records around a PARA_TEXT with this text
+CHAR_SHAPE sentinel 차이와 PARA_CHAR_SHAPE 사용 위치를 분석	Look at the differences of CHAR_SHAPE and where PARA_CHAR_SHAPE uses them
+표 셀 LIST_HEADER/PARA_HEADER 계약 축별 판정용 HWP probe 생성	Make HWP files that test LIST_HEADER/PARA_HEADER of cells one by one
+도형 라운드트립 검증	Check that shapes survive saving and opening
+test-caption <파일.hwp> [-o <폴더>] 고정 fixture 캡션 라운드트립 검증	test-caption <file.hwp> [-o <folder>] check that captions survive saving and opening
+필드 라운드트립 검증	Check that fields survive saving and opening
+표 테스트 HWP 생성	Make an HWP file with tables, for tests
+PUA 문자 테스트 HWP 생성	Make an HWP file with characters of the private use area, for tests
+입력 파일은 하나만 지정할 수 있습니다.	Only one input file is possible.
+--header 와 --footer 중 하나만 지정합니다.	Use only one of --header and --footer.
+--header 와 --footer 는 하나만 지정합니다.	Use only one of --header and --footer.
+검증 실패(--verify): 저장본 재파싱 IR 차이 — 상세는 --json 또는 ir-diff	Check failed (--verify): the saved file has another document model. See --json or ir-diff
+페이지 번호가 올바르지 않습니다.	The page number is not valid.
+문서 파일 경로를 지정해주세요.	Give the path of the document.
+문서에 페이지가 없습니다.	The document has no pages.
+'rhwp --help'로 자세한 사용법을 확인하세요.	See 'rhwp --help' for more.
+입력과 출력 경로가 같습니다. 원본을 덮어쓰지 않습니다.	The input and output are the same file. rhwp does not overwrite the original.
+페이지 번호는 0 이상의 정수여야 합니다.	The page number must be a whole number, 0 or more.
+중복 페이지 번호입니다.	A page number occurs twice.
+비밀번호 옵션은 한 번만 지정할 수 있습니다.	Only one password option is possible.
+출력 비밀번호 옵션은 한 번만 지정할 수 있습니다.	Only one option for the output password is possible.
+비밀번호가 일치하지 않거나 암호화 데이터가 손상되었습니다.	The password is wrong, or the encrypted data is damaged.
+출력 비밀번호는 빈 값·줄바꿈 없이 UTF-8 4096바이트 이하여야 합니다.	The output password must be 1 to 4096 bytes of UTF-8 without a line break.
+계획에 output 이 필요합니다 — wrap 은 실산출을 만든다.	The plan needs output, because wrap writes a real result.
+kind 가 workCapsule 이 아닙니다.	kind is not workCapsule.
+검사할 문서 경로를 지정해주세요.	Give the path of the document.
+입력 파일은 한 개만 지정하세요.	Only one input file is possible.
+파일 경로가 필요합니다.	Give the path of a file.
+batch 는 현재 --json 출력만 지원합니다.	batch needs --json.
+지원하지 않는 그림 형식입니다.	rhwp cannot use this kind of picture.
+--capsule과 --parent가 같은 기존 파일을 가리킵니다 — 부모 캡슐을 덮어쓰지 않습니다.	--capsule and --parent name the same file. rhwp does not overwrite the parent.
+경고: 셀 글자색을 검정으로 바꾸지 못했습니다 (상속 스타일 유지).	Warning: the text of the cell could not become black (the old style stays).
+--level 은 L1..L5 만 받는다	--level must be L1 to L5
+L3 이상은 --keyring 과 --anchor-log 가 필요하다 (서명 귀속 + 앵커 운영이 요건)	L3 and higher need --keyring and --anchor-log
+L4 이상은 --policy 가 필요하다 (게이트 상시 배치가 요건)	L4 and higher need --policy
+L5 는 --ledger 가 필요하다 (정산 원장 운영이 요건)	L5 needs --ledger
+캡슐이 없다 — 빈 폴더의 적합성은 판정 대상이 아니다	The folder has no capsules
+--verdict 는 accepted|rejected 만 받는다	--verdict must be accepted or rejected
+청구에 capsuleSha256 이 없습니다.	The claim has no capsuleSha256.
+manifest.json 이 없거나 파싱 불가	manifest.json is missing or not valid
+전체 개봉에 planText 가 필요합니다 (부분 개봉으로는 복원 불가).	The complete opening needs planText (a partial opening cannot restore the original).
+--search 는 --mcp/--profile 과 함께 쓸 수 없습니다.	--search is not possible with --mcp or --profile.
+--json 은 --search 와 함께 사용합니다 (capabilities --search <키워드> --json).	--json needs --search (capabilities --search <word> --json).
+--profile 은 --mcp 와 함께 사용합니다 (capabilities --mcp --profile <역할>).	--profile needs --mcp (capabilities --mcp --profile <role>).
+--sections 와 --pages 는 동시에 쓸 수 없습니다.	Use only one of --sections and --pages.
+격벽 nonce 를 확보하지 못했습니다.	Cannot make the random number for the marks.
+쪽 번호가 올바르지 않습니다.	The page number is not valid.
+기대 조건이 없습니다 — --expect-* 로 최소 1개를 지정하세요.	There is nothing to check. Give one or more --expect-* options.
+--max-chars 는 --json 과 함께 써야 합니다 (봉투에 절단 사실을 싣는 옵션).	--max-chars needs --json.
+--format 은 jsonl 또는 json 이어야 합니다.	--format must be jsonl or json.
+--mode 는 auto | outline | clause 여야 합니다.	--mode must be auto, outline or clause.
+--mode 는 auto|outline|clause	--mode must be auto, outline or clause
+--print-png-full-color는 --profile print에서 단독 PNG 색상 정책으로 사용합니다.	--print-png-full-color needs --profile print, without another color option for PNG.
+--print-job-context는 레이어 --profile print와 함께 사용합니다.	--print-job-context needs --profile print of the layer backend.
+--raster-dpi는 direct PDF backend에서만 사용할 수 있습니다.	--raster-dpi is only for the direct PDF backend.
+--preflight는 --backend direct에서 사용하며 출력 파일을 지정할 수 없습니다.	--preflight needs --backend direct and has no output file.
+PDF 내보내기는 native 빌드에서만 지원됩니다.	Only a native build can write PDF.
+PDF로 내보낼 페이지가 없습니다.	There is no page for the PDF.
+direct PDF preflight에는 native-skia 빌드가 필요합니다.	--preflight needs a build with native-skia.
+출력 PDF 파일	Output PDF file
+출력 파일 경로	Output file
+산출물 매니페스트를 stdout 에 JSON 으로 출력	Print a list of the written files as JSON on stdout
+layer 출력 프로필 (screen|print|high-quality|fast-preview)	Profile of the layers (screen|print|high-quality|fast-preview)
+--backend <svg|direct> PDF backend (기본값: svg)	--backend <svg|direct> PDF backend (default: svg)
+direct backend는 native-skia feature로 빌드한 native CLI가 필요합니다.	The direct backend needs a native build with the feature native-skia.
+참고: <...>는 자리표시자이며, 실제 입력에는 꺾쇠괄호를 쓰지 않습니다.	<...> is a placeholder. Do not type the angle brackets.
+공백 없는 값: --font-path ./ttfs	A value without spaces: --font-path ./ttfs
+작은따옴표는 zsh/bash/PowerShell에서 literal 값이 필요할 때만 사용합니다.	Use single quotation marks only when the shell must not change the value.
+base64 문자열 출력	Print base64
+data:image/... URI 출력	Print a data:image/... URI
+batch fill 은 --form <서식> --data <행 파일> --out-dir <폴더> 가 모두 필요합니다.	batch fill needs --form <form>, --data <file with rows> and --out-dir <folder>.
+HWPX로 변환하려면 `rhwp export-hwpx <입력> <출력.hwpx>`를 사용하세요.	To convert to HWPX, use `rhwp export-hwpx <input> <output.hwpx>`.
+--recover-legacy-alpha에는 구버전 rhwp가 저장한 HWPX 입력이 필요합니다.	--recover-legacy-alpha needs an HWPX file from an old version of rhwp.
+경고: 입력은 HWPX 인데 출력 확장자가 .hwp 라 HWP5 로 저장합니다 — 형식 변환 과정에서 차트·이미지 등이 유실될 수 있습니다 (형식을 보존하려면 -o 를 생략하거나 .hwpx 로 지정하세요).	Warning: the input is HWPX and the output is .hwp, so rhwp saves HWP5. The change can lose charts and pictures. To keep the format, leave out -o or use .hwpx.
+경고: 입력이 HWPX 가 아니므로 HWP5 로 저장합니다 — 지정한 출력 확장자(.hwpx)와 실제 형식이 다릅니다 (HWPX 로 변환하려면 `rhwp export-hwpx` 를 쓰세요).	Warning: the input is not HWPX, so rhwp saves HWP5 although the name ends with .hwpx. To convert to HWPX, use `rhwp export-hwpx`.
+--width 와 --height 가 모두 0입니다.	--width and --height are both 0.
+묶으려면 --targets 또는 --target 을 2개 이상 지정해야 합니다.	A group needs 2 or more targets (--targets or --target).
+--props 또는 --bold/--font-size/--color 가 필요합니다.	Give --props, or --bold/--font-size/--color.
+--mask 는 영숫자가 아닌 문자여야 합니다 (예: * # ●).	--mask must not be a letter or digit (example: * # ●).
+--mask 는 정확히 한 글자여야 합니다 (자릿수 보존).	--mask must be one character.
+-o 와 --in-place 는 함께 쓸 수 없습니다 (산출 경로가 모호합니다).	Use only one of -o and --in-place.
+지정된 컨트롤이 그림이 아닙니다.	This control is not a picture.
+그림의 원본 크기가 너무 큽니다.	The picture is too large.
+--row/--col/--cell-para 는 --table 과 함께 써야 합니다.	--row, --col and --cell-para need --table.
+--table 칸 지정과 본문 문단 지정은 함께 쓸 수 없습니다.	Give a cell (--table) or a paragraph of the body, not both.
+--table 을 쓰면 --row 와 --col 도 필요합니다.	--table also needs --row and --col.
+옮길 자리로 --to-para 나 --table/--row/--col 중 하나가 필요합니다.	Give the new place: --to-para, or --table/--row/--col.
+글자처럼 취급하는 그림은 옮길 수 없습니다. set-picture 로 treatAsChar 를 끈 뒤 옮기세요.	This picture is a character and cannot move. First switch off treatAsChar with set-picture.
+edit 하위 명령을 지정해주세요.	Give an edit command.
+--at-field 와 --section/--para/--offset 은 함께 사용할 수 없습니다.	Use --at-field or --section/--para/--offset, not both.
+표 삽입 구역·문단이 범위를 벗어났습니다.	The section or paragraph for the table is out of range.
+생성한 표 좌표가 없습니다.	The new table has no place.
+생성한 표를 찾을 수 없습니다.	Cannot find the new table.
+batch 서브커맨드를 지정해주세요.	Give a batch command.
+batch search 는 --query <검색어> 가 필요합니다.	batch search needs --query <text>.
+batch convert 는 --out-dir <폴더> 가 필요합니다.	batch convert needs --out-dir <folder>.
+--out-dir 는 입력 파일 이름만 남기므로 서로 다른 폴더의 같은 이름을 구분할 수 없습니다. 입력을 나눠 실행하세요.	--out-dir keeps only the name of a file, so the same name from two folders is not possible. Run them separately.
+batch 는 --password·--password-stdin·--output-password·--output-password-stdin 을 지원하지 않습니다. stdin 은 파일 경로 목록 전용입니다.	batch cannot use passwords. stdin holds the list of files.
+명령을 지정해주세요.	Give a command.
+gen-pua 의 인자는 생성할 **출력** 경로입니다 (입력 파일이 아닙니다).	The argument of gen-pua is the **output** (not an input).
+(판정: rhwp harness-status)	(to check: rhwp harness-status)
+(대상: *.capsule.json)	(it reads *.capsule.json)
+(파일 대신 --plan-json '<JSON>')	(or --plan-json '<JSON>' instead of a file)
+힌트: 검색어가 '-' 로 시작한다면 `--` 뒤에 두세요 — rhwp search <파일> --json -- <검색어>	If the text starts with '-', put it after `--`: rhwp search <file> --json -- <text>
+문서 오류: 캡션을 검사할 section이 없습니다.	The document has no section with a caption.
+캡션 검증 실패: 네 대상의 mutation과 verification이 모두 성공해야 합니다.	Check failed: all four captions must change and stay correct.
+SVG 렌더링 오류: 문서에 출력할 페이지가 없습니다.	The document has no pages.
+# 기본 output/pua-test.hwp	# default: output/pua-test.hwp
+PDF 내보내기 완료	Wrote the PDF
+압축: 예	Compressed: yes
+압축: 아니오	Compressed: no
+암호화: 예	Encrypted: yes
+암호화: 아니오	Encrypted: no
+배포용: 예	Distribution file: yes
+배포용: 아니오	Distribution file: no
+=== 카테고리별 차이 요약 ===	=== Differences by kind ===
+배포용 → 편집 가능 변환 완료	Converted to a document that people can edit
+검증 통과(--verify): IR 차이 없음	Check passed (--verify): no difference
+완료	Done
+세로	upright
+가로	landscape
+빈 줄 감추기: 활성	Hides blank lines
+한컴 한글 직접 작성 추정	the program of Hancom
+스키마	the schema
+온톨로지	the ontology
+계획	the plan
+계획 JSON	the plan
+계획 파일	the plan
+부모 캡슐	the parent capsule
+직전 캡슐	the last capsule
+체크포인트	the checkpoint
+청구	the claim
+가림 캡슐	the hidden capsule
+개봉 파일	the opening
+개봉 planText	planText of the opening
+머리말/꼬리말	the header or footer
+머리말/꼬리말 JSON	the header or footer
+머리말/꼬리말 그림 속성	the picture in the header or footer
+머리말/꼬리말 마당	the template of the header or footer
+머리말/꼬리말 문단 서식	the format of the paragraph in the header or footer
+머리말/꼬리말 텍스트	the text of the header or footer
+머리말/꼬리말 기존 텍스트	the old text of the header or footer
+머리말/꼬리말 문단	the paragraph of the header or footer
+머리말/꼬리말 문단 JSON	the paragraph of the header or footer
+머리말/꼬리말 필드	the field in the header or footer
+nonce	a random number
+CSV 파일	the CSV file
+입력 파일	the input file
+입력	the input
+산출	the result
+파일	the file
+출력 폴더	the output folder
+이미지 출력 폴더	the folder for pictures
+그림 파일	the picture
+그림	the picture
+그림 속성	the properties of the picture
+문서	the document
+키	the key
+키링	the keyring
+캡슐	the capsule
+서명 대상 캡슐	the capsule
+서명	the signature
+서명 파일	the signature
+폴더	the folder
+대상	the file
+정책	the policy
+보고서	the report
+보고서 서명	the signature of the report
+오염 캡슐	the contaminated capsule
+로그	the log
+원장	the ledger
+청구 서명	the signature of the claim
+도메인 파일	the domain file
+번들	the bundle
+복원	the restored file
+양식 값	the value of the form object
+셀 양식 값	the value of the form object in the cell
+양식 JSON	the form object
+책갈피	the bookmark
+책갈피 JSON	the bookmarks
+책갈피 이름	the name of the bookmark
+차트	the charts
+차트 JSON	the charts
+차트 데이터	the numbers of the chart
+section 인덱스	the section number
+para 인덱스	the paragraph number
+control 인덱스	the control number
+note-para 인덱스	the number of the paragraph in the note
+TXT	the TXT file
+Markdown	the Markdown file
+SVG	the SVG file
+PDF	the PDF file
+에셋	the picture
+서식	the form
+서식 HWP	the form
+--data 파일	the file of --data
+도형	the shape
+도형 속성	the properties of the shape
+글자 서식	the format of the characters
+셀 글자 서식	the format of the characters in the cell
+문단 서식	the format of the paragraph
+셀 문단 서식	the format of the paragraph in the cell
+각주 문단 서식	the format of the paragraph in the note
+스타일	the style
+셀 스타일	the style of the cell
+수식	the equation
+수식 속성	the properties of the equation
+각주/미주 텍스트	the text of the note
+각주 텍스트	the text of the note
+각주/미주 문단	the paragraph of the note
+미주 모양	the shape of the endnotes
+각주	the footnote
+미주	the endnote
+컨트롤	the control
+셀	the cell
+셀 텍스트	the text of the cell
+셀 문단	the paragraph of the cell
+셀 속성	the properties of the cell
+셀 n×m	the cell
+새 번호	the new page number
+쪽 테두리/배경	the border and background
+텍스트	the text
+문단	the paragraph
+쪽 나눔	the page break
+단 나눔	the column break
+번호 다시 시작	the new start of the numbers
+용지 설정	the paper
+구역 정의	the definition of the section
+단 정의	the columns
+쪽 감추기	the hidden parts of the page
+쪽	the pages
+행	the row
+열	the column
+열 폭	the widths of the columns
+표	the table
+표 폭	the table
+표 크기	the table
+표 속성	the properties of the table
+표 삽입 위치	the place for the table
+도형 묶음	the shapes
+# patterns
+rhwp v{} - HWP 파일 뷰어	rhwp v{} - reads, edits and converts HWP documents
+경고: '{}' 과(와) 화면상 구별되지 않는 이름의 누름틀이 문서에 함께 있습니다 — 채운 칸이 의도한 칸인지 확인하세요.	Warning: the document also has a field whose name looks the same as '{}'. Check that the correct field was filled.
+경고: 그림이 쪽 밖으로 나갑니다 (용지 {}×{} HWPUNIT, 오른쪽 {} 아래 {}) — 상세는 --json 의 overflow	Warning: the picture leaves the page (paper {}×{} HWPUNIT, right {}, bottom {}). See overflow in --json
+(전체 도움말: rhwp --help · JSON 자기서술: rhwp capabilities --search {})	(all commands: rhwp --help · as JSON: rhwp capabilities --search {})
+batch: 검증 판정 — verify 차이 {}건, verify-pages 불일치 {}건 (변환·저장 자체는 성공)	batch: {} files have another document model, {} have another number of pages (all are written)
+--backend legacy는 compatibility 진단 전용이며 {}와 함께 사용할 수 없습니다.	--backend legacy is only for looking for faults, and not possible with {}.
+{} 값이 올바르지 않습니다 (screen|print|high-quality|fast-preview).	The value of {} must be screen, print, high-quality or fast-preview.
+경고: 페이지 {} 이미지 추출 실패 (s{} p{} c{}), fallback bin_data_id 없음	Warning: cannot read a picture of page {} (s{} p{} c{}), and there is no bin_data_id
+{} 뒤에 플래그가 아닌 폴더 경로가 필요합니다 (이름이 - 로 시작하면 ./ 를 붙이세요).	{} needs the path of a folder (put ./ before a name that starts with -).
+{} 뒤에 플래그가 아닌 값이 필요합니다 (이름이 - 로 시작하면 ./ 를 붙이세요).	{} needs a value (put ./ before a name that starts with -).
+batch fill: 검증 판정 — verify 차이 {}건 (채움·저장 자체는 성공)	batch fill: {} files have a difference after saving (all are written)
+direct PDF backend는 다음 SVG 호환 옵션을 지원하지 않습니다: {}	The direct PDF backend cannot use these options: {}
+작업장이 아닙니다 - {} (harness init 먼저: capsules/ 없음)	{} is not a workspace. Run harness init first (there is no capsules/)
+경고: 페이지 {} 이미지 추출 실패 (문서 좌표 없음, bin_data_id=0)	Warning: cannot read a picture of page {} (it has no place, bin_data_id=0)
+본문 최상위 표 {} 번이 없습니다 (최상위 표 {}개; 중첩 표는 v1 범위 밖).	There is no top table {} in the body ({} top tables, nested tables are not possible here).
+검증 실패: 입력 해시 불일치 (기대 {} / 실제 {}) — 저장하지 않았습니다.	Check failed: the input has another hash (expected {}, found {}). Nothing was saved.
+--at-field 는 본문 필드만 지원합니다. 표 셀·글상자 내부 필드: {}	--at-field must be a field of the body, not of a cell or text box: {}
+경고: 요청한 {}쪽 중 {}쪽만 내보냈습니다. 부분 PDF는 {}에 저장했습니다.	Warning: of {} pages, only {} are in the PDF. The incomplete PDF is {}.
+차트 {}는 계열마다 {}이 달라 CSV 한 열로 안전하게 표현할 수 없습니다.	In chart {}, each series has another {}, so one column of a CSV file cannot hold it.
+지원하지 않는 암호화 방식 - EncryptVersion {} (지원: {})	rhwp cannot read this encryption: EncryptVersion {} (possible: {})
+키 파일이 이미 있습니다 - {} (덮어쓰기 금지 — 새 경로를 쓰세요).	The key file {} exists. Use a new path.
+export-kitty {} (native-skia feature 필요)	export-kitty {} (needs the feature native-skia)
+export-sixel {} (native-skia feature 필요)	export-sixel {} (needs the feature native-skia)
+검증 실패(--verify-pages): 변환 전 {}쪽, 재파싱 후 {}쪽	Check failed (--verify-pages): {} pages before, {} pages after
+{} 는 1 이상이어야 합니다 (HWPUNIT, 1/7200 inch).	{} must be 1 or more (HWPUNIT, 1/7200 inch).
+{} 명령은 native-skia feature 가 활성화되어야 합니다.	{} needs a build with the feature native-skia.
+test-caption 입력 파일 자리에 옵션을 쓸 수 없습니다 - {}	The first argument of test-caption is a file, not an option: {}
+경고: 페이지 {} 이미지 MIME fallback 실패 (bin={}): {}	Warning: page {}: unknown kind of picture (bin={}): {}
+손실 보고: {}건 (DocLang v0.6 으로 표현할 수 없는 정보)	Lost: {} items that DocLang v0.6 cannot hold
+{} 에서 적용할 문단 서식 키를 찾지 못했습니다 (키 이름 확인): {}	{} has no known key for the format of a paragraph (look at the names): {}
+{} 에서 적용할 글자 서식 키를 찾지 못했습니다 (키 이름 확인): {}	{} has no known key for the format of characters (look at the names): {}
+{} 는 date|amount|number|all 중 하나여야 합니다.	{} must be date, amount, number or all.
+경고: 페이지 {} 이미지 데이터 fallback 실패 (bin={}): {}	Warning: page {}: cannot read the data of a picture (bin={}): {}
+{} 에 *.capsule.json 이 없습니다 — 감사 대상 없음.	{} has no *.capsule.json.
+페이지 번호 {}가 범위를 벗어났습니다 (전체 {}쪽, 0부터 시작).	Page {} is out of range ({} pages, from 0).
+--at-field 는 유일한 필드 이름이어야 합니다: {} ({}개)	--at-field must name one field: {} ({} fields)
+Markdown 내보내기 완료: {}개 MD 파일, {}개 이미지 → {}	Wrote {} Markdown files and {} pictures → {}
+검색: {} in {} — {}건 중 {}건 표시 (--max-matches)	Search: {} in {}: {} hits, {} shown (--max-matches)
+구역{} 용지: {}×{} HWPUNIT, 방향={} (여백: 좌{} 우{} 상{} 하{})	Section {}, paper: {}×{} HWPUNIT, {} (margins: left {}, right {}, top {}, bottom {})
+표{} [{}]: {}행×{}열, 셀 {}개, 쪽나눔={} (attr={}), 제목반복={}	Table {} [{}]: {} rows × {} columns, {} cells, page break={} (attr={}), repeats the first row={}
+{} 는 1 이상이어야 합니다 (첫 문단은 병합할 수 없습니다).	{} must be 1 or more (the first paragraph has none before it).
+... 이하 생략 (총 {}건, 상세 비교는 ir-diff 사용)	... and more ({} in total, see ir-diff)
+{} 은 1(쪽번호)·2(총쪽수)·3(파일이름) 만 허용합니다: {}	{} must be 1 (page number), 2 (number of pages) or 3 (file name): {}
+gen-table 행 수는 0~65535 정수여야 합니다 - {}	The number of rows must be 0 to 65535: {}
+gen-table 열 수는 0~65535 정수여야 합니다 - {}	The number of columns must be 0 to 65535: {}
+{}쪽(0 기준)에서 그림을 붙일 본문 문단을 찾지 못했습니다.	Page {} (from 0) has no paragraph for the picture.
+내보내기 완료: {}개 render tree JSON 파일 → {}	Wrote {} render trees → {}
+{} 는 1 이상이어야 합니다 (첫 행에서는 나눌 수 없음).	{} must be 1 or more (a table cannot split at its first row).
+경고: step {} 셀 글자색을 검정으로 바꾸지 못했습니다.	Warning: step {} could not make the text of the cell black.
+{} 뒤에 등급이 필요합니다 (low|medium|high).	{} needs a level: low, medium or high.
+{} 은 hwp5|hwpx|hwp3|hml 중 하나입니다 - {}	{} must be hwp5, hwpx, hwp3 or hml: {}
+지원하는 --format 은 hwpx 뿐입니다 (받음: {})	--format must be hwpx (it was: {})
+표{} [구역{}:문단{}]: {}행×{}열, 셀 {}개 (병합 {}개, 중첩 {}개)	Table {} [section {}, paragraph {}]: {} rows × {} columns, {} cells ({} merged, {} nested tables)
+{} 뒤에 셀에 넣을 문자열이 필요합니다 (비우기는 "").	{} needs the text of the cell ("" empties it).
+{} 는 {} 과 함께 사용합니다 (서명 대상 = 캡슐 파일).	{} needs {} (it signs the capsule).
+{} 뒤에 a..b 형식(0 기준, a<=b)이 필요합니다.	{} needs a range a..b (from 0, a<=b).
+--mode 는 auto|outline|clause - {}	--mode must be auto, outline or clause: {}
+검증 실패(--verify): {} 재파싱 후 IR 차이 {}건	Check failed (--verify): {} has {} differences after opening it again
+convert 출력 경로는 .hwp 확장자여야 합니다: {}	The output of convert must be an .hwp file: {}
+{} 뒤에 0 이상의 정수가 필요합니다 (HWPUNIT): {}	{} needs a whole number in HWPUNIT, 0 or more: {}
+Direct PDF 정적 검사: 문제 {}건, 검사 항목 {}개	Check for the direct PDF backend: {} problems, {} items checked
+{} 는 0(양쪽)·1(짝수)·2(홀수) 만 허용합니다: {}	{} must be 0 (both), 1 (even) or 2 (odd): {}
+{} 뒤에 0 이상의 정수가 필요합니다 (HWPUNIT).	{} needs a whole number in HWPUNIT, 0 or more.
+{} 은 0(일반)·1(배분)·2(평행) 만 허용합니다: {}	{} must be 0 (normal), 1 (balanced) or 2 (parallel): {}
+저장 완료: {} ({}바이트, 블록 {}개, 문단 {}개, 표 {}개)	Saved: {} ({} bytes, {} blocks, {} paragraphs, {} tables)
+출력 파일 (기본: 입력명_{}.<입력과 같은 확장자>)	Output file (default: NAME_{}.EXT of the input)
+{} 가 범위를 벗어났습니다 (시작 {}, 문단 길이 {}): {}	{} is out of range (start {}, length of the paragraph {}): {}
+{} 뒤에 0 이상 65535 이하의 정수가 필요합니다.	{} needs a whole number, 0 to 65535.
+{} 뒤에 넣을 문자열이 필요합니다 (빈 문자열 거부).	{} needs the text to insert (not empty).
+{} 뒤에 넣을 문자열이 필요합니다 (빈 문자열 불가).	{} needs the text to insert (not empty).
+{} 뒤에 수식 문자열이 필요합니다 (빈 문자열 불가).	{} needs the script of the equation (not empty).
+{} 뒤에 HWPUNIT 목록(쉼표 구분)이 필요합니다.	{} needs a list of HWPUNIT with commas.
+{} 는 low|medium|high 중 하나입니다 - {}	{} must be low, medium or high: {}
+개봉 {} — 전체 개봉이 아니면 복원할 수 없습니다.	Opened {}. Only a complete opening can restore the original.
+{} 뒤에 0 이상 4096 이하의 실수가 필요합니다.	{} needs a number, 0 to 4096.
+{}는 --profile print와 함께 사용합니다.	{} needs --profile print.
+SVG 원본 글꼴 프로그램을 준비할 수 없습니다: {}	Cannot prepare the fonts for SVG: {}
+입력 문서 CAS 잠금을 얻을 수 없습니다 - {}: {}	Cannot lock the input file {}: {}
+알 수 없는 test-caption 옵션입니다 - {}	Unknown option of test-caption: {}
+Markdown 내보내기 완료: {}개 MD 파일 → {}	Wrote {} Markdown files → {}
+{}: 구역 {} · 문단 {} · 글자 {} · 어절 {} · 쪽 {}	{}: sections {} · paragraphs {} · characters {} · words {} · pages {}
+{} 뒤에 0 이상의 정수가 필요합니다 (0부터): {}	{} needs a whole number, from 0: {}
+{} 이 범위를 벗어났습니다 (구역 {} 문단 0~{}): {}	{} is out of range (section {} has paragraphs 0 to {}): {}
+비밀번호가 필요한 암호 문서입니다 ({} 로 전달).	This document needs a password ({}).
+{}는 1..16384 범위의 픽셀 너비여야 합니다.	{} must be a width of 1 to 16384 pixels.
+그림 형식을 알아볼 수 없습니다 - {} (지원: {})	This is no known kind of picture: {} (possible: {})
+{} 뒤에 바꿀 문자열이 필요합니다 (삭제는 "").	{} needs the new text ("" deletes).
+키 파일이 이미 있습니다 - {} (덮어쓰기 금지).	The key file {} exists. rhwp does not overwrite it.
+페이지 {}의 격자 기준 위치를 계산할 수 없습니다.	Cannot find the origin of the grid on page {}.
+batch fill: {}행 중 {} 성공, {} 실패 ({})	batch fill: {} rows, {} done, {} failed ({})
+저장 직전 입력을 다시 읽을 수 없습니다 - {}: {}	Cannot read the input {} again before saving: {}
+{} 뒤에 0 이상의 정수가 필요합니다 (0부터).	{} needs a whole number, from 0.
+페이지 번호가 범위를 벗어났습니다 (전체 {}쪽).	The page number is out of range ({} pages).
+{} 뒤에 쪽 테두리/배경 JSON 이 필요합니다.	{} needs the border and background as JSON.
+지원하지 않는 그림 형식입니다 - {} (지원: {})	rhwp cannot use this kind of picture: {} (possible: {})
+{} 값이 너무 큽니다 (HWPUNIT 최대 {}): {}	The value of {} is too large (at most {} HWPUNIT): {}
+{} 뒤에는 0 이상의 구역 번호가 필요합니다 - {}	{} needs the number of a section, from 0: {}
+{} 뒤에는 0 이상의 문단 번호가 필요합니다 - {}	{} needs the number of a paragraph, from 0: {}
+경고: 출력 확장자가 .hwpx 가 아닙니다: {}	Warning: the output is not an .hwpx file: {}
+알 수 없는 inspect 하위 명령입니다 - {}	Unknown inspect command: {}
+{} 뒤에 2022 또는 2024 가 필요합니다.	{} needs 2022 or 2024.
+{} 가 범위를 벗어났습니다 (셀 문단 0~{}): {}	{} is out of range (paragraphs of the cell: 0 to {}): {}
+{} 이 문단 길이를 넘습니다 (문단 길이 {}): {}	{} is after the end of the paragraph (length {}): {}
+{} 가 범위를 벗어났습니다 (셀 문단 1~{}): {}	{} is out of range (paragraphs of the cell: 1 to {}): {}
+{} 가 범위를 벗어났습니다 (칸 문단 0~{}): {}	{} is out of range (paragraphs of the cell: 0 to {}): {}
+페이지 번호가 범위를 벗어났습니다 (0~{}): {}	The page number is out of range (0 to {}): {}
+{} 는 JSON 객체여야 합니다. 예: {} 또는 {}	{} must be a JSON object. Example: {} or {}
+{} 뒤에 JSON 또는 @파일경로가 필요합니다.	{} needs JSON or @path.
+경고: 페이지 {} 이미지 {} 실패 (bin={}): {}	Warning: page {}, picture, {} failed (bin={}): {}
+{} 값이 올바르지 않습니다 (양수 실수 필요).	{} needs a number, more than 0.
+{} 값이 올바르지 않습니다 (양수 정수 필요).	{} needs a whole number, more than 0.
+render tree 출력 폴더 생성 실패: {}	Cannot make the folder for the render tree: {}
+페이지 {} render tree 생성 실패 - {}	Cannot make the render tree of page {}: {}
+inspect 하위 명령을 지정해주세요 ({}).	Give an inspect command ({}).
+저장 완료: {} ({}바이트, 문제 {}개, 문단 {}개)	Saved: {} ({} bytes, {} questions, {} paragraphs)
+치환 0건: {} — {} 없음 (출력 파일 미생성)	Replaced nothing: {} has no {} (no file written)
+{} 이 범위를 벗어났습니다 (스타일 0~{}): {}	{} is out of range (styles 0 to {}): {}
+{} 감사 대상을 전수 열거할 수 없습니다 - {}	Cannot list all capsules in {}: {}
+시작 쪽 {} 이 문서 범위(0..{}) 밖입니다.	The first page {} is out of range (0 to {}).
+페이지 {} render tree 저장 실패: {}	Cannot save the render tree of page {}: {}
+{} 뒤에 정수가 필요합니다 (HWPUNIT).	{} needs a whole number in HWPUNIT.
+구역 {} 문단 {} 컨트롤 {} 은 그림이 아닙니다.	Section {}, paragraph {}, control {} is not a picture.
+{} 은 알 수 없는 옵션을 받지 않습니다 - {}	{} does not know the option {}
+텍스트 내보내기 완료: {}개 TXT 파일 → {}	Wrote {} TXT files → {}
+검증 통과(--verify-pages): {}쪽	Check passed (--verify-pages): {} pages
+입력 파일은 하나만 지정할 수 있습니다: {}	Only one input file is possible: {}
+{} 뒤에 문단 서식 JSON 이 필요합니다.	{} needs the format of the paragraph as JSON.
+페이지 번호가 범위를 벗어났습니다 (0~{})	The page number is out of range (0 to {})
+계획 실행 실패 (engine exit {})	The plan failed (engine exit {})
+에셋 디렉터리를 만들 수 없습니다 - {}: {}	Cannot make the folder for pictures {}: {}
+CSV 가 UTF-8 이 아닙니다 - {}: {}	The CSV file is not UTF-8: {}: {}
+{} 뒤에 글자 서식 JSON 이 필요합니다.	{} needs the format of the characters as JSON.
+{} 는 1 이상 65535 이하여야 합니다.	{} must be 1 to 65535.
+{} 뒤에 계획 JSON 문자열이 필요합니다.	{} needs a plan as JSON.
+{} 뒤에 수식 속성 JSON 이 필요합니다.	{} needs the properties of the equation as JSON.
+{} 뒤에 용지 설정 JSON 이 필요합니다.	{} needs the paper as JSON.
+{} 뒤에 구역 정의 JSON 이 필요합니다.	{} needs the definition of the section as JSON.
+{} 뒤에 HWPUNIT 정수가 필요합니다: {}	{} needs whole numbers in HWPUNIT: {}
+{} 뒤에 64자리 16진 해시가 필요합니다.	{} needs a hash of 64 hexadecimal digits.
+{} 뒤에 0 이상의 구역 번호가 필요합니다.	{} needs the number of a section, from 0.
+{} 뒤에 0 이상의 문단 번호가 필요합니다.	{} needs the number of a paragraph, from 0.
+PNG 글꼴 환경을 적용할 수 없습니다: {}	Cannot use the fonts for PNG: {}
+{} 뒤에 JSON 파일을 한 번 지정하세요.	{} needs one JSON file.
+{} 뒤에 마스킹 문자 한 글자가 필요합니다.	{} needs one character.
+이미 존재하는 파일을 덮어쓰지 않습니다: {}	rhwp does not overwrite this file: {}
+차트 CSV 내보내기 완료: {} (차트 {}개)	Wrote the CSV: {} ({} charts)
+=== 전수 비교 완료: 차이 {} 건 ===	=== Done: {} differences ===
+셀 기록 완료: {} → {} — 표{} ({}) {} → {}	Wrote the cell: {} → {}, table {} ({}) {} → {}
+출력 폴더를 생성할 수 없습니다 - {}: {}	Cannot make the output folder {}: {}
+출력 파일 (기본: 입력명_{}.<확장자>)	Output file (default: NAME_{}.EXT)
+{} 값이 올바르지 않습니다. 예: {} 또는 {}	The value of {} is not valid. Example: {} or {}
+{} 는 {} 형식의 JSON 객체여야 합니다.	{} must be a JSON object with the format {}.
+{} 뒤에 그림 속성 JSON이 필요합니다.	{} needs the properties of the picture as JSON.
+캡슐 폴더를 확인할 수 없습니다 - {}: {}	Cannot open the folder of the capsule {}: {}
+원장이 깨져 있어 기입을 거부합니다 — {}	The ledger is damaged, so nothing is written: {}
+페이지 {} Markdown 생성 실패 - {}	Cannot make the Markdown of page {}: {}
+{} 뒤에 backend 이름이 필요합니다.	{} needs the name of a backend.
+batch: {}건 중 {} 성공, {} 실패 ({})	batch: {} files, {} done, {} failed ({})
+구조 추출 완료: mode={} 노드={} → {}	Wrote the structure: mode={} nodes={} → {}
+ParaShape: {} (PS/문단 = {})	ParaShape: {} ({} for each paragraph)
+CharShape: {} (CS/문단 = {})	CharShape: {} ({} for each paragraph)
+{} 뒤에 0 이상의 정수가 필요합니다: {}	{} needs a whole number, 0 or more: {}
+{} 뒤에 1 이상의 정수가 필요합니다: {}	{} needs a whole number, 1 or more: {}
+{} 이 문단 텍스트 길이를 벗어났습니다.	{} is after the end of the paragraph.
+비밀번호 불일치 또는 복호화 실패 - {}	The password is wrong, or the data does not decrypt: {}
+표준 입력에서 비밀번호 읽기 실패 - {}	Cannot read the password from stdin: {}
+알 수 없는 --kind 값입니다 - {}	Unknown value of --kind: {}
+출력 폴더를 만들 수 없습니다 - {}: {}	Cannot make the output folder {}: {}
+출력 디렉토리를 만들 수 없습니다 - {}	Cannot make the output folder: {}
+{} 뒤에 CSV 파일 경로가 필요합니다.	{} needs the path of a CSV file.
+{} 뒤에 JSON 이 필요합니다. 예: {}	{} needs JSON. Example: {}
+{} 값은 64자리 16진이어야 합니다: {}	{} must have 64 hexadecimal digits: {}
+빈 로그에는 체크포인트가 없습니다 - {}	An empty log has no checkpoint: {}
+{} 뒤에 폰트 family가 필요합니다.	{} needs a font family.
+{} 값이 올바르지 않습니다 (지원: {}).	The value of {} is not valid (possible: {}).
+폰트 환경 파일을 읽을 수 없습니다: {}	Cannot read the file with the fonts: {}
+검증 실패: 저장된 {} 재파싱 실패 - {}	Check failed: cannot read the saved {} again: {}
+옮길 자리 구역 {} 문단 {} 가 없습니다.	The new place does not exist: section {}, paragraph {}.
+힌트: 가장 가까운 명령은 '{}' 입니다	The nearest command is '{}'
+{} 은 위치 인자를 최대 {}개만 받습니다.	{} takes at most {} arguments.
+{} 뒤에 0 이상의 정수가 필요합니다{}: {}	{} needs a whole number, 0 or more{}: {}
+{} 뒤에 출력 파일 경로가 필요합니다.	{} needs the path of an output file.
+{} 뒤에 0 이상의 정수가 필요합니다.	{} needs a whole number, 0 or more.
+{} 뒤에 1 이상의 정수가 필요합니다.	{} needs a whole number, 1 or more.
+{} 뒤에 JSON 문자열이 필요합니다.	{} needs JSON.
+{} 가 범위를 벗어났습니다 (0~{}): {}	{} is out of range (0 to {}): {}
+{} 이 범위를 벗어났습니다 (0~{}): {}	{} is out of range (0 to {}): {}
+{} 뒤에 출력 폴더 경로가 필요합니다.	{} needs the path of an output folder.
+{} 뒤에 그림 파일 경로가 필요합니다.	{} needs the path of a picture.
+{} 뒤에 키 등록부 경로가 필요합니다.	{} needs the path of a keyring.
+{} 뒤에 부모 캡슐 경로가 필요합니다.	{} needs the path of the parent capsule.
+{} 뒤에 계획 JSON 이 필요합니다.	{} needs a plan as JSON.
+{} 뒤에 1 이상의 숫자가 필요합니다.	{} needs a number, 1 or more.
+PrvImage 썸네일이 없습니다: {}	The file has no thumbnail (PrvImage): {}
+알 수 없는 edit 하위 명령 - {}	Unknown edit command: {}
+산출 경로가 겹칩니다 - {} ← {} · {}	Two results have the same path: {} ← {} · {}
+{} 뒤에 0 이상의 정수가 필요합니다{}.	{} needs a whole number, 0 or more{}.
+LLM 청크 내보내기 완료: {}개 → {}	Wrote {} parts → {}
+내보내기 완료: {}개 PNG 파일 → {}	Wrote {} PNG files → {}
+내보내기 완료: {}개 SVG 파일 → {}	Wrote {} SVG files → {}
+=== 비교 완료: 차이 {} 건 ===	=== Done: {} differences ===
+치환 완료: {} → {} — {} → {} ({}건)	Replaced: {} → {}: {} → {} ({} hits)
+페이지 번호가 올바르지 않습니다: {}	The page number is not valid: {}
+차트 {} 번이 없습니다 (차트 {}개).	There is no chart {} ({} charts).
+스레드 수가 올바르지 않습니다 - {}	The number of threads is not valid: {}
+{} 뒤에 디렉터리 경로가 필요합니다.	{} needs the path of a folder.
+{} 뒤에 키 파일 경로가 필요합니다.	{} needs the path of a key file.
+{} 각 값은 1 이상이어야 합니다: {}	Each value of {} must be 1 or more: {}
+{} 뒤에 축 이름이 필요합니다 ({}).	{} needs one of these: {}.
+{} 뒤에 가로,세로 값이 필요합니다.	{} needs two values: across,down.
+저장 완료: {} ({} bytes, {}쪽)	Saved: {} ({} bytes, {} pages)
+{} 뒤에 0~10 정수가 필요합니다.	{} needs a whole number, 0 to 10.
+batch 는 {} 만 지원합니다 - {}	batch can only do {}: {}
+{} 는 {} 에서만 사용할 수 있습니다.	{} is only for {}.
+SVG 렌더링 오류(page {}): {}	Cannot draw page {}: {}
+CSV 내보내기 완료: {} (표 {}개)	Wrote the CSV: {} ({} tables)
+=== IR 비교: {} vs {} ===	=== Document models: {} and {} ===
+머리말여백={} 꼬리말여백={} 제본여백={}	header {}, footer {}, binding {}
+파일을 읽을 수 없습니다 - {}: {}	Cannot read the file {}: {}
+캡슐을 읽을 수 없습니다 - {}: {}	Cannot read the capsule {}: {}
+{} 뒤에 페이지 번호가 필요합니다.	{} needs a page number.
+{} 는 JSON 객체여야 합니다: {}	{} must be a JSON object: {}
+{} 뒤에 프로필 이름이 필요합니다.	{} needs the name of a profile.
+개봉 kind 가 {} 가 아닙니다.	kind of the opening is not {}.
+알 수 없는 --kind 값 - {}	Unknown value of --kind: {}
+파일 경로는 하나여야 합니다 - {}	Only one path is possible: {}
+{} 값이 올바르지 않습니다. 예: {}	The value of {} is not valid. Example: {}
+{} <출력 경로> 가 누락되었습니다	{} <output path> is missing
+{} 는 1~256 이어야 합니다: {}	{} must be 1 to 256: {}
+{} 뒤에 넣을 문자열이 필요합니다.	{} needs the text to insert.
+{} 뒤에 찾을 문자열이 필요합니다.	{} needs the text to find.
+{} 뒤에 바꿀 문자열이 필요합니다.	{} needs the new text.
+{} 뒤에 책갈피 이름이 필요합니다.	{} needs the name of a bookmark.
+절 '{}' 쪽 번호 조회 실패 - {}	Cannot find the page of the part '{}': {}
+본문 텍스트 추출 실패 - {}쪽: {}	Cannot read the text of page {}: {}
+경고: 이미지 저장 실패 - {}: {}	Warning: cannot save the picture {}: {}
+{} 뒤에 프리셋 이름이 필요합니다.	{} needs the name of a preset.
+{} 값이 올바르지 않습니다 ({}): {}	The value of {} is not valid ({}): {}
+공백 포함 값은 큰따옴표 권장: {}	Put a value with spaces in quotation marks: {}
+파일을 읽을 수 없습니다: {} ({})	Cannot read the file {} ({})
+차트 {} 를 읽을 수 없습니다 - {}	Cannot read chart {}: {}
+{}: 이미 편집 가능한 문서입니다.	{}: people can already edit this document.
+채우기 완료: {} → {} (필드 {}개)	Filled: {} → {} ({} fields)
+{} 뒤에 출력 경로가 필요합니다.	{} needs an output path.
+{} 뒤에 폴더 경로가 필요합니다.	{} needs the path of a folder.
+{} 뒤에 파일 경로가 필요합니다.	{} needs the path of a file.
+페이지 {} 텍스트 추출 실패 - {}	Cannot read the text of page {}: {}
+{} 값이 올바르지 않습니다({}): {}	The value of {} is not valid ({}): {}
+{} (rhwp --help 참조)	{} (see rhwp --help)
+{} 는 빈 문자열일 수 없습니다.	{} must not be empty.
+{} 뒤에 저장 경로가 필요합니다.	{} needs an output path.
+{} 뒤에 로그 경로가 필요합니다.	{} needs the path of a log.
+{} 는 JSON 객체여야 합니다.	{} must be a JSON object.
+{} 뒤에 역할 이름이 필요합니다.	{} needs the name of a role.
+{} 뒤에 DPI 값이 필요합니다.	{} needs DPI.
+{} 값이 올바르지 않습니다 ({}).	The value of {} is not valid ({}).
+실제 PUA 글꼴 공급 실패: {}	Cannot get the font for the private use area: {}
+페이지 {} PNG 저장 실패 - {}	Cannot save page {} as PNG: {}
+웹폰트를 준비하지 못한 글꼴: {}	Fonts without a web font: {}
+{} 은 0~10 만 허용합니다: {}	{} must be 0 to 10: {}
+{} 뒤에 도형 종류가 필요합니다.	{} needs the kind of a shape.
+{} 뒤에 감싸기 값이 필요합니다.	{} needs a kind of text wrap.
+{} 형식이 아닙니다 (예: {}): {}	{} has the wrong format (example: {}): {}
+셀 비우기 실패({} 문단 {}) - {}	Cannot empty the cell ({} paragraph {}): {}
+{} 뒤에 스레드 수가 필요합니다.	{} needs a number of threads.
+{}을(를) 읽을 수 없습니다 - {}	Cannot read {}: {}
+{} 뒤에 {} 또는 {} 가 필요합니다.	{} needs {} or {}.
+판정: {} ({} 통과 / {} 불일치)	Result: {} ({} correct / {} wrong)
+변경 예정: {} — {} → {} ({}건)	Would change: {}: {} → {} ({} hits)
+메타 제거 완료: {} → {} — {}건	Removed metadata: {} → {}, {} items
+완료: {} step 적용{}, 산출 {}	Done: {} steps{}, result {}
+파일을 읽을 수 없습니다 - {}	Cannot read the file: {}
+{} 은 비어 있을 수 없습니다.	{} must not be empty.
+{} 는 비어 있을 수 없습니다.	{} must not be empty.
+{} 뒤에 비밀번호가 필요합니다.	{} needs a password.
+{} 뒤에 쪽 번호가 필요합니다.	{} needs a page number.
+{} 뒤에 배율 값이 필요합니다.	{} needs a scale.
+{} 뒤에 픽셀 값이 필요합니다.	{} needs a number of pixels.
+{}쪽 렌더 트리 생성 실패 - {}	Cannot make the render tree of page {}: {}
+셀 비우기 실패(문단 {}) - {}	Cannot empty the cell (paragraph {}): {}
+표 생성 응답 해석 실패 - {}	Cannot read the result of the new table: {}
+문서 로드 완료: {} ({}페이지)	Document: {} ({} pages)
+rhwp scan — {}개 파일	rhwp scan: {} files
+변경 예정: {} 표{} ({}) {} → {}	Would change: {}, table {} ({}) {} → {}
+알 수 없는 옵션입니다 - {}	Unknown option: {}
+알 수 없는 명령입니다 - {}	Unknown command: {}
+{} 뒤에 정수가 필요합니다: {}	{} needs a whole number: {}
+{} 뒤에 숫자가 필요합니다: {}	{} needs a number: {}
+{} 뒤에 문자열이 필요합니다.	{} needs text.
+{} 값이 올바르지 않습니다: {}	The value of {} is not valid: {}
+{} 파일 경로를 지정해주세요.	Give the path of the {} file.
+{} 는 1 이상이어야 합니다.	{} must be 1 or more.
+{} 은 1 이상이어야 합니다.	{} must be 1 or more.
+stdout 쓰기 실패 - {}	Cannot write to stdout: {}
+kind 가 {} 가 아닙니다.	kind is not {}.
+입력 {} 경로가 누락되었습니다	The path of the input {} is missing
+{} 뒤에 키워드가 필요합니다.	{} needs a word.
+{} stdout 출력 실패: {}	Cannot write {} to stdout: {}
+{}에는 양의 정수가 필요합니다	{} needs a whole number, 1 or more
+{} 뒤에 {} 목록이 필요합니다.	{} needs a list {}.
+{} 뒤에 색 값이 필요합니다.	{} needs a color.
+{} 뒤에 검색어가 필요합니다.	{} needs the text to find.
+{} 을 읽을 수 없습니다 - {}	Cannot read {}: {}
+{} 를 찾을 수 없습니다 - {}	Cannot find {}: {}
+경고: 원장 검증 실패 — {}	Warning: the ledger is not valid: {}
+출력 폴더 생성 오류: {}: {}	Cannot make the output folder {}: {}
+매니페스트 직렬화 실패 - {}	Cannot write the list of files: {}
+저장 완료: {} ({}행 × {}열)	Saved: {} ({} rows × {} columns)
+{} 뒤에 정수가 필요합니다.	{} needs a whole number.
+{} 뒤에 숫자가 필요합니다.	{} needs a number.
+{} 뒤에 경로가 필요합니다.	{} needs a path.
+JSON 직렬화 실패 - {}	Cannot write the JSON: {}
+{} 검색어가 비어 있습니다.	{} must not be empty.
+앵커 로그 검증 실패 — {}	The log is not valid: {}
+{} 는 이름=값 형식입니다.	{} has the format name=value.
+페이지 {} 렌더링 실패 - {}	Cannot draw page {}: {}
+작업장 생성 실패 - {}: {}	Cannot make the workspace {}: {}
+작업장이 아닙니다 - {}: {}	{} is not a workspace: {}
+{} 뒤에 형식이 필요합니다.	{} needs a format.
+section {} 범위 초과	There is no section {}
+control {} 범위 초과	There is no control {}
+{} 는 미주가 아닙니다 ({})	{} is not an endnote ({})
+{} 값이 올바르지 않습니다.	The value of {} is not valid.
+{} 출력 폴더 생성 실패: {}	Cannot make the output folder for {}: {}
+{}을 읽을 수 없습니다 - {}	Cannot read {}: {}
+{}를 읽을 수 없습니다 - {}	Cannot read {}: {}
+치환 대상 검색 실패 - {}	Cannot search the text: {}
+문서 로드: {} (필드 {}개)	Document: {} ({} fields)
+변경 예정: {} (필드 {}개)	Would change: {} ({} fields)
+문서에 없는 필드 이름: {}	The document has no such field: {}
+{} 뒤에 값이 필요합니다.	{} needs a value.
+출력 쓰기 실패 - {}: {}	Cannot write {}: {}
+파일 저장 실패 - {}: {}	Cannot save {}: {}
+인자가 너무 많습니다: {}	Too many arguments: {}
+{} 값은 양수여야 합니다.	{} must be more than 0.
+폰트 환경 적용 실패: {}	Cannot use the fonts: {}
+계획에 {} 이 필요합니다.	The plan needs {}.
+{} 옵션에 값이 필요합니다	{} needs a value
+알 수 없는 프로필 '{}'	Unknown profile '{}'
+{} 뒤에 {} 이 필요합니다.	{} needs {}.
+{} 뒤에 {} 가 필요합니다.	{} needs {}.
+파일 저장 실패: {} ({})	Cannot save {} ({})
+{} 값이 숫자가 아닙니다.	The value of {} is not a number.
+{}를 읽을 수 없습니다: {}	Cannot read {}: {}
+{}을 읽을 수 없습니다: {}	Cannot read {}: {}
+{}를 쓸 수 없습니다 - {}	Cannot write {}: {}
+{} append 실패 - {}	Cannot write {}: {}
+{} 행/열 바꿈 실패 - {}	Cannot exchange the rows and columns of {}: {}
+{} 감추기 토글 실패 - {}	Cannot hide or show {}: {}
+입력 파일 읽기 오류: {}	Cannot read the input file: {}
+[{}] 캡션 설정 오류: {}	[{}] Cannot set the caption: {}
+[{}] 캡션 검증 오류: {}	[{}] The caption is wrong: {}
+SVG 저장 오류: {}: {}	Cannot save {}: {}
+문서 로드: {} ({}페이지)	Document: {} ({} pages)
+문서 로드: {} (표 {}개)	Document: {} ({} tables)
+표 추출 완료: {}개 → {}	Wrote {} tables → {}
+{} 뒤에 값이 필요합니다	{} needs a value
+HWP 파싱 실패 - {}	Cannot read the document: {}
+{}쪽 {} 내보내기 실패: {}	Cannot write page {} as {}: {}
+PDF 변환 실패 - {}	Cannot make the PDF: {}
+차트 {} 읽기 실패 - {}	Cannot read chart {}: {}
+차트 {} 편집 실패 - {}	Cannot change chart {}: {}
+셀 쓰기 실패({}) - {}	Cannot write the cell ({}): {}
+{} 묶음 풀기 실패 - {}	Cannot ungroup {}: {}
+{} 크기 조절 실패 - {}	Cannot change the size of {}: {}
+저장 완료: {} ({}KB)	Saved: {} ({} KB)
+→ {} ({}KB, {}페이지)	→ {} ({} KB, {} pages)
+검색: {} in {} — {}건	Search: {} in {}: {} hits
+{} — 기대 {} / 실측 {}	{}: expected {}, found {}
+알 수 없는 옵션: {}	Unknown option: {}
+파일 저장 실패 - {}	Cannot save the file: {}
+오류(로그 무결): {}	Error (the log is damaged): {}
+구역 {} 이 없습니다.	There is no section {}.
+문단 {} 이 없습니다.	There is no paragraph {}.
+원장 검증 실패 — {}	The ledger is not valid: {}
+para {} 범위 초과	There is no paragraph {}
+HWP 파싱 오류: {}	Cannot read the document: {}
+글상자 생성 성공: {}	Made a text box: {}
+글상자 생성 실패: {}	Cannot make a text box: {}
+문서 로드: {} ({}쪽)	Document: {} ({} pages)
+썸네일 추출 완료: {}	Wrote the thumbnail: {}
+{}: 머리말/꼬리말 {}개	{}: {} headers and footers
+Origin 추정: {}	Probably from: {}
+저장 실패 - {}: {}	Cannot save {}: {}
+{} 직렬화 실패 - {}	Cannot write the {} data: {}
+파싱 실패: {} — {}	Cannot read the document {}: {}
+읽기 실패: {} — {}	Cannot read {}: {}
+전수 비교 실패: {}	The comparison failed: {}
+문서 로드 실패: {}	Cannot open the document: {}
+{} 내보내기 실패: {}	Cannot write {}: {}
+혹시 이것인가요? {}	Do you mean {}?
+{} 옮기기 실패 - {}	Cannot move {}: {}
+{} 나누기 실패 - {}	Cannot split {}: {}
+{} 붙이기 실패 - {}	Cannot join {}: {}
+파일 저장 오류: {}	Cannot save the file: {}
+파일 읽기 오류: {}	Cannot read the file: {}
+크기: {} bytes	Size: {} bytes
+{} — 영수증 없음	{}: no receipt
+{} 가 필요합니다.	{} is required.
+{} 읽기 실패 - {}	Cannot read {}: {}
+{} 재독 실패 - {}	Cannot read {} again: {}
+{} 파싱 실패 - {}	Cannot read {}: {}
+{} 조회 실패 - {}	Cannot find {}: {}
+{} 저장 실패 - {}	Cannot save {}: {}
+{} 생성 실패 - {}	Cannot make {}: {}
+{} 마감 실패 - {}	Cannot finish {}: {}
+{} 삽입 실패 - {}	Cannot insert {}: {}
+{} 삭제 실패 - {}	Cannot delete {}: {}
+{} 추가 실패 - {}	Cannot add {}: {}
+{} 적용 실패 - {}	Cannot apply {}: {}
+{} 변경 실패 - {}	Cannot change {}: {}
+{} 설정 실패 - {}	Cannot set {}: {}
+{} 교체 실패 - {}	Cannot replace {}: {}
+{} 분할 실패 - {}	Cannot split {}: {}
+{} 병합 실패 - {}	Cannot join {}: {}
+{} 이동 실패 - {}	Cannot move {}: {}
+{} 묶기 실패 - {}	Cannot group {}: {}
+{} 맞춤 실패 - {}	Cannot fit {}: {}
+{} 추출 실패 - {}	Cannot keep {}: {}
+{} 쓰기 실패 - {}	Cannot write {}: {}
+{} 변환 실패 - {}	Cannot convert to {}: {}
+마스킹 실패 - {}	Cannot mask the data: {}
+직렬화 실패 - {}	Cannot write the document: {}
+재로딩 실패 - {}	Cannot open the result again: {}
+{} 값은 {} 입니다.	{} must be {}.
+에셋 {}개 저장: {}	Saved {} pictures: {}
+폰트(사용자): {}	Fonts (user): {}
+저장 실패 - {}	Cannot save: {}
+오류(정책): {}	Error (policy): {}
+{} 저장 실패: {}	Cannot save {}: {}
+{} 읽기 실패: {}	Cannot read {}: {}
+치환 실패 - {}	Cannot replace the text: {}
+변환 실패 - {}	Cannot convert the document: {}
+직렬화 오류: {}	Cannot write the document: {}
+총 문단 수: {}	Paragraphs: {}
+폰트(한글): {}	Fonts (Korean): {}
+폰트(영어): {}	Fonts (Latin): {}
+폰트(한자): {}	Fonts (Hanja): {}
+폰트(일어): {}	Fonts (Japanese): {}
+폰트(기타): {}	Fonts (other): {}
+폰트(기호): {}	Fonts (symbols): {}
+사용 가능: {}	Possible: {}
+가능한 값: {}	Possible values: {}
+파싱 오류: {}	Cannot read the document: {}
+페이지 수: {}	Pages: {}
+{}: 책갈피 {}개	{}: {} bookmarks
+도형 [{}]: {}	Shape [{}]: {}
+그림{} [{}]: {}	Picture {} [{}]: {}
+{} 파싱 실패	Cannot read {}
+구역 수: {}	Sections: {}
+폰트({}): {}	Fonts ({}): {}
+{}: 차트 {}개	{}: {} charts
+자식[{}]: {}	Part [{}]: {}
+사용법: {}	Usage: {}
+[차이] {}	[difference] {}
+암호화: {}	Encrypted: {}
+배포용: {}	Distribution file: {}
+스타일: {}	Styles: {}
+구역{}:문단{}	section {}, paragraph {}
+{} JSON	{} JSON
+명령: {}	Command: {}
+그룹: {}	Group: {}
+저장: {}	Saved: {}
+수복: {}	Repair: {}
+파일: {}	File: {}
+버전: {}	Version: {}
+압축: {}	Compressed: {}
+구역 {}	section {}
+구역{}	section {}
+문단{}	paragraph {}
+# words
+캡슐 폴더	capsule folder
+출력 폴더	output folder
+옮길 자리	new place
+페이지번호	page
+체크포인트	checkpoint
+출력폴더	output folder
+출력경로	output path
+행 파일	file with rows
+하위명령	command
+머리캡슐	head capsule
+부분개봉	partial opening
+전체개봉	complete opening
+안쪽번호	inner number
+디렉터리	folder
+백분율	percent
+반복수	runs
+글자수	characters
+문자열	text
+검색어	text
+텍스트	text
+프로필	profile
+백엔드	backend
+프리셋	preset
+보고서	report
+작업장	workspace
+쪽번호	page
+페이지	page
+명령	command
+옵션	options
+파일	file
+폴더	folder
+번호	number
+방식	kind
+계획	plan
+캡슐	capsule
+키링	keyring
+로그	log
+서명	signature
+번들	bundle
+가림	hidden
+개봉	opening
+복원	restored
+청구	claim
+원장	ledger
+경로	path
+배율	scale
+픽셀	pixels
+입력	input
+출력	output
+목록	list
+모드	mode
+종류	kind
+등급	level
+해시	hash
+이름	name
+수식	equation
+그림	picture
+문자	character
+서식	form
+필드	field
+구역	section
+문단	paragraph
+형식	format
+원본	original
+소유	owner
+용도	purpose
+세대	generation
+키	key
+값	value
+축	kind
+행	row
+열	column
+명	name

@@ -9,6 +9,7 @@
 //! exit 0의 데이터이고, 실행 실패는 stdout 0 B와 exit 1, 조립 오류는 exit 2다.
 //! 파일 순서는 경로 문자열 오름차순으로 고정한다.
 
+use crate::english::println;
 use std::fs;
 
 use rhwp::provenance;

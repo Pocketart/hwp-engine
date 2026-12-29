@@ -59,7 +59,7 @@ impl Scope {
 /// 도움말 한 줄. 스코프가 걸려 있으면 고르고, 아니면 그대로 찍는다.
 pub(super) fn emit(line: String) {
     SCOPE.with(|cell| match cell.borrow_mut().as_mut() {
-        None => std::println!("{line}"),
+        None => std::println!("{}", crate::english::text(line)),
         Some(scope) => scope.feed(line),
     });
 }

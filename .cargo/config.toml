@@ -1,0 +1,3 @@
+# The tests of rhwp read the Korean texts of the program. Without this variable the program prints English.
+[env]
+RHWP_LANG = "ko"

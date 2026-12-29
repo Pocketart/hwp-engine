@@ -1,5 +1,6 @@
 //! IR comparison query adapters and their presentation-only diff helpers.
 
+use crate::english::println;
 use std::fs;
 use std::path::Path;
 

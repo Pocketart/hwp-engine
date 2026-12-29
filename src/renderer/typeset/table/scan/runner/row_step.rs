@@ -106,13 +106,14 @@ impl TypesetEngine {
                 ));
         let physical_minimum_splittable =
             mt.allows_row_break_split() && reflow_minimum.is_some() && plain_reflow_line_units;
-        // 병합 칸이 걸친 행도 한 쪽보다 높으면 통째로 놓을 자리가 없다.
-        let spanned_row_exceeds_page = rowspan_touched[r]
-            && !start_cut_is_block
-            && mt.allows_row_break_split()
+        // 한 쪽보다 높은 행은 통째로 놓을 자리가 없다. 줄이 하나뿐인 칸도 유닛에서 나눈다.
+        let oversized_row_has_units = !start_cut_is_block
             && (cut_row_h[r] > st.base_available_height() - header_overhead
                 || (r == cursor_row && cut_row_h[r] > v.avail_for_rows))
             && layout_engine.row_has_several_cut_units(table, r, styles);
+        // 병합 칸이 걸친 행도 마찬가지다.
+        let spanned_row_exceeds_page =
+            rowspan_touched[r] && mt.allows_row_break_split() && oversized_row_has_units;
         let row_units_splittable =
             mt.is_row_splittable(r) || physical_minimum_splittable || spanned_row_exceeds_page;
         let ordinary_row_can_split = !rowspan_touched[r]
@@ -798,6 +799,7 @@ impl TypesetEngine {
                         || row_needs_whole_band
                 },
                 physical_minimum_splittable,
+                oversized_row_has_units,
             );
             if !splittable {
                 if r == cursor_row {

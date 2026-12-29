@@ -171,6 +171,7 @@ impl RowEntryQuery<'_> {
         can_intra_split: bool,
         intra_row_cut_here: bool,
         physical_minimum_splittable: bool,
+        oversized_row_has_units: bool,
     ) -> RowSplitGate {
         let RowScanQuery { rows, r, .. } = *self.row;
         let RowBlockQuery {
@@ -203,6 +204,7 @@ impl RowEntryQuery<'_> {
             && (mt.is_row_splittable(r)
                 || independent_child
                 || physical_minimum_splittable
+                || oversized_row_has_units
                 || native_short_parent_child_splittable
                 || stored_picture_cell_splittable
                 || layout_engine.stored_single_line_row_is_fragmentable(table, r, styles));

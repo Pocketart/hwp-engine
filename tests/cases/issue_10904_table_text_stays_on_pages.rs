@@ -348,6 +348,22 @@ fn a_row_beside_a_merged_cell_is_split_inside_its_inner_table() {
     }
 }
 
+/// 한 쪽보다 높은 행은 칸이 한 줄짜리 표만 품어도 그 표의 글줄에서 나눈다.
+#[test]
+fn a_row_higher_than_a_page_is_split_inside_the_table_that_fills_it() {
+    for flow_with_text in [false, true] {
+        for lines in [47, 60] {
+            let mut inner = Spec::new(1, 2);
+            inner.lines.insert((0, 1), lines);
+            inner.flow_with_text = flow_with_text;
+            let mut spec = Spec::new(2, 1);
+            spec.lines = BTreeMap::from([((0, 0), 0), ((1, 0), 0)]);
+            spec.nested.push(((1, 0), inner));
+            assert_all_shown(&format!("{lines}줄 {flow_with_text}"), &spec, 0);
+        }
+    }
+}
+
 fn set_inner_flow(spec: &mut Spec, flow_with_text: bool) {
     for (_, inner) in &mut spec.nested {
         inner.flow_with_text = flow_with_text;

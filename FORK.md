@@ -12,14 +12,25 @@ leaves this list.
 
 | What was wrong | State | Commit and test | In rhwp |
 | --- | --- | --- | --- |
-| Lines at the end of a long table cell are not drawn where the cell goes on to the next page | In progress | | No |
-| A long table ends one page later than in Hancom's program | In progress | | No |
-| Text of a merged cell that is longer than the page is not drawn on the next page | In progress | | No, reported by somebody as [#10904](https://github.com/edwardkim/rhwp/issues/10904) |
-| Adding lines to an inline table that is as long as the page ends in a crash | In progress | | No |
+| Text of a merged cell that is longer than the page was not drawn on the next page | Done | `112e1e3e96` `0bcc751279`: `merged_cell_at_the_end_of_a_table_continues_on_the_next_page`, `merged_cell_beside_rows_of_several_lines_continues_on_every_page` | No, reported by somebody as [#10904](https://github.com/edwardkim/rhwp/issues/10904) |
+| A row higher than a page was not divided: beside a merged cell, inside an inner table, or when only a group of joined rows is higher | Done | `fa894c9ee0` `bb4adc0b08` `d6cefd26c8` `6ba7459456`: `a_row_higher_than_a_page_is_split_inside_the_table_that_fills_it` | No |
+| Joined rows were cut below the edge of the page | Done | `2a9e70c3da`: `a_long_row_joined_to_the_row_above_it_is_cut_at_the_edge_of_the_page` | No |
+| A row of merged cells only got no height, so its text was not drawn | Done | `cde3eb37e3`: `a_row_of_merged_cells_only_keeps_its_height_where_the_page_cuts_it` | No |
+| The last lines of a page in a long cell were hidden, because a blank line before a box was not counted | Done | `b40bc76e86`: `blank_lines_before_boxes_count_in_every_part_of_a_long_cell` | No |
+| An inner table without stored lines lost one line at each page border, only from `.hwpx` | Done | `21c59a7db2`: `an_opened_inner_table_without_stored_lines_keeps_the_line_at_each_page_border` | No |
+| An inner table that is not kept inside the page got one line on each page | Done | `efd7748e70`: `an_inner_table_that_is_not_kept_inside_the_page_fills_each_page` | No |
+| Lines below an inner table that crossed the page got a page of their own | Done | `440a4334c2`: `lines_below_an_inner_table_that_crossed_the_page_stay_on_its_page` | No |
+| The last row of a table slipped to a page of its own, only from `.hwpx` | Done | `7e06098b55`: `a_table_breaks_at_the_same_rows_in_both_formats` | No |
+| Typing in an inline table that is as long as the page stopped the engine | Done | `6f6a5bf794`: `typing_into_an_inline_table_as_long_as_the_page_never_stops_the_engine` | No |
+| An inline picture was drawn on two pages | Done | `c2717390a8`: `two_inline_pictures_on_two_lines_are_drawn_once_each` | No |
+| A picture moved to the next page because only the space below it did not fit | Done | `e442797d8c`: `an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind` | No |
+| Text is still lost in some long cells: a merged cell longer than a page in a table inside another cell, a long inner table in a cell that is divided between cells, some tables three deep, and merged cells that overlap over more than two pages | Known | | No |
 | Text from `.hwp` stands too close with some TrueType fonts, and is right from `.hwpx` | Known | | No |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
+
+`random_tables_keep_every_line_on_a_page` (`a4fd8e3f94`) checks that every line of 399 random tables is on a page.
 
 ## Speed
 

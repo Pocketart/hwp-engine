@@ -1752,8 +1752,10 @@ export class WasmBridge {
     return JSON.parse((this.doc as any).getColumnDef(sec));
   }
 
+  /** `charOffset` is a caret offset, as in `insertNewNumberByPath`. It also counts inline objects. */
   insertNewNumber(sec: number, para: number, charOffset: number, startNum: number): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    if (this.hasBodyInlineCaretSlots(sec, para)) return this.doc.insertNewNumberLogical(sec, para, charOffset, startNum);
     return (this.doc as any).insertNewNumber(sec, para, charOffset, startNum);
   }
 
@@ -3335,8 +3337,9 @@ export class WasmBridge {
     return JSON.parse((this.doc as any).groupShapes(json));
   }
 
-  insertEquation(sec: number, para: number, charOffset: number, script: string, fontSizeHwpunit: number, color: number): { ok: boolean; paraIdx: number; controlIdx: number } {
+  insertEquation(sec: number, para: number, charOffset: number, script: string, fontSizeHwpunit: number, color: number, atCaret = false): { ok: boolean; paraIdx: number; controlIdx: number } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    if (atCaret && this.hasBodyInlineCaretSlots(sec, para)) return JSON.parse(this.doc.insertEquationLogical(sec, para, charOffset, script, fontSizeHwpunit, color));
     return JSON.parse((this.doc as any).insertEquation(sec, para, charOffset, script, fontSizeHwpunit, color));
   }
 
@@ -3345,13 +3348,16 @@ export class WasmBridge {
     return JSON.parse((this.doc as any).promoteOleEquation(sec, para, ci));
   }
 
-  insertFootnote(sec: number, para: number, charOffset: number): { ok: boolean; paraIdx: number; controlIdx: number; footnoteNumber: number } {
+  /** With `atCaret`, the offset also counts inline objects. Without it, the offset counts only letters. */
+  insertFootnote(sec: number, para: number, charOffset: number, atCaret = false): { ok: boolean; paraIdx: number; controlIdx: number; footnoteNumber: number } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    if (atCaret && this.hasBodyInlineCaretSlots(sec, para)) return JSON.parse(this.doc.insertFootnoteLogical(sec, para, charOffset));
     return JSON.parse((this.doc as any).insertFootnote(sec, para, charOffset));
   }
 
-  insertEndnote(sec: number, para: number, charOffset: number): { ok: boolean; paraIdx: number; controlIdx: number; endnoteNumber: number } {
+  insertEndnote(sec: number, para: number, charOffset: number, atCaret = false): { ok: boolean; paraIdx: number; controlIdx: number; endnoteNumber: number } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    if (atCaret && this.hasBodyInlineCaretSlots(sec, para)) return JSON.parse(this.doc.insertEndnoteLogical(sec, para, charOffset));
     return JSON.parse((this.doc as any).insertEndnote(sec, para, charOffset));
   }
 
@@ -4864,10 +4870,12 @@ export class WasmBridge {
     } catch { return []; }
   }
 
-  addBookmark(sec: number, para: number, charOffset: number, name: string): { ok: boolean; error?: string } {
+  addBookmark(sec: number, para: number, charOffset: number, name: string, atCaret = false): { ok: boolean; error?: string } {
     if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
     try {
-      const json = (this.doc as any).addBookmark(sec, para, charOffset, name);
+      const json = atCaret && this.hasBodyInlineCaretSlots(sec, para)
+        ? this.doc.addBookmarkLogical(sec, para, charOffset, name)
+        : (this.doc as any).addBookmark(sec, para, charOffset, name);
       return typeof json === 'string' ? JSON.parse(json) : json;
     } catch (e) { return { ok: false, error: String(e) }; }
   }

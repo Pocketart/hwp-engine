@@ -3603,6 +3603,27 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
+    /// Same as `insertNewNumber`, but the offset is a caret offset. It counts letters and also inline objects.
+    #[wasm_bindgen(js_name = insertNewNumberLogical)]
+    pub fn insert_new_number_logical(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        caret_offset: u32,
+        start_num: u32,
+    ) -> Result<String, JsValue> {
+        if start_num == 0 || start_num > 65535 {
+            return Err(JsValue::from_str("start_num must be 1~65535"));
+        }
+        self.insert_new_number_logical_native(
+            section_idx as usize,
+            para_idx as usize,
+            caret_offset as usize,
+            start_num as u16,
+        )
+        .map_err(|e| e.into())
+    }
+
     /// 표 셀(중첩 표 포함) 문단에 새 번호 지정 컨트롤 삽입 (#9747).
     /// `path_json`은 `...ByPath` API의 셀 경로이고 `start_num`은 `insertNewNumber`와 같다.
     /// `char_offset`은 Studio 캐럿 자리다(글자처럼 취급한 개체도 한 칸).
@@ -6933,6 +6954,22 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
+    /// Same as `insertFootnote`, but the offset is a caret offset. It counts letters and also inline objects.
+    #[wasm_bindgen(js_name = insertFootnoteLogical)]
+    pub fn insert_footnote_logical(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        caret_offset: u32,
+    ) -> Result<String, JsValue> {
+        self.insert_footnote_logical_native(
+            section_idx as usize,
+            para_idx as usize,
+            caret_offset as usize,
+        )
+        .map_err(|e| e.into())
+    }
+
     /// 표 셀·글상자(중첩 포함) 문단에 각주를 넣는다. `path_json`은 `...ByPath` API의 셀 경로이고
     /// 마지막 단계 문단이 각주 번호를 둘 문단, `char_offset`은 그 문단의 글자 자리다.
     /// 반환: `{"ok":true,"controlIdx":N,"footnoteNumber":N}`
@@ -6966,6 +7003,22 @@ impl HwpDocument {
             section_idx as usize,
             para_idx as usize,
             char_offset as usize,
+        )
+        .map_err(|e| e.into())
+    }
+
+    /// Same as `insertEndnote`, but the offset is a caret offset. It counts letters and also inline objects.
+    #[wasm_bindgen(js_name = insertEndnoteLogical)]
+    pub fn insert_endnote_logical(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        caret_offset: u32,
+    ) -> Result<String, JsValue> {
+        self.insert_endnote_logical_native(
+            section_idx as usize,
+            para_idx as usize,
+            caret_offset as usize,
         )
         .map_err(|e| e.into())
     }
@@ -7024,6 +7077,28 @@ impl HwpDocument {
             section_idx as usize,
             para_idx as usize,
             char_offset as usize,
+            script,
+            font_size,
+            color,
+        )
+        .map_err(|e| e.into())
+    }
+
+    /// Same as `insertEquation`, but the offset is a caret offset. It counts letters and also inline objects.
+    #[wasm_bindgen(js_name = insertEquationLogical)]
+    pub fn insert_equation_logical(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        caret_offset: u32,
+        script: &str,
+        font_size: u32,
+        color: u32,
+    ) -> Result<String, JsValue> {
+        self.insert_equation_logical_native(
+            section_idx as usize,
+            para_idx as usize,
+            caret_offset as usize,
             script,
             font_size,
             color,
@@ -12342,6 +12417,20 @@ impl HwpDocument {
     ) -> Result<String, JsValue> {
         self.core
             .add_bookmark_native(sec as usize, para as usize, char_offset as usize, name)
+            .map_err(|e| e.into())
+    }
+
+    /// Same as `addBookmark`, but the offset is a caret offset. It counts letters and also inline objects.
+    #[wasm_bindgen(js_name = addBookmarkLogical)]
+    pub fn add_bookmark_logical(
+        &mut self,
+        sec: u32,
+        para: u32,
+        caret_offset: u32,
+        name: &str,
+    ) -> Result<String, JsValue> {
+        self.core
+            .add_bookmark_logical_native(sec as usize, para as usize, caret_offset as usize, name)
             .map_err(|e| e.into())
     }
 

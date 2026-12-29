@@ -550,6 +550,29 @@ impl DocumentCore {
         font_size: u32,
         color: u32,
     ) -> Result<String, HwpError> {
+        self.insert_equation_at(
+            section_idx,
+            para_idx,
+            char_offset,
+            script,
+            font_size,
+            color,
+            None,
+        )
+    }
+
+    /// `control_idx` is the place in `controls`. Without it, the new control goes after all
+    /// controls at `char_offset`.
+    pub(super) fn insert_equation_at(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        char_offset: usize,
+        script: &str,
+        font_size: u32,
+        color: u32,
+        control_idx: Option<usize>,
+    ) -> Result<String, HwpError> {
         use crate::model::control::Equation;
         use crate::model::shape::{CommonObjAttr, HorzRelTo, TextWrap, VertRelTo};
         use crate::parser::tags::CTRL_EQUATION;
@@ -639,7 +662,7 @@ impl DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
         let paragraph = &mut self.document.sections[section_idx].paragraphs[para_idx];
 
-        let insert_idx = {
+        let insert_idx = control_idx.unwrap_or_else(|| {
             let positions = crate::document_core::helpers::find_control_text_positions(paragraph);
             let mut idx = paragraph.controls.len();
             for (i, &pos) in positions.iter().enumerate() {
@@ -649,7 +672,7 @@ impl DocumentCore {
                 }
             }
             idx
-        };
+        });
 
         // [#3214] controls 기준 인덱스를 ctrl_data_records 에 그대로 쓰기 전에 정렬한다.
         paragraph.align_ctrl_data_records();

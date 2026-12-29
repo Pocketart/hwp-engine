@@ -7,7 +7,7 @@ edition = "2021"
 description = "HWP/HWPX document engine for Rust applications, WebAssembly, and CLI automation"
 license = "MIT"
 repository = "https://github.com/edwardkim/rhwp"
-readme = "packaging/crates-io/README_PACKAGE.md"
+readme = "README.md"
 autotests = false
 autoexamples = false
 autobins = false
@@ -40,9 +40,7 @@ include = [
     "/mydocs/manual/recipes/04_safety_check_untrusted_doc.md",
     "/mydocs/manual/recipes/05_mail_merge_batch_fill.md",
     "/mydocs/manual/recipes/06_visual_regression_before_after.md",
-    "/mydocs/tech/agent_roadmap/atlas_r1_r200.md",
-    "/packaging/crates-io/README_PACKAGE.md",
-    "/packaging/crates-io/examples/pdf_isolation_host.rs"
+    "/mydocs/tech/agent_roadmap/atlas_r1_r200.md"
 ]
 
 [workspace]
@@ -599,10 +597,6 @@ path = "tools/fixture_generators/build_square_stamp_cell_fixture.rs"
 name = "font_metric_coverage_worker"
 path = "tools/diagnostics/font_metric_coverage_worker.rs"
 
-[[example]]
-name = "pdf_isolation_host"
-path = "packaging/crates-io/examples/pdf_isolation_host.rs"
-required-features = ["pdf-import"]
 
 [profile.dev]
 # 로컬 실행 파일의 크기를 줄이되 함수·파일·줄 단위 역추적 정보는 유지한다.

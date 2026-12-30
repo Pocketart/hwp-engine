@@ -11,7 +11,8 @@ The rule that selects the documents does not look at a result:
 1. The PDF is in `pdf/`, its name ends with 2020, 2022 or 2024, and Hancom's program made it. The PDF says so itself: its
    producer is "Hancom PDF". A PDF that another program made or changed is out.
 2. The source has the same folder and the same name in `samples/`. The name of the PDF is NAME-hwp-YEAR, NAME-hwpx-YEAR,
-   or NAME-YEAR if only one of the two formats exists. A PDF with other fonts has another name, so it is out.
+   or NAME-YEAR if only one of the two formats exists. A PDF with other fonts has another name, so it is out. `OTHER_FONTS`
+   has the documents whose PDFs have other fonts without such a name.
 3. If a source has several such PDFs, take the one with the format in its name. Then take 2020, 2022, 2024 in this order.
    `rhwp` lays out as Hancom 2018 to 2022 if nothing else is said.
 4. The paper of page 1 has the same size in the PDF and in the document. Other PDFs have several pages on one sheet.
@@ -27,6 +28,8 @@ from concurrent.futures import ProcessPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAP = 30  # points
 YEARS = ('2020', '2022', '2024')
+# These PDFs were made without a font that the document names, so their lines break at other places.
+OTHER_FONTS = ('2025 행정업무운영 편람(최종)',)
 
 
 def letters(char):
@@ -99,6 +102,8 @@ def select():
                 continue
             place, stem, year = unicodedata.normalize('NFC', os.path.relpath(folder, ROOT + '/pdf')), m[1], m[2]
             kind = re.fullmatch(r'(.+)-(hwpx?)', stem)
+            if (kind[1] if kind else stem) in OTHER_FONTS:
+                continue
             if kind and kind[2] in sources.get((place, kind[1]), {}):
                 source, plain = sources[place, kind[1]][kind[2]], 0
             elif len(sources.get((place, stem), {})) == 1:

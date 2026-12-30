@@ -49,7 +49,7 @@ This repository has no server that runs the checks. The person or agent who push
 
 ## Measure
 
-[measure](../measure) has three scripts. Each one compares two or more builds. Build the old version in a second folder.
+[measure](../measure) has four scripts. Each one compares two or more builds. Build the old version in a second folder.
 
 **Speed**, in Chromium with the WebAssembly packages:
 
@@ -58,6 +58,13 @@ CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg fork=pkg --rounds 5
 ```
 
 The builds take turns, and the table shows the median. Stop other work on the computer first, because it changes the times.
+
+**Many edits**: an agent that makes up to 10,000 edits, and up to 20 people who edit one document in turns. The people type,
+make tables and pictures, delete them, and paste three pages. It runs in Node.js, as on a server, or in Chromium with `--browser`:
+
+```bash
+node measure/batch.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+```
 
 **Layout**, against PDFs that Hancom's program made. It takes about a minute, and with `--all` about 15 minutes:
 

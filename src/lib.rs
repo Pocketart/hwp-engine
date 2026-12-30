@@ -30,7 +30,6 @@ pub mod plan_schema;
 pub mod pq_sign;
 pub use rhwp_contracts::provenance;
 pub mod rag;
-pub mod render_backend;
 pub mod renderer;
 /// Experimental Native host supervision; request counters remain independent.
 #[cfg(not(target_arch = "wasm32"))]

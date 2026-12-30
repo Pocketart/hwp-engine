@@ -67,6 +67,9 @@ pub enum Kind {
     CellFormat,
     NestedFormat,
     NestedLetter,
+    Typing,
+    CellTyping,
+    NestedTyping,
     Row,
     Column,
     DeleteRow,
@@ -77,7 +80,7 @@ pub enum Kind {
     Batch,
 }
 
-pub const ALL: [Kind; 30] = [
+pub const ALL: [Kind; 33] = [
     Kind::Letter,
     Kind::LocalLetter,
     Kind::Erase,
@@ -100,6 +103,9 @@ pub const ALL: [Kind; 30] = [
     Kind::CellFormat,
     Kind::NestedFormat,
     Kind::NestedLetter,
+    Kind::Typing,
+    Kind::CellTyping,
+    Kind::NestedTyping,
     Kind::Row,
     Kind::Column,
     Kind::DeleteRow,
@@ -109,6 +115,9 @@ pub const ALL: [Kind; 30] = [
     Kind::Redo,
     Kind::Batch,
 ];
+
+/// The letters that a person types one after another.
+const WORD: [&str; 6] = ["가", "나", " ", "a", ".", "다"];
 
 /// Section, paragraph, control, cell and paragraph of the cell.
 type CellPlace = (usize, usize, usize, usize, usize);
@@ -252,6 +261,7 @@ impl Editor {
         match kind {
             Kind::Letter
             | Kind::LocalLetter
+            | Kind::Typing
             | Kind::Erase
             | Kind::Text
             | Kind::LessText
@@ -265,6 +275,7 @@ impl Editor {
             | Kind::Picture => self.edit_body(doc, kind),
             Kind::CellLetter
             | Kind::LaterCellLetter
+            | Kind::CellTyping
             | Kind::CellErase
             | Kind::CellText
             | Kind::CellReturn
@@ -274,6 +285,30 @@ impl Editor {
                 let (s, p, path, length) = self.nested(doc)?;
                 let at = self.random.below(length + 1);
                 doc.insert_text_in_cell_by_path(s, p, &path, at, "가")
+                    .ok()?;
+                Some(format!("{s}/{p} {path:?} letter {at}"))
+            }
+            Kind::NestedTyping => {
+                let (s, p, path, length) = self.nested(doc)?;
+                let at = self.random.below(length + 1);
+                for (index, letter) in WORD.into_iter().enumerate() {
+                    if index % 2 == 0 {
+                        doc.insert_text_in_cell_by_path(s, p, &path, at + index, letter)
+                            .ok()?;
+                    } else {
+                        doc.replace_text_in_cell_by_path_native_deferred_pagination(
+                            s,
+                            p,
+                            &path,
+                            at + index,
+                            0,
+                            letter,
+                        )
+                        .ok()?;
+                        doc.flush_deferred_pagination();
+                    }
+                }
+                doc.delete_text_in_cell_by_path(s, p, &path, at + WORD.len() - 1, 1)
                     .ok()?;
                 Some(format!("{s}/{p} {path:?} letter {at}"))
             }
@@ -367,6 +402,18 @@ impl Editor {
                 doc.flush_deferred_pagination();
                 answer
             }
+            Kind::Typing => {
+                for (index, letter) in WORD.into_iter().enumerate() {
+                    if index % 2 == 0 {
+                        doc.insert_text_native(s, p, at + index, letter).ok()?;
+                    } else {
+                        doc.replace_body_text_local_native(s, p, at + index, 0, letter)
+                            .ok()?;
+                        doc.flush_deferred_pagination();
+                    }
+                }
+                doc.delete_text_native(s, p, at + WORD.len() - 1, 1)
+            }
             Kind::Erase => doc.delete_text_native(s, p, at, 1),
             Kind::Text => doc.insert_text_native(s, p, at, &"가나다 라마바 ".repeat(8)),
             Kind::LessText => doc.delete_text_native(s, p, at, (length - at).min(40)),
@@ -444,6 +491,22 @@ impl Editor {
                     doc.insert_text_in_cell_native_deferred_pagination(s, p, c, cell, q, at, "나");
                 doc.flush_deferred_pagination();
                 answer
+            }
+            Kind::CellTyping => {
+                for (index, letter) in WORD.into_iter().enumerate() {
+                    let at = at + index;
+                    if index % 2 == 0 {
+                        doc.insert_text_in_cell_native(s, p, c, cell, q, at, letter)
+                            .ok()?;
+                    } else {
+                        doc.insert_text_in_cell_native_deferred_pagination(
+                            s, p, c, cell, q, at, letter,
+                        )
+                        .ok()?;
+                        doc.flush_deferred_pagination();
+                    }
+                }
+                doc.delete_text_in_cell_native(s, p, c, cell, q, at + WORD.len() - 1, 1)
             }
             Kind::CellErase if at < length => {
                 doc.delete_text_in_cell_native(s, p, c, cell, q, at, 1)

@@ -37,7 +37,7 @@ fn in_text_with_two_columns() {
 
 #[test]
 fn in_a_report_with_tables_and_pictures() {
-    check("samples/k-water-rfp-2024.hwp", 0..3, 12, &ALL);
+    check("samples/k-water-rfp-2024.hwp", 2..5, 12, &ALL);
 }
 
 #[test]
@@ -53,5 +53,5 @@ fn in_forms_with_tables_in_cells() {
 
 #[test]
 fn near_footnotes() {
-    check("samples/hwpx/footnote-01.hwpx", 0..8, 12, &ALL);
+    check("samples/hwpx/footnote-01.hwpx", 2..12, 12, &ALL);
 }

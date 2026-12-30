@@ -73,6 +73,10 @@ impl SectionEdits {
         &mut self.0[section]
     }
 
+    pub(crate) fn get(&self, section: usize) -> Option<&Known> {
+        self.0.get(section)
+    }
+
     /// Something changed, and the place is not known.
     pub(crate) fn forget(&mut self, section: usize) {
         let measure_all = self.take(section).measure_all;

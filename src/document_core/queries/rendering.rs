@@ -5295,31 +5295,27 @@ impl DocumentCore {
         }
     }
 
-    /// 단일 문단만 재조판한다.
+    /// Compose one paragraph again. The section needs new pages after it.
     pub(crate) fn recompose_paragraph(&mut self, section_idx: usize, para_idx: usize) {
-        self.invalidate_page_tree_cache();
         let moves = self.compose_edited_paragraph(section_idx, para_idx);
+        self.mark_composed_paragraph_dirty(section_idx, para_idx, moves);
+    }
+
+    /// The end of [`Self::recompose_paragraph`]. `moves` comes from
+    /// [`Self::compose_edited_paragraph`].
+    pub(crate) fn mark_composed_paragraph_dirty(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        moves: bool,
+    ) {
+        self.invalidate_page_tree_cache();
         self.mark_section_dirty_here(section_idx, para_idx..=para_idx, moves);
         self.mark_paragraph_dirty(section_idx, para_idx);
     }
 
-    pub(crate) fn recompose_body_paragraph_on_page(
-        &mut self,
-        section_idx: usize,
-        para_idx: usize,
-        page: u32,
-        kept: Option<PageBeforeEdit>,
-    ) -> Option<FocusedPageTreePatch> {
-        let moves = self.compose_edited_paragraph(section_idx, para_idx);
-        self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
-        self.mark_paragraph_dirty(section_idx, para_idx);
-        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx, moves);
-        self.invalidate_page_tree_cache_page(page);
-        self.keep_page_after_edit(page, section_idx, para_idx, kept?)
-    }
-
     /// Returns true if the paragraph can have a new height.
-    fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) -> bool {
+    pub(crate) fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) -> bool {
         if self.viewport_layout.is_some() && para_idx >= self.composed[section_idx].len() {
             // The edited source will be composed when this paragraph is reached.
             return true;
@@ -5949,9 +5945,18 @@ impl DocumentCore {
         self.pending_pagination_job.take().is_some()
     }
 
-    /// 저장/인쇄/명시 flush용 동기 barrier. resumable job을 끝까지 drain하고,
-    /// 시작 불가 또는 stale이면 기존 full pagination으로 복구한다.
+    /// Complete all pages now, for a save, a print or a question about pages. This ends a job that
+    /// makes the pages in steps. If no such job is possible, it makes all pages again. If no edit
+    /// needs new pages, there is no work.
     pub fn flush_deferred_pagination(&mut self) -> DeferredPaginationStepResult {
+        if self.pages_are_current() {
+            return DeferredPaginationStepResult {
+                state: DeferredPaginationJobState::Complete,
+                revision: self.deferred_pagination_revision,
+                fragments_processed: 0,
+                page_count: self.page_count(),
+            };
+        }
         if self.pending_pagination_job.is_none() {
             let begin = self.begin_deferred_pagination(usize::MAX);
             if begin.state != DeferredPaginationJobState::Pending {
@@ -5976,6 +5981,16 @@ impl DocumentCore {
                 page_count: self.page_count(),
             }
         }
+    }
+
+    /// No edit after the last layout needs new pages.
+    pub(crate) fn pages_are_current(&self) -> bool {
+        self.pending_pagination_job.is_none()
+            && self.deferred_pagination_descriptor.is_none()
+            && self.viewport_layout.is_none()
+            && self.pagination.len() == self.document.sections.len()
+            && self.dirty_sections.len() == self.document.sections.len()
+            && !self.dirty_sections.contains(&true)
     }
 
     pub(crate) fn paginate_if_needed(&mut self) {

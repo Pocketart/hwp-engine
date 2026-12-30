@@ -1,8 +1,8 @@
 //! The resolved styles that edits use before the next page layout.
 //!
 //! To resolve the styles, the engine reads all style tables and, for some documents, the text
-//! of all tables. A command for many paragraphs needs this only once. A batch of formats needs
-//! it only after a change of the style tables.
+//! of all tables. A command for many paragraphs needs this only once. An edit needs it only after
+//! a change of the style tables.
 
 use super::DocumentCore;
 use crate::model::document::{HwpVersion, RawRecord};
@@ -22,7 +22,7 @@ pub(crate) struct EditStyles {
     once: bool,
     /// The styles that this command resolved for its first paragraph.
     held: Option<Arc<ResolvedStyleSet>>,
-    batch: Option<BatchStyles>,
+    kept: Option<KeptStyles>,
     /// The batch left out a call of `rebuild_resolved_styles`.
     rebuild_left_out: bool,
     /// The kept measurements were made with these styles. `None`: with the current styles. An
@@ -39,7 +39,7 @@ pub(crate) struct MadeWith {
     profile_of_pages: Option<LayoutCompatibilityProfile>,
 }
 
-struct BatchStyles {
+struct KeptStyles {
     source: StyleSource,
     styles: Arc<ResolvedStyleSet>,
     /// `DocumentCore::styles` has these styles, and the paragraph numbers are correct for the
@@ -50,7 +50,7 @@ struct BatchStyles {
 impl EditStyles {
     pub(crate) fn forget(&mut self) {
         self.held = None;
-        self.batch = None;
+        self.kept = None;
         self.rebuild_left_out = false;
     }
 
@@ -85,8 +85,8 @@ impl EditStyles {
 }
 
 /// All that `DocumentCore::resolve_render_styles` reads. Commands change the style tables in
-/// many places and also in place, so a batch compares all of it. The font environment is not
-/// here, because it cannot change during a batch.
+/// many places and also in place, so an edit compares all of it. The font environment is not
+/// here, because its change makes all styles again and forgets the kept ones.
 struct StyleSource {
     dpi: f64,
     profile: LayoutCompatibilityProfile,
@@ -201,25 +201,21 @@ impl DocumentCore {
         if let Some(held) = &self.edit_styles.held {
             return Arc::clone(held);
         }
-        let styles = if self.batch_mode {
-            self.batch_styles()
-        } else {
-            Arc::new(self.resolve_render_styles())
-        };
+        let styles = self.kept_styles();
         if self.edit_styles.once {
             self.edit_styles.held = Some(Arc::clone(&styles));
         }
         styles
     }
 
-    fn batch_styles(&mut self) -> Arc<ResolvedStyleSet> {
-        if let Some(batch) = &self.edit_styles.batch {
-            if batch.source.is_current(self) {
-                return Arc::clone(&batch.styles);
+    fn kept_styles(&mut self) -> Arc<ResolvedStyleSet> {
+        if let Some(kept) = &self.edit_styles.kept {
+            if kept.source.is_current(self) {
+                return Arc::clone(&kept.styles);
             }
         }
         let styles = Arc::new(self.resolve_render_styles());
-        self.edit_styles.batch = Some(BatchStyles {
+        self.edit_styles.kept = Some(KeptStyles {
             source: StyleSource::of(self, &styles),
             styles: Arc::clone(&styles),
             applied: None,
@@ -249,15 +245,11 @@ impl DocumentCore {
     /// of letters, and `None` if the caller does not know. The numbers change only if one of
     /// the shapes has a number.
     pub(crate) fn refresh_styles_in_batch(&mut self, shapes: Option<&[u16]>) {
-        let resolved = self.batch_styles();
+        let resolved = self.kept_styles();
         let events = self.event_log.len();
-        let applied = self
-            .edit_styles
-            .batch
-            .as_ref()
-            .and_then(|batch| batch.applied);
+        let applied = self.edit_styles.kept.as_ref().and_then(|kept| kept.applied);
         let Some(numbered) = applied else {
-            let batch = self.edit_styles.batch.take();
+            let kept = self.edit_styles.kept.take();
             let mut styles = (*resolved).clone();
             // A copy must not share the tab width that a layout sets for one section.
             styles.section_tab_width_bits = Arc::new(
@@ -267,9 +259,9 @@ impl DocumentCore {
                     .into(),
             );
             self.rebuild_resolved_styles_from(styles);
-            self.edit_styles.batch = batch.map(|batch| BatchStyles {
+            self.edit_styles.kept = kept.map(|kept| KeptStyles {
                 applied: Some(events),
-                ..batch
+                ..kept
             });
             return;
         };
@@ -300,8 +292,8 @@ impl DocumentCore {
             &mut self.document.sections,
             &self.styles,
         );
-        if let Some(batch) = &mut self.edit_styles.batch {
-            batch.applied = Some(events);
+        if let Some(kept) = &mut self.edit_styles.kept {
+            kept.applied = Some(events);
         }
     }
 }

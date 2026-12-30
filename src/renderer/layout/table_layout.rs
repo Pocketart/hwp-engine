@@ -1,6 +1,7 @@
 //! 표 레이아웃 (layout_table + 셀 높이/줄범위 계산)
 
 mod block_host_lines;
+pub(crate) mod cell_paragraph_size;
 mod clipped_cell_text;
 mod cut_alignment;
 mod declared_first_frame;
@@ -17852,28 +17853,8 @@ content_cell_y + pad_top + match cell.vertical_align {
                 before_reflow_line: None,
             }];
         }
-        let (pad_left, pad_right, pad_top, pad_bottom) = self.resolve_cell_padding(cell, table);
-        let cell_w = self
-            .paragraph_frame_width_override(cell, table)
-            .unwrap_or_else(|| {
-                if cell.width < 0x8000_0000 {
-                    hwpunit_to_px(cell.width as i32, self.dpi)
-                        * self.render_table_width_scale(table)
-                } else {
-                    0.0
-                }
-            });
-        // [#2279 axis B 보류] 측정에 렌더의 오버플로 패딩 축소 폭을 적용하는 안은
-        // 당시 잘못 생성된 86712 입력(저장 줄 누락)의 5줄/4줄 차이를 줄였지만, 사다리
-        // 교정된 문서(80168 pi=1056 r7: 한글 PDF 8줄 실측)에서는 한글이 지키는 패딩을
-        // 깨 7줄로 과소(157→156 회귀) — shrink 는 폰트 폭 오차의 문서별 보상재로,
-        // 일반화 불가(#2279 코멘트). 측정 폭은 원 패딩 유지.
-        //
-        // 최소 줄 너비는 다르다. 그것은 문서별 보상재가 아니라 한/글이 지키는 규칙이고
-        // (samples 전수 7,862줄 중 98.7%), 측정과 렌더가 갈리면 줄 수가 어긋난다.
-        // 그래서 shrink 와 달리 `cell_inner_text_width` 안에서 여기에도 적용된다.
-        let inner_width =
-            crate::renderer::composer::cell_inner_text_width(cell_w, pad_left, pad_right, self.dpi);
+        let (_, _, pad_top, pad_bottom) = self.resolve_cell_padding(cell, table);
+        let inner_width = self.cell_unit_inner_width(cell, table);
         let line_seg_is_synthetic = |seg: &crate::model::paragraph::LineSeg| {
             seg.tag & crate::model::paragraph::LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0
         };

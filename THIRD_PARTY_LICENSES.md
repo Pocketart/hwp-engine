@@ -336,14 +336,14 @@ USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 | 패키지 | Lock 버전 | 라이선스 | 용도 |
 |--------|-----------|---------|------|
 | canvaskit-wasm | 0.42.0 | BSD-3-Clause | CanvasKit 렌더링 backend |
-| @noble/hashes | 2.5.0 | MIT | 렌더 리소스 키와 문서 digest |
-| @anthropic-ai/sdk | 1.20.0 | Apache-2.0 | 사용자 키 기반 Claude API·SSE |
+| @noble/hashes | 2.5.1 | MIT | 렌더 리소스 키와 문서 digest |
+| @anthropic-ai/sdk | 1.25.0 | Apache-2.0 | 사용자 키 기반 Claude API·SSE |
 | @types/chrome | 0.3.10 | MIT | Chrome API 타입 |
 | pixelmatch | 8.0.0 | ISC | 시각 diff 픽셀 비교 |
 | pngjs | 7.0.0 | MIT | 시각 diff PNG 처리 |
-| puppeteer-core | 26.1.0 | Apache-2.0 | E2E 테스트 / CDP 연결 |
-| typescript | 7.0.2 | Apache-2.0 | TypeScript 컴파일 |
-| vite | 8.4.2 | MIT | 개발 서버 + 빌드 |
+| puppeteer-core | 26.3.0 | Apache-2.0 | E2E 테스트 / CDP 연결 |
+| typescript | 7.1.2 | Apache-2.0 | TypeScript 컴파일 |
+| vite | 8.4.6 | MIT | 개발 서버 + 빌드 |
 | vite-plugin-pwa | 2.0.0 | MIT | PWA 빌드 보조 |
 | workbox-window | 7.4.1 | MIT | Service worker runtime 보조 |
 

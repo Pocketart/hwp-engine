@@ -519,7 +519,7 @@ fn parse_hwp_with_cfb(
         .map(|bytes| shadow_margins::decode(&bytes))
         .unwrap_or_default();
     let section_count = cfb.section_count();
-    let sections = parse_sections_strict(
+    let mut sections = parse_sections_strict(
         &mut cfb,
         &rhwp_line_seg_sections,
         shadow_margin_producer,
@@ -532,6 +532,12 @@ fn parse_hwp_with_cfb(
         &mut decompression_budget,
         &doc_info,
     )?;
+    use crate::model::shape::wrap_provenance;
+    if let Ok(bytes) =
+        cfb.read_stream_raw_limited(wrap_provenance::STREAM, wrap_provenance::MAX_BYTES)
+    {
+        wrap_provenance::Sections::decode(&bytes).restore(&mut sections);
+    }
 
     // 5-7. 미리보기, BinData, 추가 스트림
     // Preview is optional document metadata.  A malformed or disproportionately

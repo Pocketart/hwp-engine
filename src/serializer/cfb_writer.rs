@@ -190,6 +190,7 @@ where
         .map(|(_, bytes)| shadow_margins::decode(bytes))
         .unwrap_or_default();
     let mut shadow_sections = shadow_margins::Sections::new();
+    let mut object_wraps = crate::model::shape::wrap_provenance::Sections::default();
     let mut rhwp_line_seg_sections = Vec::new();
     let mut preserved_line_cache_sections = Vec::new();
     let mut record_section_metadata =
@@ -199,6 +200,7 @@ where
          bytes: &[u8],
          shadow_entries: Vec<shadow_margins::Entry>| {
             let digest = crate::model::line_seg_tags::section_digest(bytes);
+            object_wraps.keep(section, output_index, digest);
             let reused_source = section.raw_stream.as_deref() == Some(bytes);
             if !reused_source || previous_line_seg_sections.contains(&digest) {
                 rhwp_line_seg_sections.push(digest);
@@ -448,6 +450,24 @@ where
                 (
                     storage
                         .string(shadow_margins::STREAM)
+                        .map_err(storage_error)?,
+                    bytes,
+                ),
+            )
+            .map_err(storage_error)?;
+    }
+    use crate::model::shape::wrap_provenance;
+    extra_streams.retain(|(path, _)| path != wrap_provenance::STREAM);
+    if let Some(bytes) = object_wraps
+        .encode()
+        .map_err(SerializeError::UnsupportedInput)?
+    {
+        storage
+            .push(
+                &mut extra_streams,
+                (
+                    storage
+                        .string(wrap_provenance::STREAM)
                         .map_err(storage_error)?,
                     bytes,
                 ),

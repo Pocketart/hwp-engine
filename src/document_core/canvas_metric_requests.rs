@@ -12,7 +12,8 @@ use crate::renderer::{
     TextStyle,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Debug, Clone, Serialize)]
@@ -44,8 +45,37 @@ pub(super) struct PendingCanvasRequests {
     entries: BTreeMap<String, (CanvasMetricRequest, TextStyle)>,
 }
 
+/// Characters that already have an answer in a style. A run can change the style of its number, so the full style is
+/// compared, not the number.
+#[derive(Default)]
+struct KnownCharacters {
+    styles: Vec<(TextStyle, HashSet<char>)>,
+    by_font: HashMap<u64, Vec<usize>>,
+}
+
+impl KnownCharacters {
+    /// None: too many styles. The caller then builds the key again.
+    fn slot(&mut self, style: &TextStyle) -> Option<usize> {
+        let mut font = std::collections::hash_map::DefaultHasher::new();
+        (&style.font_family, style.font_size.to_bits()).hash(&mut font);
+        (style.ratio.to_bits(), style.letter_spacing.to_bits()).hash(&mut font);
+        (style.color, style.bold, style.italic).hash(&mut font);
+        let same = self.by_font.entry(font.finish()).or_default();
+        if let Some(slot) = same.iter().find(|slot| self.styles[**slot].0 == *style) {
+            return Some(*slot);
+        }
+        if self.styles.len() >= MAX_SUPPLEMENTAL_ENTRIES {
+            return None;
+        }
+        same.push(self.styles.len());
+        self.styles.push((style.clone(), HashSet::new()));
+        same.last().copied()
+    }
+}
+
 struct Collector<'a> {
     core: &'a DocumentCore,
+    known: KnownCharacters,
     entries: BTreeMap<String, (CanvasMetricRequest, TextStyle)>,
     work: usize,
     bytes: usize,
@@ -74,6 +104,7 @@ impl Collector<'_> {
                     let mut style = run.text_style(&self.core.styles);
                     style.supplemental_metrics = None;
                     let decisions = char_width_decisions_without_advances(&run.text, &style);
+                    let mut slot = None;
                     let mut index = 0;
                     for cluster in run.text.graphemes(true) {
                         let count = cluster.chars().count();
@@ -89,6 +120,11 @@ impl Collector<'_> {
                         {
                             continue;
                         }
+                        let slot = *slot.get_or_insert_with(|| self.known.slot(&style));
+                        if slot.is_some_and(|slot| !self.known.styles[slot].1.insert(ch)) {
+                            continue;
+                        }
+                        crate::diagnostics::browser_width_counters::record_width_key();
                         let font = CanvasTextFont::for_positioned_text(&style, 0.0)
                             .descriptor()
                             .to_owned();
@@ -248,6 +284,7 @@ impl DocumentCore {
         }
         let mut collector = Collector {
             core: self,
+            known: KnownCharacters::default(),
             entries: BTreeMap::new(),
             work: 0,
             bytes: 0,
@@ -273,6 +310,7 @@ impl DocumentCore {
         self.begin_canvas_metric_session(context)?;
         let mut collector = Collector {
             core: self,
+            known: KnownCharacters::default(),
             entries: BTreeMap::new(),
             work: 0,
             bytes: 0,

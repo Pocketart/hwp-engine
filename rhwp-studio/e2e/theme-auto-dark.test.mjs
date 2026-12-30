@@ -1,15 +1,11 @@
-/**
- * E2E 테스트 — Chrome Auto Dark Mode 대응
- *
- * 실행 예:
- *   CHROME_EXTRA_ARGS=--enable-features=WebContentsForceDark \
- *     node e2e/theme-auto-dark.test.mjs --mode=headless
- */
+/** Chrome changes light pages into dark ones by itself (Auto Dark Mode). The editor must not change its paper. */
 
 import { PNG } from 'pngjs';
 import {
   runTest, loadApp, createNewDocument, assert,
 } from './helpers.mjs';
+
+process.env.CHROME_EXTRA_ARGS ??= '--enable-features=WebContentsForceDark';
 
 const delay = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
 

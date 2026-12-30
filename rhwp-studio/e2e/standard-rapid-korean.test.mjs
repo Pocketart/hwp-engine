@@ -68,6 +68,13 @@ async function openFixture(browser) {
   }
   await page.waitForFunction(() => document.querySelector('#scroll-container').scrollHeight > 300_000,
     {timeout: 90000});
+  // The height comes first. The editor then still chooses fonts, paints again and sets the caret.
+  await page.waitForFunction((name) => {
+    const { __wasm: wasm, __canvasView: view } = window;
+    return document.querySelector('#file-input').files.length === 0 && wasm.fileName === name
+      && view.virtualScroll.pageCount === wasm.pageCount && !view.rendererSelectionPending
+      && document.fonts.status === 'loaded' && !!view.canvasPool.getCanvas(0)?.dataset.rhwpRenderedZoom;
+  }, {timeout: 90000}, filename);
   await page.evaluate(() => {
     clearInterval(window.rapidFontDialog);
     document.querySelector('#scroll-container').scrollTop = 991;
@@ -107,6 +114,13 @@ async function openFixture(browser) {
       }), true);
     }
   });
+  // Compare pictures only after the page stays the same.
+  for (let last = await page.screenshot(), same = 0, i = 0; same < 3 && i < 40; i++) {
+    await delay(200);
+    const next = await page.screenshot();
+    same = Buffer.compare(next, last) === 0 ? same + 1 : 0;
+    last = next;
+  }
   return { page, client: await page.createCDPSession(), caret };
 }
 

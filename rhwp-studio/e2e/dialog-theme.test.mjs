@@ -32,9 +32,12 @@ function isDarkSurface(value) {
   return Boolean(rgb && rgb.r <= 130 && rgb.g <= 130 && rgb.b <= 140 && rgb.a > 0);
 }
 
+// The luminance of WCAG, not a limit for each channel. The orange of the brand is light, but its blue is low.
 function isVisibleLightText(value) {
   const rgb = colorParts(value);
-  return Boolean(rgb && rgb.r >= 135 && rgb.g >= 135 && rgb.b >= 135 && rgb.a > 0);
+  if (!rgb || rgb.a === 0) return false;
+  const [r, g, b] = [rgb.r, rgb.g, rgb.b].map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.24;
 }
 
 async function setDarkTheme(page) {

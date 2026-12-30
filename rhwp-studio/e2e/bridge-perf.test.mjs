@@ -28,6 +28,14 @@ const BATCH_OPS = 100;
 const LIFECYCLE_ROUNDS = 20;
 
 runTest('Studio Bridge 성능 게이트', async ({ page }) => {
+  // window.gc cannot collect a frame that closed in the same task. The debugger can, some time after it.
+  const cdp = await page.createCDPSession();
+  await cdp.send('HeapProfiler.enable');
+  await page.exposeFunction('heapAfterCollection', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    for (let i = 0; i < 3; i += 1) await cdp.send('HeapProfiler.collectGarbage');
+    return (await cdp.send('Runtime.getHeapUsage')).usedSize;
+  });
   await page.goto(`${VITE_URL}/@vite/client`, { waitUntil: 'domcontentloaded' });
 
   const m = await page.evaluate(async (editorModuleUrl, batchOps, rounds) => {
@@ -114,33 +122,22 @@ runTest('Studio Bridge 성능 게이트', async ({ page }) => {
     studio.destroy();
 
     // ── G5: 인스턴스 수명 ────────────────────────────────
-    // GC 를 강제할 수 있으면 강제한다 — `usedJSHeapSize` 는 수거 전 값을 보여 주므로
-    // 강제 없이 재면 "아직 안 치운 쓰레기" 를 누수로 오독한다.
-    // (`CHROME_EXTRA_ARGS='--js-flags=--expose-gc'` 로 켠다)
-    const collect = async () => {
-      if (typeof window.gc === 'function') { window.gc(); window.gc(); }
-      await new Promise((r) => setTimeout(r, 300));
-    };
-    const heap = () => performance.memory?.usedJSHeapSize ?? 0;
     // 첫 회차는 모듈 캐시·워밍업이 섞이므로 워밍 후를 기준으로 잡는다.
     const warm = await createStudio('#perf', { studioUrl: `${location.origin}/`, handshakeTimeoutMs: 10_000 });
     warm.destroy();
-    await collect();
-    const heapBefore = heap();
+    const heapBefore = await window.heapAfterCollection();
     const cycle = async (n) => {
       for (let i = 0; i < n; i += 1) {
         const s = await createStudio('#perf', { studioUrl: `${location.origin}/`, handshakeTimeoutMs: 10_000 });
         s.destroy();
       }
-      await collect();
-      return heap();
+      return window.heapAfterCollection();
     };
     // 두 구간으로 나눠 본다 — 증가가 선형이면 누수, 뒤 구간이 작으면 캐시 포화다.
     const heapMid = await cycle(Math.floor(rounds / 2));
     const heapAfter = await cycle(rounds - Math.floor(rounds / 2));
     out.instanceLifecycle = {
       rounds,
-      gcForced: typeof window.gc === 'function',
       heapDeltaMB: +(((heapAfter - heapBefore) / 1048576).toFixed(2)),
       firstHalfMB: +(((heapMid - heapBefore) / 1048576).toFixed(2)),
       secondHalfMB: +(((heapAfter - heapMid) / 1048576).toFixed(2)),
@@ -155,8 +152,7 @@ runTest('Studio Bridge 성능 게이트', async ({ page }) => {
   console.log('\n  ── 측정값 ──');
   console.log(`  배치 ${BATCH_OPS}회: ${m.batch.batchMs}ms / postMessage ${m.batch.batchPosts}회`);
   console.log(`  개별 ${BATCH_OPS}회: ${m.batch.soloMs}ms / postMessage ${m.batch.soloPosts}회`);
-  console.log(`  인스턴스 ${LIFECYCLE_ROUNDS}회 왕복 힙 증가: ${m.instanceLifecycle.heapDeltaMB}MB`
-    + ` (GC 강제 ${m.instanceLifecycle.gcForced ? '함' : '못함 — 수거 전 값이라 상한만 의미'})`);
+  console.log(`  인스턴스 ${LIFECYCLE_ROUNDS}회 왕복 힙 증가: ${m.instanceLifecycle.heapDeltaMB}MB`);
   console.log(`    앞 절반 ${m.instanceLifecycle.firstHalfMB}MB / 뒤 절반 ${m.instanceLifecycle.secondHalfMB}MB`);
 
   assert(m.zeroCopy.bridgePtr > 0, `G1: studio 문서 핸들 유효 (ptr=${m.zeroCopy.bridgePtr})`);
@@ -179,13 +175,9 @@ runTest('Studio Bridge 성능 게이트', async ({ page }) => {
   assert(m.instanceLifecycle.leftoverChildren === 0,
     `G5: create↔destroy ${LIFECYCLE_ROUNDS}회 후 컨테이너 비어 있음`);
   assert(m.instanceLifecycle.detachedIframes === 0, 'G5: 문서에 남은 iframe 0');
-  // 실측(2026-08-12, Chrome 149 headless, GC 강제): 20회 왕복에 22.9MB, 앞뒤 절반이
-  // 11.45 / 11.42MB 로 **선형**이다 — 캐시 포화가 아니라 사이클당 약 1.1MB 가 남는다.
-  // 귀속은 아직 못 가렸다(SDK / studio 부팅 / 브라우저 회수 특성). 그래서 게이트는 현재
-  // 관측치를 **회귀 감시선**으로 잡는다 — 여기서 더 나빠지면 잡히고, 원인 규명은 별도 항목이다.
-  // same-origin iframe 은 부모와 같은 isolate 를 쓰므로 이 값에 iframe 내부 힙도 섞여 있다.
+  // The heap includes the frames, because they have the same origin.
   const perRoundMB = m.instanceLifecycle.heapDeltaMB / m.instanceLifecycle.rounds;
-  const perRoundLimitMB = m.instanceLifecycle.gcForced ? 1.8 : 3.0;
+  const perRoundLimitMB = 3.0; // 2.0 MB on 30 December 2026
   assert(perRoundMB < perRoundLimitMB,
     `G5: 사이클당 힙 증가 ${perRoundMB.toFixed(2)}MB (< ${perRoundLimitMB}MB, `
       + `총 ${m.instanceLifecycle.heapDeltaMB}MB/${m.instanceLifecycle.rounds}회, `

@@ -58,6 +58,7 @@ export function viteLogPath(suffix = '') {
 export async function startViteDevServer({
   preferredPort = Number(process.env.VITE_PORT || '7700'),
   logPath = viteLogPath(),
+  quiet = false, // true: write the messages only into the log file
 } = {}) {
   fs.mkdirSync(path.dirname(logPath), { recursive: true });
   const logFile = fs.openSync(logPath, 'w');
@@ -66,9 +67,9 @@ export async function startViteDevServer({
   const base = createLogger('info', { allowClearScreen: false });
   const logger = {
     ...base,
-    info: (msg, opts) => { write(msg); base.info(msg, opts); },
-    warn: (msg, opts) => { write(msg); base.warn(msg, opts); },
-    error: (msg, opts) => { write(msg); base.error(msg, opts); },
+    info: (msg, opts) => { write(msg); if (!quiet) base.info(msg, opts); },
+    warn: (msg, opts) => { write(msg); if (!quiet) base.warn(msg, opts); },
+    error: (msg, opts) => { write(msg); if (!quiet) base.error(msg, opts); },
   };
 
   const server = await createServer({
@@ -78,7 +79,7 @@ export async function startViteDevServer({
     server: { host: '127.0.0.1', port: preferredPort },
   });
   await server.listen();
-  server.printUrls();
+  if (!quiet) server.printUrls();
 
   const resolved = server.resolvedUrls?.local?.[0];
   if (!resolved) {

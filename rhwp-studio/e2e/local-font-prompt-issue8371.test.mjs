@@ -109,4 +109,4 @@ runTest('초기화 후 문서 글꼴 사용 선택', async ({ page }) => {
         '재선택한 감지만 한 번 실행한다');
     }
   }
-}, { skipLoadApp: true });
+}, { skipLoadApp: true, answerFontQuestion: false });

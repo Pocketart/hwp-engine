@@ -162,11 +162,9 @@ try {
       assert.equal(result.prepares, 20);
       if (catalog === 'populated') {
         for (const stat of Object.values(result.registrations)) assert.deepEqual(stat, { calls: 0, bytes: 0 });
-        // A layout transition can require a full discovery pass before metrics settle.
-        for (const pages of result.perInput.slice(-10)) assert.deepEqual(pages, [0]);
-        assert.ok(result.trees < 60);
       }
-      else assert.equal(result.trees, 0);
+      // The engine lists the fonts of the pages, so no key press reads a page as JSON.
+      assert.equal(result.trees, 0);
     }
     await page.close();
   }

@@ -397,7 +397,7 @@ await runTest('⌘A 전체 선택 — 셀/글상자 범위 + 표 하이라이트
     const doc = await buildDoc(page);
     await caretInBody(page);
     await page.evaluate(() => {
-      const btn = document.querySelector('button');
+      const btn = [...document.querySelectorAll('button')].find(b => b.checkVisibility() && !b.disabled);
       btn?.focus();
     });
     const active = await page.evaluate(() => document.activeElement?.tagName);

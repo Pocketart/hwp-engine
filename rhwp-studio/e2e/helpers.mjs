@@ -1,21 +1,19 @@
 /**
  * E2E 테스트 헬퍼 — Puppeteer + Chrome CDP
  *
- * 모드 (CLI 옵션 --mode):
- *   --mode=host    : 호스트 Windows Chrome CDP에 연결 (기본)
- *   --mode=headless: WSL2 내부 headless Chrome 실행
+ * The option --mode:
+ *   --mode=headless: starts a Chrome without a window. This is the default.
+ *   --mode=host    : connects to a Chrome that runs already. CHROME_CDP is its address.
  *
- * 예시:
- *   node e2e/text-flow.test.mjs                  # 호스트 Chrome CDP
- *   node e2e/text-flow.test.mjs --mode=headless  # headless Chrome
+ * `npm run e2e -- text-flow` starts the server too, and runs one or more tests.
  */
 import path from 'path';
 import {isDeferredRegressionInput} from '../../scripts/lib/regression-document-scope.mjs';
 import pixelmatch from 'pixelmatch';
 import puppeteer from 'puppeteer-core';
-import { existsSync, readFileSync, readdirSync } from 'fs';
-import os from 'os';
+import { readFileSync } from 'fs';
 import { PNG } from 'pngjs';
+import { resolveChromePath } from './chrome-path.mjs';
 import { TestReporter } from './report-generator.mjs';
 import { observeWasmArtifact } from './wasm-artifact-check.mjs';
 
@@ -24,53 +22,10 @@ const DEFERRED_DOCUMENTS = new Set(readFileSync(
 ).trim().split(/\r?\n/u));
 
 const MAX_INK_MASK_MATCH_EDGES = 5_000_000;
-const CHROME_CDP = process.env.CHROME_CDP || 'http://172.21.192.1:19222';
+const CHROME_CDP = process.env.CHROME_CDP || 'http://localhost:19222';
 const VITE_URL = process.env.VITE_URL || 'http://localhost:7700';
 const REPORT_DIR = '../output/e2e';
-const CHROME_EXTRA_ARGS = (process.env.CHROME_EXTRA_ARGS || '')
-  .split(/\s+/)
-  .map((arg) => arg.trim())
-  .filter(Boolean);
-
-function resolveChromePath() {
-  const envPath = process.env.CHROME_PATH || process.env.PUPPETEER_EXECUTABLE_PATH;
-  if (envPath && existsSync(envPath)) return envPath;
-
-  const systemChrome = [
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium-browser',
-    '/usr/bin/chromium',
-    '/snap/bin/chromium',
-  ].find((candidate) => existsSync(candidate));
-  if (systemChrome) return systemChrome;
-
-  const cacheRoot = path.join(os.homedir(), '.cache', 'puppeteer');
-  if (!existsSync(cacheRoot)) return envPath || '';
-
-  const stack = [cacheRoot];
-  const candidates = [];
-  while (stack.length) {
-    const current = stack.pop();
-    let entries;
-    try {
-      entries = readdirSync(current, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      const candidate = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        stack.push(candidate);
-      } else if (entry.isFile() && (entry.name === 'chrome' || entry.name === 'chrome-headless-shell')) {
-        candidates.push(candidate);
-      }
-    }
-  }
-
-  const entries = candidates.sort().reverse();
-  return entries.find((candidate) => path.basename(candidate) === 'chrome') || entries[0] || envPath || '';
-}
+const chromeExtraArgs = () => (process.env.CHROME_EXTRA_ARGS || '').split(/\s+/).filter(Boolean);
 
 const CHROME_PATH = resolveChromePath();
 
@@ -105,7 +60,7 @@ function sampleFetchPath(filename) {
 function parseMode() {
   const modeArg = process.argv.find(a => a.startsWith('--mode='));
   if (modeArg) return modeArg.split('=')[1];
-  return 'host';
+  return 'headless';
 }
 
 const MODE = parseMode();
@@ -130,7 +85,7 @@ export async function launchBrowser() {
     return await puppeteer.launch({
       headless: true,
       executablePath: CHROME_PATH,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', ...CHROME_EXTRA_ARGS],
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', ...chromeExtraArgs()],
     });
   }
   // 호스트 Chrome CDP에 연결
@@ -143,21 +98,59 @@ export async function launchBrowser() {
   return browser;
 }
 
+const MAC_COMMANDS = { a: 'selectAll', c: 'copy', v: 'paste', x: 'cut', z: 'undo' };
+
+/** Chrome on a Mac does not copy or paste for Control+C of a test. It must get the command together with the key. */
+function sendMacEditCommands(keyboard) {
+  const held = new Set();
+  const { down, up } = keyboard;
+  keyboard.down = (key, options = {}) => {
+    const command = MAC_COMMANDS[key.replace(/^Key/, '').toLowerCase()];
+    const alone = (held.has('Control') || held.has('Meta')) && !held.has('Alt') && !held.has('Shift');
+    held.add(key.replace(/(Left|Right)$/, ''));
+    return down.call(keyboard, key, command && alone ? { commands: [command], ...options } : options);
+  };
+  keyboard.up = (key) => {
+    held.delete(key.replace(/(Left|Right)$/, ''));
+    return up.call(keyboard, key);
+  };
+}
+
+/**
+ * Makes a new page independent of the computer: a light theme, and an answer to the question about the fonts of a document.
+ * The editor asks it if the computer does not have these fonts, and it shows no page before the answer.
+ * A test of this question uses `{ answerFontQuestion: false }` in runTest or createPage.
+ */
+async function preparePage(page, { answerFontQuestion = true } = {}) {
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  if (process.platform === 'darwin') sendMacEditCommands(page.keyboard);
+  if (!answerFontQuestion) return page;
+  await page.evaluateOnNewDocument(() => {
+    const answers = ['대체 글꼴로 보기', 'View with substitute fonts'];
+    new MutationObserver((changes) => {
+      if (!changes.some((change) => [...change.addedNodes].some((node) => node.classList?.contains('modal-overlay')))) return;
+      setTimeout(() => [...document.querySelectorAll('.modal-overlay .dialog-footer button')]
+        .find((button) => answers.includes(button.textContent.trim()))?.click());
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return page;
+}
+
 /** 테스트용 페이지 생성 + 크기 설정
  * host 모드: 기본 1280x750 (윈도우 외곽 크기)
  * headless 모드: 기본 1280x900 (뷰포트)
  */
-export async function createPage(browser, width, height) {
+export async function createPage(browser, width, height, options) {
   if (!browser._testPages) browser._testPages = [];
 
   if (MODE === 'headless') {
-    const page = await browser.newPage();
+    const page = await preparePage(await browser.newPage(), options);
     await page.setViewport({ width: width || 1280, height: height || 900 });
     browser._testPages.push(page);
     return page;
   }
   // host 모드: 새 탭 열기 + 윈도우 크기 설정
-  const page = await browser.newPage();
+  const page = await preparePage(await browser.newPage(), options);
   browser._testPages.push(page);
   const w = width || 1280;
   const h = height || 750;
@@ -928,7 +921,7 @@ function getReportFilename() {
  *     // ... 테스트 로직
  *   });
  */
-export async function runTest(title, testFn, { skipLoadApp = false, isolatedContext = false } = {}) {
+export async function runTest(title, testFn, { skipLoadApp = false, isolatedContext = false, answerFontQuestion = true } = {}) {
   console.log(`=== E2E: ${title} ===\n`);
   _reporter = new TestReporter(title);
   _currentTC = title;
@@ -940,13 +933,15 @@ export async function runTest(title, testFn, { skipLoadApp = false, isolatedCont
 
   try {
     if (isolatedContext) context = await browser.createBrowserContext();
-    page = context ? await context.newPage() : await createPage(browser);
+    page = context
+      ? await preparePage(await context.newPage(), { answerFontQuestion })
+      : await createPage(browser, undefined, undefined, { answerFontQuestion });
     if (context) await page.bringToFront();
     if (!skipLoadApp) await loadApp(page);
     await testFn({ page, browser });
   } catch (err) {
     console.error('테스트 오류:', err.message || err);
-    if (page) await screenshot(page, 'error').catch(() => {});
+    if (page) await screenshot(page, `error-${getReportFilename().replace('-report.html', '')}`).catch(() => {});
     if (_reporter) _reporter.fail(_currentTC, `ERROR: ${err.message || err}`);
     process.exitCode = 1;
   } finally {

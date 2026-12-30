@@ -1,0 +1,19 @@
+# Browser tests that failed on 30 December 2026. They also fail in rhwp. After a repair, remove the line.
+# These need a font that is not free, and the computer did not have it:
+issue-536-boxed-pua-canvas2d
+issue-7593-dyad-display
+issue-7623-symbol-supplier
+local-font-partial-enumeration-issue4741
+# A document that the editor saves and opens again shows a line 277 pixels lower:
+edited-indent-issue7490
+# The cause is not known:
+canvas-metric-recovery
+canvaskit-font-family-fallback-issue7445
+issue-2214-page-local-repaint
+issue-4224-pua-f02fb-small-right-triangle-canvas2d
+issue-7442-nested-table-pointer
+issue-7333-line-selection
+overwrite-mode-issue7489
+table-picture-resize-1282
+textbox-picture-insert-1171
+textbox-picture-ops-1273

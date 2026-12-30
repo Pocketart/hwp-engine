@@ -47,6 +47,7 @@ pub(crate) fn write_header_with_storage<S: crate::storage::Storage>(
 where
     S::Error: std::fmt::Display,
 {
+    let doc = &*super::letter_formats::header_document(doc);
     let mut w = Writer::new(crate::serializer::budget_cursor::BudgetCursor::new(
         storage,
         usize::MAX,

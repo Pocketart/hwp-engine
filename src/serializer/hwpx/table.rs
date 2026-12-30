@@ -537,7 +537,11 @@ where
                 storage
                     .push_str(
                         &mut p_xml,
-                        &build_secpr_run_with_storage(sd, first_run_char_shape_id(para), storage)?,
+                        &build_secpr_run_with_storage(
+                            sd,
+                            ctx.defined_char_shape(first_run_char_shape_id(para), para.style_id),
+                            storage,
+                        )?,
                     )
                     .map_err(xml_error)?;
             }

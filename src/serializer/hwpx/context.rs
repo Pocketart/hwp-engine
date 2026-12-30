@@ -124,6 +124,15 @@ pub struct SerializeContext {
     /// HWP5 before 5.0.1.6 uses measured legacy BMP codes in paragraph text.
     pub(super) legacy_body_symbols: bool,
     pub char_shape_ids: IdPool<u32>,
+    /// The letter format of each style, for text with an undefined number (`letter_formats.rs`). It is empty if only a
+    /// part of a document is written.
+    pub(super) style_char_shapes: Vec<u32>,
+    /// Places in the text that got another letter format, because theirs is not defined.
+    pub(super) undefined_char_shapes: u32,
+    /// The document has no letter format. The header gets one (`letter_formats::header_document`).
+    pub(super) char_shapes_are_missing: bool,
+    /// A full document is written, so each undefined number gets a defined one.
+    pub(super) defines_letter_formats: bool,
     pub para_shape_ids: IdPool<u16>,
     pub border_fill_ids: IdPool<u16>,
     pub tab_pr_ids: IdPool<u16>,
@@ -211,6 +220,10 @@ impl Default for SerializeContext {
         Self {
             legacy_body_symbols: false,
             char_shape_ids: IdPool::default(),
+            style_char_shapes: Vec::new(),
+            undefined_char_shapes: 0,
+            char_shapes_are_missing: false,
+            defines_letter_formats: false,
             line_segs_on_hwpx_axis: false,
             line_segs_on_paragraph_axis: false,
             body_uses_source_frames: false,

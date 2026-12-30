@@ -652,6 +652,7 @@ where
                     .map_err(storage_error)?,
                 reason: ContentLossReason::RawPassthroughUnavailable,
                 resource_id: None,
+                places: None,
             },
             storage,
         )

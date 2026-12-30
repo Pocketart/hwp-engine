@@ -837,7 +837,7 @@ where
         // 섹션 첫 run(secPr/colPr 전용)의 charPrIDRef 를 첫 텍스트 run id 와 일치시킨다.
         // 파서는 이 run 시작에서도 (0, id) 를 기록하므로, id 가 다르면 재파싱 시
         // 가짜 (0, 0) entry 가 생긴다 (#1378 stage1 양상 ②).
-        let first_cs = first_run_char_shape_id(p);
+        let first_cs = ctx.defined_char_shape(first_run_char_shape_id(p), p.style_id);
         if first_cs != 0 {
             let new_secpr_run = xml_value(
                 storage,
@@ -917,7 +917,11 @@ where
                 storage
                     .push_str(
                         &mut extra,
-                        &build_secpr_run_with_storage(sd, first_run_char_shape_id(p), storage)?,
+                        &build_secpr_run_with_storage(
+                            sd,
+                            ctx.defined_char_shape(first_run_char_shape_id(p), p.style_id),
+                            storage,
+                        )?,
                     )
                     .map_err(xml_error)?;
             }
@@ -2383,7 +2387,8 @@ where
     // 빈 IR 의 fallback 0 은 제외 — char_shapes 미등록 문서(`Document::default()`)의
     // 직렬화를 깨지 않도록.
     for cs in &para.char_shapes {
-        ctx.char_shape_ids.reference(cs.char_shape_id);
+        let id = ctx.text_char_shape(cs.char_shape_id, para.style_id);
+        ctx.char_shape_ids.reference(id);
     }
 
     // [#1592] 완전 빈 문단(원본에 <hp:run> 없음)은 run 을 방출하지 않는다. char_shapes=[]
@@ -2405,6 +2410,9 @@ where
 
     ctx.check_storage()?;
     let mut splitter = RunSplitter::new_with_storage(para, storage)?;
+    for (_, id) in &mut splitter.segs {
+        *id = ctx.defined_char_shape(*id, para.style_id);
+    }
 
     let slot_count = inferred_control_slot_count(para);
     // [#4778] U+FFFC 마커는 컨트롤이 없어도 위치 축의 정규 시민이다(HWP3 암호 변환본:
@@ -3706,7 +3714,10 @@ where
             .push_str(out, &render_autonum_with_storage(an, storage)?)
             .map_err(xml_error)?,
         Control::Form(form) => match checked_xml_result(
-            writer_to_string_with_storage(|w| super::form::write_form(w, form), storage),
+            writer_to_string_with_storage(
+                |w| super::form::write_form(w, &ctx.defined_form(form)),
+                storage,
+            ),
             storage,
         )? {
             // 폼은 <hp:run> 직접 자식 (Table/Picture와 동일, <hp:ctrl> 비포장)
@@ -3714,7 +3725,10 @@ where
             Err(e) => eprintln!("[hwpx] Form 직렬화 실패: {e}"),
         },
         Control::CharOverlap(co) => storage
-            .push_str(out, &render_compose_with_storage(co, storage)?)
+            .push_str(
+                out,
+                &render_compose_with_storage(&ctx.defined_overlap(co), storage)?,
+            )
             .map_err(xml_error)?,
         // [Task #1587] 덧말(Ruby) 인라인 방출. is_hwpx_inline_slot 에 등록돼 슬롯 위치는
         // 자동이나 종전 방출 arm 부재로 드롭됐다. parse_dutmal 의 역매핑.

@@ -18,6 +18,7 @@ pub mod field;
 pub mod fixtures;
 pub mod form;
 pub mod header;
+mod letter_formats;
 pub mod master_page;
 pub mod package_check;
 pub mod picture;
@@ -140,6 +141,7 @@ where
 
     // 1-pass: ID 풀 구성
     let mut ctx = SerializeContext::try_collect_from_document(doc, storage, reservation)?;
+    ctx.define_letter_formats(doc, storage)?;
 
     // 1. mimetype (반드시 최초 엔트리, STORED, extra field 없음)
     z.write_stored("mimetype", b"application/hwp+zip")?;
@@ -567,6 +569,13 @@ where
             crate::model::document::HWP3_EXTERNAL_REALIGN_HWPX_PATH,
             b"1",
         )?;
+    }
+
+    if ctx.undefined_char_shapes > 0 {
+        let loss = ContentLoss::undefined_letter_format(ctx.undefined_char_shapes);
+        ctx.content_loss
+            .record_with_storage(loss, storage)
+            .map_err(context::context_error)?;
     }
 
     // 참조 정합성 단언 (Stage 1+)

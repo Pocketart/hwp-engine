@@ -42,6 +42,7 @@ pub use object_ops::{
 pub(crate) mod picture_transform_journal;
 // [#3565] 대형 문서 결함을 이분법으로 좁히기 위한 쪽 범위 추출.
 mod format_rebuild;
+mod format_repaint;
 pub mod page_extract;
 mod snapshot_restore;
 mod table_compose;

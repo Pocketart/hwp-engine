@@ -238,6 +238,9 @@ import type { FileSystemFileHandleLike } from '@/command/file-system-access';
 
 let canvasFontSubstitutionInstalled = false;
 
+/** Long enough for a host that exports page after page. */
+const KEPT_LAYOUT_MS = 10_000;
+
 const canvasFontResolution = new CanvasFontResolutionScope(
   font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),
 );
@@ -467,7 +470,25 @@ export class WasmBridge {
   }
 
   withPortableMetrics<T>(operation: () => T): T {
-    return withCanvasFontResolution(null, () => withPortableMetrics(this.canvasMetricDocument(), operation));
+    try {
+      return withCanvasFontResolution(null, () => withPortableMetrics(this.canvasMetricDocument(), operation));
+    } finally {
+      this.forgetKeptLayoutLater();
+    }
+  }
+
+  private keptLayoutTimer?: ReturnType<typeof setTimeout>;
+
+  /** The engine keeps the layout of the last export for the next page. It needs memory, so free it after a pause. */
+  private forgetKeptLayoutLater(): void {
+    clearTimeout(this.keptLayoutTimer);
+    this.keptLayoutTimer = undefined;
+    const doc = this.canvasMetricDocument();
+    if (!doc?.forgetKeptLayout || !doc.canvasMetricsActive()) return;
+    this.keptLayoutTimer = setTimeout(() => {
+      if (this.canvasMetricDocument() === doc) doc.forgetKeptLayout!();
+    }, KEPT_LAYOUT_MS);
+    (this.keptLayoutTimer as { unref?: () => void }).unref?.();
   }
   private initialized = false;
   private _fileName = 'document.hwp';

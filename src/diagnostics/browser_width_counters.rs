@@ -5,6 +5,7 @@ use std::cell::Cell;
 thread_local! {
     static KEYS: Cell<u64> = const { Cell::new(0) };
     static PARAGRAPHS: Cell<u64> = const { Cell::new(0) };
+    static FULL_LAYOUTS: Cell<u64> = const { Cell::new(0) };
 }
 
 fn add(counter: &'static std::thread::LocalKey<Cell<u64>>) {
@@ -27,4 +28,13 @@ pub fn thread_width_paragraphs_scanned() -> u64 {
 
 pub(crate) fn record_width_paragraph() {
     add(&PARAGRAPHS);
+}
+
+/// Page layouts of all sections of a document.
+pub fn thread_full_layouts() -> u64 {
+    FULL_LAYOUTS.with(Cell::get)
+}
+
+pub(crate) fn record_full_layout() {
+    add(&FULL_LAYOUTS);
 }

@@ -537,6 +537,7 @@ impl DocumentCore {
             styles,
             canvas_metrics: None,
             last_canvas_metric_ticket: 0,
+            kept_layout: None,
             kept_page_fonts: Default::default(),
             legacy_font_outlines: Default::default(),
             metafile_fonts: Default::default(),

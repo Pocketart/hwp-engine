@@ -14,6 +14,8 @@ export interface CanvasMetricDocument {
   registerCanvasMetricReplies(document: number, fonts: number, revision: number, json: string): boolean;
   selectCanvasMetrics(enabled: boolean): boolean;
   canvasMetricsActive(): boolean;
+  /** Frees the layout that `selectCanvasMetrics` keeps for the way back. */
+  forgetKeptLayout?(): void;
   getCanvasPageFlowImageOps?(page: number): string;
   getCanvasPageOverlayImages?(page: number): string;
   getCanvasPageLayerTree(page: number, profile: string, omitFontBytes: boolean): string;

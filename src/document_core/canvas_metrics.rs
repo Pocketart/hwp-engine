@@ -122,7 +122,7 @@ impl DocumentCore {
             return Ok(false);
         }
         session.enabled = enabled;
-        self.rebuild_derived_state();
+        self.change_layout_widths();
         Ok(true)
     }
 

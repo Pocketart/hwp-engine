@@ -92,6 +92,12 @@ impl HwpDocument {
             .map_err(|e| JsValue::from_str(&format!("Canvas metrics: {e:?}")))
     }
 
+    /// Frees the layout that `selectCanvasMetrics` keeps for the way back.
+    #[wasm_bindgen(js_name = forgetKeptLayout)]
+    pub fn forget_kept_layout_js(&mut self) {
+        self.forget_kept_layout();
+    }
+
     #[wasm_bindgen(js_name = canvasMetricsActive)]
     pub fn canvas_metrics_active_js(&self) -> bool {
         self.canvas_metrics_active()

@@ -135,7 +135,27 @@ pages" is the time until all page breaks are correct too.
 | Paint one line of a page | 3.9 → 3.8 | 0.1 → 0.1 | 2.4 → 2.4 |
 <!-- end -->
 
-## 3. An agent that makes many edits
+## 3. Formats of letters
+
+Each format changes three letters, at five places near the middle of the document. All pages are correct after each format. The first row is a
+separate case, because the first edit of an opened file does more work. The last row puts 1,000 formats of all types evenly in the document,
+and makes the pages one time at the end. They were measured in Node.js.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/formats-dark.svg">
+  <img src="charts/formats-light.svg" alt="Times of 14 formats of letters in a plan with 252 pages: rhwp and rocket-hwp" width="100%">
+</picture>
+
+<!-- table formats-exam -->
+<!-- end -->
+
+<!-- table formats-analysis -->
+<!-- end -->
+
+<!-- table formats-waste -->
+<!-- end -->
+
+## 4. An agent that makes many edits
 
 The edits lie evenly in the document. They were measured in Node.js, as on a server. "One edit" has correct pages after each edit. The batch
 makes the pages one time at the end. Single edits stop after 5 seconds for each case.
@@ -186,7 +206,7 @@ makes the pages one time at the end. Single edits stop after 5 seconds for each 
 rhwp already does them quickly. The first edit after the file is opened measures all tables, so the slowest edit is not much faster. For 1,000 words in cells of the waste plan, the slowest
 edit is even slower: 53 → 81 ms.
 
-## 4. Several people in one document
+## 5. Several people in one document
 
 One engine holds the document, and the edits of the people arrive in turns. All pages are correct after each edit.
 
@@ -290,9 +310,9 @@ the document with their tables and deletes them.
 **What it shows.** Twenty people who do all steps in the waste plan need 33 seconds in rhwp and 11 seconds in this fork. A new table is the slowest step,
 because it lays out the full document again: 157 ms in the waste plan. In one batch, all steps of the 20 people take 3.9 seconds, so the edits themselves are the next target there.
 
-## 5. What fails, and what is not supported
+## 6. What fails, and what is not supported
 
-These are the faults that the measurements of sections 3 and 4 found. "Saved and opened again" compares the number of pages before saving
+These are the faults that the measurements of sections 4 and 5 found. "Saved and opened again" compares the number of pages before saving
 with the number after the file was opened again.
 
 <!-- table batch-failed -->

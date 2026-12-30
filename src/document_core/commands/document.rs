@@ -4594,6 +4594,7 @@ impl DocumentCore {
     /// Batch 모드를 시작한다. 이후 Command 호출 시 paginate()를 건너뛴다.
     pub fn begin_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = true;
+        self.edit_styles.forget();
         self.event_log.clear();
         Ok(super::super::helpers::json_ok())
     }
@@ -4602,6 +4603,10 @@ impl DocumentCore {
     /// 종료 시 paginate()를 1회 실행하여 모든 dirty 구역을 처리한다.
     pub fn end_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = false;
+        if self.edit_styles.take_rebuild_left_out() {
+            self.rebuild_resolved_styles();
+        }
+        self.edit_styles.forget();
         self.flush_cell_format_vpos();
         self.paginate();
         let result = self.serialize_event_log();

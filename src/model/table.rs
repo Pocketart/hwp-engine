@@ -103,7 +103,7 @@ pub struct Table {
 /// [#8470] 세로쓰기 칸 유무 캐시. 큰 표(5만 칸)에서 조판이 칸마다 나눔 방식을 물어
 /// 매번 모든 칸을 훑지 않도록 한 번만 계산한다. 디버그 출력은 값과 무관하게 같다.
 #[derive(Clone, Default)]
-pub struct LayoutPageBreakCache(std::sync::OnceLock<bool>);
+pub struct LayoutPageBreakCache(pub(crate) std::sync::OnceLock<bool>);
 
 impl std::fmt::Debug for LayoutPageBreakCache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

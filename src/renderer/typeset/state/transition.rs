@@ -103,6 +103,7 @@ impl TypesetState {
                 pre_emitted_host_paras: std::collections::HashSet::new(),
                 pre_emitted_host_tails: std::collections::HashMap::new(),
                 restart_block_table_para: None,
+                block_table_restarted_at: None,
                 pre_emitted_host_heights: std::collections::HashMap::new(),
                 pre_emitted_host_content_heights: std::collections::HashMap::new(),
                 skip_safety_margin_once: false,

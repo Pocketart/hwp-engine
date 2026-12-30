@@ -401,6 +401,15 @@ impl TypesetState {
     }
     pub(in crate::renderer::typeset) fn request_block_table_restart(&mut self, index: usize) {
         self.data.restart_block_table_para = Some(index);
+        self.data.block_table_restarted_at = Some(self.block_table_place(index));
+    }
+    /// True: the table came to this column by a restart. It does not fit in the next one either,
+    /// so it must be divided here.
+    pub(in crate::renderer::typeset) fn block_table_restarted_here(&self, index: usize) -> bool {
+        self.data.block_table_restarted_at == Some(self.block_table_place(index))
+    }
+    fn block_table_place(&self, index: usize) -> (usize, usize, u16) {
+        (index, self.data.pages.len(), self.data.current_column)
     }
     pub(in crate::renderer::typeset) fn take_block_table_restart(&mut self, index: usize) -> bool {
         if self.data.restart_block_table_para == Some(index) {

@@ -49,7 +49,8 @@ await runTest('PDF 실제 쪽별 진행률·취소·다시 열기 (#8413)', asyn
   await open();
   await page.waitForFunction(() => window.__pageProgressEvents.some(e => e.value >= 40 && e.value < 100), {timeout:60000});
   const modal = await page.$('.dialog-pdf-import');
-  if (modal) await modal.screenshot({path:output+'page-progress.png'});
+  // The import can end and close the window before the picture. No check reads the picture.
+  await modal?.screenshot({path:output+'page-progress.png'}).catch(() => {});
   assert.equal((await done()).ok, true);
   assert.equal(await page.evaluate(() => window.__wasm.pageCount), expected);
   const events = await page.evaluate(() => window.__pageProgressEvents);

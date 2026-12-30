@@ -2376,6 +2376,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rhwp-viewer-check"
+version = "0.0.0"
+dependencies = [
+ "rhwp",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "rhwp-zune-jpeg"
 version = "0.5.15-rhwp.1"
 dependencies = [

@@ -1,0 +1,14 @@
+[package]
+name = "rhwp-viewer-check"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# It has the engine without `wasm-api`, as a program that only shows documents.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rhwp = { path = "../..", default-features = false }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["OffscreenCanvas"] }

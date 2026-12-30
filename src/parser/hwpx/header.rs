@@ -1273,10 +1273,11 @@ fn parse_para_shape_switch(
 ) -> Result<(), HwpxError> {
     let mut buf = Vec::new();
     let mut in_hwpunitchar_case = false;
-    let mut in_paragraph_case = false;
+    let mut in_case = false;
     let mut in_default = false;
     let mut found_case = false;
     // 한/글은 8~10수준 문단 머리를 2016 문단 네임스페이스 case 에만 두고 default 는 머리 없음이다.
+    // Other files name `2021/metatag` or `2011/paragraph` there. A heading in a case always wins.
     let mut found_heading_case = false;
     // default 값을 임시 저장 (case가 없을 때 폴백)
     let mut def_margin_left: Option<i32> = None;
@@ -1304,10 +1305,7 @@ fn parse_para_shape_switch(
                         if is_hwpunitchar {
                             in_hwpunitchar_case = true;
                         }
-                        in_paragraph_case = ce
-                            .attributes()
-                            .flatten()
-                            .any(|attr| attr_str(&attr) == HWPML_2016_PARAGRAPH_NS);
+                        in_case = true;
                     }
                     b"default" => {
                         in_default = true;
@@ -1318,10 +1316,9 @@ fn parse_para_shape_switch(
             Ok(Event::Empty(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
-                if local == b"heading" && (in_paragraph_case || (in_default && !found_heading_case))
-                {
+                if local == b"heading" && (in_case || (in_default && !found_heading_case)) {
                     parse_para_shape_child(ce, ps);
-                    found_heading_case |= in_paragraph_case;
+                    found_heading_case |= in_case;
                 }
                 if in_hwpunitchar_case || in_default {
                     match local {
@@ -1434,7 +1431,7 @@ fn parse_para_shape_switch(
                 match local {
                     b"case" => {
                         in_hwpunitchar_case = false;
-                        in_paragraph_case = false;
+                        in_case = false;
                     }
                     b"default" => {
                         in_default = false;

@@ -10373,7 +10373,8 @@ pub(crate) fn tac_table_outer_margin_shortfall_px(
                 );
                 let occupied =
                     crate::renderer::hwpunit_to_px(t.common.height as i32, dpi) + margins;
-                Some((occupied - tallest_line_px).clamp(0.0, margins))
+                // Negative outer margins leave no space that the line does not hold.
+                Some((occupied - tallest_line_px).clamp(0.0, margins.max(0.0)))
             }
             _ => None,
         })

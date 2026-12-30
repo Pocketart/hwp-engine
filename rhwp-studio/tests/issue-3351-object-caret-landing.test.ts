@@ -31,7 +31,7 @@ test('[#3351] 인접 위치 규칙은 한 곳에만 있다', () => {
   // 규칙 본체는 ref 를 받는 쪽이다.
   const rule = functionBodyFrom(cursor, 'positionOutsideObject(sec: number, ppi: number)');
   assert.match(rule, /ppi \+ 1 < paraCount/, '다음 문단 우선');
-  assert.match(rule, /getParagraphLength\(sec, ppi - 1\)/, '마지막 문단이면 이전 문단 끝');
+  assert.match(rule, /getParagraphLength\(sec, ppi - 1, true\)/, '마지막 문단이면 이전 문단 끝(인라인 개체도 센 캐럿 자리)');
 
   // 선택 기반 조회는 그 규칙에 위임한다 — 복제하면 Delete 키 경로와 착지가 어긋난다.
   const bySelection = functionBodyFrom(cursor, 'positionOutsideSelectedPicture()');

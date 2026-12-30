@@ -631,7 +631,7 @@ impl LayoutEngine {
                 0.0
             };
             #[cfg(not(target_arch = "wasm32"))]
-            if std::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
                 eprintln!(
                     "DIAG_ROW_TAIL stored row={row} declared={declared:.6} content={content:.6} frame={height:.6} accepted={accepted:.6} carried={carried:?} minimum={minimum:.6} cut={cut:?}"
                 );

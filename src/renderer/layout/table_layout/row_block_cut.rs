@@ -394,7 +394,7 @@ impl LayoutEngine {
                 physical_height = physical_height.max(row_offset + cell_physical_height);
             }
             // [#2097 진단] 오프셋 walk 셀별 결과 — 동작 불변.
-            if std::env::var("RHWP_DIAG_BLKCUT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_BLKCUT").is_ok() {
                 let stop = if j >= units.len() {
                     "end"
                 } else if units[j].hard_break_before {
@@ -427,5 +427,33 @@ impl LayoutEngine {
             consumed_height,
             physical_height: Some(physical_height),
         }
+    }
+}
+
+impl LayoutEngine {
+    /// A row with merged cells only gets its height from their text. If the pages before showed all
+    /// of this text, the row has no height on this page. With the measured height, it could push
+    /// the rows below it off the page.
+    pub(super) fn merged_row_is_spent(
+        &self,
+        table: &crate::model::table::Table,
+        cells: &[&crate::model::table::Cell],
+        row: usize,
+        start: &[usize],
+        styles: &ResolvedStyleSet,
+    ) -> bool {
+        let mut covered = false;
+        for (index, cell) in cells.iter().enumerate() {
+            let first = usize::from(cell.row);
+            if !(first..first + usize::from(cell.row_span)).contains(&row) {
+                continue;
+            }
+            let shown = start.get(index).copied().unwrap_or(0);
+            if cell.row_span < 2 || shown < self.cell_units(cell, table, styles).len().max(1) {
+                return false;
+            }
+            covered = true;
+        }
+        covered
     }
 }

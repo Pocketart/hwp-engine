@@ -225,7 +225,7 @@ impl SourceTailQuery<'_> {
         );
         let source_tail_owns_this_page =
             source_tail_cut.consumed_height + reserve <= content_budget + 0.5;
-        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
             eprintln!(
                 "DIAG_SCAN TAIL_SPACE r={} height={:.3} reserve={:.3} content_budget={:.3} owns={}",
                 r,

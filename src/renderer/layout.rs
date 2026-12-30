@@ -4508,6 +4508,8 @@ pub struct LayoutEngine {
     /// Actual row origins supplied by measurement, before fragment overrides.
     /// Saved cell frames use these origins rather than raw row minima.
     stored_frame_row_plans: std::cell::RefCell<std::collections::HashMap<usize, Vec<f64>>>,
+    /// Places in the lists of `cell_units_cache`. Cleared together with it.
+    nested_walks: table_layout::nested_walk::NestedWalks,
     /// Cell units of earlier passes. Only engines made for a layout pass have it.
     kept_measures: std::cell::RefCell<table_layout::kept_measures::KeptMeasuresLink>,
     /// [Issue #2063] 표 단위 불변량 `has_visible_text_with_nested_table` 를 표 포인터로
@@ -4647,7 +4649,9 @@ pub(crate) use shape_layout::{
     normalized_single_line_inline_textbox_host_with_storage,
 };
 pub(crate) use table_layout::border_style_has_diagonal;
-pub(crate) use table_layout::kept_measures::{KeptMeasures, KeptMeasuresPass, SettledTables};
+pub(crate) use table_layout::kept_measures::{
+    paragraph_content_digest, KeptMeasures, KeptMeasuresPass, SettledTables,
+};
 pub(crate) use table_layout::CellSquareStackTextFloor;
 pub(crate) use table_layout::SavedZeroOriginWitness;
 pub(crate) use table_partial::cell_crosses_fragment_end;
@@ -4804,6 +4808,7 @@ impl LayoutEngine {
             cell_units_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             nested_table_ptrs: std::cell::RefCell::new(std::collections::HashSet::new()),
             stored_frame_row_plans: std::cell::RefCell::new(std::collections::HashMap::new()),
+            nested_walks: Default::default(),
             kept_measures: Default::default(),
             table_nested_text_flag_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             nested_table_body_height_cache: std::cell::RefCell::new(
@@ -4825,6 +4830,7 @@ impl LayoutEngine {
         self.cell_context_changed.set(false);
         self.forget_table_states();
         self.cell_units_cache.borrow_mut().clear();
+        self.nested_walks.clear();
         self.nested_table_ptrs.borrow_mut().clear();
         self.stored_frame_row_plans.borrow_mut().clear();
         self.table_nested_text_flag_cache.borrow_mut().clear();
@@ -4888,7 +4894,7 @@ impl LayoutEngine {
         let height = self.current_body_area.get().3;
         !self.cell_context_changed.get()
             && !self.cell_units_cache.borrow().is_empty()
-            && self.profile.get() == profile
+            && self.profile.get().with_session_edited(false) == profile.with_session_edited(false)
             && height > 0.0
             && body_heights.all(|h| h == height)
     }
@@ -5751,7 +5757,13 @@ impl LayoutEngine {
         &self,
         profile: crate::model::provenance::LayoutCompatibilityProfile,
     ) {
-        if self.profile.get() != profile && !self.cell_units_cache.borrow().is_empty() {
+        // The edit mark can differ between two sections. It is not a new context, because the
+        // kept units belong to sections without a change.
+        let shared =
+            |p: crate::model::provenance::LayoutCompatibilityProfile| p.with_session_edited(false);
+        if shared(self.profile.get()) != shared(profile)
+            && !self.cell_units_cache.borrow().is_empty()
+        {
             self.cell_context_changed.set(true);
         }
         self.profile.set(profile);
@@ -6881,7 +6893,7 @@ impl LayoutEngine {
                 // PR #987 attr 비트 해석으로 revert 되어 HWP3 native (attr=0) 만
                 // body-edge 로 좁아진 시각 회귀 발생 — 본 task 에서 PR #1011 상태 복원.
                 let paper_based = matches!(pbf.basis, PageBorderBasis::PaperBased);
-                if std::env::var("RHWP_DEBUG_PAGE_BORDER").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DEBUG_PAGE_BORDER").is_ok() {
                     eprintln!(
                         "PAGE_BORDER: attr=0x{:08x} bit0={} bit1={} bit2={} paper_based={} bfid={} spacing(L={},R={},T={},B={})",
                         pbf.attr, pbf.attr & 0x01, (pbf.attr >> 1) & 0x01, (pbf.attr >> 2) & 0x01,
@@ -10594,7 +10606,7 @@ impl LayoutEngine {
                 if y_offset < guard {
                     y_offset = guard;
                 }
-                if std::env::var("RHWP_5699_DBG").is_ok() {
+                if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                     eprintln!(
                         "DBG5699 pi={} y_before={:.1} y_now={:.1} floor={:.1}",
                         item_para, y_before_vpos_adjust, y_offset, hcursor.min_flow_floor
@@ -11138,10 +11150,23 @@ impl LayoutEngine {
                     if let PageItem::PartialParagraph {
                         para_index,
                         start_line,
+                        end_line,
                         ..
                     } = item
                     {
                         if *start_line > 0 {
+                            let moved = paragraphs.get(*para_index).and_then(|paragraph| {
+                                crate::renderer::height_cursor::origin_before_inner_restart(
+                                    paragraph,
+                                    *start_line,
+                                    *end_line,
+                                )
+                            });
+                            if let Some((origin, (_, anchor))) =
+                                moved.zip(hcursor.stored_column_origin)
+                            {
+                                hcursor.stored_column_origin = Some((origin, anchor));
+                            }
                             let seed = paragraphs
                                 .get(*para_index)
                                 .and_then(|p| p.line_segs.get(*start_line))
@@ -11151,7 +11176,7 @@ impl LayoutEngine {
                                         == 0
                                 })
                                 .map(|seg| {
-                                    seg.vertical_pos
+                                    moved.unwrap_or(seg.vertical_pos)
                                         - ((y_offset - visual_col_y) / self.dpi * 7200.0).round()
                                             as i32
                                 });
@@ -11588,7 +11613,7 @@ impl LayoutEngine {
                 }
             }
 
-            let _dbg_tac = std::env::var("RHWP_DEBUG_TAC_CURSOR").is_ok();
+            let _dbg_tac = crate::diagnostics::env::var("RHWP_DEBUG_TAC_CURSOR").is_ok();
             let _y_in = y_offset;
             let _item_desc = if _dbg_tac {
                 match item {
@@ -12014,7 +12039,7 @@ impl LayoutEngine {
                             .map_or(0.0, |style| style.spacing_before);
                         hcursor
                             .seed_stored_flow_origin(first.vertical_pos, y_offset + spacing_before);
-                        if std::env::var_os("RHWP_VPOS_DEBUG").is_some() {
+                        if crate::diagnostics::env::var_os("RHWP_VPOS_DEBUG").is_some() {
                             eprintln!(
                                 "VPOS_RESTART pi={item_para} source={} origin={:.3} base={:?}",
                                 first.vertical_pos,
@@ -12044,7 +12069,7 @@ impl LayoutEngine {
                 y_offset = col_area.y + hwpunit_to_px(line.vertical_pos, self.dpi);
             }
             let item_start_y_for_band = y_offset;
-            if std::env::var_os("RHWP_DIAG_FLOW_ORIGIN").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_FLOW_ORIGIN").is_some() {
                 eprintln!(
                     "FLOW_ORIGIN sec={} pi={} before={} start={} end={:?} plans={:?}",
                     page_content.section_index,
@@ -12119,7 +12144,9 @@ impl LayoutEngine {
                 paragraph_line_box_end.after_item(item, is_inline_control, measured_line_bottom);
             self.last_item_flow_line_bottom
                 .set(owned_line_bottom.unwrap_or(f64::NAN));
-            if col_content.endnote_flow && std::env::var_os("RHWP_EN_SSOT_DEBUG").is_some() {
+            if col_content.endnote_flow
+                && crate::diagnostics::env::var_os("RHWP_EN_SSOT_DEBUG").is_some()
+            {
                 eprintln!(
                     "EN_LINE_OWNER pi={item_para} inline={is_inline_control} measured={measured_line_bottom:.3} owned={owned_line_bottom:?}"
                 );
@@ -12160,7 +12187,9 @@ impl LayoutEngine {
                     was_tac,
                 );
             }
-            if col_content.endnote_flow && std::env::var("RHWP_EN_SSOT_DEBUG").is_ok() {
+            if col_content.endnote_flow
+                && crate::diagnostics::env::var("RHWP_EN_SSOT_DEBUG").is_ok()
+            {
                 eprintln!(
                     "EN_RENDER pi={} y_in_rel={:.1} y_out_rel={:.1} dy={:.1} col_h={:.1}",
                     item_para,
@@ -12202,7 +12231,7 @@ impl LayoutEngine {
                             })
                         });
                     if topbottom_nontac {
-                        if std::env::var("RHWP_5699_DBG").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                             eprintln!(
                                 "DBG5699_H2 pi={} ci={} rewind {:.1}→{:.1} 금지",
                                 para_index, control_index, _y_in, new_y
@@ -12487,7 +12516,7 @@ impl LayoutEngine {
             if owns_flow_floor {
                 hcursor.min_flow_floor = hcursor.min_flow_floor.max(new_y);
             }
-            if std::env::var_os("RHWP_DIAG_FLOW_ORIGIN").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_FLOW_ORIGIN").is_some() {
                 eprintln!(
                     "FLOW_END sec={} pi={} from={} to={}",
                     page_content.section_index, item_para, item_start_y_for_band, new_y
@@ -12820,7 +12849,7 @@ impl LayoutEngine {
                 {
                     let content_bottom = self.last_item_content_bottom.get();
                     if content_bottom.is_finite() {
-                        if std::env::var("RHWP_5699_DBG").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                             eprintln!("DBG5699_LY pi={} floor→{:.1}", para_index, content_bottom);
                         }
                         hcursor.min_flow_floor = hcursor.min_flow_floor.max(content_bottom);
@@ -12829,7 +12858,7 @@ impl LayoutEngine {
             }
 
             // [Task #1046 Stage 1] 렌더러 항목별 y_offset 진행 로그 (페이지네이터 cur_h 대조).
-            if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                 eprintln!(
                     "LAYOUT_Y: page={} sec={} ord={} pi={} y_after={:.1} (body_top={:.1})",
                     page_content.page_index,
@@ -15136,7 +15165,7 @@ impl LayoutEngine {
                     }
                     _ => base_x,
                 };
-                if std::env::var("RHWP_DIAG_TACX").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_TACX").is_ok() {
                     eprintln!(
                         "DIAG_TACX pi={} ci={} align={:?} base_x={:.2} aligned_x={:.2} tblw={:.2} om_l={} om_r={} col_x={:.2} col_w={:.2} eff_ml={:.2} mr={:.2} leading={:.2}",
                         para_index,
@@ -16506,7 +16535,7 @@ impl LayoutEngine {
             self.last_item_content_bottom.set(table_y_end);
             // [Task #1046 Stage 3 Class B 진단] 통째 표 렌더 분해 — 표 시작/끝,
             // para 시작, host before. 동작 불변(게이트).
-            if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                 eprintln!(
                     "WHOLE_TABLE_Y: pi={} sec={} tac={} table_y_start={:.1} table_y_end={:.1} table_h={:.1} para_y={:.1} table_y_before={:.1}",
                     para_index, page_content.section_index, is_tac,
@@ -17103,7 +17132,7 @@ impl LayoutEngine {
                 y_offset = painted_bottom;
             }
         }
-        if std::env::var("RHWP_DIAG_5701").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_5701").is_ok() {
             eprintln!(
                 "DIAG5701_TBL_EXIT pi={} y_out={:.1} content_bottom={:.1}",
                 para_index,
@@ -17822,7 +17851,7 @@ impl LayoutEngine {
                                 .unwrap_or(0.0);
                             if spacing_before > 0.0 {
                                 y_offset += spacing_before;
-                                if std::env::var("RHWP_DIAG_TAC").is_ok() {
+                                if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
                                     eprintln!(
                                         "DIAG_PAINT_SB pi={} sb={:.1} y={:.1}",
                                         para_index, spacing_before, y_offset,

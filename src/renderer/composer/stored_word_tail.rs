@@ -389,7 +389,7 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
     storage: &S,
 ) -> Result<Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)>, S::Error> {
     crate::storage::with_optional(|failure| {
-        let trace = std::env::var("RHWP_DIAG_SOURCE_ROWS").is_ok_and(|filter| {
+        let trace = crate::diagnostics::env::var("RHWP_DIAG_SOURCE_ROWS").is_ok_and(|filter| {
             filter == "all"
                 || filter
                     .split(',')

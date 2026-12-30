@@ -9,9 +9,16 @@ use quick_xml::{
 };
 use std::collections::{HashMap, HashSet};
 
-pub(super) struct Visibility(HashMap<String, String>);
+pub(crate) struct Visibility(HashMap<String, String>);
+
+/// The XML of a section without the text that a tracked change hides.
+pub(crate) struct Projection {
+    pub(crate) xml: String,
+    /// The number of the change that deleted the last paragraph mark, if the changes hide the full body.
+    pub(crate) body_hidden_by: Option<u32>,
+}
 impl Visibility {
-    pub(super) fn from_header(xml: &str) -> Result<Self, HwpxError> {
+    pub(crate) fn from_header(xml: &str) -> Result<Self, HwpxError> {
         let mut reader = Reader::from_str(xml);
         let mut hidden = HashMap::new();
         loop {
@@ -34,7 +41,7 @@ impl Visibility {
         }
         Ok(Self(hidden))
     }
-    pub(super) fn project(&self, xml: &str) -> Result<Option<String>, HwpxError> {
+    pub(crate) fn project(&self, xml: &str) -> Result<Option<Projection>, HwpxError> {
         if self.0.is_empty() {
             return Ok(None);
         }
@@ -108,16 +115,36 @@ impl Visibility {
         if !stack.is_empty() {
             return Err(structure("unclosed XML element"));
         }
-        project_lists(&mut roots, self)?;
+        let mut body_hidden_by = None;
+        for root in &mut roots {
+            let last = project_lists(&mut root.children, self)?;
+            body_hidden_by = body_hidden_by
+                .or(last.filter(|_| root.is(b"sec") && body_is_empty(&root.children)));
+        }
         let mut writer = Writer::new(Vec::new());
         for node in &roots {
             node.write(&mut writer)?;
         }
         String::from_utf8(writer.into_inner())
-            .map(Some)
+            .map(|xml| {
+                Some(Projection {
+                    xml,
+                    body_hidden_by,
+                })
+            })
             .map_err(|e| structure(&e.to_string()))
     }
 }
+
+/// The lists of the changes and of their authors in a header.
+pub(super) fn header_lists(xml: &str) -> Option<&str> {
+    let start = xml.find("<hh:trackChanges")?;
+    let end = ["</hh:trackChangeAuthors>", "</hh:trackChanges>"]
+        .iter()
+        .find_map(|close| xml[start..].find(close).map(|at| start + at + close.len()))?;
+    Some(&xml[start..end])
+}
+
 fn xml_error(error: quick_xml::Error) -> HwpxError {
     HwpxError::XmlError(format!("tracking: {error}"))
 }
@@ -190,7 +217,7 @@ fn clear_lines(node: &mut Node) {
 /// One paragraph of a list after projection, on the stored text axis.
 struct Piece {
     merged: bool,
-    hidden_end: bool,
+    hidden_end: Option<u32>,
     /// Stored axis length without the paragraph mark, hidden content included.
     total: u32,
     /// Stored axis offset of the first visible unit, if any.
@@ -241,7 +268,7 @@ fn first_visible_position(
         if let Some(visible) = piece.first_visible {
             return pos + visible;
         }
-        if !piece.hidden_end {
+        if piece.hidden_end.is_none() {
             return pos + piece.total;
         }
         pos += piece.total + 1;
@@ -249,7 +276,30 @@ fn first_visible_position(
     pos.saturating_sub(1)
 }
 
-fn project_lists(nodes: &mut Vec<Node>, visibility: &Visibility) -> Result<(), HwpxError> {
+/// True if a body has one paragraph with only the definitions of the section, the columns and the page number.
+fn body_is_empty(nodes: &[Node]) -> bool {
+    fn only(nodes: &[Node], names: &[&[u8]]) -> bool {
+        nodes
+            .iter()
+            .all(|n| n.is_xml_spacing() || names.iter().any(|name| n.is(name)))
+    }
+    let mut paragraphs = nodes.iter().filter(|n| !n.is_xml_spacing());
+    let (Some(paragraph), None) = (paragraphs.next(), paragraphs.next()) else {
+        return false;
+    };
+    let runs = &paragraph.children;
+    only(runs, &[b"run", b"linesegarray"])
+        && runs.iter().filter(|n| n.is(b"run")).all(|run| {
+            only(&run.children, &[b"secPr", b"ctrl", b"t"])
+                && run.children.iter().all(|part| {
+                    (!part.is(b"ctrl") || only(&part.children, &[b"colPr", b"pageNum"]))
+                        && (!part.is(b"t") || part.children.is_empty())
+                })
+        })
+}
+
+/// Returns the change that hides the last paragraph mark of the list.
+fn project_lists(nodes: &mut Vec<Node>, visibility: &Visibility) -> Result<Option<u32>, HwpxError> {
     for node in nodes.iter_mut() {
         project_lists(&mut node.children, visibility)?;
     }
@@ -290,13 +340,13 @@ fn project_lists(nodes: &mut Vec<Node>, visibility: &Visibility) -> Result<(), H
         }));
     }
     let mut output: Vec<Node> = Vec::new();
-    let mut hidden_end = false;
+    let mut hidden_end = None;
     let mut chain: Option<Chain> = None;
     for (index, mut node) in std::mem::take(nodes).into_iter().enumerate() {
         let Some(piece) = &pieces[index] else {
             output.push(node);
             if !spacing[index] {
-                hidden_end = false;
+                hidden_end = None;
                 chain = None;
             }
             continue;
@@ -320,7 +370,7 @@ fn project_lists(nodes: &mut Vec<Node>, visibility: &Visibility) -> Result<(), H
         // start a line at the first visible unit after the mark only when
         // the mark breaks the line. Without stored lines the mark breaks.
         let join = previous.is_some()
-            && (hidden_end
+            && (hidden_end.is_some()
                 || start.is_some_and(|(start, starts)| {
                     let line = starts.iter().copied().filter(|&s| s >= start).min();
                     match line {
@@ -353,7 +403,7 @@ fn project_lists(nodes: &mut Vec<Node>, visibility: &Visibility) -> Result<(), H
         output.push(node);
     }
     *nodes = output;
-    Ok(())
+    Ok(hidden_end)
 }
 /// Stored text axis of one paragraph: a control takes 8 units, a character
 /// its UTF-16 length. Range marks and highlight marks take none.
@@ -398,10 +448,10 @@ fn project_content(
     ranges: &mut Ranges,
     mut axis: Option<&mut Axis>,
     in_text: bool,
-) -> Result<(bool, bool), HwpxError> {
+) -> Result<(bool, Option<u32>), HwpxError> {
     let mut output = Vec::new();
     let mut changed = false;
-    let mut hidden_end = false;
+    let mut hidden_end = None;
     for mut node in std::mem::take(nodes) {
         if let Some(element) = node.element() {
             let name = element.name();
@@ -430,10 +480,12 @@ fn project_content(
                             // Encloses no open range: no boundary, no paragraph-end merge.
                             continue;
                         }
-                        hidden_end |= matches!(
+                        if matches!(
                             attribute(element, b"paraend")?.as_deref(),
                             Some("1" | "true")
-                        );
+                        ) {
+                            hidden_end = Some(tc_id.parse().unwrap_or(0));
+                        }
                     }
                 }
                 continue;
@@ -464,7 +516,7 @@ fn project_content(
                 child_in_text,
             )?;
             changed |= child_changed;
-            hidden_end |= child_end;
+            hidden_end = child_end.or(hidden_end);
             output.push(node);
         } else {
             let content = match &node.event {

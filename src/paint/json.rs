@@ -1,4 +1,7 @@
-use std::{collections::HashMap, fmt::Write as _};
+use std::{
+    collections::{BTreeSet, HashMap},
+    fmt::Write as _,
+};
 
 #[path = "equation_paren_json.rs"]
 mod equation_paren_json;
@@ -3060,6 +3063,39 @@ fn write_glyph_run_diagnostics(buf: &mut String, diagnostics: &GlyphRunDiagnosti
         let _ = write!(buf, ",\"reason\":{}", json_escape(reason));
     }
     buf.push('}');
+}
+
+/// The families in `glyphPaintFamilies` of a text run.
+pub(super) fn glyph_paint_families(run: &TextRunNode) -> BTreeSet<&'static str> {
+    if run.is_vertical || run.char_overlap.is_some() {
+        return BTreeSet::new();
+    }
+    let display_text = display_text_for_text_run(run);
+    let text = display_text.as_deref().unwrap_or(&run.text);
+    let families: BTreeSet<_> =
+        crate::renderer::measured_glyph_supplier::layer_families(&run.style, text)
+            .map(|(_, family)| family)
+            .collect();
+    if families.is_empty() || crate::renderer::pua_glyph::candidates(text).0.is_empty() {
+        families
+    } else {
+        BTreeSet::new()
+    }
+}
+
+/// The font of the `emphasis` marks in a text decoration, and whether it is bold.
+pub(super) fn emphasis_font(
+    kind: TextDecorationKind,
+    run: &TextRunNode,
+) -> Option<(&'static str, bool)> {
+    if kind != TextDecorationKind::EmphasisDot {
+        return None;
+    }
+    let (font_size, _) = effective_text_font_size_and_baseline(run);
+    let (text, _) = bounded_display_text_for_run(run);
+    let positions = run.replay_positions_prefix_for(run.display_or_text(), &text);
+    crate::renderer::emphasis::geometry(&text, &positions, &run.style, font_size)
+        .map(|marks| (marks.font_family, marks.bold))
 }
 
 fn write_text_decoration(

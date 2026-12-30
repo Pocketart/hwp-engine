@@ -278,3 +278,31 @@ test('알림은 출력 형식과 정확한 손실 위치를 사용자 상호작�
   assert.match(message ?? '', /HWPX 파일은 저장되었지만/);
   assert.match(message ?? '', /그림·첨부 데이터 #7: BinData\/image7\.png/);
 });
+
+const undefinedLetterFormat = {
+  schemaVersion: 1,
+  outputFormat: 'hwpx',
+  count: 1,
+  losses: [{
+    code: 'undefinedReferenceReplaced',
+    subject: 'letterFormat',
+    path: 'Contents/header.xml',
+    reason: 'undefinedInDocument',
+    places: 12,
+  }],
+};
+
+test('the notice tells the number of places that had an undefined letter format', () => {
+  const report = parseContentLossReport(undefinedLetterFormat);
+  assert.equal(report.losses[0].places, 12);
+  assert.match(buildContentLossNotice(report) ?? '', /12곳/);
+});
+
+test('a report with a wrong number of places is refused', () => {
+  for (const places of [-1, 1.5, '12']) {
+    assert.throws(() => parseContentLossReport({
+      ...undefinedLetterFormat,
+      losses: [{ ...undefinedLetterFormat.losses[0], places }],
+    }));
+  }
+});

@@ -519,7 +519,7 @@ fn parse_hwp_with_cfb(
         .map(|bytes| shadow_margins::decode(&bytes))
         .unwrap_or_default();
     let section_count = cfb.section_count();
-    let sections = parse_sections_strict(
+    let mut sections = parse_sections_strict(
         &mut cfb,
         &rhwp_line_seg_sections,
         shadow_margin_producer,
@@ -532,6 +532,12 @@ fn parse_hwp_with_cfb(
         &mut decompression_budget,
         &doc_info,
     )?;
+    use crate::model::shape::wrap_provenance;
+    if let Ok(bytes) =
+        cfb.read_stream_raw_limited(wrap_provenance::STREAM, wrap_provenance::MAX_BYTES)
+    {
+        wrap_provenance::Sections::decode(&bytes).restore(&mut sections);
+    }
 
     // 5-7. 미리보기, BinData, 추가 스트림
     // Preview is optional document metadata.  A malformed or disproportionately
@@ -675,6 +681,7 @@ fn parse_hwp_with_cfb(
             crate::model::hyperlink_format::decode(&mut doc, &bytes);
         }
     }
+    crate::model::first_version_margins::restore_from_hwp(&mut doc);
     // 메모 댓글 관계. 읽지 못한 스트림은 원본으로 남긴다.
     if let Some(idx) = doc
         .extra_streams
@@ -1997,6 +2004,7 @@ fn serialized_bin_name<'a>(
 /// 원본 컨테이너만 들고 있다가 실제로 렌더·직렬화되는 항목만 그때 푼다.
 struct Hwp5BinResolver {
     cache: BinDataReadCache,
+    checked_deflate: crate::model::stored_deflate::CheckedDeflate,
     cfb: std::sync::Mutex<cfb_reader::CfbReader>,
     /// 선두 4-byte size prefix 정규화가 필요한 OLE Storage 스트림명
     ole_streams: std::collections::HashSet<String>,
@@ -2023,6 +2031,7 @@ impl Hwp5BinResolver {
     /// raw BinData 바이트를 복호화(암호 문서)+압축 해제한다.
     /// 비암호 문서에서 압축 해제 실패 시 원본을 그대로 반환한다(기존 동작).
     fn try_decode(&self, key: &str, raw: &[u8]) -> Option<Vec<u8>> {
+        crate::diagnostics::file_counters::record_image_decompressed();
         if self.encrypted {
             let pwd = self.password.as_deref().unwrap_or(&[]);
             let compressed = self.compressed_streams.get(key).copied().unwrap_or(false);
@@ -2042,6 +2051,7 @@ impl Hwp5BinResolver {
     }
 
     fn read_limited(&self, key: &str, max_bytes: usize) -> Option<Vec<u8>> {
+        crate::diagnostics::file_counters::record_image_decompressed();
         let stream = {
             let mut cfb = self.cfb.lock().unwrap_or_else(|e| e.into_inner());
             if self.encrypted {
@@ -2122,6 +2132,21 @@ impl crate::model::bin_data::BinDataResolver for Hwp5BinResolver {
     fn resolve_limited_shared(&self, key: &str, max_bytes: usize) -> Option<std::sync::Arc<[u8]>> {
         self.cache
             .load_limited_shared(key, max_bytes, || self.read_limited(key, max_bytes))
+    }
+
+    fn resolve_checked_deflate(
+        &self,
+        key: &str,
+    ) -> Option<crate::model::bin_data::DeflatedZipEntry> {
+        // The content of an OLE stream is not equal to the stored data.
+        if self.encrypted
+            || self.ole_streams.contains(key)
+            || self.compressed_streams.get(key) != Some(&true)
+        {
+            return None;
+        }
+        let stored = || Some(self.resolve_raw(key)?.bytes);
+        self.checked_deflate.entry(key, stored, None)
     }
 
     /// [#2550] 저장된 형태 그대로의 바이트 — 압축 해제 없이 반환한다.
@@ -2263,6 +2288,7 @@ fn load_bin_data_content(
         match cfb_reader::CfbReader::open(data) {
             Ok(reader) => Some(std::sync::Arc::new(Hwp5BinResolver {
                 cache: BinDataReadCache::default(),
+                checked_deflate: Default::default(),
                 cfb: std::sync::Mutex::new(reader),
                 ole_streams,
                 compressed_streams,

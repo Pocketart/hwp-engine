@@ -456,7 +456,7 @@ impl<'a> FillEdits<'a> {
                     .map_err(|_| super::invalid("fill staged root missing"))?;
             }
             let para = super::template_edit::paragraph(copy, &resolved_path, &mut tables)?;
-            let value = &record[&binding.key];
+            let value = &*crate::model::paragraph::normalize_text_newlines(&record[&binding.key]);
             let target_style = para.char_shape_id_at(range.start);
             // Existing text also feeds char/offset scratch arrays. Payload alone
             // does not bound editing a long field with a short replacement.

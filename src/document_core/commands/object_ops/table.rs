@@ -60,6 +60,8 @@ fn find_table_cells(
         if tn.section_index == Some(sec)
             && tn.para_index == Some(ppi)
             && tn.control_index == Some(ci)
+            // A nested table counts its paragraph and control inside of its cell.
+            && tn.cell_context.is_none()
         {
             for child in &node.children {
                 if let RenderNodeType::TableCell(ref cn) = child.node_type {
@@ -1562,75 +1564,41 @@ impl DocumentCore {
         parent_para_idx: usize,
         cell_path: &[(usize, usize, usize)],
     ) -> (i32, i32) {
-        use crate::renderer::render_tree::{RenderNode, RenderNodeType};
-
-        if cell_path.is_empty() {
+        let Some(&(_, target_cell, _)) = cell_path.last() else {
             return (0, 0);
-        }
-
-        fn matches_cell_run(
-            node: &RenderNode,
-            parent_para: usize,
-            path: &[(usize, usize, usize)],
-        ) -> bool {
-            if let RenderNodeType::TextRun(ref tr) = node.node_type {
-                return tr.cell_context.as_ref().is_some_and(|ctx| {
-                    ctx.parent_para_index == parent_para
-                        && ctx.path.len() == path.len()
-                        && ctx
-                            .path
+        };
+        let address = crate::document_core::queries::table_nodes::TableAddress {
+            section: section_idx,
+            parent_para: parent_para_idx,
+            path: cell_path,
+        };
+        let corner = self.read_pages_of_control(
+            section_idx,
+            parent_para_idx,
+            cell_path,
+            0,
+            crate::document_core::queries::Pages::First,
+            |core, page| {
+                core.with_page_tree_cached(page, |tree| {
+                    Ok(address.find(&tree.root).and_then(|table| {
+                        table
+                            .children
                             .iter()
-                            .zip(path.iter())
-                            .all(|(a, b)| a.control_index == b.0 && a.cell_index == b.1)
-                });
-            }
-            for child in &node.children {
-                if matches!(child.node_type, RenderNodeType::Table(_)) {
-                    continue;
-                }
-                if matches_cell_run(child, parent_para, path) {
-                    return true;
-                }
-            }
-            false
-        }
-
-        fn find_cell(
-            node: &RenderNode,
-            parent_para: usize,
-            path: &[(usize, usize, usize)],
-        ) -> Option<(f64, f64)> {
-            if let RenderNodeType::Table(_) = node.node_type {
-                if matches_cell_run(node, parent_para, path) {
-                    let target_cell = path.last().unwrap().1;
-                    for child in node.children.iter() {
-                        if let RenderNodeType::TableCell(ref tc) = child.node_type {
-                            if tc.model_cell_index == Some(target_cell as u32) {
-                                return Some((child.bbox.x, child.bbox.y));
-                            }
-                        }
-                    }
-                }
-            }
-            for child in &node.children {
-                if let Some(found) = find_cell(child, parent_para, path) {
-                    return Some(found);
-                }
-            }
-            None
-        }
-
-        let total_pages = self.page_count();
-        for p in 0..total_pages {
-            if let Ok(tree) = self.build_page_tree(p) {
-                if let Some((px, py)) = find_cell(&tree.root, parent_para_idx, cell_path) {
-                    // px → HWPUNIT (1px = 75 HWPUNIT at 96 DPI 가정).
-                    // 단, section_idx 가 의미 있는 단위 정합을 위해 section 자체의
-                    // 보정은 호출 측 (Picture.horz/vert_rel_to=Page) 가 처리.
-                    let _ = section_idx;
-                    return ((px * 75.0) as i32, (py * 75.0) as i32);
-                }
-            }
+                            .find_map(|child| match &child.node_type {
+                                RenderNodeType::TableCell(cell)
+                                    if cell.model_cell_index == Some(target_cell as u32) =>
+                                {
+                                    Some((child.bbox.x, child.bbox.y))
+                                }
+                                _ => None,
+                            })
+                    }))
+                })
+            },
+        );
+        if let Some(&(x, y)) = corner.ok().as_ref().and_then(|corners| corners.first()) {
+            // px → HWPUNIT (1px = 75 HWPUNIT at 96 DPI 가정).
+            return ((x * 75.0) as i32, (y * 75.0) as i32);
         }
         (0, 0)
     }
@@ -1668,67 +1636,32 @@ impl DocumentCore {
         control_idx: usize,
         page_hint: usize,
     ) -> Result<String, HwpError> {
-        let mut cells = Vec::new();
-        let total_pages = self.page_count() as usize;
-        let start = page_hint.min(total_pages.saturating_sub(1));
-
-        // page_hint부터 뒤쪽 탐색
-        // [#4117] hover 경로가 이 질의를 표 진입마다 부르므로, 캐시 히트에서
-        // with_page_tree_cached로 쪽 트리를 빌려 읽는다.
-        let mut found = false;
-        for page_num in start..total_pages {
-            let found_here = self.with_page_tree_cached(page_num as u32, |tree| {
-                Ok(find_table_cells(
-                    &tree.root,
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    page_num,
-                    &mut cells,
-                ))
-            })?;
-            if found_here {
-                found = true;
-            } else if found {
-                break;
-            }
-        }
-
-        // page_hint에서 못 찾았으면 앞쪽 탐색 (페이지 분할 표가 hint 이전 페이지에서 시작될 수 있음)
-        if !found && start > 0 {
-            for page_num in (0..start).rev() {
-                let found_here = self.with_page_tree_cached(page_num as u32, |tree| {
-                    Ok(find_table_cells(
-                        &tree.root,
-                        section_idx,
-                        parent_para_idx,
-                        control_idx,
-                        page_num,
-                        &mut cells,
-                    ))
-                })?;
-                if found_here {
-                    found = true;
-                    // 이 페이지에서 찾음 — hint까지 다시 정방향 탐색하여 누락된 페이지 수집
-                    for fwd in (page_num + 1)..=start {
-                        let found_fwd = self.with_page_tree_cached(fwd as u32, |tree| {
-                            Ok(find_table_cells(
-                                &tree.root,
-                                section_idx,
-                                parent_para_idx,
-                                control_idx,
-                                fwd,
-                                &mut cells,
-                            ))
-                        })?;
-                        if !found_fwd {
-                            break;
-                        }
-                    }
-                    break;
-                }
-            }
-        }
+        let start = page_hint.min(self.page_count().saturating_sub(1) as usize);
+        let cells = self
+            .read_pages_of_control(
+                section_idx,
+                parent_para_idx,
+                &[(control_idx, 0, 0)],
+                start as u32,
+                crate::document_core::queries::Pages::All,
+                |core, page| {
+                    // [#4117] hover 경로가 이 질의를 표 진입마다 부르므로, 캐시 히트에서
+                    // with_page_tree_cached로 쪽 트리를 빌려 읽는다.
+                    core.with_page_tree_cached(page, |tree| {
+                        let mut cells = Vec::new();
+                        Ok(find_table_cells(
+                            &tree.root,
+                            section_idx,
+                            parent_para_idx,
+                            control_idx,
+                            page as usize,
+                            &mut cells,
+                        )
+                        .then_some(cells))
+                    })
+                },
+            )?
+            .concat();
 
         Ok(format!("[{}]", cells.join(",")))
     }

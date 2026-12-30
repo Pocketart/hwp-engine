@@ -217,7 +217,7 @@ pub(in crate::renderer::typeset) fn tail_overflow_candidate(
         });
     let font_drift_tail =
         !para.text.trim().is_empty() && fmt.line_heights.len() >= 2 && !stored_tail_outside_body;
-    if std::env::var("RHWP_DIAG_6031").is_ok() {
+    if crate::diagnostics::env::var("RHWP_DIAG_6031").is_ok() {
         eprintln!(
             "DIAG_TAIL pi={para_idx} stored_valid={} base={:?} text_dirty={} cell_dirty={} stored_outside={stored_tail_outside_body} font_drift={font_drift_tail}",
             page.stored_layout_valid,

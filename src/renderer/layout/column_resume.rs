@@ -161,6 +161,7 @@ impl LayoutEngine {
             cell_units_cache: _,
             nested_table_ptrs: _,
             stored_frame_row_plans: _,
+            nested_walks: _,
             kept_measures: _,
             table_nested_text_flag_cache: _,
             nested_table_body_height_cache: _,

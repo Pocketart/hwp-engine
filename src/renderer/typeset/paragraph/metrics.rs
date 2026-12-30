@@ -284,7 +284,7 @@ impl FormattedParagraph {
         let sa_trim = self.spacing_after > 0.5;
         let sb_trim =
             allow_spacing_before_only && self.spacing_before > 0.5 && !(lazy_base && !sa_trim);
-        if std::env::var("RHWP_DIAG_LAZYBLK").is_ok()
+        if crate::diagnostics::env::var("RHWP_DIAG_LAZYBLK").is_ok()
             && allow_spacing_before_only
             && self.spacing_before > 0.5
             && lazy_base

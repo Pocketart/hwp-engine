@@ -1359,7 +1359,7 @@ impl LayoutEngine {
         let allow_header_footer_line_fallback =
             clamp_negative_para_offset && matches!(shape, ShapeObject::Line(_));
         if common.treat_as_char && inline_pos.is_none() && !allow_header_footer_line_fallback {
-            if std::env::var("RHWP_DEBUG_LAYOUT").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DEBUG_LAYOUT").is_ok() {
                 eprintln!(
                     "[#476 skip] inline Shape without inline_pos: sec={} para={} ci={}",
                     section_index, para_index, control_index
@@ -3519,7 +3519,7 @@ impl LayoutEngine {
                     // 한글은 빈 자리로 둔다. 진단이 필요할 때만 RHWP_DIAG_OLE_PLACEHOLDER
                     // 로 렌더 트리에 넣는다.
                     let draw_placeholder = chart_error_label.is_some()
-                        || std::env::var_os("RHWP_DIAG_OLE_PLACEHOLDER").is_some();
+                        || crate::diagnostics::env::var_os("RHWP_DIAG_OLE_PLACEHOLDER").is_some();
                     if draw_placeholder {
                         let (bg, fg, label) = match chart_error_label {
                             Some(label) => (0xFFFFF4E5, 0xFFB45F06, label),

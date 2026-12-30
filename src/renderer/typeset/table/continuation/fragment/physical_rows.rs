@@ -516,7 +516,7 @@ impl TypesetEngine {
                 };
                 let slack = hwpunit_to_px(cell.height as i32, self.dpi)
                     - prefix - owned_row_floor - after;
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SPAN_BAND_OWNER sec={} pi={} row={} first={} end={} declared={:.6} prefix={:.6} current={:.6} row_floor={:.6} after={:.6} slack={:.6}",
                         st.section_index, source.para_index, row, first, end,
@@ -529,7 +529,7 @@ impl TypesetEngine {
             .try_fold(f64::INFINITY, |least, slack| Some(least.min(slack?)))
             .filter(|slack| slack.is_finite())
             .unwrap_or(f64::NEG_INFINITY);
-        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
             eprintln!(
                 "DIAG_SPAN_BAND_RESULT sec={} pi={} row={} current={:.6} remaining={:.6} whole={:.6} row_slack={:.6} span_slack={:.6} available={:.6}",
                 st.section_index, source.para_index, row, current, remaining,
@@ -888,7 +888,7 @@ impl TypesetEngine {
             });
             heights[row] = required;
         }
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "TABLE_FRAGMENT_ROWS: pi={} cursor={} original={:?} accepted={:?} resolved={:?}",
                 source.para_index, cursor.row, original, cursor.accepted_row_boxes, heights
@@ -976,7 +976,7 @@ impl TypesetEngine {
                         current
                     };
                     cursor.accepted_row_boxes[row] = Some(before + current);
-                    if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                         eprintln!("TABLE_CLOSED_PARTIAL_ROW: pi={} row={} before={:.6} current={:.6} total={:.6}",
                             input.source.para_index, row, before, current, before + current);
                     }
@@ -1014,7 +1014,7 @@ impl TypesetEngine {
                         .filter(|(owner, _)| *owner == row)
                         .map_or(0.0, |(_, height)| height);
                     cursor.pending_row_box = Some((row, before + height));
-                    if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                         eprintln!("TABLE_PENDING_ROW: pi={} row={} before={:.6} current={:.6} total={:.6}",
                             input.source.para_index, row, before, height, before + height);
                     }
@@ -1024,7 +1024,7 @@ impl TypesetEngine {
         if first >= whole_end {
             return;
         }
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "TABLE_ACCEPTED_ROWS: pi={} rows={}..{} last={:?} measured={:?}",
                 input.source.para_index, first, whole_end, end.last_height, heights

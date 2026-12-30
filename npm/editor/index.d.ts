@@ -324,12 +324,13 @@ export interface PasswordSaveContentLossReport {
   outputFormat: PasswordSaveFormat;
   count: number;
   losses: Array<{
-    code: 'binaryContentEmptied' | 'controlOmitted' | 'metadataReduced';
-    subject: 'binaryData' | 'control' | 'fieldParameters' | 'reviewHistory';
+    code: 'binaryContentEmptied' | 'controlOmitted' | 'metadataReduced' | 'undefinedReferenceReplaced';
+    subject: 'binaryData' | 'control' | 'fieldParameters' | 'reviewHistory' | 'letterFormat';
     path: string;
     reason: 'resourceReadFailedOrLimitExceeded' | 'storedCompressionMismatch'
-      | 'rawPassthroughUnavailable' | 'unsupportedByOutputFormat';
+      | 'rawPassthroughUnavailable' | 'unsupportedByOutputFormat' | 'undefinedInDocument';
     resourceId?: number;
+    places?: number;
   }>;
 }
 

@@ -5,6 +5,7 @@ mod font_line_height;
 mod grown_table_heights;
 mod initial_fields;
 mod legacy_font_outlines;
+pub(crate) mod loaded_table_lines;
 mod metafile_fonts;
 mod nested_row_page_starts;
 mod reflowed_table_frames;
@@ -16,6 +17,7 @@ use crate::diagnostics::open_timings::NativeOpenTimings;
 use crate::document_core::validation::{
     CellPath, ValidationReport, ValidationWarning, WarningKind,
 };
+use crate::document_core::FirstLayout;
 use crate::document_core::{
     DocumentCore, PageCache, PrintSolidFillPrefix, DEFAULT_FALLBACK_FONT, LAYER_JSON_BUDGET,
     LAYER_TREE_BUDGET, PAGE_TREE_BUDGET,
@@ -305,7 +307,12 @@ impl DocumentCore {
         if parsed.document.header.encrypted {
             return Err(HwpError::InvalidFile(format!("{STANDARD}password")));
         }
-        Self::initialize_parsed_document(parsed, format, true, &crate::storage::Unbounded)
+        Self::initialize_parsed_document(
+            parsed,
+            format,
+            FirstLayout::Viewport,
+            &crate::storage::Unbounded,
+        )
     }
 
     fn from_parsed_document(
@@ -329,13 +336,13 @@ impl DocumentCore {
     where
         S::Error: std::fmt::Display,
     {
-        Self::initialize_parsed_document(parsed, source_format, false, storage)
+        Self::initialize_parsed_document(parsed, source_format, FirstLayout::Full, storage)
     }
 
-    fn initialize_parsed_document<S: crate::storage::Storage>(
+    pub(crate) fn initialize_parsed_document<S: crate::storage::Storage>(
         parsed: crate::parser::ParsedDocument,
         source_format: crate::parser::FileFormat,
-        viewport: bool,
+        first_layout: FirstLayout,
         storage: &S,
     ) -> Result<DocumentCore, HwpError>
     where
@@ -374,7 +381,7 @@ impl DocumentCore {
         // 기계생성 결재문서의 부분-사다리 불신 실험 계측용 (기본 no-op).
         // 주의: 92셋 전수 실측(2026-07-18)에서 전면 fresh 는 88→76 광역 회귀 —
         // 부분 사다리의 정합을 fresh 가 아직 대체하지 못함. 판별-자동화 금지.
-        if std::env::var("RHWP_EXP_BODY_FRESH").is_ok() {
+        if crate::diagnostics::env::var("RHWP_EXP_BODY_FRESH").is_ok() {
             for sec in document.sections.iter_mut() {
                 for para in sec.paragraphs.iter_mut() {
                     para.line_segs.clear();
@@ -424,7 +431,7 @@ impl DocumentCore {
                 &styles,
                 DEFAULT_DPI,
             );
-            if std::env::var_os("RHWP_DIAG_HFT_EVIDENCE").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_HFT_EVIDENCE").is_some() {
                 eprintln!(
                     "[HFT_EVIDENCE] halfwidth={} proportional={} proves={}",
                     witnesses.halfwidth,
@@ -537,6 +544,9 @@ impl DocumentCore {
             styles,
             canvas_metrics: None,
             last_canvas_metric_ticket: 0,
+            first_layout_waits: false,
+            kept_layout: None,
+            kept_page_fonts: Default::default(),
             legacy_font_outlines: Default::default(),
             metafile_fonts: Default::default(),
             font_environment: None,
@@ -568,6 +578,8 @@ impl DocumentCore {
             print_bmp_full_color: false,
             print_job_context: None,
             measured_tables: Vec::new(),
+            paint_only_section: None,
+            section_carries: Default::default(),
             dirty_sections: storage
                 .collect(std::iter::repeat_n(true, sec_count))
                 .map_err(storage_error)?,
@@ -591,10 +603,12 @@ impl DocumentCore {
             bin_data_epoch: 0,
             loaded_unreferenced_bin_data: Default::default(),
             batch_mode: false,
+            edit_styles: Default::default(),
             pending_cell_format_vpos: false,
             event_log: Vec::new(),
             overflow_links_cache: RefCell::new(HashMap::new()),
             snapshot_store: Vec::new(),
+            snapshot_base: None,
             next_snapshot_id: 0,
             fragment_store: Vec::new(),
             next_fragment_id: 0,
@@ -619,7 +633,15 @@ impl DocumentCore {
         doc.refresh_stale_table_heights();
         doc.rebuild_embedded_exact_font_sources();
         doc.repair_reparsed_split_cell_cache();
-        if viewport {
+        doc.render_normalization.loaded_table_lines =
+            loaded_table_lines::LoadedTableLines::of(&doc.document);
+        doc.prepare_first_layout(storage).map_err(storage_error)?;
+        if first_layout == FirstLayout::Waits {
+            doc.first_layout_waits = true;
+            doc.composed.resize_with(sec_count, Vec::new);
+            return Ok(doc);
+        }
+        if first_layout == FirstLayout::Viewport {
             doc.viewport_layout = Some(crate::document_core::ViewportLayout::default());
             doc.composed.resize_with(sec_count, Vec::new);
         } else {
@@ -643,8 +665,9 @@ impl DocumentCore {
         // 로드 경로의 모델 보정 차이로 죽는다(honbo-save imgDim 실측). 이 지점
         // 이후 본문 변경은 편집 명령(raw_stream 무효화 동반) 또는 공개 모델 직접
         // 변경(봉인이 잡아야 할 대상)뿐이다.
-        doc.document.seal_body_raw_provenance();
-        doc.capture_loaded_source_frames_with_storage(storage)
+        // The copies from the first layout have the tables without these seals.
+        doc.render_normalization.edits.forget_copies();
+        doc.seal_and_capture_loaded_source_frames(storage)
             .map_err(storage_error)?;
         storage.bytes(0).map_err(storage_error)?;
         Ok(doc)
@@ -3153,6 +3176,7 @@ impl DocumentCore {
         self.para_column_map = Vec::new();
         self.invalidate_page_tree_cache();
         self.snapshot_store.clear();
+        self.snapshot_base = None;
         self.next_snapshot_id = 0;
         self.source_format = crate::parser::FileFormat::Hwp;
         self.hml_metadata = None;
@@ -3479,7 +3503,7 @@ impl DocumentCore {
                             &self.styles,
                             storage,
                         )?;
-                        if std::env::var_os("RHWP_DIAG_WRITEBACK").is_some() {
+                        if crate::diagnostics::env::var_os("RHWP_DIAG_WRITEBACK").is_some() {
                             let normalized_table = self
                                 .section_render_paragraphs(section_idx)
                                 .get(para_idx)
@@ -4003,12 +4027,11 @@ impl DocumentCore {
                 false,
                 &crate::storage::Unbounded,
             );
-            if let Some((_, value)) = doc
-                .hwpx_aux_entries
-                .iter_mut()
-                .find(|(path, _)| path == crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH)
+            if doc
+                .hwpx_aux_entry(crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH)
+                .is_some()
             {
-                *value = crate::model::document::HWP5_ORIGIN_HWPX_PARAGRAPH_AXIS.to_vec();
+                crate::model::first_version_margins::mark_hwpx(&mut doc);
             } else {
                 doc.hwpx_aux_entries.push((
                     crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH.to_string(),
@@ -4040,13 +4063,7 @@ impl DocumentCore {
                 false,
                 &crate::storage::Unbounded,
             );
-            if let Some((_, value)) = doc
-                .hwpx_aux_entries
-                .iter_mut()
-                .find(|(path, _)| path == crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH)
-            {
-                *value = crate::model::document::HWP5_ORIGIN_HWPX_PARAGRAPH_AXIS.to_vec();
-            }
+            crate::model::first_version_margins::mark_hwpx(&mut doc);
             if hwp3_origin {
                 Self::push_hwp3_origin_marker(&mut doc);
             }
@@ -4076,7 +4093,32 @@ impl DocumentCore {
         if self.needs_bin_data_pruning(&projected) {
             self.prune_edit_orphaned_bin_data(projected.to_mut(), false);
         }
+        if let Cow::Owned(copy) = &mut projected {
+            self.keep_tracked_sources(copy);
+        }
         projected
+    }
+
+    /// The copy to save has new line data. A section with hidden tracked text still comes from its source stream if
+    /// nobody edited it.
+    fn keep_tracked_sources(&self, copy: &mut Document) {
+        let info = &self.document.doc_info;
+        for (section, copy) in self.document.sections.iter().zip(&mut copy.sections) {
+            let tracked = section.raw_stream.as_deref().is_some_and(|raw| {
+                matches!(
+                    crate::parser::tracked_viewtext::project(raw, info),
+                    Ok(Some(_))
+                )
+            });
+            if !tracked {
+                continue;
+            }
+            if section.raw_provenance_permits_reuse() {
+                copy.seal_raw_provenance();
+            } else {
+                copy.raw_stream = None;
+            }
+        }
     }
 
     /// HWP3 계보 마커를 export 사본에 심는다(중복 방지).
@@ -4186,13 +4228,19 @@ impl DocumentCore {
     /// reflow하지 않도록 명시 LineSeg marker로 materialize한다.
     fn materialize_hwp5_missing_linesegs_for_hwpx_export(document: &mut Document) {
         for section in &mut document.sections {
-            for para in &mut section.paragraphs {
+            Self::materialize_missing_lines_of_section(section);
+        }
+    }
+
+    pub(crate) fn materialize_missing_lines_of_section(
+        section: &mut crate::model::document::Section,
+    ) {
+        for para in &mut section.paragraphs {
+            Self::materialize_missing_lineseg_paragraph(para);
+        }
+        for master_page in &mut section.section_def.master_pages {
+            for para in &mut master_page.paragraphs {
                 Self::materialize_missing_lineseg_paragraph(para);
-            }
-            for master_page in &mut section.section_def.master_pages {
-                for para in &mut master_page.paragraphs {
-                    Self::materialize_missing_lineseg_paragraph(para);
-                }
             }
         }
     }
@@ -4593,6 +4641,7 @@ impl DocumentCore {
     /// Batch 모드를 시작한다. 이후 Command 호출 시 paginate()를 건너뛴다.
     pub fn begin_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = true;
+        self.edit_styles.forget();
         self.event_log.clear();
         Ok(super::super::helpers::json_ok())
     }
@@ -4601,6 +4650,10 @@ impl DocumentCore {
     /// 종료 시 paginate()를 1회 실행하여 모든 dirty 구역을 처리한다.
     pub fn end_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = false;
+        if self.edit_styles.take_rebuild_left_out() {
+            self.rebuild_resolved_styles();
+        }
+        self.edit_styles.forget();
         self.flush_cell_format_vpos();
         self.paginate();
         let result = self.serialize_event_log();
@@ -4628,9 +4681,19 @@ impl DocumentCore {
         self.flush_cell_format_vpos();
         let id = self.next_snapshot_id;
         self.next_snapshot_id += 1;
+        let base = self
+            .snapshot_store
+            .iter()
+            .find(|snapshot| Some(snapshot.id) == self.snapshot_base)
+            .or(self.snapshot_store.last());
+        let document = super::super::shared_snapshot::SharedDocument::of(
+            &self.document,
+            base.map(|snapshot| &snapshot.document),
+        );
+        self.snapshot_base = Some(id);
         self.snapshot_store.push(super::super::DocumentSnapshot {
             id,
-            document: self.document.clone(),
+            document,
             text_reflowed_tables: self.text_reflowed_table_paths_for_snapshot(),
             loaded_unreferenced_bin_data: self.loaded_unreferenced_bin_data.clone(),
         });
@@ -4671,10 +4734,16 @@ impl DocumentCore {
             .iter()
             .position(|snapshot| snapshot.id == id)
             .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
-        let snapshot = self.snapshot_store[idx].clone();
-        self.document = snapshot.document;
-        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data;
-        self.restore_text_reflowed_tables_from_snapshot(&snapshot.text_reflowed_tables);
+        let snapshot = &self.snapshot_store[idx];
+        let document = snapshot.document.to_document();
+        let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
+        self.snapshot_base = Some(id);
+        let Err(document) = self.restore_changed_sections(document, &text_reflowed_tables) else {
+            return Ok(super::super::helpers::json_ok());
+        };
+        self.document = document;
+        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
         self.bump_bin_data_epoch();
         // 문서를 통째로 갈아끼웠으므로 파생 상태는 전부 새 원본에서 다시 만든다.
         self.rebuild_derived_state();
@@ -4697,16 +4766,17 @@ impl DocumentCore {
             .position(|snapshot| snapshot.id == id)
             .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
         let snapshot = &self.snapshot_store[idx];
-        if snapshot.document.sections.len() != self.document.sections.len()
+        if snapshot.document.section_count() != self.document.sections.len()
             || !self.can_restore_text_sections(sections)
         {
             self.restore_snapshot_native(id)?;
             return Ok(());
         }
-        let snapshot = snapshot.clone();
-        self.document = snapshot.document;
-        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data;
-        self.restore_text_reflowed_tables_from_snapshot(&snapshot.text_reflowed_tables);
+        let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        self.document = snapshot.document.to_document();
+        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
+        self.snapshot_base = Some(id);
+        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
         self.rebuild_restored_text_sections(sections);
         Ok(())
     }
@@ -4739,7 +4809,7 @@ impl DocumentCore {
         self.pending_cell_format_vpos = false;
         crate::renderer::equation::document_alignment::prepare(&mut self.document);
         for &section in sections {
-            self.recompose_section(section);
+            self.recompose_restored_section(section);
             if let Some(tables) = self.measured_tables.get_mut(section) {
                 tables.clear();
             }

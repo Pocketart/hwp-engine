@@ -355,6 +355,7 @@ impl DocumentCore {
                 Some((declared, content))
             })
             .collect();
+        let saved_lines = self.saved_lines_after(section_idx, parent_para_idx);
         let value = edit(self)?;
         // 안쪽에서 바깥쪽으로: 바깥 표의 행은 그 안에서 바뀐 칸 하나가 바뀐 만큼보다 더
         // 바뀔 수 없다. 측정기가 여러 겹 중첩 칸의 내용을 겹쳐 세는 경우에도 바깥 표가
@@ -388,6 +389,7 @@ impl DocumentCore {
             );
             inner_change = Some(change);
         }
+        self.compose_moved_paragraphs(section_idx, parent_para_idx, &saved_lines);
         Ok(value)
     }
 
@@ -596,7 +598,7 @@ impl DocumentCore {
     ) {
         let (outer_control, outer_cell, _) = path[0];
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_control);
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
         self.event_log.push(DocumentEvent::CellTextChanged {
             section: section_idx,
@@ -1127,7 +1129,7 @@ impl DocumentCore {
         }
         self.document.sections[section_idx].raw_stream = None;
         if depth == 0 {
-            self.recompose_section(section_idx);
+            self.recompose_table_paragraph(section_idx, parent_para_idx);
             self.paginate_if_needed();
         } else {
             self.finish_nested_table_edit(section_idx, parent_para_idx, path);
@@ -1202,17 +1204,19 @@ impl DocumentCore {
         let depth = path.len() - 1;
         let mut inner_path: Vec<(usize, usize, usize)> = path[..depth].to_vec();
         inner_path.push((control_idx, 0, 0));
-        for &(cell_idx, para_count) in reflow {
-            for cell_para_idx in 0..para_count {
-                inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
-                self.reflow_cell_paragraph_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &inner_path,
-                    cell_para_idx,
-                );
+        self.with_styles_resolved_once(|core| {
+            for &(cell_idx, para_count) in reflow {
+                for cell_para_idx in 0..para_count {
+                    inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
+                    core.reflow_cell_paragraph_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &inner_path,
+                        cell_para_idx,
+                    );
+                }
             }
-        }
+        });
     }
 
     /// 경로가 가리키는 표의 셀 속성을 수정한다 (`set_cell_properties_native`의 경로판).

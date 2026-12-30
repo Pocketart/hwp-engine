@@ -9,7 +9,7 @@ use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::event::DocumentEvent;
-use crate::model::paragraph::{ParaMeta, Paragraph};
+use crate::model::paragraph::{normalize_text_newlines, ParaMeta, Paragraph};
 use crate::renderer::composer::{reflow_line_segs, restamp_indentation, ParagraphBox};
 
 impl DocumentCore {
@@ -571,6 +571,8 @@ impl DocumentCore {
         char_offset: usize,
         text: &str,
     ) -> Result<String, HwpError> {
+        let normalized = normalize_text_newlines(text);
+        let text = normalized.as_ref();
         let new_chars_count = text.chars().count();
         let active = super::text_editing::active_field_control(
             self.active_field.as_ref(),
@@ -666,7 +668,7 @@ impl DocumentCore {
                             fn_para_idx
                         )));
                     }
-                    f.paragraphs[fn_para_idx].split_at(char_offset)
+                    f.paragraphs[fn_para_idx].split_at_join(char_offset, restore_meta.as_ref())
                 }
                 Control::Endnote(e) => {
                     if fn_para_idx >= e.paragraphs.len() {
@@ -675,7 +677,7 @@ impl DocumentCore {
                             fn_para_idx
                         )));
                     }
-                    e.paragraphs[fn_para_idx].split_at(char_offset)
+                    e.paragraphs[fn_para_idx].split_at_join(char_offset, restore_meta.as_ref())
                 }
                 _ => {
                     return Err(HwpError::RenderError(
@@ -755,8 +757,9 @@ impl DocumentCore {
                     }
                     merge_offset = f.paragraphs[fn_para_idx - 1].text.chars().count();
                     let removed = f.paragraphs.remove(fn_para_idx);
-                    removed_meta =
-                        super::super::helpers::removed_para_meta_field(&removed.capture_meta());
+                    removed_meta = super::super::helpers::removed_para_meta_field(
+                        &removed.capture_join_meta(&f.paragraphs[fn_para_idx - 1]),
+                    );
                     f.paragraphs[fn_para_idx - 1].merge_from(&removed);
                 }
                 Control::Endnote(e) => {
@@ -768,8 +771,9 @@ impl DocumentCore {
                     }
                     merge_offset = e.paragraphs[fn_para_idx - 1].text.chars().count();
                     let removed = e.paragraphs.remove(fn_para_idx);
-                    removed_meta =
-                        super::super::helpers::removed_para_meta_field(&removed.capture_meta());
+                    removed_meta = super::super::helpers::removed_para_meta_field(
+                        &removed.capture_join_meta(&e.paragraphs[fn_para_idx - 1]),
+                    );
                     e.paragraphs[fn_para_idx - 1].merge_from(&removed);
                 }
                 _ => {

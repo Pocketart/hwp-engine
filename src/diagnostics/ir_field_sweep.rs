@@ -608,6 +608,9 @@ fn sweep_section_def(base: &str, a: &SectionDef, b: &SectionDef, out: &mut Diver
     sa.master_pages.clear();
     sb.extra_child_records.clear();
     sb.master_pages.clear();
+    // Only the HWPX reader sets this.
+    sa.tracked = Default::default();
+    sb.tracked = Default::default();
     cmp_debug(&format!("{base}.section_def"), &sa, &sb, out);
 }
 

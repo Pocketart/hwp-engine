@@ -118,7 +118,7 @@ impl TypesetEngine {
         // [#3707 진단] 미주 단 전환 판정의 입력. 동작 불변.
         // 높이 누적(EN_ACC)은 두 문서가 소수점까지 같은데 단 전환만 갈리므로,
         // 남는 후보는 여기 `available`/`en_col_w`/`current_height` 다.
-        if std::env::var("RHWP_DIAG_ENCOL").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_ENCOL").is_ok() {
             eprintln!(
                 "DIAG_ENCOL pi={} avail={:.1} cur_h={:.1} remain={:.1} col_w={:.1} fit={:.1} adv={:.1}",
                 en_para_idx,
@@ -681,7 +681,7 @@ impl TypesetEngine {
                 | super::reflow_fit::ReflowedEndnoteFit::Overflow => None,
             };
         }
-        if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
             eprintln!(
                 "EN_CUT_FIT pi={en_para_idx} before_style={split_before_style_check:?} actual={reflowed_fit:?} cut={split_endnote_to_fit:?} column={} items={} height={:.3}",
                 st.current_column, st.current_items.len(), st.current_height,

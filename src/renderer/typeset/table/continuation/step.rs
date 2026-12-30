@@ -34,7 +34,9 @@ impl TypesetEngine {
         while !continuation_context.is_complete() {
             self.step_block_table_continuation(&mut continuation_context, source);
         }
-        if std::env::var("RHWP_2424_PROFILE").is_ok_and(|value| !value.is_empty() && value != "0") {
+        if crate::diagnostics::env::var("RHWP_2424_PROFILE")
+            .is_ok_and(|value| !value.is_empty() && value != "0")
+        {
             eprintln!(
                 "RHWP_2424_CONTINUATION_CURSOR section={} para={} control={} fragments={} steps={} budget={} final_row={} rows={}",
                 continuation_context.flow_state.section_index,

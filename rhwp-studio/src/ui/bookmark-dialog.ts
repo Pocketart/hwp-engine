@@ -304,7 +304,7 @@ export class BookmarkDialog {
       kind: 'snapshot',
       operationType: 'addBookmark',
       operation: (wasm) => {
-        const r = wasm.addBookmark(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, name);
+        const r = wasm.addBookmark(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, name, true);
         ok = r.ok;
         errMsg = r.error;
         return pos;

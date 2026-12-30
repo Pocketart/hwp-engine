@@ -1481,7 +1481,7 @@ impl TypesetEngine {
                         || fragment_placement.is_none_or(|placement| {
                             placement.table_top + 0.5 >= actual_anchor + vertical_offset_px
                         });
-                    if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                         eprintln!(
                             "TABLE_STORED_FIRST_FRAME: pi={} source_anchor={:.8} flow_host={:.8} placement={:?} frame={:.8} fits={}",
                             para_idx, anchor_px, flow_host_start, fragment_placement,
@@ -2215,7 +2215,7 @@ impl TypesetEngine {
                 fragment_flow_origin + host_before_overhead + vert_offset_overhead,
                 |placement| placement.table_top,
             );
-            if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                 eprintln!(
                     "DIAG_SCAN ROW_PHYSICAL_FRAME pi={para_idx} continuation={is_continuation} body={:.6} available={:.6} column={:.6} frame={frame_boundary:.6} bottom={bottom:.6} accepted={accepted_frame_bottom:?} top={top:.6} header={header_overhead:.6} caption={caption_extra:.6} spacing={}",
                     st.layout.body_area.height, st.available_height(), st.inline_flow_column().height,
@@ -2251,7 +2251,7 @@ impl TypesetEngine {
 
         // [Task #1046 Stage 2 진단] 첫/연속 fragment 의 가용공간 분해 — 렌더러
         // y_start 점프(vert_offset)·host_before 와의 정합 확인용. 동작 불변(게이트).
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!(
                 "TABLE_SPLIT_AVAIL: pi={} sec={} cursor_row={} cont={} cur_h={:.1} table_avail={:.1} caption={:.1} host_before={:.1} vert_off={:.1} outer_bottom={:.1} page_avail={:.1} header_oh={:.1} avail_for_rows={:.1} source_frame={:?} source_end={:?} allowance={:.1} start_cut={:?}",
                 para_idx, st.section_index, cursor_row, is_continuation, st.current_height,

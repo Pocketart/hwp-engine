@@ -810,16 +810,70 @@ impl LayoutEngine {
         target: Option<(usize, usize, bool)>,
         styles: &ResolvedStyleSet,
     ) -> bool {
+        let Some((start_unit, end_unit)) = self.partial_table_cell_window(
+            table,
+            cell,
+            start_row,
+            end_row,
+            start_cut,
+            end_cut,
+            is_block_split,
+            start_cut_is_block,
+        ) else {
+            return false;
+        };
+        let Some((cell_para_idx, target_line, at_line_start)) = target else {
+            return true;
+        };
+        if (start_unit, end_unit) == (0, usize::MAX) {
+            return true; // 이 조각에서 셀이 컷되지 않음 → 전체 가시
+        }
+        let Some(ord) = self.cell_unit_ordinal_for(cell, table, styles, cell_para_idx, target_line)
+        else {
+            return true; // 유닛 매핑 실패(빈 셀 등) → 보수적 포함
+        };
+        let units_len = self.cell_units(cell, table, styles).len();
+        let su = start_unit.min(units_len);
+        let eu = end_unit.clamp(su, units_len);
+        ord >= su && (ord < eu || (ord == eu && at_line_start))
+    }
+
+    /// The unit of a line of the cell, and the number of units of the cell.
+    pub(crate) fn cell_unit_of_line(
+        &self,
+        table: &crate::model::table::Table,
+        cell: &crate::model::table::Cell,
+        styles: &ResolvedStyleSet,
+        cell_para_idx: usize,
+        line: usize,
+    ) -> Option<(usize, usize)> {
+        let unit = self.cell_unit_ordinal_for(cell, table, styles, cell_para_idx, line)?;
+        Some((unit, self.cell_units(cell, table, styles).len()))
+    }
+
+    /// The units `[start, end)` of `cell` in this part of a split table. `None` means that the
+    /// part has no row of the cell. `(0, usize::MAX)` means that the part does not cut it, or
+    /// that the cuts do not tell. This reads no measures.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn partial_table_cell_window(
+        &self,
+        table: &crate::model::table::Table,
+        cell: &crate::model::table::Cell,
+        start_row: usize,
+        end_row: usize,
+        start_cut: &[usize],
+        end_cut: &[usize],
+        is_block_split: bool,
+        start_cut_is_block: bool,
+    ) -> Option<(usize, usize)> {
+        const ALL: (usize, usize) = (0, usize::MAX);
         let cell_row = cell.row as usize;
         let cell_end_row = cell_row + (cell.row_span as usize).max(1);
         // 행/블록 겹침 없음 → 이 조각에 셀 없음. 반복 헤더 사본은 원본 행 페이지가
         // legacy 첫-히트와 같으므로 후보에 넣지 않는다.
         if cell_row >= end_row || cell_end_row <= start_row {
-            return false;
+            return None;
         }
-        let Some((cell_para_idx, target_line, at_line_start)) = target else {
-            return true;
-        };
         // 분할 게이트 — layout_partial_table_cells 와 동일 판정
         let split_start_block = if start_cut_is_block && !start_cut.is_empty() {
             Some(rowspan_block_range(table, start_row))
@@ -845,19 +899,14 @@ impl LayoutEngine {
             !end_cut.is_empty() && cell.row_span == 1 && cell_row == end_row.saturating_sub(1)
         };
         if !(is_split_start_row || is_split_end_row) {
-            return true; // 이 조각에서 셀이 컷되지 않음 → 전체 가시
+            return Some(ALL); // 이 조각에서 셀이 컷되지 않음 → 전체 가시
         }
         // 비블록 컷 모델은 row_span==1 셀만 부기 — rowspan 걸침 셀은 보수적 포함
         // (straddle 높이 컷 경로는 페이지 후보를 좁힐 권위가 아니다).
         if !start_cut_is_block && !is_block_split && cell.row_span > 1 {
-            return true;
+            return Some(ALL);
         }
-        let Some(ord) = self.cell_unit_ordinal_for(cell, table, styles, cell_para_idx, target_line)
-        else {
-            return true; // 유닛 매핑 실패(빈 셀 등) → 보수적 포함
-        };
-        let units_len = self.cell_units(cell, table, styles).len();
-        let (su, eu) = cell_cut_window(
+        Some(cell_cut_window(
             table,
             cell,
             start_cut_is_block,
@@ -868,11 +917,10 @@ impl LayoutEngine {
             split_end_block,
             start_cut,
             end_cut,
-            Some(units_len),
+            None,
             start_row,
             end_row.saturating_sub(1),
-        );
-        ord >= su && (ord < eu || (ord == eu && at_line_start))
+        ))
     }
 
     /// [#4149] 커서 fast path 의 프로브 사전 계획 — 이 PartialTable 조각에서 `cell` 의
@@ -3578,7 +3626,7 @@ impl LayoutEngine {
                 let stored_host_flow_entry = para_y;
                 // [#3637 진단] 조각 셀에서 실제로 배치되는 문단과 그 y. 컷 범위 밖
                 // 문단이 예외 경로(중첩 표 보유 등)로 새는지 직접 본다. 동작 불변.
-                if std::env::var("RHWP_DIAG_CELLPARA").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_CELLPARA").is_ok() {
                     eprintln!(
                         "DIAG_CELLPARA pi={} cell=({},{}) cp={} lines={}..{} cut={:?} nested={:?} mixed={} nonline={} para_y={:.1} cell_bot={:.1} owned_before={:?}",
                         para_index,
@@ -6341,7 +6389,7 @@ cell_y + pad_top + match cell.vertical_align {
                                         })
                                         .map(|split| split.flow_height)
                                         .unwrap_or(table_h_rendered);
-                                    if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+                                    if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                                         eprintln!("DIAG_SCAN INLINE_SLOT parent_pi={} cp={cp_idx} ctrl={ctrl_idx} tac={} table_only={table_host_line_only_fragment} empty_runs={all_runs_empty} alignment={para_alignment:?} recursive={} line={} line_widths={tac_line_widths:?} prepared_x={empty_tac_x:.3} area_x={:.3} area_w={:.3} nested_w={nested_w:.3} painted={:?}", cell_context.parent_para_index, nested_table.common.treat_as_char, split_info.as_ref().is_some_and(|split| split.recursive_cut.is_some()), empty_tac_current_line, ctrl_area.x, ctrl_area.width, cell_node.children.get(first_new_child).map(|child| child.bbox));
                                     }
                                     if empty_inline_table {
@@ -6776,7 +6824,7 @@ cell_y + pad_top + match cell.vertical_align {
                     // 행 컷이 수용한 같은 문단 유닛의 끝을 다음 흐름으로 전달한다.
                     // 자식의 반환 높이는 부모 종료 줄이나 예약 간격을 소유하지 않는다.
                     para_y = stored_host_flow_entry + height;
-                    if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+                    if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                         eprintln!("DIAG_STORED_NESTED_HOST_FLOW cp={cp_idx} entry={stored_host_flow_entry:.6} height={height:.6} end={para_y:.6}");
                     }
                 }
@@ -8156,7 +8204,7 @@ cell_y + pad_top + match cell.vertical_align {
                             .map(|rr| row_heights.get(rr).copied().unwrap_or(0.0))
                             .sum::<f64>()
                             + cell_spacing * (r - start_row) as f64;
-                        if std::env::var("RHWP_DIAG_6981").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_6981").is_ok() {
                             eprintln!(
                             "D6981R r={r} start_row={start_row} end_row={end_row} need={need:.1} have={have:.1}"
                         );
@@ -8547,7 +8595,7 @@ cell_y + pad_top + match cell.vertical_align {
             }
         }
 
-        if std::env::var_os("RHWP_DIAG_NESTED_FRAME").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_NESTED_FRAME").is_some() {
             eprintln!("NESTED_FRAME rows={} cols={} range={:?} start={:?} end={:?} block={} start_block={} measured={} resolved={:?} actual={:?} start_override={:?} end_override={:?}", table.row_count, table.col_count, start_row..end_row, start_cut, end_cut, is_block_split, start_cut_is_block, measured_table.is_some(), resolved_row_heights, row_heights, start_row_height_override, end_row_height_override);
         }
         // ── 3. 누적 위치 계산 ──
@@ -9294,7 +9342,7 @@ cell_y + pad_top + match cell.vertical_align {
                 }
                 table_node.bbox.height -= fold;
                 // [#6976 진단] 접은 조각과 두 상한. 동작 불변.
-                if std::env::var("RHWP_DIAG_FOLD").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_FOLD").is_ok() {
                     eprintln!(
                         "DIAG_FOLD pi={} rows={}..{} trail={:.2} slack={:.2} fold={:.2}",
                         para_index, start_row, end_row, trail, fold_slack, fold
@@ -9954,7 +10002,7 @@ cell_y + pad_top + match cell.vertical_align {
         };
         // [#3637 진단] 조각 렌더 높이 vs 페이지네이터 컷 예산. 동작 불변.
         // TABLE_SPLIT_RESULT 의 consumed 와 짝지어 보면 두 공간의 발산이 보인다.
-        if std::env::var("RHWP_DIAG_FRAG").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_FRAG").is_ok() {
             eprintln!(
                 "DIAG_FRAG pi={} ci={} rows={}..{} cont={} blk={} start_cut={:?} end_cut={:?} y_start={:.1} tbl_h={:.1} logical_delta={:.1} cap={:.1}",
                 para_index,

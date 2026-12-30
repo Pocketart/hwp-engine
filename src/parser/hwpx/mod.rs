@@ -16,7 +16,7 @@ mod crypto;
 pub mod header;
 pub mod reader;
 pub mod section;
-mod tracked_changes;
+pub(crate) mod tracked_changes;
 pub mod utils;
 
 use std::collections::{HashMap, HashSet};
@@ -76,6 +76,7 @@ fn normalize_ole_bytes(mut data: Vec<u8>) -> Vec<u8> {
 /// 렌더·직렬화되는 항목만 그때 푼다.
 struct HwpxBinResolver {
     cache: Option<BinDataReadCache>,
+    checked_deflate: crate::model::stored_deflate::CheckedDeflate,
     reader: std::sync::Mutex<reader::HwpxReader>,
     /// 선두 size prefix 정규화가 필요한 내부 OLE 엔트리 경로
     ole_hrefs: HashSet<String>,
@@ -91,6 +92,7 @@ impl std::fmt::Debug for HwpxBinResolver {
 
 impl HwpxBinResolver {
     fn read_limited(&self, key: &str, max_bytes: usize) -> Option<Vec<u8>> {
+        crate::diagnostics::file_counters::record_image_decompressed();
         let decoded = self
             .reader
             .lock()
@@ -112,6 +114,7 @@ impl HwpxBinResolver {
 
 impl crate::model::bin_data::BinDataResolver for HwpxBinResolver {
     fn resolve(&self, key: &str) -> Vec<u8> {
+        crate::diagnostics::file_counters::record_image_decompressed();
         let mut reader = match self.reader.lock() {
             Ok(r) => r,
             Err(poisoned) => poisoned.into_inner(),
@@ -186,6 +189,20 @@ impl crate::model::bin_data::BinDataResolver for HwpxBinResolver {
             Err(poisoned) => poisoned.into_inner(),
         };
         reader.raw_deflated_entry(key)
+    }
+
+    fn resolve_checked_deflate(
+        &self,
+        key: &str,
+    ) -> Option<crate::model::bin_data::DeflatedZipEntry> {
+        // Without a cache, each read must ask for permission. An OLE entry loses its first bytes.
+        if self.cache.is_none() || self.ole_hrefs.contains(key) {
+            return None;
+        }
+        let entry = self.resolve_deflated_zip_entry(key)?;
+        let expected = (entry.crc32, entry.uncompressed_size);
+        self.checked_deflate
+            .entry(key, || Some(entry.compressed_bytes), Some(expected))
     }
 }
 
@@ -696,6 +713,12 @@ fn parse_hwpx_package(
     let original_header = reader.read_file("Contents/header.xml")?;
     let header_xml = canonicalize_bullet_image_refs(&original_header, &package_info.bin_data_items);
     let tracking_visibility = tracked_changes::Visibility::from_header(&header_xml)?;
+    if let Some(lists) = tracked_changes::header_lists(&header_xml) {
+        hwpx_aux_entries.push((
+            crate::model::document::TRACKED_CHANGES_HWPX_PART.to_string(),
+            lists.as_bytes().to_vec(),
+        ));
+    }
     // 평문 여백의 단위 전환은 header.xml이 아닌 패키지 xmlVersion에 따른다.
     let physical_plain_margin = hwpx_aux_entries
         .iter()
@@ -820,6 +843,10 @@ fn parse_hwpx_package(
             && value == crate::model::document::HWP5_ORIGIN_HWPX_PARAGRAPH_AXIS
     });
     let _hwp5_origin_guard = section::Hwp5OriginSourceGuard::set(has_hwp5_origin, paragraph_axis);
+    if has_hwp5_origin && reader.contains_entry(crate::model::first_version_margins::HWPX_PART) {
+        // The positions of the lines are known now. For the layout, this is a file of the first version.
+        crate::model::first_version_margins::restore_from_hwpx(&mut hwpx_aux_entries);
+    }
     // 원본 HWP3→HWPX 만 — 변환본 HWPX(hwp5-origin)는 8유닛 슬롯과 기존 HWP5
     // TAC 계약을 쓴다.
     let _hwp3_origin_guard =
@@ -867,7 +894,11 @@ fn parse_hwpx_package(
         let section_xml = canonicalize_bin_item_refs(&section_xml, &package_info.bin_data_items);
         let projected_xml = tracking_visibility.project(&section_xml)?;
         let can_restore_page_ownership = projected_xml.is_none();
-        let section_xml = projected_xml.unwrap_or(section_xml);
+        let tracked = crate::model::document::TrackedText {
+            text_left_out: projected_xml.is_some(),
+            hidden_by: projected_xml.as_ref().and_then(|p| p.body_hidden_by),
+        };
+        let section_xml = projected_xml.map_or(section_xml, |projection| projection.xml);
         let master_page_refs = match section::collect_hwpx_section_master_page_refs(&section_xml) {
             Ok(refs) => refs,
             Err(e) => {
@@ -877,6 +908,7 @@ fn parse_hwpx_package(
         };
         match section::parse_hwpx_section(&section_xml) {
             Ok(mut section) => {
+                section.section_def.tracked = tracked;
                 if can_restore_page_ownership {
                     if let (Some(ownership), Some(xml_digest)) =
                         (&hwp3_page_ownership, &stored_xml_digest)
@@ -970,6 +1002,7 @@ fn parse_hwpx_package(
         std::sync::Arc::new(HwpxBinResolver {
             // PDF 변환 중 예약된 읽기는 매번 취소 여부와 할당 예산을 확인한다.
             cache: reservation.is_none().then(BinDataReadCache::default),
+            checked_deflate: Default::default(),
             reader: std::sync::Mutex::new(reader::HwpxReader::open_with_reservation(
                 data,
                 reservation.clone(),

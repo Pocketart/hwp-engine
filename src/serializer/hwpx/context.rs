@@ -124,6 +124,16 @@ pub struct SerializeContext {
     /// HWP5 before 5.0.1.6 uses measured legacy BMP codes in paragraph text.
     pub(super) legacy_body_symbols: bool,
     pub char_shape_ids: IdPool<u32>,
+    /// The letter format of each style, for text with an undefined number (`letter_formats.rs`). It is empty if only a
+    /// part of a document is written.
+    pub(super) style_char_shapes: Vec<u32>,
+    /// Places in the text that got another letter format, because theirs is not defined.
+    pub(super) undefined_char_shapes: u32,
+    /// The document has no letter format. The header gets one (`letter_formats::header_document`).
+    pub(super) char_shapes_are_missing: bool,
+    /// A full document is written, so each undefined number gets a defined one.
+    pub(super) defines_letter_formats: bool,
+    pub(super) changes: super::tracked_changes::Changes,
     pub para_shape_ids: IdPool<u16>,
     pub border_fill_ids: IdPool<u16>,
     pub tab_pr_ids: IdPool<u16>,
@@ -158,6 +168,9 @@ pub struct SerializeContext {
     pub(super) native_hwpx_source: bool,
     /// 문서 전역 문단 ID 카운터 — `<hp:p id="...">` 에 발급한다.
     para_id_counter: u32,
+    /// The next paragraph is the empty copy that a split of a cell made. Its number stays 0, because the
+    /// layout recognizes the split by this number.
+    pub(super) next_paragraph_is_split_copy: bool,
     /// HWP3 전용 Hyperlink control을 HWPX `fieldBegin`으로 승격할 때 쓰는 ID.
     /// HWP3 원본에는 HWPX field ID가 없으므로, 기존 Field ID와 충돌 가능성이 낮은
     /// 상위 범위를 문서 내에서 단조 감소시켜 링크마다 다른 값을 발급한다.
@@ -208,6 +221,11 @@ impl Default for SerializeContext {
         Self {
             legacy_body_symbols: false,
             char_shape_ids: IdPool::default(),
+            style_char_shapes: Vec::new(),
+            undefined_char_shapes: 0,
+            char_shapes_are_missing: false,
+            defines_letter_formats: false,
+            changes: super::tracked_changes::Changes::default(),
             line_segs_on_hwpx_axis: false,
             line_segs_on_paragraph_axis: false,
             body_uses_source_frames: false,
@@ -222,6 +240,7 @@ impl Default for SerializeContext {
             para_page_num_pos_emitted: Some(false),
             native_hwpx_source: false,
             para_id_counter: 0,
+            next_paragraph_is_split_copy: false,
             generated_hyperlink_id: u32::MAX,
             sub_list_depth: 0,
             body_coldef_template_pending: false,
@@ -258,6 +277,7 @@ impl SerializeContext {
     {
         let mut ctx = Self {
             legacy_body_symbols: doc.uses_legacy_body_symbols(),
+            changes: super::tracked_changes::Changes::of(doc),
             ..Self::default()
         };
         ctx.char_shape_ids.reservation = reservation.clone();

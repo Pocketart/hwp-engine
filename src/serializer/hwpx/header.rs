@@ -47,6 +47,7 @@ pub(crate) fn write_header_with_storage<S: crate::storage::Storage>(
 where
     S::Error: std::fmt::Display,
 {
+    let doc = &*super::letter_formats::header_document(doc);
     let mut w = Writer::new(crate::serializer::budget_cursor::BudgetCursor::new(
         storage,
         usize::MAX,
@@ -132,6 +133,9 @@ where
             .write_all(memo_properties.as_bytes())
             .map_err(|e| SerializeError::XmlError(format!("memoProperties splice: {e}")))?;
     }
+    w.get_mut()
+        .write_all(super::tracked_changes::header_lists(doc).as_bytes())
+        .map_err(|e| SerializeError::XmlError(format!("trackChanges: {e}")))?;
     end_tag(&mut w, "hh:refList", storage)?;
 
     // 문서 설정 tail: 원본 HWPX 가 있으면 그대로 splice(compatibleDocument/

@@ -103,13 +103,14 @@ function isContentLoss(value, format) {
   return hasShape(value, ['schemaVersion', 'outputFormat', 'count', 'losses'])
     && value.schemaVersion === 1 && value.outputFormat === format
     && Array.isArray(value.losses) && value.count === value.losses.length
-    && Array.from(value.losses).every(loss => hasShape(loss, ['code', 'subject', 'path', 'reason'], ['resourceId'])
-      && ['binaryContentEmptied', 'controlOmitted', 'metadataReduced'].includes(loss.code)
-      && ['binaryData', 'control', 'fieldParameters', 'reviewHistory'].includes(loss.subject)
+    && Array.from(value.losses).every(loss => hasShape(loss, ['code', 'subject', 'path', 'reason'], ['resourceId', 'places'])
+      && ['binaryContentEmptied', 'controlOmitted', 'metadataReduced', 'undefinedReferenceReplaced'].includes(loss.code)
+      && ['binaryData', 'control', 'fieldParameters', 'reviewHistory', 'letterFormat'].includes(loss.subject)
       && typeof loss.path === 'string'
       && ['resourceReadFailedOrLimitExceeded', 'storedCompressionMismatch', 'rawPassthroughUnavailable',
-        'unsupportedByOutputFormat'].includes(loss.reason)
-      && (!Object.hasOwn(loss, 'resourceId') || isCounter(loss.resourceId)));
+        'unsupportedByOutputFormat', 'undefinedInDocument'].includes(loss.reason)
+      && (!Object.hasOwn(loss, 'resourceId') || isCounter(loss.resourceId))
+      && (!Object.hasOwn(loss, 'places') || isCounter(loss.places)));
 }
 
 export function validatePasswordProtectedExport(value, request) {

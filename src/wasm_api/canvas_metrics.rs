@@ -20,6 +20,23 @@ impl HwpDocument {
         serde_json::to_string(&batch).map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
+    /// Only the requests without a width from this session. `needed` counts all.
+    #[wasm_bindgen(js_name = collectNewCanvasMetricRequests)]
+    pub fn collect_new_canvas_metric_requests_js(
+        &mut self,
+        document: u32,
+        fonts: u32,
+    ) -> Result<String, JsValue> {
+        let batch = self
+            .collect_new_canvas_metric_requests(MetricContext {
+                document_generation: document.into(),
+                font_generation: fonts.into(),
+                backend: MetricBackend::Canvas2d,
+            })
+            .map_err(|e| JsValue::from_str(&format!("Canvas metrics: {e:?}")))?;
+        serde_json::to_string(&batch).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
     #[wasm_bindgen(js_name = canvasMetricsCoverBodyParagraph)]
     pub fn canvas_metrics_cover_body_paragraph_js(
         &self,
@@ -73,6 +90,12 @@ impl HwpDocument {
     pub fn select_canvas_metrics_js(&mut self, enabled: bool) -> Result<bool, JsValue> {
         self.select_canvas_metrics(enabled)
             .map_err(|e| JsValue::from_str(&format!("Canvas metrics: {e:?}")))
+    }
+
+    /// Frees the layout that `selectCanvasMetrics` keeps for the way back.
+    #[wasm_bindgen(js_name = forgetKeptLayout)]
+    pub fn forget_kept_layout_js(&mut self) {
+        self.forget_kept_layout();
     }
 
     #[wasm_bindgen(js_name = canvasMetricsActive)]

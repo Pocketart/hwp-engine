@@ -189,3 +189,31 @@ export function collectHostFontRequests(tree: PageLayerTree): LocalFontRecord[] 
   }
   return [...selected.values()];
 }
+
+/** The names that all pages ask for, as the engine reads them from its page data. */
+export interface UsedFonts {
+  text: [family: string, bold: boolean, italic: boolean][];
+  equations: string[];
+  enclosed: boolean;
+}
+
+/** The same records as `collectHostFontRequests` of all pages, without the pages as JSON. */
+export function resolveUsedHostFonts(used: UsedFonts): LocalFontRecord[] {
+  const selected = new Map<string, LocalFontRecord>();
+  const add = (record: LocalFontRecord | null) => {
+    if (record?.hostReference) selected.set(localFontFaceKey(record), record);
+  };
+  for (const [family, bold, italic] of used.text) {
+    for (const candidate of ordinaryTextFontFamilies(family)) {
+      resolveRendererLocalFontCandidates(candidate, hostFontStyle({ bold, italic } as LayerTextStyle)).forEach(add);
+    }
+  }
+  const regular = { weight: 400, slant: 'normal' as const };
+  for (const family of used.equations) {
+    for (const candidate of parseCssFontFamilyList(family)) {
+      resolveRendererLocalFontCandidates(candidate, regular).forEach(add);
+    }
+  }
+  if (used.enclosed) add(resolveRendererLocalFont(enclosedPuaMetrics.innerFace, regular));
+  return [...selected.values()];
+}

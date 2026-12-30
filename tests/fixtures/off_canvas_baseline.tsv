@@ -120,3 +120,6 @@ issue9817/unmunsan_ch5.hwp	2
 issue8733/original.hwp	7
 issue8733/original.hwpx	13
 issue8733/relative-width.hwpx	2
+# merged-rows-329, page 3: the box of the table starts 698 px above the paper, because the lines of the page before stay in it. The cell
+# hides them. The engine had three such cases (pages 3, 4 and 5) before the repairs of long nested tables.
+long-nested-tables/merged-rows-329.hwpx	1

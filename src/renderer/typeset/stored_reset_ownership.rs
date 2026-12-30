@@ -137,7 +137,7 @@ pub(super) fn closed_float_reset_is_stale(
         (profile.hwp5_origin_hwpx() && !profile.session_edited() && source_frame_base == Some(0))
             .then(|| inspect(paragraphs, para_index, current_items, current_height, dpi))
             .flatten();
-    if std::env::var("RHWP_DIAG_RESET_OWNER")
+    if crate::diagnostics::env::var("RHWP_DIAG_RESET_OWNER")
         .is_ok_and(|filter| filter == "all" || filter.parse().ok() == Some(para_index))
     {
         let source = |index: usize| {

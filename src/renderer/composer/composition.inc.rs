@@ -554,6 +554,7 @@ fn try_compose_paragraph_with_horizontal_shaping<S: crate::storage::Storage>(
     styles: &ResolvedStyleSet,
     storage: &S,
 ) -> Result<ComposedParagraph, S::Error> {
+    crate::diagnostics::perf_counters::record_body_paragraph_composed();
     let mut composed = try_compose_paragraph_scoped(
         para,
         styles.supplemental_metrics.is_some(),

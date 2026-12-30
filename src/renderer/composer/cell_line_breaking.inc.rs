@@ -152,7 +152,7 @@ fn split_composed_line_by_width(
             for ch in run.text.chars() {
                 let ch_str: String = std::iter::once(ch).collect();
                 let ch_width = text_width(&ch_str, &ts);
-                if std::env::var("RHWP_RAZOR").is_ok()
+                if crate::diagnostics::env::var("RHWP_RAZOR").is_ok()
                     && src.runs.iter().any(|r| r.text.contains("도조례로 정하는"))
                 {
                     eprintln!(

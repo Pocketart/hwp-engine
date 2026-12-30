@@ -18,7 +18,7 @@ const { CommandHistory } = await import(pathToFileURL(resolve(src, 'engine/histo
 const { onInput } = await import(pathToFileURL(resolve(src, 'engine/input-handler-text.ts')));
 
 for (const kind of ['body', 'cell', 'nested']) {
-  for (const input of ['가\r\n😀\r\n끝', '가\r😀\r끝', '가\n😀\n끝']) {
+  for (const input of ['가\r\n😀\r\n끝', '가\r😀\r끝', '가\n😀\n끝', '가\v\u0001😀\f\u0008끝']) {
     let value = '앞뒤😀';
     // 코어의 공개 입력 계약을 모형화한다. 실제 fresh WASM은 별도 E2E에서 대조한다.
     const insert = (...args) => {
@@ -77,7 +77,7 @@ for (const kind of ['body', 'cell', 'nested']) {
 
 // 직접 코어를 호출한 뒤 명령을 기록하는 서브모드도 같은 입력을 사용해야 한다.
 for (const mode of ['header', 'footer', 'footnote']) {
-  for (const input of ['가\r\n😀\r\n끝', '가\r😀\r끝', '가\n😀\n끝']) {
+  for (const input of ['가\r\n😀\r\n끝', '가\r😀\r끝', '가\n😀\n끝', '가\v\u0001😀\f\u0008끝']) {
     let value = '앞뒤😀';
     let offset = 1;
     const history = new CommandHistory();

@@ -13,6 +13,9 @@ pub mod explore;
 mod flow_equation_hit;
 /// [#9748] ←/→ 가 글자처럼 취급한 표를 지나는 자리의 캐럿 이동 조회.
 mod table_arrow_step;
+pub(crate) mod table_nodes;
+mod table_pages;
+pub(crate) use table_pages::Pages;
 mod transformed_text;
 // [#3281] `fields` CLI 가 필드 위치(NestedEntry)를 읽어야 하므로 공개한다.
 // 읽기 전용 질의 모듈이며 `structure`·`rendering` 과 같은 가시성이다.
@@ -33,6 +36,7 @@ pub mod rendering;
 pub mod armor;
 /// 주소(구역·문단·페이지)를 가진 검색 — 조판 엔진이 있어야만 가능한 질의.
 pub mod changed_pages;
+pub(crate) mod copy_window;
 /// 날짜·금액·수량을 주소와 함께 뽑는 추출 코어 — `grep` 과 같은 페이지 인덱스를 쓴다.
 pub mod extract_data;
 pub mod grep;
@@ -47,6 +51,9 @@ mod note_search;
 /// [#3719 §6-11] 공개 전 개인정보 탐지 — 읽기 전용 판정(마스킹은 CLI 의 치환 경로).
 pub mod pii_scan;
 pub(crate) mod search_query;
+pub(crate) mod section_carry;
+pub(crate) mod section_edits;
+pub(crate) mod section_restart;
 /// 숨은 마크(제로폭·호모글리프·공백 스테가노) 탐지 + 방어적 정화 코어 — 읽기 전용 판정.
 pub mod stego_scan;
 pub mod structure;

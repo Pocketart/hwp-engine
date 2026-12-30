@@ -665,7 +665,7 @@ where
 ///
 /// - 문단은 본문·셀과 동일한 `render_paragraph_parts` 공유 경로 (컨트롤 슬롯 +
 ///   run 분할 + lineseg IR 보존/fallback)
-/// - `textDirection` VERTICAL/VERTICALALL 구분은 `TextBox.vertical_all` 로 보존
+/// - `textDirection` 은 `list_attr` bit 0~2 (1 = VERTICAL, 2 = VERTICALALL) 로 보존
 /// - `textMargin` 은 subList **뒤** (한컴 원본 순서, footnote-tbox-01 실측),
 ///   명시적 여백은 0도 보존한다. 기존 생성기의 부재/0 기본값은 미방출한다.
 pub fn write_draw_text<W: Write>(
@@ -695,15 +695,11 @@ where
             storage,
         )?;
 
-        // textDirection: list_attr bit 0~2 (1=세로쓰기), vertical_all 로 ALL 구분.
-        let text_direction = if tb.list_attr & 0x07 == 1 {
-            if tb.vertical_all {
-                "VERTICALALL"
-            } else {
-                "VERTICAL"
-            }
-        } else {
-            "HORIZONTAL"
+        // textDirection: list_attr bit 0~2, the same values as in a table cell.
+        let text_direction = match tb.list_attr & 0x07 {
+            1 => "VERTICAL",
+            2 => "VERTICALALL",
+            _ => "HORIZONTAL",
         };
         let vert_align = match tb.vertical_align {
             crate::model::table::VerticalAlign::Center => "CENTER",
@@ -732,7 +728,8 @@ where
         // sub_list_depth: 글상자 경로 한정 colPr 인라인 방출 스코프 (#1379 3단계).
         ctx.sub_list_depth += 1;
         let mut vert_cursor: u32 = 0;
-        for para in tb.paragraphs.iter() {
+        for (index, para) in tb.paragraphs.iter().enumerate() {
+            ctx.changes.prepare_lines(&tb.paragraphs[index..]);
             ctx.para_shape_ids.reference(para.para_shape_id);
             let sid = ctx.effective_style_id(para.style_id);
             ctx.style_ids.reference(sid as u16);
@@ -2089,8 +2086,7 @@ mod tests {
         let mut rect = rect_with_text_paragraph(p);
         {
             let tb = rect.drawing.text_box.as_mut().unwrap();
-            tb.list_attr = 1; // 세로쓰기
-            tb.vertical_all = true;
+            tb.list_attr = 2; // 세로쓰기, 영문 세움
             tb.vertical_align = crate::model::table::VerticalAlign::Center;
         }
         let xml = serialize_rect(&rect);
@@ -2101,7 +2097,7 @@ mod tests {
         );
         assert!(xml.contains(r#"vertAlign="CENTER""#), "vertAlign: {}", xml);
 
-        rect.drawing.text_box.as_mut().unwrap().vertical_all = false;
+        rect.drawing.text_box.as_mut().unwrap().list_attr = 1;
         let xml = serialize_rect(&rect);
         assert!(
             xml.contains(r#"textDirection="VERTICAL""#) && !xml.contains("VERTICALALL"),
@@ -2242,7 +2238,7 @@ mod tests {
         let doc1 = crate::parser::hwpx::parse_hwpx(&bytes).expect("파싱");
         let r1 = find_rect(&doc1).expect("원본 rect");
         let tb1 = r1.drawing.text_box.as_ref().expect("원본 글상자");
-        assert!(tb1.vertical_all, "원본 textDirection=VERTICALALL");
+        assert_eq!(tb1.list_attr & 0x07, 2, "원본 textDirection=VERTICALALL");
         let n_para = tb1.paragraphs.len();
         assert!(n_para > 1, "글상자 다문단 샘플");
 
@@ -2252,7 +2248,7 @@ mod tests {
         let tb2 = r2.drawing.text_box.as_ref().expect("roundtrip 글상자");
 
         assert_eq!(tb2.paragraphs.len(), n_para, "글상자 문단 수 보존");
-        assert!(tb2.vertical_all, "VERTICALALL 보존");
+        assert_eq!(tb2.list_attr & 0x07, 2, "VERTICALALL 보존");
         assert_eq!(
             tb2.paragraphs[0].text, tb1.paragraphs[0].text,
             "첫 문단 텍스트 보존"

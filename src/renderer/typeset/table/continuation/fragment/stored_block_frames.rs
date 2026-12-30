@@ -76,7 +76,7 @@ impl TypesetEngine {
                 &scan.split_end_cut,
                 input.source.styles,
             );
-        if std::env::var_os("RHWP_TABLE_DRIFT").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_TABLE_DRIFT").is_some() {
             eprintln!("TABLE_OPENING_CELL_FRAME: pi={} rows={}..{} source={:?} declared={} accepted={} occupied={} room={}", input.source.para_index, first, end, source, declared, height, occupied, room);
         }
         if height < occupied || last < content {
@@ -113,7 +113,7 @@ impl TypesetEngine {
             &scan.split_end_cut,
             input.source.styles,
         );
-        if std::env::var_os("RHWP_TABLE_DRIFT").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_TABLE_DRIFT").is_some() {
             eprintln!("TABLE_BLOCK_PAGE_BUDGET: pi={} rows={}..{} original={} continuation={} block={} cursor={} last={:?} blank={:?} source_bottom={:?}",
                 input.source.para_index, first, end, original_source_page,
                 input.start.is_continuation, input.start.start_cut_is_block,
@@ -218,7 +218,7 @@ impl TypesetEngine {
         } else {
             rows[stop - 1] += height - used;
         }
-        if std::env::var_os("RHWP_TABLE_DRIFT").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_TABLE_DRIFT").is_some() {
             eprintln!(
                 "TABLE_ACCEPTED_BLOCK_PAGE: pi={} rows={}..{} physical={:.6} content={:.6}",
                 input.source.para_index, first, end, height, occupied
@@ -335,7 +335,7 @@ impl TypesetEngine {
             rows[stop - 1] += rest;
         }
         frame.accepted += height;
-        if std::env::var_os("RHWP_TABLE_DRIFT").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_TABLE_DRIFT").is_some() {
             eprintln!("TABLE_ACCEPTED_BLOCK: pi={} rows={}..{} source={:?} physical={:.3} content={:.3} accepted={:.3} remaining={:.3}",
                 input.source.para_index, first, end, frame.rows, height, occupied,
                 frame.accepted, (remaining - height).max(0.0));

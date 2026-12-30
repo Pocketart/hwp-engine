@@ -170,7 +170,7 @@ impl DocumentCore {
         }
         self.mark_cell_control_dirty(section, parent, outer_control);
         self.document.sections[section].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(section);
+        self.rebuild_formatted_cell(section, parent, outer_control, &[old_id, shape_id]);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section,
             para: parent,

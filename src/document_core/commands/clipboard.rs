@@ -4,6 +4,7 @@ use super::super::helpers::{
     clipboard_color_to_css, clipboard_escape_html, detect_clipboard_image_mime,
     logical_paragraph_length, logical_to_text_offset, utf16_pos_to_char_idx,
 };
+use super::text_editing::pasted_range::object_count_at;
 use crate::document_core::{ClipboardData, DocumentCore};
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -1027,6 +1028,9 @@ impl DocumentCore {
     }
 
     /// 내부 클립보드의 내용을 캐럿 위치에 붙여넣는다 (본문 문단).
+    ///
+    /// `char_offset` counts characters for each kind of content, as the returned `charOffset` does. `objectsAfter` is the
+    /// number of objects directly after the pasted content, for `delete_pasted_range_native`.
     pub fn paste_internal_native(
         &mut self,
         section_idx: usize,
@@ -1066,6 +1070,8 @@ impl DocumentCore {
     /// `paste_internal_native` 는 컨트롤 없는 한 문단 조각만 글자 자리로 받고, 여러 문단·개체 조각은
     /// 문단 나누기 자리(논리 축)로 받는다. 각주·글자처럼 취급한 개체 뒤에서는 두 축이 달라, 이 API는
     /// 어느 조각이든 논리 캐럿으로 받는다. 반환 `charOffset` 은 `paste_internal_native` 와 같은 글자 자리다.
+    ///
+    /// In this fork, `paste_internal_native` counts characters for each kind of content.
     pub fn paste_internal_logical_native(
         &mut self,
         section_idx: usize,
@@ -1095,9 +1101,15 @@ impl DocumentCore {
                 Some(logical_offset),
             );
         }
-        self.paste_internal_at_caret_native(section_idx, para_idx, logical_offset, None)
+        self.paste_internal_at_caret_native(
+            section_idx,
+            para_idx,
+            logical_offset,
+            Some(logical_offset),
+        )
     }
 
+    /// `char_offset` counts characters. `logical` is the same place for the caret, if the caller knows it.
     fn paste_internal_at_caret_native(
         &mut self,
         section_idx: usize,
@@ -1183,20 +1195,27 @@ impl DocumentCore {
             self.paginate_if_needed();
 
             let new_offset = caret_base + new_chars;
+            let objects_after = object_count_at(
+                &self.document.sections[section_idx].paragraphs[para_idx],
+                inserted_at + new_chars,
+            );
             self.event_log.push(DocumentEvent::ContentPasted {
                 section: section_idx,
                 para: para_idx,
             });
             return Ok(super::super::helpers::json_ok_with(&format!(
-                "\"paraIdx\":{},\"charOffset\":{},\"containsField\":{}",
-                para_idx, new_offset, contains_field
+                "\"paraIdx\":{},\"charOffset\":{},\"containsField\":{},\"objectsAfter\":{}",
+                para_idx, new_offset, contains_field, objects_after
             )));
         }
 
         // 다중 문단 또는 컨트롤 포함 붙여넣기
         // 1. 현재 문단을 캐럿 위치에서 분할
-        let right_half =
-            self.document.sections[section_idx].paragraphs[para_idx].split_at(char_offset);
+        let target = &mut self.document.sections[section_idx].paragraphs[para_idx];
+        let split_at =
+            logical.unwrap_or_else(|| text_to_split_logical_offset(target, char_offset, false));
+        let right_half = target.split_at(split_at);
+        let objects_after = object_count_at(&right_half, 0);
 
         // 2. 왼쪽 절반에 첫 번째 클립보드 문단 병합
         self.document.sections[section_idx].paragraphs[para_idx].merge_from(&clip_paras[0]);
@@ -1246,8 +1265,8 @@ impl DocumentCore {
             para: para_idx,
         });
         Ok(super::super::helpers::json_ok_with(&format!(
-            "\"paraIdx\":{},\"charOffset\":{},\"containsField\":{}",
-            last_para_idx, merge_point, contains_field
+            "\"paraIdx\":{},\"charOffset\":{},\"containsField\":{},\"objectsAfter\":{}",
+            last_para_idx, merge_point, contains_field, objects_after
         )))
     }
 
@@ -1377,9 +1396,11 @@ impl DocumentCore {
             )?
         };
 
-        for i in cell_para_idx..=last_para_idx {
-            self.reflow_cell_paragraph(section_idx, parent_para_idx, control_idx, cell_idx, i);
-        }
+        self.with_styles_resolved_once(|core| {
+            for i in cell_para_idx..=last_para_idx {
+                core.reflow_cell_paragraph(section_idx, parent_para_idx, control_idx, cell_idx, i);
+            }
+        });
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
         self.mark_section_dirty(section_idx);
@@ -1462,9 +1483,11 @@ impl DocumentCore {
         // 없어 깊이 ≥2 중첩 셀에 붙여넣은 문단이 이전 line_segs 를 그대로 유지했다.
         // #2755 가 delete/split/merge by_path 에 도입한 reflow_cell_paragraph_by_path
         // 를 붙여넣기 경로에도 동일하게 적용한다.
-        for i in cell_para_idx..=last_para_idx {
-            self.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
-        }
+        self.with_styles_resolved_once(|core| {
+            for i in cell_para_idx..=last_para_idx {
+                core.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
+            }
+        });
 
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);

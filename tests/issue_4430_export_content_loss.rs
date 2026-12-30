@@ -423,18 +423,50 @@ fn document_export_report_survives_byte_take_and_failure_has_no_artifact() {
     assert!(!exported.has_bytes());
     assert_eq!(exported.content_loss(), report_before_take);
 
+    // The writer refuses a table cell with a paragraph format that the document does not define.
     let mut invalid = HwpDocument::create_empty();
-    invalid.document_mut().sections[0].paragraphs[0]
-        .char_shapes
-        .push(CharShapeRef {
-            start_pos: 0,
-            char_shape_id: 42,
-        });
-    let failed = invalid.export_hwpx_native_with_report();
-    assert!(failed.is_err(), "미등록 charShape 참조 저장은 실패해야 함");
+    invalid.create_table_native(0, 0, 0, 1, 1).expect("a table");
+    let table = invalid.document_mut().sections[0]
+        .paragraphs
+        .iter_mut()
+        .flat_map(|para| &mut para.controls)
+        .find_map(|control| match control {
+            Control::Table(table) => Some(table),
+            _ => None,
+        })
+        .expect("the table");
+    table.cells[0].paragraphs[0].para_shape_id = 42;
+    let error = invalid
+        .export_hwpx_native_with_report()
+        .expect_err("an undefined paragraph format must stop the save")
+        .to_string();
+    assert!(error.contains("paraPrIDRef: [42]"), "{error}");
     assert_eq!(
         exported.content_loss(),
         report_before_take,
         "실패한 저장은 이전 artifact 보고서를 변경하거나 새 결과로 가장하면 안 됨"
     );
+}
+
+/// An undefined letter format does not stop a save. The file has a defined format there, and the report has a warning.
+#[test]
+fn an_undefined_letter_format_gives_a_file_and_a_warning() {
+    let mut source = HwpDocument::create_empty();
+    source.document_mut().sections[0].paragraphs[0]
+        .char_shapes
+        .push(CharShapeRef {
+            start_pos: 0,
+            char_shape_id: 42,
+        });
+    let mut exported: DocumentExport = source
+        .export_hwpx_native_with_report()
+        .expect("an undefined letter format must not stop the save")
+        .into();
+    let report: serde_json::Value =
+        serde_json::from_str(&exported.content_loss()).expect("the report is JSON");
+    assert_eq!(report["count"], 1);
+    assert_eq!(report["losses"][0]["code"], "undefinedReferenceReplaced");
+    assert_eq!(report["losses"][0]["subject"], "letterFormat");
+    let bytes = exported.take_bytes().expect("the save gives a file");
+    DocumentCore::from_bytes(&bytes).expect("the reader opens the file");
 }

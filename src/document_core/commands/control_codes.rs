@@ -767,25 +767,27 @@ impl DocumentCore {
         }
         nested.sort_unstable();
         nested.dedup();
-        let mut lists: std::collections::BTreeMap<(usize, usize, Vec<Step>), usize> =
-            Default::default();
-        for (section, para, path) in &nested {
-            let Some(&(_, _, inner)) = path.last() else {
-                continue;
-            };
-            self.reflow_cell_paragraph_by_path(*section, *para, path, inner);
-            let mut list = path.clone();
-            if let Some(last) = list.last_mut() {
-                last.2 = 0;
+        self.with_styles_resolved_once(|core| {
+            let mut lists: std::collections::BTreeMap<(usize, usize, Vec<Step>), usize> =
+                Default::default();
+            for (section, para, path) in &nested {
+                let Some(&(_, _, inner)) = path.last() else {
+                    continue;
+                };
+                core.reflow_cell_paragraph_by_path(*section, *para, path, inner);
+                let mut list = path.clone();
+                if let Some(last) = list.last_mut() {
+                    last.2 = 0;
+                }
+                lists
+                    .entry((*section, *para, list))
+                    .and_modify(|start| *start = (*start).min(inner))
+                    .or_insert(inner);
             }
-            lists
-                .entry((*section, *para, list))
-                .and_modify(|start| *start = (*start).min(inner))
-                .or_insert(inner);
-        }
-        for ((section, para, path), start) in lists {
-            self.recalculate_cell_paragraph_vpos_by_path(section, para, &path, start, None);
-        }
+            for ((section, para, path), start) in lists {
+                core.recalculate_cell_paragraph_vpos_by_path(section, para, &path, start, None);
+            }
+        });
         let mut sections = sections.to_vec();
         sections.sort_unstable();
         sections.dedup();

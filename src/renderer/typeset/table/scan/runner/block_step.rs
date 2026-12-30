@@ -147,7 +147,7 @@ impl TypesetEngine {
             let genuinely_page_larger =
                 block_h > (st.base_available_height() - header_overhead).max(0.0);
             // [#2097 진단] 블록 컷/이월 결정 입력 — 동작 불변.
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                 "DIAG_SCAN BLOCK_DECIDE r={} b={}..{} block_h={:.1} rest={:.1} budget={:.1} cut_h={:.1} fully={} hard={} rbrb={} pglarger={}",
                 r,
@@ -208,7 +208,7 @@ impl TypesetEngine {
                     &offsets,
                     styles,
                 );
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                     "DIAG_SCAN BLOCK_BAND? r={} b={}..{} budget={:.1} cut_h={:.1} fully={} end_cut={:?}",
                     r,

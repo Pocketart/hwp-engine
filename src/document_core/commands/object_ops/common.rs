@@ -716,6 +716,19 @@ impl crate::document_core::DocumentCore {
         char_offset: usize,
         start_num: u16,
     ) -> Result<String, crate::error::HwpError> {
+        self.insert_new_number_at(section_idx, para_idx, char_offset, start_num, None)
+    }
+
+    /// `control_idx` is the place in `controls`. Without it, the new control goes after all
+    /// controls at `char_offset`.
+    pub(super) fn insert_new_number_at(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        char_offset: usize,
+        start_num: u16,
+        control_idx: Option<usize>,
+    ) -> Result<String, crate::error::HwpError> {
         use crate::error::HwpError;
         use crate::model::control::{AutoNumberType, Control, NewNumber};
 
@@ -740,7 +753,7 @@ impl crate::document_core::DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
         let paragraph = &mut self.document.sections[section_idx].paragraphs[para_idx];
 
-        let insert_idx = {
+        let insert_idx = control_idx.unwrap_or_else(|| {
             let positions = crate::document_core::helpers::find_control_text_positions(paragraph);
             let mut idx = paragraph.controls.len();
             for (i, &pos) in positions.iter().enumerate() {
@@ -750,7 +763,7 @@ impl crate::document_core::DocumentCore {
                 }
             }
             idx
-        };
+        });
 
         // [#3214] controls 기준 인덱스를 ctrl_data_records 에 그대로 쓰기 전에 정렬한다.
         paragraph.align_ctrl_data_records();
@@ -802,7 +815,7 @@ impl crate::document_core::DocumentCore {
         };
         let (text_offset, insert_idx) = {
             let para = self.resolve_paragraph_by_path(section_idx, parent_para_idx, path)?;
-            Self::new_number_insert_point_at_caret(para, char_offset)?
+            Self::control_insert_point_at_caret(para, char_offset)?
         };
 
         let para = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
@@ -859,7 +872,7 @@ impl crate::document_core::DocumentCore {
     /// 글자처럼 취급한 개체면 그 개체 앞에 넣는다 — 글자 자리와 앞뒤 표시만으로는 두 개체 사이를
     /// 가리킬 수 없어 `insert_body_text_with_field_affinity`처럼 논리 자리로 다음 개체를 찾는다.
     /// 그 밖에는 본문 새 번호와 같은 글자 차례 규약(그 글자 자리의 컨트롤 뒤)을 따른다.
-    fn new_number_insert_point_at_caret(
+    pub(super) fn control_insert_point_at_caret(
         para: &crate::model::paragraph::Paragraph,
         caret: usize,
     ) -> Result<(usize, usize), crate::error::HwpError> {

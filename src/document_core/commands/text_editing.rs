@@ -24,6 +24,7 @@ use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::pagination::PageItem;
 use crate::renderer::style_resolver::ResolvedStyleSet;
 
+pub(super) mod pasted_range;
 mod stored_vertical_frame;
 use stored_vertical_frame::{StoredFloatPageBreak, StoredVerticalFrame};
 
@@ -1128,6 +1129,7 @@ impl DocumentCore {
 
         self.viewport_layout = staged.viewport_layout.take();
         self.pagination = std::mem::take(&mut staged.pagination);
+        self.section_carries = std::mem::take(&mut staged.section_carries);
         self.composed = std::mem::take(&mut staged.composed);
         self.render_normalization = std::mem::take(&mut staged.render_normalization);
         self.measured_tables = std::mem::take(&mut staged.measured_tables);
@@ -1728,6 +1730,8 @@ impl DocumentCore {
                 section.paragraphs.len()
             )));
         }
+        let normalized = normalize_text_newlines(text);
+        let text = normalized.as_ref();
         let new_chars_count = text.chars().count();
         if delete_count > 8
             || new_chars_count > 8
@@ -2426,6 +2430,7 @@ impl DocumentCore {
                 self.set_caret_position_native(section_idx, para_idx, caret_char_offset);
                 return Ok(Some(page));
             }
+            self.forget_kept_positions(section_idx);
             let can_reuse_measurements = checkpoint_profile
                 .is_some_and(|profile| profile == self.effective_layout_profile());
             if let Some(layout) = &mut self.viewport_layout {
@@ -2494,10 +2499,11 @@ impl DocumentCore {
                 )
             })
         {
-            crate::renderer::layout::assign_numbering_markers(
+            let changed = crate::renderer::layout::assign_numbering_markers(
                 &mut self.document.sections,
                 &self.styles,
             );
+            self.normalize_new_markers(&changed);
         }
         let section = &self.document.sections[section_idx];
         let page_def = &section.section_def.page_def;
@@ -2964,7 +2970,11 @@ impl DocumentCore {
         {
             self.compute_render_normalized();
         }
-        self.mark_section_pagination_dirty(section_idx);
+        if loaded_frame_restored || source_cache_restored {
+            self.mark_section_pagination_dirty(section_idx);
+        } else {
+            self.mark_pages_dirty_in_object(section_idx, parent_para_idx);
+        }
         let new_text_len = old_text_len - deleted_count + new_chars_count;
         let focused_page_tree_patched = if !paginate_immediately
             && !source_cache_restored
@@ -3332,7 +3342,11 @@ impl DocumentCore {
         {
             self.compute_render_normalized();
         }
-        self.mark_section_pagination_dirty(section_idx);
+        if loaded_frame_restored || source_cache_restored {
+            self.mark_section_pagination_dirty(section_idx);
+        } else {
+            self.mark_pages_dirty_in_object(section_idx, parent_para_idx);
+        }
         let new_text_len = old_text_len.saturating_sub(deleted_count);
         let focused_page_tree_patched = if !paginate_immediately
             && !source_cache_restored
@@ -3677,23 +3691,25 @@ impl DocumentCore {
         metrics: &[CellReflowMetrics],
         split_stale_cell_reflow: bool,
     ) {
-        for &(cell_idx, para_count) in cells {
-            let Some(cell_metrics) = metrics.get(cell_idx).copied() else {
-                continue;
-            };
-            for cell_para_idx in 0..para_count {
-                self.reflow_cell_paragraph_with_metrics(
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    cell_idx,
-                    cell_para_idx,
-                    cell_metrics,
-                    None,
-                    split_stale_cell_reflow,
-                );
+        self.with_styles_resolved_once(|core| {
+            for &(cell_idx, para_count) in cells {
+                let Some(cell_metrics) = metrics.get(cell_idx).copied() else {
+                    continue;
+                };
+                for cell_para_idx in 0..para_count {
+                    core.reflow_cell_paragraph_with_metrics(
+                        section_idx,
+                        parent_para_idx,
+                        control_idx,
+                        cell_idx,
+                        cell_para_idx,
+                        cell_metrics,
+                        None,
+                        split_stale_cell_reflow,
+                    );
+                }
             }
-        }
+        });
     }
 
     fn reflow_cell_paragraph_with_edit(
@@ -3741,7 +3757,7 @@ impl DocumentCore {
     ) {
         use crate::renderer::hwpunit_to_px;
 
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let available_width = hwpunit_to_px(
             metrics.width.saturating_sub(metrics.horizontal_padding),
             self.dpi,
@@ -4198,7 +4214,7 @@ impl DocumentCore {
         path: &[(usize, usize, usize)],
         cell_para_idx: usize,
     ) {
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         self.reflow_cell_paragraph_with_styles(
             section_idx,
             parent_para_idx,
@@ -4269,7 +4285,7 @@ impl DocumentCore {
         start_para: usize,
         ignore_reset_at: Option<usize>,
     ) {
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         self.recalculate_cell_paragraph_vpos_with_styles(
             section_idx,
             parent_para_idx,
@@ -5120,8 +5136,8 @@ impl DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
 
         // 문단 분리
-        let mut new_para =
-            self.document.sections[section_idx].paragraphs[para_idx].split_at(char_offset);
+        let mut new_para = self.document.sections[section_idx].paragraphs[para_idx]
+            .split_at_join(char_offset, restore_meta.as_ref());
         if let Some(meta) = restore_meta {
             restore_para_meta(&mut new_para, meta, &self.document.doc_info.para_shapes);
         }
@@ -5668,8 +5684,10 @@ impl DocumentCore {
         let current_para = self.document.sections[section_idx]
             .paragraphs
             .remove(para_idx);
-        let removed_meta =
-            super::super::helpers::removed_para_meta_field(&current_para.capture_meta());
+        let removed_meta = super::super::helpers::removed_para_meta_field(
+            &current_para
+                .capture_join_meta(&self.document.sections[section_idx].paragraphs[prev_idx]),
+        );
         let merge_point =
             self.document.sections[section_idx].paragraphs[prev_idx].merge_from(&current_para);
         self.inherit_text_reflowed_table_controls(
@@ -6015,7 +6033,7 @@ impl DocumentCore {
             cell_para_idx,
         )?;
         let original_vpos = cell_para.line_segs.first().map(|seg| seg.vertical_pos);
-        let mut new_para = cell_para.split_at(char_offset);
+        let mut new_para = cell_para.split_at_join(char_offset, restore_meta.as_ref());
         if let Some(meta) = restore_meta {
             restore_para_meta(&mut new_para, meta, &self.document.doc_info.para_shapes);
         }
@@ -6098,7 +6116,7 @@ impl DocumentCore {
         // 바꾸므로 최외곽 host 문단의 측정 캐시를 무효화해야 한다.
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {
@@ -6116,6 +6134,7 @@ impl DocumentCore {
     /// 셀 내부 문단 병합 (네이티브 에러 타입)
     ///
     /// cell_para_idx 문단을 이전 문단(cell_para_idx - 1)에 병합한다.
+    /// The returned `charOffset` is a caret offset, the same as the offset that a split expects.
     pub fn merge_paragraph_in_cell_native(
         &mut self,
         section_idx: usize,
@@ -6169,12 +6188,16 @@ impl DocumentCore {
                         HwpError::RenderError("지정된 표 컨트롤에 캡션이 없습니다".to_string())
                     })?;
                     let removed = cap.paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = cap.paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
+                    merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
+                    cap.paragraphs[prev_idx].merge_from(&removed);
                 } else {
                     let removed = table.cells[cell_idx].paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = table.cells[cell_idx].paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta =
+                        removed.capture_join_meta(&table.cells[cell_idx].paragraphs[prev_idx]);
+                    merge_point =
+                        logical_paragraph_length(&table.cells[cell_idx].paragraphs[prev_idx]);
+                    table.cells[cell_idx].paragraphs[prev_idx].merge_from(&removed);
                 }
             }
             Some(Control::Shape(shape)) if cell_idx == 65534 => {
@@ -6182,14 +6205,16 @@ impl DocumentCore {
                     HwpError::RenderError("지정된 도형 컨트롤에 캡션이 없습니다".to_string())
                 })?;
                 let removed = cap.paragraphs.remove(cell_para_idx);
-                removed_meta = removed.capture_meta();
-                merge_point = cap.paragraphs[prev_idx].merge_from(&removed);
+                removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
+                merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
+                cap.paragraphs[prev_idx].merge_from(&removed);
             }
             Some(Control::Shape(shape)) => {
                 if let Some(tb) = super::super::helpers::get_textbox_at_mut(shape, cell_idx) {
                     let removed = tb.paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = tb.paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta = removed.capture_join_meta(&tb.paragraphs[prev_idx]);
+                    merge_point = logical_paragraph_length(&tb.paragraphs[prev_idx]);
+                    tb.paragraphs[prev_idx].merge_from(&removed);
                 } else {
                     return Err(HwpError::RenderError(
                         "지정된 Shape 컨트롤에 텍스트 박스가 없습니다".to_string(),
@@ -6199,8 +6224,9 @@ impl DocumentCore {
             Some(Control::Picture(pic)) => {
                 if let Some(ref mut cap) = pic.caption {
                     let removed = cap.paragraphs.remove(cell_para_idx);
-                    removed_meta = removed.capture_meta();
-                    merge_point = cap.paragraphs[prev_idx].merge_from(&removed);
+                    removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
+                    merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
+                    cap.paragraphs[prev_idx].merge_from(&removed);
                 } else {
                     return Err(HwpError::RenderError(
                         "지정된 그림 컨트롤에 캡션이 없습니다".to_string(),
@@ -6246,7 +6272,7 @@ impl DocumentCore {
         // 바꾸므로 최외곽 host 문단의 측정 캐시를 무효화해야 한다.
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {
@@ -6856,49 +6882,12 @@ impl DocumentCore {
         let mut global_offset = 0u32;
         for (sec_i, pr) in self.pagination.iter().enumerate() {
             if sec_i == section_idx {
-                let mut result = Vec::new();
-                for (local_i, page) in pr.pages.iter().enumerate() {
-                    let global_page = global_offset + local_i as u32;
-                    for col in &page.column_contents {
-                        for item in &col.items {
-                            let pi = match item {
-                                crate::renderer::pagination::PageItem::FullParagraph {
-                                    para_index,
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::PartialParagraph {
-                                    para_index,
-                                    ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::Table {
-                                    para_index, ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::PartialTable {
-                                    para_index,
-                                    ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::Shape {
-                                    para_index, ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::EndnoteSeparator {
-                                    ..
-                                } => None,
-                            };
-                            if pi == Some(para_idx) {
-                                if result.last() != Some(&global_page) {
-                                    result.push(global_page);
-                                }
-                            }
-                        }
-                        // 어울림 문단도 페이지 탐색 대상에 포함
-                        for wp in &col.wrap_around_paras {
-                            if wp.para_index == para_idx || wp.table_para_index == para_idx {
-                                if result.last() != Some(&global_page) {
-                                    result.push(global_page);
-                                }
-                            }
-                        }
-                    }
-                }
+                let result: Vec<u32> = pr
+                    .control_pages
+                    .of(&pr.pages)
+                    .of_paragraph(para_idx)
+                    .map(|page| global_offset + page)
+                    .collect();
                 // 전역 wrap_around_paras에서도 확인
                 if result.is_empty() {
                     for wp in &pr.wrap_around_paras {
@@ -7026,7 +7015,6 @@ impl DocumentCore {
         target: Option<(usize, usize)>,
     ) -> Result<Vec<u32>, HwpError> {
         use crate::model::control::Control;
-        use crate::renderer::pagination::PageItem;
 
         let resolved = self
             .document
@@ -7071,84 +7059,19 @@ impl DocumentCore {
                 self.pagination.len()
             )));
         }
-        let mut global_offset = 0u32;
-        for (sec_i, pr) in self.pagination.iter().enumerate() {
-            if sec_i != section_idx {
-                global_offset += pr.pages.len() as u32;
-                continue;
-            }
-            let mut result = Vec::new();
-            for (local_i, page) in pr.pages.iter().enumerate() {
-                let global_page = global_offset + local_i as u32;
-                let mut contains = false;
-                'cols: for col in &page.column_contents {
-                    for item in &col.items {
-                        match item {
-                            PageItem::Table {
-                                para_index,
-                                control_index,
-                            } if *para_index == parent_para_idx
-                                && *control_index == control_idx =>
-                            {
-                                contains = true;
-                            }
-                            PageItem::PartialTable {
-                                para_index,
-                                control_index,
-                                start_row,
-                                end_row,
-                                start_cut,
-                                end_cut,
-                                is_block_split,
-                                start_cut_is_block,
-                                ..
-                            } if *para_index == parent_para_idx
-                                && *control_index == control_idx =>
-                            {
-                                contains |= self
-                                    .layout_engine
-                                    .partial_table_page_contains_cell_position(
-                                        table,
-                                        cell,
-                                        *start_row,
-                                        *end_row,
-                                        start_cut,
-                                        end_cut,
-                                        *is_block_split,
-                                        *start_cut_is_block,
-                                        line_target,
-                                        &self.styles,
-                                    );
-                            }
-                            _ => {}
-                        }
-                        if contains {
-                            break 'cols;
-                        }
-                    }
-                    // 어울림 표 host 문단은 행/컷 부기가 없다 — legacy 와 동일 포함
-                    for wp in &col.wrap_around_paras {
-                        if wp.table_para_index == parent_para_idx {
-                            contains = true;
-                            break 'cols;
-                        }
-                    }
-                }
-                if contains {
-                    result.push(global_page);
-                }
-            }
-            return if result.is_empty() {
-                // 메타데이터 해석이 어긋난 경우의 안전망 — legacy 전체 후보로 회귀
-                self.find_pages_for_paragraph(section_idx, parent_para_idx)
-            } else {
-                Ok(result)
-            };
+        let pages = self.pages_of_cell_line(
+            section_idx,
+            (parent_para_idx, control_idx),
+            table,
+            cell,
+            line_target,
+        );
+        if pages.is_empty() {
+            // 메타데이터 해석이 어긋난 경우의 안전망 — legacy 전체 후보로 회귀
+            self.find_pages_for_paragraph(section_idx, parent_para_idx)
+        } else {
+            Ok(pages)
         }
-        Err(HwpError::RenderError(format!(
-            "구역 인덱스 {} 범위 초과",
-            section_idx
-        )))
     }
 }
 
@@ -7590,7 +7513,7 @@ impl DocumentCore {
             self.invalidate_render_normalization_section(section_idx);
             self.invalidate_page_tree_cache_page(page);
         } else {
-            self.mark_section_dirty(section_idx);
+            self.mark_section_dirty_in_object(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
 
@@ -7690,7 +7613,7 @@ impl DocumentCore {
             // A job begun for an earlier edit does not know this one.
             self.cancel_deferred_pagination();
             self.deferred_pagination_descriptor = None;
-            self.mark_section_dirty(section_idx);
+            self.mark_section_dirty_in_object(section_idx, parent_para_idx);
             self.compute_render_normalized();
             self.invalidate_page_tree_cache();
             self.event_log.push(DocumentEvent::CellTextChanged {
@@ -7798,7 +7721,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
         self.event_log.push(DocumentEvent::CellTextChanged {
             section: section_idx,
@@ -7888,7 +7811,8 @@ impl DocumentCore {
                     .line_segs
                     .first()
                     .map(|seg| seg.vertical_pos);
-                let mut new_para = paragraphs[cell_para_idx].split_at(char_offset);
+                let mut new_para =
+                    paragraphs[cell_para_idx].split_at_join(char_offset, restore_meta.as_ref());
                 if let Some(meta) = restore_meta {
                     restore_para_meta(&mut new_para, meta, &self.document.doc_info.para_shapes);
                 }
@@ -7924,7 +7848,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {
@@ -8017,7 +7941,7 @@ impl DocumentCore {
                     .first()
                     .map(|seg| seg.vertical_pos);
                 let removed = paragraphs.remove(cell_para_idx);
-                removed_meta = Some(removed.capture_meta());
+                removed_meta = Some(removed.capture_join_meta(&paragraphs[prev_idx]));
                 let previous = &mut paragraphs[prev_idx];
                 merge_point = logical_paragraph_length(previous);
                 previous.merge_from(&removed);
@@ -8051,7 +7975,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {

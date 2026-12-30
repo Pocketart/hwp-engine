@@ -9353,6 +9353,30 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
+    /// Deletes the content of a paste, from the caret of `pasteInternal` to the place that it returned.
+    ///
+    /// `objects_after` is the returned `objectsAfter`. These objects stay in the document.
+    #[wasm_bindgen(js_name = deletePastedRange)]
+    pub fn delete_pasted_range(
+        &mut self,
+        section_idx: u32,
+        start_para_idx: u32,
+        start_char_offset: u32,
+        end_para_idx: u32,
+        end_char_offset: u32,
+        objects_after: u32,
+    ) -> Result<String, JsValue> {
+        self.delete_pasted_range_native(
+            section_idx as usize,
+            start_para_idx as usize,
+            start_char_offset as usize,
+            end_para_idx as usize,
+            end_char_offset as usize,
+            objects_after as usize,
+        )
+        .map_err(|e| e.into())
+    }
+
     /// 반환: JSON `{"ok":true,"paraIdx":N,"charOffset":N}`
     #[wasm_bindgen(js_name = deleteRange)]
     pub fn delete_range(
@@ -11594,6 +11618,7 @@ impl HwpDocument {
     /// 내부 클립보드의 내용을 캐럿 위치에 붙여넣는다 (본문 문단).
     ///
     /// 반환값: JSON `{"ok":true,"paraIdx":<idx>,"charOffset":<offset>}`
+    /// `objectsAfter` is the number of objects directly after the pasted content. `deletePastedRange` needs it.
     #[wasm_bindgen(js_name = pasteInternal)]
     pub fn paste_internal(
         &mut self,

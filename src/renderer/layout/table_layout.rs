@@ -1,6 +1,7 @@
 //! 표 레이아웃 (layout_table + 셀 높이/줄범위 계산)
 
 mod block_host_lines;
+mod clipped_cell_text;
 mod cut_alignment;
 mod declared_first_frame;
 mod deferred_flow_units;
@@ -13443,6 +13444,10 @@ content_cell_y + pad_top + match cell.vertical_align {
                         split_terminal,
                     },
                 );
+                if row_filter.is_none() && !single_row_fragment {
+                    let space = text_y_start - content_cell_y - pad_top;
+                    Self::lift_clipped_cell_text(&mut cell_node, space, cell_y + cell_h);
+                }
             } // else (가로쓰기)
 
             // 셀 내 각주 참조 번호 윗첨자

@@ -19,3 +19,10 @@ Hancom's program puts an inline table on one page and cuts it at the end of the 
 the table continues on the next pages. This difference is intended.
 
 The text of a PDF also has the lines below the end of the paper, up to L0083.
+
+## Without a PDF
+
+| Document | What it shows |
+| --- | --- |
+| `centered-cell-78` | A centered cell with a nested table. The text started too low, and the cell cut its last line. |
+| `centered-merged-cell-43` | The same in a merged cell. |

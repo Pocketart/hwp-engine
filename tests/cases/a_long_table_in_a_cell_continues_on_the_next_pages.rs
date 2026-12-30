@@ -226,3 +226,12 @@ fn a_merged_cell_longer_than_a_page_shows_each_line() {
         }
     }
 }
+
+/// The nested table was not in the height for the alignment, so the text started too low.
+#[test]
+fn centered_text_with_a_nested_table_stays_in_its_cell() {
+    for (name, last) in [("centered-cell-78", 78), ("centered-merged-cell-43", 43)] {
+        let name = format!("samples/long-nested-tables/{name}.hwpx");
+        assert_all_shown(&name, &pages(&open(&name)), last);
+    }
+}

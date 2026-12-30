@@ -20,6 +20,23 @@ impl HwpDocument {
         serde_json::to_string(&batch).map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
+    /// Only the requests without a width from this session. `needed` counts all.
+    #[wasm_bindgen(js_name = collectNewCanvasMetricRequests)]
+    pub fn collect_new_canvas_metric_requests_js(
+        &mut self,
+        document: u32,
+        fonts: u32,
+    ) -> Result<String, JsValue> {
+        let batch = self
+            .collect_new_canvas_metric_requests(MetricContext {
+                document_generation: document.into(),
+                font_generation: fonts.into(),
+                backend: MetricBackend::Canvas2d,
+            })
+            .map_err(|e| JsValue::from_str(&format!("Canvas metrics: {e:?}")))?;
+        serde_json::to_string(&batch).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
     #[wasm_bindgen(js_name = canvasMetricsCoverBodyParagraph)]
     pub fn canvas_metrics_cover_body_paragraph_js(
         &self,

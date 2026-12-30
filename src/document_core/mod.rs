@@ -28,6 +28,7 @@ pub use pdf_import_session::PdfImportSession;
 pub mod builders;
 mod canvas_metric_requests;
 mod canvas_metrics;
+mod kept_width_requests;
 mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod range_history;
@@ -47,7 +48,9 @@ pub use print_job::PrintJobContext;
 mod loaded_frame_restore;
 mod table_reflow_owners;
 mod tac_host_rows;
-pub use canvas_metric_requests::{CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest};
+pub use canvas_metric_requests::{
+    CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest, NewCanvasMetricBatch,
+};
 pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };

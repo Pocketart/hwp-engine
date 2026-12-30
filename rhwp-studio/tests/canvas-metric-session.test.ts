@@ -110,3 +110,42 @@ test('first empty metric registration does not invalidate portable surfaces, lea
   assert.equal(await prepare(), true);
   assert.deepEqual(f.events, ['register', 'select:false']);
 });
+
+test('after the first preparation only new characters are measured, and none means no work', async () => {
+  const f = fixture();
+  let news = [] as { key: string; cluster: string; font: string }[];
+  let needed = 1;
+  const doc = {
+    ...f.doc,
+    collectNewCanvasMetricRequests() { f.events.push('new'); return JSON.stringify({ revision: 2, requests: news, needed }); },
+  };
+  const prepare = () => f.session.prepare(doc, f.generation, 'canvas2d', () => true,
+    async () => {}, () => f.context);
+  assert.equal(await prepare(), true);
+  assert.deepEqual(f.events, ['collect', 'register', 'select:true']);
+
+  f.events.length = 0;
+  assert.equal(await prepare(), false);
+  assert.equal(f.session.prepared, true);
+  assert.deepEqual(f.events, ['new', 'select:true']);
+
+  f.events.length = 0;
+  news = [{ key: 'rocket', cluster: '🚀', font: '20px sans-serif' }];
+  needed = 2;
+  await prepare();
+  assert.equal(f.measures(), 2);
+  assert.deepEqual(f.events, ['new', 'register', 'select:true']);
+
+  // The last such character is gone.
+  f.events.length = 0;
+  news = []; needed = 0;
+  assert.equal(await prepare(), true);
+  assert.deepEqual(f.events, ['new', 'select:false']);
+
+  // Suspect measurements are not used again.
+  f.events.length = 0;
+  f.session.invalidate();
+  await prepare();
+  assert.deepEqual(f.events, ['collect', 'register', 'select:true']);
+  assert.equal(f.measures(), 3);
+});

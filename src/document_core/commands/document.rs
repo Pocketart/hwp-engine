@@ -4779,7 +4779,7 @@ impl DocumentCore {
         self.pending_cell_format_vpos = false;
         crate::renderer::equation::document_alignment::prepare(&mut self.document);
         for &section in sections {
-            self.recompose_section(section);
+            self.recompose_restored_section(section);
             if let Some(tables) = self.measured_tables.get_mut(section) {
                 tables.clear();
             }

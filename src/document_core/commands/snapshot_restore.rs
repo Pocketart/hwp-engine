@@ -164,6 +164,22 @@ impl DocumentCore {
         Ok(())
     }
 
+    /// `recompose_section` for a section from a snapshot. This is not an edit: the section already
+    /// has the mark that tells if its saved layout is still valid.
+    pub(super) fn recompose_restored_section(&mut self, section: usize) {
+        let mark = |document: &Document| {
+            let seal = document.sections.get(section)?.raw_provenance.as_ref()?;
+            Some(seal.positions_kept)
+        };
+        let saved = mark(&self.document);
+        self.recompose_section(section);
+        let seal = (self.document.sections.get_mut(section))
+            .and_then(|section| section.raw_provenance.as_mut());
+        if let (Some(saved), Some(seal)) = (saved, seal) {
+            seal.positions_kept = saved;
+        }
+    }
+
     /// Takes the styles of the document as it is now. False: a style number that was in use has
     /// another meaning.
     fn take_added_or_removed_styles(&mut self) -> bool {

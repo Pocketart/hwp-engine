@@ -52,6 +52,8 @@ pub(super) struct Changes {
     /// The lists in the header come from the source file.
     source_lists: bool,
     ranges: u32,
+    /// The length of the paragraphs that are joined to the next one to write. Its stored lines count through them.
+    pub(super) joined_units: u32,
 }
 
 impl Changes {
@@ -62,6 +64,27 @@ impl Changes {
                 .collect(),
             source_lists: doc.hwpx_aux_entry(TRACKED_CHANGES_HWPX_PART).is_some(),
             ranges: 0,
+            joined_units: 0,
+        }
+    }
+
+    /// Prepare the stored lines of the first paragraph in `paragraphs`. A change can delete the end of a paragraph and
+    /// join the next ones to it. The first one then has the lines of all. No other paragraph gets a longer limit, because
+    /// Hancom 2022 does not finish to open a file with a line after the end of its text.
+    pub(super) fn prepare_lines(&mut self, paragraphs: &[Paragraph]) {
+        self.joined_units = 0;
+        let Some((para, next)) = paragraphs.split_first() else {
+            return;
+        };
+        let has_lines_after_its_end = para
+            .line_segs
+            .iter()
+            .any(|line| line.text_start > para.char_count);
+        if has_lines_after_its_end && (self.source_lists || !self.kinds.is_empty()) {
+            self.joined_units = next
+                .iter()
+                .take_while(|para| is_joined(para))
+                .fold(0, |units, para| units.saturating_add(para.char_count));
         }
     }
 
@@ -109,13 +132,16 @@ impl Changes {
     }
 }
 
+/// True if a paragraph belongs to the one before it.
+fn is_joined(para: &Paragraph) -> bool {
+    para.raw_header_extra
+        .get(10..12)
+        .is_some_and(|flag| flag != [0, 0])
+}
+
 /// The attributes of `<hp:p>` for a tracked change: a paragraph that belongs to the one before it, and a new format.
 pub(super) fn paragraph_attributes(para: &Paragraph) -> String {
-    let merged = para
-        .raw_header_extra
-        .get(10..12)
-        .is_some_and(|flag| flag != [0, 0]);
-    let mut out = format!(r#"merged="{}""#, u8::from(merged));
+    let mut out = format!(r#"merged="{}""#, u8::from(is_joined(para)));
     if let Some(tag) = para
         .range_tags
         .iter()

@@ -728,7 +728,8 @@ where
         // sub_list_depth: 글상자 경로 한정 colPr 인라인 방출 스코프 (#1379 3단계).
         ctx.sub_list_depth += 1;
         let mut vert_cursor: u32 = 0;
-        for para in tb.paragraphs.iter() {
+        for (index, para) in tb.paragraphs.iter().enumerate() {
+            ctx.changes.prepare_lines(&tb.paragraphs[index..]);
             ctx.para_shape_ids.reference(para.para_shape_id);
             let sid = ctx.effective_style_id(para.style_id);
             ctx.style_ids.reference(sid as u16);

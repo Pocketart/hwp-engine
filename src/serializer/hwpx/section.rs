@@ -738,6 +738,7 @@ where
     // [#1584] 첫 문단 렌더 직전 set — 본문 첫 ColumnDef(섹션 템플릿 흡수분)의 인라인
     // XML 방출만 1회 억제한다(슬롯 위치는 보존). 렌더 직후 reset 하여 추가 문단 누설 방지.
     ctx.body_coldef_template_pending = true;
+    ctx.changes.prepare_lines(&section.paragraphs);
     let first_parts = match first_para {
         Some(p) => render_paragraph_parts_with_storage(p, vert_cursor, ctx, storage),
         None => Ok((String::new(), String::new(), vert_cursor)),
@@ -894,7 +895,8 @@ where
     // 추가 문단: `</hp:p></hs:sec>` 직전에 `<hp:p>` 요소를 삽입.
     if section.paragraphs.len() > 1 {
         let mut extra = String::new();
-        for p in section.paragraphs.iter().skip(1) {
+        for (index, p) in section.paragraphs.iter().enumerate().skip(1) {
+            ctx.changes.prepare_lines(&section.paragraphs[index..]);
             let (runs, linesegs, advance) =
                 render_paragraph_parts_with_storage(p, vert_cursor, ctx, storage)?;
             ctx.check_storage()?;
@@ -1095,6 +1097,7 @@ pub(super) fn render_paragraph_parts_with_storage<S: crate::storage::Storage>(
 where
     S::Error: std::fmt::Display,
 {
+    let joined_units = std::mem::take(&mut ctx.changes.joined_units);
     let symbols = super::body_symbols::BodySymbolExpansion::for_paragraph(
         para,
         ctx.legacy_body_symbols,
@@ -1240,7 +1243,8 @@ where
         let line_seg_axis_end = symbols
             .project(para.char_count.max(serialized_axis_end))
             .saturating_add(injected_prefix_units)
-            .saturating_sub(hwp5_only_units);
+            .saturating_sub(hwp5_only_units)
+            .saturating_add(joined_units);
         let axis_line_segs = if !crate::serializer::line_cache::can_serialize_hwpx_line_partition(
             para,
             ctx.sub_list_depth == 0 && ctx.body_uses_source_frames,

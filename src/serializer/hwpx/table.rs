@@ -515,7 +515,8 @@ where
     let result = (|| -> Result<(), SerializeError> {
         ctx.sub_list_depth += 1;
         let mut vert_cursor: u32 = 0;
-        for para in paragraphs {
+        for (index, para) in paragraphs.iter().enumerate() {
+            ctx.changes.prepare_lines(&paragraphs[index..]);
             ctx.para_shape_ids.reference(para.para_shape_id);
             let sid = ctx.effective_style_id(para.style_id);
             ctx.style_ids.reference(sid as u16);

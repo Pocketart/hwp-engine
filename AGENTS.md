@@ -26,6 +26,12 @@ Run `node scripts/writing.mjs` before each push. It refuses documents that do no
 server checks this. `git config core.hooksPath .githooks` runs it for you at each push. It also refuses Rust code
 without the standard format. `cargo fmt --all` repairs it.
 
+## Work fast
+
+- While you change the engine, run one test: `node scripts/run-rust-test.mjs NAME`. It takes about 15 seconds.
+- While you change the editor, run one browser test: `cd rhwp-studio && npm run e2e -- NAME`. It starts all that it needs.
+- Run all tests of [docs/BUILDING.md](docs/BUILDING.md#test) one time, before the push.
+
 ## Rules
 
 - **Never lose text.** If a layout is not certain, a line in a wrong place is better than a line on no page.

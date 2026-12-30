@@ -5,9 +5,8 @@ owner requires this. Many readers are not native speakers, and agents read these
 
 **Where it applies:** documents, new code comments, commit messages, pull requests, reports, and the output of scripts.
 
-**Where it does not apply:** quotations, licences, notices of other people, the text of sample documents, and Korean
-comments in source files that rhwp also changes. Do not translate these comments, because each translated line makes the
-next merge more difficult.
+**Where it does not apply:** quotations, licences, notices of other people, the text of sample documents, and the old
+Korean comments in the source files. Translate such a comment only if you change the code beside it.
 
 ## The rules
 

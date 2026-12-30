@@ -62,9 +62,9 @@ This software is based in part on the work of the Independent JPEG Group.
 | pcx | 0.2.5 | MIT OR Apache-2.0 OR WTFPL | kryptan/pcx | PCX 이미지 디코딩 |
 | pdf-writer | 0.12.1 | MIT OR Apache-2.0 | typst/pdf-writer | PDF 출력 |
 | rhwp-pdf-import-backend | 0.3.78-rhwp.2 | MIT OR Apache-2.0 | edwardkim/rhwp | `pdf-import` optional; `pdf_oxide 0.3.78` 기반 내부 보안 패치, 코드 import alias `pdf_oxide` |
-| quick-xml | 0.41.0 | MIT | tafia/quick-xml | HWPX XML 파싱 |
+| quick-xml | 0.42.0 | MIT | tafia/quick-xml | HWPX XML 파싱 |
 | resvg | 0.47.0 | Apache-2.0 OR MIT | linebender/resvg | Native/WASM 공통 WMF Print surface, native-skia SVG raster |
-| roxmltree | 0.21.2 | MIT OR Apache-2.0 | RazrFalcon/roxmltree | XML 검증·정규화 |
+| roxmltree | 0.21.3 | MIT OR Apache-2.0 | RazrFalcon/roxmltree | XML 검증·정규화 |
 | serde | 1.0.230 | MIT OR Apache-2.0 | serde-rs/serde | 직렬화 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | serde-rs/json | JSON 직렬화 |
 | sha1 | 0.11.0 | MIT OR Apache-2.0 | RustCrypto/hashes | HWPX 암호 키 파생 |
@@ -88,7 +88,7 @@ This software is based in part on the work of the Independent JPEG Group.
 | wasm-bindgen | 0.2.131 | MIT OR Apache-2.0 | rustwasm/wasm-bindgen | WASM binding |
 | wasm-bindgen-test | 0.3.81 | MIT OR Apache-2.0 | rustwasm/wasm-bindgen | WASM 테스트 |
 | web-sys | 0.3.108 | MIT OR Apache-2.0 | rustwasm/wasm-bindgen | Web API binding |
-| zip | 9.9.0 | MIT | zip-rs/zip2 | HWPX ZIP 처리 |
+| zip | 9.10.1 | MIT | zip-rs/zip2 | HWPX ZIP 처리 |
 
 2026-11-09의 Dependabot #8811–#8829 검토에서 함께 교체된 전이 의존성은 다음과 같다.
 버전·라이선스는 실제 registry archive와 `Cargo.lock`을 대조했다.
@@ -145,26 +145,24 @@ CCITT를, `pdf-jpeg2000`은 JPEG 2000을 선택한다. backend의 전체 renderi
 
 ### PDF 입력 의존성의 고지
 
-`pdf-import`는 기본 포함이며, 이를 통해 `rhwp-pdf-import-backend =0.3.78-rhwp.2`와
-`office_oxide =0.1.9`를 모두 `default-features = false`로 사용한다.
-`office_oxide` 직접 버전 제약은 `pdf_oxide 0.3.78`과의 컴파일 호환성을 위한 것이며,
-rhwp가 Office 입력 형식 지원을 추가했다는 뜻은 아니다.
+`pdf-import`는 기본 포함이며, 이를 통해 `rhwp-pdf-import-backend =0.3.78-rhwp.2`를
+`default-features = false`로 사용한다.
 내부 backend는 Brotli private scratch를 요청별로 제한하기 위해
 `brotli-decompressor =6.0.1`도 직접 사용한다. 해당 crate의 라이선스 표기는
 `BSD-3-Clause/MIT`이며 기존 `brotli 9.0.0`의 `BSD-3-Clause AND MIT`와 구별한다.
 감사한 Native/WASM 구성에서는 `std`만 활성화하고 `unsafe`/FFI feature는 활성화하지 않는다.
 
 내부 backend는 메인테이너의 별도 승인에 따라 `pdf_oxide 0.3.78`을 보존한 보안 패치다.
-크기 최적화용 소스 추출은 하지 않는다. 수정판을 공식 PDFOxide release로 표시하지 않으며,
+This fork removed the parts that the engine does not use.
+수정판을 공식 PDFOxide release로 표시하지 않으며,
 원본·변경 범위·배포 제한은 [패치 기록](vendor/rhwp-pdf-import-backend/RHWP_PATCHES.md),
 원본 파일별 hash는 `vendor/rhwp-pdf-import-backend/UPSTREAM_FILES.json`에 보존한다.
 원래 MIT/Apache 라이선스·NOTICE·상표 정책도 해당 directory에 유지한다.
-내부 Rust dependency는 `rlib`만 생성한다. 원본 C API·writer 소스는 보존하지만 이 내부
-package를 독립 cdylib/staticlib 제품으로 배포하는 계약은 제공하지 않는다.
+내부 Rust dependency는 `rlib`만 생성한다.
 manifest는 crates.io 게시 후보로 준비되어 있지만, 실제 게시 일정과 공개 registry 소비 검증은 제품 릴리즈와 별도로 확정한다.
 
 아래 고지는 해당 버전 crate 배포본의 `NOTICE`와 `LICENSE-MIT` 원문이다.
-두 crate의 재배포에는 dual license 중 MIT 선택지를 적용한다. 이 고지와 각 전이 의존성의
+이 crate의 재배포에는 dual license 중 MIT 선택지를 적용한다. 이 고지와 각 전이 의존성의
 라이선스·저작권 고지는 실제 Native/WASM 배포물의 문서 또는 고지 자료에도 함께 제공해야 한다.
 제품명·패키지명·로고의 상표 사용 권한은 소스 코드 라이선스와 별개다.
 
@@ -199,63 +197,6 @@ Cargo.lock and the per-binding package manifests).
 
 ```text
 Copyright (c) 2025-present Yury Fedoseev
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-#### OfficeOxide 0.1.9 NOTICE
-
-```text
-OfficeOxide
-Copyright (c) 2026 Yury Fedoseev and the OfficeOxide project contributors
-
-OfficeOxide is the product; "office_oxide" is the name of its packages/crate.
-
-This product is licensed under the terms of the MIT license OR the
-Apache License, Version 2.0, at your option. See LICENSE-MIT and
-LICENSE-APACHE for the full license texts.
-
-Copyright in the OfficeOxide code base is held by Yury Fedoseev and the project's
-contributors; contributions are made under the project's Contributor License
-Agreement (see CLA.md) and/or the Developer Certificate of Origin (see
-CONTRIBUTING.md), under which contributors retain ownership of their
-contributions and license them to the project.
-
-"OfficeOxide" (the product name) and "office_oxide" (the package name), together with
-any associated logo, are trademarks of Yury Fedoseev and are not covered by the
-source-code license. See TRADEMARKS.md.
-
-Portions of this software incorporate third-party open-source components; their
-respective licenses are listed in the dependency manifests (Cargo.toml /
-Cargo.lock and the per-binding package manifests).
-```
-
-#### OfficeOxide 0.1.9 MIT License
-
-```text
-Copyright (c) 2026 Yury Fedoseev
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -346,29 +287,6 @@ USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 | vite | 8.4.6 | MIT | 개발 서버 + 빌드 |
 | vite-plugin-pwa | 2.0.0 | MIT | PWA 빌드 보조 |
 | workbox-window | 7.4.1 | MIT | Service worker runtime 보조 |
-
-### rhwp-chrome / rhwp-firefox
-
-| 패키지 | Lock 버전 | 라이선스 | 용도 |
-|--------|-----------|---------|------|
-| typescript | 7.0.2 | Apache-2.0 | TypeScript 컴파일 |
-| vite | 8.4.2 | MIT | 확장 번들 빌드 |
-
-### rhwp-vscode
-
-| 패키지 | Lock 버전 | 라이선스 | 용도 |
-|--------|-----------|---------|------|
-| @types/node | 18.15.13 | MIT | Node.js 타입 |
-| @types/vscode | 1.82.0 | MIT | VS Code API 타입 |
-| @typescript/native | 7.0.2 | Apache-2.0 | TypeScript native preview 컴파일러 |
-| copy-webpack-plugin | 14.0.0 | MIT | Webpack 파일 복사 |
-| null-loader | 4.0.1 | MIT | Webpack 로더 |
-| ts-loader | 9.6.2 | MIT | Webpack TypeScript 로더 |
-| typescript | 6.0.2 | Apache-2.0 | TypeScript 컴파일 |
-| webpack | 5.113.0 | MIT | 번들러 |
-| webpack-cli | 7.3.3 | MIT | Webpack CLI |
-| @noble/hashes | 2.5.0 | MIT | 문서 digest |
-| canvaskit-wasm | 0.42.0 | BSD-3-Clause | 자동 선택 CanvasKit backend |
 
 ### rhwp-shared
 

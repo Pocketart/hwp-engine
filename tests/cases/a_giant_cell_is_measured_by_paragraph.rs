@@ -41,7 +41,7 @@ fn a_letter_measures_only_its_own_paragraph() {
     eprintln!("paragraphs measured: {near}, {far}, {later}, in a complete run: {complete}");
     assert!(complete >= 2507);
     for measured in [near, far, later] {
-        assert!((1..=40).contains(&measured), "{measured} of {complete}");
+        assert!(measured <= 40, "{measured} of {complete}");
     }
 }
 

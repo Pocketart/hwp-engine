@@ -187,6 +187,11 @@ impl KeptMeasures {
         lock(&self.0).clear();
     }
 
+    /// True from `forget` to the next layout.
+    pub(crate) fn are_forgotten(&self) -> bool {
+        lock(&self.0).is_empty()
+    }
+
     fn section(&self, section: usize) -> Arc<Mutex<Generations>> {
         let mut sections = lock(&self.0);
         if sections.len() <= section {

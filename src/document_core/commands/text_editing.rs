@@ -1925,6 +1925,7 @@ impl DocumentCore {
         let rendered_paragraphs = self.section_render_paragraphs(section_idx);
         let rendered = rendered_paragraphs.get(para_idx)?;
         if self.batch_mode
+            || self.render_normalization.kept_measures.are_forgotten()
             || self.dirty_sections.iter().any(|&dirty| dirty)
             || self.pending_pagination_job.is_some()
             || self.deferred_pagination_descriptor.is_some()

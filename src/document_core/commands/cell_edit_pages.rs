@@ -93,9 +93,12 @@ impl DocumentCore {
         text: &str,
     ) -> Option<CellEditPages> {
         let section = self.document.sections.get(section_idx)?;
-        let saved_rules = (self.render_normalization.edits.get(section_idx))
-            .is_none_or(|known| known.saved_rules);
+        // A section that is not from a file has the same rules always.
+        let saved_rules = section.raw_provenance.is_some()
+            && (self.render_normalization.edits.get(section_idx))
+                .is_none_or(|known| known.saved_rules);
         if self.batch_mode
+            || self.render_normalization.kept_measures.are_forgotten()
             || !self.pages_are_current()
             || saved_rules
             || section.raw_stream.is_some()

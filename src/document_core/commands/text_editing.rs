@@ -24,6 +24,7 @@ use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::pagination::PageItem;
 use crate::renderer::style_resolver::ResolvedStyleSet;
 
+pub(super) mod pasted_range;
 mod stored_vertical_frame;
 use stored_vertical_frame::{StoredFloatPageBreak, StoredVerticalFrame};
 

@@ -163,18 +163,43 @@ fn an_edit_a_setting_or_other_widths_need_a_new_layout() {
     compare("other fonts", &|doc| use_browser_widths(doc, 2));
 }
 
+/// The engine has no width of its own for the added characters. With the widths of the browser they need more lines, so the
+/// pages after them start at other places.
+fn exam_with_added_lines() -> DocumentCore {
+    let mut core = open("samples/exam_kor.hwp");
+    let section = longest_section(&core);
+    let paragraphs = &core.document().sections[section].paragraphs;
+    let plain: Vec<_> = (0..paragraphs.len() * 6 / 10)
+        .filter(|&para| {
+            paragraphs[para].controls.is_empty() && paragraphs[para].text.chars().count() > 3
+        })
+        .collect();
+    for para in plain.into_iter().step_by(5) {
+        core.insert_text_native(section, para, 1, &"😀🎈".repeat(14))
+            .unwrap();
+    }
+    core
+}
+
+fn longest_section(core: &DocumentCore) -> usize {
+    let sections = &core.document().sections;
+    (0..sections.len())
+        .max_by_key(|&index| sections[index].paragraphs.len())
+        .unwrap()
+}
+
 /// An edit starts the layout near its place, from pages of the layout before it. After an export these are the pages of
 /// the screen, not those of the export.
 #[test]
 fn an_edit_after_an_export_continues_the_layout_of_the_screen() {
-    let [mut core, mut plain] = [(); 2].map(|()| open("samples/exam_kor.hwp"));
+    let [mut core, mut plain] = [(); 2].map(|()| exam_with_added_lines());
+    let own = core.page_count();
     for doc in [&mut core, &mut plain] {
         use_browser_widths(doc, 1);
     }
-    let sections = &core.document().sections;
-    let section = (0..sections.len())
-        .max_by_key(|&index| sections[index].paragraphs.len())
-        .unwrap();
+    // Without this the pages of the export are right on the screen too, and a mix is not visible.
+    assert!(core.page_count() > own + 3, "{own} {}", core.page_count());
+    let section = longest_section(&core);
     let mut shares = Vec::new();
     for tenth in [5, 9, 8, 3, 9] {
         let paragraphs = &core.document().sections[section].paragraphs;

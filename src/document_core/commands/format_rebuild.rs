@@ -38,7 +38,7 @@ impl DocumentCore {
             return;
         }
         self.flush_cell_format_vpos();
-        self.recompose_paragraph(section, para);
+        self.recompose_formatted_paragraph(section, para);
         self.compose_moved_paragraphs(section, para, before);
         self.paginate();
     }
@@ -64,8 +64,25 @@ impl DocumentCore {
             return;
         }
         self.flush_cell_format_vpos();
-        self.recompose_paragraph(section, para);
+        self.recompose_formatted_paragraph(section, para);
         self.paginate();
+    }
+
+    /// `recompose_paragraph` for a format. It handles each call as an edit of text, and an edit of
+    /// a paragraph with an object turns the rules for the saved layout off. A format that only
+    /// paints must keep them.
+    pub(super) fn recompose_formatted_paragraph(&mut self, section: usize, para: usize) {
+        let only_paints = self.paint_only_section == Some(section);
+        let saved = (self.document.sections.get(section))
+            .and_then(|section| section.raw_provenance.as_ref())
+            .map(|seal| seal.positions_kept)
+            .filter(|_| only_paints);
+        self.recompose_paragraph(section, para);
+        let seal = (self.document.sections.get_mut(section))
+            .and_then(|section| section.raw_provenance.as_mut());
+        if let (Some(saved), Some(seal)) = (saved, seal) {
+            seal.positions_kept = saved;
+        }
     }
 
     /// Takes the new styles and keeps the measurements. False: the format can change something

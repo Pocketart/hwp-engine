@@ -58,6 +58,12 @@ fn the_cells_of_each_table_are_those_of_all_pages() {
         "issue7336/stored_frame_page_larger_rowbreak.hwpx",
         "k-water-rfp-2024.hwp",
         "pic-in-head-01.hwp",
+        // A table over the text. Its second page draws the rest without an item for it.
+        "pk40991_overlay_nested/overlay_nested_grow_split-hancom.hwp",
+        "pk40991_overlay_nested/grow-last-row-content-fit.hwpx",
+        "pr9349-cell-floats/grow-declared-under.hwpx",
+        "pr9349-cell-floats/grow-page-near-small.hwpx",
+        "pr9349-cell-floats/paper-103900.hwpx",
     ] {
         let doc = open(name);
         let (mut over_pages, mut shared) = (0, 0);

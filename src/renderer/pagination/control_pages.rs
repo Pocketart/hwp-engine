@@ -47,6 +47,8 @@ pub(crate) struct Record {
     /// The paragraph of a table, and a page with paragraphs beside this table.
     beside_tables: Vec<(usize, u32)>,
     controls: Vec<((usize, usize), ItemPlace)>,
+    /// A table over the text has an item only on its first page. These pages draw its rest.
+    rests: Vec<((usize, usize), u32)>,
     /// The number of cells at the time of the check, and its result.
     in_order: Mutex<HashMap<(usize, usize), (usize, bool)>>,
 }
@@ -56,6 +58,7 @@ impl Record {
         let mut paragraphs = Vec::new();
         let mut beside_tables = Vec::new();
         let mut controls = Vec::new();
+        let mut rests = Vec::new();
         for (page, content) in pages.iter().enumerate() {
             let page = page as u32;
             for (column, content) in content.column_contents.iter().enumerate() {
@@ -89,6 +92,9 @@ impl Record {
                         controls.push(((para, control), place));
                     }
                 }
+                for rest in &content.overlay_continuations {
+                    rests.push(((rest.para_index, rest.control_index), page));
+                }
                 for beside in &content.wrap_around_paras {
                     paragraphs.push((beside.para_index, page));
                     paragraphs.push((beside.table_para_index, page));
@@ -100,6 +106,7 @@ impl Record {
         paragraphs.dedup();
         beside_tables.sort_unstable();
         beside_tables.dedup();
+        rests.sort_unstable();
         // A stable sort: the items of one control stay in the order of the pages.
         controls.sort_by_key(|(control, _)| *control);
         Self {
@@ -107,6 +114,7 @@ impl Record {
             paragraphs,
             beside_tables,
             controls,
+            rests,
             in_order: Mutex::default(),
         }
     }
@@ -121,6 +129,13 @@ impl Record {
 
     pub(crate) fn of_control(&self, para: usize, control: usize) -> &[((usize, usize), ItemPlace)] {
         run(&self.controls, (para, control))
+    }
+
+    /// The pages that draw the rest of a table without an item for it.
+    pub(crate) fn rests_of(&self, para: usize, control: usize) -> impl Iterator<Item = u32> + '_ {
+        run(&self.rests, (para, control))
+            .iter()
+            .map(|(_, page)| *page)
     }
 
     /// The answer of `check` for this table. An edit can change the cells before the next

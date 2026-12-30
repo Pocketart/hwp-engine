@@ -99,7 +99,7 @@ export class AboutDialog extends ModalDialog {
     // 저작권
     const copyright = document.createElement('div');
     copyright.className = 'about-copyright';
-    copyright.textContent = '\u00A9 2025\u20132026 Edward Kim (rhwp), \u00A9 2026 Pocketart (rocket-hwp)';
+    copyright.textContent = '\u00A9 2025\u20132026 Edward Kim (rhwp), \u00A9 2026 Shaun "Hoseong" Cheon (rocket-hwp)';
     body.appendChild(copyright);
 
     return body;

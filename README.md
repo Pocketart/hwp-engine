@@ -215,7 +215,7 @@ The licence is [MIT](LICENSE), the same as the licence of rhwp.
 | Part | Authors |
 | --- | --- |
 | [rhwp](https://github.com/edwardkim/rhwp), the original engine and editor | Edward Kim and the [contributors of rhwp](https://github.com/edwardkim/rhwp/graphs/contributors) |
-| The changes of rocket-hwp, listed in [FORK.md](FORK.md) | [Pocketart](https://github.com/Pocketart) and the contributors of this repository |
+| The changes of rocket-hwp, listed in [FORK.md](FORK.md) | Shaun "Hoseong" Cheon ([Pocketart](https://github.com/Pocketart)) and the contributors of this repository |
 
 Most of the code comes from rhwp. Thank you for this work, and for making it free for everybody. If you do not need the changes
 of this fork, use rhwp. It also has browser extensions and apps.

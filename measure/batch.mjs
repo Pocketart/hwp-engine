@@ -8,7 +8,7 @@
 // and `--stress` those of `samples/stress`. `--only 15_,24_` takes those with one of these texts in their file name.
 //
 // Agent: N edits at places that lie evenly in the document. "One by one" has correct pages after each edit. "In one batch" has
-// them at the end. An edit is a word in plain text, a word in a table cell, or bold letters.
+// them at the end. An edit is a word in plain text, a word in a table cell, bold letters, or the next format of `measure/formats.mjs`.
 // People: each person has a place in plain text, and all places lie evenly in the document. They type one letter in turns, and
 // all pages are correct after each letter. "In one batch" applies one letter of each person and then makes the pages once.
 // Mixed work: each person does the steps of MIXED, also in turns. They write and delete text, make and delete a table and a
@@ -20,6 +20,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ROOT, computer, documentsOf, groupOf, load, median, packagesOf, show, startBrowser } from './browser.mjs'
+import { FORMATS } from './formats.mjs'
 
 const DOCUMENTS = [
   { name: 'exam', title: 'Korean exam', file: 'samples/exam_kor.hwp' },
@@ -28,12 +29,12 @@ const DOCUMENTS = [
 ]
 const PICTURE = 'samples/images/san-serif.jpg'
 const MIXED = {
-  letter: 'Type a letter', erase: 'Delete a letter', bold: 'Bold letters', split: 'Return: a new paragraph', join: 'Join two paragraphs',
+  letter: 'Type a letter', erase: 'Delete a letter', bold: 'Bold letters', format: 'Italic, size, font and others', split: 'Return: a new paragraph', join: 'Join two paragraphs',
   table: 'Make a table, 8 × 4', cell: 'Type a letter in the new table', row: 'Add a row', dropTable: 'Delete the table',
   picture: 'Put in a picture', dropPicture: 'Delete the picture',
   copy: 'Copy three pages', paste: 'Paste three pages', dropPages: 'Delete the three pages', all: 'All steps',
 }
-const KINDS = { word: 'A word in plain text', cell: 'A word in a table cell', bold: 'Bold letters' }
+const KINDS = { word: 'A word in plain text', cell: 'A word in a table cell', bold: 'Bold letters', format: 'Formats of all types' }
 
 const args = process.argv.slice(2)
 const flag = (name) => args.includes(name) && Boolean(args.splice(args.indexOf(name), 1))
@@ -53,7 +54,7 @@ if (!packages.length) {
 }
 
 /** All cases of one document in one version. The browser gets the text of this function, so it uses nothing from outside. */
-async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
+async function measure({ url, wasm, bytes, picture64, formats, counts, people, limit }) {
   const m = await import(wasm ? url : `${url}/rhwp.js`)
   const exports = wasm ? m.initSync({ module: wasm }) : await m.default()
   bytes ??= new Uint8Array(await (await fetch(`${url}/document`)).arrayBuffer())
@@ -81,7 +82,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
       places[place.path ? 'cell' : 'word'].push(place)
     }
   }
-  places.bold = places.word
+  places.bold = places.format = places.word
   first.free()
   const evenly = (list, count) => Array.from({ length: count }, (_, i) =>
     list[count <= list.length ? Math.floor(((i + 0.5) * list.length) / count) : i % list.length])
@@ -92,6 +93,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
     word: (d, x) => insert(d, x, '수정 '),
     cell: (d, x) => insert(d, x, '수정 '),
     bold: (d, x, i) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 2, JSON.stringify({ bold: i % 2 === 0 })),
+    format: (d, x, i) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 2, formats[i % formats.length]),
   }
   const part = (sorted, share) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]
   const summary = (times) => {
@@ -145,6 +147,8 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
     letter: (d, x, move) => { move(x.para, () => insert(d, { ...x, path: undefined }, '가')); x.offset += 1 },
     erase: (d, x, move) => { x.offset -= 1; move(x.para, () => d.deleteText(x.sec, x.para, x.offset, 1)) },
     bold: (d, x) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 1, '{"bold":true}'),
+    // Each person uses another format, and the first one is italic.
+    format: (d, x) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 1, formats[(x.person + 1) % formats.length]),
     split: (d, x, move) => move(x.para, () => d.splitParagraph(x.sec, x.para, x.offset)),
     join: (d, x, move) => move(x.para, () => d.mergeParagraph(x.sec, x.para + 1)),
     table: (d, x, move) => {
@@ -175,12 +179,12 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
       x.pasted = undefined
     },
   }
-  const plan = ['letter', 'letter', 'letter', 'erase', 'bold', 'split', 'table', 'cell', 'cell', 'row', 'letter', 'picture', 'letter',
+  const plan = ['letter', 'letter', 'letter', 'erase', 'bold', 'format', 'split', 'table', 'cell', 'cell', 'row', 'letter', 'picture', 'letter',
     'dropPicture', 'copy', 'paste', 'letter', 'dropPages', 'dropTable', 'join', 'letter']
   /** All people do all steps in turns. Returns the times for each step. */
   const mixed = (count, inBatch) => {
     const d = open()
-    const own = evenly(places.word, count).map((x) => ({ ...x }))
+    const own = evenly(places.word, count).map((x, person) => ({ ...x, person }))
     // Nobody works in the pages that are copied: then each paste has the same content.
     d.source = { sec: from.sec, para: from.para, end: until.para }
     const mover = (x) => (after, act) => {
@@ -268,7 +272,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
   warm.free()
 
   const result = { pages, places: { word: places.word.length, cell: places.cell.length }, agent: {}, people: {}, checks: {} }
-  for (const kind of ['word', 'cell', 'bold']) {
+  for (const kind of ['word', 'cell', 'bold', 'format']) {
     if (!places[kind].length) continue
     for (const count of counts) {
       const list = evenly(places[kind], count)
@@ -345,16 +349,17 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
 
 const documents = documentsOf(DOCUMENTS, group, only)
 const picture64 = fs.readFileSync(path.join(ROOT, PICTURE)).toString('base64')
+const formats = Object.values(FORMATS).map((format) => JSON.stringify(format))
 for (const one of documents) one.bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, one.file)))
 let run = async (p, d, turn) => measure({
   // The number makes a new instance of the package, with its own memory.
   url: `${pathToFileURL(path.join(packages[p].folder, 'rhwp.js'))}?${turn}-${d}`,
-  wasm: fs.readFileSync(path.join(packages[p].folder, 'rhwp_bg.wasm')), bytes: documents[d].bytes, picture64, counts, people, limit,
+  wasm: fs.readFileSync(path.join(packages[p].folder, 'rhwp_bg.wasm')), bytes: documents[d].bytes, picture64, formats, counts, people, limit,
 })
 let close = () => {}
 if (browserMode) {
   const browser = await startBrowser(packages, documents)
-  run = (p, d) => browser.run(measure, p, d, { picture64, counts, people, limit })
+  run = (p, d) => browser.run(measure, p, d, { picture64, formats, counts, people, limit })
   close = browser.close
 }
 

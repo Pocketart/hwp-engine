@@ -63,6 +63,13 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Six HWPX documents had another number of pages after a save | Done | `40da68c4`: `a_saved_hwpx_document_keeps_its_pages` | Not checked |
 | In some HWPX files, a page was drawn on the page before it, because a table that opens a page in the file did not start a new page | Done | `1b9df33c`: `the_public_documents_match_hancom.rs` | Not checked |
 | An empty line below a table counted two times, so the next tables were too low and could go below the page | Done | `60e052c4`: `the_public_documents_match_hancom.rs` | Not checked |
+| The first format after a file was opened measured all tables again, without their saved heights. A report of 173 pages then had 171, and Hancom's program keeps 173 | Done | `01a07616af`: `the_first_format_keeps_the_measurements.rs` | Not checked |
+| The text after two pictures or tables of one paragraph was not always at the same place. One of the two gave the place, but not the same one each time | Done | `5268105b3e`: `two_pictures_of_a_paragraph_give_one_end.rs` | Not checked |
+| After an edit made a saved page too long, its last lines got a page of their own, which was almost empty. The next saved page now starts after these lines. Six page counts of edited files are now those of HWP for Mac | Done | `fc66cc6ced`: `added_text_goes_on_with_the_next_saved_page.rs` | Not checked |
+| A table that a batch changed kept its old height if the same batch added or removed a paragraph after it | Done | `ebd093ab9f`: `a_batch_measures_a_changed_table_again.rs` | Not checked |
+| A table in a text line kept the old height of its line if the same batch also added or deleted another table | Done | `fd7ca9e0fb`: `a_new_or_deleted_object_keeps_the_other_tables.rs` | Not checked |
+| A format in a batch turned the rules for the saved layout off. The same format alone did not | Done | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
+| After a letter in a cell, the rows of another table could have a wrong height | Done | `06a40cf393`: `a_letter_gives_the_other_tables_their_new_lines.rs` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -80,6 +87,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Document 24 of `samples/public` has two pages more than in Hancom's program, as HWPX and as HWP. The rows of a long table on page 4 have other heights | Known | `the_public_documents_match_hancom.rs` | Not checked |
 | If a section with tracked changes is edited, a save keeps only its visible text. The engine gives a warning | Known | | Not checked |
 | A save as HWP does not keep a changed drop cap of a chart. A save as HWPX keeps the old size in some chart objects | Known | | Not checked |
+| After larger letters, two sample documents have another number of pages when the saved file is opened again. Examples: `access_pass_form.hwp` and `issue8799/f17.hwp` | Known | | Not checked |
+| After the undo of a deleted table, a row of this table can be lower than before. A saved state for undo does not have the row heights of the opened file. This changed the page in 16 of 35,216 undos and redos of random edits | Known | | Not checked |
 
 `random_tables_keep_every_line_on_a_page` (`a4fd8e3f94`) checks that every line of 399 random tables is on a page.
 
@@ -128,8 +137,17 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The check for half-width ASCII letters measures only the letters that can change its result, each one time | Done | In the line about the first layout | `ef36a1c7`: `half_width_letters_are_measured_one_time` | Not checked |
 | The programs `rhwp`, `rhwp-q` and `rhwp-agent` use the memory allocator mimalloc. In the browser, another allocator was not faster | Done | A letter in the program, 252 pages: 14.4 → 11.2 ms. Open: 167 → 142 ms. Memory for an export: 584 → 531 MB | `7f323c27` | No |
 | The build uses Rust 1.101.0 | Done | Build of the browser package: 668 → 520 s. Open in the browser, 82 pages: 117 → 113 ms | `9948ed87` | No |
+| A letter that keeps the lines of its paragraph keeps all pages, also in a cell and in a table in a cell | Done | A letter, 252 pages: 18.2 → 0.13 ms. In a cell: 19.2 → 1.1 ms | `253e18588e` `9375434ad4`: `a_letter_that_keeps_its_lines_keeps_the_pages.rs` | Not checked |
+| The first format after a file was opened keeps the measurements of all tables | Done | The first bold letters, 252 pages: 134 → 39 ms | `01a07616af`: `the_first_format_keeps_the_measurements.rs` | Not checked |
+| A new, changed or deleted table or picture composes and measures only the changed paragraphs | Done | A new table, 252 pages: 135 → 19 ms. Delete it: 51 → 17 ms. One batch with tables, pastes and letters of 20 people: 3,418 → 100 ms | `fd7ca9e0fb` `bef41b6cdb`: `a_new_or_deleted_object_keeps_the_other_tables.rs` | Not checked |
+| A format resolves only the new letter and paragraph shapes. All others keep their styles | Done | One batch of 10,000 formats of 14 types, 252 pages: 6,192 → 1,250 ms, together with the next two rows | `17828dbe39`: `new_entries_have_the_styles_of_a_full_resolution` | Not checked |
+| The engine makes each letter style of a paragraph one time when it breaks the lines. It keeps the measured width of each letter with this style | Done | One batch of 10,000 words, 20 pages in two columns: 2,214 → 487 ms. In cells: 5,153 → 665 ms | `0cd87adc2d` `0d4d0191d8`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
+| A format in a batch keeps the measurements of the tables | Done | In the line before the last one | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
+| An undo or a redo makes only the changed paragraphs again, and resolves no styles | Done | Undo, 252 pages: 143 → 20 ms. Redo: 62 → 21 ms | `807408e559`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
 | A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
+| A format of letters in a cell lays out the section again, also if no letter moves. An underline, 252 pages: 18 ms, and 0.3 ms in plain text | Known | | | Not checked |
+| The saved lines of some documents do not start again on each page. There, an edit that moves lines still normalizes all paragraphs. A Return, 82 pages: about 15 ms | Known | | | Not checked |
 
 ## Additions
 
@@ -142,6 +160,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
 | Measurements of batch edits, of several people and of HWP for Mac, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
 | After a changed line, the build and the run of all 15,275 engine tests are faster: 579 → 299 seconds. The build alone: 348 → 22 seconds | Done | `Cargo.toml`: `[profile.release-test]` | No |
+| Tests and measurements of 14 formats of letters, for example italic, underline, highlight, size and font. Random edits of all types are compared with a full layout | Done | `43d6e000b7` `83a9aad7e3`: `each_letter_format_is_shown_saved_and_undone.rs`, `edits_of_all_types_give_the_pages_of_a_full_layout.rs`, `measure/edits.rs`, `measure/formats.mjs` | No |
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
 | The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |
 

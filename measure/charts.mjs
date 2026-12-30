@@ -4,11 +4,13 @@
 //   node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5 --out measure/results/speed.json
 //   node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/batch.json
 //   node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/program.json
+//   node measure/formats.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/formats.json
 //   node measure/charts.mjs            # writes docs/charts/*.svg, one for a light page and one for a dark page
 //   node measure/charts.mjs --check    # stops with an error if a chart does not show the saved results
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { FORMATS } from './formats.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FOLDER = 'docs/charts'
@@ -80,7 +82,7 @@ const read = (name) => {
 }
 
 /** The charts for the results that are there. */
-export function charts(speed, batch, program) {
+export function charts(speed, batch, program, formats) {
   const all = {}
   const programs = (data) => data.packages.map((one) => one.name)
   const page = (count) => `${count} pages`
@@ -109,13 +111,21 @@ export function charts(speed, batch, program) {
           note: `${one.title}. ${where}, all pages are correct after each step. Median in ms, shorter is better.`, unit: 'ms', programs: programs(batch),
           rows: Object.entries(names).map(([key, name]) => ({ name, values: take(d, (x) => x.mixed?.[people]?.steps?.[key]?.median) })) }
       }
-      const kinds = { word: 'a word in text', cell: 'a word in a cell', bold: 'bold letters' }
+      const kinds = { word: 'a word in text', cell: 'a word in a cell', bold: 'bold letters', format: 'formats' }
       // One count only, because the longest batch makes the bars of the short ones too small. The tables have all counts.
       const rows = Object.keys(first.agent).filter((key) => key.endsWith(' 1000')).map((key) =>
         ({ name: `1,000 × ${kinds[key.split(' ')[0]]}`, values: take(d, (x) => x.agent[key]?.batch) }))
       if (rows.length) all[`agent-${one.name}`] = { title: `An agent edits a document of ${page(first.pages)}`,
         note: `${one.title}. ${where}, all edits in one batch. Median time for the full batch in ms, shorter is better.`, unit: 'ms', programs: programs(batch), rows }
     }
+  }
+  if (formats) {
+    // Only the longest document. The tables have the others.
+    const count = (d) => formats.results[d][0][0].pages
+    const d = [...formats.documents.keys()].sort((a, b) => count(b) - count(a))[0]
+    all.formats = { title: `Formats of three letters in a document of ${page(count(d))}`,
+      note: `${formats.documents[d].title}, plain text. In Node.js, all pages are correct after each format. Median in ms, shorter is better.`, unit: 'ms',
+      programs: programs(formats), rows: Object.keys(FORMATS).map((name) => ({ name, values: formats.results[d].map((rounds) => median(rounds.map((x) => x.text[name]))) })) }
   }
   if (program) {
     const hancom = read('hancom-mac.json').documents
@@ -137,7 +147,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes('--check')
   let wrong = 0
   const made = new Set()
-  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json')))) {
+  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json'), read('formats.json')))) {
     for (const [mode, look] of Object.entries(LOOK)) {
       const file = path.join(FOLDER, `${name}-${mode}.svg`)
       const svg = bars(chart, look)

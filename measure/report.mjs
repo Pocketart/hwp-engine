@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT, median, show } from './browser.mjs'
+import { BATCH, FIRST, FORMATS } from './formats.mjs'
 
 const read = (name) => {
   const file = path.join(ROOT, 'measure/results', name)
@@ -29,6 +30,7 @@ const pages = (count) => `${count} pages`
 const speed = read('speed.json')
 const batch = read('batch.json')
 const program = read('program.json')
+const formats = read('formats.json')
 const hancom = read('hancom-mac.json')
 export const tables = {}
 
@@ -49,8 +51,15 @@ if (speed) {
   tables.speed = table(['ms', ...speed.documents.map((one) => `${one.title}, ${pages(one.spots.pages)}`)], Object.entries(cases).map(([key, name]) =>
     [name, ...speed.times.map((of) => (of[0][key] ? pair(of.map((x) => middle(x[key] ?? []))) : '–'))]))
 }
+if (formats) {
+  for (const [d, one] of formats.documents.entries()) {
+    const value = (where, name) => pair(formats.results[d].map((rounds) => middle(rounds.map((x) => x[where]?.[name]))))
+    tables[`formats-${one.name}`] = table([`${one.title}, ${pages(formats.results[d][0][0].pages)}`, 'In plain text', 'In a table cell'],
+      [FIRST, ...Object.keys(FORMATS), BATCH].map((name) => [name, value('text', name), value('cell', name)]))
+  }
+}
 if (batch) {
-  const kinds = { word: 'a word in plain text', cell: 'a word in a table cell', bold: 'bold letters' }
+  const kinds = { word: 'a word in plain text', cell: 'a word in a table cell', bold: 'bold letters', format: 'formats of all types' }
   const count = (key) => Number(key).toLocaleString('en-US')
   const all = (d, find) => batch.results[d].map((rounds) => middle(rounds.map(find)))
   for (const [d, one] of batch.documents.entries()) {
@@ -68,13 +77,14 @@ if (batch) {
       ['A letter, all pages correct', ...people.map((n) => pair(all(d, (x) => x.people[n]?.median)))],
       ['The slowest letter', ...people.map((n) => pair(all(d, (x) => x.people[n]?.longest)))],
       ['One letter of each person in one batch', ...people.map((n) => pair(all(d, (x) => x.people[n]?.batch)))]])
-    const steps = { letter: 'Type a letter', erase: 'Delete a letter', bold: 'Bold letters', split: 'A new paragraph', join: 'Join two paragraphs',
+    const steps = { letter: 'Type a letter', erase: 'Delete a letter', bold: 'Bold letters', format: 'Italic, size, font and others', split: 'A new paragraph', join: 'Join two paragraphs',
       table: 'Make a table, 8 × 4', cell: 'A letter in the new table', row: 'Add a row', dropTable: 'Delete the table', picture: 'Put in a picture',
       dropPicture: 'Delete the picture', copy: 'Copy three pages', paste: 'Paste three pages', dropPages: 'Delete the three pages' }
     const mixed = Object.keys(first.mixed ?? {})
     if (mixed.length) {
       tables[`mixed-${one.name}`] = table([title, ...mixed.map((n) => (n === '1' ? '1 person' : `${n} people`))], [
-        ...Object.entries(steps).map(([key, name]) => [name, ...mixed.map((n) => pair(all(d, (x) => x.mixed?.[n]?.steps?.[key]?.median)))]),
+        // A result from before a step was added does not have it.
+        ...Object.entries(steps).filter(([key]) => batch.results[d].flat().some((x) => mixed.some((n) => x.mixed?.[n]?.steps?.[key]))).map(([key, name]) => [name, ...mixed.map((n) => pair(all(d, (x) => x.mixed?.[n]?.steps?.[key]?.median)))]),
         ['The slowest step', ...mixed.map((n) => pair(all(d, (x) => x.mixed?.[n]?.steps?.all.longest)))],
         ['All steps, one after the other', ...mixed.map((n) => pair(all(d, (x) => x.mixed?.[n]?.steps?.all.total)))],
         ['All steps in one batch', ...mixed.map((n) => pair(all(d, (x) => x.mixed?.[n]?.batch)))]])

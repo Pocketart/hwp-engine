@@ -66,16 +66,16 @@ fn text(core: &DocumentCore) -> String {
     out
 }
 
-/// The changes that a section names, in their order: the element and the number of the change.
+/// The changes that a section names, in their order: the element and the number of the change. `paraend` is not here,
+/// because the versions of Hancom's program write it differently. The file for the comparison is from an old version.
 fn marks(section: &str) -> Vec<(String, String)> {
     let mut marks = Vec::new();
     for tag in section.split('<').skip(1) {
         let name = tag.split([' ', '/', '>']).next().unwrap();
         for attribute in ["TcId", "paraTcId", "charTcId"] {
             if let Some(rest) = tag.split(&format!(" {attribute}=\"")).nth(1) {
-                let end = tag.contains(r#"paraend="1""#);
                 let number = rest.split('"').next().unwrap();
-                marks.push((format!("{name} {attribute} {end}"), number.to_string()));
+                marks.push((format!("{name} {attribute}"), number.to_string()));
             }
         }
     }
@@ -141,6 +141,19 @@ fn check_deleted_sections(sample: &str) {
 fn a_deleted_section_has_no_page_after_a_save_as_hwpx() {
     check_deleted_sections(DELETED_SECTIONS);
     check_deleted_sections(DELETED_SECTIONS_WITHOUT_SCRIPTS);
+}
+
+/// Hancom 12.30 writes `paraend="1"` for each range that contains the end of its paragraph. Without it, that program
+/// shows an empty line for the deleted sections, and the document has 3 pages there.
+#[test]
+fn each_change_at_the_end_of_a_paragraph_contains_the_end() {
+    let saved = save(&open(&read(DELETED_SECTIONS)));
+    let ends = [0, 1, 2].map(|section| {
+        part(saved.bytes(), &format!("Contents/section{section}.xml"))
+            .matches(r#" paraend="1""#)
+            .count()
+    });
+    assert_eq!(ends, [159, 10, 95]);
 }
 
 #[test]

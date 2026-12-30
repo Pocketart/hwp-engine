@@ -75,8 +75,6 @@ impl Changes {
         let mut marks = Vec::new();
         let mut tags = para.range_tags.clone();
         tags.retain(|tag| matches!(kind(tag), INSERT | DELETE) && self.has(tag));
-        // Hancom's program sets `paraend` only if this is the one range of the paragraph.
-        let one = tags.len() == 1;
         for tag in &tags {
             let name = if kind(tag) == INSERT {
                 "insert"
@@ -85,7 +83,8 @@ impl Changes {
             };
             self.ranges += 1;
             let (id, change) = (self.ranges, change(tag));
-            let whole = u8::from(one && tag.end >= para.char_count);
+            // Without this mark, Hancom's program shows an empty line for the end of a deleted paragraph.
+            let whole = u8::from(tag.end >= para.char_count);
             // At one position, a range ends before the next one starts. A range without text ends after its start.
             let order = if tag.end > tag.start { 0 } else { 2 };
             marks.push((

@@ -213,7 +213,7 @@ fn lines(core: &DocumentCore, page: u32) -> Vec<String> {
 }
 
 /// Opens a file in both ways, and checks that a new layout of the same content gives the same pages. The pages are SVG,
-/// because the layer JSON has the keys of the pictures, and these are new after a snapshot.
+/// because the layer JSON has the keys of the pictures, and these are new in a copy.
 fn open_and_lay_out_again(path: &str) -> DocumentCore {
     let svg = |core: &DocumentCore| -> Vec<String> {
         (0..core.page_count())
@@ -228,8 +228,8 @@ fn open_and_lay_out_again(path: &str) -> DocumentCore {
     assert!(first == svg(&late), "{path}: layout after the opening");
     for core in [&mut opened, &mut late] {
         let start = thread_full_layouts();
-        let snapshot = core.save_snapshot_native();
-        core.restore_snapshot_native(snapshot).unwrap();
+        let content = core.document().clone();
+        core.set_document(content);
         assert!(thread_full_layouts() > start, "{path}: no new layout");
         assert!(first == svg(core), "{path}: second layout");
     }

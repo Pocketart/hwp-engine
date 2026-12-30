@@ -174,8 +174,7 @@ fn an_edit_after_an_export_continues_the_layout_of_the_screen() {
         let paragraphs = &core.document().sections[0].paragraphs;
         let para = (paragraphs.len() * tenth / 10..paragraphs.len())
             .find(|&para| {
-                paragraphs[para].controls.is_empty()
-                    && paragraphs[para].text.chars().count() > 3
+                paragraphs[para].controls.is_empty() && paragraphs[para].text.chars().count() > 3
             })
             .unwrap();
         for doc in [&mut core, &mut plain] {

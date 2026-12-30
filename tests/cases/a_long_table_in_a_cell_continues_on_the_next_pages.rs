@@ -242,3 +242,26 @@ fn rows_of_merged_cells_take_no_space_after_their_last_page() {
     let name = "samples/long-nested-tables/merged-rows-329.hwpx";
     assert_all_shown(name, &pages(&open(name)), 329);
 }
+
+/// The file saved a space above the text of this cell, and the last line starts below the cell.
+/// Hancom's program shows it at 1432.7 px, over the end of the cell.
+#[test]
+fn text_at_the_top_of_a_cell_keeps_its_place_over_the_end_of_the_cell() {
+    fn place(node: &RenderNode, end: f64) -> Option<f64> {
+        let mut end = end;
+        match &node.node_type {
+            RenderNodeType::TableCell(cell) if cell.clip => {
+                end = end.min(node.bbox.y + node.bbox.height + 1.0);
+            }
+            RenderNodeType::TextRun(run) if run.text.contains("확인하십시오") => {
+                return Some(node.bbox.y + run.baseline).filter(|&y| y <= end);
+            }
+            _ => {}
+        }
+        node.children.iter().find_map(|child| place(child, end))
+    }
+    let doc = open("samples/21_언어_기출_편집가능본.hwp");
+    let tree = doc.build_page_render_tree(14).unwrap();
+    let y = place(&tree.root, tree.root.bbox.height).expect("the last line is cut");
+    assert!((y - 1432.7).abs() < 1.0, "{y}");
+}

@@ -344,3 +344,6 @@ issue8483/research-536.hwp	1
 issue9817/unmunsan_ch5.hwp	2
 # #8329: 동일한 익명 원본의 기존 글상자 3.465px 본문 하단 초과 (기준/후보 1).
 issue8329/meal-table-anonymous.hwpx	1
+# centered-cell-78, page 2: the engine paints the table at its declared height (921 px), and the text after the table starts higher.
+# The engine had the same case before the repairs of long nested tables. HWP 12.30 for Mac draws the line after the table below it.
+long-nested-tables/centered-cell-78.hwpx	1

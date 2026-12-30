@@ -3,6 +3,9 @@
 //! Text in the middle or at the end of a cell starts lower than the cell. If the cell also has a
 //! nested table, the height for the alignment can be too small, and the end of the text would be
 //! below the cell. The cell cuts this text, so a line would be on no page.
+//!
+//! Text at the top of a cell has the place that the file saved. Hancom's program keeps this place and
+//! draws the text over the end of the cell.
 
 use super::LayoutEngine;
 use crate::renderer::render_tree::{RenderNode, RenderNodeType};
@@ -22,6 +25,16 @@ fn end(node: &RenderNode) -> f64 {
 }
 
 impl LayoutEngine {
+    /// `space` is the space that the file saved above the text. The text stays, and the cell does not
+    /// cut it.
+    pub(super) fn show_text_below_its_cell(cell: &mut RenderNode, space: f64, bottom: f64) {
+        if space > 0.0 && (cell.children.iter()).any(|child| last_baseline(child) > bottom) {
+            if let RenderNodeType::TableCell(meta) = &mut cell.node_type {
+                meta.clip = false;
+            }
+        }
+    }
+
     /// `space` is the space that the alignment put above the text. `bottom` is the end of the cell.
     pub(super) fn lift_clipped_cell_text(cell: &mut RenderNode, space: f64, bottom: f64) {
         if space <= 0.0 || (cell.children.iter()).all(|child| last_baseline(child) <= bottom) {

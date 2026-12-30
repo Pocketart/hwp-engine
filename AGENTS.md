@@ -1,14 +1,14 @@
 # Working on this fork
 
 This is a fork of [rhwp](https://github.com/edwardkim/rhwp), an engine for HWP and HWPX documents. One person maintains it.
-Its aims are speed, and pages that look the same as in Hancom's program.
+Its aims are security, speed, pages that look the same as in Hancom's program, and easy work for people and agents.
+It does not take new versions of rhwp.
 
 ## Start here
 
 1. [README.md](README.md): what the engine does, and how it compares with rhwp.
 2. [FORK.md](FORK.md): each change of this fork, and the known faults.
 3. [docs/BUILDING.md](docs/BUILDING.md): how to build, test and measure, and what is in each folder.
-4. [docs/MERGING.md](docs/MERGING.md): how to take a new version of rhwp.
 
 ## How to write
 
@@ -32,7 +32,7 @@ server checks this. `git config core.hooksPath .githooks` runs it for you at eac
 - Before you make the engine faster, measure. After it, prove that the pages are the same. Write both numbers down.
 - After you change the layout, run `measure/layout.py` with the engine before and after. If a document is worse, find out
   why.
-- Keep merges from rhwp easy. Do not translate, format or move code and comments of rhwp. Put new code into new files.
+- You can change, move and delete code of rhwp, because this fork takes no new versions of it.
 - **Never delete a test document, a PDF or a picture of one because no test reads it.** Write a test for it.
 - Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.

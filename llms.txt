@@ -14,7 +14,6 @@
 - [README.md](README.md): what the fork is, its speed and layout beside rhwp, and how to use it.
 - [FORK.md](FORK.md): each change of this fork, with its commit and test.
 - [docs/BUILDING.md](docs/BUILDING.md): how to build, test and measure.
-- [docs/MERGING.md](docs/MERGING.md): how to merge a version of rhwp.
 - [AGENTS.md](AGENTS.md): the rules for changes.
 
 ## For agents, in Korean, from rhwp

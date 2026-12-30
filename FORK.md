@@ -5,8 +5,7 @@ numbers. This page lists each change. rhwp is the work of Edward Kim and its con
 
 Based on rhwp `915ddb6e8` of 25 December 2026 (v0.9.3 and later repairs).
 
-Each change of the engine is one commit with a test that fails without it, so that rhwp can take it. If rhwp has it, it
-leaves this list.
+Each change of the engine is one commit with a test that fails without it. The fork takes no new versions of rhwp.
 
 ## Repairs
 
@@ -140,12 +139,4 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - Work diaries, plans, reports, news, material for releases, and rules for contributors.
 - Scripts that no test, no other script and no measurement uses.
 
-If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp). `scripts/not-from-rhwp.txt` has the exact list.
-
-## New versions of rhwp
-
-Merged, never rebased, and only when no document gets worse. [docs/MERGING.md](docs/MERGING.md) explains the steps.
-
-| Date | rhwp |
-| --- | --- |
-| 29 December 2026 | `915ddb6e8` |
+If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp).

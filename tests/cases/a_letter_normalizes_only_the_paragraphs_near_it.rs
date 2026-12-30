@@ -202,3 +202,29 @@ fn an_edit_normalizes_a_small_part_of_a_long_document() {
         assert!(share < 0.4, "{path}: {share:.3} of the paragraphs");
     }
 }
+
+/// The other sections keep the rules for the saved layout and need no copy. An edit does not ask
+/// this again for them.
+#[test]
+fn a_letter_in_one_section_leaves_the_other_sections_alone() {
+    let mut doc = open("samples/exam_kor.hwp");
+    let sections = &doc.document().sections;
+    let (section, paragraph) = (1, 40);
+    let edited = sections[section].paragraphs.len();
+    let all: usize = sections
+        .iter()
+        .map(|section| section.paragraphs.len())
+        .sum();
+    assert!(edited * 5 < all);
+    for letter in 0..4 {
+        let before = thread_paragraphs_normalized();
+        doc.insert_text_in_cell_native(section, paragraph, 0, 2, 0, 1, "가")
+            .unwrap();
+        let count = thread_paragraphs_normalized() - before;
+        // The first edit makes everything ready for the next ones.
+        assert!(letter == 0 || count <= edited as u64, "{count} paragraphs");
+    }
+    let kept = doc.normalized_copies();
+    doc.normalize_all_sections_again();
+    assert_eq!(kept, doc.normalized_copies());
+}

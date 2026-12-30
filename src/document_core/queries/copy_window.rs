@@ -309,6 +309,7 @@ impl DocumentCore {
         let mut last = None;
         for &(section, paragraph) in changed {
             let count = self.document.sections[section].paragraphs.len();
+            state.edits.known(section).no_copy = None;
             if let Some(facts) = &mut state.edits.known(section).copy {
                 // The facts can still have the places from before a Return or a join.
                 let old = (paragraph + facts.paragraphs.len()).saturating_sub(count);

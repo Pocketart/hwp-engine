@@ -77,6 +77,7 @@ impl MeasuredStyle {
         if let Some(width) = lock(&self.letters).get(&ch) {
             return *width;
         }
+        crate::diagnostics::perf_counters::record_letter_measured();
         let width = LetterWidth {
             advance: super::line_breaking::reflow_scalar_width(ch, &self.style),
             spacing: self.measure_letter_spacing(ch),

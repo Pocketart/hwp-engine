@@ -63,14 +63,19 @@ impl DocumentCore {
         control: usize,
         shapes: &[u16],
     ) {
-        if self.batch_mode {
+        // Other sections can show the same header.
+        if self.is_header_footer_control(section, para, control) {
             self.rebuild_section_deferred_in_batch(section, Some(shapes));
             return;
         }
-        // Other sections can show the same header.
-        if self.is_header_footer_control(section, para, control)
-            || !self.take_styles_of_format(shapes)
-        {
+        if self.batch_mode {
+            self.refresh_styles_in_batch(Some(shapes));
+            self.invalidate_page_tree_cache();
+            self.mark_section_dirty_in_object(section, para);
+            self.mark_paragraph_dirty(section, para);
+            return;
+        }
+        if !self.take_styles_of_format(shapes) {
             self.rebuild_section(section);
             return;
         }
@@ -98,7 +103,7 @@ impl DocumentCore {
 
     /// Takes the new styles and keeps the measurements. False: the format can change something
     /// outside of its paragraph, and the caller must do the full work.
-    pub(super) fn take_styles_of_format(&mut self, shapes: &[u16]) -> bool {
+    pub(crate) fn take_styles_of_format(&mut self, shapes: &[u16]) -> bool {
         // A layout for a viewport composes its paragraphs again when it comes to them.
         if self.viewport_layout.is_some()
             || self.format_changes_numbers(shapes)

@@ -326,14 +326,26 @@ impl DocumentCore {
         let resolved = self.kept_styles();
         let events = self.event_log.len();
         let applied = self.edit_styles.kept.as_ref().and_then(|kept| kept.applied);
-        let Some(numbered) = applied else {
-            let kept = self.edit_styles.kept.take();
-            self.rebuild_resolved_styles_from(resolved.unshared());
-            self.edit_styles.kept = kept.map(|kept| KeptStyles {
-                applied: Some(events),
-                ..kept
-            });
-            return;
+        let numbered = match applied {
+            Some(numbered) => numbered,
+            None => {
+                // The first format of the batch. The numbers are those of the start of the batch.
+                let keeps_measures =
+                    shapes.is_some_and(|shapes| self.take_styles_of_format(shapes));
+                if !keeps_measures {
+                    let kept = self.edit_styles.kept.take();
+                    self.rebuild_resolved_styles_from(resolved.unshared());
+                    self.edit_styles.kept = kept;
+                }
+                let numbered = if keeps_measures { 0 } else { events };
+                if let Some(kept) = &mut self.edit_styles.kept {
+                    kept.applied = Some(numbered);
+                }
+                if !keeps_measures {
+                    return;
+                }
+                numbered
+            }
         };
         self.edit_styles.rebuild_left_out = true;
         let only_formats = self.event_log.get(numbered..).is_some_and(|events| {

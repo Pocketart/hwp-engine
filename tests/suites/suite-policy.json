@@ -36,6 +36,13 @@
       ]
     },
     {
+      "path": "tests/cases/a_batch_does_not_repeat_work_for_each_edit.rs",
+      "allowBlockers": [
+        "path_attr",
+        "root_mod"
+      ]
+    },
+    {
       "path": "tests/cases/a_new_or_deleted_object_keeps_the_other_tables.rs",
       "allowBlockers": [
         "path_attr",

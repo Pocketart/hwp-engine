@@ -4664,7 +4664,9 @@ impl DocumentCore {
     /// 종료 시 paginate()를 1회 실행하여 모든 dirty 구역을 처리한다.
     pub fn end_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = false;
-        if self.edit_styles.take_rebuild_left_out() {
+        if self.edit_styles.take_rebuild_left_out()
+            && !(self.metrics_are_current() && self.take_styles_that_only_add())
+        {
             self.rebuild_resolved_styles();
         }
         self.edit_styles.forget();

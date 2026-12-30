@@ -1371,21 +1371,12 @@ impl DocumentCore {
         Ok("{\"ok\":true}".to_string())
     }
 
-    /// 서식 뮤테이터의 파생 재계산 꼬리 — 배치 여부에 따라 재구성·재페이지네이션을
-    /// 지연하거나 즉시 전체 rebuild 로 마친다.
+    /// The end of a format that can change more than its own paragraph.
     ///
-    /// 배치 중(`begin_batch`~`end_batch`)에는 재구성·재페이지네이션을 `end_batch_native`
-    /// 의 paginate() 1회로 미루고 구역만 dirty 로 표시한다 — 셀 텍스트 편집의 지연
-    /// 계약(#2424)과 같은 모양이다. 셀 문단은 composed 에 없으므로 재구성 없이 flush
-    /// 시점 재처리로 충분하다(본문 문단은 `rebuild_paragraph_deferred_in_batch`).
-    /// 새 서식 id 가 doc_info 에 추가됐을 수 있으므로 스타일 해석만 즉시 갱신한다
-    /// (O(스타일 수) — 재조판 비용과 무관).
-    /// 배치 밖에서는 종전대로 전체 rebuild 이다(#4118).
+    /// In a batch, the section waits for the one page layout of `end_batch_native`. The styles are correct at once,
+    /// because the format can add an entry to a style table. Outside of a batch, this makes the section again.
     ///
-    /// 패스스루(raw_stream) 무효화는 #2724 가드가 뮤테이터 본문의 직접 토큰을 요구하므로
-    /// 호출자가 하고, 이 헬퍼는 파생 상태 정리만 소유한다.
-    ///
-    /// `shapes`: see `refresh_styles_in_batch`.
+    /// The caller sets `raw_stream` to `None`. `shapes`: see `refresh_styles_in_batch`.
     pub(crate) fn rebuild_section_deferred_in_batch(
         &mut self,
         sec_idx: usize,
@@ -1415,27 +1406,24 @@ impl DocumentCore {
         }
     }
 
-    /// 본문 문단 서식 뮤테이터의 꼬리 — `rebuild_section_deferred_in_batch` 와 같되,
-    /// 배치 중에는 그 문단을 바로 다시 조합한다.
-    ///
-    /// 본문 문단은 셀과 달리 composed 에 글자 모양 런을 들고 있다. 다시 조합하지 않으면
-    /// `end_batch` 의 paginate 가 옛 런으로 재고 그린다. 배치 밖에서는 전체 rebuild 가
-    /// 구역을 다시 조합하므로 따로 할 일이 없다.
+    /// The same for a format of one body paragraph. In a batch, only this paragraph gets a new composition, as after
+    /// a format outside of a batch.
     fn rebuild_paragraph_deferred_in_batch(
         &mut self,
         sec_idx: usize,
         para_idx: usize,
         shapes: Option<&[u16]>,
     ) {
-        self.rebuild_section_deferred_in_batch(sec_idx, shapes);
         if self.batch_mode {
+            self.refresh_styles_in_batch(shapes);
             self.recompose_formatted_paragraph(sec_idx, para_idx);
+        } else {
+            self.rebuild_section(sec_idx);
         }
     }
 
-    /// 줄 높이·문단 간격까지 바꾸는 본문 서식의 꼬리 — `rebuild_paragraph_deferred_in_batch` 와
-    /// 같되, 뒤 문단의 저장 세로 위치도 옮겨지므로 배치를 끝낼 때 구역의 기존 측정값을
-    /// 재사용하지 않게 한다.
+    /// The same for a format that also moves the paragraphs after it. The end of the batch measures all paragraphs
+    /// of the section again.
     fn rebuild_paragraph_flow_deferred_in_batch(
         &mut self,
         sec_idx: usize,

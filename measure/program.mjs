@@ -19,9 +19,10 @@ const DOCUMENTS = [
   { name: 'giant', title: 'One giant table', file: 'samples/issue1949_giant_cell_nested_tables_perf.hwp' },
 ]
 // The names are those of the results of tools/hancom_mac/times.py.
-const STEPS = {
+export const STEPS = {
   open: 'Open the document', letter: 'A letter', return: 'Return: a new paragraph', 'undo a return': 'Undo a Return', bold: 'Bold, 3 letters',
   'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste', save: 'Save as HWP',
+  hwpx: 'Save as HWPX', draw: 'Draw all pages as SVG',
 }
 
 const args = process.argv.slice(2)
@@ -144,6 +145,8 @@ async function round({ url }) {
     result['undo the paste'] = middle(undo)
   } catch (error) { (result.failed ??= {})['paste about two pages'] = (result.failed['undo the paste'] = reason(error)) }
   many('save', () => Array.from({ length: 3 }, () => { const begin = now(); d.exportHwp(); return now() - begin }))
+  many('hwpx', () => Array.from({ length: 3 }, () => { const begin = now(); d.exportHwpx(); return now() - begin }))
+  many('draw', () => { const begin = now(); for (let page = 0; page < d.pageCount(); page++) d.renderPageSvg(page); return [now() - begin] })
   return { ...result, place: { page: first && caret(0, x.offset) + 1, of: pages, cell: Boolean(cell) }, memory: exports.memory.buffer.byteLength }
 }
 

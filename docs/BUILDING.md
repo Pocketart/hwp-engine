@@ -41,6 +41,9 @@ node scripts/writing.mjs                               # the documents, see WRIT
 
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`.
+- `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
+  test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
+  Mac. They contain the login name of the person who made them, so replace it before you commit them.
 - `cargo test` and `cargo run` print the Korean texts of the command line, because the tests of rhwp read them.
   `.cargo/config.toml` sets `RHWP_LANG=ko` for this. The program that you build prints English.
 - `cargo +nightly fuzz run TARGET` in `fuzz` looks for input that stops the engine.
@@ -74,11 +77,12 @@ node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3
 ```
 
 **Charts** for README.md. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
-`batch.json` and `program.json` in the same folder. Then make the charts. Never change a chart by hand. `--check` finds a chart that does not show the saved results:
+`batch.json` and `program.json` in the same folder. Then make the
+charts and the tables of README.md and docs/BENCHMARKS.md. Never change them by hand. `--check` finds one that does not show the saved results:
 
 ```bash
-node measure/charts.mjs
-node measure/charts.mjs --check
+node measure/charts.mjs && node measure/report.mjs
+node measure/charts.mjs --check && node measure/report.mjs --check
 ```
 
 **Layout**, against PDFs that Hancom's program made. It takes about a minute, and with `--all` about 15 minutes:

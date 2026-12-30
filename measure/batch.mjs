@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Measures many edits: the work of an agent, and of several people who edit one document at the same time.
 //
-//   node measure/batch.mjs rhwp=OLD/pkg fork=NEW/pkg [--rounds 3] [--only waste] [--limit 20] [--browser] [--out FILE.json]
+//   node measure/batch.mjs rhwp=OLD/pkg fork=NEW/pkg [--rounds 3] [--only waste] [--limit 5] [--browser] [--out FILE.json]
 //
 // It uses the WebAssembly packages in Node.js, as on a server. `--browser` uses Chromium. It needs `(cd rhwp-studio && npm ci)`
 // once, and CHROME if the program is not in a usual place.
@@ -12,7 +12,7 @@
 // all pages are correct after each letter. "In one batch" applies one letter of each person and then makes the pages once.
 // Mixed work: each person does the steps of MIXED, also in turns. They write and delete text, make and delete a table and a
 // picture, and they paste three pages of the same document with their tables. An agent does the same steps in one batch.
-// A case stops after `--limit` seconds. Then the table shows the number of edits that it did, and the time for each edit is right.
+// A case of an agent or of people who type stops after `--limit` seconds. Then the table shows the number of edits that it did, and the time for each edit is right.
 // At the end the pages of the single edits and of the batch must be the same. The last table shows how many are not.
 // A case that does not work stays in the tables as "failed", with the reason below. The last list says what the engine cannot do.
 import fs from 'node:fs'
@@ -39,7 +39,7 @@ const flag = (name) => args.includes(name) && Boolean(args.splice(args.indexOf(n
 const option = (name, value) => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : value)
 const browserMode = flag('--browser')
 const rounds = Number(option('--rounds', 3))
-const limit = Number(option('--limit', 20)) * 1000
+const limit = Number(option('--limit', 5)) * 1000
 const only = option('--only')?.split(',')
 const counts = option('--edits', '100,1000,10000').split(',').map(Number)
 const people = option('--people', '1,2,5,20').split(',').map(Number)
@@ -163,9 +163,15 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
     copy: (d) => d.copySelection(d.source.sec, d.source.para, 0, d.source.end, d.getParagraphLength(d.source.sec, d.source.end)),
     paste: (d, x, move) => {
       const end = JSON.parse(move(x.para, () => d.pasteInternal(x.sec, x.para, x.offset)))
-      x.pasted = { sec: x.sec, para: end.paraIdx, offset: end.charOffset }
+      x.pasted = { sec: x.sec, para: end.paraIdx, offset: end.charOffset, objects: end.objectsAfter }
     },
-    dropPages: (d, x, move) => { move(x.para, () => d.deleteRange(x.sec, x.para, x.offset, x.pasted.para, x.pasted.offset)); x.pasted = undefined },
+    dropPages: (d, x, move) => {
+      const { para, offset, objects } = x.pasted
+      move(x.para, () => (d.deletePastedRange
+        ? d.deletePastedRange(x.sec, x.para, x.offset, para, offset, objects)
+        : d.deleteRange(x.sec, x.para, x.offset, para, offset)))
+      x.pasted = undefined
+    },
   }
   const plan = ['letter', 'letter', 'letter', 'erase', 'bold', 'split', 'table', 'cell', 'cell', 'row', 'letter', 'picture', 'letter',
     'dropPicture', 'copy', 'paste', 'letter', 'dropPages', 'dropTable', 'join', 'letter']
@@ -188,7 +194,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
     }
     const times = {}
     const refused = {}
-    const stop = now() + limit * 3
+    const stop = now() + limit * 10 // all steps count, so this limit is only for an engine that hangs
     const start = now()
     if (inBatch) d.beginBatch()
     for (const step of plan) {

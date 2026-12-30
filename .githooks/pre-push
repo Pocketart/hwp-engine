@@ -1,4 +1,4 @@
 #!/bin/sh
-# Checks the documents and the charts before each push. Turn it on once: git config core.hooksPath .githooks
+# Checks the documents, the charts and the tables of the results before each push. Turn it on once: git config core.hooksPath .githooks
 top=$(git rev-parse --show-toplevel)
-node "$top/measure/charts.mjs" --check && exec node "$top/scripts/writing.mjs"
+node "$top/measure/charts.mjs" --check && node "$top/measure/report.mjs" --check && exec node "$top/scripts/writing.mjs"

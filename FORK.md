@@ -1,7 +1,7 @@
 # What this fork changes
 
 A high-performance fork of [rhwp](https://github.com/edwardkim/rhwp) (MIT). [README.md](README.md) compares both versions in
-numbers. This page lists each change.
+numbers. This page lists each change. rhwp is the work of Edward Kim and its contributors.
 
 Based on rhwp `915ddb6e8` of 25 December 2026 (v0.9.3 and later repairs).
 

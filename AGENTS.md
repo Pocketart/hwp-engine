@@ -36,6 +36,7 @@ server checks this. `git config core.hooksPath .githooks` runs it for you at eac
 - **Never delete a test document, a PDF or a picture of one because no test reads it.** Write a test for it.
 - Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.
+  **One exception:** a PDF that Hancom's program exported from a document in `samples` can contain commercial fonts.
 - Never rewrite the history of `main`, and never force-push.
 - Do not discard work that is not committed. Another person or agent can have work in the same folder.
 - A commit message is one plain sentence that says what changed. Do not name an issue of rhwp in it.

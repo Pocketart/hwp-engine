@@ -973,7 +973,7 @@ impl Default for TextStyle {
 }
 
 /// 패턴 채우기 정보
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct PatternFillInfo {
     /// HWP 무늬 종류 0~5 (`crate::model::style::HatchStyle`). 0=─, 1=│, 2=＼, 3=／, 4=＋, 5=×
     pub pattern_type: i32,
@@ -1047,7 +1047,7 @@ impl Default for ShapeStyle {
 }
 
 /// 그라데이션 채우기 렌더링 정보
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct GradientFillInfo {
     /// 유형 (1: 줄무늬/선형, 2: 원형, 3: 원뿔형, 4: 사각형)
     pub gradient_type: i16,

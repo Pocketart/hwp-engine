@@ -5,6 +5,7 @@
 //!
 //! It is kept without drawn pages, because these need much more memory than the layout.
 
+use super::edit_styles::MadeWith;
 use super::{DocumentCore, PageGenerations, RenderNormalizedSection};
 use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::height_measurer::{MeasuredSection, MeasuredTable};
@@ -29,6 +30,7 @@ pub(crate) struct KeptLayout {
     /// The document and its settings when this layout was put aside.
     stamp: Stamp,
     styles: ResolvedStyleSet,
+    made_with: MadeWith,
     composed: Vec<Vec<ComposedParagraph>>,
     pagination: Vec<PaginationResult>,
     measured_tables: Vec<Vec<MeasuredTable>>,
@@ -121,6 +123,7 @@ impl DocumentCore {
         KeptLayout {
             stamp,
             styles: std::mem::take(&mut self.styles),
+            made_with: self.edit_styles.take_made_with(),
             composed: std::mem::take(&mut self.composed),
             pagination: std::mem::take(&mut self.pagination),
             measured_tables: std::mem::take(&mut self.measured_tables),
@@ -140,6 +143,7 @@ impl DocumentCore {
         let KeptLayout {
             stamp: _,
             styles,
+            made_with,
             composed,
             pagination,
             measured_tables,
@@ -156,6 +160,7 @@ impl DocumentCore {
         self.invalidate_page_tree_cache();
         self.overflow_links_cache.borrow_mut().clear();
         self.styles = styles;
+        self.edit_styles.put_made_with(made_with);
         self.composed = composed;
         self.pagination = pagination;
         self.measured_tables = measured_tables;

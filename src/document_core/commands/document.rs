@@ -602,10 +602,12 @@ impl DocumentCore {
             bin_data_epoch: 0,
             loaded_unreferenced_bin_data: Default::default(),
             batch_mode: false,
+            edit_styles: Default::default(),
             pending_cell_format_vpos: false,
             event_log: Vec::new(),
             overflow_links_cache: RefCell::new(HashMap::new()),
             snapshot_store: Vec::new(),
+            snapshot_base: None,
             next_snapshot_id: 0,
             fragment_store: Vec::new(),
             next_fragment_id: 0,
@@ -3168,6 +3170,7 @@ impl DocumentCore {
         self.para_column_map = Vec::new();
         self.invalidate_page_tree_cache();
         self.snapshot_store.clear();
+        self.snapshot_base = None;
         self.next_snapshot_id = 0;
         self.source_format = crate::parser::FileFormat::Hwp;
         self.hml_metadata = None;
@@ -4608,6 +4611,7 @@ impl DocumentCore {
     /// Batch 모드를 시작한다. 이후 Command 호출 시 paginate()를 건너뛴다.
     pub fn begin_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = true;
+        self.edit_styles.forget();
         self.event_log.clear();
         Ok(super::super::helpers::json_ok())
     }
@@ -4616,6 +4620,10 @@ impl DocumentCore {
     /// 종료 시 paginate()를 1회 실행하여 모든 dirty 구역을 처리한다.
     pub fn end_batch_native(&mut self) -> Result<String, HwpError> {
         self.batch_mode = false;
+        if self.edit_styles.take_rebuild_left_out() {
+            self.rebuild_resolved_styles();
+        }
+        self.edit_styles.forget();
         self.flush_cell_format_vpos();
         self.paginate();
         let result = self.serialize_event_log();
@@ -4643,9 +4651,19 @@ impl DocumentCore {
         self.flush_cell_format_vpos();
         let id = self.next_snapshot_id;
         self.next_snapshot_id += 1;
+        let base = self
+            .snapshot_store
+            .iter()
+            .find(|snapshot| Some(snapshot.id) == self.snapshot_base)
+            .or(self.snapshot_store.last());
+        let document = super::super::shared_snapshot::SharedDocument::of(
+            &self.document,
+            base.map(|snapshot| &snapshot.document),
+        );
+        self.snapshot_base = Some(id);
         self.snapshot_store.push(super::super::DocumentSnapshot {
             id,
-            document: self.document.clone(),
+            document,
             text_reflowed_tables: self.text_reflowed_table_paths_for_snapshot(),
             loaded_unreferenced_bin_data: self.loaded_unreferenced_bin_data.clone(),
         });
@@ -4686,10 +4704,16 @@ impl DocumentCore {
             .iter()
             .position(|snapshot| snapshot.id == id)
             .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
-        let snapshot = self.snapshot_store[idx].clone();
-        self.document = snapshot.document;
-        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data;
-        self.restore_text_reflowed_tables_from_snapshot(&snapshot.text_reflowed_tables);
+        let snapshot = &self.snapshot_store[idx];
+        let document = snapshot.document.to_document();
+        let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
+        self.snapshot_base = Some(id);
+        let Err(document) = self.restore_changed_sections(document, &text_reflowed_tables) else {
+            return Ok(super::super::helpers::json_ok());
+        };
+        self.document = document;
+        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
         self.bump_bin_data_epoch();
         // 문서를 통째로 갈아끼웠으므로 파생 상태는 전부 새 원본에서 다시 만든다.
         self.rebuild_derived_state();
@@ -4712,16 +4736,17 @@ impl DocumentCore {
             .position(|snapshot| snapshot.id == id)
             .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
         let snapshot = &self.snapshot_store[idx];
-        if snapshot.document.sections.len() != self.document.sections.len()
+        if snapshot.document.section_count() != self.document.sections.len()
             || !self.can_restore_text_sections(sections)
         {
             self.restore_snapshot_native(id)?;
             return Ok(());
         }
-        let snapshot = snapshot.clone();
-        self.document = snapshot.document;
-        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data;
-        self.restore_text_reflowed_tables_from_snapshot(&snapshot.text_reflowed_tables);
+        let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        self.document = snapshot.document.to_document();
+        self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
+        self.snapshot_base = Some(id);
+        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
         self.rebuild_restored_text_sections(sections);
         Ok(())
     }

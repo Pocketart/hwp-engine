@@ -34,6 +34,10 @@ thread_local! {
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_SNAPSHOT_PARAGRAPHS_COPIED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_BODY_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_STYLES_RESOLVED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_TABLE_PARTS_EXAMINED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_LINES_REPLACED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_FRAME_LAYOUTS: Cell<u64> = const { Cell::new(0) };
@@ -234,6 +238,43 @@ pub fn thread_tables_measured() -> u64 {
 
 pub(crate) fn record_table_measured() {
     THREAD_TABLES_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Body paragraphs that undo snapshots of this thread copied, because no paragraph of the
+/// snapshot before was equal.
+pub fn thread_snapshot_paragraphs_copied() -> u64 {
+    THREAD_SNAPSHOT_PARAGRAPHS_COPIED.with(Cell::get)
+}
+
+pub(crate) fn record_snapshot_paragraph_copied() {
+    THREAD_SNAPSHOT_PARAGRAPHS_COPIED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Times that this thread composed a paragraph of the body for the pages.
+pub fn thread_body_paragraphs_composed() -> u64 {
+    THREAD_BODY_PARAGRAPHS_COMPOSED.with(Cell::get)
+}
+
+pub(crate) fn record_body_paragraph_composed() {
+    THREAD_BODY_PARAGRAPHS_COMPOSED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Times that this thread resolved all styles of a document.
+pub fn thread_styles_resolved() -> u64 {
+    THREAD_STYLES_RESOLVED.with(Cell::get)
+}
+
+pub(crate) fn record_styles_resolved() {
+    THREAD_STYLES_RESOLVED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Parts of split tables that this thread examined to find the page of a cell position.
+pub fn thread_table_parts_examined() -> u64 {
+    THREAD_TABLE_PARTS_EXAMINED.with(Cell::get)
+}
+
+pub(crate) fn record_table_part_examined() {
+    THREAD_TABLE_PARTS_EXAMINED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Pages whose tree this thread kept while an edit changed one line of it.

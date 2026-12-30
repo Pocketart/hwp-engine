@@ -29,6 +29,7 @@ pub mod path;
 pub(crate) mod pdf_stroke;
 pub mod provenance;
 pub mod raw_provenance;
+pub(crate) mod same;
 pub mod section_tail;
 pub mod shape;
 pub(crate) mod stored_deflate;

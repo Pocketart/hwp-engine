@@ -254,6 +254,7 @@ impl SectionLayoutCursor {
             endnote_between_notes_hu: st.endnote_between_notes_hu,
             endnote_separator_above_hu: st.endnote_separator_above_hu,
             endnote_separator_below_hu: st.endnote_separator_below_hu,
+            control_pages: Default::default(),
         })
     }
 }

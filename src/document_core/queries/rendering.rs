@@ -5858,6 +5858,7 @@ impl DocumentCore {
                     endnote_between_notes_hu: 0,
                     endnote_separator_above_hu: 0,
                     endnote_separator_below_hu: 0,
+                    control_pages: Default::default(),
                 });
         }
         self.pagination[section_index] = result;
@@ -6027,6 +6028,9 @@ impl DocumentCore {
         if self.dirty_sections.iter().all(|&dirty| dirty) {
             crate::diagnostics::browser_width_counters::record_full_layout();
         }
+        let all_new = self.measured_tables.is_empty() && self.dirty_sections.iter().all(|&d| d);
+        self.edit_styles
+            .pages_get(self.effective_layout_profile(), all_new);
         let sec_count = self.document.sections.len().max(1);
         let empty_breaks: Vec<std::collections::HashSet<usize>> = {
             let mut out = storage.vec(sec_count)?;
@@ -6248,6 +6252,7 @@ impl DocumentCore {
                     endnote_between_notes_hu: 0,
                     endnote_separator_above_hu: 0,
                     endnote_separator_below_hu: 0,
+                    control_pages: Default::default(),
                 },
             )?;
         }
@@ -7198,6 +7203,7 @@ impl DocumentCore {
                 state.started = false;
                 for result in self.pagination.iter_mut().skip(state.section) {
                     result.pages.clear();
+                    result.control_pages.forget();
                 }
                 self.dirty_sections[state.section..].fill(true);
                 self.measured_sections.truncate(state.section);

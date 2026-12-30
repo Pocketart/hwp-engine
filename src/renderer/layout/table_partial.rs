@@ -810,16 +810,70 @@ impl LayoutEngine {
         target: Option<(usize, usize, bool)>,
         styles: &ResolvedStyleSet,
     ) -> bool {
+        let Some((start_unit, end_unit)) = self.partial_table_cell_window(
+            table,
+            cell,
+            start_row,
+            end_row,
+            start_cut,
+            end_cut,
+            is_block_split,
+            start_cut_is_block,
+        ) else {
+            return false;
+        };
+        let Some((cell_para_idx, target_line, at_line_start)) = target else {
+            return true;
+        };
+        if (start_unit, end_unit) == (0, usize::MAX) {
+            return true; // 이 조각에서 셀이 컷되지 않음 → 전체 가시
+        }
+        let Some(ord) = self.cell_unit_ordinal_for(cell, table, styles, cell_para_idx, target_line)
+        else {
+            return true; // 유닛 매핑 실패(빈 셀 등) → 보수적 포함
+        };
+        let units_len = self.cell_units(cell, table, styles).len();
+        let su = start_unit.min(units_len);
+        let eu = end_unit.clamp(su, units_len);
+        ord >= su && (ord < eu || (ord == eu && at_line_start))
+    }
+
+    /// The unit of a line of the cell, and the number of units of the cell.
+    pub(crate) fn cell_unit_of_line(
+        &self,
+        table: &crate::model::table::Table,
+        cell: &crate::model::table::Cell,
+        styles: &ResolvedStyleSet,
+        cell_para_idx: usize,
+        line: usize,
+    ) -> Option<(usize, usize)> {
+        let unit = self.cell_unit_ordinal_for(cell, table, styles, cell_para_idx, line)?;
+        Some((unit, self.cell_units(cell, table, styles).len()))
+    }
+
+    /// The units `[start, end)` of `cell` in this part of a split table. `None` means that the
+    /// part has no row of the cell. `(0, usize::MAX)` means that the part does not cut it, or
+    /// that the cuts do not tell. This reads no measures.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn partial_table_cell_window(
+        &self,
+        table: &crate::model::table::Table,
+        cell: &crate::model::table::Cell,
+        start_row: usize,
+        end_row: usize,
+        start_cut: &[usize],
+        end_cut: &[usize],
+        is_block_split: bool,
+        start_cut_is_block: bool,
+    ) -> Option<(usize, usize)> {
+        const ALL: (usize, usize) = (0, usize::MAX);
         let cell_row = cell.row as usize;
         let cell_end_row = cell_row + (cell.row_span as usize).max(1);
         // 행/블록 겹침 없음 → 이 조각에 셀 없음. 반복 헤더 사본은 원본 행 페이지가
         // legacy 첫-히트와 같으므로 후보에 넣지 않는다.
         if cell_row >= end_row || cell_end_row <= start_row {
-            return false;
+            return None;
         }
-        let Some((cell_para_idx, target_line, at_line_start)) = target else {
-            return true;
-        };
         // 분할 게이트 — layout_partial_table_cells 와 동일 판정
         let split_start_block = if start_cut_is_block && !start_cut.is_empty() {
             Some(rowspan_block_range(table, start_row))
@@ -845,19 +899,14 @@ impl LayoutEngine {
             !end_cut.is_empty() && cell.row_span == 1 && cell_row == end_row.saturating_sub(1)
         };
         if !(is_split_start_row || is_split_end_row) {
-            return true; // 이 조각에서 셀이 컷되지 않음 → 전체 가시
+            return Some(ALL); // 이 조각에서 셀이 컷되지 않음 → 전체 가시
         }
         // 비블록 컷 모델은 row_span==1 셀만 부기 — rowspan 걸침 셀은 보수적 포함
         // (straddle 높이 컷 경로는 페이지 후보를 좁힐 권위가 아니다).
         if !start_cut_is_block && !is_block_split && cell.row_span > 1 {
-            return true;
+            return Some(ALL);
         }
-        let Some(ord) = self.cell_unit_ordinal_for(cell, table, styles, cell_para_idx, target_line)
-        else {
-            return true; // 유닛 매핑 실패(빈 셀 등) → 보수적 포함
-        };
-        let units_len = self.cell_units(cell, table, styles).len();
-        let (su, eu) = cell_cut_window(
+        Some(cell_cut_window(
             table,
             cell,
             start_cut_is_block,
@@ -868,11 +917,10 @@ impl LayoutEngine {
             split_end_block,
             start_cut,
             end_cut,
-            Some(units_len),
+            None,
             start_row,
             end_row.saturating_sub(1),
-        );
-        ord >= su && (ord < eu || (ord == eu && at_line_start))
+        ))
     }
 
     /// [#4149] 커서 fast path 의 프로브 사전 계획 — 이 PartialTable 조각에서 `cell` 의

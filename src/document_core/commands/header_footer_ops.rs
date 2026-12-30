@@ -914,7 +914,7 @@ impl DocumentCore {
         }
         self.sync_master_page_edit(section_idx, apply_to);
         self.document.sections[section_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(section_idx);
+        self.rebuild_section_deferred_in_batch(section_idx, Some(&[]));
         for (hf_para_idx, range_start, range_end) in changed_paragraphs {
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: section_idx,
@@ -1273,7 +1273,7 @@ impl DocumentCore {
 
         self.sync_master_page_edit(section_idx, apply_to);
         self.document.sections[section_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(section_idx);
+        self.rebuild_section_deferred_in_batch(section_idx, Some(&[base_id, new_id]));
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: section_idx,
             para: 0,

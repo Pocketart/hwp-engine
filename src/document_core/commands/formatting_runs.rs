@@ -111,8 +111,9 @@ impl DocumentCore {
         if start == end {
             return Ok("{\"ok\":true}".into());
         }
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let section = &self.document.sections[sec];
+        let paragraph = &section.paragraphs[para];
         let columns = Self::find_initial_column_def(&section.paragraphs);
         let layout =
             PageLayoutInfo::from_page_def(&section.section_def.page_def, &columns, self.dpi);
@@ -125,6 +126,7 @@ impl DocumentCore {
             styles.para_styles.get(paragraph.para_shape_id as usize),
             self.dpi,
         );
+        let before = self.lines_before_format(sec, para);
         let paragraph = &mut self.document.sections[sec].paragraphs[para];
         let stored_end = paragraph_flow_end(paragraph);
         let old = paragraph.char_shape_ids_in_range(start, end);
@@ -149,7 +151,7 @@ impl DocumentCore {
         }
         self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_paragraph_deferred_in_batch(sec, para);
+        self.rebuild_paragraph_format(sec, para, &[], &before, None);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,
@@ -199,7 +201,7 @@ impl DocumentCore {
         self.mark_cell_control_dirty(sec, para, path[0].0);
         self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec);
+        self.rebuild_formatted_cell(sec, para, path[0].0, &[]);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,

@@ -843,6 +843,10 @@ fn parse_hwpx_package(
             && value == crate::model::document::HWP5_ORIGIN_HWPX_PARAGRAPH_AXIS
     });
     let _hwp5_origin_guard = section::Hwp5OriginSourceGuard::set(has_hwp5_origin, paragraph_axis);
+    if has_hwp5_origin && reader.contains_entry(crate::model::first_version_margins::HWPX_PART) {
+        // The positions of the lines are known now. For the layout, this is a file of the first version.
+        crate::model::first_version_margins::restore_from_hwpx(&mut hwpx_aux_entries);
+    }
     // 원본 HWP3→HWPX 만 — 변환본 HWPX(hwp5-origin)는 8유닛 슬롯과 기존 HWP5
     // TAC 계약을 쓴다.
     let _hwp3_origin_guard =

@@ -1321,6 +1321,8 @@ pub(crate) fn line_segs_are_all_synthetic(line_segs: &[LineSeg]) -> bool {
         && line_segs
             .iter()
             .all(|s| s.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0)
+        // A line without a height comes only from a file. The reader keeps such lines, and the layout uses them.
+        && line_segs.iter().any(|s| s.line_height != 0)
 }
 
 /// [#6869] HWPX 저장이 접는(내지 않는) 쪽 번호 위치 컨트롤의 인덱스 — 한 문단에서 첫 번째를

@@ -546,6 +546,10 @@ where
     if let Some(marker) = doc.hwpx_aux_entry(HWP5_ORIGIN_HWPX_MARKER_PATH) {
         z.write_deflated(HWP5_ORIGIN_HWPX_MARKER_PATH, marker)?;
     }
+    let first_margins = crate::model::first_version_margins::HWPX_PART;
+    if let Some(marker) = doc.hwpx_aux_entry(first_margins) {
+        z.write_deflated(first_margins, marker)?;
+    }
     // [#9039] HWP 줄 규칙을 쓰는 HWPX 계보(`/RhwpHwpxOrigin` = 1) — 다시 열 때 같은 저장
     // 줄을 XML 규칙으로 다시 짜지 않도록 값을 그대로 옮긴다.
     if let Some(marker) = doc.hwpx_origin_hwp_line_rules() {

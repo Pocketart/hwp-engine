@@ -555,6 +555,11 @@ where
             b"1".to_vec(),
         ));
     }
+    let first_margins = crate::model::first_version_margins::HWP_STREAM;
+    extra_streams.retain(|(path, _)| path != first_margins);
+    if let Some(bytes) = crate::model::first_version_margins::hwp_stream(doc) {
+        extra_streams.push((first_margins.to_string(), bytes));
+    }
     extra_streams.retain(|(path, _)| path != crate::model::native_font_program::HWP_STREAM);
     if let Some(bytes) = crate::model::native_font_program::encode_with_storage(
         &doc.doc_info,

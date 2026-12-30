@@ -681,6 +681,7 @@ fn parse_hwp_with_cfb(
             crate::model::hyperlink_format::decode(&mut doc, &bytes);
         }
     }
+    crate::model::first_version_margins::restore_from_hwp(&mut doc);
     // 메모 댓글 관계. 읽지 못한 스트림은 원본으로 남긴다.
     if let Some(idx) = doc
         .extra_streams

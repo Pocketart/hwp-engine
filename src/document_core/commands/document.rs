@@ -5,6 +5,7 @@ mod font_line_height;
 mod grown_table_heights;
 mod initial_fields;
 mod legacy_font_outlines;
+pub(crate) mod loaded_table_lines;
 mod metafile_fonts;
 mod nested_row_page_starts;
 mod reflowed_table_frames;
@@ -632,6 +633,8 @@ impl DocumentCore {
         doc.refresh_stale_table_heights();
         doc.rebuild_embedded_exact_font_sources();
         doc.repair_reparsed_split_cell_cache();
+        doc.render_normalization.loaded_table_lines =
+            loaded_table_lines::LoadedTableLines::of(&doc.document);
         doc.prepare_first_layout(storage).map_err(storage_error)?;
         if first_layout == FirstLayout::Waits {
             doc.first_layout_waits = true;
@@ -4024,12 +4027,11 @@ impl DocumentCore {
                 false,
                 &crate::storage::Unbounded,
             );
-            if let Some((_, value)) = doc
-                .hwpx_aux_entries
-                .iter_mut()
-                .find(|(path, _)| path == crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH)
+            if doc
+                .hwpx_aux_entry(crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH)
+                .is_some()
             {
-                *value = crate::model::document::HWP5_ORIGIN_HWPX_PARAGRAPH_AXIS.to_vec();
+                crate::model::first_version_margins::mark_hwpx(&mut doc);
             } else {
                 doc.hwpx_aux_entries.push((
                     crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH.to_string(),
@@ -4061,13 +4063,7 @@ impl DocumentCore {
                 false,
                 &crate::storage::Unbounded,
             );
-            if let Some((_, value)) = doc
-                .hwpx_aux_entries
-                .iter_mut()
-                .find(|(path, _)| path == crate::model::document::HWP5_ORIGIN_HWPX_MARKER_PATH)
-            {
-                *value = crate::model::document::HWP5_ORIGIN_HWPX_PARAGRAPH_AXIS.to_vec();
-            }
+            crate::model::first_version_margins::mark_hwpx(&mut doc);
             if hwp3_origin {
                 Self::push_hwp3_origin_marker(&mut doc);
             }

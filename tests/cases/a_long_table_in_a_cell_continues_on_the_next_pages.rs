@@ -215,3 +215,14 @@ fn the_document_and_the_saved_file_keep_the_inline_table() {
         assert_eq!(before, inline(&saved), "{kind}");
     }
 }
+
+/// A merged cell gives its height to its last row, and this row has no line to divide at.
+#[test]
+fn a_merged_cell_longer_than_a_page_shows_each_line() {
+    for form in ["inline", "floating"] {
+        for kind in ["hwp", "hwpx"] {
+            let name = format!("samples/long-nested-tables/{form}-long-merged-cell-90.{kind}");
+            assert_all_shown(&name, &pages(&open(&name)), 90);
+        }
+    }
+}

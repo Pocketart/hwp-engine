@@ -1,8 +1,13 @@
 //! A nested table that is higher than the page gets a form that can divide.
 //!
-//! An inline table is one letter of its line. It cannot divide, and all that is below the paper would
-//! be on no page. The copy for the layout has a table that floats in the same place. Its rows and
-//! lines continue on the next pages.
+//! Two forms cannot divide, and all that is below the paper would be on no page:
+//!
+//! - An inline table is one letter of its line. The copy for the layout has a table that floats in
+//!   the same place. Its rows and lines continue on the next pages.
+//! - A merged cell gives the space that it needs to its last row. The other cells of this row are
+//!   short, so the row has no line at which the page can end. In the copy, the cell is only in its
+//!   last row, and this row divides at the lines of the cell. In Hancom's program the last row is
+//!   also the long one, but the merged cell starts at its first row.
 //!
 //! The document stays as it is, and so does the saved file. The step reads only the paragraph of
 //! the outer table, and it decides again after each edit of this paragraph. A table that fits on a
@@ -10,7 +15,7 @@
 use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::{HorzAlign, HorzRelTo, TextWrap, VertAlign, VertRelTo};
-use crate::model::table::{Table, TablePageBreak};
+use crate::model::table::{Cell, Table, TablePageBreak};
 use crate::renderer::height_measurer::HeightMeasurer;
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::style_resolver::ResolvedStyleSet;
@@ -71,10 +76,14 @@ impl<S: Storage> Page<'_, S> {
                     continue;
                 };
                 // A table is lower than the table that has it.
-                if !self.is_long(table)? {
+                let Some(rows) = self.long_rows(table)? else {
                     continue;
-                }
-                if table.common.treat_as_char || (divides(table) && self.has_long(table)?) {
+                };
+                if table.common.treat_as_char
+                    || (divides(table)
+                        && (self.long_merged_cell(table, &rows)?.is_some()
+                            || self.has_long(table)?))
+                {
                     return Ok(true);
                 }
             }
@@ -89,16 +98,29 @@ impl<S: Storage> Page<'_, S> {
                 let Control::Table(table) = control else {
                     continue;
                 };
-                if !self.is_long(table)? {
+                if self.long_rows(table)?.is_none() {
                     continue;
                 }
                 if table.common.treat_as_char {
                     float(table);
                     new_line = true;
                 }
-                if divides(table) {
-                    self.divide_in(table)?;
+                if !divides(table) {
+                    continue;
                 }
+                // Each turn has one merged cell less.
+                while let Some(rows) = self.long_rows(table)? {
+                    let Some(cell) = self.long_merged_cell(table, &rows)? else {
+                        break;
+                    };
+                    let last = last_row(&table.cells[cell]);
+                    table.cells[cell].row = last as u16;
+                    table.cells[cell].row_span = 1;
+                    // A repeated row must stay lower than the page.
+                    table.repeat_header &= !table.cells[cell].is_header;
+                    table.rebuild_grid_with_storage(self.storage)?;
+                }
+                self.divide_in(table)?;
             }
             if new_line {
                 // The saved line has the height of the full table.
@@ -108,19 +130,50 @@ impl<S: Storage> Page<'_, S> {
         Ok(())
     }
 
-    fn is_long(&self, table: &Table) -> Result<bool, S::Error> {
+    /// The heights of the rows, if the table is higher than the page.
+    fn long_rows(&self, table: &Table) -> Result<Option<Vec<f64>>, S::Error> {
         let margins =
             i32::from(table.outer_margin_top).saturating_add(i32::from(table.outer_margin_bottom));
         let room = self.body_height.saturating_sub(margins);
         // A table far below the height of the page needs no measuring.
         if highest(table) <= i64::from(room) / 2 {
-            return Ok(false);
+            return Ok(None);
         }
+        let (height, rows) = self.measure(table)?;
+        Ok((height > hwpunit_to_px(room, self.dpi) + 0.5).then_some(rows))
+    }
+
+    fn measure(&self, table: &Table) -> Result<(f64, Vec<f64>), S::Error> {
         let measured = HeightMeasurer::new(self.dpi)
             .with_session_edited(true)
             .measure_table_with_storage(table, 0, 0, self.styles, self.storage)?;
-        Ok(measured.total_height > hwpunit_to_px(room, self.dpi) + 0.5)
+        Ok((measured.total_height, measured.row_heights))
     }
+
+    /// A merged cell that makes its last row higher than the page.
+    fn long_merged_cell(&self, table: &Table, rows: &[f64]) -> Result<Option<usize>, S::Error> {
+        let body = hwpunit_to_px(self.body_height, self.dpi);
+        for (index, cell) in table.cells.iter().enumerate() {
+            let last = last_row(cell);
+            if cell.row_span < 2 || rows.get(last).is_none_or(|&height| height <= body) {
+                continue;
+            }
+            let mut other = self.storage.clone_table(table)?;
+            other.cells[index].row_span = 1;
+            let (_, without) = self.measure(&other)?;
+            if without
+                .get(last)
+                .is_some_and(|&height| height < rows[last] - 0.5)
+            {
+                return Ok(Some(index));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn last_row(cell: &Cell) -> usize {
+    usize::from(cell.row) + usize::from(cell.row_span.max(1)) - 1
 }
 
 fn float(table: &mut Table) {

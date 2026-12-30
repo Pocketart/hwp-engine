@@ -113,6 +113,15 @@ python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=ta
 
 The top of the script says how it selects the documents. All builds use the fonts of the computer.
 
+**Files**: this tool opens each document, saves it as HWP and as HWPX, and opens the saved files again. `check` writes one line for
+each document, with a hash of its pages, its content and each part of the saved files. Two builds that write the same lines open
+and save the same documents. `time` measures each step:
+
+```bash
+cargo run --profile release-test --example files -- check samples > new.txt
+cargo run --profile release-test --example files -- time 5 samples/hwpx/exam_kor.hwpx
+```
+
 **Long tables** without a PDF. The first command makes documents with random tables. The second one counts the lines that
 are on no page:
 

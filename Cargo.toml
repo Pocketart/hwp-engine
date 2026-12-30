@@ -597,6 +597,10 @@ name = "build_square_stamp_cell_fixture"
 path = "tools/fixture_generators/build_square_stamp_cell_fixture.rs"
 
 [[example]]
+name = "files"
+path = "measure/files.rs"
+
+[[example]]
 name = "font_metric_coverage_worker"
 path = "tools/diagnostics/font_metric_coverage_worker.rs"
 

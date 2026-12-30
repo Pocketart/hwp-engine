@@ -32,6 +32,7 @@ mod edit_styles;
 mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod range_history;
+mod shared_snapshot;
 use page_cache::{OutputCache, PageCache};
 
 // 문서별 보유 입력 상한. 레이어 트리에는 Native 스냅샷 한 건까지 담을 수 있다.
@@ -245,10 +246,9 @@ pub(crate) struct RenderNormalizationState {
 type BinDataRetention =
     Arc<std::collections::BTreeSet<commands::bin_data_prune::BinDataRetentionKey>>;
 
-#[derive(Clone)]
 struct DocumentSnapshot {
     id: u32,
-    document: Document,
+    document: shared_snapshot::SharedDocument,
     text_reflowed_tables: table_reflow_owners::TableReflowSnapshot,
     loaded_unreferenced_bin_data: BinDataRetention,
 }
@@ -438,6 +438,8 @@ pub struct DocumentCore {
         RefCell<HashMap<usize, Vec<queries::doc_tree_nav::OverflowLink>>>,
     /// Undo/Redo용 Document 스냅샷 저장소 (ID → Document 클론)
     snapshot_store: Vec<DocumentSnapshot>,
+    /// The snapshot that the document was last equal to. The next one shares its parts.
+    snapshot_base: Option<u32>,
     /// 다음 스냅샷 ID
     pub(crate) next_snapshot_id: u32,
     /// [#5769] Undo/Redo용 삭제 조각 저장소 (ID → DeleteFragment).
@@ -897,6 +899,7 @@ impl DocumentCore {
             event_log: Vec::new(),
             overflow_links_cache: RefCell::new(HashMap::new()),
             snapshot_store: Vec::new(),
+            snapshot_base: None,
             next_snapshot_id: 0,
             fragment_store: Vec::new(),
             next_fragment_id: 0,

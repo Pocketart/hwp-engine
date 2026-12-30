@@ -34,6 +34,7 @@ thread_local! {
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_SNAPSHOT_PARAGRAPHS_COPIED: Cell<u64> = const { Cell::new(0) };
     static THREAD_BODY_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
     static THREAD_STYLES_RESOLVED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLE_PARTS_EXAMINED: Cell<u64> = const { Cell::new(0) };
@@ -237,6 +238,16 @@ pub fn thread_tables_measured() -> u64 {
 
 pub(crate) fn record_table_measured() {
     THREAD_TABLES_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Body paragraphs that undo snapshots of this thread copied, because no paragraph of the
+/// snapshot before was equal.
+pub fn thread_snapshot_paragraphs_copied() -> u64 {
+    THREAD_SNAPSHOT_PARAGRAPHS_COPIED.with(Cell::get)
+}
+
+pub(crate) fn record_snapshot_paragraph_copied() {
+    THREAD_SNAPSHOT_PARAGRAPHS_COPIED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Times that this thread composed a paragraph of the body for the pages.

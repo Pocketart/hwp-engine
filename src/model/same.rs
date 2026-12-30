@@ -102,6 +102,25 @@ macro_rules! same_struct {
     )*};
 }
 
+/// For a type that a snapshot stores in two parts. The first part has its own comparison.
+macro_rules! same_struct_in_parts {
+    ($type:ident, $first:ident { $($field:ident),* $(,)? } { $($rest:ident),* $(,)? }) => {
+        impl $type {
+            /// True if all fields are the same, except those of the second part.
+            pub(crate) fn $first(&self, other: &Self) -> bool {
+                let Self { $($field,)* $($rest: _,)* } = self;
+                $($field.same(&other.$field))&&*
+            }
+        }
+
+        impl Same for $type {
+            fn same(&self, other: &Self) -> bool {
+                self.$first(other) $(&& self.$rest.same(&other.$rest))*
+            }
+        }
+    };
+}
+
 macro_rules! same_enum {
     ($($type:ident { $($variant:ident),* $(,)? })*) => {$(
         impl Same for $type {
@@ -237,7 +256,6 @@ same_struct! {
     Document { header, doc_properties, doc_info, sections, preview, bin_data_content, extra_streams, hwpx_aux_entries, is_hwp3_variant, is_hwpx_variant, provenance, memo_parents }
     FileHeader { version, flags, compressed, encrypted, distribution, raw_data }
     DocProperties { raw_data, section_count, page_start_num, footnote_start_num, endnote_start_num, picture_start_num, table_start_num, equation_start_num, caret_list_id, caret_para_id, caret_char_pos }
-    DocInfo { bin_data_list, font_faces, border_fills, char_shapes, tab_defs, numberings, bullets, para_shapes, styles, extra_records, print_method, raw_stream, bullet_count, memo_shape_count, memo_properties_xml, distribute_doc_data_removed, raw_stream_dirty, hwpx_head_tail, hwpml_version, raw_provenance }
     Section { section_def, paragraphs, trailing_lists, raw_stream, raw_provenance }
     Preview { image, text }
     BinDataContent { id, data, extension }
@@ -255,7 +273,6 @@ same_struct! {
     RawRecord { tag_id, level, data }
     DocInfoSeal { model_digest, raw_digest, record_seals }
     SectionDef { flags, column_spacing, line_grid, char_grid, default_tab_spacing, page_num, page_num_type, picture_num, table_num, equation_num, page_def, footnote_shape, endnote_shape, page_border_fill, hide_header, hide_footer, hide_master_page, hide_border, hide_fill, first_page_border, first_page_fill, hide_empty_line, text_direction, outline_numbering_id, memo_shape_id, raw_ctrl_extra, extra_page_border_fills, extra_child_records, master_pages }
-    Paragraph { char_count, control_mask, para_shape_id, style_id, column_type, raw_break_type, page_break_synthesized, text, char_offsets, literal_figure_spaces, unpaired_surrogates, nb_space_control_indices, char_shapes, line_segs, hwp3_saved_space_corrections, layout_space_metrics, layout_object_projection, source_terminal_inline_shape_line, layout_float_band, layout_field_values, hwpx_axis_shift, layout_only_fill_lines, source_line_seg_vertical_pos, rebuilt_source_line_frame, layout_stored_first_origin, layout_owns_row_height, layout_rebased_body_axis, layout_cell_grid, range_tags, field_ranges, orphan_field_ends, controls, ctrl_data_records, char_count_msb, raw_header_extra, has_para_text, tab_extended, title_marks, markpen_marks, numbering_restart, stored_text_partition_dirty, cell_format_vpos_dirty, cell_vpos_reset, stored_flow_shifted, cell_lines_edited, created_table_cell, numbering_marker }
     SectionTail { records, memo_seal, projection_seal }
     SectionSeal { model_digest, raw_digest, from_viewtext, preserves_source_line_cache }
     PreviewImage { format, data }
@@ -343,6 +360,18 @@ same_struct! {
     EffectColor { color_type, scheme_idx, system_idx, preset_idx, rgb }
     TextClipPath { commands, even_odd }
     EffectRgb { r, g, b }
+}
+
+same_struct_in_parts! {
+    Paragraph, same_content
+    { char_count, control_mask, para_shape_id, style_id, column_type, raw_break_type, page_break_synthesized, text, char_offsets, literal_figure_spaces, unpaired_surrogates, nb_space_control_indices, char_shapes, hwp3_saved_space_corrections, layout_space_metrics, layout_object_projection, source_terminal_inline_shape_line, layout_float_band, layout_field_values, hwpx_axis_shift, layout_only_fill_lines, rebuilt_source_line_frame, layout_stored_first_origin, layout_owns_row_height, layout_rebased_body_axis, layout_cell_grid, range_tags, field_ranges, orphan_field_ends, controls, ctrl_data_records, char_count_msb, raw_header_extra, has_para_text, tab_extended, title_marks, markpen_marks, numbering_restart, stored_text_partition_dirty, cell_format_vpos_dirty, cell_vpos_reset, cell_lines_edited, created_table_cell, numbering_marker }
+    { line_segs, source_line_seg_vertical_pos, stored_flow_shifted }
+}
+
+same_struct_in_parts! {
+    DocInfo, same_without_bytes
+    { bin_data_list, font_faces, border_fills, char_shapes, tab_defs, numberings, bullets, para_shapes, styles, extra_records, print_method, bullet_count, memo_shape_count, memo_properties_xml, distribute_doc_data_removed, raw_stream_dirty, hwpx_head_tail, hwpml_version, raw_provenance }
+    { raw_stream }
 }
 
 same_enum! {

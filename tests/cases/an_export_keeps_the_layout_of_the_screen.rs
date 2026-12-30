@@ -3,6 +3,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::diagnostics::browser_width_counters::thread_full_layouts;
+use rhwp::diagnostics::perf_counters::WorkCounters;
 use rhwp::document_core::CanvasMetricReply;
 use rhwp::paint::profile::RenderProfile;
 use rhwp::paint::LayerJsonOptions;
@@ -166,21 +167,33 @@ fn an_edit_a_setting_or_other_widths_need_a_new_layout() {
 /// the screen, not those of the export.
 #[test]
 fn an_edit_after_an_export_continues_the_layout_of_the_screen() {
-    let [mut core, mut plain] = [(); 2].map(|()| open(SAMPLES[0]));
+    let [mut core, mut plain] = [(); 2].map(|()| open("samples/exam_kor.hwp"));
     for doc in [&mut core, &mut plain] {
         use_browser_widths(doc, 1);
     }
+    let sections = &core.document().sections;
+    let section = (0..sections.len())
+        .max_by_key(|&index| sections[index].paragraphs.len())
+        .unwrap();
+    let mut shares = Vec::new();
     for tenth in [5, 9, 8, 3, 9] {
-        let paragraphs = &core.document().sections[0].paragraphs;
-        let para = (paragraphs.len() * tenth / 10..paragraphs.len())
+        let paragraphs = &core.document().sections[section].paragraphs;
+        let count = paragraphs.len();
+        let para = (count * tenth / 10..count)
             .find(|&para| {
                 paragraphs[para].controls.is_empty() && paragraphs[para].text.chars().count() > 3
             })
             .unwrap();
         for doc in [&mut core, &mut plain] {
-            doc.split_paragraph_native(0, para, 2, None).unwrap();
+            let before = WorkCounters::current();
+            doc.split_paragraph_native(section, para, 2, None).unwrap();
+            let done = WorkCounters::current().since(before).typeset_paragraphs;
+            shares.push(done as f64 / count as f64);
         }
         assert!(screen(&core) == screen(&plain), "Return at {tenth}0%");
         export_all(&mut core);
     }
+    // Without this the test checks nothing: the edits must use the kept pages, also after an export.
+    let last = &shares[shares.len() - 2..];
+    assert!(last.iter().all(|&share| share < 0.7), "{shares:?}");
 }

@@ -4513,116 +4513,37 @@ impl DocumentCore {
         parent_para_idx: usize,
         path_json: &str,
     ) -> Result<String, HwpError> {
-        use crate::renderer::render_tree::{RenderNode, RenderNodeType};
-
         let path = Self::parse_table_path(path_json)?;
-        // 표가 존재하는지 검증
-        let _table = self.resolve_table_by_path(section_idx, parent_para_idx, &path)?;
+        let model = self.resolve_table_by_path(section_idx, parent_para_idx, &path)?;
+        let address = super::table_nodes::TableAddress {
+            section: section_idx,
+            parent_para: parent_para_idx,
+            path: &path,
+        };
 
-        // 렌더 트리에서 TextRun의 cell_context.path가 일치하는 TableCell의 부모 Table 노드를 찾는다
-        fn find_nested_table_cells(
-            node: &RenderNode,
-            parent_para: usize,
-            path: &[(usize, usize, usize)],
-            page_idx: usize,
-            result: &mut Vec<String>,
-        ) -> bool {
-            if node.node_type.is_page_area() {
-                return false;
-            }
-            // Table 노드를 발견하면 자식 TableCell 중 TextRun의 cell_context가 경로와 일치하는지 확인
-            if let RenderNodeType::Table(_) = node.node_type {
-                // 이 테이블의 셀에서 TextRun을 찾아 경로 매칭 여부 확인
-                fn check_table_match(
-                    node: &RenderNode,
-                    parent_para: usize,
-                    path: &[(usize, usize, usize)],
-                ) -> bool {
-                    if let RenderNodeType::TextRun(ref tr) = node.node_type {
-                        return tr.cell_context.as_ref().map_or(false, |ctx| {
-                            ctx.parent_para_index == parent_para
-                                && ctx.path.len() == path.len()
-                                && ctx.path.iter().zip(path.iter()).enumerate().all(
-                                    |(i, (a, b))| {
-                                        if i < path.len() - 1 {
-                                            // 중간 경로: 전체 매칭 (어떤 셀/문단을 경유하는지)
-                                            a.control_index == b.0
-                                                && a.cell_index == b.1
-                                                && a.cell_para_index == b.2
-                                        } else {
-                                            // 마지막 경로: control_index만 매칭 (이 표의 모든 셀 포함)
-                                            a.control_index == b.0
-                                        }
-                                    },
-                                )
-                        });
-                    }
-                    for child in &node.children {
-                        // 중첩 표는 별도로 검사하고 머리말·꼬리말·바탕쪽의 칸은 제외한다.
-                        if child.node_type.is_page_area()
-                            || matches!(child.node_type, RenderNodeType::Table(_))
-                        {
-                            continue;
-                        }
-                        if check_table_match(child, parent_para, path) {
-                            return true;
-                        }
-                    }
-                    false
-                }
-
-                if check_table_match(node, parent_para, path) {
-                    // 편집 영역을 제외한 원래 본문 셀 번호를 유지한다.
-                    for (cell_idx, child) in node
-                        .children
-                        .iter()
-                        .filter(|child| !child.node_type.is_page_area())
-                        .enumerate()
-                    {
-                        if let RenderNodeType::TableCell(ref cn) = child.node_type {
-                            result.push(format!(
-                                "{{\"cellIdx\":{},\"row\":{},\"col\":{},\"rowSpan\":{},\"colSpan\":{},\"pageIndex\":{},\"x\":{:.1},\"y\":{:.1},\"w\":{:.1},\"h\":{:.1}}}",
-                                cell_idx, cn.row, cn.col, cn.row_span, cn.col_span,
-                                page_idx,
-                                child.bbox.x, child.bbox.y, child.bbox.width, child.bbox.height
-                            ));
-                        }
-                    }
-                    return true;
-                }
-            }
-
-            for child in &node.children {
-                if find_nested_table_cells(child, parent_para, path, page_idx, result) {
-                    return true;
-                }
-            }
-            false
-        }
-
-        let mut cells = Vec::new();
-        let total_pages = self.page_count() as usize;
-        let mut found = false;
-        for page_num in 0..total_pages {
-            // Studio에서 보이거나 prefetch된 페이지는 이미 cache에 있다. 객체 선택
-            // 때마다 같은 페이지를 다시 조판하면 keydown을 수백 ms 막으므로, 문서
-            // mutation 시 함께 무효화되는 표준 page-tree cache를 재사용한다 (#4252).
-            // 본문 표다. 같은 문단·컨트롤 번호의 머리말·꼬리말 표 칸을 잡지 않는다.
-            if self.with_page_tree_cached(page_num as u32, |tree| {
-                Ok(find_nested_table_cells(
-                    &tree.root,
-                    parent_para_idx,
-                    &path,
-                    page_num,
-                    &mut cells,
-                ))
-            })? {
-                found = true;
-            } else if found {
-                // 이전 페이지에서 표를 찾았으나 이 페이지에는 없음 → 표가 끝남
-                break;
-            }
-        }
+        let cells = self
+            .read_pages_of_control(
+                section_idx,
+                parent_para_idx,
+                &path,
+                0,
+                super::Pages::All,
+                |core, page| {
+                    // Studio에서 보이거나 prefetch된 페이지는 이미 cache에 있다. 객체 선택
+                    // 때마다 같은 페이지를 다시 조판하면 keydown을 수백 ms 막으므로, 문서
+                    // mutation 시 함께 무효화되는 표준 page-tree cache를 재사용한다 (#4252).
+                    // 본문 표다. 같은 문단·컨트롤 번호의 머리말·꼬리말 표 칸을 잡지 않는다.
+                    core.with_page_tree_cached(page, |tree| {
+                        Ok(address.find(&tree.root).map(|node| {
+                            let mut cells = Vec::new();
+                            let page = page as usize;
+                            super::table_nodes::push_cell_boxes(node, page, model, &mut cells);
+                            cells
+                        }))
+                    })
+                },
+            )?
+            .concat();
 
         if cells.is_empty() {
             return Err(HwpError::RenderError(format!(

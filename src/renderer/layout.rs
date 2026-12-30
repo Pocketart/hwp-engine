@@ -11709,11 +11709,12 @@ impl LayoutEngine {
                 if let Some(origin) = col_content
                     .paragraph_float_placements
                     .iter()
-                    .find_map(|(&(pi, _), placement)| {
-                        (pi == item_para)
-                            .then_some(placement.stored_host_origin)
-                            .flatten()
+                    .filter(|((owner, _), _)| *owner == item_para)
+                    .filter_map(|((_, control), placement)| {
+                        Some((*control, placement.stored_host_origin?))
                     })
+                    .min_by_key(|(control, _)| *control)
+                    .map(|(_, origin)| origin)
                     // 같은 문단의 글자처럼 취급 표가 바로 앞에서 이 host 줄을 놓았으면 흐름은 이미
                     // 그 줄 끝에 있다. 원점으로 되돌리면 표 위 틈의 후속 문단이 그 줄과 겹친다.
                     .filter(|_| {
@@ -12431,31 +12432,39 @@ impl LayoutEngine {
                         spacing_after,
                     )
                 });
-                for (&(owner, _), placement) in &col_content.paragraph_float_placements {
-                    if owner == item_para
-                        && matches!(
-                            placement.flow,
-                            super::float_placement::ParagraphFloatFlow::StoredPicture { .. }
-                                | super::float_placement::ParagraphFloatFlow::StoredPictureGroup { .. }
-                                | super::float_placement::ParagraphFloatFlow::InlineHostPicture { .. }
-                                | super::float_placement::ParagraphFloatFlow::ComputedEmptyHost { .. }
-                        )
-                    {
-                        new_y =
-                            col_area.y + placement.paragraph_end(new_y - col_area.y, spacing_after);
-                    }
-                    if owner == item_para
-                        && matches!(
-                            placement.flow,
-                            super::float_placement::ParagraphFloatFlow::NextLine
-                                | super::float_placement::ParagraphFloatFlow::CoanchoredTable
-                                | super::float_placement::ParagraphFloatFlow::SplitHost { .. }
-                                | super::float_placement::ParagraphFloatFlow::EmptyHost
-                        )
-                    {
-                        // SplitHost는 표 뒤에도 같은 문단의 글줄이 남는다.
-                        // 표 전체가 들어가도 뒤 글줄이 다음 단에서 시작하면
-                        // 문단 뒤 간격은 조판과 같이 마지막 글줄에서만 소비한다.
+                // The placements have no order. Thus the lowest end of them closes the paragraph.
+                let end_after = |after: &dyn Fn(
+                    &super::float_placement::ParagraphFloatPlacement,
+                ) -> Option<f64>| {
+                    (col_content.paragraph_float_placements.iter())
+                        .filter(|((owner, _), _)| *owner == item_para)
+                        .filter_map(|(_, placement)| after(placement))
+                        .reduce(f64::max)
+                };
+                let pictures_end = end_after(&|placement| {
+                    matches!(
+                        placement.flow,
+                        super::float_placement::ParagraphFloatFlow::StoredPicture { .. }
+                            | super::float_placement::ParagraphFloatFlow::StoredPictureGroup { .. }
+                            | super::float_placement::ParagraphFloatFlow::InlineHostPicture { .. }
+                            | super::float_placement::ParagraphFloatFlow::ComputedEmptyHost { .. }
+                    )
+                    .then(|| placement.paragraph_end(new_y - col_area.y, spacing_after))
+                });
+                if let Some(end) = pictures_end {
+                    new_y = col_area.y + end;
+                }
+                let tables_end = end_after(&|placement| {
+                    matches!(
+                        placement.flow,
+                        super::float_placement::ParagraphFloatFlow::NextLine
+                            | super::float_placement::ParagraphFloatFlow::CoanchoredTable
+                            | super::float_placement::ParagraphFloatFlow::SplitHost { .. }
+                            | super::float_placement::ParagraphFloatFlow::EmptyHost
+                    )
+                    .then(|| {
+                        // Text of the paragraph follows the table of a `SplitHost`. It can start in the next column.
+                        // The space after the paragraph comes only after its last line.
                         let closing_spacing = if placement.split_host_prefix().is_some()
                             && matches!(
                                 item,
@@ -12465,10 +12474,12 @@ impl LayoutEngine {
                         } else {
                             spacing_after
                         };
-                        new_y = col_area.y
-                            + placement.paragraph_end(new_y - col_area.y, closing_spacing);
-                        owns_flow_floor = true;
-                    }
+                        placement.paragraph_end(new_y - col_area.y, closing_spacing)
+                    })
+                });
+                if let Some(end) = tables_end {
+                    new_y = col_area.y + end;
+                    owns_flow_floor = true;
                 }
                 // The same saved endpoint closes pagination and paint. Adding
                 // a formatted height here would count leading spacing again

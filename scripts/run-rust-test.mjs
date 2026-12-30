@@ -11,6 +11,7 @@ import {
 } from './rust-test-suite-manifest.mjs';
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
+const MANIFEST_SCRIPT = path.join(path.dirname(SCRIPT_PATH), 'rust-test-suite-manifest.mjs');
 const CASE_NAME = /^[a-z][a-z0-9_]*$/;
 
 export function resolveCasePlan(caseName, root = ROOT) {
@@ -80,6 +81,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === SCRIPT_PATH) {
       arguments_.shift();
     }
 
+    if (!printOnly) {
+      // A new or a much longer file can move tests to another suite. Without this step cargo does not find them.
+      const prepared = spawnSync(process.execPath, [MANIFEST_SCRIPT, '--prepare'], {
+        cwd: ROOT,
+        stdio: ['ignore', 'ignore', 'inherit'],
+      });
+      if (prepared.status !== 0) {
+        throw prepared.error ?? new Error('the test suites are not prepared');
+      }
+    }
     const plan = resolveCasePlan(caseName);
     const cargoArguments = cargoTest
       ? cargoTestArguments(plan, arguments_)

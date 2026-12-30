@@ -57,7 +57,6 @@ This software is based in part on the work of the Independent JPEG Group.
 | ml-dsa | 0.1.3 | Apache-2.0 OR MIT | RustCrypto/signatures | ML-DSA-65·hybrid 서명 |
 | mimalloc | 3.7.3 | MIT | microsoft/mimalloc | Native 프로그램의 메모리 할당 |
 | ml-kem | 0.3.8 | Apache-2.0 OR MIT | RustCrypto/KEMs | ML-KEM-768 공개키 봉인 |
-| office_oxide | 0.1.9 | MIT OR Apache-2.0 | yfedoseev/office_oxide | `pdf-import` optional 호환성 제약; PDF 전이 의존성 |
 | paste | 1.0.15 | MIT OR Apache-2.0 | dtolnay/paste | 매크로 보조 |
 | pbkdf2 | 0.13.0 | MIT OR Apache-2.0 | RustCrypto/password-hashes | HWPX 키 파생 |
 | pcx | 0.2.5 | MIT OR Apache-2.0 OR WTFPL | kryptan/pcx | PCX 이미지 디코딩 |

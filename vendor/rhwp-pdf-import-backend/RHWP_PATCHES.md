@@ -106,7 +106,6 @@ PostScript 이름에서 임의 suffix를 잘라 family를 추정하지 않는다
   image decoder를 유지한다. CMYK 경로의 기존 반전·색 변환 의미를 보존한다.
 - typed `ImportResourceLimit`과 sticky fatal 상태를 사용한다. rhwp frontend는 작업 경계에서
   이 상태를 다시 확인하고 최초의 정적 실패 사유를 보존한다. 다음 문서는 새 budget을 사용한다.
-- `office_oxide =0.1.9`를 호환성 제약으로 고정한다.
 - 제한된 ToUnicode CMap은 전역 cache를 우회하고 요청별 source/scan/확장 예산을 사용한다.
   lazy clone은 raw bytes와 parsed 결과를 Arc로 공유하며 원래 budget을 보존한다.
   비ASCII hex 입력을 byte 경계로 잘라 panic하는 경로를 제거했다.
@@ -568,3 +567,11 @@ owner가 작업 만료를 알리면 같은 요청을 실패로 전환한다. 기
   것과 실제로 큰 범위의 거부는 유지한다. 정식 회귀는
   `tests/cases/issue_8919_pdf_cmap_range_entries.rs`이고, 기존 `issue_7911_pdf_resource_limits.rs`의 CMap 경계
   검사는 바뀌지 않는다.
+
+## Removed parts, 30 December 2026
+
+rocket-hwp uses this package only to read PDF files. These parts of PDFOxide are not here:
+
+- The export to and the import from Office documents, and the package `office_oxide`.
+- The programs that write, edit, sign, redact, draw or check PDF files, and the search in many files.
+- The interfaces for C, Python and JavaScript, the text recognition, the benchmarks and the programs of the command line.

@@ -238,10 +238,6 @@ pub mod elements;
 /// Cross-platform-safe filename slug helpers (shared, pure).
 pub mod filename;
 pub mod outline;
-/// True/destructive redaction + document sanitization (#231).
-pub mod redaction;
-/// Split a PDF into multiple PDFs at outline (bookmark) boundaries (#482).
-pub mod split_bookmarks;
 /// PDF logical structure (Tagged PDFs)
 pub mod structure;
 
@@ -254,88 +250,17 @@ pub mod converters;
 // Pipeline architecture for text extraction
 pub mod pipeline;
 
-// PDF writing/creation (v0.3.0)
-pub mod writer;
-
-// HTML + CSS → PDF pipeline (v0.3.35, issue #248). Hand-rolled tokenizer,
-// parser, selector matcher, cascade, layout glue, paginator, and paint
-// emitter. MIT/Apache-only deps (no MPL); see deny.toml + the v0.3.35
-// pre-flight audit doc for the rationale.
-pub mod html_css;
-
 // FDF/XFDF form data export (v0.3.3)
 pub mod fdf;
 
-// XFA forms support (v0.3.2)
-pub mod xfa;
-
-// PDF editing (v0.3.0)
-pub mod editor;
-
 // Text search (v0.3.0)
 pub mod search;
-
-// Page rendering to images (optional, v0.3.0)
-#[cfg(feature = "rendering")]
-#[cfg_attr(docsrs, doc(cfg(feature = "rendering")))]
-pub mod rendering;
-
-// Debug visualization for PDF analysis (optional, v0.3.0)
-#[cfg(feature = "rendering")]
-#[cfg_attr(docsrs, doc(cfg(feature = "rendering")))]
-pub mod debug;
-
-// Digital signatures (optional, v0.3.0)
-#[cfg(feature = "signatures")]
-#[cfg_attr(docsrs, doc(cfg(feature = "signatures")))]
-pub mod signatures;
-
-// Parallel page extraction (optional, v0.3.10)
-#[cfg(feature = "parallel")]
-#[cfg_attr(docsrs, doc(cfg(feature = "parallel")))]
-pub mod parallel;
-
-// Batch processing API (v0.3.10)
-#[cfg(not(target_arch = "wasm32"))]
-pub mod batch;
-
-// PDF/A compliance validation (v0.3.0)
-pub mod compliance;
-
-// High-level API (v0.3.0)
-pub mod api;
 
 // Re-export specific types from pipeline for use by converters
 pub use pipeline::XYCutStrategy;
 
 // Configuration
 pub mod config;
-
-// Hybrid classical + ML orchestration
-pub mod hybrid;
-
-// OCR - PaddleOCR via a pluggable inference backend (optional).
-// Native ONNX Runtime when `ocr` is on; otherwise the pure-Rust
-// `tract` backend (`ocr-tract`, which `ml` implies and the
-// browser/Deno/edge `wasm-ocr` build uses — issue #524). Exposing OCR
-// wherever the tract backend is available costs only the small OCR
-// module itself and keeps it host-testable without a native dylib.
-#[cfg(any(feature = "ocr", feature = "ocr-tract"))]
-#[cfg_attr(docsrs, doc(cfg(any(feature = "ocr", feature = "ocr-tract"))))]
-pub mod ocr;
-
-// C FFI for Go, Node.js, C# bindings (not available on wasm32)
-#[cfg(not(target_arch = "wasm32"))]
-pub mod ffi;
-
-// Python bindings (optional)
-#[cfg(feature = "python")]
-mod python;
-
-// WASM bindings (optional)
-#[cfg(any(target_arch = "wasm32", test))]
-#[cfg(feature = "wasm")]
-pub mod wasm;
 
 // Re-exports
 pub use annotation_types::{
@@ -351,10 +276,6 @@ pub use error::{Error, Result};
 pub use extractors::images::{PdfFilter, PdfImageHandle};
 pub use layout::PageText;
 pub use outline::{Destination, OutlineItem};
-pub use redaction::{
-    redact_content_stream, Classification, FontInfoMetrics, OcgPolicy, RedactionOptions,
-    RedactionRegion, RedactionReport, RegionSet,
-};
 pub use structured::{ColumnMode, RegionRole, StructuredPage, StructuredRegion};
 
 // Global font cache for batch processing
@@ -364,9 +285,6 @@ pub use fonts::global_cache::{
 
 // Global CMap cache management
 pub use fonts::cmap::{clear_cmap_cache, cmap_cache_size};
-
-#[cfg(feature = "parallel")]
-pub use parallel::{extract_all_markdown_parallel, extract_all_text_parallel, ParallelExtractor};
 
 // Internal utilities
 pub(crate) mod utils {

@@ -11,5 +11,12 @@ same kinds of pages with other content. So they show how the time grows with the
 - photos of up to 540 kB, a chart, signatures and colored cells
 - in the document of 350 pages: 499 tables
 
+`IceRD-NNN` is a research report with 25, 50, 100, 150 or 200 pages. Each one has:
+
+- many sections, 40 in the document of 200 pages, with upright and wide pages
+- photos beside the text and photos that lie on each other
+- charts, wide tables, and tables with long text in their cells that continue on the next pages
+- in the document of 200 pages: 215 tables
+
 `tests/fixtures/stress/results.tsv` has the pages and the wrong lines of each file.
 [docs/BUILDING.md](../../docs/BUILDING.md#test) says how to add a document.

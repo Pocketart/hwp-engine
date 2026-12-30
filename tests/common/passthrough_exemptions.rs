@@ -1117,4 +1117,22 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("bookmark_edited"),
         "책갈피를 지운 뒤 주소 공통 후처리에 맡긴다. 그 helper가 구역 raw_stream을 비우고 다시 조판한다(바탕쪽은 구역 정의도 옮긴다).",
     ),
+    (
+        "canvas_metric_requests.rs",
+        "collect_new_canvas_metric_requests",
+        Exempt::SessionState,
+        "It reads the document and changes only the browser widths of this session.",
+    ),
+    (
+        "first_layout.rs",
+        "finish_opening",
+        Exempt::WholeDocument,
+        "It is the last part of the opening. It does the first layout and seals the bytes that were read.",
+    ),
+    (
+        "kept_layout.rs",
+        "forget_kept_layout",
+        Exempt::SessionState,
+        "It drops a layout that is not in use. The document does not change.",
+    ),
 ];

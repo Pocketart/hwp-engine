@@ -120,8 +120,11 @@ impl DocumentCore {
             *lines = new.clone();
         }
         self.composed[section][para] = new;
-        // The next layout for a different reason measures the new runs.
+        // The next layout for a different reason measures the new runs, and it starts at them.
         self.mark_paragraph_dirty(section, para);
+        if let Some(change) = &mut self.render_normalization.edits.known(section).change {
+            change.also(para, true);
+        }
         self.forget_kept_layout();
         self.invalidate_page_tree_cache();
         true
@@ -148,7 +151,7 @@ impl DocumentCore {
             && self.dirty_sections.len() == sections
             && self.dirty_sections.iter().all(|dirty| !dirty)
             && self.edit_styles.all_pages_have(&profile)
-            && self.render_normalization.edits.uses_saved_rules(section) == saved_rules
+            && self.render_normalization.edits.known(section).saved_rules == saved_rules
             && !loses_owner_of_lines
             && !profile.legacy_hwp3_stored_geometry()
             && self.document.sections[section]

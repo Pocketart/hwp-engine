@@ -1588,7 +1588,9 @@ async function initializeDocument(
   docInfo: DocumentInfo,
   displayName: string,
   signal: AbortSignal,
-  options: { suppressDialogs?: boolean; suppressLocalFontPrompt?: boolean; preserveStatus?: boolean } = {},
+  options: { suppressDialogs?: boolean; suppressLocalFontPrompt?: boolean; preserveStatus?: boolean;
+    /** The text of the status bar at the end. The pages are known only after the first layout. */
+    openedText?: (pages: number, layoutMs: number) => string } = {},
 ): Promise<void> {
   const msg = options.preserveStatus ? null : sbMessage();
   try {
@@ -1605,7 +1607,7 @@ async function initializeDocument(
     // 실제 프로그램을 먼저 확정한 뒤 같은 문서 정보로 공급과 view를 준비한다.
     await wasm.prepareDeclaredFontEnvironment(canvasView?.getRenderBackend());
     signal.throwIfAborted();
-    docInfo = wasm.getDocumentInfo();
+    docInfo = wasm.getOpeningInfo();
     setDocumentFontSubstitutions(docInfo.fontSubstitutions);
     currentDocumentFonts = [...new Set([
       ...(docInfo.fontsUsed ?? []),
@@ -1622,6 +1624,11 @@ async function initializeDocument(
       }, extensionViewerSettings);
     }
     console.log('[initDoc] 2. 폰트 로딩 완료');
+    // The fonts are ready, so the first layout can use their widths.
+    const layoutStart = performance.now();
+    await wasm.prepareFirstLayout(canvasView?.getRenderBackend() ?? 'canvas2d', () => !signal.aborted);
+    const layoutMs = performance.now() - layoutStart;
+    signal.throwIfAborted();
     await updateLoadProgress(75, '문서 상태 적용 중...', signal, msg);
     totalSections = docInfo.sectionCount ?? 1;
     sbSection().textContent = t('ui.sbSection.text', { p1: 1, p2: totalSections });
@@ -1670,7 +1677,7 @@ async function initializeDocument(
     signal.throwIfAborted();
     inputHandler?.activateWithCaretPosition();
     // 최종 단계 뒤에는 비동기 작업이 없으므로 100% progress paint를 기다리지 않는다.
-    if (msg) msg.textContent = displayName;
+    if (msg) msg.textContent = options.openedText?.(wasm.pageCount, layoutMs) ?? displayName;
     pendingInitialization = null;
     console.log('[initDoc] 9. 완료');
 
@@ -1810,6 +1817,7 @@ async function loadDocumentForOpen(
     return imported;
   }
   try {
+    wasm.delayNextLayout();
     return wasm.loadDocument(data, fileName);
   } catch (error) {
     if (!isPasswordRequiredError(error)) throw error;
@@ -2017,7 +2025,9 @@ async function loadBytes(
       );
       await updateLoadProgress(50, '문서 초기화 중...', signal);
       const elapsed = performance.now() - startTime;
-      await initializeDocument(docInfo, t('ui.sbMessage.filePagesTimed', { p1: fileName, p2: docInfo.pageCount, p3: elapsed.toFixed(1) }), signal, {
+      await initializeDocument(docInfo, fileName, signal, {
+        openedText: (pages, layoutMs) => t('ui.sbMessage.filePagesTimed',
+          { p1: fileName, p2: pages, p3: (elapsed + layoutMs).toFixed(1) }),
         suppressDialogs: options.suppressDialogs,
       });
       retireViewportSession();

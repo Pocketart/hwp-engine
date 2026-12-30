@@ -28,6 +28,8 @@ pub use pdf_import_session::PdfImportSession;
 pub mod builders;
 mod canvas_metric_requests;
 mod canvas_metrics;
+mod first_layout;
+pub(crate) use first_layout::FirstLayout;
 mod kept_layout;
 mod kept_page_fonts;
 mod kept_width_requests;
@@ -318,6 +320,8 @@ pub struct DocumentCore {
     pub(crate) canvas_metrics: Option<canvas_metrics::CanvasMetricSession>,
     /// The layout with the other widths, while the document stays the same.
     kept_layout: Option<Box<kept_layout::KeptLayout>>,
+    /// The document is open, but `finish_opening` was not called yet. No function does a layout.
+    first_layout_waits: bool,
     kept_page_fonts: RefCell<kept_page_fonts::KeptPageFonts>,
     // Preserve request identity across document and font-session replacement.
     last_canvas_metric_ticket: u64,
@@ -839,6 +843,7 @@ impl DocumentCore {
             native_pua_fonts: Default::default(),
             canvas_metrics: None,
             kept_layout: None,
+            first_layout_waits: false,
             kept_page_fonts: Default::default(),
             last_canvas_metric_ticket: 0,
             legacy_font_outlines: Default::default(),

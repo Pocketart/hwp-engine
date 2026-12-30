@@ -821,6 +821,25 @@ impl HwpDocument {
             .map_err(Into::into)
     }
 
+    /// Opens a document without its pages. Set the fonts and the widths, then call `finishOpening`.
+    #[wasm_bindgen(js_name = openBeforeLayout)]
+    pub fn open_before_layout(data: &[u8]) -> Result<HwpDocument, JsValue> {
+        DocumentCore::from_bytes_before_layout(data)
+            .map(|core| HwpDocument { core })
+            .map_err(Into::into)
+    }
+
+    #[wasm_bindgen(js_name = firstLayoutWaits)]
+    pub fn first_layout_waits_js(&self) -> bool {
+        self.core.first_layout_waits()
+    }
+
+    /// Does the page layout that `openBeforeLayout` left out.
+    #[wasm_bindgen(js_name = finishOpening)]
+    pub fn finish_opening_js(&mut self) -> bool {
+        self.core.finish_opening()
+    }
+
     /// Advance at paragraph boundaries and expose only pages whose flow is closed.
     #[wasm_bindgen(js_name = advanceViewportLayout)]
     pub fn advance_viewport_layout(

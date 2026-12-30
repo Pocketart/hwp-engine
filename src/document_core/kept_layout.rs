@@ -77,6 +77,11 @@ impl DocumentCore {
     pub(super) fn change_layout_widths(&mut self) {
         let settled = self.has_settled_layout();
         let widths = (self.canvas_metrics.as_ref()).and_then(|session| session.active_snapshot());
+        if self.first_layout_waits() {
+            // `finish_opening` prepares the rest with these widths.
+            self.styles.supplemental_metrics = widths;
+            return;
+        }
         let ready = self.kept_layout.take().filter(|kept| {
             settled
                 && kept.stamp == self.layout_stamp()

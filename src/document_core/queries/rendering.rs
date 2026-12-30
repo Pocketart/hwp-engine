@@ -1420,7 +1420,7 @@ impl DocumentCore {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
-        if self.viewport_layout.is_some() {
+        if self.viewport_layout.is_some() || self.first_layout_waits() {
             self.composed.clear();
             self.composed
                 .resize_with(self.document.sections.len(), Vec::new);
@@ -6005,6 +6005,9 @@ impl DocumentCore {
     ) -> Result<(), S::Error> {
         self.pending_pagination_job = None;
         self.kept_layout = None;
+        if self.first_layout_waits() {
+            return Ok(());
+        }
         if self.dirty_sections.iter().all(|&dirty| dirty) {
             crate::diagnostics::browser_width_counters::record_full_layout();
         }

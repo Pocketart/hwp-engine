@@ -17,6 +17,8 @@
 //! 테이블에서 나온다 — "하위 명령 사각" 재발을 구조로 막는다. 미지 명령·미지
 //! 플래그는 침묵 무시 없이 exit 2 다(#3884 의 교훈).
 
+#[path = "../../allocator.rs"]
+mod allocator;
 mod caps;
 mod chunkplan;
 mod compare;

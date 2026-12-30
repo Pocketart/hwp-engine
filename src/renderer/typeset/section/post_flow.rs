@@ -146,6 +146,21 @@ impl TypesetEngine {
                 // 이어받지 않는다. 첫 수용 줄의 저장 축은 별도로 보존한다.
                 st.record_previous_layout_paragraph(None);
                 st.record_vpos_page_origin(None);
+                let moved = match st.current_items.last() {
+                    Some(PageItem::PartialParagraph {
+                        start_line,
+                        end_line,
+                        ..
+                    }) => crate::renderer::height_cursor::origin_before_inner_restart(
+                        para,
+                        *start_line,
+                        *end_line,
+                    ),
+                    _ => None,
+                };
+                if let Some((origin, (_, anchor))) = moved.zip(st.vpos_stored_column_origin) {
+                    st.record_stored_column_origin(Some((origin, anchor)));
+                }
                 let seed = st.vpos_stored_column_origin.and_then(|(source, anchor)| {
                     source.checked_sub(crate::renderer::px_to_hwpunit(anchor, self.dpi))
                 });

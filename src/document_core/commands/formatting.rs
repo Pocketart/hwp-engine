@@ -5,7 +5,7 @@ use super::super::helpers::{
     json_has_border_keys, json_has_tab_keys, parse_char_shape_mods, parse_json_i16_array,
     parse_para_shape_mods,
 };
-use crate::document_core::kept_positions::char_shape_mods_only_paint;
+use crate::document_core::kept_positions::{char_shape_mods_only_paint, shapes_in_lines};
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::event::DocumentEvent;
@@ -1314,8 +1314,11 @@ impl DocumentCore {
             )));
         }
 
-        let old = self.document.sections[sec_idx].paragraphs[para_idx]
-            .char_shape_ids_in_range(start_offset, end_offset);
+        let old = shapes_in_lines(
+            &self.document.sections[sec_idx].paragraphs[para_idx],
+            start_offset,
+            end_offset,
+        );
         let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
         let before = self.lines_before_format(sec_idx, para_idx);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
@@ -1686,7 +1689,7 @@ impl DocumentCore {
         }
         let old = {
             let cell_para = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)?;
-            let old = cell_para.char_shape_ids_in_range(start_offset, end_offset);
+            let old = shapes_in_lines(cell_para, start_offset, end_offset);
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
             old
         };
@@ -1749,7 +1752,7 @@ impl DocumentCore {
                 cell_idx,
                 cell_para_idx,
             )?;
-            let old = cell_para.char_shape_ids_in_range(start_offset, end_offset);
+            let old = shapes_in_lines(cell_para, start_offset, end_offset);
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
             old
         };

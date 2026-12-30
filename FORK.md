@@ -75,6 +75,9 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A footnote or a bookmark that is added from a table cell uses the number of a wrong paragraph | Known | | Not checked |
 | Movement by words, the selection with F3, and joins in headers and notes go to a wrong place after an inline object | Known | | Not checked |
 | The layout uses the page margins of the first section for all sections of some HWPX files. One form then has 20 pages, and 18 in Hancom's program | Known | | Not checked |
+| Five files of `samples/public` have other page breaks than in Hancom's program. In document 21, HWP file, a table goes to the next page because it is 4 pixels too high | Known | `the_public_documents_match_hancom.rs` | Not checked |
+| Documents 15 and 16, HWPX files of Hancom Office 9.1, have one page less. The HWP files of the same documents are correct | Known | `the_public_documents_match_hancom.rs` | Not checked |
+| Document 24 has two pages more. The rows of a long table on page 4 have other heights | Known | `the_public_documents_match_hancom.rs` | Not checked |
 | If a section with tracked changes is edited, a save keeps only its visible text. The engine gives a warning | Known | | Not checked |
 | A save as HWP does not keep a changed drop cap of a chart. A save as HWPX keeps the old size in some chart objects | Known | | Not checked |
 
@@ -117,6 +120,11 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The web build uses the SIMD instructions of the browser for its hashes | Done | Open the document in the browser build, 252 pages: 260 → 246 ms | `79a2ff40`: `the_web_build_uses_simd_for_its_hashes` | Not checked |
 | A save as HWP checks each unchanged section one time, not four times | Done | Open and save as HWP, 252 pages: 352 → 245 ms | `0af27649`: `a_section_is_hashed_one_time` | Not checked |
 | A save as HWPX decompresses an unchanged image one time at most for all saves | Done | Open and save as HWPX, 252 pages: 596 → 448 ms. A save of a file with 27 images, from rhwp to now: 421 → 21 ms | `e77891f9`: `an_unchanged_image_is_decompressed_one_time` | Not checked |
+| A save writes the compressed images of an HWPX file as they are. Before, it compressed each image again | Done | Save as HWP, 27 images: 600 → 88 ms, and again: 601 → 7.5 ms. Save as HWPX, file of 42 MB: 534 → 119 ms | `662a6cf483`: `images_go_from_hwpx_to_hwp_without_a_new_compression.rs` | Not checked |
+| A save as HWPX looks at each cell of a table one time. Before, it searched all cells for each row | Done | Save one giant table as HWPX: 611 → 295 ms | `410b8580ed`: `a_save_copies_no_unchanged_document.rs` | Not checked |
+| A save as HWP makes no copy of an unchanged document | Done | Save as HWP, 252 pages: 73 → 65.5 ms | `410b8580ed`: `a_save_copies_no_unchanged_document.rs` | Not checked |
+| The engine reads a file from one copy, and each part of an HWPX file one time. It reads the sections of a large HWPX file in parallel, but not in the browser | Done | Read an HWPX file of 14 MB: 111 → 31 ms, or 67 ms without threads. Read an HWP file, 252 pages, together with the next row: 67 → 34 ms | `b6074363f1`: `a_file_is_opened_from_one_copy.rs` | Not checked |
+| The hash of a section does not contain the names of its fields | Done | In the line above. Save as HWP, 252 pages: 63.7 → 36.7 ms | `d00e31010b`: `src/model/raw_provenance/digest_encoding.rs` | Not checked |
 | The check for half-width ASCII letters measures only the letters that can change its result, each one time | Done | In the line about the first layout | `ef36a1c7`: `half_width_letters_are_measured_one_time` | Not checked |
 | The programs `rhwp`, `rhwp-q` and `rhwp-agent` use the memory allocator mimalloc. In the browser, another allocator was not faster | Done | A letter in the program, 252 pages: 14.4 → 11.2 ms. Open: 167 → 142 ms. Memory for an export: 584 → 531 MB | `7f323c27` | No |
 | The build uses Rust 1.101.0 | Done | Build of the browser package: 668 → 520 s. Open in the browser, 82 pages: 117 → 113 ms | `9948ed87` | No |

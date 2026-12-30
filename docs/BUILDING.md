@@ -65,11 +65,11 @@ node scripts/writing.mjs                               # the documents, see WRIT
   test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
   Mac. They contain the login name of the person who made them, so replace it before you commit them.
 - `the_public_documents_match_hancom` compares the documents of `samples/public` with PDFs that HWP for Mac made: the
-  pages, the lines on each page, and the pages after a save. The first command below adds a document, and corrects a Korean
-  file name from a Mac. Then run the test, and copy the new rows:
+  pages, the lines on each page, and the pages after a save. The first command below adds the documents of a folder. It
+  corrects Korean file names from a Mac and removes your login name from HWP files. Then run the test, and copy the new rows:
 
   ```bash
-  .venv/bin/python measure/add_document.py DOCUMENT.hwpx DOCUMENT.pdf
+  .venv/bin/python measure/add_document.py FOLDER         # or DOCUMENT.hwpx DOCUMENT.pdf
   node scripts/run-rust-test.mjs the_public_documents_match_hancom
   cp output/public-results.tsv tests/fixtures/public/results.tsv
   ```
@@ -91,6 +91,8 @@ CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg fork=pkg --rounds 5
 ```
 
 The builds take turns, and the table shows the median. Stop other work on the computer first, because it changes the times.
+`--public` measures the documents of `samples/public` instead, and `--only 15_,24_` takes a part of them. The next command
+has these options too.
 
 **Many edits**: an agent that makes up to 10,000 edits, and up to 20 people who edit one document in turns. The people type,
 make tables and pictures, delete them, and paste three pages. It runs in Node.js, as on a server, or in Chromium with `--browser`:

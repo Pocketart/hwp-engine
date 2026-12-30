@@ -119,8 +119,9 @@ def select():
 
 def select_public():
     """The documents of `measure/add_document.py` and their PDFs."""
-    pdfs = sorted(glob.glob(os.path.join(ROOT, 'pdf', 'hancom-mac', 'public', '*.pdf')))
-    return [(os.path.join(ROOT, 'samples', 'public', os.path.basename(pdf)[:-4]), pdf) for pdf in pdfs]
+    sources = sorted(glob.glob(os.path.join(ROOT, 'samples', 'public', '*.hwp*')))
+    pdfs = os.path.join(ROOT, 'pdf', 'hancom-mac', 'public')
+    return [(path, os.path.join(pdfs, os.path.splitext(os.path.basename(path))[0] + '.pdf')) for path in sources]
 
 
 # --- the engine ------------------------------------------------------------------------------------------------------

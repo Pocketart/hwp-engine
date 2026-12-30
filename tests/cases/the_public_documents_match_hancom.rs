@@ -1,7 +1,7 @@
 //! Compares the documents of `samples/public` with the PDFs that HWP for Mac made from them.
 //!
 //! `measure/add_document.py` adds a document. It writes the lines of the PDF to `tests/fixtures/public/NAME.txt`, so this
-//! test reads no PDF. A line is on the correct page if the same page of the engine has at least half of its pieces of four
+//! test reads no PDF. `NAME.hwp` and `NAME.hwpx` are the same document and have one PDF. A line is on the correct page if the same page of the engine has at least half of its pieces of four
 //! letters. `measure/layout.py --public` also measures the distance of each line.
 //!
 //! `results.tsv` has one row for each document. If a number changes, the test fails and writes the new rows to
@@ -33,8 +33,9 @@ fn row(name: &str, root: &Path) -> String {
     let core =
         DocumentCore::from_bytes(&std::fs::read(root.join("samples/public").join(name)).unwrap())
             .unwrap();
+    let (stem, _) = name.rsplit_once('.').unwrap();
     let lines =
-        std::fs::read_to_string(root.join(format!("tests/fixtures/public/{name}.txt"))).unwrap();
+        std::fs::read_to_string(root.join(format!("tests/fixtures/public/{stem}.txt"))).unwrap();
     let lines: Vec<(usize, Vec<char>)> = lines
         .lines()
         .map(|line| line.split_once('\t').unwrap())

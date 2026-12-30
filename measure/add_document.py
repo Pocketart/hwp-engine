@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Adds a public document and the PDF that HWP for Mac made from it to the samples and to the tests.
+"""Adds public documents and the PDFs that HWP for Mac made from them to the samples and to the tests.
 
+    python3 -m venv .venv && .venv/bin/pip install pypdfium2 olefile
     .venv/bin/python measure/add_document.py DOCUMENT PDF [--name "NAME.hwpx"]
+    .venv/bin/python measure/add_document.py FOLDER
 
-It copies the document to `samples/public`, the PDF to `pdf/hancom-mac/public`, and the lines of the PDF to
-`tests/fixtures/public`. Then run the test `the_public_documents_match_hancom`. It writes the row for `results.tsv`.
+In a folder, `NAME.pdf` belongs to `NAME.hwp`, to `NAME.hwpx`, or to both. The tool copies the documents to
+`samples/public`, the PDF to `pdf/hancom-mac/public`, and the lines of the PDF to `tests/fixtures/public`. Then run the test
+`the_public_documents_match_hancom`. It writes the rows for `results.tsv`.
 
 A Mac can write a Korean name with separate letters (NFD). Then other computers do not find the file. This tool writes
-each name in the usual form (NFC). It refuses a document that is already in `samples`, and a file with your login name.
+each name in the usual form (NFC). HWP writes your login name into an HWP file. This tool writes another name of the same
+length there. It refuses a file that still contains your login name, and a document that is already in `samples`.
 """
-import argparse, getpass, glob, hashlib, os, re, shutil, sys, unicodedata, zipfile, zlib
+import argparse, getpass, glob, io, os, re, sys, unicodedata, zipfile, zlib
+
+import olefile
 
 import layout
 
@@ -18,18 +24,26 @@ SOURCES, PDFS = os.path.join(ROOT, 'samples', 'public'), os.path.join(ROOT, 'pdf
 LINES = os.path.join(ROOT, 'tests', 'fixtures', 'public')
 
 
-def digest(path):
-    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+def is_document(name):
+    return os.path.splitext(name)[1].lower() in ('.hwp', '.hwpx')
 
 
-def contents(path):
-    """The bytes of a file, and of each compressed part of it."""
-    data = open(path, 'rb').read()
+def contents(data):
+    """The bytes of a file, and of each part of it without its compression."""
     yield data
-    if zipfile.is_zipfile(path):
-        with zipfile.ZipFile(path) as parts:
+    if data[:2] == b'PK':
+        with zipfile.ZipFile(io.BytesIO(data)) as parts:
             for name in parts.namelist():
                 yield parts.read(name)
+    if data[:4] == b'\xd0\xcf\x11\xe0':
+        with olefile.OleFileIO(data) as parts:
+            for name in parts.listdir():
+                part = parts.openstream(name).read()
+                yield part
+                try:
+                    yield zlib.decompressobj(-15).decompress(part)
+                except zlib.error:
+                    pass
     for start in re.finditer(rb'stream\r?\n', data if data[:4] == b'%PDF' else b''):
         try:
             yield zlib.decompressobj().decompress(data[start.end():])
@@ -37,36 +51,74 @@ def contents(path):
             pass
 
 
-def main():
-    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument('document')
-    ask.add_argument('pdf')
-    ask.add_argument('--name', help='the name in `samples/public`, if the file has another one')
-    say = ask.parse_args()
-    name = unicodedata.normalize('NFC', os.path.basename(say.name or say.document))
-    if os.path.splitext(name)[1].lower() not in ('.hwp', '.hwpx'):
-        sys.exit(f'{name}: not an HWP or HWPX file')
+def without_login(path):
+    """The bytes of a file without the login name of this computer."""
+    data, login = open(path, 'rb').read(), getpass.getuser()
+    other = ('user' * len(login))[:len(login)]
+    for code in ('utf-8', 'utf-16-le'):
+        data = data.replace(login.encode(code), other.encode(code))
+    if any(login.encode(code) in part for part in contents(data) for code in ('utf-8', 'utf-16-le')):
+        sys.exit(f'{path} contains the login name of this computer. Replace it first.')
+    return data
 
-    size, new = os.path.getsize(say.document), digest(say.document)
+
+def refuse_known(name, data):
     for path in glob.glob(os.path.join(glob.escape(ROOT), 'samples', '**', '*.hwp*'), recursive=True):
-        if os.path.getsize(path) == size and digest(path) == new:
-            sys.exit(f'This document is already here: {os.path.relpath(path, ROOT)}')
-    login = getpass.getuser()
-    for path in (say.document, say.pdf):
-        if any(text in part for part in contents(path) for text in (login.encode(), login.encode('utf-16-le'))):
-            sys.exit(f'{path} contains the login name of this computer. Replace it first.')
+        if os.path.getsize(path) == len(data) and open(path, 'rb').read() == data:
+            sys.exit(f'{name} is already here: {os.path.relpath(path, ROOT)}')
 
-    pages = layout.read_pdf(say.pdf)
+
+def write(path, data):
+    with open(path, 'wb') as file:
+        file.write(data)
+
+
+def add(documents, pdf):
+    """Add documents, as (path, name), that have one PDF."""
+    files = [(name, without_login(path)) for path, name in documents]
+    pdf_data = without_login(pdf)
+    pages = layout.read_pdf(pdf)
     rows = [f'{number}\t{text}\n' for number, (_, _, lines) in enumerate(pages, 1) for text, _, _ in lines if len(text) > 1]
     if not rows:
-        sys.exit(f'{say.pdf} has no text')
+        sys.exit(f'{pdf} has no text')
     for folder in (SOURCES, PDFS, LINES):
         os.makedirs(folder, exist_ok=True)
-    shutil.copyfile(say.document, os.path.join(SOURCES, name))
-    shutil.copyfile(say.pdf, os.path.join(PDFS, name + '.pdf'))
-    with open(os.path.join(LINES, name + '.txt'), 'w', encoding='utf-8') as file:
+    for name, data in files:
+        refuse_known(name, data)
+        write(os.path.join(SOURCES, name), data)
+    stem = os.path.splitext(documents[0][1])[0]
+    write(os.path.join(PDFS, stem + '.pdf'), pdf_data)
+    with open(os.path.join(LINES, stem + '.txt'), 'w', encoding='utf-8') as file:
         file.writelines(rows)
-    print(f'{name}: {len(pages)} pages, {len(rows)} lines')
+    print(f'{", ".join(name for _, name in documents)}: {len(pages)} pages, {len(rows)} lines')
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument('document', help='a document, or a folder with documents and their PDFs')
+    ask.add_argument('pdf', nargs='?')
+    ask.add_argument('--name', help='the name in `samples/public`, if the file has another one')
+    say = ask.parse_args()
+
+    def name_of(path):
+        return unicodedata.normalize('NFC', os.path.basename(path))
+
+    if not os.path.isdir(say.document):
+        name = name_of(say.name or say.document)
+        if not say.pdf or not is_document(name):
+            sys.exit('Give an HWP or HWPX file and its PDF, or a folder')
+        return add([(say.document, name)], say.pdf)
+    groups = {}
+    for file in sorted(os.listdir(say.document)):
+        stem, ending = os.path.splitext(name_of(file))
+        if ending.lower() == '.pdf' or is_document(file):
+            groups.setdefault(stem, {})[ending.lower()] = os.path.join(say.document, file)
+    for stem, files in groups.items():
+        if '.pdf' not in files or len(files) < 2:
+            sys.exit(f'{stem} needs a PDF and a document')
+    for stem, files in groups.items():
+        pdf = files.pop('.pdf')
+        add([(path, name_of(path)) for path in files.values()], pdf)
 
 
 if __name__ == '__main__':

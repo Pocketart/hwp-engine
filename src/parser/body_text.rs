@@ -23,6 +23,7 @@ use super::tags;
 
 mod drawing_text_structure;
 mod section_start;
+mod sized_lines;
 
 use crate::model::control::{Control, UnknownControl};
 use crate::model::document::{RawRecord, Section, SectionDef};
@@ -98,6 +99,7 @@ pub(super) fn parse_section_with_previous(
     let records = Record::read_all(data).map_err(|e| BodyTextError::RecordError(e.to_string()))?;
     super::shadow_margin_scope::bind_records(&records);
     drawing_text_structure::validate(&records)?;
+    let _lines = sized_lines::Scope::enter(&records);
 
     // 본문 뒤 level 1 LIST_HEADER/MEMO_LIST는 독립된 저장 범위다.
     let tail_start = records
@@ -1015,6 +1017,7 @@ fn parse_para_line_seg(data: &[u8]) -> Vec<LineSeg> {
     // NO_LS 성장 경로가 죽어 셀/문단 높이가 선언값으로 붕괴한다
     // (hwpx section.rs parse_paragraph 와 동일 규칙).
     if !segs.is_empty()
+        && !sized_lines::section_has_heights()
         && segs
             .iter()
             .all(|s| s.line_height == 0 && s.text_height == 0)

@@ -33,6 +33,7 @@ pub mod rendering;
 pub mod armor;
 /// 주소(구역·문단·페이지)를 가진 검색 — 조판 엔진이 있어야만 가능한 질의.
 pub mod changed_pages;
+pub(crate) mod copy_window;
 /// 날짜·금액·수량을 주소와 함께 뽑는 추출 코어 — `grep` 과 같은 페이지 인덱스를 쓴다.
 pub mod extract_data;
 pub mod grep;

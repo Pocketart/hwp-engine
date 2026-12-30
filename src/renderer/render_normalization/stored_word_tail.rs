@@ -323,6 +323,9 @@ fn normalize_flow_with_storage<S: crate::storage::Storage>(
                     .is_some()
                     {
                         rebuild_body_spacing = true;
+                        if let Some(settled) = settled {
+                            settled.rebuilt_spacing.set(true);
+                        }
                         break;
                     }
                 }

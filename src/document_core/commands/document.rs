@@ -646,6 +646,8 @@ impl DocumentCore {
         // 이후 본문 변경은 편집 명령(raw_stream 무효화 동반) 또는 공개 모델 직접
         // 변경(봉인이 잡아야 할 대상)뿐이다.
         doc.document.seal_body_raw_provenance();
+        // The copies from the first layout have the tables without these seals.
+        doc.render_normalization.edits.forget_copies();
         doc.capture_loaded_source_frames_with_storage(storage)
             .map_err(storage_error)?;
         storage.bytes(0).map_err(storage_error)?;

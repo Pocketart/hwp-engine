@@ -136,12 +136,16 @@ impl KeptMeasures {
         &self,
         section: usize,
         styles: &ResolvedStyleSet,
+        all_tables: bool,
     ) -> SettledTables {
         let generations = self.section(section);
-        lock(&generations).settled.turn();
+        if all_tables {
+            lock(&generations).settled.turn();
+        }
         SettledTables {
             generations,
             styles: styles.section_tab_key(),
+            rebuilt_spacing: std::cell::Cell::new(false),
         }
     }
 
@@ -212,6 +216,8 @@ impl KeptMeasuresPass {
 pub(crate) struct SettledTables {
     generations: Arc<Mutex<Generations>>,
     styles: u64,
+    /// One paragraph of the section made the space between all of them new.
+    pub(crate) rebuilt_spacing: std::cell::Cell<bool>,
 }
 
 impl SettledTables {

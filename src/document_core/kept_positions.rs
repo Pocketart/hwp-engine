@@ -157,7 +157,7 @@ impl DocumentCore {
         paragraphs: std::ops::RangeInclusive<usize>,
         moves: bool,
     ) {
-        if !self.render_normalization.edits.uses_saved_rules(section) {
+        if !self.render_normalization.edits.known(section).saved_rules {
             return;
         }
         let Some(section_ref) = self.document.sections.get_mut(section) else {
@@ -185,7 +185,7 @@ impl DocumentCore {
             .is_some_and(|section| section.raw_provenance.is_some());
         if !from_file
             || self.paint_only_section == Some(section)
-            || !self.render_normalization.edits.uses_saved_rules(section)
+            || !self.render_normalization.edits.known(section).saved_rules
         {
             return;
         }

@@ -235,3 +235,10 @@ fn centered_text_with_a_nested_table_stays_in_its_cell() {
         assert_all_shown(&name, &pages(&open(&name)), last);
     }
 }
+
+/// The first two rows have only merged cells. They ended on page 3 but kept their height after it.
+#[test]
+fn rows_of_merged_cells_take_no_space_after_their_last_page() {
+    let name = "samples/long-nested-tables/merged-rows-329.hwpx";
+    assert_all_shown(name, &pages(&open(name)), 329);
+}

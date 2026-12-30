@@ -16168,6 +16168,9 @@ content_cell_y + pad_top + match cell.vertical_align {
         let (bs, be) = block;
         let mut cells = Self::row_block_cells(table, bs, be);
         cells.sort_by_key(|cell| (cell.row, cell.col));
+        if self.merged_row_is_spent(table, &cells, row, start, styles) {
+            return false;
+        }
         // 그림 앵커의 일부가 남아도 온전히 소비한 형제 행의 빈 공간은 사라지지 않는다.
         // 같은 저장 사다리의 선택 유닛이 그 행들의 물리 띠 안에 들어갈 때만 보존한다.
         let picture_band_height = (bs..be).try_fold(0.0, |sum, band_row| {

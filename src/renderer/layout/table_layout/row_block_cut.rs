@@ -429,3 +429,31 @@ impl LayoutEngine {
         }
     }
 }
+
+impl LayoutEngine {
+    /// A row with merged cells only gets its height from their text. If the pages before showed all
+    /// of this text, the row has no height on this page. With the measured height, it could push
+    /// the rows below it off the page.
+    pub(super) fn merged_row_is_spent(
+        &self,
+        table: &crate::model::table::Table,
+        cells: &[&crate::model::table::Cell],
+        row: usize,
+        start: &[usize],
+        styles: &ResolvedStyleSet,
+    ) -> bool {
+        let mut covered = false;
+        for (index, cell) in cells.iter().enumerate() {
+            let first = usize::from(cell.row);
+            if !(first..first + usize::from(cell.row_span)).contains(&row) {
+                continue;
+            }
+            let shown = start.get(index).copied().unwrap_or(0);
+            if cell.row_span < 2 || shown < self.cell_units(cell, table, styles).len().max(1) {
+                return false;
+            }
+            covered = true;
+        }
+        covered
+    }
+}

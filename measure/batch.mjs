@@ -16,13 +16,10 @@
 // At the end the pages of the single edits and of the batch must be the same. The last table shows how many are not.
 // A case that does not work stays in the tables as "failed", with the reason below. The last list says what the engine cannot do.
 import fs from 'node:fs'
-import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
-import { createRequire } from 'node:module'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
+import { ROOT, computer, load, median, packagesOf, show, startBrowser } from './browser.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCUMENTS = [
   { name: 'exam', title: 'Korean exam', file: 'samples/exam_kor.hwp' },
   { name: 'analysis', title: 'Analysis with long tables', file: 'samples/76076_regulatory_analysis.hwp' },
@@ -47,7 +44,7 @@ const only = option('--only')?.split(',')
 const counts = option('--edits', '100,1000,10000').split(',').map(Number)
 const people = option('--people', '1,2,5,20').split(',').map(Number)
 const out = option('--out')
-const packages = args.map((one) => ({ name: one.split('=')[0], folder: path.resolve(one.slice(one.indexOf('=') + 1)) }))
+const packages = packagesOf(args)
 if (!packages.length) {
   console.error('node measure/batch.mjs NAME=PACKAGE [NAME=PACKAGE] [--rounds N] [--only NAMES] [--limit SECONDS] [--browser] [--out FILE]')
   process.exit(2)
@@ -55,9 +52,9 @@ if (!packages.length) {
 
 /** All cases of one document in one version. The browser gets the text of this function, so it uses nothing from outside. */
 async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
-  const m = await import(url)
+  const m = await import(wasm ? url : `${url}/rhwp.js`)
   const exports = wasm ? m.initSync({ module: wasm }) : await m.default()
-  bytes ??= new Uint8Array(await (await fetch(new URL('document', url))).arrayBuffer())
+  bytes ??= new Uint8Array(await (await fetch(`${url}/document`)).arrayBuffer())
   globalThis.measureTextWidth = (font, text) => text.length * 8
   const now = () => performance.now()
   const open = () => {
@@ -72,7 +69,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
   const seen = new Set()
   for (let page = 0; page < pages; page++) {
     for (const run of JSON.parse(first.getPageTextLayout(page)).runs) {
-      if (run.text.trim().length < 4 || run.charStart === undefined || run.paraIdx === undefined || run.cellPath?.length > 1) continue
+      if (run.text.trim().length < 4 || run.charStart === undefined || !(run.paraIdx < 1e9) || run.cellPath?.length > 1) continue
       const place = { sec: run.secIdx, para: run.parentParaIdx ?? run.paraIdx, path: run.cellPath?.[0], offset: run.charStart + 1, page }
       const key = JSON.stringify([place.sec, place.para, place.path])
       if (seen.has(key)) continue
@@ -202,7 +199,10 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
           edits[step](d, x, mover(x))
           if (!inBatch) d.pageCount()
           ;(times[step] ??= []).push(now() - from)
-        } catch (error) { (refused[step] ??= []).push(String(error).slice(0, 120)) }
+        } catch (error) {
+          if (error instanceof WebAssembly.RuntimeError) throw error
+          ;(refused[step] ??= []).push(reason(error))
+        }
       }
     }
     if (inBatch) d.endBatch()
@@ -285,47 +285,54 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
       }
     }
   }
+  /** Does one case. An error of the case stays in the result, and a stop of the engine ends the measurement. */
+  const guarded = (group, key, act) => {
+    try { result[group][key] = act() } catch (error) {
+      result[group][key] = { failed: reason(error) }
+      if (error instanceof WebAssembly.RuntimeError) result.stopped = `${group} ${key}: ${reason(error)}`
+    }
+    return !result.stopped
+  }
+  const end = () => ({ ...result, memory: exports.memory.buffer.byteLength })
   if (places.word.length) {
     for (const count of people) {
-      const own = evenly(places.word, count).map((x) => ({ ...x }))
-      const letters = Array.from({ length: Math.max(100, count * 5) }, (_, i) => own[i % count])
-      const type = (d, x) => { insert(d, x, '가'); x.offset += 1 }
-      const a = open()
-      const single = summary(oneByOne(a, letters, type))
-      const b = open()
-      own.forEach((x, i) => { x.offset = evenly(places.word, count)[i].offset })
-      const turns = []
-      for (let turn = 0; turn < 10; turn++) turns.push(inOneBatch(b, own, type))
-      result.people[count] = { ...single, batch: summary(turns).median }
-      a.free()
-      b.free()
+      const fine = guarded('people', count, () => {
+        const own = evenly(places.word, count).map((x) => ({ ...x }))
+        const letters = Array.from({ length: Math.max(100, count * 5) }, (_, i) => own[i % count])
+        const type = (d, x) => { insert(d, x, '가'); x.offset += 1 }
+        const a = open()
+        const single = summary(oneByOne(a, letters, type))
+        const b = open()
+        own.forEach((x, i) => { x.offset = evenly(places.word, count)[i].offset })
+        const turns = []
+        for (let turn = 0; turn < 10; turn++) turns.push(inOneBatch(b, own, type))
+        a.free()
+        b.free()
+        return { ...single, refused: takeRefused(), batch: summary(turns).median }
+      })
+      if (!fine) return end()
     }
   }
   if (until) {
     result.mixed = {}
     result.source = { from: from.page + 1, to: until.page + 1, paragraphs: until.para - from.para + 1 }
     for (const count of people) {
-      const single = mixed(count, false)
-      const batch = mixed(count, true)
-      const all = Object.values(single.times).flat()
-      result.mixed[count] = { batch: batch.total, pages: [single.pageCount, batch.pageCount], refused: [single.refused, batch.refused],
-        steps: { ...Object.fromEntries(Object.entries(single.times).map(([step, list]) => [step, summary(list)])), all: summary(all) } }
-      if (count === people[0]) result.checks.mixed = { pages: batch.pageCount, different: different(picture(single.d), picture(batch.d)) }
-      single.d.free()
-      batch.d.free()
+      const fine = guarded('mixed', count, () => {
+        const single = mixed(count, false)
+        const batch = mixed(count, true)
+        const all = Object.values(single.times).flat()
+        if (count === people[0]) result.checks.mixed = { pages: batch.pageCount, different: different(picture(single.d), picture(batch.d)) }
+        single.d.free()
+        batch.d.free()
+        return { batch: batch.total, pages: [single.pageCount, batch.pageCount], refused: [single.refused, batch.refused],
+          steps: { ...Object.fromEntries(Object.entries(single.times).map(([step, list]) => [step, summary(list)])), all: summary(all) } }
+      })
+      if (!fine) return end()
     }
   }
   result.limits = limits(open, places.word, insert, reason)
   result.memory = exports.memory.buffer.byteLength
   return result
-}
-
-function chrome() {
-  const known = [process.env.CHROME, '/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
-  const found = known.find((one) => one && fs.existsSync(one))
-  if (!found) throw new Error('Set CHROME to the program of Chromium or Chrome.')
-  return found
 }
 
 const documents = DOCUMENTS.filter((one) => !only || only.includes(one.name))
@@ -338,29 +345,11 @@ let run = async (p, d, turn) => measure({
 })
 let close = () => {}
 if (browserMode) {
-  const puppeteer = createRequire(path.join(ROOT, 'rhwp-studio/package.json'))('puppeteer-core')
-  const types = { '.js': 'text/javascript', '.wasm': 'application/wasm' }
-  const server = http.createServer((request, answer) => {
-    const [, which, name] = new URL(request.url, 'http://x').pathname.split('/')
-    if (!name) return answer.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>batch</title>')
-    const [p, d] = which.split('-').map(Number)
-    answer.writeHead(200, { 'content-type': types[path.extname(name)] ?? 'application/octet-stream' })
-    answer.end(name === 'document' ? documents[d].bytes : fs.readFileSync(path.join(packages[p].folder, path.basename(name))))
-  })
-  await new Promise((ready) => server.listen(0, '127.0.0.1', ready))
-  const origin = `http://127.0.0.1:${server.address().port}`
-  const browser = await puppeteer.launch({ executablePath: chrome(), headless: true, args: ['--no-sandbox'], protocolTimeout: 3600000 })
-  run = async (p, d) => {
-    const page = await browser.newPage()
-    await page.goto(origin)
-    const got = await page.evaluate(measure, { url: `${origin}/${p}-${d}/rhwp.js`, picture64, counts, people, limit })
-    await page.close()
-    return got
-  }
-  close = async () => { await browser.close(); server.close() }
+  const browser = await startBrowser(packages, documents)
+  run = (p, d) => browser.run(measure, p, d, { picture64, counts, people, limit })
+  close = browser.close
 }
 
-const load = () => os.loadavg()[0].toFixed(0)
 const before = load()
 const results = documents.map(() => packages.map(() => []))
 for (let turn = 0; turn < rounds; turn++) {
@@ -372,15 +361,14 @@ for (let turn = 0; turn < rounds; turn++) {
 }
 await close()
 
-const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
-const show = (ms) => (ms < 10 ? ms.toFixed(1) : Math.round(ms).toLocaleString('en-US'))
+const on = computer()
 /** The median, or "failed" if a round has no value. */
 const get = (d, p, group, key, value) => {
   const values = results[d][p].map((one) => one[group]?.[key]?.[value])
   return values.some((x) => x === undefined) ? undefined : median(values)
 }
 const time = (value) => (value === undefined ? '**failed**' : show(value))
-console.log(`${rounds} rounds, ${browserMode ? 'Chromium' : 'Node.js'}, ${os.cpus()[0].model}, ${os.cpus().length} threads, load ${before} to ${load()}. All times are medians in ms.`)
+console.log(`${rounds} rounds, ${browserMode ? 'Chromium' : 'Node.js'}, ${on.processor}, ${on.threads} threads, load ${before} to ${load()}. All times are medians in ms.`)
 for (const [d, one] of documents.entries()) {
   const base = results[d][0][0]
   console.log(`\n## ${one.title}, ${base.pages} pages, ${base.places.word} places in plain text and ${base.places.cell} in cells`)
@@ -399,23 +387,29 @@ for (const [d, one] of documents.entries()) {
     console.log(`\n### Mixed work of several people in turns\n\nThe median and the longest time of a step, with all pages correct. The copied pages are ${base.source.from} to ${base.source.to}.\n`)
     console.log(`| Step | | ${people.map((n) => `${n} ${n === 1 ? 'person' : 'people'}`).join(' | ')} |\n| --- | --- |${' ---: |'.repeat(people.length)}`)
     const cell = (p, count, step, what) => {
-      const values = results[d][p].map((one) => one.mixed[count].steps[step]?.[what]).filter((x) => x !== undefined)
-      return values.length ? show(median(values)) : '–'
+      const values = results[d][p].map((one) => one.mixed?.[count]?.steps?.[step]?.[what]).filter((x) => x !== undefined)
+      return values.length ? show(median(values)) : undefined
     }
     for (const [step, title] of Object.entries(MIXED)) {
       for (const [p, pack] of packages.entries()) {
-        console.log(`| ${title} | ${pack.name} | ${people.map((n) => `${cell(p, n, step, 'median')} (${cell(p, n, step, 'longest')})`).join(' | ')} |`)
+        console.log(`| ${title} | ${pack.name} | ${people.map((n) => (cell(p, n, step, 'median') ? `${cell(p, n, step, 'median')} (${cell(p, n, step, 'longest')})` : '**failed**')).join(' | ')} |`)
       }
     }
     for (const [p, pack] of packages.entries()) {
-      const batch = (n) => median(results[d][p].map((one) => one.mixed[n].batch))
-      const alone = (n) => median(results[d][p].map((one) => one.mixed[n].steps.all.total))
-      console.log(`| All steps, total | ${pack.name} | ${people.map((n) => show(alone(n))).join(' | ')} |`)
-      console.log(`| All steps, in one batch | ${pack.name} | ${people.map((n) => show(batch(n))).join(' | ')} |`)
-      const refused = people.flatMap((n) => results[d][p].at(-1).mixed[n].refused.flatMap((one, i) =>
+      const total = (n, take) => {
+        const values = results[d][p].map((one) => (one.mixed?.[n]?.steps ? take(one.mixed[n]) : undefined))
+        return time(values.includes(undefined) ? undefined : median(values))
+      }
+      console.log(`| All steps, total | ${pack.name} | ${people.map((n) => total(n, (x) => x.steps.all.total)).join(' | ')} |`)
+      console.log(`| All steps, in one batch | ${pack.name} | ${people.map((n) => total(n, (x) => x.batch)).join(' | ')} |`)
+      for (const n of people) {
+        const one = results[d][p].at(-1).mixed?.[n]
+        if (!one || one.failed) console.log(`\n**${pack.name}, mixed work of ${n}:** failed. ${one?.failed ?? 'It did not run.'}`)
+      }
+      const refused = people.flatMap((n) => (results[d][p].at(-1).mixed?.[n]?.refused ?? []).flatMap((one, i) =>
         Object.entries(one).map(([step, list]) => `${n} people, ${i ? 'batch' : 'single'}: ${step} ${list.length} × ${list[0]}`)))
       if (refused.length) console.log(`\n${pack.name} refused:\n${refused.join('\n')}\n`)
-      const counted = people.map((n) => results[d][p].at(-1).mixed[n].pages).filter(([a, b]) => a !== b)
+      const counted = people.map((n) => results[d][p].at(-1).mixed?.[n]?.pages).filter((x) => x && x[0] !== x[1])
       if (counted.length) console.log(`\n${pack.name}: another number of pages with a batch: ${counted.map((x) => x.join(' and ')).join(', ')}\n`)
     }
   }
@@ -435,4 +429,4 @@ for (const [d, one] of documents.entries()) {
     console.log(`\n${pack.name}: memory ${Math.round(last.memory / 2 ** 20)} MB. Pages that differ between single edits and a batch: ${checks.join(', ')}`)
   }
 }
-if (out) fs.writeFileSync(out, JSON.stringify({ rounds, browserMode, documents: documents.map(({ bytes, ...rest }) => rest), packages, results }, null, 1))
+if (out) fs.writeFileSync(out, JSON.stringify({ rounds, browserMode, computer: on, documents: documents.map(({ bytes, ...rest }) => rest), packages: packages.map(({ name }) => ({ name })), results }, null, 1))

@@ -66,8 +66,15 @@ make tables and pictures, delete them, and paste three pages. It runs in Node.js
 node measure/batch.mjs rhwp=OLD/pkg fork=pkg --rounds 3
 ```
 
-**Charts** for README.md. Save the results with `--out measure/results/speed.json` and `--out measure/results/batch.json`. Then make the
-charts. Never change a chart by hand. `--check` finds a chart that does not show the saved results:
+**HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`
+has the results. This command does the same edits with the engine, in Chromium, and shows the times side by side:
+
+```bash
+node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+```
+
+**Charts** for README.md. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
+`batch.json` and `program.json` in the same folder. Then make the charts. Never change a chart by hand. `--check` finds a chart that does not show the saved results:
 
 ```bash
 node measure/charts.mjs

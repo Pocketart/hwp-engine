@@ -3,6 +3,7 @@
 //
 //   node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5 --out measure/results/speed.json
 //   node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/batch.json
+//   node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/program.json
 //   node measure/charts.mjs            # writes docs/charts/*.svg, one for a light page and one for a dark page
 //   node measure/charts.mjs --check    # stops with an error if a chart does not show the saved results
 import fs from 'node:fs'
@@ -29,7 +30,7 @@ function axis(most) {
   return { step, end: Math.ceil((most * 0.999) / step) * step }
 }
 
-/** Horizontal bars. `rows` is a list of { name, values }, with one value for each program, or undefined. Shorter is better. */
+/** Horizontal bars. `rows` is a list of { name, values }, with one value for each program. No value means that the case failed. */
 export function bars({ title, note, unit, programs, rows }, look) {
   const left = 206
   const right = 74
@@ -58,15 +59,18 @@ export function bars({ title, note, unit, programs, rows }, look) {
     const y = top + r * row + 8
     parts.push(text(left - 12, y + (row - 16) / 2 + 3.5, one.name, `fill="${look.ink}" text-anchor="end"`))
     for (const [p, value] of one.values.entries()) {
-      if (value === undefined) continue
       const from = y + p * (bar + 2)
+      if (value === undefined) {
+        parts.push(text(left + 6, from + bar - 3, 'failed', `fill="${look.quiet}" font-size="12" font-style="italic"`))
+        continue
+      }
       const long = Math.max(x(value) - left, 1.5)
       const round = Math.min(4, long / 2)
       parts.push(`<path d="M${left} ${from}h${(long - round).toFixed(1)}a${round} ${round} 0 0 1 ${round} ${round}v${bar - 2 * round}a${round} ${round} 0 0 1 -${round} ${round}h-${(long - round).toFixed(1)}z" fill="${look.series[PROGRAMS.indexOf(programs[p])]}"/>`)
       parts.push(text(left + long + 6, from + bar - 3, number(value), `fill="${look.ink}" font-size="12"`))
     }
   }
-  const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => (v === undefined ? '' : `${programs[p]} ${number(v)} ${unit}`)).filter(Boolean).join(', ')}`).join('. ')
+  const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined ? 'failed' : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" font-family='${FONT}' font-size="13">\n<title>${escape(title)}</title>\n<desc>${escape(spoken)}</desc>\n${parts.join('\n')}\n</svg>\n`
 }
 
@@ -76,7 +80,7 @@ const read = (name) => {
 }
 
 /** The charts for the results that are there. */
-export function charts(speed, batch) {
+export function charts(speed, batch, program) {
   const all = {}
   const programs = (data) => data.packages.map((one) => one.name)
   const page = (count) => `${count} pages`
@@ -92,8 +96,8 @@ export function charts(speed, batch) {
   if (batch) {
     const where = batch.browserMode ? 'In a browser' : 'In Node.js'
     const take = (d, find) => batch.results[d].map((rounds) => {
-      const values = rounds.map(find).filter((x) => x !== undefined)
-      return values.length ? median(values) : undefined
+      const values = rounds.map(find)
+      return values.includes(undefined) ? undefined : median(values)
     })
     for (const [d, one] of batch.documents.entries()) {
       const first = batch.results[d][0][0]
@@ -103,15 +107,27 @@ export function charts(speed, batch) {
           row: 'Add a row', dropTable: 'Delete the table', picture: 'Put in a picture', paste: 'Paste three pages', dropPages: 'Delete three pages' }
         all[`people-${one.name}`] = { title: `${people} people edit one document of ${page(first.pages)}`,
           note: `${one.title}. ${where}, all pages are correct after each step. Median in ms, shorter is better.`, unit: 'ms', programs: programs(batch),
-          rows: Object.entries(names).map(([key, name]) => ({ name, values: take(d, (x) => x.mixed[people].steps[key]?.median) })) }
+          rows: Object.entries(names).map(([key, name]) => ({ name, values: take(d, (x) => x.mixed?.[people]?.steps?.[key]?.median) })) }
       }
       const kinds = { word: 'a word in text', cell: 'a word in a cell', bold: 'bold letters' }
-      const rows = Object.keys(first.agent).map((key) => {
-        const [kind, count] = key.split(' ')
-        return { name: `${Number(count).toLocaleString('en-US')} × ${kinds[kind]}`, values: take(d, (x) => x.agent[key]?.batch) }
-      })
+      // One count only, because the longest batch makes the bars of the short ones too small. The tables have all counts.
+      const rows = Object.keys(first.agent).filter((key) => key.endsWith(' 1000')).map((key) =>
+        ({ name: `1,000 × ${kinds[key.split(' ')[0]]}`, values: take(d, (x) => x.agent[key]?.batch) }))
       if (rows.length) all[`agent-${one.name}`] = { title: `An agent edits a document of ${page(first.pages)}`,
         note: `${one.title}. ${where}, all edits in one batch. Median time for the full batch in ms, shorter is better.`, unit: 'ms', programs: programs(batch), rows }
+    }
+  }
+  if (program) {
+    const hancom = read('hancom-mac.json').documents
+    const names = { letter: 'Type a letter', return: 'New paragraph', 'undo a return': 'Undo the new paragraph', bold: 'Bold letters',
+      'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste' }
+    for (const [d, one] of program.documents.entries()) {
+      const { place } = program.results[d][0][0]
+      const value = (list) => (list.includes(undefined) ? undefined : median(list))
+      all[`program-${one.name}`] = { title: `${one.title}, ${page(place.of)}: rhwp, this fork and HWP for Mac`,
+        note: 'The engines: in a browser, all pages correct. HWP: processor time of the full program. In ms, shorter is better.', unit: 'ms',
+        programs: [...programs(program), 'HWP for Mac'],
+        rows: Object.entries(names).map(([key, name]) => ({ name, values: [...program.results[d].map((rounds) => value(rounds.map((x) => x[key]))), median(hancom[one.file][key])] })) }
     }
   }
   return all
@@ -121,7 +137,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes('--check')
   let wrong = 0
   const made = new Set()
-  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json')))) {
+  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json')))) {
     for (const [mode, look] of Object.entries(LOOK)) {
       const file = path.join(FOLDER, `${name}-${mode}.svg`)
       const svg = bars(chart, look)

@@ -13,17 +13,14 @@
 // Each version uses the fastest way that it has for a letter, as an editor does: it changes the text, finds the caret and
 // paints. Then it breaks the pages. "with all pages" is the time until that is done too.
 import fs from 'node:fs'
-import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
-import { createRequire } from 'node:module'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
+import { ROOT, computer, load, median, packagesOf, show, startBrowser } from './browser.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCUMENTS = [
   { name: 'exam', title: 'Exam paper, two columns', file: 'samples/exam_kor.hwp' },
   { name: 'analysis', title: 'Analysis with long tables', file: 'samples/76076_regulatory_analysis.hwp' },
-  { name: 'handbook', title: 'Handbook of a ministry', file: 'samples/2025 행정업무운영 편람(최종).hwpx' },
+  { name: 'waste', title: 'Waste plan', file: 'samples/issue10455/cheonan-waste-plan-full-252p.hwp' },
 ]
 const CASES = {
   open: 'Open the document',
@@ -44,7 +41,7 @@ const option = (name, value) => (args.includes(name) ? args.splice(args.indexOf(
 const rounds = Number(option('--rounds', 3))
 const only = option('--only')?.split(',')
 const out = option('--out')
-const packages = args.map((one) => ({ name: one.split('=')[0], folder: path.resolve(one.slice(one.indexOf('=') + 1)) }))
+const packages = packagesOf(args)
 if (!packages.length) {
   console.error('node measure/speed.mjs NAME=PACKAGE [NAME=PACKAGE] [--rounds N] [--only NAMES] [--out FILE]')
   process.exit(2)
@@ -68,7 +65,7 @@ function places(m, bytes) {
   const tables = new Map()
   for (const page of order) {
     for (const run of JSON.parse(d.getPageTextLayout(page)).runs) {
-      if (run.text.trim().length < 4 || run.charStart === undefined || run.paraIdx === undefined) continue
+      if (run.text.trim().length < 4 || run.charStart === undefined || !(run.paraIdx < 1e9)) continue
       const place = { page, sec: run.secIdx, para: run.parentParaIdx ?? run.paraIdx, path: run.cellPath, offset: run.charStart + 2 }
       const box = { x: run.x, y: run.y, w: run.w, h: run.h }
       if (!run.cellPath) found.text ??= { ...place, box }
@@ -201,15 +198,6 @@ async function round({ url, spots }) {
   return result
 }
 
-function chrome() {
-  const known = [process.env.CHROME, '/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
-  const found = known.find((one) => one && fs.existsSync(one))
-  if (!found) throw new Error('Set CHROME to the program of Chromium or Chrome.')
-  return found
-}
-
-const puppeteer = createRequire(path.join(ROOT, 'rhwp-studio/package.json'))('puppeteer-core')
 const documents = DOCUMENTS.filter((one) => !only || only.includes(one.name))
 const first = await engine(packages[0].folder)
 for (const one of documents) {
@@ -217,18 +205,7 @@ for (const one of documents) {
   one.spots = places(first, one.bytes)
 }
 
-const types = { '.js': 'text/javascript', '.wasm': 'application/wasm' }
-const server = http.createServer((request, answer) => {
-  const [, which, name] = new URL(request.url, 'http://x').pathname.split('/')
-  if (!name) return answer.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>speed</title>')
-  const [p, d] = which.split('-').map(Number)
-  answer.writeHead(200, { 'content-type': types[path.extname(name)] ?? 'application/octet-stream' })
-  answer.end(name === 'document' ? documents[d].bytes : fs.readFileSync(path.join(packages[p].folder, path.basename(name))))
-})
-await new Promise((ready) => server.listen(0, '127.0.0.1', ready))
-const origin = `http://127.0.0.1:${server.address().port}`
-const browser = await puppeteer.launch({ executablePath: chrome(), headless: true, args: ['--no-sandbox'], protocolTimeout: 600000 })
-const load = () => os.loadavg()[0].toFixed(0)
+const browser = await startBrowser(packages, documents)
 const before = load()
 const times = documents.map(() => packages.map(() => ({})))
 for (let turn = 0; turn < rounds; turn++) {
@@ -236,24 +213,18 @@ for (let turn = 0; turn < rounds; turn++) {
     const order = [...packages.keys()]
     if (turn % 2) order.reverse()
     for (const p of order) {
-      const page = await browser.newPage()
-      await page.goto(origin)
-      const got = await page.evaluate(round, { url: `${origin}/${p}-${d}`, spots: one.spots })
-      for (const [key, ms] of Object.entries(got)) (times[d][p][key] ??= []).push(ms)
-      await page.close()
+      for (const [key, ms] of Object.entries(await browser.run(round, p, d, { spots: one.spots }))) (times[d][p][key] ??= []).push(ms)
     }
   }
 }
 await browser.close()
-server.close()
 
-const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
-const show = (ms) => (ms < 10 ? ms.toFixed(1) : ms.toFixed(0))
-console.log(`${rounds} rounds, ${os.cpus()[0].model}, ${os.cpus().length} threads, load ${before} to ${load()}`)
+const on = computer()
+console.log(`${rounds} rounds, ${on.processor}, ${on.threads} threads, load ${before} to ${load()}`)
 for (const [d, one] of documents.entries()) {
   console.log(`\n${one.title}, ${one.spots.pages} pages\n`)
   console.log(`| | ${packages.map((p) => p.name).join(' | ')} |\n| --- |${' ---: |'.repeat(packages.length)}`)
   for (const [key, title] of Object.entries(CASES))
     if (times[d][0][key]) console.log(`| ${title} | ${packages.map((_, p) => `${show(median(times[d][p][key]))} ms`).join(' | ')} |`)
 }
-if (out) fs.writeFileSync(out, JSON.stringify({ documents: documents.map(({ bytes, ...rest }) => rest), packages, times }, null, 1))
+if (out) fs.writeFileSync(out, JSON.stringify({ rounds, computer: on, documents: documents.map(({ bytes, ...rest }) => rest), packages: packages.map(({ name }) => ({ name })), times }, null, 1))

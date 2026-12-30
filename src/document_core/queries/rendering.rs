@@ -5225,6 +5225,29 @@ impl DocumentCore {
         self.keep_saved_rules_after_text_edit(section_idx, paragraphs, moves);
     }
 
+    /// For an edit of text in a table or an object of this paragraph.
+    pub(crate) fn mark_section_dirty_in_object(&mut self, section_idx: usize, paragraph: usize) {
+        self.mark_dirty_in_object(section_idx, paragraph, Self::mark_section_dirty);
+    }
+
+    /// The same, for an edit that does not make the normalized copy again.
+    pub(crate) fn mark_pages_dirty_in_object(&mut self, section_idx: usize, paragraph: usize) {
+        self.mark_dirty_in_object(section_idx, paragraph, Self::mark_section_pagination_dirty);
+    }
+
+    fn mark_dirty_in_object(
+        &mut self,
+        section_idx: usize,
+        paragraph: usize,
+        mark: fn(&mut Self, usize),
+    ) {
+        let mut known = self.render_normalization.edits.take(section_idx);
+        mark(self, section_idx);
+        known.changed_in_object(paragraph);
+        self.render_normalization.edits.restore(section_idx, known);
+        self.leave_saved_rules(section_idx);
+    }
+
     /// 구조가 안정적인 path edit에서 pagination만 dirty로 표시한다.
     ///
     /// 렌더 정규화의 section revision은 구조/기하 변경을 뜻하므로 여기서는 유지한다.

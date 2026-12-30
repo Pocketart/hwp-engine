@@ -196,3 +196,15 @@ fn ends_each_scan(
             .iter()
             .all(|line| line.column_start == 0 && line.segment_width >= width - 200)
 }
+
+/// For tests, which compare the kept pages with new ones.
+impl crate::document_core::DocumentCore {
+    #[doc(hidden)]
+    pub fn lay_out_all_sections_again(&mut self) {
+        for section in 0..self.document.sections.len() {
+            self.mark_section_pagination_dirty(section);
+        }
+        self.normalize_all_sections_again();
+        self.paginate();
+    }
+}

@@ -10,6 +10,7 @@ pub mod control;
 pub mod document;
 pub(crate) mod document_compatibility;
 pub mod event;
+pub mod first_version_margins;
 pub mod footnote;
 pub(crate) mod form_script;
 pub mod header_footer;

@@ -28,6 +28,7 @@ pub mod section;
 pub mod shape;
 pub mod static_assets;
 pub mod table;
+mod tracked_changes;
 pub mod utils;
 pub mod writer;
 
@@ -139,9 +140,17 @@ where
 {
     use static_assets::*;
 
+    let (doc, lost) = tracked_changes::with_hidden_text(doc);
+    let doc = &*doc;
+
     // 1-pass: ID 풀 구성
     let mut ctx = SerializeContext::try_collect_from_document(doc, storage, reservation)?;
     ctx.define_letter_formats(doc, storage)?;
+    for section in lost {
+        ctx.content_loss
+            .record_with_storage(tracked_changes::hidden_text_loss(section), storage)
+            .map_err(context::context_error)?;
+    }
 
     // 1. mimetype (반드시 최초 엔트리, STORED, extra field 없음)
     z.write_stored("mimetype", b"application/hwp+zip")?;
@@ -536,6 +545,10 @@ where
     // lineSeg 부재/pagination 시멘틱을 HWP5 원본처럼 해석해야 자기정합한다.
     if let Some(marker) = doc.hwpx_aux_entry(HWP5_ORIGIN_HWPX_MARKER_PATH) {
         z.write_deflated(HWP5_ORIGIN_HWPX_MARKER_PATH, marker)?;
+    }
+    let first_margins = crate::model::first_version_margins::HWPX_PART;
+    if let Some(marker) = doc.hwpx_aux_entry(first_margins) {
+        z.write_deflated(first_margins, marker)?;
     }
     // [#9039] HWP 줄 규칙을 쓰는 HWPX 계보(`/RhwpHwpxOrigin` = 1) — 다시 열 때 같은 저장
     // 줄을 XML 규칙으로 다시 짜지 않도록 값을 그대로 옮긴다.

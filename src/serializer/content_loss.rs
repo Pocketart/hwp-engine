@@ -153,6 +153,15 @@ impl fmt::Display for ContentLoss {
             ContentLossCode::ControlOmitted => {
                 write!(f, "{} 컨트롤을 산출물에 담지 못했습니다", self.path)
             }
+            ContentLossCode::MetadataReduced
+                if self.subject == ContentLossSubject::ReviewHistory =>
+            {
+                write!(
+                    f,
+                    "변경 내용 추적이 숨긴 글을 {}에 담지 못했습니다",
+                    self.path
+                )
+            }
             ContentLossCode::MetadataReduced => {
                 write!(
                     f,

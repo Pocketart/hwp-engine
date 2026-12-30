@@ -239,7 +239,8 @@ where
         let source_viewtext = section
             .raw_provenance
             .as_ref()
-            .is_some_and(|seal| seal.from_viewtext);
+            .is_some_and(|seal| seal.from_viewtext)
+            || section.section_def.tracked.text_left_out;
         let tail: &[_] = if section_idx + 1 == doc.sections.len() {
             &memos
         } else {
@@ -553,6 +554,11 @@ where
             crate::model::document::HWP3_EXTERNAL_REALIGN_STREAM_PATH.to_string(),
             b"1".to_vec(),
         ));
+    }
+    let first_margins = crate::model::first_version_margins::HWP_STREAM;
+    extra_streams.retain(|(path, _)| path != first_margins);
+    if let Some(bytes) = crate::model::first_version_margins::hwp_stream(doc) {
+        extra_streams.push((first_margins.to_string(), bytes));
     }
     extra_streams.retain(|(path, _)| path != crate::model::native_font_program::HWP_STREAM);
     if let Some(bytes) = crate::model::native_font_program::encode_with_storage(

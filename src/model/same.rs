@@ -17,7 +17,7 @@ use crate::model::control::{
 };
 use crate::model::document::{
     DocInfo, DocProperties, Document, FileHeader, HwpVersion, Preview, PreviewImage,
-    PreviewImageFormat, RawRecord, Section, SectionDef,
+    PreviewImageFormat, RawRecord, Section, SectionDef, TrackedText,
 };
 use crate::model::footnote::{
     Endnote, Footnote, FootnoteNumbering, FootnotePlacement, FootnoteShape, NumberFormat,
@@ -256,6 +256,7 @@ same_struct! {
     Document { header, doc_properties, doc_info, sections, preview, bin_data_content, extra_streams, hwpx_aux_entries, is_hwp3_variant, is_hwpx_variant, provenance, memo_parents }
     FileHeader { version, flags, compressed, encrypted, distribution, raw_data }
     DocProperties { raw_data, section_count, page_start_num, footnote_start_num, endnote_start_num, picture_start_num, table_start_num, equation_start_num, caret_list_id, caret_para_id, caret_char_pos }
+    TrackedText { text_left_out, hidden_by }
     Section { section_def, paragraphs, trailing_lists, raw_stream, raw_provenance }
     Preview { image, text }
     BinDataContent { id, data, extension }
@@ -272,7 +273,7 @@ same_struct! {
     Style { raw_data, local_name, english_name, style_type, next_style_id, lang_id, para_shape_id, char_shape_id, lock_form }
     RawRecord { tag_id, level, data }
     DocInfoSeal { model_digest, raw_digest, record_seals }
-    SectionDef { flags, column_spacing, line_grid, char_grid, default_tab_spacing, page_num, page_num_type, picture_num, table_num, equation_num, page_def, footnote_shape, endnote_shape, page_border_fill, hide_header, hide_footer, hide_master_page, hide_border, hide_fill, first_page_border, first_page_fill, hide_empty_line, text_direction, outline_numbering_id, memo_shape_id, raw_ctrl_extra, extra_page_border_fills, extra_child_records, master_pages }
+    SectionDef { flags, column_spacing, line_grid, char_grid, default_tab_spacing, page_num, page_num_type, picture_num, table_num, equation_num, page_def, footnote_shape, endnote_shape, page_border_fill, hide_header, hide_footer, hide_master_page, hide_border, hide_fill, first_page_border, first_page_fill, hide_empty_line, text_direction, outline_numbering_id, memo_shape_id, raw_ctrl_extra, extra_page_border_fills, extra_child_records, master_pages, tracked }
     SectionTail { records, memo_seal, projection_seal }
     SectionSeal { model_digest, raw_digest, from_viewtext, preserves_source_line_cache, positions_kept }
     PreviewImage { format, data }

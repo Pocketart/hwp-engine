@@ -1527,6 +1527,7 @@ Origin 추정: {}	Probably from: {}
 경고: {} 저장 중 {}	Warning (save as {}): {}
 문서에 정의되지 않은 글자 모양을 쓴 {}곳에 스타일의 기본 글자 모양을 적용했습니다	places in the text that use a letter format that the document does not define: {}. They now have the letter format of their style
 {} (BinData ID {}) 내용을 읽을 수 없어 빈 내용으로 저장했습니다 ({})	{} (BinData ID {}): cannot read the data, so the file has empty data ({})
+변경 내용 추적이 숨긴 글을 {}에 담지 못했습니다	the file does not have the text that the tracked changes hide: {}
 {} 컨트롤을 산출물에 담지 못했습니다	the file cannot hold {}
 {} 메타데이터 일부를 산출물에 담지 못했습니다	the file cannot hold a part of {}
 미등록 ID 참조 발견: {}	the document uses numbers that it does not define: {}

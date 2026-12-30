@@ -18,7 +18,7 @@ pub use control_codes::ControlCode;
 // [#5769] 삭제의 참 역연산 — 조각 저장소. DeleteFragment 타입이 DocumentCore
 // 필드로 쓰이므로 pub(crate).
 pub(crate) mod delete_fragment;
-mod document;
+pub(super) mod document;
 pub(crate) use document::HwpExportSnapshot;
 mod source_line_ladder;
 // [jb] 외부 문서(다른 서식표)를 커서에 끼워 넣기 — 한글 클립보드 문서모델 붙여넣기용

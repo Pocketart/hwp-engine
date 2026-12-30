@@ -15,6 +15,10 @@ use super::*;
 /// 마커가 사라져 native HWPX로 취급된다.
 pub const HWP5_ORIGIN_HWPX_MARKER_PATH: &str = "META-INF/rhwp-hwp5-origin";
 
+/// The lists of the tracked changes and of their authors, as the header of the HWPX source has them.
+/// This is not the name of a part of the package.
+pub const TRACKED_CHANGES_HWPX_PART: &str = "Contents/header.xml#trackChanges";
+
 /// rhwp가 채우기·선 `alpha`를 한/글처럼 0~255 정수로 쓴 HWPX임을 표시하는 ZIP 보조 엔트리.
 ///
 /// 예전 rhwp는 `alpha`를 0.0~1.0 비율로 써서 완전 투명(255)이 정수 `1`과 같은 글자가 된다.
@@ -434,6 +438,17 @@ pub struct SectionDef {
     pub extra_child_records: Vec<RawRecord>,
     /// 바탕쪽 (extra_child_records에서 파싱, 렌더링 전용)
     pub master_pages: Vec<MasterPage>,
+    /// What the HWPX reader left out because a tracked change hides it.
+    pub tracked: TrackedText,
+}
+
+/// The text of an HWPX section that a tracked change hides. The model has only the visible text.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct TrackedText {
+    /// The reader left out text.
+    pub text_left_out: bool,
+    /// The number of the change that deleted the full body. Such a section has no page.
+    pub hidden_by: Option<u32>,
 }
 
 impl SectionDef {

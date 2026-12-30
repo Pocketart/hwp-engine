@@ -124,11 +124,12 @@ impl DocumentCore {
             styles.para_styles.get(paragraph.para_shape_id as usize),
             self.dpi,
         );
+        let before = self.lines_before_format(sec, para);
         let paragraph = &mut self.document.sections[sec].paragraphs[para];
         paragraph.restore_char_shape_runs(start, end, &runs);
         reflow_line_segs(paragraph, available, &styles, self.dpi);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_paragraph_deferred_in_batch(sec, para, Some(&[]));
+        self.rebuild_paragraph_format(sec, para, &[], &before, None);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,
             para,
@@ -164,7 +165,7 @@ impl DocumentCore {
         }
         self.mark_cell_control_dirty(sec, para, path[0].0);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec, Some(&[]));
+        self.rebuild_formatted_cell(sec, para, path[0].0, &[]);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,
             para,

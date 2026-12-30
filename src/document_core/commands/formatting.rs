@@ -1228,6 +1228,8 @@ impl DocumentCore {
             mods.border_fill_id = Some(bf_id);
         }
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
+        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut resolved = None;
         self.apply_char_mods_to_paragraph(sec_idx, para_idx, start_offset, end_offset, &mods)?;
 
         // 텍스트 폭/높이에 영향을 주는 글자 모양 변경 시 LineSeg 재계산.
@@ -1265,10 +1267,11 @@ impl DocumentCore {
                 self.dpi,
                 hwp3,
             );
+            resolved = Some(styles);
         }
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, Some(&[]));
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &before, resolved);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1308,6 +1311,7 @@ impl DocumentCore {
             )));
         }
 
+        let before = self.lines_before_format(sec_idx, para_idx);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
         let styles = self.edit_styles();
         let available_box = {
@@ -1344,7 +1348,7 @@ impl DocumentCore {
         );
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, Some(&[]));
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &before, None);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1382,13 +1386,30 @@ impl DocumentCore {
         }
     }
 
+    /// Outside of a batch, a format of one paragraph keeps the measurements of the document. See
+    /// `format_rebuild.rs` for `before` and `resolved`.
+    pub(super) fn rebuild_paragraph_format(
+        &mut self,
+        sec_idx: usize,
+        para_idx: usize,
+        shapes: &[u16],
+        before: &super::table_compose::SavedLines,
+        resolved: Option<std::sync::Arc<ResolvedStyleSet>>,
+    ) {
+        if self.batch_mode {
+            self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, Some(shapes));
+        } else {
+            self.rebuild_formatted_paragraph(sec_idx, para_idx, shapes, before, resolved);
+        }
+    }
+
     /// 본문 문단 서식 뮤테이터의 꼬리 — `rebuild_section_deferred_in_batch` 와 같되,
     /// 배치 중에는 그 문단을 바로 다시 조합한다.
     ///
     /// 본문 문단은 셀과 달리 composed 에 글자 모양 런을 들고 있다. 다시 조합하지 않으면
     /// `end_batch` 의 paginate 가 옛 런으로 재고 그린다. 배치 밖에서는 전체 rebuild 가
     /// 구역을 다시 조합하므로 따로 할 일이 없다.
-    pub(super) fn rebuild_paragraph_deferred_in_batch(
+    fn rebuild_paragraph_deferred_in_batch(
         &mut self,
         sec_idx: usize,
         para_idx: usize,
@@ -1506,7 +1527,7 @@ impl DocumentCore {
         }
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[]));
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1586,7 +1607,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[]));
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_ctrl, &[]);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1665,7 +1686,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[]));
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_ctrl, &[]);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1728,7 +1749,7 @@ impl DocumentCore {
         self.pending_cell_format_vpos = true;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[]));
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1794,6 +1815,8 @@ impl DocumentCore {
             mods.border_spacing = Some([arr[0], arr[1], arr[2], arr[3]]);
         }
 
+        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut resolved = None;
         let base_id = self.document.sections[sec_idx].paragraphs[para_idx].para_shape_id;
         // 같은 줄 간격을 다시 지정해도 문서에서 읽은 줄 분할을 보존한다.
         let base_shape = self.document.doc_info.para_shapes.get(base_id as usize);
@@ -1854,6 +1877,7 @@ impl DocumentCore {
                 self.dpi,
             );
             self.fit_cell_grid(sec_idx, para_idx, &styles);
+            resolved = Some(styles);
         }
 
         // 문단 간격은 줄 나눔을 바꾸지 않지만 이 문단과 뒤 문단의 저장 세로 위치를 옮긴다.
@@ -1862,7 +1886,7 @@ impl DocumentCore {
             || mods.spacing_before.is_some()
             || mods.spacing_after.is_some()
         {
-            let styles = self.edit_styles();
+            let styles = resolved.take().unwrap_or_else(|| self.edit_styles());
             let hwp3_layout = self.document.layout_profile().hwp3_layout();
             crate::renderer::composer::recalculate_section_vpos(
                 &mut self.document.sections[sec_idx].paragraphs,
@@ -1873,10 +1897,12 @@ impl DocumentCore {
                 self.dpi,
                 hwp3_layout,
             );
+            resolved = Some(styles);
         }
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx, Some(&[base_id, new_id]));
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[base_id, new_id], &before, resolved);
+        self.forget_measures_of_section_in_batch(sec_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1912,6 +1938,7 @@ impl DocumentCore {
             )));
         }
 
+        let before = self.lines_before_format(sec_idx, para_idx);
         let old_id = self.document.sections[sec_idx].paragraphs[para_idx].para_shape_id;
         let marker_changed = marker_shape_changed(
             &self.document.doc_info.para_shapes[old_id as usize],
@@ -1960,11 +1987,8 @@ impl DocumentCore {
         );
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_flow_deferred_in_batch(
-            sec_idx,
-            para_idx,
-            Some(&[old_id, para_shape_id]),
-        );
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[old_id, para_shape_id], &before, None);
+        self.forget_measures_of_section_in_batch(sec_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -2115,7 +2139,7 @@ impl DocumentCore {
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&changed_shapes));
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &changed_shapes);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -2204,7 +2228,12 @@ impl DocumentCore {
         self.pending_cell_format_vpos |= affects_vpos;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[old_id, para_shape_id]));
+        self.rebuild_formatted_cell(
+            sec_idx,
+            parent_para_idx,
+            control_idx,
+            &[old_id, para_shape_id],
+        );
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -2632,7 +2661,7 @@ impl DocumentCore {
             self.pending_cell_format_vpos = true;
             self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
             self.document.sections[sec_idx].raw_stream = None;
-            self.rebuild_section_deferred_in_batch(sec_idx, Some(&[]));
+            self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: sec_idx,
                 para: parent_para_idx,
@@ -2691,7 +2720,12 @@ impl DocumentCore {
         self.pending_cell_format_vpos = true;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[current_psid, new_para_shape_id]));
+        self.rebuild_formatted_cell(
+            sec_idx,
+            parent_para_idx,
+            control_idx,
+            &[current_psid, new_para_shape_id],
+        );
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -2796,7 +2830,7 @@ impl DocumentCore {
             self.pending_cell_format_vpos |= !header_footer;
             self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_control);
             self.document.sections[sec_idx].raw_stream = None;
-            self.rebuild_section_deferred_in_batch(sec_idx, Some(&[]));
+            self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_control, &[]);
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: sec_idx,
                 para: parent_para_idx,
@@ -2841,7 +2875,12 @@ impl DocumentCore {
         self.pending_cell_format_vpos |= !header_footer;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_control);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx, Some(&[current_psid, new_para_shape_id]));
+        self.rebuild_formatted_cell(
+            sec_idx,
+            parent_para_idx,
+            outer_control,
+            &[current_psid, new_para_shape_id],
+        );
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,

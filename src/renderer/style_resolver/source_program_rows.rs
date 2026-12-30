@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SourceProgramRowOwner {
     /// 유형을 명시한 HWPX TTF와 변경 추적 0x08이 없는 현재 프로그램 조판.
     DeclaredTrueType,

@@ -32,7 +32,7 @@ use crate::model::document_compatibility::{CompatibilityTarget, DocumentCompatib
 /// HWP 5 표 56의 글자 단위 서식. 한컴에서 저장한 Word 문서의 비트를
 /// 하나씩 바꿔 인쇄하면 bit 7은 서양 문자 사이 한 칸의 글꼴 전진을,
 /// bit 11은 한컴 2024의 공백 자간 조정을 독립적으로 켠다.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct WordSpacing {
     latin_font_space: bool,
     reduce_space: bool,

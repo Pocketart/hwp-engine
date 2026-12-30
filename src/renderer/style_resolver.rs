@@ -23,6 +23,7 @@ mod document_font_chain;
 mod missing_fonts;
 mod original_font_slots;
 pub(crate) use missing_fonts::{missing_char_table, missing_latin_default};
+mod extension;
 mod page_number;
 mod source_program_rows;
 pub(crate) mod space_of_text;

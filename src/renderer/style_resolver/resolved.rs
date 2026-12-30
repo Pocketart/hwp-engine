@@ -443,7 +443,7 @@ impl ResolvedCharStyle {
 }
 
 /// 해소된 문단 스타일 (ParaShape → 렌더링용)
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedParaStyle {
     /// 정렬 방식
     pub alignment: Alignment,
@@ -544,7 +544,7 @@ impl Default for ResolvedParaStyle {
 }
 
 /// 해소된 테두리/배경 스타일 (BorderFill → 렌더링용)
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedBorderStyle {
     /// 4방향 테두리선 (좌, 우, 상, 하)
     pub borders: [BorderLine; 4],
@@ -567,7 +567,7 @@ pub struct ResolvedBorderStyle {
 }
 
 /// 해소된 이미지 채우기 정보
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedImageFill {
     /// BinData ID 참조
     pub bin_data_id: u16,

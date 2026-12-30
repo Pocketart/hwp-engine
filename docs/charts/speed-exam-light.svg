@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="414" viewBox="0 0 840 414" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
+<title>Exam paper, two columns, 20 pages</title>
+<desc>Open the document: rhwp 81 ms, rocket-hwp 56 ms. Letter, shown: rhwp 17 ms, rocket-hwp 16 ms. Letter, all pages: rhwp 28 ms, rocket-hwp 18 ms. Letter in a long table: rhwp 23 ms, rocket-hwp 22 ms. Letter in a nested table: rhwp 53 ms, rocket-hwp 46 ms. New table row: rhwp 18 ms, rocket-hwp 10 ms</desc>
+<text x="0.0" y="20.0" fill="#191919" font-size="17" font-weight="600">Exam paper, two columns, 20 pages</text>
+<text x="0.0" y="41.0" fill="#666666">In a browser. Median time in ms, a shorter bar is better.</text>
+<rect x="0" y="57" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="18.0" y="67.5" fill="#191919">rhwp</text>
+<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="87.6" y="67.5" fill="#191919">rocket-hwp</text>
+<line x1="206.0" x2="206.0" y1="88" y2="380" stroke="#c2c2c2"/>
+<text x="206.0" y="398.0" fill="#666666" text-anchor="middle">0 ms</text>
+<line x1="318.0" x2="318.0" y1="88" y2="380" stroke="#e7e7e7"/>
+<text x="318.0" y="398.0" fill="#666666" text-anchor="middle">20</text>
+<line x1="430.0" x2="430.0" y1="88" y2="380" stroke="#e7e7e7"/>
+<text x="430.0" y="398.0" fill="#666666" text-anchor="middle">40</text>
+<line x1="542.0" x2="542.0" y1="88" y2="380" stroke="#e7e7e7"/>
+<text x="542.0" y="398.0" fill="#666666" text-anchor="middle">60</text>
+<line x1="654.0" x2="654.0" y1="88" y2="380" stroke="#e7e7e7"/>
+<text x="654.0" y="398.0" fill="#666666" text-anchor="middle">80</text>
+<line x1="766.0" x2="766.0" y1="88" y2="380" stroke="#e7e7e7"/>
+<text x="766.0" y="398.0" fill="#666666" text-anchor="middle">100</text>
+<text x="194.0" y="119.5" fill="#191919" text-anchor="end">Open the document</text>
+<path d="M206 100h449.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-449.6z" fill="#257de0"/>
+<text x="665.6" y="111.0" fill="#191919" font-size="12">81</text>
+<path d="M206 116h308.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-308.5z" fill="#f47230"/>
+<text x="524.5" y="127.0" fill="#191919" font-size="12">56</text>
+<text x="194.0" y="167.5" fill="#191919" text-anchor="end">Letter, shown</text>
+<path d="M206 148h92.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-92.3z" fill="#257de0"/>
+<text x="308.3" y="159.0" fill="#191919" font-size="12">17</text>
+<path d="M206 164h87.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-87.3z" fill="#f47230"/>
+<text x="303.3" y="175.0" fill="#191919" font-size="12">16</text>
+<text x="194.0" y="215.5" fill="#191919" text-anchor="end">Letter, all pages</text>
+<path d="M206 196h150.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-150.6z" fill="#257de0"/>
+<text x="366.6" y="207.0" fill="#191919" font-size="12">28</text>
+<path d="M206 212h97.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-97.9z" fill="#f47230"/>
+<text x="313.9" y="223.0" fill="#191919" font-size="12">18</text>
+<text x="194.0" y="263.5" fill="#191919" text-anchor="end">Letter in a long table</text>
+<path d="M206 244h122.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-122.6z" fill="#257de0"/>
+<text x="338.6" y="255.0" fill="#191919" font-size="12">23</text>
+<path d="M206 260h121.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-121.4z" fill="#f47230"/>
+<text x="337.4" y="271.0" fill="#191919" font-size="12">22</text>
+<text x="194.0" y="311.5" fill="#191919" text-anchor="end">Letter in a nested table</text>
+<path d="M206 292h290.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-290.6z" fill="#257de0"/>
+<text x="506.6" y="303.0" fill="#191919" font-size="12">53</text>
+<path d="M206 308h254.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-254.2z" fill="#f47230"/>
+<text x="470.2" y="319.0" fill="#191919" font-size="12">46</text>
+<text x="194.0" y="359.5" fill="#191919" text-anchor="end">New table row</text>
+<path d="M206 340h94.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-94.0z" fill="#257de0"/>
+<text x="310.0" y="351.0" fill="#191919" font-size="12">18</text>
+<path d="M206 356h53.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-53.1z" fill="#f47230"/>
+<text x="269.1" y="367.0" fill="#191919" font-size="12">10</text>
+</svg>

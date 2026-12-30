@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="270" viewBox="0 0 840 270" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
+<title>An agent edits a document of 252 pages</title>
+<desc>1,000 × a word in text: rhwp 142 ms, rocket-hwp 136 ms. 1,000 × a word in a cell: rhwp 1,132 ms, rocket-hwp 224 ms. 1,000 × bold letters: rhwp 1,325 ms, rocket-hwp 209 ms</desc>
+<text x="0.0" y="20.0" fill="#efefef" font-size="17" font-weight="600">An agent edits a document of 252 pages</text>
+<text x="0.0" y="41.0" fill="#9c9c9c">Waste plan. In Node.js, all edits in one batch. Median time for the full batch in ms, shorter is better.</text>
+<rect x="0" y="57" width="12" height="12" rx="3" fill="#338ced"/>
+<text x="18.0" y="67.5" fill="#efefef">rhwp</text>
+<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#e76624"/>
+<text x="87.6" y="67.5" fill="#efefef">rocket-hwp</text>
+<line x1="206.0" x2="206.0" y1="88" y2="236" stroke="#474747"/>
+<text x="206.0" y="254.0" fill="#9c9c9c" text-anchor="middle">0 ms</text>
+<line x1="392.7" x2="392.7" y1="88" y2="236" stroke="#303030"/>
+<text x="392.7" y="254.0" fill="#9c9c9c" text-anchor="middle">500</text>
+<line x1="579.3" x2="579.3" y1="88" y2="236" stroke="#303030"/>
+<text x="579.3" y="254.0" fill="#9c9c9c" text-anchor="middle">1,000</text>
+<line x1="766.0" x2="766.0" y1="88" y2="236" stroke="#303030"/>
+<text x="766.0" y="254.0" fill="#9c9c9c" text-anchor="middle">1,500</text>
+<text x="194.0" y="119.5" fill="#efefef" text-anchor="end">1,000 × a word in text</text>
+<path d="M206 100h49.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-49.1z" fill="#338ced"/>
+<text x="265.1" y="111.0" fill="#efefef" font-size="12">142</text>
+<path d="M206 116h46.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-46.7z" fill="#e76624"/>
+<text x="262.7" y="127.0" fill="#efefef" font-size="12">136</text>
+<text x="194.0" y="167.5" fill="#efefef" text-anchor="end">1,000 × a word in a cell</text>
+<path d="M206 148h418.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-418.7z" fill="#338ced"/>
+<text x="634.7" y="159.0" fill="#efefef" font-size="12">1,132</text>
+<path d="M206 164h79.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-79.6z" fill="#e76624"/>
+<text x="295.6" y="175.0" fill="#efefef" font-size="12">224</text>
+<text x="194.0" y="215.5" fill="#efefef" text-anchor="end">1,000 × bold letters</text>
+<path d="M206 196h490.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-490.8z" fill="#338ced"/>
+<text x="706.8" y="207.0" fill="#efefef" font-size="12">1,325</text>
+<path d="M206 212h74.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-74.1z" fill="#e76624"/>
+<text x="290.1" y="223.0" fill="#efefef" font-size="12">209</text>
+</svg>

@@ -13,7 +13,7 @@ leaves this list.
 | What was wrong | State | Commit and test | In rhwp |
 | --- | --- | --- | --- |
 | Text of a merged cell that is longer than the page was not drawn on the next page | Done | `112e1e3e96` `0bcc751279`: `merged_cell_at_the_end_of_a_table_continues_on_the_next_page`, `merged_cell_beside_rows_of_several_lines_continues_on_every_page` | No, reported by somebody as [#10904](https://github.com/edwardkim/rhwp/issues/10904) |
-| A row higher than a page was not divided: beside a merged cell, inside an inner table, or when only a group of joined rows is higher | Done | `fa894c9ee0` `bb4adc0b08` `d6cefd26c8` `6ba7459456`: `a_row_higher_than_a_page_is_split_inside_the_table_that_fills_it` | No |
+| A row higher than a page was not divided. This occurred beside a merged cell, in an inner table and in a group of joined rows | Done | `fa894c9ee0` `bb4adc0b08` `d6cefd26c8` `6ba7459456`: `a_row_higher_than_a_page_is_split_inside_the_table_that_fills_it` | No |
 | Joined rows were cut below the edge of the page | Done | `2a9e70c3da`: `a_long_row_joined_to_the_row_above_it_is_cut_at_the_edge_of_the_page` | No |
 | A row of merged cells only got no height, so its text was not drawn | Done | `cde3eb37e3`: `a_row_of_merged_cells_only_keeps_its_height_where_the_page_cuts_it` | No |
 | The last lines of a page in a long cell were hidden, because a blank line before a box was not counted | Done | `b40bc76e86`: `blank_lines_before_boxes_count_in_every_part_of_a_long_cell` | No |
@@ -24,10 +24,57 @@ leaves this list.
 | Typing in an inline table that is as long as the page stopped the engine | Done | `6f6a5bf794`: `typing_into_an_inline_table_as_long_as_the_page_never_stops_the_engine` | No |
 | An inline picture was drawn on two pages | Done | `c2717390a8`: `two_inline_pictures_on_two_lines_are_drawn_once_each` | No |
 | A picture moved to the next page because only the space below it did not fit | Done | `e442797d8c`: `an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind` | No |
-| Text is still lost in some long cells: a merged cell longer than a page in a table inside another cell, a long inner table in a cell that is divided between cells, some tables three deep, and merged cells that overlap over more than two pages | Known | | No |
+| A table that became longer than a page after an edit moved to the next page without end, and the engine stopped | Done | `761c3551`: `a_table_that_became_longer_than_a_page_is_divided_with_all_of_its_text` | Not checked |
+| The cells of a table in a later section, or of a table in a cell, were those of another table | Done | `9d321922` `930c6e47`: `cells_of_a_table_are_found_in_its_own_section.rs` | Not checked |
+| A table whose outer margins are less than zero stopped the engine when it was laid out without its saved lines | Done | `6116757f`: `negative_table_margins_never_stop_the_engine.rs` | Not checked |
+| Vertical text in a cell with a floating picture or shape stopped the engine | Done | `79887102`: `vertical_text_beside_a_floating_object_never_stops_the_engine.rs` | Not checked |
+| A change of a text color, an underline, a strikeout or a shade moved text on other pages. An edit in one section moved text in other sections | Done | `1d09c383`: `a_color_change_moves_no_text.rs` | Not checked |
+| Later sections kept their old page numbers, headers, footers and margins after an edit in an earlier section | Done | `87725a2b`: `later_sections_follow_an_edit_in_an_earlier_section.rs` | Not checked |
+| A letter, a Return or a join in body text gave a different page count until the document was opened again | Done | `d401f122` `80027514` `d0854efc` `8b844325`: `a_typed_letter_keeps_the_pages_of_the_saved_file.rs` | Not checked |
+| A page that started at another line than in the saved layout put the floating pictures of many pages on each other | Done | `ea4f5764`: `a_page_that_starts_at_another_line_keeps_the_places_of_objects.rs` | Not checked |
+| The first layout of a file did not use the saved lines of its tables, or the font types of an HWPX file. Each later layout did | Done | `1e0f36d7`: `a_file_opens_with_one_layout.rs` | Not checked |
+| A control character in pasted text took the seven letters after it away in an HWP file | Done | `f04a83f5`: `a_control_character_in_the_text_loses_no_letters` | Not checked |
+| Entities in pasted HTML were decoded two times or not at all | Done | `854de89d`: `entities_in_pasted_html_are_decoded_one_time` | Not checked |
+| Outline levels 8 to 10 were lost from HWPX files with a newer name of the switch | Done | `a0847e56`: `outline_levels_8_to_10_of_every_hwpx_form_are_read` | Not checked |
+| Vertical text in a text box changed its direction in a save from HWP to HWPX or back | Done | `68945337`: `vertical_text_in_a_text_box_keeps_its_direction` | Not checked |
+| A save as HWP lost the new size, place and caption of a chart from an HWPX file | Done | `4306a847` `b07e8c2d`: `an_edited_chart_keeps_its_place_in_an_hwp_file` | Not checked |
+| Undo of a joined empty line gave the empty line the letter size of its neighbor | Done | `8c542e52`: `undo_of_a_join_gives_back_the_letter_formats.rs` | Not checked |
+| Undo of Backspace or Delete gave the letters back without their own format | Done | `e75d3bf1`: `undo-delete-format.test.ts` | Not checked |
+| Undo of a deleted emoji put the caret one place too far | Done | `4f7a0313`: `undo-delete-caret.test.ts` | Not checked |
+| Backspace at the start of a paragraph used a wrong joint if the paragraph before had a footnote or an inline object | Done | `3d01df04`: `merge-paragraph-joint.test.ts` | Not checked |
+| Tab and Shift+Enter went to a wrong place after a footnote or an inline object, and undo left the tab in the text | Done | `5c445ee9`: `tab-line-break-caret.test.ts` | Not checked |
+| A new footnote, endnote, equation, bookmark or number went too far to the right after an inline object | Done | `5488fe75`: `insert-object-caret.test.ts` | Not checked |
+| Letters typed quickly in two cells of a nested table became one undo step, so undo deleted a wrong letter | Done | `ff0bfc45`: `undo-merge-nested-cell.test.ts` | Not checked |
+| A second color on a table or a paragraph with an object turned the rules for the saved layout off, so text moved | Done | `74a8fc81`: `each_color_change_keeps_the_saved_layout.rs` | Not checked |
+| An undo lost the mark that tells if the saved layout of a section is still valid | Done | `ec9fe1f1`: `an_undo_lays_out_the_changed_sections.rs` | Not checked |
+| Some long cells lost lines: with an inline nested table, with centered text beside a nested table, or in rows of merged cells only. In random tables, 3,799 of 17,323 lines were lost, now 1. An inline nested table higher than a page continues on the next page, but the program of Hancom cuts it and loses lines | Done | `6fdb1181` `08418e9f` `f36a3257` `5ebda442` `f97364e9`: `a_long_table_in_a_cell_continues_on_the_next_pages.rs` | Not checked |
+| A damaged file with a table that says it has no rows was not drawn | Done | `b59a7922`: `a_table_without_rows_is_drawn.rs` | Not checked |
+| A table in a cell that starts in the middle of a page was cut at a wrong place. An inner table was on no page | Done | `bd3f3058`: `a_table_in_a_cell_is_cut_at_its_saved_break.rs` | Not checked |
+| A picture without data, for example a link to a file on another computer, lost its caption | Done | `e1a0bf7a`: `a_picture_without_data_keeps_its_caption.rs` | Not checked |
+| An HWP file lost the saved lines of zero height | Done | `0cffa502`: `a_saved_line_of_zero_height_stays_in_hwp.rs` | Not checked |
+| An object with the wrap TIGHT or THROUGH became square after a save as HWP | Done | `48f460b5`: `an_object_keeps_its_wrap_in_hwp.rs` | Not checked |
+| A column band below a frame of the page did not start a new page if it had no space there | Done | `c6f69b90`: `a_form_with_objects_in_the_text_keeps_its_pages_as_hwp.rs` | Not checked |
+| A second section definition in one stream of an HWP file did not start a new page | Done | `e4e97405`: `a_section_inside_a_stream_starts_a_new_page.rs` | Not checked |
+| The last lines of a page moved to the next page after a save as HWPX | Done | `608a4cab`: `the_last_lines_of_a_page_stay_after_saving_as_hwpx.rs` | Not checked |
+| A split cell had other pages after a save as HWPX | Done | `7397bec5`: `a_split_cell_keeps_its_pages_after_saving_as_hwpx.rs` | Not checked |
+| A paste of several paragraphs went one place too far to the left after an object in the line. A deletion of the pasted text also deleted a picture behind it | Done | `03ecdcbc`: `a_pasted_range_can_be_deleted.rs` | Not checked |
+| A document whose text uses an undefined letter format could not be saved as HWPX | Done | `b03d0757`: `a_document_with_an_undefined_letter_format_can_be_saved` | Not checked |
+| A save as HWPX lost the marks of tracked changes of an HWP file. Deleted sections got empty pages, and joined paragraphs lost their saved lines | Done | `9f95ba67` `7af0f2ba` `78ce01bc`: `deleted_text_stays_deleted_in_hwpx` | Not checked |
+| Six HWPX documents had another number of pages after a save | Done | `40da68c4`: `a_saved_hwpx_document_keeps_its_pages` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
+| One line of 17,323 is on no page in the random tables, in a cell with several long nested tables | Known | | Not checked |
+| If an HWP file declares too little height for a nested table, the table is painted too high. Lines can go below the paper | Known | | Not checked |
+| A table keeps its number of pages after most of its text was deleted, because its rows keep their saved height | Known | | Not checked |
+| After an edit in a cell, 19 sample documents have another layout than after a complete new layout. Before the repairs there were 143 | Known | | Not checked |
+| One letter at the start gives some documents one page more. 34 of 88 sample documents have the page count of Hancom's program after it. Before the repairs there were 26 | Known | | Not checked |
+| The dialogs for fields and hyperlinks use a wrong place after an inline object | Known | | Not checked |
+| A footnote or a bookmark that is added from a table cell uses the number of a wrong paragraph | Known | | Not checked |
+| Movement by words, the selection with F3, and joins in headers and notes go to a wrong place after an inline object | Known | | Not checked |
+| The layout uses the page margins of the first section for all sections of some HWPX files. One form then has 20 pages, and 18 in Hancom's program | Known | | Not checked |
+| If a section with tracked changes is edited, a save keeps only its visible text. The engine gives a warning | Known | | Not checked |
+| A save as HWP does not keep a changed drop cap of a chart. A save as HWPX keeps the old size in some chart objects | Known | | Not checked |
 
 `random_tables_keep_every_line_on_a_page` (`a4fd8e3f94`) checks that every line of 399 random tables is on a page.
 
@@ -45,6 +92,32 @@ leaves this list.
 | A letter in a table in a table was shown only after all page breaks | Done | 457 → 133 ms | `39b126d9a0`: `a_letter_in_a_nested_table_is_drawn_before_the_pages` | No |
 | A part of a page was painted on fractions of pixels | Done | A thin line no longer stays beside the part. It is not faster | `6034e0c62c`: `a_part_of_a_page_is_painted_on_whole_pixels` | No |
 | A picture was copied whole before it reached the canvas | Done | Memory for a photo of 7,000 × 4,500 pixels: 231 → 106 MB | `65ae7afcb2` | No |
+| An edit made the normalized copy of the full section again. Now only the paragraphs near the edit go through these steps | Done | A letter, 173 pages: 13.9 → 8.4 ms, together with the next row | `cccef9db` `87e7e2fd`: `a_letter_normalizes_only_the_paragraphs_near_it.rs` | Not checked |
+| A Return laid out the full section again. Now the layout starts at a kept point near the edit | Partly | A Return, 252 pages: 20.9 → 14.5 ms | `d08d91c2`: `the_layout_starts_again_near_an_edit.rs` | Not checked |
+| An edit in a table laid out the full section again. Now the pages before the table stay | Partly | A new row, 252 pages: 42.6 → 25.1 ms, together with the row about table edits | `6e536360`: `an_edit_in_a_table_keeps_the_pages_before_the_table.rs` | Not checked |
+| An edit in a large cell measures only the changed paragraphs. The height of a page does not need a scan of the full cell | Done | A letter in one giant table: 50.8 → 38.2 ms. Units that the first layout scans: 2,987,451 → 182,196 | `cf53eae5`: `a_giant_cell_is_measured_by_paragraph.rs` | Not checked |
+| Each letter in a nested table did a full layout before it was shown. Now the letter is shown first | Done | Until the letter is visible, 82 pages, from rhwp to now: 52 → 8.7 ms | `3b687d1a`: `nested-cell-deferred.test.ts` | Not checked |
+| The layout read its diagnostic variables from the environment for each paragraph, line and page. Now it reads them one time | Done | In the line about the first layout | `a1340432`: `diagnostic_variables_are_read_once.rs` | Not checked |
+| The editor gets the browser widths before the first layout, so that a file opens with one layout | Done | Open the document, 252 pages: 214 → 170 ms, with all changes for the opening of a file | `4736b76a`: `a_file_opens_with_one_layout.rs` | Not checked |
+| After an edit, only the changed paragraphs are searched for characters that need a width from the browser | Done | After an edit: a scan of the full document, 338 ms, → a scan of the changed paragraphs | `15e5bfd9`: `a_letter_does_not_scan_the_document_for_widths.rs` | Not checked |
+| This search builds a key one time for each character and style | Done | A full scan, 252 pages: 338 → 67 ms | `11416120`: `the_width_scan_builds_each_key_once.rs` | Not checked |
+| A host that supplies fonts gets the list of fonts from the engine, not from all pages as JSON | Done | Not measured alone. After a Return, only the changed pages build their lists again | `447d589a` `cd47288c` `e302cfaf`: `the_fonts_of_a_page_need_no_json.rs` | Not checked |
+| An export of pages one at a time does one more layout, not two for each page | Done | Layouts for an export of 27 pages: 54 → 1 | `62109161`: `an_export_keeps_the_layout_of_the_screen.rs` | Not checked |
+| A letter format on several body paragraphs did one layout for each paragraph. Now it does one layout | Done | Layouts for 30 paragraphs: 30 → 1 | `70a5e403`: `body-format-batch.test.ts` | Not checked |
+| A format of one paragraph keeps the measurements of the tables and composes only this paragraph | Done | Bold, 252 pages: 105.7 → 14.2 ms | `4c99a0b7` `0d02a08e` `eba503a9`: `a_format_keeps_the_measured_tables.rs` | Not checked |
+| A format of many cells resolves the styles and calculates the paragraph numbers only after a change of the style tables | Done | Bold on many cells of four documents: 2,080 → 242 ms | `749ab4e1`: `a_batch_of_cell_formats_resolves_the_styles_once.rs` | Not checked |
+| Replace All and a paste into a cell resolve the styles once, not for each paragraph | Done | Replace All with four documents: 463 → 129 ms | `023564c7`: `a_command_for_many_cells_resolves_the_styles_once.rs` | Not checked |
+| A table edit composes the lines of the paragraph with the table, not of all paragraphs of the section | Done | A new row, 27 pages: 5.4 → 2.8 ms | `17b34dbd`: `a_table_edit_composes_one_paragraph.rs` | Not checked |
+| The places of a table and of a position in a cell come from a record for each table. Before, the engine searched all pages | Done | The places of 357 tables: 69,196 → 785 ms | `b38b7378`: `a_table_is_found_from_its_pages.rs` | Not checked |
+| Undo and redo find the changed sections and make only these again, not the full document | Done | Go back to a saved state, 252 pages: 130 → 8.4 ms | `a87e4eed` `ec9fe1f1`: `an_undo_lays_out_the_changed_sections.rs` | Not checked |
+| A snapshot for undo copies only the paragraphs that changed after the snapshot before it | Done | Memory for 98 saved states, 252 pages: 1,452 → 23 MB. One saved state: 3.3 → 1.4 ms | `126b02a3`: `a_snapshot_shares_equal_paragraphs.rs` | Not checked |
+| Each section is hashed one time when a file is opened, not two times | Done | In the line about the first layout | `a0bb3b94`: `a_section_is_hashed_one_time` | Not checked |
+| The web build uses the SIMD instructions of the browser for its hashes | Done | Open the document in the browser build, 252 pages: 260 → 246 ms | `79a2ff40`: `the_web_build_uses_simd_for_its_hashes` | Not checked |
+| A save as HWP checks each unchanged section one time, not four times | Done | Open and save as HWP, 252 pages: 352 → 245 ms | `0af27649`: `a_section_is_hashed_one_time` | Not checked |
+| A save as HWPX decompresses an unchanged image one time at most for all saves | Done | Open and save as HWPX, 252 pages: 596 → 448 ms. A save of a file with 27 images, from rhwp to now: 421 → 21 ms | `e77891f9`: `an_unchanged_image_is_decompressed_one_time` | Not checked |
+| The check for half-width ASCII letters measures only the letters that can change its result, each one time | Done | In the line about the first layout | `ef36a1c7`: `half_width_letters_are_measured_one_time` | Not checked |
+| The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
+| A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
 
 ## Additions
 
@@ -53,6 +126,9 @@ leaves this list.
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/speed.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |
+| A public module that paints pages in a worker, without the editor | Done | `d501bbf4`: `src/viewer.rs`, `a_viewer_paints_without_the_editor.rs` | Not checked |
+| Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
+| Measurements of batch edits, of several people and of HWP for Mac, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
 
 ## What this fork does not have
 

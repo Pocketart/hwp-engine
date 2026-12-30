@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="606" viewBox="0 0 840 606" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
+<title>20 people edit one document of 82 pages</title>
+<desc>Type a letter: rhwp 52 ms, rocket-hwp 17 ms. New paragraph: rhwp 48 ms, rocket-hwp 14 ms. Bold letters: rhwp 138 ms, rocket-hwp 14 ms. Make a table: rhwp 154 ms, rocket-hwp 98 ms. Letter in that table: rhwp 64 ms, rocket-hwp 19 ms. Add a row: rhwp 153 ms, rocket-hwp 24 ms. Delete the table: rhwp 144 ms, rocket-hwp 24 ms. Put in a picture: rhwp 66 ms, rocket-hwp 18 ms. Paste three pages: rhwp 68 ms, rocket-hwp 23 ms. Delete three pages: rhwp 65 ms, rocket-hwp 21 ms</desc>
+<text x="0.0" y="20.0" fill="#191919" font-size="17" font-weight="600">20 people edit one document of 82 pages</text>
+<text x="0.0" y="41.0" fill="#666666">Analysis with long tables. In Node.js, all pages are correct after each step. Median in ms, shorter is better.</text>
+<rect x="0" y="57" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="18.0" y="67.5" fill="#191919">rhwp</text>
+<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="87.6" y="67.5" fill="#191919">rocket-hwp</text>
+<line x1="206.0" x2="206.0" y1="88" y2="572" stroke="#c2c2c2"/>
+<text x="206.0" y="590.0" fill="#666666" text-anchor="middle">0 ms</text>
+<line x1="346.0" x2="346.0" y1="88" y2="572" stroke="#e7e7e7"/>
+<text x="346.0" y="590.0" fill="#666666" text-anchor="middle">50</text>
+<line x1="486.0" x2="486.0" y1="88" y2="572" stroke="#e7e7e7"/>
+<text x="486.0" y="590.0" fill="#666666" text-anchor="middle">100</text>
+<line x1="626.0" x2="626.0" y1="88" y2="572" stroke="#e7e7e7"/>
+<text x="626.0" y="590.0" fill="#666666" text-anchor="middle">150</text>
+<line x1="766.0" x2="766.0" y1="88" y2="572" stroke="#e7e7e7"/>
+<text x="766.0" y="590.0" fill="#666666" text-anchor="middle">200</text>
+<text x="194.0" y="119.5" fill="#191919" text-anchor="end">Type a letter</text>
+<path d="M206 100h140.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-140.2z" fill="#257de0"/>
+<text x="356.2" y="111.0" fill="#191919" font-size="12">52</text>
+<path d="M206 116h44.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-44.3z" fill="#f47230"/>
+<text x="260.3" y="127.0" fill="#191919" font-size="12">17</text>
+<text x="194.0" y="167.5" fill="#191919" text-anchor="end">New paragraph</text>
+<path d="M206 148h131.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-131.7z" fill="#257de0"/>
+<text x="347.7" y="159.0" fill="#191919" font-size="12">48</text>
+<path d="M206 164h35.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-35.9z" fill="#f47230"/>
+<text x="251.9" y="175.0" fill="#191919" font-size="12">14</text>
+<text x="194.0" y="215.5" fill="#191919" text-anchor="end">Bold letters</text>
+<path d="M206 196h383.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-383.5z" fill="#257de0"/>
+<text x="599.5" y="207.0" fill="#191919" font-size="12">138</text>
+<path d="M206 212h36.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-36.6z" fill="#f47230"/>
+<text x="252.6" y="223.0" fill="#191919" font-size="12">14</text>
+<text x="194.0" y="263.5" fill="#191919" text-anchor="end">Make a table</text>
+<path d="M206 244h427.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-427.3z" fill="#257de0"/>
+<text x="643.3" y="255.0" fill="#191919" font-size="12">154</text>
+<path d="M206 260h271.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-271.1z" fill="#f47230"/>
+<text x="487.1" y="271.0" fill="#191919" font-size="12">98</text>
+<text x="194.0" y="311.5" fill="#191919" text-anchor="end">Letter in that table</text>
+<path d="M206 292h174.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-174.1z" fill="#257de0"/>
+<text x="390.1" y="303.0" fill="#191919" font-size="12">64</text>
+<path d="M206 308h48.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-48.0z" fill="#f47230"/>
+<text x="264.0" y="319.0" fill="#191919" font-size="12">19</text>
+<text x="194.0" y="359.5" fill="#191919" text-anchor="end">Add a row</text>
+<path d="M206 340h424.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-424.7z" fill="#257de0"/>
+<text x="640.7" y="351.0" fill="#191919" font-size="12">153</text>
+<path d="M206 356h63.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-63.7z" fill="#f47230"/>
+<text x="279.7" y="367.0" fill="#191919" font-size="12">24</text>
+<text x="194.0" y="407.5" fill="#191919" text-anchor="end">Delete the table</text>
+<path d="M206 388h400.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-400.6z" fill="#257de0"/>
+<text x="616.6" y="399.0" fill="#191919" font-size="12">144</text>
+<path d="M206 404h61.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-61.9z" fill="#f47230"/>
+<text x="277.9" y="415.0" fill="#191919" font-size="12">24</text>
+<text x="194.0" y="455.5" fill="#191919" text-anchor="end">Put in a picture</text>
+<path d="M206 436h179.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-179.6z" fill="#257de0"/>
+<text x="395.6" y="447.0" fill="#191919" font-size="12">66</text>
+<path d="M206 452h47.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-47.6z" fill="#f47230"/>
+<text x="263.6" y="463.0" fill="#191919" font-size="12">18</text>
+<text x="194.0" y="503.5" fill="#191919" text-anchor="end">Paste three pages</text>
+<path d="M206 484h185.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-185.2z" fill="#257de0"/>
+<text x="401.2" y="495.0" fill="#191919" font-size="12">68</text>
+<path d="M206 500h61.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-61.7z" fill="#f47230"/>
+<text x="277.7" y="511.0" fill="#191919" font-size="12">23</text>
+<text x="194.0" y="551.5" fill="#191919" text-anchor="end">Delete three pages</text>
+<path d="M206 532h178.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-178.3z" fill="#257de0"/>
+<text x="394.3" y="543.0" fill="#191919" font-size="12">65</text>
+<path d="M206 548h54.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-54.4z" fill="#f47230"/>
+<text x="270.4" y="559.0" fill="#191919" font-size="12">21</text>
+</svg>

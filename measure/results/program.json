@@ -1,0 +1,736 @@
+{
+ "rounds": 3,
+ "computer": {
+  "processor": "Apple M2 Max",
+  "threads": 12,
+  "memory": "32 GB",
+  "date": "2026-12-30"
+ },
+ "documents": [
+  {
+   "name": "exam",
+   "title": "Korean exam",
+   "file": "samples/exam_kor.hwp"
+  },
+  {
+   "name": "water",
+   "title": "K-water request",
+   "file": "samples/k-water-rfp-2024.hwp"
+  },
+  {
+   "name": "taxi",
+   "title": "Taxi report",
+   "file": "samples/issue10486/cheongju-taxi-report-173p.hwp"
+  },
+  {
+   "name": "waste",
+   "title": "Waste plan",
+   "file": "samples/issue10455/cheonan-waste-plan-full-252p.hwp"
+  },
+  {
+   "name": "giant",
+   "title": "One giant table",
+   "file": "samples/issue1949_giant_cell_nested_tables_perf.hwp"
+  }
+ ],
+ "packages": [
+  {
+   "name": "rhwp"
+  },
+  {
+   "name": "rocket-hwp"
+  }
+ ],
+ "results": [
+  [
+   [
+    {
+     "open": 404.19999999925494,
+     "letter": 27.099999997764826,
+     "return": 26.299999997019768,
+     "undo a return": 26.200000002980232,
+     "bold": 42.5,
+     "pages": [
+      20,
+      22
+     ],
+     "paste about two pages": 38.79999999701977,
+     "undo the paste": 59.900000002235174,
+     "save": 18.199999999254942,
+     "hwpx": 421.0999999977648,
+     "draw": 1428.5,
+     "place": {
+      "page": 11,
+      "of": 20,
+      "cell": false
+     },
+     "memory": 457244672
+    },
+    {
+     "open": 397.69999999925494,
+     "letter": 27.099999997764826,
+     "return": 27.399999998509884,
+     "undo a return": 27.300000000745058,
+     "bold": 44.19999999925494,
+     "pages": [
+      20,
+      22
+     ],
+     "paste about two pages": 38.600000001490116,
+     "undo the paste": 60.5,
+     "save": 17.599999997764826,
+     "hwpx": 422.5,
+     "draw": 1430.2000000029802,
+     "place": {
+      "page": 11,
+      "of": 20,
+      "cell": false
+     },
+     "memory": 457244672
+    },
+    {
+     "open": 394,
+     "letter": 27.199999999254942,
+     "return": 26.399999998509884,
+     "undo a return": 26.599999997764826,
+     "bold": 42.399999998509884,
+     "pages": [
+      20,
+      22
+     ],
+     "paste about two pages": 38.600000001490116,
+     "undo the paste": 59.5,
+     "save": 17.600000001490116,
+     "hwpx": 420.69999999925494,
+     "draw": 1430.5,
+     "place": {
+      "page": 11,
+      "of": 20,
+      "cell": false
+     },
+     "memory": 457244672
+    }
+   ],
+   [
+    {
+     "open": 310.79999999701977,
+     "letter": 18,
+     "return": 17.300000000745058,
+     "undo a return": 17.300000000745058,
+     "bold": 17.899999998509884,
+     "pages": [
+      20,
+      22
+     ],
+     "paste about two pages": 28.399999998509884,
+     "undo the paste": 32.30000000074506,
+     "save": 12.699999999254942,
+     "hwpx": 21.300000000745058,
+     "draw": 842.6999999992549,
+     "place": {
+      "page": 11,
+      "of": 20,
+      "cell": false
+     },
+     "memory": 451346432
+    },
+    {
+     "open": 311.4000000022352,
+     "letter": 17.799999997019768,
+     "return": 17.200000002980232,
+     "undo a return": 17.100000001490116,
+     "bold": 18,
+     "pages": [
+      20,
+      22
+     ],
+     "paste about two pages": 28.699999999254942,
+     "undo the paste": 32.80000000074506,
+     "save": 12.899999998509884,
+     "hwpx": 21.800000000745058,
+     "draw": 848.1999999992549,
+     "place": {
+      "page": 11,
+      "of": 20,
+      "cell": false
+     },
+     "memory": 451346432
+    },
+    {
+     "open": 310.5,
+     "letter": 17.599999997764826,
+     "return": 17,
+     "undo a return": 17.199999999254942,
+     "bold": 17.599999997764826,
+     "pages": [
+      20,
+      22
+     ],
+     "paste about two pages": 28.099999997764826,
+     "undo the paste": 32,
+     "save": 12.899999998509884,
+     "hwpx": 21.199999999254942,
+     "draw": 846.5,
+     "place": {
+      "page": 11,
+      "of": 20,
+      "cell": false
+     },
+     "memory": 451346432
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "open": 133.19999999925494,
+     "letter": 22.300000000745058,
+     "return": 21.099999997764826,
+     "undo a return": 21.699999999254942,
+     "bold": 38.30000000074506,
+     "pages": [
+      27,
+      29
+     ],
+     "paste about two pages": 28.200000002980232,
+     "undo the paste": 38.79999999701977,
+     "save": 11.199999999254942,
+     "hwpx": 86.5,
+     "draw": 369,
+     "place": {
+      "page": 14,
+      "of": 27,
+      "cell": false
+     },
+     "memory": 103677952
+    },
+    {
+     "open": 125.19999999925494,
+     "letter": 22,
+     "return": 21.300000000745058,
+     "undo a return": 21.799999997019768,
+     "bold": 37.899999998509884,
+     "pages": [
+      27,
+      29
+     ],
+     "paste about two pages": 28.199999999254942,
+     "undo the paste": 38.600000001490116,
+     "save": 10.899999998509884,
+     "hwpx": 86.5,
+     "draw": 369,
+     "place": {
+      "page": 14,
+      "of": 27,
+      "cell": false
+     },
+     "memory": 103677952
+    },
+    {
+     "open": 124.19999999925494,
+     "letter": 22,
+     "return": 21.199999999254942,
+     "undo a return": 21.900000002235174,
+     "bold": 38,
+     "pages": [
+      27,
+      29
+     ],
+     "paste about two pages": 28.199999999254942,
+     "undo the paste": 38.70000000298023,
+     "save": 11,
+     "hwpx": 86.80000000074506,
+     "draw": 368.69999999925494,
+     "place": {
+      "page": 14,
+      "of": 27,
+      "cell": false
+     },
+     "memory": 103677952
+    }
+   ],
+   [
+    {
+     "open": 113.09999999776483,
+     "letter": 13,
+     "return": 11.899999998509884,
+     "undo a return": 12.099999997764826,
+     "bold": 11.699999999254942,
+     "pages": [
+      27,
+      29
+     ],
+     "paste about two pages": 15.199999999254942,
+     "undo the paste": 18.300000000745058,
+     "save": 10.800000000745058,
+     "hwpx": 23.400000002235174,
+     "draw": 247.89999999850988,
+     "place": {
+      "page": 14,
+      "of": 27,
+      "cell": false
+     },
+     "memory": 101122048
+    },
+    {
+     "open": 112,
+     "letter": 12.800000000745058,
+     "return": 12.399999998509884,
+     "undo a return": 12.199999999254942,
+     "bold": 11.899999998509884,
+     "pages": [
+      27,
+      29
+     ],
+     "paste about two pages": 15.600000001490116,
+     "undo the paste": 18.099999997764826,
+     "save": 10.899999998509884,
+     "hwpx": 23.699999999254942,
+     "draw": 249.39999999850988,
+     "place": {
+      "page": 14,
+      "of": 27,
+      "cell": false
+     },
+     "memory": 101122048
+    },
+    {
+     "open": 110.19999999925494,
+     "letter": 12.899999998509884,
+     "return": 11.800000000745058,
+     "undo a return": 11.800000000745058,
+     "bold": 11.5,
+     "pages": [
+      27,
+      29
+     ],
+     "paste about two pages": 15.100000001490116,
+     "undo the paste": 18,
+     "save": 10.5,
+     "hwpx": 23.600000001490116,
+     "draw": 248.39999999850988,
+     "place": {
+      "page": 14,
+      "of": 27,
+      "cell": false
+     },
+     "memory": 101122048
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "open": 403.19999999925494,
+     "letter": 34.099999997764826,
+     "return": 45.20000000298023,
+     "undo a return": 44.599999997764826,
+     "bold": 152.19999999925494,
+     "pages": [
+      171,
+      172
+     ],
+     "paste about two pages": 46.69999999925494,
+     "undo the paste": 142.19999999925494,
+     "save": 42.69999999925494,
+     "hwpx": 308.69999999925494,
+     "draw": 1612.9000000022352,
+     "place": {
+      "page": 87,
+      "of": 173,
+      "cell": false
+     },
+     "memory": 426377216
+    },
+    {
+     "open": 402.4000000022352,
+     "letter": 34,
+     "return": 45.20000000298023,
+     "undo a return": 44.5,
+     "bold": 147.69999999925494,
+     "pages": [
+      171,
+      172
+     ],
+     "paste about two pages": 46.899999998509884,
+     "undo the paste": 141.30000000074506,
+     "save": 42.69999999925494,
+     "hwpx": 308.19999999925494,
+     "draw": 1609.199999999255,
+     "place": {
+      "page": 87,
+      "of": 173,
+      "cell": false
+     },
+     "memory": 426377216
+    },
+    {
+     "open": 402.5999999977648,
+     "letter": 34,
+     "return": 44.5,
+     "undo a return": 44,
+     "bold": 147.69999999925494,
+     "pages": [
+      171,
+      172
+     ],
+     "paste about two pages": 46.69999999925494,
+     "undo the paste": 141.19999999925494,
+     "save": 42.69999999925494,
+     "hwpx": 308.4000000022352,
+     "draw": 1610.199999999255,
+     "place": {
+      "page": 87,
+      "of": 173,
+      "cell": false
+     },
+     "memory": 426377216
+    }
+   ],
+   [
+    {
+     "open": 315,
+     "letter": 14.900000002235174,
+     "return": 15.199999999254942,
+     "undo a return": 15.399999998509884,
+     "bold": 15.899999998509884,
+     "pages": [
+      171,
+      172
+     ],
+     "paste about two pages": 17.399999998509884,
+     "undo the paste": 45,
+     "save": 42.20000000298023,
+     "hwpx": 126.60000000149012,
+     "draw": 1260.800000000745,
+     "place": {
+      "page": 87,
+      "of": 173,
+      "cell": false
+     },
+     "memory": 443613184
+    },
+    {
+     "open": 312.8999999985099,
+     "letter": 15.100000001490116,
+     "return": 15.300000000745058,
+     "undo a return": 15.5,
+     "bold": 15.799999997019768,
+     "pages": [
+      171,
+      172
+     ],
+     "paste about two pages": 18.099999997764826,
+     "undo the paste": 45.30000000074506,
+     "save": 42.30000000074506,
+     "hwpx": 126.09999999776483,
+     "draw": 1255.2999999970198,
+     "place": {
+      "page": 87,
+      "of": 173,
+      "cell": false
+     },
+     "memory": 443613184
+    },
+    {
+     "open": 324.30000000074506,
+     "letter": 15.300000000745058,
+     "return": 15.400000002235174,
+     "undo a return": 15.800000000745058,
+     "bold": 15.800000000745058,
+     "pages": [
+      171,
+      172
+     ],
+     "paste about two pages": 17.300000000745058,
+     "undo the paste": 45.19999999925494,
+     "save": 42.100000001490116,
+     "hwpx": 126.39999999850988,
+     "draw": 1255.800000000745,
+     "place": {
+      "page": 87,
+      "of": 173,
+      "cell": false
+     },
+     "memory": 443613184
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "open": 399.5999999977648,
+     "letter": 50.5,
+     "return": 57.100000001490116,
+     "undo a return": 56.599999997764826,
+     "bold": 180.80000000074506,
+     "pages": [
+      252,
+      254
+     ],
+     "paste about two pages": 61.599999997764826,
+     "undo the paste": 183.80000000074506,
+     "save": 62.5,
+     "hwpx": 480.5,
+     "draw": 2423.5,
+     "place": {
+      "page": 127,
+      "of": 252,
+      "cell": false
+     },
+     "memory": 438566912
+    },
+    {
+     "open": 399.9000000022352,
+     "letter": 50.400000002235174,
+     "return": 56.19999999925494,
+     "undo a return": 56.30000000074506,
+     "bold": 180.09999999776483,
+     "pages": [
+      252,
+      254
+     ],
+     "paste about two pages": 59.5,
+     "undo the paste": 182,
+     "save": 62.600000001490116,
+     "hwpx": 479.30000000074506,
+     "draw": 2425.099999997765,
+     "place": {
+      "page": 127,
+      "of": 252,
+      "cell": false
+     },
+     "memory": 438566912
+    },
+    {
+     "open": 401.30000000074506,
+     "letter": 50.80000000074506,
+     "return": 56.79999999701977,
+     "undo a return": 56.19999999925494,
+     "bold": 180.39999999850988,
+     "pages": [
+      252,
+      254
+     ],
+     "paste about two pages": 59.600000001490116,
+     "undo the paste": 182.09999999776483,
+     "save": 62.79999999701977,
+     "hwpx": 478.69999999925494,
+     "draw": 2421.5,
+     "place": {
+      "page": 127,
+      "of": 252,
+      "cell": false
+     },
+     "memory": 438566912
+    }
+   ],
+   [
+    {
+     "open": 314.69999999925494,
+     "letter": 24.899999998509884,
+     "return": 25.5,
+     "undo a return": 25.800000000745058,
+     "bold": 24.399999998509884,
+     "pages": [
+      252,
+      254
+     ],
+     "paste about two pages": 28,
+     "undo the paste": 68.70000000298023,
+     "save": 60.5,
+     "hwpx": 157.89999999850988,
+     "draw": 1830.8999999985099,
+     "place": {
+      "page": 127,
+      "of": 252,
+      "cell": false
+     },
+     "memory": 447873024
+    },
+    {
+     "open": 311.30000000074506,
+     "letter": 26,
+     "return": 26.299999997019768,
+     "undo a return": 26.199999999254942,
+     "bold": 24.399999998509884,
+     "pages": [
+      252,
+      254
+     ],
+     "paste about two pages": 28.300000000745058,
+     "undo the paste": 70.80000000074506,
+     "save": 60.29999999701977,
+     "hwpx": 156.5,
+     "draw": 1825.7999999970198,
+     "place": {
+      "page": 127,
+      "of": 252,
+      "cell": false
+     },
+     "memory": 447873024
+    },
+    {
+     "open": 339.30000000074506,
+     "letter": 27.800000000745058,
+     "return": 29,
+     "undo a return": 29.199999999254942,
+     "bold": 26.899999998509884,
+     "pages": [
+      252,
+      254
+     ],
+     "paste about two pages": 31.199999999254942,
+     "undo the paste": 75.39999999850988,
+     "save": 63.69999999925494,
+     "hwpx": 178.09999999776483,
+     "draw": 2097.699999999255,
+     "place": {
+      "page": 127,
+      "of": 252,
+      "cell": false
+     },
+     "memory": 447873024
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "open": 708.5999999977648,
+     "letter": 253.60000000149012,
+     "return": 252.10000000149012,
+     "undo a return": 251.39999999850988,
+     "bold": 250.09999999776483,
+     "pages": [
+      115,
+      117
+     ],
+     "paste about two pages": 264,
+     "undo the paste": 244.90000000223517,
+     "save": 82.59999999776483,
+     "hwpx": 90.89999999850988,
+     "draw": 809.7000000029802,
+     "place": {
+      "page": 58,
+      "of": 115,
+      "cell": true
+     },
+     "memory": 63438848
+    },
+    {
+     "open": 707.1999999992549,
+     "letter": 253.60000000149012,
+     "return": 253.10000000149012,
+     "undo a return": 252.5,
+     "bold": 250.90000000223517,
+     "pages": [
+      115,
+      117
+     ],
+     "paste about two pages": 263,
+     "undo the paste": 246.89999999850988,
+     "save": 82.5,
+     "hwpx": 91.5,
+     "draw": 810.8000000007451,
+     "place": {
+      "page": 58,
+      "of": 115,
+      "cell": true
+     },
+     "memory": 63438848
+    },
+    {
+     "open": 704.6999999992549,
+     "letter": 253.19999999925494,
+     "return": 252.90000000223517,
+     "undo a return": 251.59999999776483,
+     "bold": 251,
+     "pages": [
+      115,
+      117
+     ],
+     "paste about two pages": 263.1000000014901,
+     "undo the paste": 246.5,
+     "save": 83,
+     "hwpx": 91.60000000149012,
+     "draw": 809.6000000014901,
+     "place": {
+      "page": 58,
+      "of": 115,
+      "cell": true
+     },
+     "memory": 63438848
+    }
+   ],
+   [
+    {
+     "open": 400.8999999985099,
+     "letter": 73.60000000149012,
+     "return": 73.19999999925494,
+     "undo a return": 73.5,
+     "bold": 71.69999999925494,
+     "pages": [
+      115,
+      117
+     ],
+     "paste about two pages": 81,
+     "undo the paste": 70,
+     "save": 34.30000000074506,
+     "hwpx": 41.69999999925494,
+     "draw": 585.8999999985099,
+     "place": {
+      "page": 58,
+      "of": 115,
+      "cell": true
+     },
+     "memory": 71303168
+    },
+    {
+     "open": 404.20000000298023,
+     "letter": 73,
+     "return": 72.10000000149012,
+     "undo a return": 72.39999999850988,
+     "bold": 71.89999999850988,
+     "pages": [
+      115,
+      117
+     ],
+     "paste about two pages": 79.60000000149012,
+     "undo the paste": 69.80000000074506,
+     "save": 34.099999997764826,
+     "hwpx": 41,
+     "draw": 586.1999999992549,
+     "place": {
+      "page": 58,
+      "of": 115,
+      "cell": true
+     },
+     "memory": 71303168
+    },
+    {
+     "open": 402.80000000074506,
+     "letter": 73.80000000074506,
+     "return": 73.09999999776483,
+     "undo a return": 73.10000000149012,
+     "bold": 72.39999999850988,
+     "pages": [
+      115,
+      117
+     ],
+     "paste about two pages": 80.5,
+     "undo the paste": 70.59999999776483,
+     "save": 35.100000001490116,
+     "hwpx": 44.900000002235174,
+     "draw": 632.8999999985099,
+     "place": {
+      "page": 58,
+      "of": 115,
+      "cell": true
+     },
+     "memory": 71303168
+    }
+   ]
+  ]
+ ]
+}

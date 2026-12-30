@@ -564,8 +564,10 @@ fn seeded(seed: u64) -> (Spec, usize) {
     let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut spec = random.table(1);
     // 쪽보다 긴 병합 칸을 품은 안쪽 표는 아직 나머지 줄을 잇지 못한다.
+    // Each third document has inline nested tables, as the editor makes them.
     for (_, inner) in &mut spec.nested {
         inner.spans.clear();
+        inner.treat_as_char = seed.is_multiple_of(3);
     }
     match random.below(8) {
         0 => spec.page_break = TablePageBreak::None,

@@ -1,0 +1,21 @@
+# Nested tables that are higher than a page
+
+The editor of this fork and `measure/tables.mjs` made these documents. They have no private content. The marks L0001,
+L0002 and so on number the lines. The number at the end of a name is the number of lines.
+
+## Compared with Hancom's program
+
+HWP 12.30 for Mac made the PDFs in [pdf/long-nested-tables](../../pdf/long-nested-tables). The HWP document and the HWPX
+document give the same pages. The outer table can divide in a cell.
+
+| Document | Nested table | Lines on no page in Hancom's program |
+| --- | --- | --- |
+| `inline-long-row-87` | inline, one row with 70 lines | L0054 to L0086 |
+| `inline-long-merged-cell-90` | inline, a merged cell with 70 lines | L0054 to L0077, L0084 to L0089 |
+| `floating-long-row-87` | not inline, one row with 70 lines | none |
+| `floating-long-merged-cell-90` | not inline, a merged cell with 70 lines | none |
+
+Hancom's program puts an inline table on one page and cuts it at the end of the paper. This engine never loses text, so
+the table continues on the next pages. This difference is intended.
+
+The text of a PDF also has the lines below the end of the paper, up to L0083.

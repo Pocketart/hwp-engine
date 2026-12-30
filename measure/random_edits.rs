@@ -551,6 +551,35 @@ pub fn page(doc: &DocumentCore, page: u32) -> String {
     out
 }
 
+/// Two pages are the same if their numbers differ by less than a millionth of a pixel.
+///
+/// An edit can add the same heights in a different order. This changes only the last digits of a sum.
+pub fn is_same(one: &str, other: &str) -> bool {
+    let is_digit = |c: char| c.is_ascii_digit() || c == '.';
+    let parts = |text: &str| -> Vec<String> {
+        let mut parts = vec![String::new()];
+        let mut digits = false;
+        for c in text.chars() {
+            if is_digit(c) != digits {
+                parts.push(String::new());
+                digits = !digits;
+            }
+            parts.last_mut().unwrap().push(c);
+        }
+        parts
+    };
+    if one == other {
+        return true;
+    }
+    let (one, other) = (parts(one), parts(other));
+    one.len() == other.len()
+        && one.iter().zip(&other).all(|(one, other)| {
+            let near = |one: f64, other: f64| (one - other).abs() < 1e-6;
+            one == other
+                || matches!((one.parse(), other.parse()), (Ok(one), Ok(other)) if near(one, other))
+        })
+}
+
 /// The document after a full layout.
 pub fn full(doc: &DocumentCore) -> DocumentCore {
     let mut out = DocumentCore::new_empty();

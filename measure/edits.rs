@@ -37,19 +37,16 @@ struct Check {
     kinds: Vec<Kind>,
 }
 
-fn pages(doc: &DocumentCore) -> Vec<u64> {
+fn pages(doc: &DocumentCore) -> Vec<String> {
     (0..doc.page_count())
-        .map(|page| match doc.render_page_svg_native(page) {
-            Ok(svg) => Hash::of(svg.as_bytes()),
-            Err(_) => 0,
-        })
+        .map(|page| doc.render_page_svg_native(page).unwrap_or_default())
         .collect()
 }
 
-fn all(hashes: &[u64]) -> u64 {
+fn all(pages: &[String]) -> u64 {
     let mut out = Hash::new();
-    for hash in hashes {
-        out.add(&hash.to_le_bytes());
+    for page in pages {
+        out.add(&Hash::of(page.as_bytes()).to_le_bytes());
     }
     out.0
 }
@@ -97,7 +94,10 @@ fn check(path: &Path, seed: usize, options: &Check, out: &mut Vec<String>) {
             let now = pages(&doc);
             let full = pages(&random_edits::full(&doc));
             let other: Vec<String> = (0..now.len().max(full.len()))
-                .filter(|&page| now.get(page) != full.get(page))
+                .filter(|&page| match (now.get(page), full.get(page)) {
+                    (Some(now), Some(full)) => !random_edits::is_same(now, full),
+                    _ => true,
+                })
                 .map(|page| page.to_string())
                 .collect();
             format!(

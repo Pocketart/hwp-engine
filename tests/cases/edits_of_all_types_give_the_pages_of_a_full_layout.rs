@@ -2,7 +2,7 @@
 //! After the edits, each page is the same as after a full layout of the same document.
 #![cfg(not(target_arch = "wasm32"))]
 
-use random_edits::{full, page, Editor, Kind, ALL};
+use random_edits::{full, is_same, page, Editor, Kind, ALL};
 use rhwp::DocumentCore;
 
 #[path = "../../measure/random_edits.rs"]
@@ -23,7 +23,7 @@ fn check(path: &str, seeds: std::ops::Range<u64>, steps: usize, kinds: &[Kind]) 
             let all = full(&doc);
             assert_eq!(doc.page_count(), all.page_count(), "{path}: {history:#?}");
             for number in 0..doc.page_count() {
-                let same = page(&doc, number) == page(&all, number);
+                let same = is_same(&page(&doc, number), &page(&all, number));
                 assert!(same, "{path}: page {number} after {history:#?}");
             }
         }

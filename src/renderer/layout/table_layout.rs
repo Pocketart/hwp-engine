@@ -44,6 +44,7 @@ mod stored_nested_host_flow;
 mod stored_nested_outer_frame;
 mod stored_nested_padding;
 mod stored_nested_page_band;
+mod stored_nested_paragraph_restart;
 mod stored_nested_source_cut;
 mod stored_nested_text_frames;
 mod stored_ordinary_row_frame;
@@ -17922,6 +17923,11 @@ content_cell_y + pad_top + match cell.vertical_align {
                 return true;
             }
             if source_line == 0 && declared_opening_reset == Some(current_para) {
+                return true;
+            }
+            if source_line == 0
+                && self.stored_nested_paragraph_restarts_page(table, cell, current_para, styles)
+            {
                 return true;
             }
             if self.stored_cell_reset_closes_body(cell, table, current_para, source_line, styles) {

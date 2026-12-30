@@ -42,17 +42,79 @@ pub(crate) fn is_low_surrogate(unit: u16) -> bool {
     (0xDC00..=0xDFFF).contains(&unit)
 }
 
-/// Logical scalar eligibility prepared once, before token/style subdivision.
-pub(crate) struct ParagraphMetricScope<'a>(
-    Option<Vec<bool>>,
-    SpaceMetric,
-    &'a [char],
-    SourceScalars<'a>,
-);
+/// A letter style of one paragraph. All letters with the same key share it.
+pub(crate) struct MeasuredStyle {
+    style: super::TextStyle,
+    space: SpaceMetric,
+    unspaced: std::cell::OnceCell<super::TextStyle>,
+    space_advances: std::cell::OnceCell<(f64, f64)>,
+}
+
+impl std::ops::Deref for MeasuredStyle {
+    type Target = super::TextStyle;
+    fn deref(&self) -> &Self::Target {
+        &self.style
+    }
+}
+
+impl MeasuredStyle {
+    /// The width that the letter spacing adds to `ch`.
+    pub(super) fn letter_spacing_of(&self, ch: char) -> f64 {
+        use crate::renderer::layout::{
+            glyph_letter_spacing_advance_from, has_letter_spacing, without_letter_spacing,
+        };
+        if !has_letter_spacing(&self.style) {
+            return 0.0;
+        }
+        let unspaced = self
+            .unspaced
+            .get_or_init(|| without_letter_spacing(&self.style));
+        glyph_letter_spacing_advance_from(ch.encode_utf8(&mut [0; 4]), &self.style, unspaced)
+    }
+
+    /// The width of a space, and its width without letter spacing.
+    pub(super) fn space_advances(&self) -> (f64, f64) {
+        *self.space_advances.get_or_init(|| {
+            let unspaced = super::TextStyle {
+                letter_spacing: 0.0,
+                ..self.style.clone()
+            };
+            (
+                self.space.space_advance(&self.style),
+                self.space.space_advance(&unspaced),
+            )
+        })
+    }
+}
+
+/// All that can make the styles of two letters of one paragraph different.
+#[derive(PartialEq, Eq, Clone, Copy)]
+struct StyleKey {
+    id: u32,
+    /// The language that the letter takes from the letters before it.
+    lang: usize,
+    slot: usize,
+    has_space_origin: bool,
+    allows_supplemental: bool,
+    literal_figure_space: bool,
+    unpaired_low_surrogate: bool,
+    space: SpaceMetric,
+}
+
+/// The rules and the styles that measure the letters of one paragraph.
+pub(crate) struct ParagraphMetricScope<'a> {
+    /// The letters that can use supplemental widths. `None` means all letters.
+    supplemental: Option<Vec<bool>>,
+    space: SpaceMetric,
+    chars: &'a [char],
+    source_scalars: SourceScalars<'a>,
+    /// A paragraph has few different styles. A list is faster than a map.
+    measured: std::cell::RefCell<Vec<(StyleKey, std::rc::Rc<MeasuredStyle>)>>,
+}
 
 impl<'a> ParagraphMetricScope<'a> {
     pub(crate) fn allows(&self, index: usize) -> bool {
-        self.0
+        self.supplemental
             .as_ref()
             .is_none_or(|mask| mask.get(index).copied().unwrap_or(false))
     }
@@ -71,30 +133,62 @@ impl<'a> ParagraphMetricScope<'a> {
         styles: &super::ResolvedStyleSet,
         storage: &S,
     ) -> Result<Self, S::Error> {
-        let mask = if styles.supplemental_metrics.is_some() {
+        let supplemental = if styles.supplemental_metrics.is_some() {
             let text = storage.chars(chars.iter().copied())?;
             Some(crate::renderer::supplemental_metrics::try_scalar_eligibility(&text, storage)?)
         } else {
             None
         };
-        Ok(Self(
-            mask,
-            SpaceMetric::Stored,
+        Ok(Self {
+            supplemental,
+            space: SpaceMetric::Stored,
             chars,
-            SourceScalars::default(),
-        ))
+            source_scalars: SourceScalars::default(),
+            measured: std::cell::RefCell::default(),
+        })
     }
 
     pub(crate) fn with_space_metric(mut self, metric: SpaceMetric) -> Self {
-        self.1 = metric;
+        self.space = metric;
+        self.measured.get_mut().clear();
         self
     }
 
     pub(crate) fn with_source_scalars(mut self, scalars: SourceScalars<'a>) -> Self {
-        self.3 = scalars;
+        self.source_scalars = scalars;
+        self.measured.get_mut().clear();
         self
     }
 
+    fn key(
+        &self,
+        styles: &super::ResolvedStyleSet,
+        id: u32,
+        lang: usize,
+        index: usize,
+    ) -> StyleKey {
+        let ch = self.chars.get(index).copied();
+        let (slot, has_space_origin) = ch.map_or((lang, false), |ch| {
+            super::punctuation_slots::letter_slot(ch, lang, styles, id)
+        });
+        StyleKey {
+            id,
+            lang,
+            slot,
+            has_space_origin,
+            allows_supplemental: self.allows(index),
+            literal_figure_space: ch
+                .is_some_and(|ch| self.source_scalars.is_literal_figure_space(index, ch)),
+            unpaired_low_surrogate: ch
+                .is_some_and(|ch| self.source_scalars.is_unpaired_low_surrogate(index, ch)),
+            space: styles
+                .word_spacing
+                .metric_at(self.chars, index)
+                .unwrap_or(self.space),
+        }
+    }
+
+    /// The style of the letter at `index`, as a copy that the caller can change.
     pub(crate) fn style(
         &self,
         styles: &super::ResolvedStyleSet,
@@ -102,17 +196,17 @@ impl<'a> ParagraphMetricScope<'a> {
         lang: usize,
         index: usize,
     ) -> super::TextStyle {
-        match self.try_style(
+        match make_style(
             styles,
-            id,
-            lang,
-            index,
+            self.key(styles, id, lang, index),
             &crate::renderer::style_resolver::storage::Unbounded,
         ) {
             Ok(style) => style,
             Err(never) => match never {},
         }
     }
+
+    /// The style of the letter at `index`. `styles` must be the styles of this scope.
     pub(crate) fn try_style<S: crate::renderer::style_resolver::storage::Storage>(
         &self,
         styles: &super::ResolvedStyleSet,
@@ -120,30 +214,50 @@ impl<'a> ParagraphMetricScope<'a> {
         lang: usize,
         index: usize,
         storage: &S,
-    ) -> Result<super::TextStyle, S::Error> {
-        let mut style = self.2.get(index).map_or_else(
-            || crate::renderer::layout::try_resolved_to_text_style(styles, id, lang, storage),
-            |&ch| super::punctuation_slots::try_character_style(ch, lang, styles, id, storage),
-        )?;
-        if !self.allows(index) {
-            style.supplemental_metrics = None;
+    ) -> Result<std::rc::Rc<MeasuredStyle>, S::Error> {
+        let key = self.key(styles, id, lang, index);
+        let known = self
+            .measured
+            .borrow()
+            .iter()
+            .find(|(known, _)| *known == key)
+            .map(|(_, style)| style.clone());
+        if let Some(style) = known {
+            return Ok(style);
         }
-        if let Some(&ch) = self.2.get(index) {
-            style.literal_figure_space = self.3.is_literal_figure_space(index, ch);
-            style.unpaired_low_surrogate = self.3.is_unpaired_low_surrogate(index, ch);
-        }
-        if style.literal_figure_space {
-            style.literal_figure_space_em = styles.literal_figure_space_em(id, lang);
-        }
-        styles
-            .word_spacing
-            .metric_at(self.2, index)
-            .unwrap_or(self.1)
-            .apply_to_style(&mut style);
-        // 이 scope는 새 줄의 채움·분할·투영을 측정한다.
-        style.regenerated_font_metrics = true;
+        let style = std::rc::Rc::new(MeasuredStyle {
+            style: make_style(styles, key, storage)?,
+            space: self.space,
+            unspaced: std::cell::OnceCell::new(),
+            space_advances: std::cell::OnceCell::new(),
+        });
+        self.measured.borrow_mut().push((key, style.clone()));
         Ok(style)
     }
+}
+
+fn make_style<S: crate::renderer::style_resolver::storage::Storage>(
+    styles: &super::ResolvedStyleSet,
+    key: StyleKey,
+    storage: &S,
+) -> Result<super::TextStyle, S::Error> {
+    let mut style =
+        crate::renderer::layout::try_resolved_to_text_style(styles, key.id, key.slot, storage)?;
+    if key.has_space_origin {
+        super::punctuation_slots::apply_space_origin(&mut style, styles, key.id, key.lang);
+    }
+    if !key.allows_supplemental {
+        style.supplemental_metrics = None;
+    }
+    style.literal_figure_space = key.literal_figure_space;
+    style.unpaired_low_surrogate = key.unpaired_low_surrogate;
+    if key.literal_figure_space {
+        style.literal_figure_space_em = styles.literal_figure_space_em(key.id, key.lang);
+    }
+    key.space.apply_to_style(&mut style);
+    // This scope measures how new lines are filled, divided and projected.
+    style.regenerated_font_metrics = true;
+    Ok(style)
 }
 
 pub(super) fn preserve_boundaries(

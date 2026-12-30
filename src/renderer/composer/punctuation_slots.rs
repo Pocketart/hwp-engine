@@ -59,14 +59,28 @@ pub(super) fn try_character_style<S: crate::renderer::style_resolver::storage::S
     style_id: u32,
     storage: &S,
 ) -> Result<super::TextStyle, S::Error> {
-    let origin = space_origin(ch, inherited, styles.char_styles.get(style_id as usize));
-    let lang = metric_slot(ch, inherited, styles, style_id);
+    let (lang, has_origin) = letter_slot(ch, inherited, styles, style_id);
     let mut output =
         crate::renderer::layout::try_resolved_to_text_style(styles, style_id, lang, storage)?;
-    if let Some(origin) = origin {
-        apply_space_origin(&mut output, styles, style_id, origin);
+    if has_origin {
+        apply_space_origin(&mut output, styles, style_id, inherited);
     }
     Ok(output)
+}
+
+/// The language slot that measures `ch`, and whether `ch` is a space that keeps the em of the
+/// language before it.
+pub(super) fn letter_slot(
+    ch: char,
+    inherited: usize,
+    styles: &ResolvedStyleSet,
+    style_id: u32,
+) -> (usize, bool) {
+    let style = styles.char_styles.get(style_id as usize);
+    (
+        slot(ch, inherited, false, style, styles),
+        space_origin(ch, inherited, style).is_some(),
+    )
 }
 
 fn slot(

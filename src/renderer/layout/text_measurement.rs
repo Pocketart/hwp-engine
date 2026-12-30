@@ -3571,12 +3571,34 @@ pub(crate) fn line_break_text_width(text: &str, style: &TextStyle) -> f64 {
     }
 }
 
+/// The width of a text of one letter, without lists on the heap. `None` if the letter needs more
+/// than its own width: a tab, a letter of a context, or a letter with a supplemental width.
+fn single_letter_width(text: &str, style: &TextStyle, purpose: AdvancePurpose) -> Option<f64> {
+    let mut letters = text.chars();
+    let letter = letters.next()?;
+    let has_supplemental = style
+        .supplemental_metrics
+        .as_ref()
+        .is_some_and(|metrics| metrics.is_active());
+    if letters.next().is_some()
+        || letter == '\t'
+        || super::super::arabic_context::has_context(letter)
+        || has_supplemental
+    {
+        return None;
+    }
+    Some(measure_scalar_advance(&[letter], &[1], 0, style, false, purpose, None).final_width_px)
+}
+
 fn measure_unrounded<S: crate::storage::Storage>(
     text: &str,
     style: &TextStyle,
     purpose: AdvancePurpose,
     storage: &S,
 ) -> Result<f64, S::Error> {
+    if let Some(width) = single_letter_width(text, style, purpose) {
+        return Ok(width);
+    }
     let (_, _, tab_w) = style_params(style);
     let chars: Vec<char> = storage.collect(text.chars())?;
     let cluster_len = build_cluster_len_with_storage(&chars, storage)?;

@@ -12,8 +12,8 @@ use crate::model::style::{Alignment, HeadType, LineSpacingType};
 use crate::renderer::equation_tac_flow::indent_leaves_line_room_hwp;
 use crate::renderer::kept::KeptParagraphs;
 use crate::renderer::layout::{
-    estimate_text_width, glyph_letter_spacing_advance, hancom_regenerated_space_width, is_cjk_char,
-    kopub_space_advance_em, line_break_text_width, resolved_letter_spacing,
+    estimate_text_width, hancom_regenerated_space_width, is_cjk_char, kopub_space_advance_em,
+    line_break_text_width, resolved_letter_spacing,
 };
 use crate::renderer::layout_frame::{FrameRowMetrics, LayoutFrame, ParagraphBox, RowSegment};
 use crate::renderer::style_resolver::storage::{Storage, Unbounded};
@@ -498,7 +498,7 @@ impl SpaceMetric {
         }
     }
 
-    fn space_advance(self, style: &crate::renderer::TextStyle) -> f64 {
+    pub(super) fn space_advance(self, style: &crate::renderer::TextStyle) -> f64 {
         let mut selected = style.clone();
         self.apply_to_style(&mut selected);
         line_break_text_width(" ", &selected)
@@ -653,7 +653,6 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                 i as u32
             };
             let style_id = find_active_char_shape(char_shapes, utf16_pos);
-            let ts = metric_scope.try_style(styles, style_id, current_lang, i, storage)?;
             let font_size = token_line_font_size(styles, style_id);
             storage.push(
                 &mut tokens,
@@ -705,16 +704,13 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
             let ts = metric_scope.try_style(styles, style_id, current_lang, i, storage)?;
             let font_size = token_line_font_size(styles, style_id);
             let inline_width = inline_width_px_at(inline_controls, i, styles);
-            let unspaced = crate::renderer::TextStyle {
-                letter_spacing: 0.0,
-                ..ts.clone()
-            };
+            let (width, condense_base) = ts.space_advances();
             storage.push(
                 &mut tokens,
                 BreakToken::Space {
                     idx: i,
-                    width: space_metric.space_advance(&ts) + inline_width,
-                    condense_base: space_metric.space_advance(&unspaced),
+                    width: width + inline_width,
+                    condense_base,
                     max_font_size: font_size,
                     inline_width,
                 },
@@ -771,7 +767,6 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         current_lang = detected;
                         detected
                     };
-                    let ts = metric_scope.try_style(styles, style_id, lang, i, storage)?;
                     let fs = token_line_font_size(styles, style_id);
                     if fs > max_fs {
                         max_fs = fs;
@@ -799,7 +794,6 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         current_lang = detected;
                         detected
                     };
-                    let ts = metric_scope.try_style(styles, style_id, lang, i, storage)?;
                     let fs = token_line_font_size(styles, style_id);
                     if fs > max_fs {
                         max_fs = fs;
@@ -943,7 +937,6 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         };
                         let style_id = find_active_char_shape(char_shapes, utf16_pos);
                         let lang = 1usize; // English
-                        let ts = metric_scope.try_style(styles, style_id, lang, i, storage)?;
                         let fs = token_line_font_size(styles, style_id);
                         if fs > max_fs {
                             max_fs = fs;
@@ -964,7 +957,6 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         current_lang = 1; // English
                         1
                     };
-                    let ts = metric_scope.try_style(styles, style_id, lang, i, storage)?;
                     let fs = token_line_font_size(styles, style_id);
                     if fs > max_fs {
                         max_fs = fs;
@@ -1304,7 +1296,16 @@ fn prepare_paragraph_projection(
             .copied()
             .unwrap_or(index as u32);
         let char_shape_id = find_active_char_shape(&para.char_shapes, utf16_pos);
-        let text_style = metric_scope.style(styles, char_shape_id, language_index, index);
+        let text_style = match metric_scope.try_style(
+            styles,
+            char_shape_id,
+            language_index,
+            index,
+            &Unbounded,
+        ) {
+            Ok(style) => style,
+            Err(never) => match never {},
+        };
         let base_font_size = text_style.effective_font_size();
         let effective_font_size_px = text_style.script_font_size(base_font_size);
         let width_ratio = if text_style.ratio > 0.0 {
@@ -1342,7 +1343,7 @@ fn prepare_paragraph_projection(
                 0.0
             }
             '\t' | '\n' | '\r' => 0.0,
-            ' ' => space_metric.space_advance(&text_style),
+            ' ' => text_style.space_advances().0,
             _ => reflow_scalar_width(character, &text_style),
         } + inline_width_px_at(inline_controls, index, styles);
         pen += scalar_width.max(0.0);
@@ -1890,10 +1891,7 @@ fn try_resolved_letter_spacing_px<S: Storage>(
             continue;
         }
         let style = metric_scope.try_style(styles, style_id, char_lang, idx, storage)?;
-        values.push(glyph_letter_spacing_advance(
-            ch.encode_utf8(&mut [0; 4]),
-            &style,
-        ));
+        values.push(style.letter_spacing_of(*ch));
     }
     Ok(values)
 }

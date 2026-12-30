@@ -102,7 +102,7 @@ impl DocumentCore {
 
     /// Takes the new styles and keeps the measurements. False: the format can change something
     /// outside of its paragraph, and the caller must do the full work.
-    fn take_styles_of_format(
+    pub(super) fn take_styles_of_format(
         &mut self,
         shapes: &[u16],
         resolved: Option<Arc<ResolvedStyleSet>>,

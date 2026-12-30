@@ -1012,6 +1012,16 @@ impl DocumentCore {
         ))
     }
 
+    fn all_columns_have_one_width(&self, section_idx: usize, para_idx: usize) -> bool {
+        let section = &self.document.sections[section_idx];
+        let column_def = Self::find_column_def_for_paragraph(&section.paragraphs, para_idx);
+        let layout =
+            PageLayoutInfo::from_page_def(&section.section_def.page_def, &column_def, self.dpi);
+        let mut widths = layout.column_areas.iter().map(|area| area.width);
+        let first = widths.next();
+        widths.all(|width| Some(width) == first)
+    }
+
     /// Apply one body-paragraph mutation through its complete Picture band.
     ///
     /// A Picture-band edit can change page flow enough to move its host into
@@ -1027,14 +1037,14 @@ impl DocumentCore {
     where
         F: FnOnce(&mut Paragraph),
     {
-        // Keep the ordinary scalar path cheap: only build the full staging
-        // core after the live state proves this paragraph belongs to a
-        // supported Picture band.
-        if self
-            .picture_band_owning_body_paragraph(section_idx, para_idx)
-            .is_none()
-        {
+        let Some((host_index, ..)) = self.picture_band_owning_body_paragraph(section_idx, para_idx)
+        else {
             return Ok(false);
+        };
+        if self.all_columns_have_one_width(section_idx, host_index) {
+            // The width of the band is the same on each page. Thus no page layout can change its lines.
+            self.stage_body_edit_through_picture_band(section_idx, para_idx, edit)?;
+            return Ok(true);
         }
 
         let mut staged = self.picture_band_edit_shadow();
@@ -1144,14 +1154,12 @@ impl DocumentCore {
         self.invalidate_page_tree_cache();
     }
 
-    /// Prepare a complete Picture-band projection in a staging core.
+    /// Makes an edit and new lines for the complete picture band.
     ///
-    /// The source paragraph list remains untouched while the edit, the fresh
-    /// band projection, released rows, and downstream vertical positions are
-    /// prepared on a shadow copy. Its section is recomposed and paginated only
-    /// in that staging core; the caller owns the live commit.
-    /// Returns the host and its pre-publication column when the target has a
-    /// supported Picture-band owner.
+    /// If the band cannot have complete lines after the edit, the paragraph becomes as before, and the
+    /// answer is an error. If the columns have different widths, call this on a copy from
+    /// `picture_band_edit_shadow`, because the page layout can put the band into a different column.
+    /// Returns the host and its column before this page layout, if the paragraph is in a band.
     fn stage_body_edit_through_picture_band<F>(
         &mut self,
         section_idx: usize,
@@ -1173,34 +1181,50 @@ impl DocumentCore {
             .copied()
             .unwrap_or(0);
 
-        let section = &self.document.sections[section_idx];
+        let after = self.saved_lines_after(section_idx, host_index);
+        let page_def = self.document.sections[section_idx]
+            .section_def
+            .page_def
+            .clone();
+        let hwp3_layout = self.document.layout_profile().hwp3_layout();
+        let paragraphs = &mut self.document.sections[section_idx].paragraphs;
         let stored_host_end =
-            crate::renderer::composer::paragraph_flow_end(&section.paragraphs[host_index]);
-        let mut staged_paragraphs = section.paragraphs.clone();
-        edit(&mut staged_paragraphs[para_idx]);
+            crate::renderer::composer::paragraph_flow_end(&paragraphs[host_index]);
+        let before_edit = paragraphs[para_idx].clone();
+        edit(&mut paragraphs[para_idx]);
 
-        let Some(new_band) = layout_picture_band(
-            &staged_paragraphs,
+        let new_band = layout_picture_band(
+            paragraphs,
             host_index,
             column_width_px,
             &self.styles,
             self.dpi,
             paper_origin_px,
-        ) else {
-            return Err(HwpError::RenderError(format!(
-                "그림 배치 영역({}..)의 편집 결과를 완전한 줄 배치로 만들 수 없습니다",
-                host_index
-            )));
+        );
+        let new_band = match new_band {
+            Some(band)
+                if band.paragraph_range.start == host_index
+                    && band.paragraph_range.contains(&para_idx) =>
+            {
+                band
+            }
+            band => {
+                let text_reflowed_paths = self.text_reflowed_table_paths_for_snapshot();
+                self.document.sections[section_idx].paragraphs[para_idx] = before_edit;
+                self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_paths);
+                return Err(HwpError::RenderError(if band.is_some() {
+                    format!(
+                        "그림 배치 영역({host_index}..)이 편집 문단 {para_idx}을 포함하지 않습니다"
+                    )
+                } else {
+                    format!(
+                        "그림 배치 영역({host_index}..)의 편집 결과를 완전한 줄 배치로 만들 수 없습니다"
+                    )
+                }));
+            }
         };
         let new_range = new_band.paragraph_range.clone();
-        if new_range.start != host_index || !new_range.contains(&para_idx) {
-            return Err(HwpError::RenderError(format!(
-                "그림 배치 영역({}..)이 편집 문단 {}을 포함하지 않습니다",
-                host_index, para_idx
-            )));
-        }
-
-        for (paragraph, (line_segs, space_metrics)) in staged_paragraphs[new_range.clone()]
+        for (paragraph, (line_segs, space_metrics)) in paragraphs[new_range.clone()]
             .iter_mut()
             .zip(new_band.line_segs.into_iter().zip(new_band.space_metrics))
         {
@@ -1209,13 +1233,10 @@ impl DocumentCore {
 
         // When an edited paragraph clears the exclusion earlier than before,
         // its old band successors become ordinary full-width paragraphs again.
-        // Reflow those successors on the shadow state before calculating the
-        // downstream vertical ladder.
+        // They get their lines before the vertical positions after them.
         for released_para_idx in new_range.end..old_range.end {
-            let column_def =
-                Self::find_column_def_for_paragraph(&staged_paragraphs, released_para_idx);
-            let layout =
-                PageLayoutInfo::from_page_def(&section.section_def.page_def, &column_def, self.dpi);
+            let column_def = Self::find_column_def_for_paragraph(paragraphs, released_para_idx);
+            let layout = PageLayoutInfo::from_page_def(&page_def, &column_def, self.dpi);
             let column_index = self
                 .para_column_map
                 .get(section_idx)
@@ -1227,12 +1248,11 @@ impl DocumentCore {
                 .get(column_index)
                 .or_else(|| layout.column_areas.first())
                 .unwrap_or(&layout.body_area);
-            let paragraph = &mut staged_paragraphs[released_para_idx];
+            let paragraph = &mut paragraphs[released_para_idx];
             let para_style = self
                 .styles
                 .para_styles
                 .get(paragraph.para_shape_id as usize);
-            // 본문: 열 상자.
             reflow_line_segs(
                 paragraph,
                 ParagraphBox::body_for_style(column_area.width, para_style, self.dpi),
@@ -1243,22 +1263,20 @@ impl DocumentCore {
 
         let affected_end = old_range.end.max(new_range.end);
         crate::renderer::composer::recalculate_section_vpos(
-            &mut staged_paragraphs,
+            paragraphs,
             host_index,
             Some(host_index..affected_end),
             stored_host_end,
             &self.styles,
             self.dpi,
-            self.document.layout_profile().hwp3_layout(),
+            hwp3_layout,
         );
 
-        // This staging core owns the section source and every changed LineSeg
-        // together. The caller can expose it only after convergence succeeds.
-        let text_reflowed_paths = self.text_reflowed_table_paths_for_snapshot();
-        self.document.sections[section_idx].paragraphs = staged_paragraphs;
-        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_paths);
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        for affected in host_index..affected_end {
+            self.recompose_paragraph(section_idx, affected);
+        }
+        self.compose_moved_paragraphs(section_idx, host_index, &after);
         self.paginate_if_needed();
         Ok(Some((host_index, pre_publication_column)))
     }

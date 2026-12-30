@@ -1525,7 +1525,8 @@ impl DocumentCore {
         Self::reflow_paragraph_line_segs_after_control_delete(para, &self.styles, self.dpi);
 
         section.raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_paragraph(section_idx, parent_para_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::PictureDeleted {
@@ -1913,12 +1914,8 @@ impl DocumentCore {
                     (new_ctrl_idx, logical_after)
                 };
 
-                if !cell_path_is_textbox {
-                    // 셀 문단이 바뀌었으므로 최외곽 표 host 문단의 측정 revision도 무효화한다.
-                    self.mark_cell_control_dirty(section_idx, para_idx, cell_path[0].0);
-                }
-                self.mark_section_dirty(section_idx);
-                self.recompose_section(section_idx);
+                self.recompose_paragraph(section_idx, para_idx);
+                self.mark_section_dirty_in_object(section_idx, para_idx);
                 self.paginate_if_needed();
                 self.invalidate_page_tree_cache();
 
@@ -1990,10 +1987,8 @@ impl DocumentCore {
                 .unwrap_or_else(|| parent.text.chars().count())
                 + 1;
 
-            // 최외곽 표 host 문단의 측정 revision을 무효화한다.
-            let outer_ctrl = cell_path[0].0;
-            self.mark_cell_control_dirty(section_idx, para_idx, outer_ctrl);
-            self.mark_section_dirty(section_idx);
+            self.recompose_paragraph(section_idx, para_idx);
+            self.mark_section_dirty_in_object(section_idx, para_idx);
             self.paginate_if_needed();
             // [Task #1151 v9 결함 F] page tree cache invalidate — v5 와 동일 결함 (다른
             // setter 들은 모두 호출하나 본 insert path 의 셀 분기만 누락). 두 picture
@@ -2065,7 +2060,8 @@ impl DocumentCore {
             + 1;
         self.shift_active_field_for_control_insert(section_idx, para_idx, new_ctrl_idx);
 
-        self.mark_section_dirty(section_idx);
+        self.recompose_paragraph(section_idx, para_idx);
+        self.mark_section_dirty_in_object(section_idx, para_idx);
         self.paginate_if_needed();
         // [Task #1151 v9 결함 F] page tree cache invalidate (v5 패턴).
         self.invalidate_page_tree_cache();

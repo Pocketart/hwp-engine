@@ -8063,8 +8063,12 @@ impl MeasuredSection {
             .unwrap_or(false)
     }
 
-    /// 문단 삽입 시 인덱스 조정 (전체 재측정 회피).
-    /// insert_at 위치에 더미 측정값을 삽입하고, 이후 표의 para_index를 +1.
+    /// The next measurement of these tables does not depend on this one.
+    pub fn forget_tables_of(&mut self, para_index: usize) {
+        self.tables.retain(|table| table.para_index != para_index);
+    }
+
+    /// Call this after an edit added a paragraph. It moves the measurements after it, and puts an empty one here.
     pub fn shift_for_insert(&mut self, insert_at: usize) {
         // 표 para_index 조정
         for table in &mut self.tables {

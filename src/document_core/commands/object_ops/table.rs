@@ -813,7 +813,8 @@ impl DocumentCore {
             }
         };
 
-        // --- 5. 커서 위치에 삽입 ---
+        // --- 5. Insert at the caret ---
+        let after = self.saved_lines_after(section_idx, para_idx);
         self.document.sections[section_idx].raw_stream = None;
 
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
@@ -863,9 +864,6 @@ impl DocumentCore {
             self.document.sections[section_idx]
                 .paragraphs
                 .insert(para_idx, table_para);
-            if let Some(measured) = self.measured_sections.get_mut(section_idx) {
-                measured.shift_for_insert(para_idx);
-            }
             insert_para_idx = para_idx;
             table_control_idx = 0;
         } else {
@@ -877,16 +875,10 @@ impl DocumentCore {
                 self.document.sections[section_idx]
                     .paragraphs
                     .insert(para_idx + 1, new_para);
-                if let Some(measured) = self.measured_sections.get_mut(section_idx) {
-                    measured.shift_for_insert(para_idx + 1);
-                }
                 // 표 문단은 분할된 뒤에 삽입
                 self.document.sections[section_idx]
                     .paragraphs
                     .insert(para_idx + 1, table_para);
-                if let Some(measured) = self.measured_sections.get_mut(section_idx) {
-                    measured.shift_for_insert(para_idx + 1);
-                }
                 insert_para_idx = para_idx + 1;
                 table_control_idx = 0;
             } else {
@@ -894,9 +886,6 @@ impl DocumentCore {
                 self.document.sections[section_idx]
                     .paragraphs
                     .insert(para_idx + 1, table_para);
-                if let Some(measured) = self.measured_sections.get_mut(section_idx) {
-                    measured.shift_for_insert(para_idx + 1);
-                }
                 insert_para_idx = para_idx + 1;
                 table_control_idx = 0;
             }
@@ -906,11 +895,6 @@ impl DocumentCore {
         self.document.sections[section_idx]
             .paragraphs
             .insert(insert_para_idx + 1, make_empty_neighbor_para());
-        // 실제 삽입과 함께 측정 주소를 옮겨 다른 표의 로드 시점 행 높이를 계승하지 않는다.
-        if let Some(measured) = self.measured_sections.get_mut(section_idx) {
-            measured.shift_for_insert(insert_para_idx + 1);
-        }
-
         // [Task #2299] 신규 문단들(표 host·이웃 빈 문단·분할 우측)의 placeholder
         // vpos 를 흐름에 연결한다 — 방치하면 이후 편집의 vpos 재계산이 이를 저장
         // 단/쪽 리셋으로 오인해 영구 고착시킨다. 분할 좌측(host)은 높이가 바뀌었을
@@ -930,9 +914,10 @@ impl DocumentCore {
             doc_hwp3_layout,
         );
 
-        // --- 6. 스타일 갱신 + 리플로우 + 페이지네이션 ---
-        // 새 BorderFill 추가 시 styles.border_styles 갱신이 필요하므로 rebuild_section 사용
-        self.rebuild_section(section_idx);
+        // --- 6. Styles, lines and pages ---
+        let mut shapes = para_shape_ids;
+        shapes.push(default_para_shape_id);
+        self.lay_out_changed_paragraphs(section_idx, para_idx, &after, &shapes);
 
         self.event_log.push(DocumentEvent::TableRowInserted {
             section: section_idx,
@@ -1233,7 +1218,8 @@ impl DocumentCore {
             InlineTableAnchor::Body,
         )?;
 
-        // ── 기존 문단에 인라인 삽입 ──
+        // ── Insert into the paragraph ──
+        let after = self.saved_lines_after(section_idx, para_idx);
         self.document.sections[section_idx].raw_stream = None;
         let para = &mut self.document.sections[section_idx].paragraphs[para_idx];
 
@@ -1283,8 +1269,7 @@ impl DocumentCore {
             hwp3_layout,
         );
 
-        // rebuild
-        self.rebuild_section(section_idx);
+        self.lay_out_changed_paragraphs(section_idx, para_idx, &after, &[]);
 
         self.event_log.push(DocumentEvent::TableRowInserted {
             section: section_idx,
@@ -1472,10 +1457,10 @@ impl DocumentCore {
         );
         self.mark_cell_control_dirty(section_idx, parent_para_idx, path[0].0);
         if added_border_fill {
-            // 새 BorderFill 은 styles.border_styles 에 반영돼야 그려진다(본문 생성과 같은 이유).
-            self.rebuild_section(section_idx);
+            // The new border is drawn from the styles.
+            self.rebuild_formatted_cell(section_idx, parent_para_idx, path[0].0, &[]);
         } else {
-            self.mark_section_dirty(section_idx);
+            self.mark_section_dirty_in_object(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
         self.invalidate_page_tree_cache();

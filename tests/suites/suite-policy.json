@@ -36,6 +36,13 @@
       ]
     },
     {
+      "path": "tests/cases/a_new_or_deleted_object_keeps_the_other_tables.rs",
+      "allowBlockers": [
+        "path_attr",
+        "root_mod"
+      ]
+    },
+    {
       "path": "tests/cases/edits_of_all_types_give_the_pages_of_a_full_layout.rs",
       "allowBlockers": [
         "path_attr",

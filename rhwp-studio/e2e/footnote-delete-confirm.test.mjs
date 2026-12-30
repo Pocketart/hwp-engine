@@ -117,7 +117,8 @@ runTest('본문 각주 삭제 확인창/취소/Undo', async ({ page }) => {
   assert(afterArrowLeft.position?.charOffset === 7, 'ArrowLeft가 각주 마커 왼쪽으로 1칸 이동');
 
   console.log('\n[2] 본문 각주 마커 클릭 후 각주 편집 모드 진입 확인...');
-  await clickPagePoint(page, 0, 264, 380);
+  const marker = await page.evaluate(() => window.__wasm.getCursorRect(0, 3, 7));
+  await clickPagePoint(page, marker.pageIndex, marker.x + 3, marker.y + marker.height / 2);
   const afterMarkerClick = await cursorState(page);
   assert(afterMarkerClick.inFootnote === true, '본문 각주 마커 클릭 후 각주 편집 모드 진입');
   assert(afterMarkerClick.fnParaIdx === 3, '본문 각주 마커 클릭 후 원본 문단 인덱스 연결');

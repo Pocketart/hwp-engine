@@ -15,7 +15,7 @@ runTest('미지원 HWPML 오류 알림 후 정상 문서 로드', async ({ page 
     if (!input) return { error: 'file-input not found' };
 
     const file = new File([
-      '<?xml version="1.0" encoding="UTF-8"?>\n<HWPML Version="2.1"></HWPML>',
+      '<?xml version="1.0" encoding="UTF-8"?>\n<HWPML Version="1.0"></HWPML>',
     ], 'unsupported-hwpml.hwp', { type: 'application/x-hwp' });
     const transfer = new DataTransfer();
     transfer.items.add(file);
@@ -34,18 +34,18 @@ runTest('미지원 HWPML 오류 알림 후 정상 문서 로드', async ({ page 
   assert(!unsupportedLoadResult.error, unsupportedLoadResult.error || '미지원 파일 입력 이벤트 처리');
   assert(
     unsupportedLoadResult.statusText.includes('파일 로드 실패')
-      && unsupportedLoadResult.statusText.includes('UNSUPPORTED_HWPML')
-      && unsupportedLoadResult.statusText.includes('HWPML 2.1'),
+      && unsupportedLoadResult.statusText.includes('지원하지 않는 HWPML 버전')
+      && unsupportedLoadResult.statusText.includes('1.0'),
     `상태 표시줄 오류 알림 (${unsupportedLoadResult.statusText})`,
   );
   assert(
-    unsupportedLoadResult.toastText.includes('UNSUPPORTED_HWPML')
-      && unsupportedLoadResult.toastText.includes('HWPML 2.1'),
+    unsupportedLoadResult.toastText.includes('지원하지 않는 HWPML 버전')
+      && unsupportedLoadResult.toastText.includes('1.0'),
     `토스트 오류 알림 (${unsupportedLoadResult.toastText})`,
   );
   assert(
-    unsupportedLoadResult.hasLoadedDocument === false,
-    `로드 실패 후 문서 상태 초기화 (${unsupportedLoadResult.hasLoadedDocument})`,
+    unsupportedLoadResult.hasLoadedDocument === true,
+    `로드 실패 후 기존 문서 보존 (${unsupportedLoadResult.hasLoadedDocument})`,
   );
 
   await screenshot(page, 'unsupported-format-error');

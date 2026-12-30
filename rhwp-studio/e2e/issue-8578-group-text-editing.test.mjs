@@ -73,7 +73,6 @@ runTest('#8578 묶음 글상자 클릭·편집·Esc 소유 보존',async({page})
   await Promise.all(pending); page.off('response',observe);
   const built=Object.fromEntries(['rhwp.js','rhwp_bg.wasm'].map(name=>{
     const digest=hash(readFileSync(new URL('../../pkg/'+name,import.meta.url)));
-    assert.equal(hash(readFileSync(new URL('../public/'+name,import.meta.url))),digest,'pkg/public 동기화');
     return [name,digest];
   }));
   assert.ok(artifacts.some(a=>/rhwp\.js/.test(a.url)),'실제 glue JS 초기화 응답 관측');

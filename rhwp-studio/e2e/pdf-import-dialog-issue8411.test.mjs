@@ -63,7 +63,7 @@ await runTest('PDF 가져오기 화면·키보드·한도·재시도 (#8411)', a
   assert.equal(await page.$eval(`${advanced} > summary`, el => el === document.activeElement), true);
   await page.keyboard.press('Tab');
   assert.equal(await page.$eval(`${dialog} .dialog-btn-primary`, el => el === document.activeElement), true, '접힌 영역의 입력은 Tab에서 제외');
-  await page.focus(`${dialog} select`); await page.keyboard.press('ArrowDown');
+  await page.select(`${dialog} select`, 'constrained'); // an arrow key opens a list on a Mac
   assert.equal(await page.$eval(`${dialog} select`, el => el.value), 'constrained');
   await page.focus(`${advanced} > summary`); await page.keyboard.press('Enter');
   assert.equal(await page.$eval(advanced, el => el.open), true);

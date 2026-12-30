@@ -1,5 +1,5 @@
 /** #536: 실제 Chromium CanvasKit raster에서 strict geometry 거절과 전체 fallback을 검사한다.
- * CHROMIUM_PATH=/path/to/chromium npm run e2e:glyph-outline-portable-geometry
+ * npm run e2e -- glyph-outline-portable-geometry
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

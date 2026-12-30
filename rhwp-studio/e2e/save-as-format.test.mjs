@@ -59,6 +59,11 @@ async function capturedBlobInfo(page) {
   });
 }
 
+async function confirmFileName(page) {
+  const button = await page.waitForSelector('.modal-overlay .dialog-btn-primary');
+  await button.click();
+}
+
 await runTest('HWP 문서 → HWPX 형식으로 저장 (file:save-as-hwpx)', async ({ page }) => {
   await loadHwpFile(page, 'biz_plan.hwp');
   const fmt = await page.evaluate(() => window.__wasm?.getSourceFormat?.());
@@ -68,6 +73,7 @@ await runTest('HWP 문서 → HWPX 형식으로 저장 (file:save-as-hwpx)', asy
   const t = await clickFileMenuItem(page, 'file:save-as-hwpx');
   assert(t.ok, `메뉴 항목 클릭 (${t.reason || ''})`);
   assert(!t.disabled, 'HWPX 형식으로 저장 항목이 활성이어야 함');
+  await confirmFileName(page);
 
   await page.waitForFunction(() => window.__savedBlob !== null, { timeout: 8000 });
   const r = await capturedBlobInfo(page);
@@ -87,6 +93,7 @@ await runTest('HWPX 문서 → HWP 형식으로 저장 (file:save-as-hwp)', asyn
   const t = await clickFileMenuItem(page, 'file:save-as-hwp');
   assert(t.ok, `메뉴 항목 클릭 (${t.reason || ''})`);
   assert(!t.disabled, 'HWP 형식으로 저장 항목이 활성이어야 함');
+  await confirmFileName(page);
 
   await page.waitForFunction(() => window.__savedBlob !== null, { timeout: 8000 });
   const r = await capturedBlobInfo(page);

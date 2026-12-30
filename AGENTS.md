@@ -26,6 +26,12 @@ Run `node scripts/writing.mjs` before each push. It refuses documents that do no
 server checks this. `git config core.hooksPath .githooks` runs it for you at each push. It also refuses Rust code
 without the standard format. `cargo fmt --all` repairs it.
 
+## Work fast
+
+- While you change the engine, run one test: `node scripts/run-rust-test.mjs NAME`. It takes about 15 seconds.
+- While you change the editor, run one browser test: `cd rhwp-studio && npm run e2e -- NAME`. It starts all that it needs.
+- Run all tests of [docs/BUILDING.md](docs/BUILDING.md#test) one time, before the push.
+
 ## Rules
 
 - **Never lose text.** If a layout is not certain, a line in a wrong place is better than a line on no page.
@@ -38,6 +44,8 @@ without the standard format. `cargo fmt --all` repairs it.
 - Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.
   **One exception:** a PDF that Hancom's program exported from a document in `samples` can contain commercial fonts.
+- If a test needs a font and its licence permits copies, add it to `ttfs/redistributable` with its licence and source.
+  `npm run e2e` shows these fonts to Chrome.
 - Each release has `viewer.wasm.br`, `reader.wasm.br` and `LICENCES.txt`, as
   [docs/BUILDING.md](docs/BUILDING.md#release) says. Ntocc loads them.
 - Never remove the copyright line of Edward Kim from a `LICENSE`, or the thanks to rhwp from the README. The licence

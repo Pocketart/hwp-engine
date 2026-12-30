@@ -122,6 +122,8 @@ runTest('#7333 8쪽 화살표 실클릭 객체 선택', async ({ page }) => {
   assert.deepEqual(await page.evaluate(ref => window.__inputHandler.findPictureBbox(ref), moveState.ref),
     moveState.bbox, 'Ctrl+Z는 실제 선의 표시 경계도 복원한다');
 
+  // Two fast clicks at one point are a double click.
+  await new Promise((resolve) => setTimeout(resolve, 600));
   await page.mouse.click(clickPoint.x, clickPoint.y);
   await page.mouse.move(moveState.x, moveState.y);
   await page.mouse.down();

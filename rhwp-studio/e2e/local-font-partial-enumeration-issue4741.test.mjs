@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 
 /**
- * Issue #4741 — Local Font Access가 설치 face를 누락해도 문서 후보 raw probe가 exact
- * Canvas2D face와 폭을 보존한다.
+ * If Local Font Access leaves out an installed font, the editor finds it by its name and keeps its exact widths.
  *
- * KoPub바탕체 Light가 설치된 호스트 Chrome에서 실행한다. queryLocalFonts는 이 테스트 탭에서만
- * 의도적으로 부분 결과를 반환하도록 덮어쓰며 다른 탭과 실제 저장 글꼴 목록은 변경하지 않는다.
+ * The runner shows the font to Chrome, see test-fonts.mjs. Chrome on macOS finds no font by a Korean name, so this font
+ * has one Latin name. In this page only, queryLocalFonts gives an incomplete list.
  */
 
 import { assert, loadApp, runTest, setTestCase } from './helpers.mjs';
 
-const FACE = 'KoPub바탕체 Light';
-const TEST_TEXT = '로컬 글꼴 검사 KoPub바탕체 Light 0123456789 가나다라마';
+const FACE = 'Source Sans 3';
+const TEST_TEXT = '로컬 글꼴 검사 Source Sans 0123456789 가나다라마';
 const WIDTH_TOLERANCE_PX = 0.01;
 
 runTest('Issue #4741 Local Font Access 부분 열거와 exact Canvas2D face', async ({ page }) => {
@@ -88,12 +87,12 @@ runTest('Issue #4741 Local Font Access 부분 열거와 exact Canvas2D face', as
 
   assert(result.queryCountAfterFirstDetection === 1, 'Local Font Access는 최초 감지에서 한 번만 호출');
   assert(result.queryCountAfterCachedDetection === 1, '같은 감지 세대의 후보는 cache에서 재사용');
-  assert(result.detected.includes(FACE), '열거에서 빠진 KoPub exact face를 raw probe로 확인');
+  assert(result.detected.includes(FACE), '열거에서 빠진 exact face를 raw probe로 확인');
   assert(result.record?.detectionSource === 'font-presence-probe', 'probe-only provenance 보존');
   assert(result.state.probedFamilies.includes(FACE), 'snapshot에 probe-positive 후보 기록');
   assert(result.state.unresolvedFamilies.includes('Issue4741 Missing Control'), '음성 후보도 확인 완료로 기록');
-  assert(result.patchedEffectiveFont.includes(FACE), 'patched Canvas가 exact KoPub face를 보존');
-  assert(!/GulimChe|monospace/u.test(result.patchedEffectiveFont), 'KoPub바탕체를 고정폭 fallback으로 분류하지 않음');
+  assert(result.patchedEffectiveFont.includes(FACE), 'patched Canvas가 exact face를 보존');
+  assert(!/GulimChe|monospace/u.test(result.patchedEffectiveFont), '고정폭이 아닌 글꼴을 고정폭 fallback으로 분류하지 않음');
   assert(
     result.widthDelta <= WIDTH_TOLERANCE_PX,
     `patched/raw Canvas 폭 일치: delta=${result.widthDelta}px`,

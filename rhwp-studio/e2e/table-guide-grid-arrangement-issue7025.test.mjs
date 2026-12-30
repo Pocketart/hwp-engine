@@ -48,7 +48,8 @@ await runTest('그리드 보기에서 표 안내선이 그 쪽의 실제 X 를 �
     }));
 
     const markerLeft = () => {
-      const mk = ih.tableResizeRenderer?.layer?.firstElementChild;
+      const marker = ih.tableResizeRenderer?.layer?.firstElementChild;
+      const mk = marker?.firstElementChild ?? marker; // a guide line has one part for each group of cells
       return mk ? parseFloat(mk.style.left) : null;
     };
 

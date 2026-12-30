@@ -34,6 +34,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The first layout of a file did not use the saved lines of its tables, or the font types of an HWPX file. Each later layout did | Done | `1e0f36d7`: `a_file_opens_with_one_layout.rs` | Not checked |
 | A control character in pasted text took the seven letters after it away in an HWP file | Done | `f04a83f5`: `a_control_character_in_the_text_loses_no_letters` | Not checked |
 | Entities in pasted HTML were decoded two times or not at all | Done | `854de89d`: `entities_in_pasted_html_are_decoded_one_time` | Not checked |
+| The editor refused a document if a page gave its frame no height or hid it | Done | `1748506b`: `rhwp-studio/e2e/embed-svg-profile.test.mjs`, `hwpctrl-nested-caret.test.mjs` | No |
 | Outline levels 8 to 10 were lost from HWPX files with a newer name of the switch | Done | `a0847e56`: `outline_levels_8_to_10_of_every_hwpx_form_are_read` | Not checked |
 | Vertical text in a text box changed its direction in a save from HWP to HWPX or back | Done | `68945337`: `vertical_text_in_a_text_box_keeps_its_direction` | Not checked |
 | A save as HWP lost the new size, place and caption of a chart from an HWPX file | Done | `4306a847` `b07e8c2d`: `an_edited_chart_keeps_its_place_in_an_hwp_file` | Not checked |
@@ -65,9 +66,11 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
 | One line of 17,323 is on no page in the random tables, in a cell with several long nested tables | Known | | Not checked |
 | If an HWP file declares too little height for a nested table, the table is painted too high. Lines can go below the paper | Known | | Not checked |
+| In Chrome on macOS, Korean letters lose their top strokes if the font file `HBatang.TTF` of Hancom is installed. The file stores wrong boxes for 10,749 of 11,172 letters, and Chrome cuts each letter to its box. The engine uses this font if the font of a document is missing. `HDotum.TTF` has the same wrong boxes | Known | | Not checked |
 | A table keeps its number of pages after most of its text was deleted, because its rows keep their saved height | Known | | Not checked |
 | After an edit in a cell, 19 sample documents have another layout than after a complete new layout. Before the repairs there were 143 | Known | | Not checked |
 | One letter at the start gives some documents one page more. 34 of 88 sample documents have the page count of Hancom's program after it. Before the repairs there were 26 | Known | | Not checked |
+| A line beside an inline table is 277 pixels lower after a save as HWP. Example: `issue6190/center_align_first_line_indent.hwp` with a letter typed in paragraph 7 | Known | `rhwp-studio/e2e/edited-indent-issue7490.test.mjs` | No |
 | The dialogs for fields and hyperlinks use a wrong place after an inline object | Known | | Not checked |
 | A footnote or a bookmark that is added from a table cell uses the number of a wrong paragraph | Known | | Not checked |
 | Movement by words, the selection with F3, and joins in headers and notes go to a wrong place after an inline object | Known | | Not checked |
@@ -130,6 +133,9 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A public module that paints pages in a worker, without the editor | Done | `d501bbf4`: `src/viewer.rs`, `a_viewer_paints_without_the_editor.rs` | Not checked |
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
 | Measurements of batch edits, of several people and of HWP for Mac, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
+| After a changed line, the build and the run of all 15,275 engine tests are faster: 579 → 299 seconds. The build alone: 348 → 22 seconds | Done | `Cargo.toml`: `[profile.release-test]` | No |
+| One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
+| The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |
 
 ## What this fork does not have
 
@@ -140,6 +146,8 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - The skills and settings for coding agents, and the exercises and checkers for language models.
 - Work diaries, plans, reports, news, material for releases, and rules for contributors.
 - Scripts that no test, no other script and no measurement uses.
+- The parts of the PDF package `pdf_oxide` that the import does not use: the converters for Office files, the writer, the
+  signatures, and the interfaces for C, Python and JavaScript. An old `zip` package with known security problems went with them.
 - The module `render_backend`, a common interface for the drawing code that nothing used.
 
 If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp).

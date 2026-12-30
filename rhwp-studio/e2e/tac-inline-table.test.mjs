@@ -25,12 +25,9 @@ runTest('인라인 TAC 표 배치 (한컴 원본)', async ({ page }) => {
     if (!w) return null;
 
     const paraCount = w.getParagraphCount(0);
-    const pi1Text = w.getParaText(0, 1);
+    const pi1Text = w.getTextRange(0, 1, 0, 200);
 
-    // pi=1의 컨트롤 정보
-    const pi1Info = JSON.parse(w.doc.getParagraphInfo(0, 1));
-
-    return { paraCount, pi1Text, pi1Info };
+    return { paraCount, pi1Text };
   });
 
   if (!info) {

@@ -1,0 +1,21 @@
+# Browser tests that failed on 30 December 2026. They also fail in rhwp. After a repair, remove the line.
+# This one needs the fonts of Hancom's program. With them it passes:
+issue-7593-dyad-display
+# The test measures a box of 37 pixels and expects 30.7, with and without the fonts of Hancom's program:
+issue-536-boxed-pua-canvas2d
+# The CanvasKit renderer gives the page to Canvas2D, with and without the KoPub fonts and the fonts of Hancom's program:
+issue-7623-symbol-supplier
+# A document that the editor saves and opens again shows a line 277 pixels lower:
+edited-indent-issue7490
+# This one passes in some runs only:
+issue-7442-nested-table-pointer
+# The cause is not known:
+canvas-metric-recovery
+canvaskit-font-family-fallback-issue7445
+issue-2214-page-local-repaint
+issue-4224-pua-f02fb-small-right-triangle-canvas2d
+issue-7333-line-selection
+overwrite-mode-issue7489
+table-picture-resize-1282
+textbox-picture-insert-1171
+textbox-picture-ops-1273

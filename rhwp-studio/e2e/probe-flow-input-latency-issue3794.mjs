@@ -7,11 +7,11 @@
  *
  * Focused smoke (HWP, one run, minimum decision matrix):
  *
- *   npm run e2e:issue-3794-flow-latency
+ *   node e2e/probe-flow-input-latency-issue3794.mjs
  *
  * HWP/HWPX evidence:
  *
- *   npm run e2e:issue-3794-flow-latency -- --formats=hwp,hwpx
+ *   node e2e/probe-flow-input-latency-issue3794.mjs -- --formats=hwp,hwpx
  *
  * Useful overrides:
  *

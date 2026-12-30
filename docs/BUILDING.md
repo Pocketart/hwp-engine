@@ -8,6 +8,7 @@
 | The WebAssembly package | The target `wasm32-unknown-unknown` and [wasm-pack](https://github.com/drager/wasm-pack) |
 | The tests | [cargo-nextest](https://nexte.st) and Node.js 22 or later |
 | The editor | Node.js 22 or later |
+| The tests of the editor in the browser | Chrome or Chromium. One of them needs Python 3 with `pypdf` |
 | The measurements | Python 3 with `pypdfium2`, and Chromium |
 
 ## Build
@@ -42,13 +43,24 @@ Run all of this before a push of changed code:
 node scripts/rust-test-suite-manifest.mjs --prepare    # writes tests/generated from tests/cases
 cargo nextest run --cargo-profile release-test --tests --no-fail-fast
 (cd rhwp-studio && npm test && npm run build)          # needs pkg/
+(cd rhwp-studio && npm run e2e)                        # the editor in Chrome without a window, needs pkg/
 (cd npm/hwpctrl-ocx && npm run test:contract)
 cargo fmt --all                                        # the format of the Rust code
 node scripts/writing.mjs                               # the documents, see WRITING.md
 ```
 
+- After a changed line, the engine tests build in 22 seconds and run in 277. A first build takes 271 seconds. The folder
+  `target/release-test` needs about 9 GB.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
-- `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`.
+- `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
+  takes about 15 seconds.
+- `npm run e2e -- NAME` in `rhwp-studio` runs only the browser tests with this text in their file name. It starts the server.
+  The output of each test is in `output/e2e/logs`.
+- The browser tests can use the fonts of `ttfs/redistributable`. On a Mac, `npm run e2e` shows them to Chrome and hides them
+  at the end. On another system, install them. If a test needs one more font, add it there in its own folder, with a
+  README, its source and its licence. The licence must permit copies.
+- `rhwp-studio/e2e/known-failures.txt` has the browser tests that failed before, with the reason. The command fails for each
+  other failure.
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
   test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
   Mac. They contain the login name of the person who made them, so replace it before you commit them.

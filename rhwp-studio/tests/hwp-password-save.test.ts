@@ -10,8 +10,8 @@ const bridgeSource = readFileSync(new URL('../src/core/wasm-bridge.ts', import.m
 const dialogSource = readFileSync(new URL('../src/ui/hwp-password-dialog.ts', import.meta.url), 'utf8');
 const saveAsDialogSource = readFileSync(new URL('../src/ui/save-as-dialog.ts', import.meta.url), 'utf8');
 const indexSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const publicWasmSource = readFileSync(new URL('../public/rhwp.js', import.meta.url), 'utf8');
-const publicWasmTypes = readFileSync(new URL('../public/rhwp.d.ts', import.meta.url), 'utf8');
+const packageWasmSource = readFileSync(new URL('../../pkg/rhwp.js', import.meta.url), 'utf8');
+const packageWasmTypes = readFileSync(new URL('../../pkg/rhwp.d.ts', import.meta.url), 'utf8');
 
 function between(source: string, start: string, end: string): string {
   const startIndex = source.indexOf(start);
@@ -152,8 +152,8 @@ test('Save As 암호 입력 취소는 persist 전에 보호 상태를 바꾸지 
 });
 
 test('Studio public WASM 배포물도 암호 저장 binding을 제공한다', () => {
-  assert.match(publicWasmSource, /exportHwpWithPassword\(password\)/, 'public JS HWP binding이 있어야 합니다');
-  assert.match(publicWasmSource, /exportHwpxWithPassword\(password\)/, 'public JS HWPX binding이 있어야 합니다');
-  assert.match(publicWasmTypes, /exportHwpWithPassword\(password: string\): Uint8Array/, 'public HWP type이 있어야 합니다');
-  assert.match(publicWasmTypes, /exportHwpxWithPassword\(password: string\): Uint8Array/, 'public HWPX type이 있어야 합니다');
+  assert.match(packageWasmSource, /exportHwpWithPassword\(password\)/, 'package JS HWP binding이 있어야 합니다');
+  assert.match(packageWasmSource, /exportHwpxWithPassword\(password\)/, 'package JS HWPX binding이 있어야 합니다');
+  assert.match(packageWasmTypes, /exportHwpWithPassword\(password: string\): Uint8Array/, 'package HWP type이 있어야 합니다');
+  assert.match(packageWasmTypes, /exportHwpxWithPassword\(password: string\): Uint8Array/, 'package HWPX type이 있어야 합니다');
 });

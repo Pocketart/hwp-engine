@@ -9,7 +9,7 @@ function openStudio() {
     appType: 'custom',
     logLevel: 'silent',
     server: { middlewareMode: true },
-    resolve: { alias: { '@wasm/rhwp.js': fileURLToPath(new URL('../public/rhwp.js', import.meta.url)) } },
+    resolve: { alias: { '@wasm/rhwp.js': fileURLToPath(new URL('../../pkg/rhwp.js', import.meta.url)) } },
   });
 }
 

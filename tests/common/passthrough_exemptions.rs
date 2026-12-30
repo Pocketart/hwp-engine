@@ -1196,4 +1196,11 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::SessionState,
         "It drops a layout that is not in use. The document does not change.",
     ),
+    // It makes the copies for the page layout again. The document stays as it is.
+    (
+        "queries/copy_window.rs",
+        "normalize_all_sections_again",
+        Exempt::SessionState,
+        "Only the copies for the page layout",
+    ),
 ];

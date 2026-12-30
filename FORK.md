@@ -115,6 +115,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A save as HWP checks each unchanged section one time, not four times | Done | Open and save as HWP, 252 pages: 352 → 245 ms | `0af27649`: `a_section_is_hashed_one_time` | Not checked |
 | A save as HWPX decompresses an unchanged image one time at most for all saves | Done | Open and save as HWPX, 252 pages: 596 → 448 ms. A save of a file with 27 images, from rhwp to now: 421 → 21 ms | `e77891f9`: `an_unchanged_image_is_decompressed_one_time` | Not checked |
 | The check for half-width ASCII letters measures only the letters that can change its result, each one time | Done | In the line about the first layout | `ef36a1c7`: `half_width_letters_are_measured_one_time` | Not checked |
+| The programs `rhwp`, `rhwp-q` and `rhwp-agent` use the memory allocator mimalloc. In the browser, another allocator was not faster | Done | A letter in the program, 252 pages: 14.4 → 11.2 ms. Open: 167 → 142 ms. Memory for an export: 584 → 531 MB | `7f323c27` | No |
+| The build uses Rust 1.101.0 | Done | Build of the browser package: 668 → 520 s. Open in the browser, 82 pages: 117 → 113 ms | `9948ed87` | No |
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
 | A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
 
@@ -138,5 +140,6 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - The skills and settings for coding agents, and the exercises and checkers for language models.
 - Work diaries, plans, reports, news, material for releases, and rules for contributors.
 - Scripts that no test, no other script and no measurement uses.
+- The module `render_backend`, a common interface for the drawing code that nothing used.
 
 If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp).

@@ -5692,9 +5692,7 @@ impl DocumentCore {
                 composed,
                 &self.styles,
                 &self.measured_sections[section_index],
-                self.dirty_paragraphs
-                    .get(section_index)
-                    .and_then(|dirty| dirty.as_deref()),
+                self.paragraphs_to_measure(section_index),
                 Some(column_width),
             )
         } else {
@@ -5896,6 +5894,8 @@ impl DocumentCore {
             .resize_with(self.document.sections.len(), || None);
         let paragraph_count = self.document.sections[section_index].paragraphs.len();
         self.dirty_paragraphs[section_index] = Some(vec![false; paragraph_count]);
+        let known = self.render_normalization.edits.known(section_index);
+        known.measure_all = false;
         self.para_column_map
             .resize_with(self.document.sections.len(), Vec::new);
         self.para_column_map[section_index] = vec![0; paragraph_count];
@@ -6426,7 +6426,7 @@ impl DocumentCore {
             // A viewport measures a section in parts and keeps those itself.
             if viewport.is_none() {
                 if self.measured_sections[idx].fallback_paragraphs.is_empty()
-                    || self.dirty_paragraphs[idx].is_none()
+                    || self.paragraphs_to_measure(idx).is_none()
                 {
                     kept_measures.measures_all_tables();
                 }
@@ -6483,10 +6483,7 @@ impl DocumentCore {
                 )?;
                 measured
             } else if !self.measured_sections[idx].fallback_paragraphs.is_empty() {
-                let dirty_paras = self
-                    .dirty_paragraphs
-                    .get(idx)
-                    .and_then(|opt| opt.as_deref());
+                let dirty_paras = self.paragraphs_to_measure(idx);
                 let column_def_sel = Self::find_initial_column_def(para_src);
                 let layout_sel =
                     crate::renderer::page_layout::PageLayoutInfo::from_page_def_with_storage(
@@ -7115,6 +7112,7 @@ impl DocumentCore {
             self.dirty_sections[idx] = !section_done;
             let known = self.render_normalization.edits.known(idx);
             known.saved_rules = !section.layout_edited();
+            known.measure_all = false;
             if !keeps_pages {
                 known.change =
                     (viewport.is_none()).then_some(super::section_edits::Change::NOTHING);
@@ -7345,14 +7343,14 @@ impl DocumentCore {
             let window = if whole {
                 None
             } else {
-                let facts = self.render_normalization.edits.known(idx).copy.as_ref();
+                let facts = self.render_normalization.edits.copy_facts(idx);
                 let window = facts.and_then(|facts| {
                     super::copy_window::CopyWindow::around_edit(
                         facts,
                         rules,
                         section,
                         Self::find_initial_column_def,
-                        self.dirty_paragraphs.get(idx).and_then(Option::as_deref),
+                        self.paragraphs_to_measure(idx),
                         previous[idx].as_mut(),
                     )
                 });

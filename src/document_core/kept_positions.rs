@@ -189,10 +189,9 @@ impl DocumentCore {
         {
             return;
         }
+        // `dirty_paragraphs` still says which paragraph the edit changed.
         self.render_normalization.edits.forget(section);
-        if let Some(measured) = self.dirty_paragraphs.get_mut(section) {
-            *measured = None;
-        }
+        self.render_normalization.edits.known(section).measure_all = true;
     }
 
     pub(crate) fn end_paint_only_edit(&mut self) {

@@ -1,235 +1,219 @@
-//! [#6840] 참조 없는 `BinData` 정리 — 발췌·부분 제출에서 파일이 줄지 않던 문제.
+//! Removes the images and objects that a document no longer uses, before a save.
 //!
-//! `extract-pages` 는 본문·서식은 제대로 걷어내는데 `BinData`(그림) 스트림은 한 개도
-//! 버리지 않았다. 그림이 많은 문서는 쪽을 한 장만 남겨도 파일이 거의 그대로다.
+//! `ImageAttr.bin_data_id` is a position in `bin_data_content` that starts with 1. If an item goes away, each
+//! reference to an item after it must change too. If not, a picture shows the image of another picture.
+//! `BinDataContent.id` is another number: it is in the name of the stream (`BIN%04X`) and never changes here.
 //!
-//! ```text
-//!   104쪽 6.5MB 문서에서 77쪽 한 장만 남긴 실측
-//!                      파일        BinData            그 외
-//!     원본           6,521,856   204개 6,177,814     209,205
-//!     --from 77 --to 77  5,225,984   204개 5,078,167      24,184
-//!                        ↑ 본문은 88% 줄었는데 파일은 20%       ↑ 스트림 0개 삭제
-//! ```
-//!
-//! 이 모듈은 산출 문서가 실제로 참조하는 항목만 남기고 나머지를 버린다.
-//!
-//! ## 왜 재번호매김이 필요한가
-//!
-//! `ImageAttr.bin_data_id` 는 **1 기준 순번(위치)** 이라 `bin_data_content` 의 인덱스다
-//! (`renderer::layout::utils::find_bin_data_index`). 항목을 지우면 뒤의 참조가 통째로
-//! 한 칸씩 밀려 **그림이 조용히 뒤바뀐다.** 그래서 지우기와 동시에 모든 참조를 옮긴다.
-//!
-//! `BinDataContent.id`(= `BinData.storage_id`, 저장 시 `BIN%04X` 스트림 이름)는 순번과
-//! 다른 값이다. 이 모듈은 storage id 를 **건드리지 않는다** — 이름이 바뀌면 스트림과
-//! 레코드가 어긋나고, 구멍이 있는 문서에서 기존 id 와 충돌한다.
-//!
-//! ## 참조처
-//!
-//! 순회 구조는 `converters::hwpx_to_hwp` 의 `walk_controls`(프로덕션에서 `OleShape` 를
-//! 실제로 갈아끼우는 워커)를 그대로 따른다 — 담는 그릇 목록을 두 벌로 두지 않는다.
-//!
-//! | 참조처 | 어디에 |
+//! | Reference | Where |
 //! | --- | --- |
-//! | `Picture.image_attr.bin_data_id` | 본문·바탕쪽 등의 `Control::Picture` · `ShapeObject::Picture` |
-//! | `DrawingObjAttr.fill.image.bin_data_id` | 모든 도형의 채우기 |
-//! | `BorderFill.fill.image.bin_data_id` | **DocInfo** — 문단 밖이라 항상 참조로 센다 |
-//! | `Bullet::image_reference()` | **DocInfo** 그림 글머리표 — 같은 이유로 항상 참조로 센다 |
-//! | `OleShape.bin_data_id` | OLE 개체 (`u32`) |
-//! | `OleShape.chart_switch_fallback` | HWPX 차트 `<hp:switch>` 의 대체 OLE (`imageK.OLE`) |
+//! | `Picture.image_attr.bin_data_id` | pictures in paragraphs, master pages and groups |
+//! | `DrawingObjAttr.fill.image.bin_data_id` | the fill of all shapes |
+//! | `BorderFill.fill.image.bin_data_id` | the styles. It is always in use, also if no paragraph has this border |
+//! | `Bullet::image_reference()` | the styles. It is always in use |
+//! | `OleShape.bin_data_id` | OLE objects, as `u32` |
+//! | `OleShape.chart_switch_fallback` | the OLE object beside a chart of an HWPX file |
 //!
-//! HWPX 차트의 `bin_data_id` 는 60000+N 인 storage id 다(`Chart/chartN.xml`). 순번 범위
-//! 밖의 값은 옮기지 않고, 렌더러와 같은 규칙(`content_index`)으로 찾은 항목을 참조로 센다.
+//! A chart of an HWPX file has a storage id of 60000 or more as its `bin_data_id`. This number is no position. It
+//! stays, and its item is in use.
 //!
-//! `BorderFill` 은 문단이 아니라 DocInfo 에 있고 `border_fill_id` 로 참조되므로, 어떤
-//! 문단이 남았는지와 무관하게 **살아 있는 참조로 본다.** 그쪽까지 걷어내려면 문단·셀·
-//! 글자 모양의 `border_fill_id` 를 전수로 다시 세야 하는데, 이 명령의 목적(발췌 크기
-//! 줄이기)에 비해 위험이 크다.
-//!
-//! ## ⚠ 내장 글꼴은 **순번이 아니라 storage id** 로 참조한다
-//!
-//! `Font::resolved_bin_data_id` 와 `SubstFont::resolved_bin_data_id` 는 `BinDataContent.id`
-//! 다 — `load_bounded_embedded_font_bytes` 가 `content.id == font_id` 로 찾는다
-//! (`queries::rendering`). 그림의 1 기준 순번과 **다른 축**이므로
-//!
-//! - 그 storage id 를 가진 항목은 참조가 없어도 남긴다
-//! - 그 참조값은 **옮기지 않는다** (storage id 는 이 정리에서 불변이다)
-//!
-//! 이 축을 빠뜨리면 발췌본에서 내장 글꼴이 통째로 사라진다.
+//! **An embedded font has a storage id, not a position.** `Font::resolved_bin_data_id` and
+//! `SubstFont::resolved_bin_data_id` are equal to `BinDataContent.id`. These items stay, and these numbers do not
+//! change.
 
 use std::collections::BTreeSet;
 
 use crate::model::control::Control;
 use crate::model::document::Document;
-use crate::model::shape::{DrawingObjAttr, OleShape, ShapeObject};
+use crate::model::paragraph::Paragraph;
+use crate::model::shape::{Caption, DrawingObjAttr, OleShape, ShapeObject};
+use crate::model::style::Bullet;
 
-/// 정리 결과 요약.
+/// How many items there were and are.
 ///
-/// 버린 바이트는 세지 않는다 — `BinDataBytes::len()` 은 `Lazy` 항목을 압축 해제하므로
-/// 버리려고 훑는 것만으로 원본 전체를 메모리에 펴게 된다.
+/// It has no number of bytes: `BinDataBytes::len()` decompresses the item, only to delete it.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct BinDataPruneReport {
-    /// 정리 전 항목 수
+    /// Items before.
     pub before: usize,
-    /// 정리 후 항목 수
+    /// Items after.
     pub after: usize,
 }
 
 impl BinDataPruneReport {
-    /// 버린 항목 수.
+    /// How many items went away.
     pub fn removed(&self) -> usize {
         self.before.saturating_sub(self.after)
     }
 }
 
-/// 문서 안의 모든 `u16` `bin_data_id` 참조를 방문한다. 두 번째 인자는 원본
-/// 레코드로 저장되는 바탕쪽 참조인지 나타낸다.
+/// Makes a function that visits all `u16` references to an image or object in a document. The second argument says
+/// that the save writes this reference as its original record, which is possible in a master page.
 ///
-/// `f` 가 값을 바꾸면 그대로 반영된다 — 모으기와 옮기기가 **같은 순회**를 쓰므로 두
-/// 단계가 서로 다른 자리를 볼 수 없다.
-fn visit_bin_data_refs(doc: &mut Document, f: &mut dyn FnMut(&mut u16, bool)) {
-    fn visit_drawing(drawing: &mut DrawingObjAttr, f: &mut dyn FnMut(&mut u16)) {
-        if let Some(image) = drawing.fill.image.as_mut() {
-            f(&mut image.bin_data_id);
-        }
-        if let Some(text_box) = drawing.text_box.as_mut() {
-            visit_paragraphs(&mut text_box.paragraphs, f);
-        }
-        if let Some(caption) = drawing.caption.as_mut() {
-            visit_paragraphs(&mut caption.paragraphs, f);
-        }
-    }
+/// The search reads a document, and the change of the references writes it. Both come from this one text, so that they
+/// always visit the same places.
+macro_rules! visit_bin_data_refs {
+    ($name:ident, $drawing:ident, $wide:ident, $bullet:ident, $($mutable:tt)?) => {
+        fn $name(doc: &$($mutable)? Document, f: &mut dyn FnMut(&$($mutable)? u16, bool)) {
+            type Found<'a> = &'a mut dyn FnMut(&$($mutable)? u16);
 
-    fn visit_shape(shape: &mut ShapeObject, f: &mut dyn FnMut(&mut u16)) {
-        match shape {
-            // `drawing_mut()` 이 `None` 을 주는 두 변형은 각자 캡션을 갖는다.
-            ShapeObject::Picture(pic) => {
-                f(&mut pic.image_attr.bin_data_id);
-                if let Some(caption) = pic.caption.as_mut() {
-                    visit_paragraphs(&mut caption.paragraphs, f);
+            fn visit_drawing(drawing: &$($mutable)? DrawingObjAttr, f: Found) {
+                if let Some(image) = &$($mutable)? drawing.fill.image {
+                    f(&$($mutable)? image.bin_data_id);
+                }
+                if let Some(text_box) = &$($mutable)? drawing.text_box {
+                    visit_paragraphs(&$($mutable)? text_box.paragraphs, f);
+                }
+                visit_caption(&$($mutable)? drawing.caption, f);
+            }
+
+            fn visit_caption(caption: &$($mutable)? Option<Caption>, f: Found) {
+                if let Some(caption) = caption {
+                    visit_paragraphs(&$($mutable)? caption.paragraphs, f);
                 }
             }
-            ShapeObject::Group(group) => {
-                for child in &mut group.children {
-                    visit_shape(child, f);
-                }
-                if let Some(caption) = group.caption.as_mut() {
-                    visit_paragraphs(&mut caption.paragraphs, f);
+
+            fn visit_shape(shape: &$($mutable)? ShapeObject, f: Found) {
+                match shape {
+                    // These two have a caption, but no drawing.
+                    ShapeObject::Picture(picture) => {
+                        f(&$($mutable)? picture.image_attr.bin_data_id);
+                        visit_caption(&$($mutable)? picture.caption, f);
+                    }
+                    ShapeObject::Group(group) => {
+                        for child in &$($mutable)? group.children {
+                            visit_shape(child, f);
+                        }
+                        visit_caption(&$($mutable)? group.caption, f);
+                    }
+                    ShapeObject::Chart(chart) => {
+                        visit_drawing(&$($mutable)? chart.drawing, f);
+                        visit_caption(&$($mutable)? chart.caption, f);
+                    }
+                    ShapeObject::Ole(ole) => visit_ole(ole, f),
+                    _ => {
+                        if let Some(drawing) = shape.$drawing() {
+                            visit_drawing(drawing, f);
+                        }
+                    }
                 }
             }
-            ShapeObject::Chart(chart) => {
-                visit_drawing(&mut chart.drawing, f);
-                if let Some(caption) = chart.caption.as_mut() {
-                    visit_paragraphs(&mut caption.paragraphs, f);
+
+            fn visit_ole(ole: &$($mutable)? OleShape, f: Found) {
+                visit_drawing(&$($mutable)? ole.drawing, f);
+                visit_caption(&$($mutable)? ole.caption, f);
+                $wide(&$($mutable)? ole.bin_data_id, f);
+                // The save as HWPX writes this object beside its chart.
+                if let Some(fallback) = &$($mutable)? ole.chart_switch_fallback {
+                    visit_ole(fallback, f);
                 }
             }
-            ShapeObject::Ole(ole) => visit_ole(ole, f),
-            _ => {
-                if let Some(drawing) = shape.drawing_mut() {
-                    visit_drawing(drawing, f);
+
+            fn visit_paragraphs(paragraphs: &$($mutable)? [Paragraph], f: Found) {
+                for control in paragraphs
+                    .into_iter()
+                    .flat_map(|paragraph| &$($mutable)? paragraph.controls)
+                {
+                    match control {
+                        Control::Picture(picture) => {
+                            f(&$($mutable)? picture.image_attr.bin_data_id);
+                            visit_caption(&$($mutable)? picture.caption, f);
+                        }
+                        Control::Equation(equation) => {
+                            visit_caption(&$($mutable)? equation.caption, f);
+                        }
+                        Control::Shape(shape) => visit_shape(shape, f),
+                        Control::Table(table) => {
+                            for cell in &$($mutable)? table.cells {
+                                visit_paragraphs(&$($mutable)? cell.paragraphs, f);
+                            }
+                            visit_caption(&$($mutable)? table.caption, f);
+                        }
+                        Control::Header(h) => visit_paragraphs(&$($mutable)? h.paragraphs, f),
+                        Control::Footer(h) => visit_paragraphs(&$($mutable)? h.paragraphs, f),
+                        Control::Footnote(n) => visit_paragraphs(&$($mutable)? n.paragraphs, f),
+                        Control::Endnote(n) => visit_paragraphs(&$($mutable)? n.paragraphs, f),
+                        Control::HiddenComment(c) => visit_paragraphs(&$($mutable)? c.paragraphs, f),
+                        Control::Field(field) => {
+                            visit_paragraphs(&$($mutable)? field.memo_paragraphs, f);
+                        }
+                        Control::SectionDef(section_def) => {
+                            for master_page in &$($mutable)? section_def.master_pages {
+                                visit_paragraphs(&$($mutable)? master_page.paragraphs, f);
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
-        }
-    }
 
-    fn visit_ole(ole: &mut OleShape, f: &mut dyn FnMut(&mut u16)) {
-        visit_drawing(&mut ole.drawing, f);
-        if let Some(caption) = ole.caption.as_mut() {
-            visit_paragraphs(&mut caption.paragraphs, f);
-        }
-        // OLE 의 참조는 `u32` 다. `u16` 범위 밖이면 순번 의미가 아니므로
-        // 손대지 않는다 — 모으는 쪽도 같은 조건으로 건너뛴다.
-        if let Ok(mut id) = u16::try_from(ole.bin_data_id) {
-            f(&mut id);
-            ole.bin_data_id = u32::from(id);
-        }
-        // [#9884] HWPX 차트의 대체 OLE 도 저장본에 `<hp:ole binaryItemIDRef>` 로 다시 쓰인다.
-        if let Some(fallback) = ole.chart_switch_fallback.as_mut() {
-            visit_ole(fallback, f);
-        }
-    }
-
-    fn visit_controls(controls: &mut [Control], f: &mut dyn FnMut(&mut u16)) {
-        for control in controls {
-            match control {
-                Control::Picture(pic) => {
-                    f(&mut pic.image_attr.bin_data_id);
-                    if let Some(caption) = pic.caption.as_mut() {
-                        visit_paragraphs(&mut caption.paragraphs, f);
-                    }
+            for section in &$($mutable)? doc.sections {
+                visit_paragraphs(&$($mutable)? section.paragraphs, &mut |id| f(id, false));
+                let raw_base = section
+                    .section_def
+                    .extra_child_records
+                    .iter()
+                    .any(|record| record.tag_id == crate::parser::tags::HWPTAG_LIST_HEADER);
+                let raw_tail = section
+                    .trailing_lists
+                    .as_ref()
+                    .is_some_and(crate::model::section_tail::holds_master_lists);
+                for master in &$($mutable)? section.section_def.master_pages {
+                    let raw = raw_base || (master.is_extension && raw_tail);
+                    visit_paragraphs(&$($mutable)? master.paragraphs, &mut |id| f(id, raw));
                 }
-                Control::Equation(eq) => {
-                    if let Some(caption) = eq.caption.as_mut() {
-                        visit_paragraphs(&mut caption.paragraphs, f);
-                    }
+            }
+            // The borders and the bullets are in no paragraph, so their images are always in use.
+            for border_fill in &$($mutable)? doc.doc_info.border_fills {
+                if let Some(image) = &$($mutable)? border_fill.fill.image {
+                    f(&$($mutable)? image.bin_data_id, false);
                 }
-                Control::Shape(shape) => visit_shape(shape, f),
-                Control::Table(table) => {
-                    for cell in &mut table.cells {
-                        visit_paragraphs(&mut cell.paragraphs, f);
-                    }
-                    if let Some(caption) = table.caption.as_mut() {
-                        visit_paragraphs(&mut caption.paragraphs, f);
-                    }
-                }
-                Control::Header(h) => visit_paragraphs(&mut h.paragraphs, f),
-                Control::Footer(h) => visit_paragraphs(&mut h.paragraphs, f),
-                Control::Footnote(n) => visit_paragraphs(&mut n.paragraphs, f),
-                Control::Endnote(n) => visit_paragraphs(&mut n.paragraphs, f),
-                Control::HiddenComment(c) => visit_paragraphs(&mut c.paragraphs, f),
-                Control::Field(field) => visit_paragraphs(&mut field.memo_paragraphs, f),
-                Control::SectionDef(section_def) => {
-                    for master_page in &mut section_def.master_pages {
-                        visit_paragraphs(&mut master_page.paragraphs, f);
-                    }
-                }
-                _ => {}
+            }
+            for bullet in &$($mutable)? doc.doc_info.bullets {
+                $bullet(bullet, &mut |id| f(id, false));
             }
         }
-    }
+    };
+}
 
-    fn visit_paragraphs(
-        paragraphs: &mut [crate::model::paragraph::Paragraph],
-        f: &mut dyn FnMut(&mut u16),
-    ) {
-        for para in paragraphs {
-            visit_controls(&mut para.controls, f);
-        }
-    }
+visit_bin_data_refs!(read_bin_data_refs, drawing, read_wide, read_bullet,);
+visit_bin_data_refs!(
+    change_bin_data_refs,
+    drawing_mut,
+    change_wide,
+    change_bullet,
+    mut
+);
 
-    for section in &mut doc.sections {
-        visit_paragraphs(&mut section.paragraphs, &mut |id| f(id, false));
-        let raw_base = section
-            .section_def
-            .extra_child_records
-            .iter()
-            .any(|record| record.tag_id == crate::parser::tags::HWPTAG_LIST_HEADER);
-        let raw_tail = section
-            .trailing_lists
-            .as_ref()
-            .is_some_and(crate::model::section_tail::holds_master_lists);
-        for master in &mut section.section_def.master_pages {
-            let raw = raw_base || (master.is_extension && raw_tail);
-            visit_paragraphs(&mut master.paragraphs, &mut |id| f(id, raw));
-        }
+/// An OLE object has a `u32`. A number that does not fit into `u16` is no position in the list.
+fn read_wide(id: &u32, f: &mut dyn FnMut(&u16)) {
+    if let Ok(id) = u16::try_from(*id) {
+        f(&id);
     }
-    // DocInfo 의 테두리/배경 이미지 채우기는 문단과 무관하게 살아 있는 참조다.
-    for border_fill in &mut doc.doc_info.border_fills {
-        if let Some(image) = border_fill.fill.image.as_mut() {
-            f(&mut image.bin_data_id, false);
-        }
+}
+
+fn change_wide(value: &mut u32, f: &mut dyn FnMut(&mut u16)) {
+    if let Ok(mut id) = u16::try_from(*value) {
+        f(&mut id);
+        *value = u32::from(id);
     }
-    // 그림 글머리표도 DocInfo 의 1 기준 순번 참조다. 읽는 자리(`image_reference`)와 같은
-    // 필드에 되돌려 쓴다 — 순번은 줄기만 하므로 `u8` 자리를 넘지 않는다.
-    for bullet in &mut doc.doc_info.bullets {
-        let Some(mut id) = bullet.image_reference() else {
-            continue;
-        };
-        f(&mut id, false);
-        if bullet.raw_para_head.is_none() {
-            bullet.image_data[3] = u8::try_from(id).unwrap_or(bullet.image_data[3]);
-        } else {
-            bullet.image_bullet = i32::from(id);
-        }
+}
+
+fn read_bullet(bullet: &Bullet, f: &mut dyn FnMut(&u16)) {
+    if let Some(id) = bullet.image_reference() {
+        f(&id);
+    }
+}
+
+/// Writes into the field that `image_reference` reads. A number only becomes smaller, so it fits into `u8`.
+fn change_bullet(bullet: &mut Bullet, f: &mut dyn FnMut(&mut u16)) {
+    let Some(mut id) = bullet.image_reference() else {
+        return;
+    };
+    f(&mut id);
+    if bullet.raw_para_head.is_none() {
+        bullet.image_data[3] = u8::try_from(id).unwrap_or(bullet.image_data[3]);
+    } else {
+        bullet.image_bullet = i32::from(id);
     }
 }
 
@@ -250,23 +234,20 @@ pub(crate) fn retention_key(doc: &Document, index: usize) -> BinDataRetentionKey
     }
 }
 
-/// 참조처에서 쓰이는 `bin_data_content` 위치(0 기준)를 모은다.
-///
-/// 내장 글꼴이 storage id 로 쓰는 항목과 `keep_storage` 에 든 storage id 의 항목도
-/// 쓰이는 것으로 센다.
+/// The positions in `bin_data_content` that are in use, from 0. An item with the storage id of an embedded font, or
+/// with a key in `keep_loaded`, is in use too.
 fn live_positions(
-    doc: &mut Document,
+    doc: &Document,
     keep_loaded: &BTreeSet<BinDataRetentionKey>,
     preserve_hwp_raw: bool,
 ) -> BTreeSet<usize> {
     let before = doc.bin_data_content.len();
 
-    // 1. 살아 있는 1 기준 순번을 모은다. 범위 밖 값(HWPX 차트 sparse id 등)은
-    //    인덱스 의미가 아니므로 건드리지 않고 그대로 둔다.
+    // 1. The positions that the document uses. A number after the end of the list is no position.
     let mut referenced: BTreeSet<usize> = BTreeSet::new();
     let mut raw_end = 0;
     let mut storage_refs = BTreeSet::new();
-    visit_bin_data_refs(doc, &mut |id, raw| {
+    read_bin_data_refs(doc, &mut |id, raw| {
         if *id > 0 && (*id as usize) <= before {
             referenced.insert(*id as usize - 1);
             if preserve_hwp_raw && raw {
@@ -276,20 +257,18 @@ fn live_positions(
             storage_refs.insert(*id);
         }
     });
-    // HWP는 이 목록의 원본 레코드를 재사용한다. 원본이 가리키는 자리 앞을
-    // 압축하면 레코드는 옛 순번으로 읽히므로 해당 자리까지는 보존한다.
+    // An HWP file keeps the original records of a master page, with the old positions. So all items up to the last of
+    // these positions stay.
     referenced.extend(0..raw_end);
 
-    // 1a. [#9884] 범위 밖 값은 렌더러와 같은 규칙으로 storage id 를 찾아 참조로 센다
-    //     (HWPX 차트 60000+N). 값 자체는 위 1단계처럼 옮기지 않는다.
+    // 1a. A number after the end is a storage id, as for the painting of a page: a chart of an HWPX file.
     for id in storage_refs {
         if let Some(index) = crate::model::bin_data::content_index(&doc.bin_data_content, id) {
             referenced.insert(index);
         }
     }
 
-    // 1b. 내장 글꼴이 쓰는 storage id 를 가진 항목도 남긴다 — 순번 축이 아니므로
-    //     참조값은 건드리지 않고 보존 대상에만 더한다.
+    // 1b. The items of embedded fonts. Their numbers are storage ids too.
     let kept_storage: BTreeSet<u16> = doc
         .doc_info
         .font_faces
@@ -320,13 +299,10 @@ fn live_positions(
     referenced
 }
 
-/// `bin_data_content[index]` 칸을 가리키는 참조 수를 센다. 값은 바꾸지 않는다.
-///
-/// [#9895] 참조값은 순번일 수도 storage id 일 수도 있어 렌더러와 같은
-/// `content_index` 규칙으로 칸을 찾는다.
-pub(crate) fn count_slot_refs(doc: &mut Document, index: usize) -> usize {
+/// How many references go to this item. A reference is a position or a storage id, as `content_index` says.
+pub(crate) fn count_slot_refs(doc: &Document, index: usize) -> usize {
     let mut ids = Vec::new();
-    visit_bin_data_refs(doc, &mut |id, _| ids.push(*id));
+    read_bin_data_refs(doc, &mut |id, _| ids.push(*id));
     ids.into_iter()
         .filter(|&id| {
             crate::model::bin_data::content_index(&doc.bin_data_content, id) == Some(index)
@@ -334,12 +310,12 @@ pub(crate) fn count_slot_refs(doc: &mut Document, index: usize) -> usize {
         .count()
 }
 
-/// 어디서도 참조하지 않는 `BinData` 를 보존할 키를 모은다.
+/// The keys of the items that nothing uses.
 ///
-/// [#8941] 불러온 원본이 처음부터 참조 없이 지니고 있던 항목을 가려 두려고 쓴다 —
-/// 편집으로 참조가 끊긴 항목과 달리 이것들은 저장할 때도 그대로 옮긴다.
+/// A document that is just open can have such items. A save keeps them. It removes only an item that an edit left
+/// behind.
 pub(crate) fn unreferenced_bin_data_retention_keys(
-    doc: &mut Document,
+    doc: &Document,
 ) -> BTreeSet<BinDataRetentionKey> {
     let live = live_positions(doc, &BTreeSet::new(), false);
     doc.bin_data_content
@@ -350,14 +326,23 @@ pub(crate) fn unreferenced_bin_data_retention_keys(
         .collect()
 }
 
-/// 산출 문서가 참조하지 않는 `BinData` 를 버리고 남은 참조를 옮긴다.
-///
-/// 참조가 없거나 버릴 것이 없으면 문서를 건드리지 않는다.
+/// Whether [`prune_unreferenced_bin_data_except`] would remove an item. It changes nothing.
+pub(crate) fn has_unreferenced_bin_data_except(
+    doc: &Document,
+    keep_loaded: &BTreeSet<BinDataRetentionKey>,
+    preserve_hwp_raw: bool,
+) -> bool {
+    let count = doc.bin_data_content.len();
+    count > 0 && live_positions(doc, keep_loaded, preserve_hwp_raw).len() < count
+}
+
+/// Removes the items that the document does not use, and changes the references to the other items. If all items are
+/// in use, the document stays as it is.
 pub(crate) fn prune_unreferenced_bin_data(doc: &mut Document) -> BinDataPruneReport {
     prune_unreferenced_bin_data_except(doc, &BTreeSet::new(), false)
 }
 
-/// [`prune_unreferenced_bin_data`] 와 같되 `keep_loaded` 로 식별한 원본 자원은 남긴다.
+/// As [`prune_unreferenced_bin_data`], but the items with a key in `keep_loaded` stay.
 pub(crate) fn prune_unreferenced_bin_data_except(
     doc: &mut Document,
     keep_loaded: &BTreeSet<BinDataRetentionKey>,
@@ -377,14 +362,14 @@ pub(crate) fn prune_unreferenced_bin_data_except(
         };
     }
 
-    // 2. 옛 인덱스 → 새 인덱스. 남는 항목의 상대 순서는 유지한다.
+    // 2. The new position of each item. The order stays.
     let mut new_index = vec![None; before];
     for (next, old) in referenced.iter().enumerate() {
         new_index[*old] = Some(next);
     }
 
-    // 3. 참조를 옮긴다. 살아 있는 참조는 반드시 새 자리를 갖는다.
-    visit_bin_data_refs(doc, &mut |id, _| {
+    // 3. Each reference gets the new position of its item.
+    change_bin_data_refs(doc, &mut |id, _| {
         if *id == 0 || (*id as usize) > before {
             return;
         }
@@ -393,7 +378,7 @@ pub(crate) fn prune_unreferenced_bin_data_except(
         }
     });
 
-    // 4. 두 목록을 같은 규칙으로 거른다 — 인덱스 정합이 깨지면 그림이 뒤바뀐다.
+    // 4. The two lists lose the same items. If not, a picture shows the image of another picture.
     let dropped_storage: BTreeSet<u16> = doc
         .bin_data_content
         .iter()
@@ -402,7 +387,7 @@ pub(crate) fn prune_unreferenced_bin_data_except(
         .map(|(_, c)| c.id)
         .collect();
 
-    // 바이트 없는 링크는 content id 0을 공유한다. 링크 레코드는 순번으로 구분한다.
+    // All links have the id 0, so their records are found by position.
     let dropped_links: BTreeSet<usize> = doc
         .bin_data_content
         .iter()
@@ -424,8 +409,7 @@ pub(crate) fn prune_unreferenced_bin_data_except(
         keep
     });
 
-    // `bin_data_list` 는 storage id 로 짝지어져 있다 — 남은 content 가 쓰지 않는
-    // storage id 의 레코드만 버린다.
+    // A record belongs to its item by the storage id. It goes away only if no other item has this id.
     let live_storage: BTreeSet<u16> = doc.bin_data_content.iter().map(|c| c.id).collect();
     let mut index = 0;
     doc.doc_info.bin_data_list.retain(|bd| {

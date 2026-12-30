@@ -77,7 +77,7 @@ where
 }
 const LINESEG_SLOT_OPEN: &str = "<hp:linesegarray>";
 const LINESEG_SLOT_CLOSE: &str = "</hp:linesegarray>";
-const PARA_CLOSE: &str = "</hp:p></hs:sec>";
+const SECTION_CLOSE: &str = "</hs:sec>";
 
 // 템플릿 내 첫 <hp:p> 태그의 실제 문자열 (id="3121190098" 랜덤 해시 포함).
 // 템플릿은 정적이므로 이 문자열이 고정 위치에 있음이 보장됨.
@@ -892,9 +892,12 @@ where
         }
     }
 
-    // 추가 문단: `</hp:p></hs:sec>` 직전에 `<hp:p>` 요소를 삽입.
+    // The other paragraphs go before the end of the section.
     if section.paragraphs.len() > 1 {
-        let mut extra = String::new();
+        let end = out
+            .rfind(SECTION_CLOSE)
+            .ok_or_else(|| xml_error("the template of a section has no end"))?;
+        out.truncate(end);
         for (index, p) in section.paragraphs.iter().enumerate().skip(1) {
             ctx.changes.prepare_lines(&section.paragraphs[index..]);
             let (runs, linesegs, advance) =
@@ -905,13 +908,12 @@ where
             let sid = ctx.effective_style_id(p.style_id);
             storage
                 .push_str(
-                    &mut extra,
+                    &mut out,
                     &render_hp_p_open_with_storage(p, pid, sid, storage)?,
                 )
                 .map_err(xml_error)?;
-            // [#4056] 후속 문단이 구역나누기(SectionDef)면 그 구역을 secPr 로 방출한다.
-            // `render_runs` 는 SectionDef 슬롯을 hidden 처리해 XML 을 내지 않으므로
-            // 여기서 내지 않으면 뒤 구역이 통째로 사라져 쪽나눔이 소실된다.
+            // An HWP file can have more than one section in a stream. `render_runs` writes no section, so without this
+            // step the section and its page break are lost.
             if let Some(Control::SectionDef(sd)) = p
                 .controls
                 .iter()
@@ -919,7 +921,7 @@ where
             {
                 storage
                     .push_str(
-                        &mut extra,
+                        &mut out,
                         &build_secpr_run_with_storage(
                             sd,
                             ctx.defined_char_shape(first_run_char_shape_id(p), p.style_id),
@@ -928,17 +930,13 @@ where
                     )
                     .map_err(xml_error)?;
             }
-            storage.push_str(&mut extra, &runs).map_err(xml_error)?;
-            storage.push_str(&mut extra, &linesegs).map_err(xml_error)?;
-            storage.push_str(&mut extra, "</hp:p>").map_err(xml_error)?;
+            storage.push_str(&mut out, &runs).map_err(xml_error)?;
+            storage.push_str(&mut out, &linesegs).map_err(xml_error)?;
+            storage.push_str(&mut out, "</hp:p>").map_err(xml_error)?;
         }
-        out = xml_replacen(
-            out,
-            PARA_CLOSE,
-            &xml_value(storage, format_args!("</hp:p>{}</hs:sec>", extra))?,
-            1,
-            storage,
-        )?;
+        storage
+            .push_str(&mut out, SECTION_CLOSE)
+            .map_err(xml_error)?;
     }
 
     Ok(out.into_bytes())

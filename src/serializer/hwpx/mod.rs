@@ -363,8 +363,7 @@ where
     let container_rdf = write_container_rdf(&section_hrefs);
     z.write_deflated("META-INF/container.rdf", container_rdf.as_bytes())?;
 
-    // 8. The images and objects, in the order of `ctx.bin_data_map`. The ids in the XML, the manifest and the ZIP
-    //    file
+    // 8. The images and objects, in the order of `ctx.bin_data_map`. The ids in the XML, the manifest and the ZIP file
     // must agree.
     ctx.check_storage()?;
     let bin_entries = ctx.try_bin_data_entries(storage)?;
@@ -401,12 +400,10 @@ where
             }
         }
         // The parser removes the four bytes with the size before an OLE object. Hancom's program needs them, as in an
-        // HWP
-        // file. See `cfb_writer`.
+        // HWP file. See `cfb_writer`.
         //
         // An item over the limit is not decompressed, because it can fill the memory. A ZIP entry needs the content,
-        // so the
-        // item becomes empty, and the report says so. An error here would prevent the save of the document.
+        // so the item becomes empty, and the report says so. An error here would prevent the save of the document.
         let bytes = match storage
             .bin_data(&data.data, MAX_BIN_DATA_BYTES)
             .map_err(|error| SerializeError::ZipError(error.to_string()))?
@@ -459,8 +456,7 @@ where
         }
     }
 
-    // 8-1. The charts in OOXML keep their bytes. The manifest of Hancom's program does not name them. Hancom's
-    // program
+    // 8-1. The charts in OOXML keep their bytes. The manifest of Hancom's program does not name them. Hancom's program
     // reads a chart in `BinData` as an OLE object.
     let mut chart_losses = Vec::new();
     for entry in &ctx.chart_entries {

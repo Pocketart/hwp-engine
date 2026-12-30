@@ -892,8 +892,7 @@ where
             .map_err(storage_error)?;
 
         // An unchanged item of an HWP file keeps its stored bytes, with the size before an OLE object. If the stored
-        // bytes
-        // are not compressed as this file needs them, for example in a file with a password, the save makes them
+        // bytes are not compressed as this file needs them, for example in a file with a password, the save makes them
         // again.
         if let Some(stored) = content
             .data
@@ -922,8 +921,7 @@ where
         }
 
         // An item over the limit is not decompressed, because it can fill the memory. Its stored bytes go into the
-        // file
-        // without a change, so no data is lost.
+        // file without a change, so no data is lost.
         let bytes = match storage
             .bin_data(&content.data, MAX_BIN_DATA_BYTES)
             .map_err(storage_error)?
@@ -931,8 +929,7 @@ where
             Some(bytes) => bytes,
             None => match content.data.load_raw() {
                 // The stored bytes are correct only if this file expects the same compression. If not, a reader takes
-                // compressed
-                // bytes for the content.
+                // compressed bytes for the content.
                 Some(stored) if stored.compressed == should_compress => {
                     storage
                         .push(
@@ -964,8 +961,7 @@ where
                     continue;
                 }
                 // An item of an HWPX file or in memory has no stored bytes for an HWP file. `load()` has no limit, so
-                // the item
-                // becomes empty here, and the report says so.
+                // the item becomes empty here, and the report says so.
                 None => {
                     content_loss
                         .record_with_storage(
@@ -989,8 +985,7 @@ where
         };
 
         // The parser removes the four bytes with the size before an OLE object. Hancom's program needs them: without
-        // them,
-        // it reads the first bytes of the object as a size of 3.75 GB and reports that the memory is full.
+        // them, it reads the first bytes of the object as a size of 3.75 GB and reports that the memory is full.
         let is_ole_storage = bytes.len() >= 8 && bytes[..8] == CFB_MAGIC && is_storage;
         let payload: Vec<u8> = if is_ole_storage {
             let mut v = storage

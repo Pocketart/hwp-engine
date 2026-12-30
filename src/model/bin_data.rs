@@ -404,8 +404,7 @@ impl BinDataBytes {
         }
     }
 
-    /// The bytes as the file stores them, without decompression. See [`BinDataResolver::resolve_raw`]. Bytes in
-    /// memory
+    /// The bytes as the file stores them, without decompression. See [`BinDataResolver::resolve_raw`]. Bytes in memory
     /// have no stored form, so `Loaded` gives `None`.
     pub fn load_raw(&self) -> Option<StoredBinData> {
         match self {
@@ -474,8 +473,8 @@ impl From<Vec<u8>> for BinDataBytes {
 }
 
 /// Whether an image with this file extension is already compressed. Hancom's program saves these types in an HWP file
-/// without a second compression. A second compression takes most of the time of a save. It makes a file with many
-/// JPEG images up to 30 percent smaller.
+/// without a second compression. A second compression takes most of the time of a save. It makes a file with many JPEG
+/// images up to 30 percent smaller.
 pub(crate) fn is_compressed_image(extension: &str) -> bool {
     ["png", "jpg", "jpeg", "gif"]
         .iter()

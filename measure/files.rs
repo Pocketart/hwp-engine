@@ -3,8 +3,8 @@
 //!   files check DIRECTORY...      one line for each document: a hash of all that it opens and saves
 //!   files time ROUNDS FILE...     the median time of each step in milliseconds
 //!
-//! The lines of `check` are equal in two builds if the documents, their pages and the content of the saved files are equal.
-//! The size of a saved file and the way that it compresses an entry are not a part of the hash.
+//! The lines of `check` are equal in two builds if the documents, their pages and the content of the saved files are
+//! equal. The size of a saved file and the way that it compresses an entry are not a part of the hash.
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};

@@ -490,8 +490,7 @@ fn fold_hwpx_chart_ole_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
 
 /// Sets the `BIN_DATA` fields that only an HWP file has, as Hancom's program writes them.
 ///
-/// An image has `attr` 0x0101 and the state Success. If the document also has an OLE storage, all items have the
-/// state
+/// An image has `attr` 0x0101 and the state Success. If the document also has an OLE storage, all items have the state
 /// NotAccessed, and `attr` is 0x0001 for an image and 0x0002 for the storage.
 fn normalize_bin_data_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
     let mut changed = false;
@@ -500,8 +499,8 @@ fn normalize_bin_data_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
         .bin_data_list
         .iter()
         .any(|bin_data| bin_data.data_type == BinDataType::Storage);
-    // A PNG, JPEG or GIF image is already compressed. The HWP file gets it without a second compression, as
-    // in files of Hancom's program. If the HWPX file compressed the image again, the save copies that data.
+    // A PNG, JPEG or GIF image is already compressed. The HWP file gets it without a second compression, as in files
+    // of Hancom's program. If the HWPX file compressed the image again, the save copies that data.
     let without_compression: HashSet<u16> = doc
         .bin_data_content
         .iter()

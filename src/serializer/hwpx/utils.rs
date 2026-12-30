@@ -80,6 +80,9 @@ pub(super) fn start_tag_attrs_with_storage<W: Write, S: crate::storage::Storage>
 where
     S::Error: std::fmt::Display,
 {
+    if S::UNBOUNDED {
+        return write_directly(w, b"<", &XmlPayload::Tag(name, attrs), b">");
+    }
     let bytes = storage
         .binary(&XmlPayload::Tag(name, attrs))
         .map_err(xml_error)?;
@@ -103,6 +106,9 @@ pub(super) fn empty_tag_with_storage<W: Write, S: crate::storage::Storage>(
 where
     S::Error: std::fmt::Display,
 {
+    if S::UNBOUNDED {
+        return write_directly(w, b"<", &XmlPayload::Tag(name, attrs), b"/>");
+    }
     let bytes = storage
         .binary(&XmlPayload::Tag(name, attrs))
         .map_err(xml_error)?;
@@ -121,6 +127,9 @@ pub(super) fn text_with_storage<W: Write, S: crate::storage::Storage>(
 where
     S::Error: std::fmt::Display,
 {
+    if S::UNBOUNDED {
+        return write_directly(w, b"", &XmlPayload::Text(content, Escape::Text), b"");
+    }
     let bytes = storage
         .binary(&XmlPayload::Text(content, Escape::Text))
         .map_err(xml_error)?;
@@ -128,6 +137,22 @@ where
     w.write_event(Event::Text(BytesText::from_escaped(content)))
         .map_err(xml_error)
 }
+/// Writes an element or a text without a buffer of its own. The events of `quick_xml` need such a buffer for each one. A
+/// storage with a limit counts the bytes of this buffer, so it does not come here.
+fn write_directly<W: Write>(
+    w: &mut Writer<W>,
+    start: &[u8],
+    payload: &XmlPayload,
+    end: &[u8],
+) -> Result<(), SerializeError> {
+    use crate::serializer::byte_writer::{BinaryProducer, ByteWriter};
+    let mut out = ByteWriter::with_writer(w.get_mut());
+    out.write_bytes(start)
+        .and_then(|()| payload.write(&mut out))
+        .and_then(|()| out.write_bytes(end))
+        .map_err(xml_error)
+}
+
 fn valid_xml_char(c: char) -> bool {
     matches!(c,'\u{09}'|'\u{0A}'|'\u{0D}'|'\u{20}'..='\u{D7FF}'|'\u{E000}'..='\u{FFFD}'|'\u{10000}'..='\u{10FFFF}')
 }
@@ -185,27 +210,29 @@ fn write_escaped<W: Write>(
     s: &str,
     mode: Escape,
 ) -> std::io::Result<()> {
+    let bytes = s.as_bytes();
     let mut start = 0;
-    for (at, c) in s.char_indices() {
-        let replacement = match c {
-            '\t' if mode == Escape::Attribute => Some("&#9;"),
-            '\n' if mode == Escape::Attribute => Some("&#10;"),
-            '\r' if mode != Escape::Literal => Some("&#13;"),
-            '&' => Some("&amp;"),
-            '<' => Some("&lt;"),
-            '>' => Some("&gt;"),
-            '"' => Some("&quot;"),
-            '\'' => Some("&apos;"),
-            _ if !valid_xml_char(c) => Some(""),
-            _ => None,
+    for (at, byte) in bytes.iter().enumerate() {
+        let (replacement, length) = match byte {
+            b'\t' if mode == Escape::Attribute => ("&#9;", 1),
+            b'\n' if mode == Escape::Attribute => ("&#10;", 1),
+            b'\r' if mode != Escape::Literal => ("&#13;", 1),
+            b'\t' | b'\n' | b'\r' => continue,
+            b'&' => ("&amp;", 1),
+            b'<' => ("&lt;", 1),
+            b'>' => ("&gt;", 1),
+            b'"' => ("&quot;", 1),
+            b'\'' => ("&apos;", 1),
+            // XML 1.0 permits no other control character, and neither U+FFFE nor U+FFFF.
+            0..=0x1F => ("", 1),
+            0xEF if bytes[at + 1] == 0xBF && bytes[at + 2] >= 0xBE => ("", 3),
+            _ => continue,
         };
-        if let Some(value) = replacement {
-            w.write_bytes(&s.as_bytes()[start..at])?;
-            w.write_bytes(value.as_bytes())?;
-            start = at + c.len_utf8();
-        }
+        w.write_bytes(&bytes[start..at])?;
+        w.write_bytes(replacement.as_bytes())?;
+        start = at + length;
     }
-    w.write_bytes(&s.as_bytes()[start..])
+    w.write_bytes(&bytes[start..])
 }
 
 /// Literal replacement shares the same borrowed spans with the fallible display sink.

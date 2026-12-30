@@ -1472,7 +1472,7 @@ impl DocumentCore {
             && chart_ole_mut(&mut self.document, chart)
                 .is_some_and(|ole| ole.chart_switch_fallback.is_none())
             && crate::document_core::commands::bin_data_prune::count_slot_refs(
-                &mut self.document,
+                &self.document,
                 nested_idx,
             ) > 1
     }

@@ -1,5 +1,5 @@
-//! A save of an HWPX document as HWP or HWPX does not compress an image again. The engine
-//! decompresses an image at most one time, to find damaged data.
+//! A save of an HWPX document as HWP or HWPX does not compress an image again. The engine decompresses an image at
+//! most one time, to find damaged data.
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};

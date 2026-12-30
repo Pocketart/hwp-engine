@@ -70,11 +70,13 @@ pub struct HwpExportVerification {
 ///
 /// Callers may inspect the exact IR that produces the bytes, but cannot run a
 /// second partial lowering pipeline or mutate this adapter-owned snapshot.
-pub struct HwpExportSnapshot {
-    document: Document,
+///
+/// An unchanged HWP document is borrowed, so that the save does not copy it.
+pub struct HwpExportSnapshot<'a> {
+    document: Cow<'a, Document>,
 }
 
-impl HwpExportSnapshot {
+impl HwpExportSnapshot<'_> {
     pub fn document(&self) -> &Document {
         &self.document
     }
@@ -82,7 +84,7 @@ impl HwpExportSnapshot {
     /// Native saves may stamp the current caret on this disposable projection.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn into_document(self) -> Document {
-        self.document
+        self.document.into_owned()
     }
 
     fn serialize_with<T>(
@@ -3292,9 +3294,7 @@ impl DocumentCore {
         if self.source_format == crate::parser::FileFormat::Pdf {
             return self.export_hwp_with_adapter();
         }
-        // [#7114] 어댑터 없는 경로도 같은 저장 프레임을 낸다 — 두 진입점이 다른 조판을
-        // 저장하면 «저장본을 다시 열면 배치가 달라진다» 가 경로마다 갈린다.
-        // 재래핑된 표가 없으면 복제 없이 live IR 을 그대로 쓴다.
+        // Both ways to save must write the same layout. If nothing changes the copy, the save uses the open document.
         let grown_tables = self.grown_table_heights();
         let grows_tables = grown_tables.iter().any(Option::is_some);
         let page_starts = self.shifted_page_starts();
@@ -3317,17 +3317,17 @@ impl DocumentCore {
                 )
                 .map_err(|e| HwpError::RenderError(e.to_string()));
         }
+        crate::diagnostics::file_counters::record_document_copied();
         let mut snapshot = self.document.clone();
         Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
-        // [#9878] 줄 캐시 갱신은 문단을 live IR 사본으로 바꾸므로 그 뒤에 정리해야 옮긴
-        // 그림 참조 번호가 남는다. 뒤의 단계는 줄·높이만 고친다.
+        // The step before replaces paragraphs with copies of the open document, so the references change after it.
         self.prune_edit_orphaned_bin_data(&mut snapshot, true);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
         self.write_page_starts(&mut snapshot, &page_starts);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames(&mut snapshot);
-        // [#9871] 머리말/꼬리말 필드 마커도 adapter 저장(`try_prepare_hwp_export_snapshot`)과
-        // 같은 컨트롤로 바꾼다. 마커를 그대로 쓰면 HWP 문단이 깨진다(#7528).
+        // The markers for fields in a header or footer become controls. With markers, the paragraph of an HWP file is
+        // damaged.
         super::header_footer_ops::lower_header_footer_field_markers(
             &mut snapshot,
             &self.file_name,
@@ -3770,7 +3770,7 @@ impl DocumentCore {
         Ok(())
     }
 
-    pub fn prepare_hwp_export_snapshot(&self) -> HwpExportSnapshot {
+    pub fn prepare_hwp_export_snapshot(&self) -> HwpExportSnapshot<'_> {
         match self.try_prepare_hwp_export_snapshot(&crate::storage::Unbounded) {
             Ok(snapshot) => snapshot,
             Err(never) => match never {},
@@ -3780,19 +3780,34 @@ impl DocumentCore {
     pub(crate) fn try_prepare_hwp_export_snapshot<S: crate::storage::Storage>(
         &self,
         storage: &S,
-    ) -> Result<HwpExportSnapshot, S::Error> {
+    ) -> Result<HwpExportSnapshot<'_>, S::Error> {
         use crate::document_core::converters::hwpx_to_hwp::try_convert_if_hwpx_source;
 
         let grown_tables = self.grown_table_heights_with_storage(storage)?;
-        let mut snapshot = storage.clone_document(&self.document)?;
         let cache_updates = self.managed_line_cache_updates_with_storage(storage)?;
+        let page_starts = self.shifted_page_starts();
+        let nested_starts = self.nested_row_page_starts_with_storage(storage)?;
+        // Each condition is one of the changes below.
+        let unchanged = matches!(self.source_format, crate::parser::FileFormat::Hwp)
+            && cache_updates.is_empty()
+            && !grown_tables.iter().any(Option::is_some)
+            && page_starts.is_empty()
+            && nested_starts.is_empty()
+            && self.render_normalization.text_reflowed_tables.is_empty()
+            && !super::header_footer_ops::has_header_footer_field_markers(&self.document)
+            && !self.needs_bin_data_pruning(&self.document, true)
+            && Self::doc_info_raw_cache_is_valid(&self.document);
+        if unchanged {
+            return Ok(HwpExportSnapshot {
+                document: Cow::Borrowed(&self.document),
+            });
+        }
+        crate::diagnostics::file_counters::record_document_copied();
+        let mut snapshot = storage.clone_document(&self.document)?;
         Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
-        self.write_page_starts(&mut snapshot, &self.shifted_page_starts());
-        Self::write_nested_row_page_starts(
-            &mut snapshot,
-            &self.nested_row_page_starts_with_storage(storage)?,
-        );
+        self.write_page_starts(&mut snapshot, &page_starts);
+        Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames_with_storage(&mut snapshot, true, storage)?;
         let _report = try_convert_if_hwpx_source(&mut snapshot, self.source_format, storage)?;
         super::header_footer_ops::lower_header_footer_field_markers(
@@ -3800,44 +3815,31 @@ impl DocumentCore {
             &self.file_name,
             false,
         );
-        // [#9878] 정리로 바뀐 BIN_DATA 목록은 아래 DocInfo 재구성에 실린다.
+        // The step after this one writes the shorter list of images.
         self.prune_edit_orphaned_bin_data(&mut snapshot, true);
         Self::refresh_doc_info_raw_cache(&mut snapshot, storage)?;
-        Ok(HwpExportSnapshot { document: snapshot })
+        Ok(HwpExportSnapshot {
+            document: Cow::Owned(snapshot),
+        })
     }
-    /// HWPX 출처 IR 을 HWP 호환 형태로 변환 후 HWP 5.0 CFB 바이너리로 직렬화한다 (#178).
-    ///
-    /// HWP 출처는 어댑터가 no-op 이므로 `export_hwp_native` 와 동일 결과.
-    /// 사용자 시나리오: HWPX 로 연 문서를 편집 후 HWP 로 저장하는 모든 경로의 단일 진입점.
-    ///
-    /// HWPX 원본의 단일 BOTH pageBorderFill은 HWP 저장에는 세 record로 materialize하고,
-    /// live IR에는 반영하지 않는다.
+
+    /// Saves a document of any format as HWP. The changes that an HWP file needs go into a copy, not into the open
+    /// document. All ways to save as HWP come here.
     pub fn export_hwp_with_adapter(&self) -> Result<Vec<u8>, HwpError> {
         self.prepare_hwp_export_snapshot().serialize()
     }
 
-    /// [#4432] DocInfo raw 캐시 재밀봉 — dirty(또는 봉인 불일치) 상태로 저장에
-    /// 들어가면 매 저장마다 DocInfo 를 처음부터 재구성한다. 여기서 한 번 재구성해
-    /// raw 캐시를 그 결과로 갱신하고 dirty 를 내리면, 이번 저장은 방금 만든
-    /// 바이트를 그대로 쓰고 이후 저장은 원본 바이트 통과로 돌아간다 —
-    /// "직렬화 성공 지점에서 되돌리는 것이 자연스러운 자리" 를 &mut 저장
-    /// 진입점에서 구현한 것이다. raw 캐시가 없던 문서(HWPX/HWP3 출처)는 건드리지
-    /// 않는다(raw_stream 유무가 출처 판별에 쓰이는 경로를 오염시키지 않기 위함).
+    /// Makes the bytes of the DocInfo stream again, if they do not agree with the styles. The save then uses these
+    /// bytes. Without this step, each later save would make them again. A document of another format has no such bytes
+    /// and stays as it is, because their existence says that the document came from an HWP file.
     fn refresh_doc_info_raw_cache<S: crate::storage::Storage>(
         doc: &mut Document,
         storage: &S,
     ) -> Result<(), S::Error> {
-        if doc.doc_info.raw_stream.is_none() {
+        if Self::doc_info_raw_cache_is_valid(doc) {
             return Ok(());
         }
-        let dirty = doc.doc_info.raw_stream_dirty
-            || !doc
-                .doc_info
-                .raw_provenance_permits_reuse(&doc.doc_properties);
-        if !dirty {
-            return Ok(());
-        }
-        // 재구성 강제: dirty 를 세운 채 한 번 직렬화한다(통과 게이트 우회).
+        // The flag prevents that the serializer uses the old bytes.
         doc.doc_info.raw_stream_dirty = true;
         let rebuilt = crate::serializer::doc_info::try_serialize_doc_info(
             &doc.doc_info,
@@ -3846,14 +3848,21 @@ impl DocumentCore {
         )?;
         doc.doc_info.raw_stream = Some(rebuilt);
         doc.doc_info.raw_stream_dirty = false;
-        // 방금 만든 바이트와 현재 모델을 재밀봉 — 이후 무변경 저장은 통과.
+        // Record that these bytes agree with the styles, so that the next save uses them.
         doc.doc_info.seal_raw_provenance(&doc.doc_properties);
         Ok(())
     }
 
-    /// 어댑터를 **복제본에 적용해** HWP5 를 낸다 — 호출자의 IR 은 그대로다.
-    ///
-    /// 모든 HWP lowering entrypoint가 같은 snapshot helper로 수렴한다.
+    /// Whether the DocInfo stream needs no new bytes for this save. A document of another format has no such stream.
+    fn doc_info_raw_cache_is_valid(doc: &Document) -> bool {
+        doc.doc_info.raw_stream.is_none()
+            || (!doc.doc_info.raw_stream_dirty
+                && doc
+                    .doc_info
+                    .raw_provenance_permits_reuse(&doc.doc_properties))
+    }
+
+    /// As [`Self::export_hwp_with_adapter`].
     pub fn export_hwp_with_adapter_snapshot(&self) -> Result<Vec<u8>, HwpError> {
         self.prepare_hwp_export_snapshot().serialize()
     }
@@ -3967,8 +3976,8 @@ impl DocumentCore {
         self.hwpx_export_document().into_owned()
     }
 
-    /// [#8941][#9878] 편집으로 참조가 끊긴 `BinData` 를 저장 사본에서 뺀다.
-    /// live IR과 불러올 때부터 참조가 없던 자원은 원래 계약대로 보존한다.
+    /// Removes the images from the copy to save that an edit left behind. The open document does not change. An item
+    /// that was not in use when the document was opened stays.
     fn prune_edit_orphaned_bin_data(&self, document: &mut Document, preserve_hwp_raw: bool) {
         super::bin_data_prune::prune_unreferenced_bin_data_except(
             document,
@@ -3977,22 +3986,25 @@ impl DocumentCore {
         );
     }
 
-    fn needs_bin_data_pruning(&self, document: &Document) -> bool {
-        let keep = &self.loaded_unreferenced_bin_data;
-        (0..document.bin_data_content.len())
-            .any(|index| !keep.contains(&super::bin_data_prune::retention_key(document, index)))
+    fn needs_bin_data_pruning(&self, document: &Document, preserve_hwp_raw: bool) -> bool {
+        super::bin_data_prune::has_unreferenced_bin_data_except(
+            document,
+            &self.loaded_unreferenced_bin_data,
+            preserve_hwp_raw,
+        )
     }
 
-    /// 처음부터 보존하기로 한 자원만 있으면 복제 없이 문서를 그대로 넘긴다.
+    /// Copies the document only if an image must go away.
     fn with_edit_orphaned_bin_data_pruned<T>(
         &self,
         document: &Document,
         preserve_hwp_raw: bool,
         consume: impl FnOnce(&Document) -> T,
     ) -> T {
-        if !self.needs_bin_data_pruning(document) {
+        if !self.needs_bin_data_pruning(document, preserve_hwp_raw) {
             return consume(document);
         }
+        crate::diagnostics::file_counters::record_document_copied();
         let mut pruned = document.clone();
         self.prune_edit_orphaned_bin_data(&mut pruned, preserve_hwp_raw);
         consume(&pruned)
@@ -4089,11 +4101,12 @@ impl DocumentCore {
         } else {
             Cow::Borrowed(&self.document)
         };
-        // [#8941] 실제 저장과 검증 기대값이 같은 사본에서 삭제된 그림만 제거한다.
-        if self.needs_bin_data_pruning(&projected) {
+        // The save and its check use this same copy without the deleted images.
+        if self.needs_bin_data_pruning(&projected, false) {
             self.prune_edit_orphaned_bin_data(projected.to_mut(), false);
         }
         if let Cow::Owned(copy) = &mut projected {
+            crate::diagnostics::file_counters::record_document_copied();
             self.keep_tracked_sources(copy);
         }
         projected

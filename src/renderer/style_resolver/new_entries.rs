@@ -1,7 +1,8 @@
 //! Resolves only the new entries of the style tables.
 //!
 //! A format adds one entry to a table. The result for a letter shape comes from the shape, the fonts and the program
-//! that saved the document, and never from a different letter shape. Thus the results for all other entries stay.
+//! that saved the document, and never from a different letter shape. Thus the results for all other entries stay, also if
+//! an undo removes the last entries.
 
 use super::*;
 use crate::model::provenance::LayoutCompatibilityProfile;
@@ -90,6 +91,35 @@ impl ResolvedStyleSet {
             Arc::make_mut(&mut self.source_program_projection_slots).extend(
                 slots.map(|(&(id, language), owner)| ((known + id, language), owner.clone())),
             );
+        }
+    }
+
+    /// The document has only the first entries of its tables now, as after an undo.
+    pub(crate) fn keep_first(&mut self, letters: usize, paragraphs: usize, borders: usize) {
+        self.para_styles.truncate(paragraphs);
+        self.border_styles.truncate(borders);
+        if letters >= self.char_styles.len() {
+            return;
+        }
+        self.char_styles.truncate(letters);
+        self.unsubstituted_font_slots.truncate(letters);
+        let shapes = letters.min(self.source_char_shapes.len());
+        self.source_char_shapes = self.source_char_shapes[..shapes].into();
+        if let Some(factors) = &mut self.word_line_factors {
+            Arc::make_mut(factors).truncate(letters);
+        }
+        let known = letters as u32;
+        if self
+            .display_only_otf_slots
+            .iter()
+            .any(|slot| slot.0 >= known)
+        {
+            Arc::make_mut(&mut self.display_only_otf_slots).retain(|slot| slot.0 < known);
+        }
+        let mut slots = self.source_program_projection_slots.keys();
+        if slots.any(|slot| slot.0 >= known) {
+            Arc::make_mut(&mut self.source_program_projection_slots)
+                .retain(|slot, _| slot.0 < known);
         }
     }
 

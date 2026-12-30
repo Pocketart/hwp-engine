@@ -25,10 +25,14 @@ pub(crate) const MAX_TAC_HOST_ROW_RERUNS: u8 = 4;
 pub(crate) type TacHostRowCandidate = (usize, usize, usize, f64);
 
 impl DocumentCore {
-    /// 이번 쪽 나누기에서 다시 잴, 바뀐 문단의 글자처럼 취급 표와 직전 측정 높이.
-    /// 구역 전체를 다시 재는 경우(불러오기 등)는 편집한 표를 가릴 수 없어 넣지 않는다.
+    /// The tables in the text of the changed paragraphs, which this layout measures again, and
+    /// their heights before. A layout that measures all of a section, for example of an opened
+    /// file, does not know which table an edit changed, and gives none.
     pub(crate) fn tac_host_row_candidates(&self) -> Vec<TacHostRowCandidate> {
         let mut candidates = Vec::new();
+        if self.restores_snapshot {
+            return candidates;
+        }
         for (section_idx, dirty) in self.dirty_paragraphs.iter().enumerate() {
             let (Some(dirty), Some(section), Some(measured)) = (
                 dirty.as_deref(),

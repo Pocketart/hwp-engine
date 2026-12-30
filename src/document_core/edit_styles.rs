@@ -26,15 +26,6 @@ pub(crate) struct EditStyles {
     /// The kept measurements were made with these styles. `None`: with the current styles. An
     /// undo that removes a style makes this set longer than the current one.
     measured_with: Option<ResolvedStyleSet>,
-    /// All pages were last laid out with this profile. `None`: with more than one.
-    profile_of_pages: Option<LayoutCompatibilityProfile>,
-}
-
-/// What a layout and its kept measurements were made with. It goes with a layout that is put aside.
-#[derive(Default)]
-pub(crate) struct MadeWith {
-    measured_with: Option<ResolvedStyleSet>,
-    profile_of_pages: Option<LayoutCompatibilityProfile>,
 }
 
 struct KeptStyles {
@@ -56,29 +47,13 @@ impl EditStyles {
         std::mem::take(&mut self.rebuild_left_out)
     }
 
-    pub(crate) fn take_made_with(&mut self) -> MadeWith {
-        MadeWith {
-            measured_with: self.measured_with.take(),
-            profile_of_pages: self.profile_of_pages.take(),
-        }
+    /// The styles of the kept measurements go with a layout that is put aside.
+    pub(crate) fn take_measured_with(&mut self) -> Option<ResolvedStyleSet> {
+        self.measured_with.take()
     }
 
-    pub(crate) fn put_made_with(&mut self, made_with: MadeWith) {
-        self.measured_with = made_with.measured_with;
-        self.profile_of_pages = made_with.profile_of_pages;
-    }
-
-    pub(crate) fn all_pages_have(&self, profile: &LayoutCompatibilityProfile) -> bool {
-        self.profile_of_pages.as_ref() == Some(profile)
-    }
-
-    /// `all`: this layout uses no page and no measurement from before.
-    pub(crate) fn pages_get(&mut self, profile: LayoutCompatibilityProfile, all: bool) {
-        if all {
-            self.profile_of_pages = Some(profile);
-        } else if self.profile_of_pages.as_ref() != Some(&profile) {
-            self.profile_of_pages = None;
-        }
+    pub(crate) fn put_measured_with(&mut self, styles: Option<ResolvedStyleSet>) {
+        self.measured_with = styles;
     }
 }
 
@@ -168,6 +143,30 @@ impl StyleSource {
         lengths(&self.tables.doc_info) == lengths(&core.document.doc_info)
     }
 
+    /// An undo removed the last entries of the tables. Removes them here and from `styles` too.
+    fn remove_last_entries(&mut self, core: &DocumentCore, styles: &mut Arc<ResolvedStyleSet>) {
+        let (known, info) = (&mut self.tables.doc_info, &core.document.doc_info);
+        let letters = info.char_shapes.len();
+        let has_more = known.char_shapes.len() > letters
+            || known.para_shapes.len() > info.para_shapes.len()
+            || known.border_fills.len() > info.border_fills.len()
+            || known.tab_defs.len() > info.tab_defs.len();
+        // The widths of the spaces come from the text. Without one of these shapes, resolve all.
+        if !has_more || self.space_styles.iter().any(|&id| id as usize >= letters) {
+            return;
+        }
+        known.char_shapes.truncate(letters);
+        known.para_shapes.truncate(info.para_shapes.len());
+        known.border_fills.truncate(info.border_fills.len());
+        known.tab_defs.truncate(info.tab_defs.len());
+        if Arc::get_mut(styles).is_none() {
+            *styles = Arc::new(styles.unshared());
+        }
+        if let Some(styles) = Arc::get_mut(styles) {
+            styles.keep_first(letters, info.para_shapes.len(), info.border_fills.len());
+        }
+    }
+
     /// `styles` are the results for this source. Resolves what `core` has more, and adds it to this source.
     fn resolve_new_entries(
         &mut self,
@@ -250,6 +249,7 @@ impl DocumentCore {
 
     fn kept_styles(&mut self) -> Arc<ResolvedStyleSet> {
         if let Some(mut kept) = self.edit_styles.kept.take() {
+            kept.source.remove_last_entries(self, &mut kept.styles);
             if kept.source.is_start_of(self)
                 && (kept.source.has_all_entries_of(self) || self.add_new_styles(&mut kept))
             {
@@ -383,6 +383,7 @@ impl DocumentCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::diagnostics::perf_counters::thread_styles_resolved;
     use crate::renderer::font_environment::FontEnvironment;
 
     const FORMATS: [&str; 7] = [
@@ -413,6 +414,7 @@ mod tests {
         if places.is_empty() {
             return;
         }
+        let before = doc.save_snapshot_native();
         doc.begin_batch_native().unwrap();
         doc.kept_styles();
         for (step, format) in FORMATS.iter().cycle().take(21).enumerate() {
@@ -431,6 +433,33 @@ mod tests {
                 );
             }
             assert_eq!(kept.space_styles_of_text, all.space_styles_of_text);
+        }
+        doc.end_batch_native().unwrap();
+        let shapes = doc.document.doc_info.char_shapes.len();
+        for round in 0..2 {
+            // The first undo also removes a font. This changes all styles.
+            let resolved = thread_styles_resolved();
+            doc.restore_snapshot_native(before).unwrap();
+            let resolved = thread_styles_resolved() - resolved;
+            assert!(doc.document.doc_info.char_shapes.len() < shapes);
+            let kept = doc.kept_styles();
+            let all = doc.resolve_render_styles();
+            for (name, set) in [("kept", &*kept), ("in use", &doc.styles)] {
+                assert!(
+                    set.extends_tables_of(&all) && all.extends_tables_of(set),
+                    "{path}: other styles ({name}) after an undo"
+                );
+            }
+            assert_eq!(kept.space_styles_of_text, all.space_styles_of_text);
+            assert!(
+                round == 0 || resolved == 0,
+                "{path}: {resolved} resolutions"
+            );
+            let (s, p) = places[0];
+            for color in ["#0000aa", "#00aa00"] {
+                let format = format!(r#"{{"textColor":"{color}"}}"#);
+                doc.apply_char_format_native(s, p, 0, 2, &format).unwrap();
+            }
         }
     }
 

@@ -408,9 +408,14 @@ impl Same for BinDataBytes {
     }
 }
 
+/// The first layout of a table fills this value from the cells, which have their own comparison.
+/// A page that was drawn is thus not a difference.
 impl Same for LayoutPageBreakCache {
     fn same(&self, other: &Self) -> bool {
-        self.0.get() == other.0.get()
+        match (self.0.get(), other.0.get()) {
+            (Some(a), Some(b)) => a == b,
+            _ => true,
+        }
     }
 }
 

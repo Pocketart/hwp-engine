@@ -19,6 +19,9 @@ pub(crate) struct Known {
     pub measure_all: bool,
     /// The steps found nothing to change, so the section has no normalized copy.
     pub no_copy: Option<NoCopy>,
+    /// All pages and measurements of the section were made with this profile. `None`: with more
+    /// than one, or there are none.
+    pub profile_of_pages: Option<LayoutCompatibilityProfile>,
 }
 
 /// The answer is the same while the section and its rules are the same.
@@ -79,8 +82,12 @@ impl SectionEdits {
 
     /// Something changed, and the place is not known.
     pub(crate) fn forget(&mut self, section: usize) {
-        let measure_all = self.take(section).measure_all;
-        self.known(section).measure_all = measure_all;
+        let known = self.take(section);
+        *self.known(section) = Known {
+            measure_all: known.measure_all,
+            profile_of_pages: known.profile_of_pages,
+            ..Known::default()
+        };
     }
 
     pub(crate) fn copy_facts(&self, section: usize) -> Option<&CopyFacts> {
@@ -152,6 +159,12 @@ impl DocumentCore {
             return None;
         }
         self.dirty_paragraphs.get(section)?.as_deref()
+    }
+
+    /// False: a new layout of the section has other rules than its pages.
+    pub(crate) fn pages_have_profile_of_section(&self, section: usize) -> bool {
+        let known = self.render_normalization.edits.get(section);
+        known.and_then(|known| known.profile_of_pages) == Some(self.section_layout_profile(section))
     }
 }
 

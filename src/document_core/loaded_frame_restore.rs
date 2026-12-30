@@ -1,4 +1,4 @@
-//! 로드 조판 상태가 실제로 복원됐을 때 역사적인 재조판 표식만 해제한다.
+//! Removes the marks of earlier changes from a section that is again as in its file.
 
 use super::{DocumentCore, TableTextReflowKey};
 use crate::model::control::Control;
@@ -14,9 +14,11 @@ struct LoadedSection {
     persistence: [u8; 32],
     characters: usize,
     text_fingerprint: [u8; 32],
-    // 후보를 줄이는 힌트다. 이 수치만으로 원본 복원을 판정하지 않는다.
+    // Only to exclude most edits. An equal number does not prove that the text is that of the file.
     cell_text_delta: Option<i128>,
     text_delta: [u8; 32],
+    /// An undo changed the text. The two differences above do not have this change.
+    text_restored: bool,
     source_stream: Option<(Vec<u8>, [u8; 32])>,
     restore_pending: bool,
 }
@@ -159,6 +161,21 @@ impl<'a> PersistenceInputs<'a> {
     }
 }
 
+impl LoadedSection {
+    /// Compares the text of the section with the text of the file.
+    fn read_text(&mut self, current: &Section) {
+        let inputs = PersistenceInputs::section(current);
+        self.cell_text_delta = Some(inputs.characters as i128 - self.characters as i128);
+        self.text_delta = inputs.text_fingerprint;
+        mix_text_fingerprint(&mut self.text_delta, &self.text_fingerprint);
+        self.text_restored = false;
+    }
+
+    fn has_text_of_file(&self) -> bool {
+        self.cell_text_delta == Some(0) && self.text_delta == [0; 32]
+    }
+}
+
 impl LoadedFrames {
     fn capture(document: &Document) -> Self {
         match Self::capture_with_storage(document, false, &crate::storage::Unbounded) {
@@ -188,6 +205,7 @@ impl LoadedFrames {
                     text_fingerprint: inputs.text_fingerprint,
                     cell_text_delta: Some(0),
                     text_delta: [0; 32],
+                    text_restored: false,
                     source_stream: None,
                     restore_pending: false,
                 })
@@ -195,8 +213,10 @@ impl LoadedFrames {
         })
     }
 
+    /// `document` already has the edit. True if the section can have the text of the file again.
     fn note_cell_edit(
         &mut self,
+        document: &Document,
         section: usize,
         old_chars: usize,
         new_chars: usize,
@@ -206,15 +226,23 @@ impl LoadedFrames {
         let Some(source) = self.sections.get_mut(section) else {
             return false;
         };
+        if source.text_restored {
+            source.restore_pending = false;
+            if new_chars > old_chars {
+                return false;
+            }
+            source.read_text(&document.sections[section]);
+            return source.has_text_of_file();
+        }
         source.cell_text_delta = source
             .cell_text_delta
             .and_then(|delta| delta.checked_add(new_chars as i128 - old_chars as i128));
         source.restore_pending = false;
         mix_text_fingerprint(&mut source.text_delta, old_text);
         mix_text_fingerprint(&mut source.text_delta, new_text);
-        // 같은 길이의 IME 교체도 편집 문단의 지문만 갱신한다. 이 XOR는 순서·
-        // 소유를 입증하지 않으며, 일치한 후보의 전체 모델 digest로 최종 판정한다.
-        new_chars <= old_chars && source.cell_text_delta == Some(0) && source.text_delta == [0; 32]
+        // An input method can replace a letter with one of the same length. This also changes the
+        // sum. The sum does not tell the order of the paragraphs, so `matches` compares the model.
+        new_chars <= old_chars && source.has_text_of_file()
     }
 
     fn matches(&self, document: &Document, section: usize) -> bool {
@@ -231,7 +259,7 @@ impl LoadedFrames {
 }
 
 impl DocumentCore {
-    /// 로드 픽스업·첫 페이지 구성 또는 명시적인 문서 교체를 완료한 지점만 호출한다.
+    /// Call this only after a document was opened or replaced and has its first pages.
     pub(crate) fn capture_loaded_source_frames(&mut self) {
         match self.capture_source_frames(false, &crate::storage::Unbounded) {
             Ok(()) => (),
@@ -268,16 +296,12 @@ impl DocumentCore {
         Ok(())
     }
 
-    /// 스냅샷 등 전체 파생 상태 재구성은 저비용 후보 힌트도 현재 원본에 동기화한다.
-    pub(crate) fn sync_loaded_frame_text_balance(&mut self) {
-        let Some(frames) = &mut self.render_normalization.loaded_frames else {
-            return;
-        };
-        for (source, current) in frames.sections.iter_mut().zip(&self.document.sections) {
-            let inputs = PersistenceInputs::section(current);
-            source.cell_text_delta = Some(inputs.characters as i128 - source.characters as i128);
-            source.text_delta = inputs.text_fingerprint;
-            mix_text_fingerprint(&mut source.text_delta, &source.text_fingerprint);
+    /// Call this after an undo or a full layout. The next edit in a cell that can restore the
+    /// text of the file reads the text again.
+    pub(crate) fn forget_loaded_frame_text_balance(&mut self) {
+        let frames = &mut self.render_normalization.loaded_frames;
+        for source in frames.iter_mut().flat_map(|frames| &mut frames.sections) {
+            source.text_restored = true;
             source.restore_pending = false;
         }
     }
@@ -293,7 +317,14 @@ impl DocumentCore {
         let Some(frames) = &mut self.render_normalization.loaded_frames else {
             return false;
         };
-        let candidate = frames.note_cell_edit(section, old_chars, new_chars, &old_text, &new_text);
+        let candidate = frames.note_cell_edit(
+            &self.document,
+            section,
+            old_chars,
+            new_chars,
+            &old_text,
+            &new_text,
+        );
         let saved_stream = frames
             .sections
             .get(section)
@@ -312,8 +343,7 @@ impl DocumentCore {
             return false;
         }
         frames.sections[section].restore_pending = true;
-        // 구역 전체가 원래 모델·스타일·저장 캐시 계약으로 돌아왔다. 다른 구역과
-        // 아직 실제 변경이 남은 모델은 이 판정으로 해제하지 않는다.
+        // The complete section is as in the file, with its styles. Other sections keep their marks.
         let mut changed = false;
         for paragraph in &self.document.sections[section].paragraphs {
             for control in &paragraph.controls {
@@ -325,14 +355,13 @@ impl DocumentCore {
                 }
             }
         }
-        // raw 캐시 복원은 렌더 경로의 변경이다. 줄 프레임·유닛 점유가 그대로인
-        // 편집까지 cellFlowChanged로 승격해 owner 전체를 재구성하지 않는다.
+        // The bytes of the file can be back although no line moved. The caller then does not make
+        // the complete table again.
         changed
     }
 
-    /// 개체 편집도 원본 모델·스타일·저장 프레임이 모두 복원됐을 때만 로드 캐시를 돌린다.
-    /// offset만 복원한 뒤 구역을 영구적인 편집 상태로 남기면, 관계없는 표의 저장 높이까지
-    /// 다시 해석되어 Undo 전후 표시 위치가 달라질 수 있다.
+    /// For an edit of an object. If the section is as in the file again, it gets the state of an
+    /// opened section. If not, other tables would lose their saved heights after an undo.
     pub(crate) fn finish_loaded_source_cache_after_object_edit(&mut self, section: usize) {
         let restored = self
             .render_normalization
@@ -350,8 +379,8 @@ impl DocumentCore {
         self.finish_loaded_source_cache_after_cell_edit(section, true);
     }
 
-    /// 기존 무효화 지점에서 원본 raw 캐시를 복사하지 않고 이동해 보존한다.
-    /// 모델·DocInfo·저장 guard 복원을 입증한 같은 명령만 원래 봉인과 대조해 되돌린다.
+    /// The first edit moves the bytes of the file to `source_stream` without a copy. They go back
+    /// only if this edit makes the section as in the file, and if their seal is correct.
     pub(crate) fn finish_loaded_source_cache_after_cell_edit(
         &mut self,
         section: usize,

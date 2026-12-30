@@ -94,14 +94,15 @@ pub struct Table {
     pub raw_table_record_attr: u32,
     /// HWPTAG_TABLE 레코드의 border_fill_id 이후 추가 바이트 (라운드트립 보존용)
     pub raw_table_record_extra: Vec<u8>,
-    /// [#8470] [`Table::layout_page_break`] 의 세로쓰기 칸 판정 캐시. 저장되지 않는다.
-    /// 셀 구성·글 방향을 바꾸면 [`Table::invalidate_layout_page_break`] 로 비운다.
+    /// Tells [`Table::layout_page_break`] if a cell has vertical text. A file does not keep it.
+    /// After a change of the cells or of the text direction, call
+    /// [`Table::invalidate_layout_page_break`].
     #[serde(skip)]
     pub layout_page_break_cache: LayoutPageBreakCache,
 }
 
-/// [#8470] 세로쓰기 칸 유무 캐시. 큰 표(5만 칸)에서 조판이 칸마다 나눔 방식을 물어
-/// 매번 모든 칸을 훑지 않도록 한 번만 계산한다. 디버그 출력은 값과 무관하게 같다.
+/// True if a cell has vertical text. The layout asks this for each cell, and a table can have
+/// 50,000 cells, so it is calculated one time. The debug text is the same for each value.
 #[derive(Clone, Default)]
 pub struct LayoutPageBreakCache(pub(crate) std::sync::OnceLock<bool>);
 

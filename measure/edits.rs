@@ -1,6 +1,7 @@
 //! Edits documents, to compare two builds of the engine.
 //!
 //!   edits check SEEDS STEPS PLACE...   random edits: one line for each edit, with a hash of the document and its pages
+//!   edits undo SEEDS STEPS PLACE...    random edits, each with an undo and a redo: one line for each one with other pages
 //!   edits show SEED STEP FILE          the paragraphs and the boxes of all pages after this edit of `check`
 //!   edits time ROUNDS FILE...          the median time and the work of common edits
 //!
@@ -114,6 +115,57 @@ fn check(path: &Path, seed: usize, options: &Check, out: &mut Vec<String>) {
         }));
         let compared = compared.unwrap_or_else(|error| format!("panic: {}", panic_text(error)));
         out.push(format!("{name}\t{step}\t{what}\t{content}\t{compared}"));
+    }
+}
+
+/// The pages after each undo are those before the edit, and the pages after its redo are those after the edit.
+fn undo(path: &Path, seed: usize, options: &Check, out: &mut Vec<String>) {
+    let bytes = std::fs::read(path).unwrap();
+    let Ok(mut doc) = DocumentCore::from_bytes(&bytes) else {
+        return;
+    };
+    if doc.page_count() > options.pages {
+        return;
+    }
+    let name = format!("{}\t{seed}", path.display());
+    let kinds: Vec<Kind> = (options.kinds.iter().copied())
+        .filter(|kind| !matches!(kind, Kind::Undo | Kind::Redo))
+        .collect();
+    let mut editor = Editor::new(first_number(seed));
+    let mut before = (hash::paragraphs(&doc), pages(&doc));
+    for step in 1..=options.steps {
+        let states = [doc.save_snapshot_native(), {
+            let Some(what) = editor.edit(&mut doc, &kinds) else {
+                return;
+            };
+            out.push(format!("{name}\t{step}\t{what}"));
+            doc.save_snapshot_native()
+        }];
+        let after = (hash::paragraphs(&doc), pages(&doc));
+        for (act, id, wanted) in [("undo", states[0], &before), ("redo", states[1], &after)] {
+            doc.restore_snapshot_native(id).unwrap();
+            let (content, now) = (hash::paragraphs(&doc), pages(&doc));
+            let other: Vec<String> = (0..now.len().max(wanted.1.len()))
+                .filter(|&page| match (now.get(page), wanted.1.get(page)) {
+                    (Some(now), Some(wanted)) => !random_edits::is_same(now, wanted),
+                    _ => true,
+                })
+                .map(|page| page.to_string())
+                .collect();
+            if content != wanted.0 {
+                out.push(format!("{name}\t{step}\t{act}: other text"));
+            }
+            if !other.is_empty() {
+                out.push(format!(
+                    "{name}\t{step}\t{act}: other pages {}",
+                    other.join(",")
+                ));
+            }
+        }
+        for id in states {
+            doc.discard_snapshot_native(id);
+        }
+        before = after;
     }
 }
 
@@ -508,7 +560,8 @@ fn main() {
     });
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words.as_slice() {
-        ["check", seeds, steps, places @ ..] if !places.is_empty() => {
+        [what @ ("check" | "undo"), seeds, steps, places @ ..] if !places.is_empty() => {
+            let act = if *what == "undo" { undo } else { check };
             let options = Check {
                 seeds: seeds.parse().unwrap(),
                 steps: steps.parse().unwrap(),
@@ -536,7 +589,7 @@ fn main() {
                             let mut lines = Vec::new();
                             let seed = index % options.seeds;
                             let done = catch_unwind(AssertUnwindSafe(|| {
-                                check(path, seed, &options, &mut lines)
+                                act(path, seed, &options, &mut lines)
                             }));
                             if done.is_err() {
                                 lines.push(format!("{}\t{seed}\tpanic", path.display()));
@@ -559,6 +612,6 @@ fn main() {
                 time(rounds.parse().unwrap(), Path::new(path), small.is_none());
             }
         }
-        _ => eprintln!("edits check SEEDS STEPS PLACE...  |  edits show SEED STEP FILE  |  edits time ROUNDS FILE..."),
+        _ => eprintln!("edits check|undo SEEDS STEPS PLACE...  |  edits show SEED STEP FILE  |  edits time ROUNDS FILE..."),
     }
 }

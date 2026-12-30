@@ -5410,6 +5410,53 @@ impl DocumentCore {
         self.para_offset[section_idx] -= 1;
     }
 
+    /// Call this after an undo put the paragraphs `new` in the place of the paragraphs `old`.
+    pub(crate) fn replace_composed_paragraphs(
+        &mut self,
+        section_idx: usize,
+        old: std::ops::Range<usize>,
+        new: std::ops::Range<usize>,
+    ) {
+        let section = &self.document.sections[section_idx];
+        let _tabs =
+            (self.styles).section_tab_scope(section.section_def.default_tab_spacing, self.dpi);
+        let composed = (section.paragraphs[new.clone()].iter())
+            .map(|para| compose_paragraph_with_horizontal_shaping(para, &self.styles));
+        self.composed[section_idx].splice(old.clone(), composed);
+        // The measurements of the other paragraphs stay.
+        // A table at the same place stays not lower than it was in the opened file.
+        if let Some(measured) = self.measured_sections.get_mut(section_idx) {
+            if old.len() != new.len() {
+                measured.replace_paragraphs(old.clone(), new.len());
+            }
+        }
+        // Without a list, an edit before this one asks for the measurements of all paragraphs.
+        if let Some(Some(bits)) = self.dirty_paragraphs.get_mut(section_idx) {
+            let end = old.end.min(bits.len());
+            let start = old.start.min(end);
+            bits.splice(start..end, std::iter::repeat_n(true, new.len()));
+            // The rows of a table on two saved pages depend on the paragraph after the table.
+            if let Some(before) = start.checked_sub(1) {
+                bits[before] = true;
+            }
+        }
+    }
+
+    /// For an undo that says which paragraphs it changed. The section already has the mark of the
+    /// snapshot that tells if its saved layout is valid.
+    pub(crate) fn mark_restored_section(&mut self, section_idx: usize, other_rules: bool) {
+        let mut known = self.render_normalization.edits.take(section_idx);
+        self.dirty_sections[section_idx] = true;
+        self.invalidate_render_normalization_section(section_idx);
+        if other_rules {
+            known = super::section_edits::Known {
+                measure_all: true,
+                ..Default::default()
+            };
+        }
+        self.render_normalization.edits.restore(section_idx, known);
+    }
+
     pub(crate) fn table_text_reflowed_path_exists(
         &self,
         section_idx: usize,
@@ -5510,6 +5557,9 @@ impl DocumentCore {
     ) -> super::super::table_reflow_owners::TableReflowSnapshot {
         let mut paths = super::super::table_reflow_owners::TableReflowSnapshot::new();
         let owners = &self.render_normalization.text_reflowed_tables;
+        if owners.is_empty() {
+            return paths;
+        }
         for (section_index, section) in self.document.sections.iter().enumerate() {
             for (paragraph_index, paragraph) in section.paragraphs.iter().enumerate() {
                 for (control_index, control) in paragraph.controls.iter().enumerate() {
@@ -5607,7 +5657,7 @@ impl DocumentCore {
         self.invalidate_page_tree_cache();
         self.overflow_links_cache.borrow_mut().clear();
         self.paginate();
-        self.sync_loaded_frame_text_balance();
+        self.forget_loaded_frame_text_balance();
     }
 
     /// Batch 모드가 아닐 때만 paginate를 실행한다.
@@ -6071,9 +6121,6 @@ impl DocumentCore {
         if self.dirty_sections.iter().all(|&dirty| dirty) {
             crate::diagnostics::browser_width_counters::record_full_layout();
         }
-        let all_new = self.measured_tables.is_empty() && self.dirty_sections.iter().all(|&d| d);
-        self.edit_styles
-            .pages_get(self.effective_layout_profile(), all_new);
         let sec_count = self.document.sections.len().max(1);
         let empty_breaks: Vec<std::collections::HashSet<usize>> = {
             let mut out = storage.vec(sec_count)?;
@@ -6467,10 +6514,10 @@ impl DocumentCore {
                 self.render_normalization.kept_measures.begin_pass(idx)
             };
             // A viewport measures a section in parts and keeps those itself.
+            let measures_all = self.measured_sections[idx].fallback_paragraphs.is_empty()
+                || self.paragraphs_to_measure(idx).is_none();
             if viewport.is_none() {
-                if self.measured_sections[idx].fallback_paragraphs.is_empty()
-                    || self.paragraphs_to_measure(idx).is_none()
-                {
+                if measures_all {
                     kept_measures.measures_all_tables();
                 }
                 measurer.keep_measures_in(&kept_measures);
@@ -7157,6 +7204,11 @@ impl DocumentCore {
             known.saved_rules = !section.layout_edited();
             known.measure_all = false;
             if !keeps_pages {
+                // A layout from the top that measures all has nothing from the layout before it.
+                let all_new = measures_all && known.change.is_none() && viewport.is_none();
+                if all_new || known.profile_of_pages != Some(profile) {
+                    known.profile_of_pages = all_new.then_some(profile);
+                }
                 known.change =
                     (viewport.is_none()).then_some(super::section_edits::Change::NOTHING);
             }

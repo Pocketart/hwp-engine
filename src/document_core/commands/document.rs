@@ -39,6 +39,7 @@ use serde::Deserialize;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 type ManagedLineCachePlan = Vec<(usize, Vec<Paragraph>)>;
 
@@ -582,6 +583,7 @@ impl DocumentCore {
             print_job_context: None,
             measured_tables: Vec::new(),
             paint_only_section: None,
+            restores_snapshot: false,
             section_carries: Default::default(),
             dirty_sections: storage
                 .collect(std::iter::repeat_n(true, sec_count))
@@ -4704,18 +4706,17 @@ impl DocumentCore {
             .or(self.snapshot_store.last());
         let document = super::super::shared_snapshot::SharedDocument::of(
             &self.document,
-            base.map(|snapshot| &snapshot.document),
+            base.map(|snapshot| &*snapshot.document),
         );
         self.snapshot_base = Some(id);
         self.snapshot_store.push(super::super::DocumentSnapshot {
             id,
-            document,
+            document: document.into(),
             text_reflowed_tables: self.text_reflowed_table_paths_for_snapshot(),
             loaded_unreferenced_bin_data: self.loaded_unreferenced_bin_data.clone(),
         });
         crate::diagnostics::perf_counters::record_document_snapshot();
-        // 초과 시 가장 오래된 스냅샷 제거. 상한은 `Self::MAX_SNAPSHOTS` 하나뿐이고
-        // studio 는 `snapshotCapacity()` 로 그 값을 받아 예산을 계산한다(#7002 후속).
+        // The oldest snapshot goes away. The editor reads this limit with `snapshotCapacity()`.
         while self.snapshot_store.len() > Self::MAX_SNAPSHOTS {
             self.snapshot_store.remove(0);
         }
@@ -4742,35 +4743,30 @@ impl DocumentCore {
         self.bin_data_epoch = self.bin_data_epoch.wrapping_add(1);
     }
 
-    /// 지정 ID의 스냅샷으로 Document를 복원한다.
-    /// 스타일 재해소 + 문단 구성 + 페이지네이션까지 수행.
+    /// Puts the document of a snapshot back, with its styles, lines and pages.
     pub fn restore_snapshot_native(&mut self, id: u32) -> Result<String, HwpError> {
         let idx = self
             .snapshot_store
             .iter()
             .position(|snapshot| snapshot.id == id)
-            .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
+            .ok_or_else(|| HwpError::RenderError(format!("There is no snapshot {id}")))?;
         let snapshot = &self.snapshot_store[idx];
-        let document = snapshot.document.to_document();
+        let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
-        let Err(document) = self.restore_changed_sections(document, &text_reflowed_tables) else {
-            return Ok(super::super::helpers::json_ok());
-        };
-        self.document = document;
-        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
-        self.bump_bin_data_epoch();
-        // 문서를 통째로 갈아끼웠으므로 파생 상태는 전부 새 원본에서 다시 만든다.
-        self.rebuild_derived_state();
+        if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
+            self.document = document.to_document();
+            self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
+            self.bump_bin_data_epoch();
+            // Everything that comes from the document is made again.
+            self.rebuild_derived_state();
+        }
         Ok(super::super::helpers::json_ok())
     }
 
-    /// 스냅샷을 복원하되 `sections` 밖의 파생 상태(조판·측정)는 재사용한다.
-    ///
-    /// 호출자는 스냅샷과 현재 문서가 `sections` 본문에서만 다르고 DocInfo·그림 데이터·
-    /// 구역 구성은 같음을 보장해야 한다(본문 텍스트 입력의 되돌리기). 그 밖의 경우에는
-    /// [`Self::restore_snapshot_native`]가 모든 파생 상태를 다시 만든다.
+    /// For the undo of an edit that changed only the text of `sections`. The other sections keep
+    /// their layout. For all other edits, use [`Self::restore_snapshot_native`].
     pub(crate) fn restore_snapshot_sections_native(
         &mut self,
         id: u32,
@@ -4780,7 +4776,7 @@ impl DocumentCore {
             .snapshot_store
             .iter()
             .position(|snapshot| snapshot.id == id)
-            .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
+            .ok_or_else(|| HwpError::RenderError(format!("There is no snapshot {id}")))?;
         let snapshot = &self.snapshot_store[idx];
         if snapshot.document.section_count() != self.document.sections.len()
             || !self.can_restore_text_sections(sections)
@@ -4788,12 +4784,15 @@ impl DocumentCore {
             self.restore_snapshot_native(id)?;
             return Ok(());
         }
+        let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
-        self.document = snapshot.document.to_document();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
-        self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
-        self.rebuild_restored_text_sections(sections);
+        if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
+            self.document = document.to_document();
+            self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
+            self.rebuild_restored_text_sections(sections);
+        }
         Ok(())
     }
 
@@ -4840,14 +4839,14 @@ impl DocumentCore {
         self.invalidate_page_tree_cache();
         self.overflow_links_cache.borrow_mut().clear();
         self.paginate();
-        self.sync_loaded_frame_text_balance();
+        self.forget_loaded_frame_text_balance();
     }
 
     pub(crate) fn snapshot_count(&self) -> usize {
         self.snapshot_store.len()
     }
 
-    /// 지정 ID의 스냅샷을 저장소에서 제거하여 메모리를 해제한다.
+    /// Removes a snapshot and its memory.
     pub fn discard_snapshot_native(&mut self, id: u32) {
         self.snapshot_store.retain(|snapshot| snapshot.id != id);
     }

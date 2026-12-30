@@ -150,7 +150,7 @@ impl DocumentCore {
             && self.pagination.len() == sections
             && self.dirty_sections.len() == sections
             && self.dirty_sections.iter().all(|dirty| !dirty)
-            && self.edit_styles.all_pages_have(&profile)
+            && (0..sections).all(|section| self.pages_have_profile_of_section(section))
             && self.render_normalization.edits.known(section).saved_rules == saved_rules
             && !loses_owner_of_lines
             && !profile.legacy_hwp3_stored_geometry()

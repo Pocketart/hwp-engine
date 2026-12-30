@@ -8068,17 +8068,30 @@ impl MeasuredSection {
         self.tables.retain(|table| table.para_index != para_index);
     }
 
-    /// Call this after an edit added a paragraph. It moves the measurements after it, and puts an empty one here.
+    /// Call this after an edit added a paragraph.
     pub fn shift_for_insert(&mut self, insert_at: usize) {
-        // 표 para_index 조정
+        self.replace_paragraphs(insert_at..insert_at, 1);
+    }
+
+    /// Call this after an edit removed a paragraph.
+    pub fn shift_for_remove(&mut self, remove_at: usize) {
+        self.replace_paragraphs(remove_at..remove_at + 1, 0);
+    }
+
+    /// Forgets the measurements of these paragraphs, puts `count` empty ones there, and moves the
+    /// measurements after them. The next layout measures the new paragraphs.
+    pub(crate) fn replace_paragraphs(&mut self, old: std::ops::Range<usize>, count: usize) {
+        self.tables.retain(|table| !old.contains(&table.para_index));
         for table in &mut self.tables {
-            if table.para_index >= insert_at {
-                table.para_index += 1;
+            if table.para_index >= old.end {
+                table.para_index = table.para_index - old.len() + count;
             }
         }
-        // 더미 문단 측정값 삽입 (dirty로 표시되어 재측정됨)
-        let dummy = MeasuredParagraph {
-            para_index: insert_at,
+        if old.start > self.fallback_paragraphs.len() {
+            return;
+        }
+        let empty = MeasuredParagraph {
+            para_index: 0,
             total_height: 0.0,
             line_heights: vec![0.0],
             line_spacings: vec![0.0],
@@ -8086,33 +8099,12 @@ impl MeasuredSection {
             spacing_after: 0.0,
             has_table: false,
         };
-        if insert_at <= self.fallback_paragraphs.len() {
-            self.fallback_paragraphs.insert(insert_at, dummy);
-        }
-        // para_index 재정렬
-        for (i, p) in self.fallback_paragraphs.iter_mut().enumerate() {
-            p.para_index = i;
-        }
-    }
-
-    /// 문단 삭제 시 인덱스 조정 (전체 재측정 회피).
-    /// remove_at 위치의 측정값을 제거하고, 이후 표의 para_index를 -1.
-    pub fn shift_for_remove(&mut self, remove_at: usize) {
-        // 삭제된 문단의 표 측정값 제거
-        self.tables.retain(|t| t.para_index != remove_at);
-        // 표 para_index 조정
-        for table in &mut self.tables {
-            if table.para_index > remove_at {
-                table.para_index -= 1;
-            }
-        }
-        // 문단 측정값 제거
-        if remove_at < self.fallback_paragraphs.len() {
-            self.fallback_paragraphs.remove(remove_at);
-        }
-        // para_index 재정렬
-        for (i, p) in self.fallback_paragraphs.iter_mut().enumerate() {
-            p.para_index = i;
+        let end = old.end.min(self.fallback_paragraphs.len());
+        self.fallback_paragraphs
+            .splice(old.start..end, std::iter::repeat_n(empty, count));
+        let moved = self.fallback_paragraphs.iter_mut().enumerate();
+        for (index, paragraph) in moved.skip(old.start) {
+            paragraph.para_index = index;
         }
     }
 }

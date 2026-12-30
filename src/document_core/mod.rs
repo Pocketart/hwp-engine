@@ -260,7 +260,7 @@ type BinDataRetention =
 
 struct DocumentSnapshot {
     id: u32,
-    document: shared_snapshot::SharedDocument,
+    document: Arc<shared_snapshot::SharedDocument>,
     text_reflowed_tables: table_reflow_owners::TableReflowSnapshot,
     loaded_unreferenced_bin_data: BinDataRetention,
 }
@@ -387,24 +387,24 @@ pub struct DocumentCore {
     pub(crate) print_png_rgb555: Option<bool>,
     pub(crate) print_bmp_full_color: bool,
     print_job_context: Option<PrintJobContext>,
-    /// 구역별 표 측정 데이터 (페이지네이션 결과 보존)
+    /// The measured tables of each section, as the pages use them.
     pub(crate) measured_tables: Vec<Vec<MeasuredTable>>,
-    /// 구역별 dirty 플래그 (true = 재페이지네이션 필요)
+    /// True for a section that needs new pages.
     pub(crate) dirty_sections: Vec<bool>,
     /// The section of an edit that cannot move text, while this edit runs.
     pub(crate) paint_only_section: Option<usize>,
+    /// The layout after an undo. The lines of the snapshot already have the heights of their tables.
+    pub(crate) restores_snapshot: bool,
     /// What each section received from the sections before it.
     pub(crate) section_carries: queries::section_carry::SectionCarries,
-    /// 구역별 측정 캐시 (증분 측정용)
+    /// The measurements of each section. The next layout uses those of the unchanged paragraphs.
     pub(crate) measured_sections: Vec<MeasuredSection>,
-    /// 구역별 문단 dirty 비트맵.
-    /// None = 전체 dirty (초기 로드 또는 전체 재구성 시).
-    /// Some(vec) = vec[para_idx] = true이면 해당 문단만 재측정.
+    /// The paragraphs of each section that the next layout must measure. None: all, for example
+    /// after a document was opened.
     pub(crate) dirty_paragraphs: Vec<Option<Vec<bool>>>,
-    /// 구역별 문단→단 인덱스 매핑 (페이지네이션에서 결정)
-    /// para_column_map[section_idx][para_idx] = column_index
+    /// The column of each paragraph in each section, from the last layout.
     pub(crate) para_column_map: Vec<Vec<u16>>,
-    /// [#2424] 마지막 deferred cell edit revision. 새 edit가 기존 pagination job을 대체한다.
+    /// The number of the last cell edit whose layout waits. A new edit replaces the layout job.
     pub(crate) deferred_pagination_revision: u64,
     /// [#2424] 아직 full pagination에 반영되지 않은 target descriptor.
     pub(crate) deferred_pagination_descriptor: Option<DeferredPaginationDescriptor>,
@@ -901,6 +901,7 @@ impl DocumentCore {
             measured_tables: Vec::new(),
             dirty_sections: Vec::new(),
             paint_only_section: None,
+            restores_snapshot: false,
             section_carries: Default::default(),
             measured_sections: Vec::new(),
             dirty_paragraphs: Vec::new(),

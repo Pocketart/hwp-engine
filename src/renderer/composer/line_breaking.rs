@@ -8033,58 +8033,28 @@ fn try_reflow_line_segs_impl<S: Storage>(
     Ok(preserved_prefix_len > 0)
 }
 
-/// 구역 내 문단들의 vertical_pos를 순차적으로 재계산한다.
+/// Calculates the positions of the lines again, from `start_para` until a paragraph that does not move.
+/// Returns the paragraphs after `start_para` that moved. The heights of the lines stay.
 ///
-/// `start_para`부터 구역 끝까지 각 문단의 vpos를 이전 문단의 vpos_end 기준으로 재계산.
-/// 표 등 특수 문단의 line_height는 보존하고 vpos만 갱신한다.
+/// A saved position that is less than the end of the paragraph before it is the start of a column or a page. It stays,
+/// because the page layout reads the columns and pages from it. For this comparison, both positions must be saved ones:
 ///
-/// [Task #2299] 저장 vpos 리셋(단/쪽 경계 인코딩) 보존: 편집발 재계산이 구역 전체를
-/// 선형 누적 좌표로 이어붙이면 다단 zone 의 단-상대 리셋(급감)이 소멸해
-/// typeset(#321/#470/#702)·pagination 의 단/쪽 진행 신호가 무력화된다
-/// (shortcut.hwp 앞문단 편집 시 col=[0,1]→[0], 7→9쪽). 현재 문단의 저장 first 가
-/// 직전 문단의 "이동 전(저장)" end 보다 감소하면 경계 인코딩으로 보고 delta=0 으로
-/// 보존한다. 저장 좌표는 밴드 내 정상 흐름에서 단조 증가하므로 감소 감지에 임계가
-/// 필요 없다.
+/// - After `start_para`, the comparison uses `start_stored_end`, the end of that paragraph before the edit. Without it,
+///   the comparison uses the first line, because new lines keep the position of the first line.
+/// - The position 0 of a new paragraph is not the start of a page. The caller gives the new paragraphs in
+///   `ignore_reset_range`. Lines that this engine made for a paragraph without lines do not start a page either.
 ///
-/// 좌표 갱신은 경계 성격별로 셋으로 나뉜다.
+/// The distance between two paragraphs:
 ///
-/// - **리셋 경계**: delta=0 보존.
-/// - **변조 인접 경계**(현재 문단이 편집 대상 `start_para` 이거나 신규
-///   문단(`ignore_reset_range`)이거나, 직전 문단이 그중 하나): 직전 이동 후 end 에
-///   문단 여백 gap(spacing_after + spacing_before, 셀 recalc `boundary_gaps` 동일
-///   산식)을 더해 다시 잇는다. reflow/신규 생성으로 저장 gap 이 소실된 경계라
-///   스타일에서 재유도한다. gap 없는 abutment 는 문단 간격을 압축해 near-top
-///   리셋(#1086/#1921)의 `prev_vpos_end > 60000` 임계를 무너뜨렸다
-///   (SO-SUEOP.hwpx 46→44).
-///   단, 편집 문단(`start_para`)에서 이어진 변조 구간 **바로 뒤의 원본 문단**은
-///   저장 gap 이 살아 있다 — 그 문단의 저장 first 와 편집 전 저장 end
-///   (`start_stored_end`)의 차가 스타일 gap 보다 크고 그 문단이 문단 기준 자리차지
-///   개체(비-TAC, 위아래 배치 표·그림·도형)를 소유하면, 초과분은 그 개체가 첫 글줄을
-///   민 점유 높이다. 그런 개체가 없는 문단의 초과분(TAC 호스트 th 관례, 편집 합성 줄
-///   따위)은 점유가 아니므로 종전대로 버린다. 글자 편집은 이 점유를 바꾸지
-///   않으므로 초과분을 보존해 잇는다(#8440 — 버리면 다음 표가 앞 표와 겹친다).
-///   초과분이 없거나 음수면 종전대로 스타일 gap 만 쓴다.
-/// - **미변조 연속 경계**: 직전 문단의 delta 를 그대로 캐리해 저장(또는 로드 합성
-///   #927) 문단 간격을 정확히 보존한다. 스타일 gap 재유도는 저장 gap 과의
-///   오차(px 왕복 절삭 ±1HU, 스타일-저장 불일치)를 밴드 전체에 누적시키고 로드
-///   합성 gap-less 체인과도 어긋나므로 쓰지 않는다. delta==0 이면 순수 no-op.
+/// - If one of them is `start_para` or a new paragraph, it comes from the styles: the space after the first one and the
+///   space before the second one.
+/// - The first original paragraph after them can have an object above its text. Then its saved distance is larger than
+///   the distance from the styles, and it keeps the difference. Without this, the object covers the one before it
+///   (#8440).
+/// - Between two other paragraphs, the saved distance stays. The distance from the styles can be different by one unit,
+///   and these differences would add up.
 ///
-/// 리셋 감지는 저장 좌표끼리의 비교여야 한다. 직전 문단이 변조 대상이면 그 end 는
-/// 저장 좌표가 아니므로(성장 편집이 다음 문단을 가짜 리셋으로 동결시키고,
-/// placeholder 는 기준을 붕괴시킨다) reflow 가 보존하는 **first** 로 비교한다.
-/// 미변조 경계는 end 기준을 유지한다(연속 0-first 밴드 감지에 필요).
-///
-/// placeholder 저지선 2종: ① split/insert/paste 가 방금 만든 신규 문단의 vpos=0 은
-/// 경계 인코딩이 아니다 — 보존하면 문단마다 가짜 쪽나눔이 생긴다
-/// (test_page_boundary_with_incremental_spacing_increase 핀). 호출자가 신규 구간을
-/// `ignore_reset_range` 로 지정하면 보존 없이 흐름에 연결한다(셀 경로
-/// `recalculate_cell_paragraph_vpos` 의 ignore_reset_at 과 동일 취지, 다중 삽입을
-/// 위해 범위형). ② lineseg 부재였다가 on-demand reflow(#177/#927)로 합성된
-/// seg(TAG_IMPLEMENTATION_PROPERTY, #1811)도 보존하지 않는다.
-///
-/// 줄 전진량은 로드 경로(document.rs 의 vpos 체인)와 동일하게 TAC 호스트
-/// 줄(lh>th)을 th 기준으로 센다 — lh 기준이면 인라인 개체 호스트의 end 가 저장
-/// 후속 first 를 넘어서 가짜 리셋을 만든다.
+/// A line with an object counts with the height of its text, the same as when a document opens.
 pub(crate) fn recalculate_section_vpos(
     paragraphs: &mut [Paragraph],
     start_para: usize,
@@ -8093,7 +8063,7 @@ pub(crate) fn recalculate_section_vpos(
     styles: &ResolvedStyleSet,
     dpi: f64,
     is_hwp3_variant: bool,
-) {
+) -> Vec<usize> {
     recalculate_section_vpos_with_start(
         paragraphs,
         start_para,
@@ -8105,7 +8075,7 @@ pub(crate) fn recalculate_section_vpos(
         styles,
         dpi,
         is_hwp3_variant,
-    );
+    )
 }
 
 pub(crate) struct SectionReflowStart {
@@ -8121,10 +8091,11 @@ pub(crate) fn recalculate_section_vpos_with_start(
     styles: &ResolvedStyleSet,
     dpi: f64,
     is_hwp3_variant: bool,
-) {
+) -> Vec<usize> {
+    let mut moved = Vec::new();
     let start_stored_end = start.stored_end;
     if paragraphs.is_empty() || start_para >= paragraphs.len() {
-        return;
+        return moved;
     }
 
     // 문단 경계 gap (HWPUNIT) = 앞 문단 spacing_after + 뒤 문단 spacing_before.
@@ -8310,6 +8281,9 @@ pub(crate) fn recalculate_section_vpos_with_start(
 
         let mut tail_delta = delta;
         if delta != 0 {
+            if pi != start_para {
+                moved.push(pi);
+            }
             // Preserve the fact that this stored paragraph moved during an edit.
             // Saving can then publish a new page origin from actual pagination.
             if start_stored_end.is_some() && !para_modified && is_original_lineseg {
@@ -8360,6 +8334,7 @@ pub(crate) fn recalculate_section_vpos_with_start(
             }
         }
     }
+    moved
 }
 
 /// [Task #2299] 문단의 흐름 end (마지막 LineSeg 의 vpos + 전진량, TAC th-관례).

@@ -127,7 +127,7 @@ impl DocumentCore {
             styles.para_styles.get(paragraph.para_shape_id as usize),
             self.dpi,
         );
-        let before = self.lines_before_format(sec, para);
+        let mut change = self.before_format(sec);
         let paragraph = &mut self.document.sections[sec].paragraphs[para];
         let stored_end = paragraph_flow_end(paragraph);
         let old = shapes_in_lines(paragraph, start, end);
@@ -140,7 +140,7 @@ impl DocumentCore {
             // The paragraphs below follow the new height, the same as in `apply_char_format_native`.
             self.fit_cell_grid(sec, para, &styles);
             let hwp3 = self.document.layout_profile().hwp3_layout();
-            recalculate_section_vpos(
+            change.moved = recalculate_section_vpos(
                 &mut self.document.sections[sec].paragraphs,
                 para,
                 None,
@@ -152,7 +152,7 @@ impl DocumentCore {
         }
         self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_paragraph_format(sec, para, &[], &before);
+        self.rebuild_paragraph_format(sec, para, &[], &change);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,

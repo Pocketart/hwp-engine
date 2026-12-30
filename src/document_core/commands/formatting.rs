@@ -1229,7 +1229,7 @@ impl DocumentCore {
             mods.border_fill_id = Some(bf_id);
         }
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
-        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut change = self.before_format(sec_idx);
         self.apply_char_mods_to_paragraph(sec_idx, para_idx, start_offset, end_offset, &mods)?;
 
         // 텍스트 폭/높이에 영향을 주는 글자 모양 변경 시 LineSeg 재계산.
@@ -1258,7 +1258,7 @@ impl DocumentCore {
             );
             self.fit_cell_grid(sec_idx, para_idx, &styles);
             let hwp3 = self.document.layout_profile().hwp3_layout();
-            recalculate_section_vpos(
+            change.moved = recalculate_section_vpos(
                 &mut self.document.sections[sec_idx].paragraphs,
                 para_idx,
                 None,
@@ -1271,7 +1271,7 @@ impl DocumentCore {
 
         self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &before);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &change);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
@@ -1318,7 +1318,7 @@ impl DocumentCore {
             end_offset,
         );
         let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
-        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut change = self.before_format(sec_idx);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
         let styles = self.edit_styles();
         let available_box = {
@@ -1347,7 +1347,7 @@ impl DocumentCore {
         if !only_paint {
             self.fit_cell_grid(sec_idx, para_idx, &styles);
             let hwp3 = self.document.layout_profile().hwp3_layout();
-            recalculate_section_vpos(
+            change.moved = recalculate_section_vpos(
                 &mut self.document.sections[sec_idx].paragraphs,
                 para_idx,
                 None,
@@ -1360,7 +1360,7 @@ impl DocumentCore {
 
         self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &before);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &change);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
@@ -1390,50 +1390,45 @@ impl DocumentCore {
         }
     }
 
-    /// Outside of a batch, a format of one paragraph keeps the measurements of the document. See
-    /// `format_rebuild.rs` for `before`.
+    /// The end of a format of one body paragraph. The document keeps its measurements. `change` comes from
+    /// `before_format`.
     pub(super) fn rebuild_paragraph_format(
         &mut self,
         sec_idx: usize,
         para_idx: usize,
         shapes: &[u16],
-        before: &super::format_rebuild::BeforeFormat,
+        change: &super::format_rebuild::FormatChange,
     ) {
-        if self.batch_mode {
-            self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, Some(shapes));
-        } else {
-            self.rebuild_formatted_paragraph(sec_idx, para_idx, shapes, before);
+        if !self.batch_mode {
+            self.rebuild_formatted_paragraph(sec_idx, para_idx, shapes, change);
+            return;
+        }
+        self.refresh_styles_in_batch(Some(shapes));
+        // The end of the batch measures the moved paragraphs. Their composition stays, as after an edit of text.
+        for &moved in &change.moved {
+            self.mark_paragraph_dirty(sec_idx, moved);
+        }
+        self.recompose_formatted_paragraph(sec_idx, para_idx, !change.moved.is_empty());
+        if self.format_changes_numbers(shapes) {
+            // Outside of a batch, this format makes the section again, without the rules for its saved layout.
+            self.mark_section_dirty(sec_idx);
         }
     }
 
-    /// The same for a format of one body paragraph. In a batch, only this paragraph gets a new composition, as after
-    /// a format outside of a batch.
-    fn rebuild_paragraph_deferred_in_batch(
-        &mut self,
-        sec_idx: usize,
-        para_idx: usize,
-        shapes: Option<&[u16]>,
-    ) {
-        if self.batch_mode {
-            self.refresh_styles_in_batch(shapes);
-            self.recompose_formatted_paragraph(sec_idx, para_idx);
-        } else {
+    /// The end of a style for one body paragraph. In a batch, only this paragraph gets a new composition. The section
+    /// leaves the rules for its saved layout, as outside of a batch.
+    fn rebuild_paragraph_flow_deferred_in_batch(&mut self, sec_idx: usize, para_idx: usize) {
+        if !self.batch_mode {
             self.rebuild_section(sec_idx);
+            return;
         }
-    }
-
-    /// The same for a format that also moves the paragraphs after it. The end of the batch measures all paragraphs
-    /// of the section again.
-    fn rebuild_paragraph_flow_deferred_in_batch(
-        &mut self,
-        sec_idx: usize,
-        para_idx: usize,
-        shapes: Option<&[u16]>,
-    ) {
-        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, shapes);
+        self.refresh_styles_in_batch(None);
+        self.recompose_paragraph(sec_idx, para_idx);
+        self.mark_section_dirty(sec_idx);
         self.forget_measures_of_section_in_batch(sec_idx);
     }
 
+    /// The end of the batch measures all paragraphs of the section again.
     fn forget_measures_of_section_in_batch(&mut self, sec_idx: usize) {
         if self.batch_mode {
             if let Some(dirty) = self.dirty_paragraphs.get_mut(sec_idx) {
@@ -1834,7 +1829,7 @@ impl DocumentCore {
             mods.border_spacing = Some([arr[0], arr[1], arr[2], arr[3]]);
         }
 
-        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut change = self.before_format(sec_idx);
         let base_id = self.document.sections[sec_idx].paragraphs[para_idx].para_shape_id;
         // 같은 줄 간격을 다시 지정해도 문서에서 읽은 줄 분할을 보존한다.
         let base_shape = self.document.doc_info.para_shapes.get(base_id as usize);
@@ -1905,7 +1900,7 @@ impl DocumentCore {
         {
             let styles = self.edit_styles();
             let hwp3_layout = self.document.layout_profile().hwp3_layout();
-            crate::renderer::composer::recalculate_section_vpos(
+            change.moved = recalculate_section_vpos(
                 &mut self.document.sections[sec_idx].paragraphs,
                 para_idx,
                 None,
@@ -1917,7 +1912,7 @@ impl DocumentCore {
         }
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_format(sec_idx, para_idx, &[base_id, new_id], &before);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[base_id, new_id], &change);
         self.forget_measures_of_section_in_batch(sec_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
@@ -1954,7 +1949,7 @@ impl DocumentCore {
             )));
         }
 
-        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut change = self.before_format(sec_idx);
         let old_id = self.document.sections[sec_idx].paragraphs[para_idx].para_shape_id;
         let marker_changed = marker_shape_changed(
             &self.document.doc_info.para_shapes[old_id as usize],
@@ -1992,7 +1987,7 @@ impl DocumentCore {
         self.fit_cell_grid(sec_idx, para_idx, &styles);
         // 되돌린 문단 간격도 이 문단과 뒤 문단의 저장 세로 위치에 반영한다.
         let hwp3_layout = self.document.layout_profile().hwp3_layout();
-        crate::renderer::composer::recalculate_section_vpos(
+        change.moved = recalculate_section_vpos(
             &mut self.document.sections[sec_idx].paragraphs,
             para_idx,
             None,
@@ -2003,7 +1998,7 @@ impl DocumentCore {
         );
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_format(sec_idx, para_idx, &[old_id, para_shape_id], &before);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[old_id, para_shape_id], &change);
         self.forget_measures_of_section_in_batch(sec_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
@@ -2569,7 +2564,7 @@ impl DocumentCore {
 
             self.reflow_body_paragraph(sec_idx, para_idx);
             self.document.sections[sec_idx].raw_stream = None;
-            self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx, None);
+            self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx);
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: sec_idx,
                 para: para_idx,
@@ -2608,7 +2603,7 @@ impl DocumentCore {
 
         self.reflow_body_paragraph(sec_idx, para_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx, None);
+        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: para_idx,

@@ -117,6 +117,63 @@ fn lines(doc: &DocumentCore) -> Vec<String> {
     out
 }
 
+fn assert_same_document(alone: &DocumentCore, batch: &DocumentCore, what: &str) {
+    assert_eq!(lines(alone), lines(batch), "{what}");
+    assert_eq!(alone.page_count(), batch.page_count(), "{what}");
+    for number in 0..alone.page_count() {
+        assert!(
+            is_same(&page(alone, number), &page(batch, number)),
+            "page {number} of {what}"
+        );
+    }
+}
+
+/// A format that moves the lines below it turned the rules for the saved layout off, but only outside of a batch.
+#[test]
+fn a_batch_of_all_formats_gives_the_same_pages_as_single_formats() {
+    let edit = |doc: &mut DocumentCore, place: (usize, usize), step: usize| {
+        let (s, p) = place;
+        let (_, format) = FORMATS[step % FORMATS.len()];
+        let end = doc.document().sections[s].paragraphs[p]
+            .text
+            .chars()
+            .count();
+        doc.apply_char_format_native(s, p, 0, end.min(3), format)
+            .unwrap();
+        if step % 10 == 0 {
+            let space = r#"{"spacingAfter":600}"#;
+            doc.apply_para_format_native(s, p, space).unwrap();
+        }
+    };
+    for path in [EXAM, "samples/issue8470/42565_입법예고문.hwp"] {
+        let (mut alone, mut batch) = (open(path), open(path));
+        let places = places(&alone);
+        batch.begin_batch_native().unwrap();
+        for step in 0..60 {
+            let place = places[step * places.len() / 60];
+            edit(&mut alone, place, step);
+            edit(&mut batch, place, step);
+        }
+        batch.end_batch_native().unwrap();
+        assert_same_document(&alone, &batch, path);
+        assert_full_layout(&batch, path);
+    }
+}
+
+#[test]
+fn a_style_in_a_batch_gives_the_same_pages_as_a_single_style() {
+    let (mut alone, mut batch) = (open(EXAM), open(EXAM));
+    let places = places(&alone);
+    batch.begin_batch_native().unwrap();
+    for (step, &(s, p)) in places.iter().step_by(places.len() / 6).enumerate() {
+        let style = step % alone.document().doc_info.styles.len();
+        alone.apply_style_native(s, p, style).unwrap();
+        batch.apply_style_native(s, p, style).unwrap();
+    }
+    batch.end_batch_native().unwrap();
+    assert_same_document(&alone, &batch, EXAM);
+}
+
 /// Text and formats in the body and in cells, and new paragraphs in cells.
 const MIXED: [Kind; 8] = [
     Kind::Letter,
@@ -150,14 +207,7 @@ fn a_mixed_batch_gives_the_same_lines_and_pages() {
             batch.end_batch_native().unwrap();
 
             let what = format!("{path}, seed {seed}: {edits:#?}");
-            assert_eq!(lines(&alone), lines(&batch), "{what}");
-            assert_eq!(alone.page_count(), batch.page_count(), "{what}");
-            for number in 0..alone.page_count() {
-                assert!(
-                    is_same(&page(&alone, number), &page(&batch, number)),
-                    "page {number} of {what}"
-                );
-            }
+            assert_same_document(&alone, &batch, &what);
             assert_full_layout(&batch, &what);
         }
     }

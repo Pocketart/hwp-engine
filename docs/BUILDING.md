@@ -108,6 +108,35 @@ node measure/tables.mjs pkg output/tables 100
 python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=target/release/rhwp --made output/tables
 ```
 
+## Release
+
+Each release has three files. Ntocc loads the first two, so a release without them does not work for it:
+
+| File | What it does |
+| --- | --- |
+| `viewer.wasm.br` | Opens a document, lays out its pages in pieces and paints them on a canvas |
+| `reader.wasm.br` | Reads only the text and the tables |
+| `LICENCES.txt` | The licences of all parts |
+
+1. Run all tests, and push the commit to `main`.
+2. Build the files. The two programs are in the folder `apps/web/engines/hwp` of Ntocc, which is private. Do not copy them into
+   this repository.
+
+   ```bash
+   node scripts/release.mjs NTOCC/apps/web/engines/hwp COMMIT    # writes output/release
+   ```
+
+3. Load the files of the last release into a folder, with `viewer.js` and `reader.js` of Ntocc. Then open documents with both:
+
+   ```bash
+   node scripts/release-check.mjs --old LAST_RELEASE
+   ```
+
+4. Look at each difference. Then publish the three files as the next `viewer-N`, with the same text as the last release.
+5. Give Ntocc the files in `output/release/ntocc`. Its JavaScript must come from the same build as the two files.
+
+The numbers go up by one: `viewer-1`, `viewer-2`. Never change the files of a release, because Ntocc knows their SHA-256.
+
 ## Folders
 
 | Folder | Content |

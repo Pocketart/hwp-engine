@@ -37,6 +37,8 @@ server checks this. `git config core.hooksPath .githooks` runs it for you at eac
 - Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.
   **One exception:** a PDF that Hancom's program exported from a document in `samples` can contain commercial fonts.
+- Each release has `viewer.wasm.br`, `reader.wasm.br` and `LICENCES.txt`, as
+  [docs/BUILDING.md](docs/BUILDING.md#release) says. Ntocc loads them.
 - Never remove the copyright line of Edward Kim from a `LICENSE`, or the thanks to rhwp from the README. The licence
   requires the first one.
 - Never rewrite the history of `main`, and never force-push.

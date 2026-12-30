@@ -25,6 +25,11 @@ pub(crate) struct EditStyles {
     batch: Option<BatchStyles>,
     /// The batch left out a call of `rebuild_resolved_styles`.
     rebuild_left_out: bool,
+    /// The kept measurements were made with these styles. `None`: with the current styles. An
+    /// undo that removes a style makes this set longer than the current one.
+    measured_with: Option<ResolvedStyleSet>,
+    /// All pages were last laid out with this profile. `None`: with more than one.
+    profile_of_pages: Option<LayoutCompatibilityProfile>,
 }
 
 struct BatchStyles {
@@ -44,6 +49,19 @@ impl EditStyles {
 
     pub(crate) fn take_rebuild_left_out(&mut self) -> bool {
         std::mem::take(&mut self.rebuild_left_out)
+    }
+
+    pub(crate) fn all_pages_have(&self, profile: &LayoutCompatibilityProfile) -> bool {
+        self.profile_of_pages.as_ref() == Some(profile)
+    }
+
+    /// `all`: this layout uses no page and no measurement from before.
+    pub(crate) fn pages_get(&mut self, profile: LayoutCompatibilityProfile, all: bool) {
+        if all {
+            self.profile_of_pages = Some(profile);
+        } else if self.profile_of_pages.as_ref() != Some(&profile) {
+            self.profile_of_pages = None;
+        }
     }
 }
 
@@ -120,6 +138,45 @@ impl StyleSource {
 }
 
 impl DocumentCore {
+    /// False: the measurements of the browser changed after the engine resolved the styles.
+    pub(crate) fn metrics_are_current(&self) -> bool {
+        let metrics = self
+            .canvas_metrics
+            .as_ref()
+            .and_then(super::canvas_metrics::CanvasMetricSession::active_snapshot);
+        match (&metrics, &self.styles.supplemental_metrics) {
+            (None, None) => true,
+            (Some(new), Some(old)) => Arc::ptr_eq(new, old),
+            _ => false,
+        }
+    }
+
+    /// Takes new styles and keeps the measurements for which each style number means the same.
+    pub(crate) fn take_styles_with_measures(&mut self, mut styles: ResolvedStyleSet) {
+        let measured_with = self.edit_styles.measured_with.take();
+        let made_with = measured_with.as_ref().unwrap_or(&self.styles);
+        let longer = styles.extends(made_with);
+        if !longer && !made_with.extends(&styles) {
+            self.forget_kept_measures();
+            self.styles = styles;
+            return;
+        }
+        std::mem::swap(&mut styles.line_widths, &mut self.styles.line_widths);
+        std::mem::swap(
+            &mut styles.kept_paragraphs,
+            &mut self.styles.kept_paragraphs,
+        );
+        let before = std::mem::replace(&mut self.styles, styles);
+        if !longer {
+            self.edit_styles.measured_with = Some(measured_with.unwrap_or(before));
+        }
+    }
+
+    /// Forget the styles of the measurements together with the measurements.
+    pub(crate) fn measures_have_current_styles(&mut self) {
+        self.edit_styles.measured_with = None;
+    }
+
     /// The styles for a new line layout of a paragraph.
     pub(crate) fn edit_styles(&mut self) -> Arc<ResolvedStyleSet> {
         if let Some(held) = &self.edit_styles.held {

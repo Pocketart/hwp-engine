@@ -4678,8 +4678,13 @@ impl DocumentCore {
             .position(|snapshot| snapshot.id == id)
             .ok_or_else(|| HwpError::RenderError(format!("스냅샷 {} 없음", id)))?;
         let snapshot = self.snapshot_store[idx].clone();
-        self.document = snapshot.document;
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data;
+        let Err(document) =
+            self.restore_changed_sections(snapshot.document, &snapshot.text_reflowed_tables)
+        else {
+            return Ok(super::super::helpers::json_ok());
+        };
+        self.document = document;
         self.restore_text_reflowed_tables_from_snapshot(&snapshot.text_reflowed_tables);
         self.bump_bin_data_epoch();
         // 문서를 통째로 갈아끼웠으므로 파생 상태는 전부 새 원본에서 다시 만든다.

@@ -82,25 +82,14 @@ impl DocumentCore {
         let mut styles = resolved
             .and_then(|styles| Arc::try_unwrap(styles).ok())
             .unwrap_or_else(|| self.resolve_render_styles());
-        styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
-        let metrics = self
-            .canvas_metrics
-            .as_ref()
-            .and_then(crate::document_core::canvas_metrics::CanvasMetricSession::active_snapshot);
-        let same_metrics = match (&metrics, &styles.supplemental_metrics) {
-            (None, None) => true,
-            (Some(new), Some(old)) => Arc::ptr_eq(new, old),
-            _ => false,
-        };
-        if !same_metrics || !styles.extends(&self.styles) {
+        if !self.metrics_are_current() {
             return false;
         }
-        std::mem::swap(&mut styles.line_widths, &mut self.styles.line_widths);
-        std::mem::swap(
-            &mut styles.kept_paragraphs,
-            &mut self.styles.kept_paragraphs,
-        );
-        self.styles = styles;
+        styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
+        if !styles.extends(&self.styles) {
+            return false;
+        }
+        self.take_styles_with_measures(styles);
         true
     }
 

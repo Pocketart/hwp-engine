@@ -6005,6 +6005,9 @@ impl DocumentCore {
         clean_prefix: usize,
     ) -> Result<(), S::Error> {
         self.pending_pagination_job = None;
+        let all_new = self.measured_tables.is_empty() && self.dirty_sections.iter().all(|&d| d);
+        self.edit_styles
+            .pages_get(self.effective_layout_profile(), all_new);
         let sec_count = self.document.sections.len().max(1);
         let empty_breaks: Vec<std::collections::HashSet<usize>> = {
             let mut out = storage.vec(sec_count)?;

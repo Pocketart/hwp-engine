@@ -728,6 +728,7 @@ impl DocumentCore {
         self.render_normalization.sections.fill_with(|| None);
         self.styles = styles;
         self.forget_kept_measures();
+        self.measures_have_current_styles();
         self.styles.supplemental_metrics = self
             .canvas_metrics
             .as_ref()

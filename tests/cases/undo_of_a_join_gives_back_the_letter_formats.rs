@@ -37,6 +37,13 @@ struct Editor {
 impl Editor {
     /// `text` (10 pt), an empty line (40 pt, bold, red) and `more` (10 pt).
     fn new(place: Place) -> Self {
+        let mut editor = Self::with_one_format(place);
+        editor.format_empty_line();
+        editor
+    }
+
+    /// The same three paragraphs, all with 10 pt.
+    fn with_one_format(place: Place) -> Self {
         let mut doc = DocumentCore::new_empty();
         doc.create_blank_document_native().unwrap();
         doc.insert_text_native(0, 0, 0, "before").unwrap();
@@ -83,7 +90,6 @@ impl Editor {
         editor.split(0, editor.length(0), None);
         editor.split(1, 0, None);
         editor.insert(2, 0, "more");
-        editor.format_empty_line();
         editor
     }
 
@@ -274,6 +280,24 @@ fn an_enter_continues_the_format_of_the_letter_before() {
             "{place:?}"
         );
         assert_ne!(editor.empty_line_size(), 4000, "{place:?}");
+    }
+}
+
+#[test]
+fn equal_formats_need_no_undo_data() {
+    for place in PLACES {
+        for removed in [1, 2] {
+            let mut editor = Editor::with_one_format(place);
+            let (content, pages) = (editor.content(), editor.pages());
+            let joint = editor.length(removed - 1);
+            for _ in 0..2 {
+                let meta = editor.join(removed);
+                assert!(meta.join_formats.is_none(), "{place:?}, {removed}");
+                editor.split(removed - 1, joint, Some(meta));
+                assert_eq!(editor.content(), content, "{place:?}, {removed}");
+                assert!(editor.pages() == pages, "{place:?}, {removed}");
+            }
+        }
     }
 }
 

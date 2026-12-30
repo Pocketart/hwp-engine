@@ -133,6 +133,7 @@ pub struct SerializeContext {
     pub(super) char_shapes_are_missing: bool,
     /// A full document is written, so each undefined number gets a defined one.
     pub(super) defines_letter_formats: bool,
+    pub(super) changes: super::tracked_changes::Changes,
     pub para_shape_ids: IdPool<u16>,
     pub border_fill_ids: IdPool<u16>,
     pub tab_pr_ids: IdPool<u16>,
@@ -224,6 +225,7 @@ impl Default for SerializeContext {
             undefined_char_shapes: 0,
             char_shapes_are_missing: false,
             defines_letter_formats: false,
+            changes: super::tracked_changes::Changes::default(),
             line_segs_on_hwpx_axis: false,
             line_segs_on_paragraph_axis: false,
             body_uses_source_frames: false,
@@ -275,6 +277,7 @@ impl SerializeContext {
     {
         let mut ctx = Self {
             legacy_body_symbols: doc.uses_legacy_body_symbols(),
+            changes: super::tracked_changes::Changes::of(doc),
             ..Self::default()
         };
         ctx.char_shape_ids.reservation = reservation.clone();

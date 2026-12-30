@@ -4097,7 +4097,32 @@ impl DocumentCore {
         if self.needs_bin_data_pruning(&projected) {
             self.prune_edit_orphaned_bin_data(projected.to_mut(), false);
         }
+        if let Cow::Owned(copy) = &mut projected {
+            self.keep_tracked_sources(copy);
+        }
         projected
+    }
+
+    /// The copy to save has new line data. A section with hidden tracked text still comes from its source stream if
+    /// nobody edited it.
+    fn keep_tracked_sources(&self, copy: &mut Document) {
+        let info = &self.document.doc_info;
+        for (section, copy) in self.document.sections.iter().zip(&mut copy.sections) {
+            let tracked = section.raw_stream.as_deref().is_some_and(|raw| {
+                matches!(
+                    crate::parser::tracked_viewtext::project(raw, info),
+                    Ok(Some(_))
+                )
+            });
+            if !tracked {
+                continue;
+            }
+            if section.raw_provenance_permits_reuse() {
+                copy.seal_raw_provenance();
+            } else {
+                copy.raw_stream = None;
+            }
+        }
     }
 
     /// HWP3 계보 마커를 export 사본에 심는다(중복 방지).
@@ -4207,13 +4232,19 @@ impl DocumentCore {
     /// reflow하지 않도록 명시 LineSeg marker로 materialize한다.
     fn materialize_hwp5_missing_linesegs_for_hwpx_export(document: &mut Document) {
         for section in &mut document.sections {
-            for para in &mut section.paragraphs {
+            Self::materialize_missing_lines_of_section(section);
+        }
+    }
+
+    pub(crate) fn materialize_missing_lines_of_section(
+        section: &mut crate::model::document::Section,
+    ) {
+        for para in &mut section.paragraphs {
+            Self::materialize_missing_lineseg_paragraph(para);
+        }
+        for master_page in &mut section.section_def.master_pages {
+            for para in &mut master_page.paragraphs {
                 Self::materialize_missing_lineseg_paragraph(para);
-            }
-            for master_page in &mut section.section_def.master_pages {
-                for para in &mut master_page.paragraphs {
-                    Self::materialize_missing_lineseg_paragraph(para);
-                }
             }
         }
     }

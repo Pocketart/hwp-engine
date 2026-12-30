@@ -239,7 +239,8 @@ where
         let source_viewtext = section
             .raw_provenance
             .as_ref()
-            .is_some_and(|seal| seal.from_viewtext);
+            .is_some_and(|seal| seal.from_viewtext)
+            || section.section_def.tracked.text_left_out;
         let tail: &[_] = if section_idx + 1 == doc.sections.len() {
             &memos
         } else {

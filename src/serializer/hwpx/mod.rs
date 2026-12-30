@@ -28,6 +28,7 @@ pub mod section;
 pub mod shape;
 pub mod static_assets;
 pub mod table;
+mod tracked_changes;
 pub mod utils;
 pub mod writer;
 
@@ -139,9 +140,17 @@ where
 {
     use static_assets::*;
 
+    let (doc, lost) = tracked_changes::with_hidden_text(doc);
+    let doc = &*doc;
+
     // 1-pass: ID 풀 구성
     let mut ctx = SerializeContext::try_collect_from_document(doc, storage, reservation)?;
     ctx.define_letter_formats(doc, storage)?;
+    for section in lost {
+        ctx.content_loss
+            .record_with_storage(tracked_changes::hidden_text_loss(section), storage)
+            .map_err(context::context_error)?;
+    }
 
     // 1. mimetype (반드시 최초 엔트리, STORED, extra field 없음)
     z.write_stored("mimetype", b"application/hwp+zip")?;

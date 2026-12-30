@@ -1,11 +1,9 @@
 # Browser tests that failed on 30 December 2026. They also fail in rhwp. After a repair, remove the line.
 # This one needs the fonts of Hancom's program. With them it passes:
 issue-7593-dyad-display
-# This one needs the KoPub fonts, and the computer did not have them:
-local-font-partial-enumeration-issue4741
 # The test measures a box of 37 pixels and expects 30.7, with and without the fonts of Hancom's program:
 issue-536-boxed-pua-canvas2d
-# The CanvasKit renderer does not start, with and without the fonts of Hancom's program:
+# The CanvasKit renderer gives the page to Canvas2D, with and without the KoPub fonts and the fonts of Hancom's program:
 issue-7623-symbol-supplier
 # A document that the editor saves and opens again shows a line 277 pixels lower:
 edited-indent-issue7490

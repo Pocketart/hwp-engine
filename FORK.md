@@ -134,6 +134,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
 | Measurements of batch edits, of several people and of HWP for Mac, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
+| The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |
 
 ## What this fork does not have
 

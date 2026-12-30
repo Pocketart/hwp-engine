@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveChromePath } from './chrome-path.mjs';
+import { hideTestFonts, showTestFonts } from './test-fonts.mjs';
 import { startViteDevServer, studioRoot } from './vite-server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,9 @@ const known = new Set(fs.existsSync(list) ? fs.readFileSync(list, 'utf8').split(
 fs.mkdirSync(logs, { recursive: true });
 const chrome = resolveChromePath();
 const server = await startViteDevServer({ quiet: true });
+showTestFonts();
+process.once('exit', hideTestFonts);
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1));
 const run = (name) => new Promise((done) => {
   const start = Date.now();
   const log = fs.openSync(path.join(logs, `${name}.log`), 'w');

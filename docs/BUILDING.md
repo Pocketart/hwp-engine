@@ -54,6 +54,9 @@ node scripts/writing.mjs                               # the documents, see WRIT
   takes about 15 seconds.
 - `npm run e2e -- NAME` in `rhwp-studio` runs only the browser tests with this text in their file name. It starts the server.
   The output of each test is in `output/e2e/logs`.
+- The browser tests can use the fonts of `ttfs/redistributable`. On a Mac, `npm run e2e` shows them to Chrome and hides them
+  at the end. On another system, install them. If a test needs one more font, add it there in its own folder, with a
+  README, its source and its licence. The licence must permit copies.
 - `rhwp-studio/e2e/known-failures.txt` has the browser tests that failed before, with the reason. The command fails for each
   other failure.
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the

@@ -44,6 +44,8 @@ without the standard format. `cargo fmt --all` repairs it.
 - Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.
   **One exception:** a PDF that Hancom's program exported from a document in `samples` can contain commercial fonts.
+- If a test needs a font and its licence permits copies, add it to `ttfs/redistributable` with its licence and source.
+  `npm run e2e` shows these fonts to Chrome.
 - Each release has `viewer.wasm.br`, `reader.wasm.br` and `LICENCES.txt`, as
   [docs/BUILDING.md](docs/BUILDING.md#release) says. Ntocc loads them.
 - Never remove the copyright line of Edward Kim from a `LICENSE`, or the thanks to rhwp from the README. The licence

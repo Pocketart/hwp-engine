@@ -1206,6 +1206,7 @@ impl TypesetState {
             endnote_between_notes_hu: data.endnote_between_notes_hu,
             endnote_separator_above_hu: data.endnote_separator_above_hu,
             endnote_separator_below_hu: data.endnote_separator_below_hu,
+            control_pages: Default::default(),
         }
     }
 }

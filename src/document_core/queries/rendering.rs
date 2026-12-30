@@ -5842,6 +5842,7 @@ impl DocumentCore {
                     endnote_between_notes_hu: 0,
                     endnote_separator_above_hu: 0,
                     endnote_separator_below_hu: 0,
+                    control_pages: Default::default(),
                 });
         }
         self.pagination[section_index] = result;
@@ -6226,6 +6227,7 @@ impl DocumentCore {
                     endnote_between_notes_hu: 0,
                     endnote_separator_above_hu: 0,
                     endnote_separator_below_hu: 0,
+                    control_pages: Default::default(),
                 },
             )?;
         }
@@ -7129,6 +7131,7 @@ impl DocumentCore {
                 state.started = false;
                 for result in self.pagination.iter_mut().skip(state.section) {
                     result.pages.clear();
+                    result.control_pages.forget();
                 }
                 self.dirty_sections[state.section..].fill(true);
                 self.measured_sections.truncate(state.section);

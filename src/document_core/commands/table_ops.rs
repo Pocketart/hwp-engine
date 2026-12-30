@@ -4359,13 +4359,23 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         self.validate_table_bbox_ref(section_idx, parent_para_idx, control_idx)?;
 
-        let total_pages = self.page_count() as usize;
-        for page_num in 0..total_pages {
-            if let Some(result) =
-                self.find_table_bbox_on_page(section_idx, parent_para_idx, control_idx, page_num)?
-            {
-                return Ok(result);
-            }
+        let found = self.read_pages_of_control(
+            section_idx,
+            parent_para_idx,
+            &[(control_idx, 0, 0)],
+            0,
+            crate::document_core::queries::Pages::First,
+            |core, page| {
+                core.find_table_bbox_on_page(
+                    section_idx,
+                    parent_para_idx,
+                    control_idx,
+                    page as usize,
+                )
+            },
+        )?;
+        if let Some(result) = found.into_iter().next() {
+            return Ok(result);
         }
 
         Err(HwpError::RenderError(format!(
@@ -4468,19 +4478,26 @@ impl DocumentCore {
             None
         }
 
-        let total_pages = self.page_count() as usize;
-        for page_num in 0..total_pages {
-            if let Some(result) = self.with_page_tree_cached(page_num as u32, |tree| {
-                Ok(find_shape_bbox(
-                    &tree.root,
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    page_num,
-                ))
-            })? {
-                return Ok(result);
-            }
+        let found = self.read_pages_of_control(
+            section_idx,
+            parent_para_idx,
+            &[(control_idx, 0, 0)],
+            0,
+            crate::document_core::queries::Pages::First,
+            |core, page| {
+                core.with_page_tree_cached(page, |tree| {
+                    Ok(find_shape_bbox(
+                        &tree.root,
+                        section_idx,
+                        parent_para_idx,
+                        control_idx,
+                        page as usize,
+                    ))
+                })
+            },
+        )?;
+        if let Some(result) = found.into_iter().next() {
+            return Ok(result);
         }
 
         Err(HwpError::RenderError(format!(

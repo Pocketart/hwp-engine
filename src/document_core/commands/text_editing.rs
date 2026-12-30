@@ -6858,49 +6858,12 @@ impl DocumentCore {
         let mut global_offset = 0u32;
         for (sec_i, pr) in self.pagination.iter().enumerate() {
             if sec_i == section_idx {
-                let mut result = Vec::new();
-                for (local_i, page) in pr.pages.iter().enumerate() {
-                    let global_page = global_offset + local_i as u32;
-                    for col in &page.column_contents {
-                        for item in &col.items {
-                            let pi = match item {
-                                crate::renderer::pagination::PageItem::FullParagraph {
-                                    para_index,
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::PartialParagraph {
-                                    para_index,
-                                    ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::Table {
-                                    para_index, ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::PartialTable {
-                                    para_index,
-                                    ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::Shape {
-                                    para_index, ..
-                                } => Some(*para_index),
-                                crate::renderer::pagination::PageItem::EndnoteSeparator {
-                                    ..
-                                } => None,
-                            };
-                            if pi == Some(para_idx) {
-                                if result.last() != Some(&global_page) {
-                                    result.push(global_page);
-                                }
-                            }
-                        }
-                        // 어울림 문단도 페이지 탐색 대상에 포함
-                        for wp in &col.wrap_around_paras {
-                            if wp.para_index == para_idx || wp.table_para_index == para_idx {
-                                if result.last() != Some(&global_page) {
-                                    result.push(global_page);
-                                }
-                            }
-                        }
-                    }
-                }
+                let result: Vec<u32> = pr
+                    .control_pages
+                    .of(&pr.pages)
+                    .of_paragraph(para_idx)
+                    .map(|page| global_offset + page)
+                    .collect();
                 // 전역 wrap_around_paras에서도 확인
                 if result.is_empty() {
                     for wp in &pr.wrap_around_paras {
@@ -7028,7 +6991,6 @@ impl DocumentCore {
         target: Option<(usize, usize)>,
     ) -> Result<Vec<u32>, HwpError> {
         use crate::model::control::Control;
-        use crate::renderer::pagination::PageItem;
 
         let resolved = self
             .document
@@ -7073,84 +7035,19 @@ impl DocumentCore {
                 self.pagination.len()
             )));
         }
-        let mut global_offset = 0u32;
-        for (sec_i, pr) in self.pagination.iter().enumerate() {
-            if sec_i != section_idx {
-                global_offset += pr.pages.len() as u32;
-                continue;
-            }
-            let mut result = Vec::new();
-            for (local_i, page) in pr.pages.iter().enumerate() {
-                let global_page = global_offset + local_i as u32;
-                let mut contains = false;
-                'cols: for col in &page.column_contents {
-                    for item in &col.items {
-                        match item {
-                            PageItem::Table {
-                                para_index,
-                                control_index,
-                            } if *para_index == parent_para_idx
-                                && *control_index == control_idx =>
-                            {
-                                contains = true;
-                            }
-                            PageItem::PartialTable {
-                                para_index,
-                                control_index,
-                                start_row,
-                                end_row,
-                                start_cut,
-                                end_cut,
-                                is_block_split,
-                                start_cut_is_block,
-                                ..
-                            } if *para_index == parent_para_idx
-                                && *control_index == control_idx =>
-                            {
-                                contains |= self
-                                    .layout_engine
-                                    .partial_table_page_contains_cell_position(
-                                        table,
-                                        cell,
-                                        *start_row,
-                                        *end_row,
-                                        start_cut,
-                                        end_cut,
-                                        *is_block_split,
-                                        *start_cut_is_block,
-                                        line_target,
-                                        &self.styles,
-                                    );
-                            }
-                            _ => {}
-                        }
-                        if contains {
-                            break 'cols;
-                        }
-                    }
-                    // 어울림 표 host 문단은 행/컷 부기가 없다 — legacy 와 동일 포함
-                    for wp in &col.wrap_around_paras {
-                        if wp.table_para_index == parent_para_idx {
-                            contains = true;
-                            break 'cols;
-                        }
-                    }
-                }
-                if contains {
-                    result.push(global_page);
-                }
-            }
-            return if result.is_empty() {
-                // 메타데이터 해석이 어긋난 경우의 안전망 — legacy 전체 후보로 회귀
-                self.find_pages_for_paragraph(section_idx, parent_para_idx)
-            } else {
-                Ok(result)
-            };
+        let pages = self.pages_of_cell_line(
+            section_idx,
+            (parent_para_idx, control_idx),
+            table,
+            cell,
+            line_target,
+        );
+        if pages.is_empty() {
+            // 메타데이터 해석이 어긋난 경우의 안전망 — legacy 전체 후보로 회귀
+            self.find_pages_for_paragraph(section_idx, parent_para_idx)
+        } else {
+            Ok(pages)
         }
-        Err(HwpError::RenderError(format!(
-            "구역 인덱스 {} 범위 초과",
-            section_idx
-        )))
     }
 }
 

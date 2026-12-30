@@ -221,6 +221,7 @@ impl DocumentCore {
         layout.complete = false;
         for result in self.pagination.iter_mut().skip(section) {
             result.pages.clear();
+            result.control_pages.forget();
         }
         // Source-only composition uses the original paragraph and its section
         // tab scope. Paragraphs preceding a verified scalar edit are unchanged;

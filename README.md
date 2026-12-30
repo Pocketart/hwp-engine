@@ -210,10 +210,17 @@ headers, footers, master pages and vertical text.
 
 ## Licence and thanks
 
-[MIT](LICENSE), as rhwp. The engine is the work of Edward Kim and the
-[contributors of rhwp](https://github.com/edwardkim/rhwp/graphs/contributors). This fork is a small set of changes on top of
-it. Thank you for this work, and for making it free for everybody. If you do not need these changes, use
-[rhwp](https://github.com/edwardkim/rhwp): it is the original, and it also has browser extensions and apps.
+The licence is [MIT](LICENSE), the same as the licence of rhwp.
+
+| Part | Authors |
+| --- | --- |
+| [rhwp](https://github.com/edwardkim/rhwp), the original engine and editor | Edward Kim and the [contributors of rhwp](https://github.com/edwardkim/rhwp/graphs/contributors) |
+| The changes of rocket-hwp, listed in [FORK.md](FORK.md) | Shaun "Hoseong" Cheon ([Pocketart](https://github.com/Pocketart)) and the contributors of this repository |
+
+Most of the code comes from rhwp. Thank you for this work, and for making it free for everybody. If you do not need the changes
+of this fork, use rhwp. It also has browser extensions and apps.
+
+If you copy this software or a large part of it, keep both copyright lines and the text of the licence.
 
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) lists the other software and the fonts in this repository.
 

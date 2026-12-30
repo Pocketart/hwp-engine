@@ -4,7 +4,7 @@
 
 | For | Program |
 | --- | --- |
-| The engine and the command line | Rust 1.93.1. `rustup` installs it from `rust-toolchain.toml` |
+| The engine and the command line | Rust 1.101.0. `rustup` installs it from `rust-toolchain.toml` |
 | The WebAssembly package | The target `wasm32-unknown-unknown` and [wasm-pack](https://github.com/drager/wasm-pack) |
 | The tests | [cargo-nextest](https://nexte.st) and Node.js 22 or later |
 | The editor | Node.js 22 or later |

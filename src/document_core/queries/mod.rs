@@ -36,6 +36,7 @@ pub mod rendering;
 pub mod armor;
 /// 주소(구역·문단·페이지)를 가진 검색 — 조판 엔진이 있어야만 가능한 질의.
 pub mod changed_pages;
+pub(crate) mod copy_window;
 /// 날짜·금액·수량을 주소와 함께 뽑는 추출 코어 — `grep` 과 같은 페이지 인덱스를 쓴다.
 pub mod extract_data;
 pub mod grep;
@@ -52,6 +53,7 @@ pub mod pii_scan;
 pub(crate) mod search_query;
 pub(crate) mod section_carry;
 pub(crate) mod section_edits;
+pub(crate) mod section_restart;
 /// 숨은 마크(제로폭·호모글리프·공백 스테가노) 탐지 + 방어적 정화 코어 — 읽기 전용 판정.
 pub mod stego_scan;
 pub mod structure;

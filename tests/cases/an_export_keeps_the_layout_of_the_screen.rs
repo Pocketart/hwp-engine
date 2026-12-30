@@ -161,3 +161,27 @@ fn an_edit_a_setting_or_other_widths_need_a_new_layout() {
     });
     compare("other fonts", &|doc| use_browser_widths(doc, 2));
 }
+
+/// An edit starts the layout near its place, from pages of the layout before it. After an export these are the pages of
+/// the screen, not those of the export.
+#[test]
+fn an_edit_after_an_export_continues_the_layout_of_the_screen() {
+    let [mut core, mut plain] = [(); 2].map(|()| open(SAMPLES[0]));
+    for doc in [&mut core, &mut plain] {
+        use_browser_widths(doc, 1);
+    }
+    for tenth in [5, 9, 8, 3, 9] {
+        let paragraphs = &core.document().sections[0].paragraphs;
+        let para = (paragraphs.len() * tenth / 10..paragraphs.len())
+            .find(|&para| {
+                paragraphs[para].controls.is_empty()
+                    && paragraphs[para].text.chars().count() > 3
+            })
+            .unwrap();
+        for doc in [&mut core, &mut plain] {
+            doc.split_paragraph_native(0, para, 2, None).unwrap();
+        }
+        assert!(screen(&core) == screen(&plain), "Return at {tenth}0%");
+        export_all(&mut core);
+    }
+}

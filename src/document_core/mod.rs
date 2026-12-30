@@ -251,6 +251,7 @@ pub(crate) struct RenderNormalizationState {
     pub(crate) overlay: Arc<RenderNormalizationOverlay>,
     pub(crate) kept_measures: crate::renderer::layout::KeptMeasures,
     pub(crate) edits: queries::section_edits::SectionEdits,
+    pub(crate) restarts: queries::section_restart::SectionRestarts,
 }
 
 type BinDataRetention =

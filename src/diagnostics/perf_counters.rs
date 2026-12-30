@@ -47,6 +47,7 @@ thread_local! {
     static THREAD_ENDNOTE_EXTENT_REPLAY_PARAGRAPHS_PREPARED: Cell<u64> = const { Cell::new(0) };
     static THREAD_ENDNOTE_EXTENT_REPLAY_PARAGRAPHS_PLACED: Cell<u64> = const { Cell::new(0) };
     static THREAD_ENDNOTE_REPLAY_PARAGRAPHS_REFRESHED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_PARAGRAPHS_NORMALIZED: Cell<u64> = const { Cell::new(0) };
     static THREAD_COLUMN_ITEMS_LAID_OUT: Cell<u64> = const { Cell::new(0) };
     static THREAD_ENDNOTE_REPLAYS_RESUMED: Cell<u64> = const { Cell::new(0) };
     static THREAD_ENDNOTE_REPLAY_ITEMS_SKIPPED: Cell<u64> = const { Cell::new(0) };
@@ -220,6 +221,16 @@ pub fn thread_paragraphs_composed() -> u64 {
 
 pub(crate) fn record_paragraph_composed() {
     THREAD_PARAGRAPHS_COMPOSED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Body paragraphs that the steps for the normalized copy of a section got.
+pub fn thread_paragraphs_normalized() -> u64 {
+    THREAD_PARAGRAPHS_NORMALIZED.with(Cell::get)
+}
+
+pub(crate) fn record_paragraphs_normalized(paragraphs: usize) {
+    THREAD_PARAGRAPHS_NORMALIZED
+        .with(|count| count.set(count.get().saturating_add(paragraphs as u64)));
 }
 
 /// Copies of all paragraphs of a flow because a formula could change a line in it.

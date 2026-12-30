@@ -89,6 +89,20 @@ impl SectionLayoutCheckpoint {
         self.closed
     }
 
+    /// The pages count endnote paragraphs from the end of the section.
+    pub(crate) fn has_endnotes(&self) -> bool {
+        !self.state.endnote_paragraphs.is_empty()
+    }
+
+    /// The rules compare a paragraph with the last one that has content. For the paragraphs before
+    /// this point the answer is the same if both last ones come after it.
+    fn same_text_before_end(&self, fresh: &SectionLayoutCursor) -> bool {
+        self.last_content_para_idx == fresh.last_content_para_idx
+            || [self.last_content_para_idx, fresh.last_content_para_idx]
+                .iter()
+                .all(|last| last.is_some_and(|last| last >= self.next_paragraph))
+    }
+
     pub(crate) fn restore(
         &self,
         engine: &TypesetEngine,
@@ -99,7 +113,7 @@ impl SectionLayoutCheckpoint {
             || self.state.profile != fresh.state.profile
             || self.state.omit_fresh_recalc_doc != fresh.state.omit_fresh_recalc_doc
             || self.state.has_stored_line_segs != fresh.state.has_stored_line_segs
-            || self.last_content_para_idx != fresh.last_content_para_idx
+            || !self.same_text_before_end(fresh)
             || self.initial_column_band != fresh.initial_column_band
             || self.uniform_filler_ladder != engine.uniform_filler_ladder.get()
             || self.float_carve != *engine.float_carve_evidence.borrow()

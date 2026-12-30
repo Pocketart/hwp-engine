@@ -833,10 +833,13 @@ pub(crate) fn numbering_head_text(
 /// 순서는 구역 → 문단 → 그 문단의 표 칸·머리말·꼬리말 문단(재귀)이다. 계수기는 구역을 넘어
 /// 이어진다(배치의 쪽별 재생과 같은 연속). 빈 기본 표 앵커 문단은 배치가 계수기를 진행하지 않으므로
 /// 여기서도 건너뛴다.
+///
+/// Returns the section and the body paragraph of each marker that is new.
 pub(crate) fn assign_numbering_markers(
     sections: &mut [crate::model::document::Section],
     styles: &ResolvedStyleSet,
-) {
+) -> Vec<(usize, usize)> {
+    let mut changed = Vec::new();
     // 글상자는 본문의 번호 계수기를 진행하지 않는 별도 흐름이다. 다만 명시된
     // 빈 머리도 본문 거리를 갖는다. 표시 번호를 합성하거나 본문 계수기를 바꾸지
     // 않고 이 경우의 공통 머리 기하만 저장 줄 없는 글상자에 미리 전달한다.
@@ -894,11 +897,11 @@ pub(crate) fn assign_numbering_markers(
         }
     }
     let mut state = super::NumberingState::default();
-    for section in sections {
+    for (section_index, section) in sections.iter_mut().enumerate() {
         let outline_numbering_id = section.section_def.outline_numbering_id;
-        for root in &mut section.paragraphs {
+        for (root_index, root) in section.paragraphs.iter_mut().enumerate() {
             super::numbering_flow::walk_mut(root, &mut |para| {
-                para.numbering_marker = match styles.para_styles.get(para.para_shape_id as usize) {
+                let marker = match styles.para_styles.get(para.para_shape_id as usize) {
                     Some(style) if style.head_type == HeadType::Bullet => {
                         bullet_marker_text(style, styles)
                             .map_or(NumberingMarker::Absent, |(text, head)| {
@@ -922,6 +925,12 @@ pub(crate) fn assign_numbering_markers(
                     }
                     _ => NumberingMarker::Absent,
                 };
+                if para.numbering_marker != marker {
+                    para.numbering_marker = marker;
+                    if changed.last() != Some(&(section_index, root_index)) {
+                        changed.push((section_index, root_index));
+                    }
+                }
                 for control in &mut para.controls {
                     if let Control::Shape(shape) = control {
                         visit_shape(shape, styles, outline_numbering_id);
@@ -930,6 +939,7 @@ pub(crate) fn assign_numbering_markers(
             });
         }
     }
+    changed
 }
 
 /// [#7418] 목록 마커(글머리표·번호)가 문단 줄 상자에 더하는 기하(px).

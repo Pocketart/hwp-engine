@@ -6,6 +6,8 @@
 //! It is kept without drawn pages, because these need much more memory than the layout.
 
 use super::edit_styles::MadeWith;
+use super::queries::section_edits::SectionEdits;
+use super::queries::section_restart::SectionRestarts;
 use super::{DocumentCore, PageGenerations, RenderNormalizedSection};
 use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::height_measurer::{MeasuredSection, MeasuredTable};
@@ -41,6 +43,9 @@ pub(crate) struct KeptLayout {
     path_revisions: HashMap<RenderPath, u64>,
     overlay: Arc<RenderNormalizationOverlay>,
     kept_measures: KeptMeasures,
+    /// Where the next layout of each section can start. It has pages of this layout.
+    edits: SectionEdits,
+    restarts: SectionRestarts,
     /// The numbers of page fields in body text: section, paragraph, position and text.
     field_values: Vec<(usize, usize, Vec<(usize, String)>)>,
     /// The drawings of the screen stay valid when its layout comes back.
@@ -134,6 +139,8 @@ impl DocumentCore {
             path_revisions: std::mem::take(&mut normalization.path_revisions),
             overlay: std::mem::take(&mut normalization.overlay),
             kept_measures: std::mem::take(&mut normalization.kept_measures),
+            edits: std::mem::take(&mut normalization.edits),
+            restarts: std::mem::take(&mut normalization.restarts),
             field_values,
             page_generations,
         }
@@ -154,6 +161,8 @@ impl DocumentCore {
             path_revisions,
             overlay,
             kept_measures,
+            edits,
+            restarts,
             field_values,
             page_generations,
         } = kept;
@@ -174,6 +183,8 @@ impl DocumentCore {
         normalization.path_revisions = path_revisions;
         normalization.overlay = overlay;
         normalization.kept_measures = kept_measures;
+        normalization.edits = edits;
+        normalization.restarts = restarts;
 
         // The layout writes these into the paragraphs.
         for section in &mut self.document.sections {

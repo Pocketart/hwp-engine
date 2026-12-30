@@ -2498,10 +2498,11 @@ impl DocumentCore {
                 )
             })
         {
-            crate::renderer::layout::assign_numbering_markers(
+            let changed = crate::renderer::layout::assign_numbering_markers(
                 &mut self.document.sections,
                 &self.styles,
             );
+            self.normalize_new_markers(&changed);
         }
         let section = &self.document.sections[section_idx];
         let page_def = &section.section_def.page_def;

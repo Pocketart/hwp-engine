@@ -13447,7 +13447,11 @@ content_cell_y + pad_top + match cell.vertical_align {
                 );
                 if row_filter.is_none() && !single_row_fragment {
                     let space = text_y_start - content_cell_y - pad_top;
-                    Self::lift_clipped_cell_text(&mut cell_node, space, cell_y + cell_h);
+                    if use_top_vpos_anchor {
+                        Self::show_text_below_its_cell(&mut cell_node, space, cell_y + cell_h);
+                    } else {
+                        Self::lift_clipped_cell_text(&mut cell_node, space, cell_y + cell_h);
+                    }
                 }
             } // else (가로쓰기)
 

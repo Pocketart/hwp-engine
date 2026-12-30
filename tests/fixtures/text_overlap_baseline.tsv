@@ -229,3 +229,6 @@ issue10204/special_education_statistics_guide_2026.hwpx	15
 # base affde1d04f(그때 29쪽)와 후보의 경로·건수가 같고 28쪽 raw Native 99.94·fresh WASM 99.94 로 한컴 Print 와 일치한다.
 issue10235/lips_small_business_loan_notice.hwp	5
 docs1095/10607.hwp	3
+# centered-cell-78, page 2: the engine paints the table at its declared height (921 px), and the text after the table starts higher.
+# The engine had the same case before the repairs of long nested tables. HWP 12.30 for Mac draws the line after the table below it.
+long-nested-tables/centered-cell-78.hwpx	1

@@ -20,7 +20,7 @@ fn read_fixture(path: &str) -> Vec<u8> {
         .unwrap_or_else(|error| panic!("read {path}: {error}"))
 }
 
-/// BinData/ 아래 deflate 엔트리의 (이름, 압축 바이트, 해제 바이트).
+/// The name, the bytes in the archive and the content of each entry of `BinData`.
 fn bin_data_entries(zip_bytes: &[u8]) -> Vec<(String, Vec<u8>, Vec<u8>)> {
     let mut archive = zip::ZipArchive::new(Cursor::new(zip_bytes.to_vec())).expect("zip");
     let mut entries = Vec::new();
@@ -28,9 +28,7 @@ fn bin_data_entries(zip_bytes: &[u8]) -> Vec<(String, Vec<u8>, Vec<u8>)> {
         let (name, raw) = {
             let mut entry = archive.by_index_raw(index).expect("raw entry");
             let name = entry.name().expect("entry name").into_owned();
-            if !name.starts_with("BinData/")
-                || entry.compression() != zip::CompressionMethod::Deflated
-            {
+            if !name.starts_with("BinData/") {
                 continue;
             }
             let mut raw = Vec::new();

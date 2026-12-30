@@ -69,7 +69,9 @@ pub fn start_tag_attrs<W: Write>(
     name: &str,
     attrs: &[(&str, &str)],
 ) -> Result<(), SerializeError> {
-    start_tag_attrs_with_storage(w, name, attrs, &crate::storage::Unbounded)
+    tag_event(w, name, attrs, &crate::storage::Unbounded, |tag| {
+        Event::Start(tag)
+    })
 }
 pub(super) fn start_tag_attrs_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
@@ -83,19 +85,16 @@ where
     if S::UNBOUNDED {
         return write_directly(w, b"<", &XmlPayload::Tag(name, attrs), b">");
     }
-    let bytes = storage
-        .binary(&XmlPayload::Tag(name, attrs))
-        .map_err(xml_error)?;
-    let content = std::str::from_utf8(&bytes).expect("XML encoder preserves UTF-8");
-    w.write_event(Event::Start(BytesStart::from_content(content, name.len())))
-        .map_err(xml_error)
+    tag_event(w, name, attrs, storage, |tag| Event::Start(tag))
 }
 pub fn empty_tag<W: Write>(
     w: &mut Writer<W>,
     name: &str,
     attrs: &[(&str, &str)],
 ) -> Result<(), SerializeError> {
-    empty_tag_with_storage(w, name, attrs, &crate::storage::Unbounded)
+    tag_event(w, name, attrs, &crate::storage::Unbounded, |tag| {
+        Event::Empty(tag)
+    })
 }
 pub(super) fn empty_tag_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
@@ -109,15 +108,10 @@ where
     if S::UNBOUNDED {
         return write_directly(w, b"<", &XmlPayload::Tag(name, attrs), b"/>");
     }
-    let bytes = storage
-        .binary(&XmlPayload::Tag(name, attrs))
-        .map_err(xml_error)?;
-    let content = std::str::from_utf8(&bytes).expect("XML encoder preserves UTF-8");
-    w.write_event(Event::Empty(BytesStart::from_content(content, name.len())))
-        .map_err(xml_error)
+    tag_event(w, name, attrs, storage, |tag| Event::Empty(tag))
 }
 pub fn text<W: Write>(w: &mut Writer<W>, content: &str) -> Result<(), SerializeError> {
-    text_with_storage(w, content, &crate::storage::Unbounded)
+    text_event(w, content, &crate::storage::Unbounded)
 }
 pub(super) fn text_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
@@ -130,6 +124,34 @@ where
     if S::UNBOUNDED {
         return write_directly(w, b"", &XmlPayload::Text(content, Escape::Text), b"");
     }
+    text_event(w, content, storage)
+}
+/// Writes an element as an event of `quick_xml`. This obeys the indentation of the writer.
+fn tag_event<W: Write, S: crate::storage::Storage>(
+    w: &mut Writer<W>,
+    name: &str,
+    attrs: &[(&str, &str)],
+    storage: &S,
+    event: for<'a> fn(BytesStart<'a>) -> Event<'a>,
+) -> Result<(), SerializeError>
+where
+    S::Error: std::fmt::Display,
+{
+    let bytes = storage
+        .binary(&XmlPayload::Tag(name, attrs))
+        .map_err(xml_error)?;
+    let content = std::str::from_utf8(&bytes).expect("XML encoder preserves UTF-8");
+    w.write_event(event(BytesStart::from_content(content, name.len())))
+        .map_err(xml_error)
+}
+fn text_event<W: Write, S: crate::storage::Storage>(
+    w: &mut Writer<W>,
+    content: &str,
+    storage: &S,
+) -> Result<(), SerializeError>
+where
+    S::Error: std::fmt::Display,
+{
     let bytes = storage
         .binary(&XmlPayload::Text(content, Escape::Text))
         .map_err(xml_error)?;
@@ -138,7 +160,8 @@ where
         .map_err(xml_error)
 }
 /// Writes an element or a text without a buffer of its own. The events of `quick_xml` need such a buffer for each one. A
-/// storage with a limit counts the bytes of this buffer, so it does not come here.
+/// storage with a limit counts the bytes of this buffer, so it does not come here. The writers of this folder have no
+/// indentation, and this function does not add it.
 fn write_directly<W: Write>(
     w: &mut Writer<W>,
     start: &[u8],

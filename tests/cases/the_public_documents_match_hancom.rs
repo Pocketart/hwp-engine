@@ -1,11 +1,13 @@
-//! Compares the documents of `samples/public` with the PDFs that HWP for Mac made from them.
+//! Compares the documents of `samples/public` and `samples/stress` with the PDFs that HWP for Mac made from them.
 //!
 //! `measure/add_document.py` adds a document. It writes the lines of the PDF to `tests/fixtures/public/NAME.txt`, so this
-//! test reads no PDF. `NAME.hwp` and `NAME.hwpx` are the same document and have one PDF. A line is on the correct page if the same page of the engine has at least half of its pieces of four
-//! letters. `measure/layout.py --public` also measures the distance of each line.
+//! test reads no PDF. `NAME.hwp` and `NAME.hwpx` are the same document and have one PDF. A line is on the correct page if
+//! the same page of the engine has at least half of its pieces of four letters. `measure/layout.py --public` also measures
+//! the distance of each line.
 //!
 //! `results.tsv` has one row for each document. If a number changes, the test fails and writes the new rows to
-//! `output/public-results.tsv`. If a row is worse, find out why before you replace the old one.
+//! `output/public-results.tsv`. If a row is worse, find out why before you replace the old one. For the documents of
+//! `samples/stress`, the folder and the file have `stress` in place of `public`.
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::DocumentCore;
@@ -29,13 +31,12 @@ fn pieces(text: &[char]) -> Vec<&[char]> {
     }
 }
 
-fn row(name: &str, root: &Path) -> String {
-    let core =
-        DocumentCore::from_bytes(&std::fs::read(root.join("samples/public").join(name)).unwrap())
-            .unwrap();
+fn row(name: &str, group: &str, root: &Path) -> String {
+    let file = std::fs::read(root.join("samples").join(group).join(name)).unwrap();
+    let core = DocumentCore::from_bytes(&file).unwrap();
     let (stem, _) = name.rsplit_once('.').unwrap();
     let lines =
-        std::fs::read_to_string(root.join(format!("tests/fixtures/public/{stem}.txt"))).unwrap();
+        std::fs::read_to_string(root.join(format!("tests/fixtures/{group}/{stem}.txt"))).unwrap();
     let lines: Vec<(usize, Vec<char>)> = lines
         .lines()
         .map(|line| line.split_once('\t').unwrap())
@@ -72,8 +73,17 @@ fn row(name: &str, root: &Path) -> String {
 
 #[test]
 fn the_pages_and_lines_are_those_of_hancom() {
+    compare("public");
+}
+
+#[test]
+fn the_pages_and_lines_of_large_documents_are_those_of_hancom() {
+    compare("stress");
+}
+
+fn compare(group: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut names: Vec<String> = std::fs::read_dir(root.join("samples/public"))
+    let mut names: Vec<String> = std::fs::read_dir(root.join("samples").join(group))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .filter(|name| !name.ends_with(".md"))
@@ -86,7 +96,7 @@ fn the_pages_and_lines_are_those_of_hancom() {
             .map(|name| {
                 std::thread::Builder::new()
                     .stack_size(64 << 20)
-                    .spawn_scoped(scope, || row(name, root))
+                    .spawn_scoped(scope, || row(name, group, root))
                     .unwrap()
             })
             .collect();
@@ -96,15 +106,14 @@ fn the_pages_and_lines_are_those_of_hancom() {
             .collect()
     });
     let found = format!("{HEADER}\n{}\n", found.join("\n"));
-    let known =
-        std::fs::read_to_string(root.join("tests/fixtures/public/results.tsv")).unwrap_or_default();
+    let kept = format!("tests/fixtures/{group}/results.tsv");
+    let known = std::fs::read_to_string(root.join(&kept)).unwrap_or_default();
     if found != known {
         // The output of a test loses the tabs, so the new rows go into a file.
         std::fs::create_dir_all(root.join("output")).unwrap();
-        std::fs::write(root.join("output/public-results.tsv"), &found).unwrap();
-        panic!(
-            "compare output/public-results.tsv with tests/fixtures/public/results.tsv:\n{found}"
-        );
+        let new = format!("output/{group}-results.tsv");
+        std::fs::write(root.join(&new), &found).unwrap();
+        panic!("compare {new} with {kept}:\n{found}");
     }
 }
 

@@ -16,6 +16,7 @@ use crate::diagnostics::open_timings::NativeOpenTimings;
 use crate::document_core::validation::{
     CellPath, ValidationReport, ValidationWarning, WarningKind,
 };
+use crate::document_core::FirstLayout;
 use crate::document_core::{
     DocumentCore, PageCache, PrintSolidFillPrefix, DEFAULT_FALLBACK_FONT, LAYER_JSON_BUDGET,
     LAYER_TREE_BUDGET, PAGE_TREE_BUDGET,
@@ -305,7 +306,12 @@ impl DocumentCore {
         if parsed.document.header.encrypted {
             return Err(HwpError::InvalidFile(format!("{STANDARD}password")));
         }
-        Self::initialize_parsed_document(parsed, format, true, &crate::storage::Unbounded)
+        Self::initialize_parsed_document(
+            parsed,
+            format,
+            FirstLayout::Viewport,
+            &crate::storage::Unbounded,
+        )
     }
 
     fn from_parsed_document(
@@ -329,13 +335,13 @@ impl DocumentCore {
     where
         S::Error: std::fmt::Display,
     {
-        Self::initialize_parsed_document(parsed, source_format, false, storage)
+        Self::initialize_parsed_document(parsed, source_format, FirstLayout::Full, storage)
     }
 
-    fn initialize_parsed_document<S: crate::storage::Storage>(
+    pub(crate) fn initialize_parsed_document<S: crate::storage::Storage>(
         parsed: crate::parser::ParsedDocument,
         source_format: crate::parser::FileFormat,
-        viewport: bool,
+        first_layout: FirstLayout,
         storage: &S,
     ) -> Result<DocumentCore, HwpError>
     where
@@ -537,6 +543,9 @@ impl DocumentCore {
             styles,
             canvas_metrics: None,
             last_canvas_metric_ticket: 0,
+            first_layout_waits: false,
+            kept_layout: None,
+            kept_page_fonts: Default::default(),
             legacy_font_outlines: Default::default(),
             metafile_fonts: Default::default(),
             font_environment: None,
@@ -621,7 +630,12 @@ impl DocumentCore {
         doc.refresh_stale_table_heights();
         doc.rebuild_embedded_exact_font_sources();
         doc.repair_reparsed_split_cell_cache();
-        if viewport {
+        if first_layout == FirstLayout::Waits {
+            doc.first_layout_waits = true;
+            doc.composed.resize_with(sec_count, Vec::new);
+            return Ok(doc);
+        }
+        if first_layout == FirstLayout::Viewport {
             doc.viewport_layout = Some(crate::document_core::ViewportLayout::default());
             doc.composed.resize_with(sec_count, Vec::new);
         } else {

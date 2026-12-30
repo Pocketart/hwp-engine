@@ -11,7 +11,7 @@ import { NativePuaFontSession, type NativePuaFontDocument } from './native-pua-f
 import { CanvasFontResolutionScope } from './canvas-font-resolution-scope';
 import { MetafileFontSession, type MetafileFontDocument } from './metafile-font-session';
 import { releaseHostLayoutPrograms, hostFontLayoutEnabled, hasHostFontProvider, prepareHostFontCatalog, getHostFontState, getLocalFontState, localFontFaceKey, resolveRendererLocalFontCandidates, type LocalFontRecord } from './local-fonts';
-import { collectHostFontRequests } from './host-font-requests';
+import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-requests';
 import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric-session';
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
@@ -238,6 +238,9 @@ import type { FileSystemFileHandleLike } from '@/command/file-system-access';
 
 let canvasFontSubstitutionInstalled = false;
 
+/** Long enough for a host that exports page after page. */
+const KEPT_LAYOUT_MS = 10_000;
+
 const canvasFontResolution = new CanvasFontResolutionScope(
   font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),
 );
@@ -279,7 +282,27 @@ interface DocumentFontEnvironmentApi {
 }
 
 export class WasmBridge {
-  private doc: HwpDocument | null = null;
+  private openDoc: HwpDocument | null = null;
+  /** This document has no pages yet, because its first layout waits for the fonts and the widths of the browser. */
+  private waitingDoc: HwpDocument | null = null;
+  private nextLayoutIsLater = false;
+
+  /** Every use of the document needs its pages, except the steps of the opening. They use `openDoc`. */
+  private get doc(): HwpDocument | null {
+    if (this.waitingDoc) this.finishOpening();
+    return this.openDoc;
+  }
+
+  private set doc(next: HwpDocument | null) {
+    this.waitingDoc = null;
+    this.openDoc = next;
+  }
+
+  private finishOpening(): void {
+    const doc = this.waitingDoc as unknown as { finishOpening(): boolean } | null;
+    this.waitingDoc = null;
+    doc?.finishOpening();
+  }
   private canvasMetrics = new CanvasMetricSession();
   private readonly hostCanvasFonts = new HostCanvasFontSession(inspectFontSymbols);
   private readonly nativePuaFonts = new NativePuaFontSession();
@@ -296,17 +319,17 @@ export class WasmBridge {
   };
 
   private canvasMetricDocument(): CanvasMetricDocument | null {
-    const doc = this.doc as unknown as Partial<CanvasMetricDocument> | null;
+    const doc = this.openDoc as unknown as Partial<CanvasMetricDocument> | null;
     return doc && ['collectCanvasMetricRequests', 'registerCanvasMetricReplies', 'selectCanvasMetrics', 'canvasMetricsActive', 'getCanvasPageLayerTree']
       .every(key => typeof doc[key as keyof CanvasMetricDocument] === 'function') ? doc as CanvasMetricDocument : null;
   }
 
   invalidateCanvasMetricFonts(): void {
-    if (this.doc) {
-      for (const family of this.hostLayoutFamilies) this.hostCanvasFonts.clearFamily(this.doc, family);
+    if (this.openDoc) {
+      for (const family of this.hostLayoutFamilies) this.hostCanvasFonts.clearFamily(this.openDoc, family);
     }
     this.hostLayoutFamilies.clear();
-    this.nativePuaFonts.clear(this.doc as unknown as NativePuaFontDocument | null);
+    this.nativePuaFonts.clear(this.openDoc as unknown as NativePuaFontDocument | null);
     this.canvasFontGeneration += 1;
     this.invalidateCanvasMetrics();
   }
@@ -326,9 +349,9 @@ export class WasmBridge {
     bodyParagraph?: BodyParagraphAddress,
   ): Promise<boolean> {
     if (editedPage === null || backend !== 'canvas2d') this.pageHostFontRequests = undefined;
-    const doc = this.doc;
+    const doc = this.openDoc;
     const documentGeneration = this._documentGeneration;
-    const current = () => this.doc === doc && this._documentGeneration === documentGeneration && isCurrent();
+    const current = () => this.openDoc === doc && this._documentGeneration === documentGeneration && isCurrent();
     const fonts = this.canvasFontGeneration;
     const webFontHost = backend === 'canvas2d' && !hasHostFontProvider() ? getHostFontState().generation : null;
     const prepared = this.preparedWebCanvasFonts;
@@ -402,12 +425,40 @@ export class WasmBridge {
     return changed;
   }
 
+  /** Does the first layout of a new document one time, with the widths of the browser if they are available. */
+  async prepareFirstLayout(backend: string, isCurrent: () => boolean = () => true): Promise<void> {
+    const doc = this.waitingDoc;
+    if (!doc) return;
+    // The pages of a host with its own fonts tell which fonts to load. Such a document needs a layout before.
+    if (!hasHostFontProvider()) {
+      try {
+        await this.prepareCanvasMetrics(backend, () => this.waitingDoc === doc && isCurrent());
+      } catch (error) {
+        console.warn('[WasmBridge] The first layout has no widths of the browser', error);
+      }
+    }
+    if (this.waitingDoc === doc) this.finishOpening();
+  }
+
+  /** The fonts of the host that the pages on the screen ask for. Null: the engine is too old for the question. */
+  usedHostFonts(): LocalFontRecord[] | null {
+    const doc = this.doc as unknown as { getUsedFonts?: () => string } | null;
+    return doc?.getUsedFonts ? resolveUsedHostFonts(JSON.parse(doc.getUsedFonts())) : null;
+  }
+
   private collectDocumentHostFontRequests(
     doc: HwpDocument | null, provider: number, editedPage: number | null,
   ): LocalFontRecord[] {
     // Full preparation starts from portable layout. A page-local edit refers to the
     // current screen layout, whose cuts can differ when supplemental metrics are on.
     const collectRequests = () => {
+      const used = this.usedHostFonts();
+      if (used) {
+        // The engine keeps the list of each page, also when an edit moves the page.
+        const selected = new Map([...used, ...this.nativePuaFonts.records(doc as unknown as NativePuaFontDocument | null)]
+          .map(record => [localFontFaceKey(record), record]));
+        return [...selected.values()];
+      }
       const canvasMetrics = this.canvasMetricDocument()?.canvasMetricsActive() ?? false;
       const count = this.pageCount;
       const cached = this.pageHostFontRequests;
@@ -454,7 +505,25 @@ export class WasmBridge {
   }
 
   withPortableMetrics<T>(operation: () => T): T {
-    return withCanvasFontResolution(null, () => withPortableMetrics(this.canvasMetricDocument(), operation));
+    try {
+      return withCanvasFontResolution(null, () => withPortableMetrics(this.canvasMetricDocument(), operation));
+    } finally {
+      this.forgetKeptLayoutLater();
+    }
+  }
+
+  private keptLayoutTimer?: ReturnType<typeof setTimeout>;
+
+  /** The engine keeps the layout of the last export for the next page. It needs memory, so free it after a pause. */
+  private forgetKeptLayoutLater(): void {
+    clearTimeout(this.keptLayoutTimer);
+    this.keptLayoutTimer = undefined;
+    const doc = this.canvasMetricDocument();
+    if (!doc?.forgetKeptLayout || !doc.canvasMetricsActive()) return;
+    this.keptLayoutTimer = setTimeout(() => {
+      if (this.canvasMetricDocument() === doc) doc.forgetKeptLayout!();
+    }, KEPT_LAYOUT_MS);
+    (this.keptLayoutTimer as { unref?: () => void }).unref?.();
   }
   private initialized = false;
   private _fileName = 'document.hwp';
@@ -545,9 +614,9 @@ export class WasmBridge {
     this._documentGeneration += 1;
     this.releaseCanvasFontResources();
     this.clearLayerResourceCache();
-    if (this.doc) {
+    if (this.openDoc) {
       try {
-        this.doc.free();
+        this.openDoc.free();
       } catch {
         /* noop */
       }
@@ -588,8 +657,10 @@ export class WasmBridge {
     }
     // Candidate preparation ends before this commit. Observers and cleanup may
     // fail, but cannot return ownership of an already published document.
+    this.waitingDoc = null;
     const previousDoc = this.doc;
     this.doc = nextDoc;
+    if ((nextDoc as Partial<{ firstLayoutWaits(): boolean }>).firstLayoutWaits?.()) this.waitingDoc = nextDoc;
     this._fileName = nextFileName;
     this._currentFileHandle = null;
     const previousCipher = this._recoveryCipher;
@@ -611,16 +682,27 @@ export class WasmBridge {
     void this.populateExternalImagesFromDevServer();
   }
 
+  /**
+   * The next `loadDocument` does no layout, so `pageCount` of its result is not correct. Prepare the fonts and call
+   * `prepareFirstLayout`. Another use of the document before that call does the layout at once, without the widths of
+   * the browser.
+   */
+  delayNextLayout(): void {
+    this.nextLayoutIsLater = true;
+  }
+
   loadDocument(data: Uint8Array, fileName?: string): DocumentInfo {
+    const layoutLater = this.nextLayoutIsLater;
+    this.nextLayoutIsLater = false;
     // PDF는 환경 설정의 가져오기 배치를 따른다. 다른 형식과 기본 배치는 같은 생성자를 쓴다.
     const layout = userSettings.getPdfImportLayout();
     this.loadDocumentAtomically(
       data,
       fileName,
       false,
-      () => createDocumentForBytes(HwpDocument, data, layout),
+      () => createDocumentForBytes(HwpDocument, data, layout, layoutLater),
     );
-    return this.getDocumentInfo();
+    return this.getOpeningInfo();
   }
 
   hasPdfImportCapability(): boolean {
@@ -680,13 +762,13 @@ export class WasmBridge {
 
   /** [Task #741 후속] 외부 file path 그림 영역 영역 dev 서버 영역 영역 fetch + inject. */
   private async populateExternalImagesFromDevServer(): Promise<void> {
-    if (!this.doc) return;
+    if (!this.openDoc) return;
     // [#3348] /samples/ fetch는 vite dev 서버 전용(server.fs.allow). 프로덕션 빌드
     // (Pages·확장)에는 경로가 없어 실패 로그만 쌓이므로 dev 외에는 시도하지 않는다.
     // 프로덕션 사이드카 공급 UX는 #3313 잔여 범위.
     if (!import.meta.env.DEV) return;
     try {
-      const basenamesJson = this.doc.getExternalImageBasenames();
+      const basenamesJson = this.openDoc.getExternalImageBasenames();
       const basenames: string[] = JSON.parse(basenamesJson);
       if (basenames.length === 0) return;
       console.log(`[WasmBridge] 외부 image 영역 영역 ${basenames.length}개 영역 영역 fetch 시도`);
@@ -704,7 +786,7 @@ export class WasmBridge {
           // 영역 영역 한컴 viewer 정합 (resolved local path 영역 영역).
           const filePathHeader = res.headers.get('X-File-Path');
           const displayPath = filePathHeader ? decodeURI(filePathHeader) : '';
-          const injected = this.doc.injectExternalImage(name, new Uint8Array(buf), displayPath);
+          const injected = this.doc!.injectExternalImage(name, new Uint8Array(buf), displayPath);
           totalInjected += injected;
           console.log(`[WasmBridge] 외부 image inject: ${name} → ${displayPath || url} (${buf.byteLength} bytes, ${injected} 영역)`);
         } catch (e) {
@@ -723,7 +805,7 @@ export class WasmBridge {
 
   /** 메인 뷰에 문서가 올라와 있는지(비교 보조 WasmBridge 등과 구분). */
   hasLoadedDocument(): boolean {
-    return this.doc != null;
+    return this.openDoc != null;
   }
 
   createNewDocument(): DocumentInfo {
@@ -940,7 +1022,7 @@ export class WasmBridge {
   }
 
   getSourceFormat(): string {
-    return this._pdfImport ? 'pdf' : this.doc?.getSourceFormat?.() ?? 'hwp';
+    return this._pdfImport ? 'pdf' : this.openDoc?.getSourceFormat?.() ?? 'hwp';
   }
 
   getHmlOpenMetadata(): HmlOpenMetadata | null {
@@ -1100,7 +1182,7 @@ export class WasmBridge {
 
   /** 승인된 공급원의 실제 프로그램을 측정·paint의 공통 문서 환경으로 선택한다. */
   async prepareDeclaredFontEnvironment(backend = 'canvas2d'): Promise<boolean> {
-    const doc = this.doc;
+    const doc = this.openDoc;
     // Browser-local programs are shared by Canvas2D and CanvasKit. The optional
     // host layout provider remains scoped to Canvas2D, including its teardown.
     if (!doc) return false;
@@ -1115,7 +1197,7 @@ export class WasmBridge {
     const generation = this._documentGeneration;
     const request = ++this.automaticFontRequest;
     const hostGeneration = getHostFontState().generation;
-    const current = () => this.doc === doc && this._documentGeneration === generation
+    const current = () => this.openDoc === doc && this._documentGeneration === generation
       && this.automaticFontRequest === request && getHostFontState().generation === hostGeneration;
     const plan = JSON.parse(api.getDocumentFontSelectionPlan()) as DocumentFontSelectionPlan;
     // 사용자 명시 환경을 자동 선택으로 덮어쓰지 않는다.
@@ -1173,14 +1255,19 @@ export class WasmBridge {
 
   getDocumentInfo(): DocumentInfo {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    return JSON.parse(this.doc.getDocumentInfo());
+    return this.getOpeningInfo();
+  }
+
+  /** Does not start the first layout. `pageCount` is not correct while that layout waits. */
+  getOpeningInfo(): DocumentInfo {
+    return JSON.parse(this.openDoc!.getDocumentInfo());
   }
 
   /** 열거에서 빠진 문서 원본 글꼴도 재감지의 확인 후보에 포함한다. */
   getDocumentFontCandidates(): string[] {
-    if (!this.doc) return [];
-    const api = this.doc as unknown as Partial<DocumentFontEnvironmentApi>;
-    const names = [...(this.getDocumentInfo().fontsUsed ?? [])];
+    if (!this.openDoc) return [];
+    const api = this.openDoc as unknown as Partial<DocumentFontEnvironmentApi>;
+    const names = [...(this.getOpeningInfo().fontsUsed ?? [])];
     if (typeof api.getDocumentFontSelectionPlan === 'function') {
       const plan = JSON.parse(api.getDocumentFontSelectionPlan()) as DocumentFontSelectionPlan;
       names.push(...plan.requests.flatMap(request => [request.source, ...request.primary, ...request.substitute]));

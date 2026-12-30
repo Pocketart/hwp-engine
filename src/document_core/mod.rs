@@ -28,6 +28,11 @@ pub use pdf_import_session::PdfImportSession;
 pub mod builders;
 mod canvas_metric_requests;
 mod canvas_metrics;
+mod first_layout;
+pub(crate) use first_layout::FirstLayout;
+mod kept_layout;
+mod kept_page_fonts;
+mod kept_width_requests;
 mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod range_history;
@@ -48,7 +53,9 @@ mod kept_positions;
 mod loaded_frame_restore;
 mod table_reflow_owners;
 mod tac_host_rows;
-pub use canvas_metric_requests::{CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest};
+pub use canvas_metric_requests::{
+    CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest, NewCanvasMetricBatch,
+};
 pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };
@@ -263,7 +270,7 @@ enum PrintSolidFillPrefix {
 
 /// 마지막 전체 무효화 이후 내용이 달라질 수 있는 쪽만 별도로 기록한다.
 /// 캐시에서 트리가 축출돼도 이전 쪽의 래스터가 유효할 수 있어 슬롯과 수명을 분리한다.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct PageGenerations {
     sequence: u64,
     baseline: u64,
@@ -314,6 +321,11 @@ pub struct DocumentCore {
     pub(crate) styles: ResolvedStyleSet,
     native_pua_fonts: std::sync::Arc<crate::renderer::native_pua_fonts::NativePuaFonts>,
     pub(crate) canvas_metrics: Option<canvas_metrics::CanvasMetricSession>,
+    /// The layout with the other widths, while the document stays the same.
+    kept_layout: Option<Box<kept_layout::KeptLayout>>,
+    /// The document is open, but `finish_opening` was not called yet. No function does a layout.
+    first_layout_waits: bool,
+    kept_page_fonts: RefCell<kept_page_fonts::KeptPageFonts>,
     // Preserve request identity across document and font-session replacement.
     last_canvas_metric_ticket: u64,
     pub(crate) legacy_font_outlines: crate::renderer::legacy_font_outline::HftOutlineFonts,
@@ -838,6 +850,9 @@ impl DocumentCore {
             styles: ResolvedStyleSet::default(),
             native_pua_fonts: Default::default(),
             canvas_metrics: None,
+            kept_layout: None,
+            first_layout_waits: false,
+            kept_page_fonts: Default::default(),
             last_canvas_metric_ticket: 0,
             legacy_font_outlines: Default::default(),
             metafile_fonts: Default::default(),

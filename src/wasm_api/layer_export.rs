@@ -137,6 +137,17 @@ impl HwpDocument {
     }
 }
 
+#[wasm_bindgen]
+impl HwpDocument {
+    /// The fonts that all pages ask for, without the pages: `{"text":[[families,bold,italic]],"equations":[family],
+    /// "enclosed":false}`. The list of a page is kept until its content changes.
+    #[wasm_bindgen(js_name = getUsedFonts)]
+    pub fn get_used_fonts_js(&self) -> Result<String, JsValue> {
+        let fonts = self.used_fonts().map_err(JsValue::from)?;
+        serde_json::to_string(&fonts).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+}
+
 // Build, serialize and adapt resources in one hot call: otherwise a cold builder
 // can populate caches with old paint before a hot JSON writer reads them.
 pub(crate) fn export_text_json_impl(

@@ -46,6 +46,7 @@ pub(crate) fn read_hwp5_body_text_section_limited(
 }
 
 pub mod bench;
+pub mod browser_width_counters;
 pub mod core_pages_probe;
 pub(crate) mod env;
 pub mod file_counters;

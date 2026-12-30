@@ -1,5 +1,6 @@
 //! Backend-bound metric ownership. Font data is render state, never document IR.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::error::HwpError;
@@ -15,6 +16,9 @@ pub(crate) struct CanvasMetricSession {
     store: SupplementalMetricStore,
     enabled: bool,
     pub(super) pending: Option<super::canvas_metric_requests::PendingCanvasRequests>,
+    /// The font of each request that the store has a width for.
+    pub(super) registered: BTreeMap<String, String>,
+    pub(super) kept: super::kept_width_requests::KeptWidthRequests,
 }
 
 impl CanvasMetricSession {
@@ -59,6 +63,8 @@ impl DocumentCore {
             store: SupplementalMetricStore::new(context),
             enabled: false,
             pending: None,
+            registered: BTreeMap::new(),
+            kept: Default::default(),
         }); // dropping the old owner invalidates retained TextStyles too
         self.styles.supplemental_metrics = None;
         if was_active {
@@ -83,6 +89,7 @@ impl DocumentCore {
             .ok_or(MetricError::ContextMismatch)?;
         let before = session.store.snapshot();
         session.store.replace(context, entries)?;
+        session.registered.clear();
         let after = session.store.snapshot();
         let changed = match (&before, &after) {
             (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
@@ -115,7 +122,7 @@ impl DocumentCore {
             return Ok(false);
         }
         session.enabled = enabled;
-        self.rebuild_derived_state();
+        self.change_layout_widths();
         Ok(true)
     }
 

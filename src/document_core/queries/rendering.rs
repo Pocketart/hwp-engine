@@ -1420,7 +1420,7 @@ impl DocumentCore {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
-        if self.viewport_layout.is_some() {
+        if self.viewport_layout.is_some() || self.first_layout_waits() {
             self.composed.clear();
             self.composed
                 .resize_with(self.document.sections.len(), Vec::new);
@@ -6020,6 +6020,13 @@ impl DocumentCore {
         clean_prefix: usize,
     ) -> Result<(), S::Error> {
         self.pending_pagination_job = None;
+        self.kept_layout = None;
+        if self.first_layout_waits() {
+            return Ok(());
+        }
+        if self.dirty_sections.iter().all(|&dirty| dirty) {
+            crate::diagnostics::browser_width_counters::record_full_layout();
+        }
         let sec_count = self.document.sections.len().max(1);
         let empty_breaks: Vec<std::collections::HashSet<usize>> = {
             let mut out = storage.vec(sec_count)?;

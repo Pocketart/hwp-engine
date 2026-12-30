@@ -87,6 +87,11 @@ pub(crate) struct EnclosedGeometry {
     pub(crate) inner_y: f64,
 }
 
+/// True: the frame and the inner text are drawn. False: the glyph of the font is drawn.
+pub(crate) fn has_metrics(glyph: EnclosedPua) -> bool {
+    geometry(glyph, 1.0).is_some()
+}
+
 /// 글자 원점·baseline 기준 기하. 동봉 메트릭이 없는 다자리 네모 숫자는 `None`이다.
 pub(crate) fn geometry(glyph: EnclosedPua, font_size: f64) -> Option<EnclosedGeometry> {
     let metrics = metrics();

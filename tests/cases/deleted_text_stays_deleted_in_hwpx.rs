@@ -156,6 +156,63 @@ fn each_change_at_the_end_of_a_paragraph_contains_the_end() {
     assert_eq!(ends, [159, 10, 95]);
 }
 
+/// The start of each stored line, for each paragraph of a section. A paragraph without lines has an empty list.
+fn line_starts(section: &str) -> Vec<Vec<u32>> {
+    let (mut all, mut open) = (Vec::new(), Vec::new());
+    for tag in section.split('<').skip(1) {
+        if tag.starts_with("hp:p ") {
+            open.push(all.len());
+            all.push(Vec::new());
+        } else if tag.starts_with("/hp:p>") {
+            open.pop();
+        } else if let Some(line) = tag.strip_prefix("hp:lineseg ") {
+            // A line without a height only says that the source has no line.
+            if !line.contains(r#" vertsize="0" textheight="0""#) {
+                let start = line.split('"').nth(1).unwrap().parse().unwrap();
+                all[*open.last().unwrap()].push(start);
+            }
+        }
+    }
+    all
+}
+
+/// The first of the joined paragraphs has the stored lines of all. Without them, Hancom's program writes the text of
+/// three lines into one line.
+#[test]
+fn joined_paragraphs_keep_their_stored_lines() {
+    let saved = save(&open(&read(CHANGED_TEXT)));
+    let starts = line_starts(&part(saved.bytes(), "Contents/section0.xml"));
+    let of_hancom = read(CHANGED_TEXT_OF_HANCOM);
+    let of_hancom = line_starts(&part(&of_hancom, "Contents/section0.xml"));
+    assert_eq!(starts.len(), of_hancom.len());
+    for (index, expected) in of_hancom.iter().enumerate() {
+        // Hancom's program left out the line of one paragraph. The HWP has this line.
+        if !expected.is_empty() {
+            assert_eq!(&starts[index], expected, "paragraph {index}");
+        }
+    }
+    assert_eq!(starts[7], [0, 97, 119]);
+
+    let saved = save(&open(&read(DELETED_SECTIONS)));
+    let starts = line_starts(&part(saved.bytes(), "Contents/section0.xml"));
+    assert_eq!(starts[172], [0, 61]);
+}
+
+/// The reader finds the same pages in the saved file, with the lines of joined paragraphs.
+#[test]
+fn the_saved_text_has_the_pages_of_the_source() {
+    for sample in [
+        CHANGED_TEXT,
+        DELETED_SECTIONS,
+        DELETED_SECTIONS_WITHOUT_SCRIPTS,
+    ] {
+        let source = open(&read(sample));
+        let saved = open(save(&source).bytes());
+        assert_eq!(saved.page_count(), source.page_count(), "{sample}");
+        assert_eq!(text(&saved), text(&source), "{sample}");
+    }
+}
+
 #[test]
 fn the_saved_changes_are_those_of_hancom() {
     let source = open(&read(CHANGED_TEXT));

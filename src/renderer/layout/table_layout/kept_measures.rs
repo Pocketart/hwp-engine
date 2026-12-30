@@ -11,7 +11,7 @@
 //! Measuring also leaves something behind for the tables inside: the mark that they are
 //! nested and the plan of their rows. A kept measurement leaves the same behind.
 //!
-//! Only what was asked for in the last two passes over a section is kept.
+//! Only what was asked for in the last two passes over a section is kept, with the parts that it was made from.
 
 use super::row_physical_band::CutHeight;
 use super::{CellUnit, LayoutEngine, ResolvedStyleSet};
@@ -21,13 +21,14 @@ use crate::model::paragraph::{LineSeg, NumberingMarker, Paragraph};
 use crate::model::shape::{CommonObjAttr, ShapeComponentAttr};
 use crate::model::table::{Cell, Table};
 use crate::model::Padding;
+use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::height_measurer::MeasuredTable;
 use crate::renderer::kept::{hash_debug, lock, Fold, TwoPasses};
 use crate::renderer::page_number::visit_child_paragraphs;
 use crate::renderer::render_normalization::RenderNormalizationOverlay;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 /// Tables nested deeper than this are measured in every pass.
 const MAX_KEPT_DEPTH: usize = 16;
@@ -50,10 +51,15 @@ pub(super) enum Answer {
     CellUnits(Arc<Vec<CellUnit>>),
     RowHeights(Arc<[f64]>),
     WholeRow(f64),
+    Lines(Arc<ComposedParagraph>),
 }
 
-struct Kept {
+pub(super) struct Kept {
     answer: Answer,
+    /// The answers that the units of a cell were made from. They live as long as these units, so that the next edit in
+    /// the cell finds them, also when many passes did not ask for them.
+    #[allow(dead_code)]
+    parts: Vec<Arc<Kept>>,
     /// State of the tables that measuring changed, by their place in `KnownTable::tables`.
     left_behind: Vec<(usize, TableState)>,
     declared_trust_allowed: bool,
@@ -68,6 +74,8 @@ struct TableState {
 #[derive(Default)]
 struct Generations {
     answers: TwoPasses<Key, Arc<Kept>>,
+    /// Every answer that is still in use, also as a part of another one.
+    alive: HashMap<Key, Weak<Kept>>,
     settled: TwoPasses<u64, ()>,
     measured: MeasuredTables,
 }
@@ -112,13 +120,38 @@ pub(crate) struct KeptMeasuresLink {
     resets: usize,
     /// Digest of the state of a table and those inside, with `(resets, changed.len())`.
     states: HashMap<usize, ((usize, usize), u64)>,
+    /// None: nobody collects them.
+    parts: Option<Parts>,
+}
+
+/// The answers used since `begin_parts`.
+#[derive(Default)]
+pub(super) struct Parts {
+    used: Vec<Arc<Kept>>,
+    /// Lines that this measurement made itself. A second paragraph with the same content uses them too.
+    new_lines: HashSet<Key>,
+}
+
+impl Generations {
+    fn answer(&mut self, key: Key) -> Option<Arc<Kept>> {
+        if let Some(kept) = self.answers.get(key) {
+            return Some(kept);
+        }
+        let kept = self.alive.get(&key)?.upgrade()?;
+        self.answers.insert(key, Arc::clone(&kept));
+        Some(kept)
+    }
 }
 
 impl KeptMeasures {
     /// Whoever changes fonts or styles calls `forget`. Everything else is in the keys.
     pub(crate) fn begin_pass(&self, section: usize) -> KeptMeasuresPass {
         let generations = self.section(section);
-        lock(&generations).answers.turn();
+        {
+            let mut generations = lock(&generations);
+            generations.answers.turn();
+            generations.alive.retain(|_, kept| kept.strong_count() > 0);
+        }
         KeptMeasuresPass {
             generations,
             known: Default::default(),
@@ -848,6 +881,89 @@ impl LayoutEngine {
         })
     }
 
+    /// The place for the lines of one paragraph of a cell. An edit in a cell changes the key of its own paragraph and
+    /// not the keys of the others. None for a temporary copy of a cell.
+    fn kept_lines_slot(
+        &self,
+        cell: &Cell,
+        paragraph: &Paragraph,
+        inner_width: f64,
+        styles: &ResolvedStyleSet,
+    ) -> Option<KeptSlot> {
+        let (generations, known) = {
+            let link = self.kept_measures.borrow();
+            let pass = link.pass.as_ref()?;
+            (Arc::clone(&pass.generations), Arc::clone(&pass.known))
+        };
+        let mut about = Fold::new();
+        let mut tables = Vec::new();
+        {
+            let overlay = self.render_normalization.borrow();
+            if !overlay.owns_source(cell) {
+                return None;
+            }
+            let digest = Digest {
+                known: &known,
+                overlay: &overlay,
+                moved: false,
+            };
+            digest.paragraph(paragraph, 1, &mut tables, &mut about)?;
+            for control in &paragraph.controls {
+                if let Control::Table(table) = control {
+                    let inner = digest.table(table, 2)?;
+                    self.table_states_digest(&inner.tables).hash(&mut about);
+                }
+            }
+        }
+        self.hash_measuring_context(styles, &mut about);
+        let mut asked = Fold::new();
+        (3_u8, cell.text_direction, cell.line_wrap).hash(&mut asked);
+        inner_width.to_bits().hash(&mut asked);
+        let link = self.kept_measures.borrow();
+        Some(KeptSlot {
+            generations,
+            key: (about.finish(), asked.finish()),
+            tables: tables.into(),
+            started: (link.resets, link.changed.len()),
+        })
+    }
+
+    /// The lines of one paragraph for the units of its cell.
+    pub(super) fn kept_cell_unit_paragraph(
+        &self,
+        cell: &Cell,
+        paragraph: &Paragraph,
+        inner_width: f64,
+        styles: &ResolvedStyleSet,
+    ) -> Arc<ComposedParagraph> {
+        let slot = self.kept_lines_slot(cell, paragraph, inner_width, styles);
+        let kept = slot.as_ref().and_then(|slot| self.kept_answer(slot));
+        if let Some(Answer::Lines(lines)) = kept {
+            // The counter is for paragraphs without lines from an earlier measurement.
+            let link = self.kept_measures.borrow();
+            let new = |parts: &Parts| slot.is_some_and(|slot| parts.new_lines.contains(&slot.key));
+            if link.parts.as_ref().is_some_and(new) {
+                crate::diagnostics::perf_counters::record_cell_unit_paragraphs(1);
+            }
+            return lines;
+        }
+        crate::diagnostics::perf_counters::record_cell_unit_paragraphs(1);
+        let lines = Arc::new(self.compose_cell_unit_paragraph(
+            paragraph,
+            cell.text_direction,
+            cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
+            inner_width,
+            styles,
+        ));
+        if let Some(slot) = slot {
+            if let Some(parts) = &mut self.kept_measures.borrow_mut().parts {
+                parts.new_lines.insert(slot.key);
+            }
+            self.keep_answer(slot, Answer::Lines(lines.clone()));
+        }
+        lines
+    }
+
     /// State of this engine, outside of the table, that measuring can read.
     fn hash_measuring_context(&self, styles: &ResolvedStyleSet, hasher: &mut impl Hasher) {
         self.profile.get().hash(hasher);
@@ -882,7 +998,10 @@ impl LayoutEngine {
     }
 
     pub(super) fn kept_answer(&self, slot: &KeptSlot) -> Option<Answer> {
-        let kept = lock(&slot.generations).answers.get(slot.key)?;
+        let kept = lock(&slot.generations).answer(slot.key)?;
+        if let Some(parts) = &mut self.kept_measures.borrow_mut().parts {
+            parts.used.push(Arc::clone(&kept));
+        }
         for (place, state) in &kept.left_behind {
             let table = slot.tables[*place];
             if state.nested && self.nested_table_ptrs.borrow_mut().insert(table) {
@@ -896,7 +1015,30 @@ impl LayoutEngine {
         Some(kept.answer.clone())
     }
 
+    /// Collects the answers that the units of a cell are made from. `end_parts` needs the result.
+    pub(super) fn begin_parts(&self) -> Option<Parts> {
+        (self.kept_measures.borrow_mut().parts).replace(Parts::default())
+    }
+
+    pub(super) fn end_parts(&self, outer: Option<Parts>) -> Vec<Arc<Kept>> {
+        let mut parts = std::mem::replace(&mut self.kept_measures.borrow_mut().parts, outer)
+            .unwrap_or_default()
+            .used;
+        parts.sort_unstable_by_key(Arc::as_ptr);
+        parts.dedup_by(|a, b| Arc::ptr_eq(a, b));
+        parts
+    }
+
     pub(super) fn keep_answer(&self, slot: KeptSlot, answer: Answer) {
+        self.keep_answer_with_parts(slot, answer, Vec::new());
+    }
+
+    pub(super) fn keep_answer_with_parts(
+        &self,
+        slot: KeptSlot,
+        answer: Answer,
+        parts: Vec<Arc<Kept>>,
+    ) {
         let mut left_behind = Vec::new();
         {
             let link = self.kept_measures.borrow();
@@ -923,13 +1065,17 @@ impl LayoutEngine {
                 }
             }
         }
-        lock(&slot.generations).answers.insert(
-            slot.key,
-            Arc::new(Kept {
-                answer,
-                left_behind,
-                declared_trust_allowed: self.declared_trust_allowed.get(),
-            }),
-        );
+        let kept = Arc::new(Kept {
+            answer,
+            parts,
+            left_behind,
+            declared_trust_allowed: self.declared_trust_allowed.get(),
+        });
+        if let Some(parts) = &mut self.kept_measures.borrow_mut().parts {
+            parts.used.push(Arc::clone(&kept));
+        }
+        let mut generations = lock(&slot.generations);
+        generations.alive.insert(slot.key, Arc::downgrade(&kept));
+        generations.answers.insert(slot.key, kept);
     }
 }

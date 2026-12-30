@@ -23,7 +23,7 @@ await runTest('Issue #5987 MessagePort 암호 내보내기와 호스트 저장 �
     const studio = editor.element.contentWindow;
     const wasm = studio.__wasm;
     const store = await studio.eval('import("/src/recovery/autosave-store.ts")');
-    const { HwpDocument, default: initWasm } = await import('/rhwp.js');
+    const { HwpDocument, default: initWasm } = await import(editorUrl.replace('/npm/editor/index.js', '/pkg/rhwp.js'));
     await initWasm();
     const checks = {};
     const sample = await fetch('/samples/footnote-01.hwp').then(response => response.arrayBuffer());

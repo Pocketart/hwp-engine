@@ -233,13 +233,15 @@ impl DocumentCore {
             return Vec::new();
         };
         let base = self.global_page_base_for_section(section);
-        let mut pages: Vec<u32> = result
-            .control_pages
-            .of(&result.pages)
+        let record = result.control_pages.of(&result.pages);
+        let mut pages: Vec<u32> = record
             .of_control(para, control)
             .iter()
-            .map(|(_, place)| base + place.page)
+            .map(|(_, place)| place.page)
+            .chain(record.rests_of(para, control))
+            .map(|page| base + page)
             .collect();
+        pages.sort_unstable();
         pages.dedup();
         if pages.is_empty() {
             pages = self

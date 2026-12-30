@@ -704,7 +704,9 @@ async function initialize(): Promise<void> {
             await prepareHostFontCatalog();
             if (generation !== getHostFontState().generation || documentGeneration !== wasm.documentGeneration) return;
             const records = new Map<string, LocalFontRecord>();
-            for (let page = 0; page < wasm.pageCount; page++) {
+            const used = renderProfile === 'screen' ? wasm.usedHostFonts() : null;
+            for (const record of used ?? []) records.set(localFontFaceKey(record), record);
+            for (let page = 0; !used && page < wasm.pageCount; page++) {
               for (const record of collectHostFontRequests(wasm.getPageLayerTreeObject(page, renderProfile, { forScreenReplay: true }))) {
                 records.set(localFontFaceKey(record), record);
               }

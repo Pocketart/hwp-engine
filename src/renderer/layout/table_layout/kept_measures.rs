@@ -176,6 +176,7 @@ impl KeptMeasuresPass {
         let known = Digest {
             known: &self.known,
             overlay,
+            moved: false,
         }
         .table(table, 0)?;
         let mut hasher = Fold::new();
@@ -216,6 +217,7 @@ impl SettledTables {
         let known = Digest {
             known: &KnownTables::default(),
             overlay: &RenderNormalizationOverlay::default(),
+            moved: false,
         }
         .table(table, 0)?;
         let mut hasher = Fold::new();
@@ -440,6 +442,19 @@ pub(crate) fn paragraph_digest(paragraph: &Paragraph) -> Option<u64> {
     Digest {
         known: &KnownTables::default(),
         overlay: &RenderNormalizationOverlay::default(),
+        moved: false,
+    }
+    .paragraph(paragraph, 0, &mut Vec::new(), &mut hasher)?;
+    Some(hasher.finish())
+}
+
+/// All of a paragraph with its tables, but not how far down it is: an edit above moves it without another change.
+pub(crate) fn paragraph_content_digest(paragraph: &Paragraph) -> Option<u64> {
+    let mut hasher = Fold::new();
+    Digest {
+        known: &KnownTables::default(),
+        overlay: &RenderNormalizationOverlay::default(),
+        moved: true,
     }
     .paragraph(paragraph, 0, &mut Vec::new(), &mut hasher)?;
     Some(hasher.finish())
@@ -448,6 +463,8 @@ pub(crate) fn paragraph_digest(paragraph: &Paragraph) -> Option<u64> {
 struct Digest<'a> {
     known: &'a KnownTables,
     overlay: &'a RenderNormalizationOverlay,
+    /// The answer does not follow from the vertical positions of lines.
+    moved: bool,
 }
 
 impl Digest<'_> {
@@ -614,12 +631,16 @@ impl Digest<'_> {
         (nb_space_control_indices, hwp3_saved_space_corrections).hash(h);
         (layout_object_projection, layout_float_band).hash(h);
         (layout_field_values, hwpx_axis_shift, layout_only_fill_lines).hash(h);
-        (source_line_seg_vertical_pos, rebuilt_source_line_frame).hash(h);
-        (layout_stored_first_origin, layout_owns_row_height).hash(h);
+        (rebuilt_source_line_frame, layout_owns_row_height).hash(h);
+        if !self.moved {
+            (source_line_seg_vertical_pos, layout_stored_first_origin).hash(h);
+        }
         (layout_rebased_body_axis, ctrl_data_records, char_count_msb).hash(h);
         (raw_header_extra, has_para_text, tab_extended).hash(h);
         (stored_text_partition_dirty, cell_format_vpos_dirty).hash(h);
-        (cell_vpos_reset, stored_flow_shifted).hash(h);
+        if !self.moved {
+            (cell_vpos_reset, stored_flow_shifted).hash(h);
+        }
         (cell_lines_edited, created_table_cell).hash(h);
         std::mem::discriminant(column_type).hash(h);
         char_shapes.len().hash(h);
@@ -628,7 +649,13 @@ impl Digest<'_> {
         }
         line_segs.len().hash(h);
         for line in line_segs {
-            hash_line(line, h);
+            if self.moved {
+                let mut line = line.clone();
+                line.vertical_pos = 0;
+                hash_line(&line, h);
+            } else {
+                hash_line(line, h);
+            }
         }
         hash_marker(numbering_marker, h);
         // Rarely set. Their formatted form is slower but names every field.
@@ -796,6 +823,7 @@ impl LayoutEngine {
             Digest {
                 known: &known,
                 overlay: &overlay,
+                moved: false,
             }
             .table(table, 0)?
         };

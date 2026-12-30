@@ -11,7 +11,7 @@ import { NativePuaFontSession, type NativePuaFontDocument } from './native-pua-f
 import { CanvasFontResolutionScope } from './canvas-font-resolution-scope';
 import { MetafileFontSession, type MetafileFontDocument } from './metafile-font-session';
 import { releaseHostLayoutPrograms, hostFontLayoutEnabled, hasHostFontProvider, prepareHostFontCatalog, getHostFontState, getLocalFontState, localFontFaceKey, resolveRendererLocalFontCandidates, type LocalFontRecord } from './local-fonts';
-import { collectHostFontRequests } from './host-font-requests';
+import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-requests';
 import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric-session';
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
@@ -402,12 +402,25 @@ export class WasmBridge {
     return changed;
   }
 
+  /** The fonts of the host that the pages on the screen ask for. Null: the engine is too old for the question. */
+  usedHostFonts(): LocalFontRecord[] | null {
+    const doc = this.doc as unknown as { getUsedFonts?: () => string } | null;
+    return doc?.getUsedFonts ? resolveUsedHostFonts(JSON.parse(doc.getUsedFonts())) : null;
+  }
+
   private collectDocumentHostFontRequests(
     doc: HwpDocument | null, provider: number, editedPage: number | null,
   ): LocalFontRecord[] {
     // Full preparation starts from portable layout. A page-local edit refers to the
     // current screen layout, whose cuts can differ when supplemental metrics are on.
     const collectRequests = () => {
+      const used = this.usedHostFonts();
+      if (used) {
+        // The engine keeps the list of each page, also when an edit moves the page.
+        const selected = new Map([...used, ...this.nativePuaFonts.records(doc as unknown as NativePuaFontDocument | null)]
+          .map(record => [localFontFaceKey(record), record]));
+        return [...selected.values()];
+      }
       const canvasMetrics = this.canvasMetricDocument()?.canvasMetricsActive() ?? false;
       const count = this.pageCount;
       const cached = this.pageHostFontRequests;

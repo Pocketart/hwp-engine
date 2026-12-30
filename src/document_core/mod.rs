@@ -28,6 +28,7 @@ pub use pdf_import_session::PdfImportSession;
 pub mod builders;
 mod canvas_metric_requests;
 mod canvas_metrics;
+mod kept_page_fonts;
 mod kept_width_requests;
 mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
@@ -314,6 +315,7 @@ pub struct DocumentCore {
     pub(crate) styles: ResolvedStyleSet,
     native_pua_fonts: std::sync::Arc<crate::renderer::native_pua_fonts::NativePuaFonts>,
     pub(crate) canvas_metrics: Option<canvas_metrics::CanvasMetricSession>,
+    kept_page_fonts: RefCell<kept_page_fonts::KeptPageFonts>,
     // Preserve request identity across document and font-session replacement.
     last_canvas_metric_ticket: u64,
     pub(crate) legacy_font_outlines: crate::renderer::legacy_font_outline::HftOutlineFonts,
@@ -833,6 +835,7 @@ impl DocumentCore {
             styles: ResolvedStyleSet::default(),
             native_pua_fonts: Default::default(),
             canvas_metrics: None,
+            kept_page_fonts: Default::default(),
             last_canvas_metric_ticket: 0,
             legacy_font_outlines: Default::default(),
             metafile_fonts: Default::default(),

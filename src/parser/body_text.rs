@@ -22,6 +22,7 @@ use super::record::Record;
 use super::tags;
 
 mod drawing_text_structure;
+mod section_start;
 
 use crate::model::control::{Control, UnknownControl};
 use crate::model::document::{RawRecord, Section, SectionDef};
@@ -127,7 +128,10 @@ pub(super) fn parse_section_with_previous(
             }
 
             let para_records = &records[start..idx];
-            let paragraph = parse_paragraph(para_records)?;
+            let mut paragraph = parse_paragraph(para_records)?;
+            if !section.paragraphs.is_empty() {
+                section_start::mark(&mut paragraph);
+            }
 
             // 구역 정의 추출
             for ctrl in &paragraph.controls {

@@ -5337,7 +5337,7 @@ impl DocumentCore {
         lines(&old) != lines(&self.composed[section_idx][para_idx])
     }
 
-    /// composed 벡터에 새 문단 항목을 삽입한다 (문단 분할/붙여넣기 후).
+    /// Call this after an edit added this paragraph.
     pub(crate) fn insert_composed_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
         if self.viewport_layout.is_some() && para_idx > self.composed[section_idx].len() {
@@ -5354,22 +5354,18 @@ impl DocumentCore {
         let composed = compose_paragraph_with_horizontal_shaping(para, &self.styles);
         self.composed[section_idx].insert(para_idx, composed);
         self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx, true);
-        // measured_sections: 인덱스 조정으로 기존 측정값 재사용 (전체 재측정 회피)
+        // The measurements of the other paragraphs stay.
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_insert(para_idx);
         }
-        // dirty_paragraphs: 삽입된 문단과 분할 원본만 dirty 표시
-        if section_idx < self.dirty_paragraphs.len() {
+        // Without a list, an edit before this one asks for the measurements of all paragraphs.
+        if let Some(Some(bits)) = self.dirty_paragraphs.get_mut(section_idx) {
             let para_count = self.document.sections[section_idx].paragraphs.len();
-            let bits =
-                self.dirty_paragraphs[section_idx].get_or_insert_with(|| vec![false; para_count]);
-            // 기존 비트맵에 삽입 위치 추가 (후속 인덱스 shift)
             if para_idx <= bits.len() {
                 bits.insert(para_idx, true);
             }
-            // 비트맵 길이를 문단 수에 맞춤
             bits.resize(para_count, false);
-            // 분할 원본 문단도 dirty
+            // The paragraph before can be the first half of a split one.
             if para_idx > 0 {
                 bits[para_idx - 1] = true;
             }
@@ -5381,7 +5377,7 @@ impl DocumentCore {
         self.para_offset[section_idx] += 1;
     }
 
-    /// composed 벡터에서 문단 항목을 제거한다 (문단 병합/삭제 후).
+    /// Call this after an edit removed this paragraph.
     pub(crate) fn remove_composed_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
         if para_idx < self.composed[section_idx].len() {
@@ -5389,20 +5385,17 @@ impl DocumentCore {
         }
         let joined = para_idx.saturating_sub(1);
         self.mark_section_dirty_here(section_idx, joined..=joined, true);
-        // measured_sections: 인덱스 조정으로 기존 측정값 재사용
+        // The measurements of the other paragraphs stay.
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_remove(para_idx);
         }
-        // dirty_paragraphs: 병합 대상 문단만 dirty 표시
-        if section_idx < self.dirty_paragraphs.len() {
+        if let Some(Some(bits)) = self.dirty_paragraphs.get_mut(section_idx) {
             let para_count = self.document.sections[section_idx].paragraphs.len();
-            let bits =
-                self.dirty_paragraphs[section_idx].get_or_insert_with(|| vec![false; para_count]);
             if para_idx < bits.len() {
                 bits.remove(para_idx);
             }
             bits.resize(para_count, false);
-            // 병합 결과 문단 dirty
+            // The joined paragraph.
             if para_idx < bits.len() {
                 bits[para_idx] = true;
             }

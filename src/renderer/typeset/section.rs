@@ -10,6 +10,7 @@ use crate::renderer::typeset::{
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
+mod band_below_frame;
 mod boundary;
 mod columns;
 mod controls;

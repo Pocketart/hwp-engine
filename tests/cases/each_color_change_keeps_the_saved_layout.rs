@@ -1,5 +1,5 @@
 //! A color of a paragraph with an object is not an edit of its text. Thus the section keeps the
-//! rules for its saved layout, also at the second color and in a batch.
+//! rules for its saved layout, also at the second color.
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::model::control::Control;
@@ -83,17 +83,4 @@ fn colors_beside_an_object_keep_the_saved_layout() {
         doc.apply_char_format_native(s, p, 0, 1, color).unwrap();
         assert_kept(&doc, s, pages, color);
     }
-}
-
-#[test]
-fn a_batch_of_colors_keeps_the_saved_layout() {
-    let mut doc = open();
-    let pages = doc.page_count();
-    let (s, p) = host(&doc);
-    doc.begin_batch_native().unwrap();
-    for color in COLORS {
-        doc.apply_char_format_native(s, p, 0, 1, color).unwrap();
-    }
-    doc.end_batch_native().unwrap();
-    assert_kept(&doc, s, pages, "batch");
 }

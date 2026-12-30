@@ -11,9 +11,18 @@ impl DocumentCore {
     /// 한컴의 물리 쪽 reset 또는 일반 2열 셀의 저장 줄은 대상이 아니다.
     /// 재래핑과 세로 사다리는 편집 경로의 공통 producer를 그대로 사용한다.
     pub(super) fn repair_reparsed_split_cell_cache(&mut self) {
-        if self.source_format != crate::parser::FileFormat::Hwp {
+        // An HWPX from such an HWP has the repaired lines. It has no line for a paragraph with a tab
+        // that is not measured, and for a formula with a new line. The same function must make them.
+        let from_hwp = self.document.layout_profile().hwp5_origin_hwpx();
+        if self.source_format != crate::parser::FileFormat::Hwp && !from_hwp {
             return;
         }
+        let missing = |paragraph: &crate::model::paragraph::Paragraph| {
+            from_hwp
+                && paragraph.line_segs.is_empty()
+                && (paragraph.text.chars().any(|ch| !ch.is_whitespace())
+                    || (paragraph.controls.iter()).any(|c| matches!(c, Control::Equation(_))))
+        };
         // 원본 프로그램 등록 뒤의 유효 스타일이다. 편집 producer도
         // resolve_render_styles를 사용하므로 초기 self.styles로 재추정하지 않는다.
         let styles = self.resolve_render_styles();
@@ -99,8 +108,8 @@ impl DocumentCore {
                             .iter()
                             .all(|control| matches!(control, Control::Table(_)));
                     if table_only_host
-                        || source.line_segs.is_empty()
-                        || source.line_segs.iter().all(|line| line.segment_width == 0)
+                        || (!missing(source)
+                            && source.line_segs.iter().all(|line| line.segment_width == 0))
                     {
                         continue;
                     }
@@ -111,10 +120,11 @@ impl DocumentCore {
                     );
                     let horizontal = frame.effective();
                     if !frame.is_usable()
-                        || source.line_segs.iter().all(|line| {
-                            line.column_start == horizontal.start
-                                && line.segment_width == frame.width_hwp()
-                        })
+                        || (!missing(source)
+                            && source.line_segs.iter().all(|line| {
+                                line.column_start == horizontal.start
+                                    && line.segment_width == frame.width_hwp()
+                            }))
                     {
                         continue;
                     }

@@ -121,7 +121,7 @@ pub(in crate::renderer::typeset) fn format_paragraph_for_flow_with_storage<
         // 저장 HWP 본문 끝의 각 출처 줄을 큰 줄 상자로 다시 합산하면
         // 원본에서 한 쪽에 담긴 마지막 줄만 다음 쪽으로 밀릴 수 있다.
         let controls_preserve_body_span = para.controls.is_empty()
-            || (ctx.profile().native_hwp5_layout()
+            || (ctx.profile().hwp5_stored_pagination_layout()
                 && !ctx.profile().session_edited()
                 && !para.stored_text_partition_is_dirty()
                 && !para.cell_format_vpos_dirty

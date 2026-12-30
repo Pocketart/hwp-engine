@@ -33,6 +33,20 @@ impl DocumentCore {
             .collect()
     }
 
+    /// The end of a command that added, changed or removed an object of the body paragraph `para_idx`, or in a cell of
+    /// it. Not for a paragraph that starts new columns, and not for a command that adds a paragraph.
+    pub(super) fn compose_paragraph_of_object(&mut self, section_idx: usize, para_idx: usize) {
+        let paragraphs = self.document.sections[section_idx].paragraphs.len();
+        // Someone can put paragraphs directly into the document. They do not have a composition yet.
+        let all_composed = self.composed.get(section_idx).map(Vec::len) == Some(paragraphs);
+        if all_composed {
+            self.recompose_paragraph(section_idx, para_idx);
+        } else {
+            self.recompose_section(section_idx);
+        }
+        self.mark_section_dirty_in_object(section_idx, para_idx);
+    }
+
     /// The end of a command that changed the body paragraph `para_idx` and added paragraphs after it.
     ///
     /// `after` comes from `saved_lines_after`, before the command. `shapes` has the paragraph shapes of the new
@@ -51,10 +65,18 @@ impl DocumentCore {
         } else {
             self.take_styles_of_format(shapes, None)
         };
-        for added in para_idx + 1..moved {
-            self.insert_composed_paragraph(section_idx, added);
+        let all_composed =
+            self.composed.get(section_idx).map(Vec::len) == Some(para_idx + 1 + after.len());
+        if all_composed {
+            for added in para_idx + 1..moved {
+                self.insert_composed_paragraph(section_idx, added);
+            }
         }
-        if !keeps_styles {
+        if self.batch_mode && !all_composed {
+            self.recompose_section(section_idx);
+            return;
+        }
+        if !keeps_styles || !all_composed {
             self.rebuild_section(section_idx);
             return;
         }

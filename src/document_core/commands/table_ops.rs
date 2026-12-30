@@ -4605,9 +4605,8 @@ impl DocumentCore {
             doc_hwp3_layout,
         );
         if is_object {
-            self.recompose_paragraph(section_idx, parent_para_idx);
+            self.compose_paragraph_of_object(section_idx, parent_para_idx);
             self.compose_moved_paragraphs(section_idx, parent_para_idx, &after);
-            self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         } else {
             // The columns, a header or a number can change other paragraphs.
             self.recompose_section(section_idx);

@@ -90,7 +90,11 @@ struct MeasuredTables {
 
 /// Owned by the document, one entry for each section.
 #[derive(Default)]
-pub(crate) struct KeptMeasures(Arc<Mutex<Vec<Arc<Mutex<Generations>>>>>);
+pub(crate) struct KeptMeasures(Arc<Mutex<Vec<KeptOfSection>>>);
+
+/// One entry for the rules of the saved layout, and one without them. An edit can turn these rules off, and an undo
+/// turns them on again. Then the measurements from before the edit are still here.
+type KeptOfSection = [Arc<Mutex<Generations>>; 2];
 
 /// Digest of the contents, and the addresses of the table itself and all tables inside.
 #[derive(Clone)]
@@ -145,8 +149,9 @@ impl Generations {
 
 impl KeptMeasures {
     /// Whoever changes fonts or styles calls `forget`. Everything else is in the keys.
-    pub(crate) fn begin_pass(&self, section: usize) -> KeptMeasuresPass {
-        let pass = self.same_pass(section);
+    /// `edited`: the section does not use the rules for its saved layout.
+    pub(crate) fn begin_pass(&self, section: usize, edited: bool) -> KeptMeasuresPass {
+        let pass = self.same_pass(section, edited);
         {
             let mut generations = lock(&pass.generations);
             generations.answers.turn();
@@ -156,9 +161,9 @@ impl KeptMeasures {
     }
 
     /// For a section that is not measured again. Its answers stay for the next pass.
-    pub(crate) fn same_pass(&self, section: usize) -> KeptMeasuresPass {
+    pub(crate) fn same_pass(&self, section: usize, edited: bool) -> KeptMeasuresPass {
         KeptMeasuresPass {
-            generations: self.section(section),
+            generations: self.section(section, edited),
             known: Default::default(),
             drawing: false,
         }
@@ -171,7 +176,8 @@ impl KeptMeasures {
         styles: &ResolvedStyleSet,
         all_tables: bool,
     ) -> SettledTables {
-        let generations = self.section(section);
+        // The rules for the saved layout do not change what normalization finds.
+        let generations = self.section(section, false);
         if all_tables {
             lock(&generations).settled.turn();
         }
@@ -192,12 +198,12 @@ impl KeptMeasures {
         lock(&self.0).is_empty()
     }
 
-    fn section(&self, section: usize) -> Arc<Mutex<Generations>> {
+    fn section(&self, section: usize, edited: bool) -> Arc<Mutex<Generations>> {
         let mut sections = lock(&self.0);
         if sections.len() <= section {
             sections.resize_with(section + 1, Default::default);
         }
-        Arc::clone(&sections[section])
+        Arc::clone(&sections[section][usize::from(edited)])
     }
 }
 
@@ -770,12 +776,12 @@ impl LayoutEngine {
         self.kept_measures.borrow_mut().pass = Some(pass.clone());
     }
 
-    /// Drawing a page after a change asks what the pass has just measured.
-    pub(crate) fn draw_with_kept_measures(&self, section: Option<(&KeptMeasures, usize)>) {
+    /// Drawing a page after a change asks what the pass has just measured. `section`: see `begin_pass`.
+    pub(crate) fn draw_with_kept_measures(&self, section: Option<(&KeptMeasures, usize, bool)>) {
         let mut link = self.kept_measures.borrow_mut();
         let known = link.pass.take().map(|pass| pass.known).unwrap_or_default();
-        link.pass = section.map(|(kept, section)| KeptMeasuresPass {
-            generations: kept.section(section),
+        link.pass = section.map(|(kept, section, edited)| KeptMeasuresPass {
+            generations: kept.section(section, edited),
             known,
             drawing: true,
         });

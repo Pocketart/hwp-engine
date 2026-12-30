@@ -6508,10 +6508,14 @@ impl DocumentCore {
             let profile = self.section_layout_profile(idx);
             measurer.set_session_edited(profile.session_edited());
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
+            let (kept_measures, edited) = (
+                &self.render_normalization.kept_measures,
+                profile.session_edited(),
+            );
             let kept_measures = if keeps_pages {
-                self.render_normalization.kept_measures.same_pass(idx)
+                kept_measures.same_pass(idx, edited)
             } else {
-                self.render_normalization.kept_measures.begin_pass(idx)
+                kept_measures.begin_pass(idx, edited)
             };
             // A viewport measures a section in parts and keeps those itself.
             let measures_all = self.measured_sections[idx].fallback_paragraphs.is_empty()
@@ -9986,11 +9990,14 @@ impl DocumentCore {
                 .map(|page| page.layout.body_area.height)
         });
         let first = heights.next();
-        self.layout_engine.draw_with_kept_measures(
-            heights
-                .all(|height| Some(height) == first)
-                .then_some((&self.render_normalization.kept_measures, sec_idx)),
-        );
+        let same_height = heights.all(|height| Some(height) == first);
+        let edited = self.section_layout_profile(sec_idx).session_edited();
+        self.layout_engine
+            .draw_with_kept_measures(same_height.then_some((
+                &self.render_normalization.kept_measures,
+                sec_idx,
+                edited,
+            )));
         let sec_page_offset: usize = self
             .pagination
             .iter()

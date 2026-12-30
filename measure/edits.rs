@@ -472,6 +472,19 @@ fn time(rounds: usize, path: &Path, with_batches: bool) {
         clock.time("undo again", || {
             doc.restore_snapshot_native(before).unwrap()
         });
+        // A format keeps the rules for the saved layout, and a paste turns them off.
+        let mut doc = DocumentCore::from_bytes(&bytes).unwrap();
+        doc.apply_char_format_native(s, p, 0, 2, FORMATS[2].1)
+            .unwrap();
+        doc.copy_selection_native(s, from, 0, to, last).unwrap();
+        let before = doc.save_snapshot_native();
+        for (paste, undo) in [
+            ("first paste after a format", "undo it"),
+            ("second paste after a format", "undo it too"),
+        ] {
+            clock.time(paste, || doc.paste_internal_native(s, p, 2).unwrap());
+            clock.time(undo, || doc.restore_snapshot_native(before).unwrap());
+        }
         drop(doc);
         let bold = [r#"{"bold":true}"#, r#"{"bold":false}"#];
         let all = FORMATS.map(|(_, format)| format);

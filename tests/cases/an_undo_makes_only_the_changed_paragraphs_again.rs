@@ -162,3 +162,38 @@ fn in_shorter_documents() {
     check("samples/k-water-rfp-2024.hwp", true);
     check("samples/exam_kor.hwp", true);
 }
+
+/// The format keeps the rules for the saved layout, the paste turns them off, and the undo turns them on again. Each of
+/// these rule sets has its own measurements of the tables.
+#[test]
+fn a_paste_after_a_format_measures_the_tables_one_time() {
+    let path = "samples/issue10455/cheonan-waste-plan-full-252p.hwp";
+    let (mut doc, at) = open(path);
+    let (section, text) = (at.section, at.text);
+    let underline = r#"{"underline":true,"underlineType":"Bottom"}"#;
+    doc.apply_char_format_native(section, text, 0, 2, underline)
+        .unwrap();
+    let from = doc.document().sections[section].paragraphs.len() / 4;
+    doc.copy_selection_native(section, from, 0, from + 20, 1)
+        .unwrap();
+    let before = doc.save_snapshot_native();
+    let mut measured = Vec::new();
+    for _ in 0..2 {
+        for undo in [false, true] {
+            let start = thread_tables_measured();
+            if undo {
+                doc.restore_snapshot_native(before).unwrap();
+            } else {
+                doc.paste_internal_native(section, text, 2).unwrap();
+                assert!(doc.document().sections[section].layout_edited());
+            }
+            measured.push(thread_tables_measured() - start);
+        }
+    }
+    assert!(!doc.document().sections[section].layout_edited());
+    let [first, undo, second, undo_too] = measured[..] else {
+        unreachable!()
+    };
+    assert!(first > 100, "{measured:?}");
+    assert!(undo + second + undo_too < 10, "{measured:?}");
+}

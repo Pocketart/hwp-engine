@@ -58,11 +58,19 @@ impl SavedFormats {
     }
 }
 
+/// If all letters of both paragraphs have one format, a division gives the same formats again.
+fn have_one_equal_format(a: &Paragraph, b: &Paragraph) -> bool {
+    match (a.char_shapes.as_slice(), b.char_shapes.as_slice()) {
+        ([a], [b]) => a.start_pos == 0 && b.start_pos == 0 && a.char_shape_id == b.char_shape_id,
+        _ => false,
+    }
+}
+
 impl Paragraph {
     /// Data of this paragraph before `previous` takes its content. Undo needs it.
     pub(crate) fn capture_join_meta(&self, previous: &Paragraph) -> ParaMeta {
         ParaMeta {
-            join_formats: Some(JoinFormats {
+            join_formats: (!have_one_equal_format(previous, self)).then(|| JoinFormats {
                 previous: SavedFormats::of(previous),
                 removed: SavedFormats::of(self),
             }),

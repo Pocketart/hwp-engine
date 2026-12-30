@@ -8,6 +8,8 @@ thread_local! {
     static IMAGES_DECOMPRESSED: Cell<u64> = const { Cell::new(0) };
     static DOCUMENTS_COPIED: Cell<u64> = const { Cell::new(0) };
     static CELLS_VISITED_FOR_ROWS: Cell<u64> = const { Cell::new(0) };
+    static FILES_COPIED: Cell<u64> = const { Cell::new(0) };
+    static XML_PASSES: Cell<u64> = const { Cell::new(0) };
 }
 
 fn add_one(counter: &'static std::thread::LocalKey<Cell<u64>>) {
@@ -58,4 +60,22 @@ pub fn thread_cells_visited_for_rows() -> u64 {
 
 pub(crate) fn record_cells_visited_for_rows(cells: usize) {
     CELLS_VISITED_FOR_ROWS.with(|count| count.set(count.get().saturating_add(cells as u64)));
+}
+
+/// How many times a parser copied all bytes of a file to read its parts.
+pub fn thread_files_copied() -> u64 {
+    FILES_COPIED.with(Cell::get)
+}
+
+pub(crate) fn record_file_copied() {
+    add_one(&FILES_COPIED);
+}
+
+/// How many times a parser read a header or a section of an HWPX file from its start to its end.
+pub fn thread_xml_passes() -> u64 {
+    XML_PASSES.with(Cell::get)
+}
+
+pub(crate) fn record_xml_pass() {
+    add_one(&XML_PASSES);
 }

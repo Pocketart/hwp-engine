@@ -16,15 +16,25 @@ use crate::model::Point;
 use crate::parser::body_text::parse_paragraph_list;
 use crate::parser::byte_reader::ByteReader;
 use crate::parser::doc_info;
-use crate::parser::record::Record;
+use crate::parser::record::RecordRef;
 use crate::parser::tags;
 
 // ============================================================
 // 그리기 개체 ('gso ')
 // ============================================================
 
+/// The data of the first list header, and all records after it.
+fn split_at_list_header<'r, 'a>(
+    records: &'r [RecordRef<'a>],
+) -> Option<(&'a [u8], &'r [RecordRef<'a>])> {
+    let at = records
+        .iter()
+        .position(|record| record.tag_id == tags::HWPTAG_LIST_HEADER)?;
+    Some((records[at].data, &records[at + 1..]))
+}
+
 /// 그리기 개체 컨트롤 파싱
-pub(crate) fn parse_gso_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+pub(crate) fn parse_gso_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     // CTRL_HEADER에서 공통 개체 속성 파싱
     let common = parse_common_obj_attr(ctrl_data);
 
@@ -87,7 +97,7 @@ pub(crate) fn parse_gso_control(ctrl_data: &[u8], child_records: &[Record]) -> C
                 if !shape_component_parsed && Some(record.level) == own_sc_level =>
             {
                 shape_component_parsed = true;
-                let parsed = parse_shape_component_full(&record.data);
+                let parsed = parse_shape_component_full(record.data);
                 drawing.shape_attr = parsed.attr;
                 drawing.border_line = parsed.border;
                 drawing.fill = parsed.fill;
@@ -103,7 +113,7 @@ pub(crate) fn parse_gso_control(ctrl_data: &[u8], child_records: &[Record]) -> C
             {
                 shape_component_parsed = true;
                 is_container = true;
-                let parsed = parse_shape_component_full(&record.data);
+                let parsed = parse_shape_component_full(record.data);
                 drawing.shape_attr = parsed.attr;
             }
             tags::HWPTAG_SHAPE_COMPONENT_LINE
@@ -116,22 +126,22 @@ pub(crate) fn parse_gso_control(ctrl_data: &[u8], child_records: &[Record]) -> C
                 if record.level <= base_level + 1 =>
             {
                 shape_tag_id = Some(record.tag_id);
-                shape_tag_data = &record.data;
+                shape_tag_data = record.data;
             }
             // Task #195: OLE 태그 (도형 타입으로 분류)
             tags::HWPTAG_SHAPE_COMPONENT_OLE if record.level <= base_level + 1 => {
                 shape_tag_id = Some(record.tag_id);
-                shape_tag_data = &record.data;
-                ole_tag_data = Some(&record.data);
+                shape_tag_data = record.data;
+                ole_tag_data = Some(record.data);
             }
             // Task #195: 차트 데이터 (하위 레코드 트리 전체를 raw로 병합 보존)
             tags::HWPTAG_CHART_DATA => {
-                let mut buf = record.data.clone();
+                let mut buf = record.data.to_vec();
                 // 이 CHART_DATA 이후의 더 깊은 레벨 하위 태그 전체를 병합 (단순화: 직접 자식만)
                 // 단계 3 범위는 CHART_DATA 본문만으로 라운드트립 충분
                 // (단계 5에서 필요 시 하위 태그 구조화 파싱)
                 let _ = &mut buf; // suppress warning
-                chart_data_bytes = Some(record.data.clone());
+                chart_data_bytes = Some(record.data.to_vec());
             }
             tags::HWPTAG_LIST_HEADER => {}
             _ => {}
@@ -152,32 +162,22 @@ pub(crate) fn parse_gso_control(ctrl_data: &[u8], child_records: &[Record]) -> C
             .iter()
             .position(|r| r.tag_id == tags::HWPTAG_LIST_HEADER);
         if let Some(start) = caption_start {
-            let caption_records: Vec<Record> =
-                child_records[start..comp_idx].iter().cloned().collect();
+            let caption_records = &child_records[start..comp_idx];
             if !caption_records.is_empty() {
-                caption = Some(parse_caption(&caption_records));
+                caption = Some(parse_caption(caption_records));
             }
         }
     }
 
-    // 텍스트박스 LIST_HEADER + 문단 수집: SHAPE_COMPONENT 이후의 LIST_HEADER
-    let mut list_started = false;
+    // The paragraphs of a text box follow the first list header after the component of the shape.
     let mut list_header_data: Option<&[u8]> = None;
-    let mut list_records: Vec<&Record> = Vec::new();
     let after_shape_comp = shape_comp_idx.map(|i| i + 1).unwrap_or(0);
-    for record in &child_records[after_shape_comp..] {
-        if !list_started && record.tag_id == tags::HWPTAG_LIST_HEADER {
-            list_started = true;
-            list_header_data = Some(&record.data);
-            continue;
+    let after_component = &child_records[after_shape_comp..];
+    if let Some((header, list_records)) = split_at_list_header(after_component) {
+        list_header_data = Some(header);
+        if !list_records.is_empty() {
+            text_paragraphs = parse_paragraph_list(list_records);
         }
-        if list_started {
-            list_records.push(record);
-        }
-    }
-    if !list_records.is_empty() {
-        let owned: Vec<Record> = list_records.iter().map(|r| (*r).clone()).collect();
-        text_paragraphs = parse_paragraph_list(&owned);
     }
 
     // 글상자 설정
@@ -700,7 +700,7 @@ fn parse_shape_component_full(data: &[u8]) -> ShapeComponentParsed {
 /// 절단한다(크래시 대신 깊은 중첩 유실 — 실문서의 그룹 중첩은 이에 한참 못 미친다).
 const MAX_HWP5_SHAPE_DEPTH: u32 = 256;
 
-fn parse_container_children(child_records: &[Record], depth: u32) -> Vec<ShapeObject> {
+fn parse_container_children(child_records: &[RecordRef<'_>], depth: u32) -> Vec<ShapeObject> {
     let mut children = Vec::new();
     if depth > MAX_HWP5_SHAPE_DEPTH {
         return children;
@@ -757,7 +757,7 @@ fn parse_container_children(child_records: &[Record], depth: u32) -> Vec<ShapeOb
         }
 
         // SHAPE_COMPONENT에서 속성+테두리+채우기+그림자 파싱
-        let parsed = parse_shape_component_full(&child_slice[0].data);
+        let parsed = parse_shape_component_full(child_slice[0].data);
         let mut child_drawing = DrawingObjAttr {
             shape_attr: parsed.attr,
             border_line: parsed.border,
@@ -775,7 +775,7 @@ fn parse_container_children(child_records: &[Record], depth: u32) -> Vec<ShapeOb
         child_drawing.shape_attr.ctrl_data = child_slice[1..]
             .iter()
             .find(|r| r.level == child_slice[0].level + 1 && r.tag_id == tags::HWPTAG_CTRL_DATA)
-            .map(|r| r.data.clone());
+            .map(|r| r.data.to_vec());
         // tb_attr: SHAPE_COMPONENT 인라인 텍스트 속성 (미구현, 항상 None)
         let tb_attr: Option<(i16, i16, i16, i16, u32, u32)> = None;
 
@@ -796,30 +796,18 @@ fn parse_container_children(child_records: &[Record], depth: u32) -> Vec<ShapeOb
                 | tags::HWPTAG_SHAPE_COMPONENT_CURVE
                 | tags::HWPTAG_SHAPE_COMPONENT_PICTURE => {
                     shape_tag_id = Some(record.tag_id);
-                    shape_tag_data = &record.data;
+                    shape_tag_data = record.data;
                     break;
                 }
                 _ => {}
             }
         }
 
-        // LIST_HEADER 이후 문단 수집 (자식 범위 내)
-        let mut list_started = false;
-        let mut list_header_data: Option<&[u8]> = None;
-        let mut list_records: Vec<&Record> = Vec::new();
-        for record in &child_slice[1..] {
-            if record.tag_id == tags::HWPTAG_LIST_HEADER && !list_started {
-                list_started = true;
-                list_header_data = Some(&record.data);
-                continue;
-            }
-            if list_started {
-                list_records.push(record);
-            }
-        }
-        if !list_records.is_empty() {
-            let owned: Vec<Record> = list_records.iter().map(|r| (*r).clone()).collect();
-            let paragraphs = parse_paragraph_list(&owned);
+        // The paragraphs of the child follow its first list header.
+        let list = split_at_list_header(&child_slice[1..]);
+        let list_header_data = list.map(|(header, _)| header);
+        if let Some((_, list_records)) = list.filter(|(_, records)| !records.is_empty()) {
+            let paragraphs = parse_paragraph_list(list_records);
             if !paragraphs.is_empty() {
                 let mut text_box = crate::model::shape::TextBox {
                     paragraphs,
@@ -1369,25 +1357,20 @@ mod task195_tests {
 mod shape_recursion_tests {
     use super::*;
 
-    /// `level` 증가로 표현한 N겹 중첩 그룹 레코드. SCC(level0) 뒤에 SHAPE_COMPONENT
-    /// level 1..=n 을 두면 각 재귀가 한 레벨씩 파고들어 n-깊이 중첩을 만든다. data 는
-    /// 비워도 parse_shape_component_full 이 기본값을 돌려주므로 안전하다.
-    fn nested_group_records(n: usize) -> Vec<Record> {
-        let mut records = vec![Record {
-            tag_id: tags::HWPTAG_SHAPE_COMPONENT_CONTAINER,
-            level: 0,
-            size: 0,
-            data: Vec::new(),
-        }];
-        for lvl in 1..=n {
-            records.push(Record {
-                tag_id: tags::HWPTAG_SHAPE_COMPONENT,
-                level: lvl as u16,
+    /// A group in a group, `n` times: the level of each component is one more. The parser has defaults for missing data.
+    fn nested_group_records(n: usize) -> Vec<RecordRef<'static>> {
+        (0..=n)
+            .map(|level| RecordRef {
+                tag_id: if level == 0 {
+                    tags::HWPTAG_SHAPE_COMPONENT_CONTAINER
+                } else {
+                    tags::HWPTAG_SHAPE_COMPONENT
+                },
+                level: level as u16,
                 size: 0,
-                data: Vec::new(),
-            });
-        }
-        records
+                data: &[],
+            })
+            .collect()
     }
 
     fn group_nesting_depth(shapes: &[ShapeObject]) -> usize {

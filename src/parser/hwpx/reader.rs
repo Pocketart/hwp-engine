@@ -153,6 +153,7 @@ impl HwpxReader {
         data: &[u8],
         reservation: Option<std::sync::Arc<dyn crate::storage::Reservation>>,
     ) -> Result<Self, HwpxError> {
+        crate::diagnostics::file_counters::record_file_copied();
         let copy = if let Some(reservation) = &reservation {
             reservation
                 .hash_payload(1, data.len())

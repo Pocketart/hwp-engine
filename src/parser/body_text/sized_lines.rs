@@ -4,7 +4,7 @@
 //! new ones. If another line of the section has a height, the saved lines are correct, and a line of
 //! zero height takes no space. The reader for HWPX has the same rule.
 
-use crate::parser::record::Record;
+use crate::parser::record::RecordRef;
 use crate::parser::tags;
 use std::cell::Cell;
 
@@ -18,7 +18,7 @@ thread_local! {
 pub(super) struct Scope(bool);
 
 impl Scope {
-    pub(super) fn enter(records: &[Record]) -> Self {
+    pub(super) fn enter(records: &[RecordRef<'_>]) -> Self {
         let has_heights = records
             .iter()
             .filter(|record| record.tag_id == tags::HWPTAG_PARA_LINE_SEG)

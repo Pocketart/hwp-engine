@@ -16,9 +16,11 @@ mod crypto;
 pub mod header;
 pub mod reader;
 pub mod section;
+mod section_threads;
 pub(crate) mod tracked_changes;
 pub mod utils;
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use crate::model::bin_data::{
@@ -446,59 +448,58 @@ fn drop_first_section_def_like_hancom(section: &mut Section) {
     section.section_def = blank.section_def;
 }
 
-/// [#3460] `binaryItemIDRef` 를 매니페스트 위치 기준 정규 이름(`image{N}`)으로 통일한다.
+/// Whether the name of each item already has the number of its place, as in the files of Hancom.
+fn bin_item_names_have_their_place(bin_data_items: &[content::PackageItem]) -> bool {
+    bin_data_items
+        .iter()
+        .enumerate()
+        .all(|(i, item)| item.id == format!("image{}", i + 1))
+}
+
+/// Give each `binaryItemIDRef` the name `image{N}`, where N is the place of the item in the manifest.
 ///
-/// 섹션 파서는 `binaryItemIDRef` 에서 **숫자만 뽑아** `bin_data_id` 로 쓰고(숫자 불변식,
-/// 직렬화 쪽 `context.rs` 도 같은 규약으로 `image{N}` 을 방출한다), BinData 는 매니페스트
-/// 순서대로 `id = 위치+1` 로 적재된다. 그래서 두 가지가 깨진다.
+/// The section parser reads only the number in a reference and uses it as `bin_data_id`. The image data has its place in
+/// the manifest as its number. Without this step, a name without a number, for example `BINHDR`, shows no image. A name
+/// with another number, for example `BIN0007` for the second item, shows a wrong image.
 ///
-/// - 숫자가 없는 ID(예: `BINHDR`): 추출 결과가 빈 문자열 → `bin_data_id = 0` → 매칭 실패로
-///   그림이 통째로 사라진다(머리말 SVG 밴드가 빈 공간이 되던 원인).
-/// - 숫자가 위치와 어긋나는 ID(예: 두 번째 항목이 `BIN0007`): 다른 그림을 가리킨다.
-///
-/// 파서 내부 호출 사슬 전체에 매니페스트 맵을 배선하는 대신, 진입 시점에 참조 문자열만
-/// 정규화한다. 실제 바이트 적재(`id = 위치+1`)와 같은 기준을 쓰므로 결과가 일치하고,
-/// 이미 정규형인 문서는 문자열이 바뀌지 않아 무영향이다.
-/// [#5747] 치환은 **단일 패스**여야 한다. 종전에는 항목마다 전체 XML 을 순차
-/// 문자열 치환했는데, 산출 이름공간(`image1`, `image2`, …)이 아직 처리하지 않은
-/// 입력 이름과 겹쳐 앞 회차가 바꾼 참조를 뒤 회차가 또 바꿨다 — 매니페스트
-/// 이름 번호와 위치가 어긋난 문서(156532835: `image15, image14, image4, …`)에서
-/// 참조 19개 중 12개가 다른 BinData 로 착지해 그림이 통째로 뒤바뀌었다
-/// (10k HWPX 2,283건 중 34건 오배선 실측). id → 위치+1 맵을 먼저 만들고 각
-/// `binaryItemIDRef` 값을 정확히 한 번만 다시 쓴다. 맵에 없는 참조(BinData
-/// 항목이 아닌 것)는 그대로 둔다.
-fn canonicalize_bin_item_refs(xml: &str, bin_data_items: &[content::PackageItem]) -> String {
+/// The text changes in one pass: with one replacement for each item, a later replacement would change the result of an
+/// earlier one. A reference that names no item stays as it is. The text is not copied if the names are correct.
+fn canonicalize_bin_item_refs<'a>(
+    xml: &'a str,
+    bin_data_items: &[content::PackageItem],
+) -> Cow<'a, str> {
     canonicalize_bin_item_refs_where(xml, bin_data_items, |_| true)
 }
 
-/// header.xml 은 그림 참조(`img`/`image`: 테두리·배경의 그림 채우기, 그림 글머리표)만 정규화한다.
-/// 이 참조도 숫자만 뽑아 쓰므로 매니페스트 이름 번호가 위치와 어긋나면(rhwp 가 내보낸
-/// `image2`…`image12` 처럼 구멍이 있는 이름 포함) 다른 그림을 가리키거나 사라진다.
-/// 글꼴 참조는 매니페스트 ID 를 그대로 찾으므로(`resolve_embedded_font_references`) 두지 않는다.
-fn canonicalize_header_image_refs(xml: &str, bin_data_items: &[content::PackageItem]) -> String {
+/// In header.xml, only the references to images change: the image of a background and of a bullet. A font reference keeps
+/// the name of the manifest, because `resolve_embedded_font_references` looks for that name.
+fn canonicalize_header_image_refs<'a>(
+    xml: &'a str,
+    bin_data_items: &[content::PackageItem],
+) -> Cow<'a, str> {
     canonicalize_bin_item_refs_where(xml, bin_data_items, |tag| {
         matches!(tag.rsplit(':').next(), Some("img" | "image"))
     })
 }
 
-/// `binaryItemIDRef` 를 담은 요소 이름이 `rewrite_tag` 를 만족할 때만 다시 쓴다.
-fn canonicalize_bin_item_refs_where(
-    xml: &str,
+/// Change only the references of the elements whose name `rewrite_tag` accepts.
+fn canonicalize_bin_item_refs_where<'a>(
+    xml: &'a str,
     bin_data_items: &[content::PackageItem],
     rewrite_tag: impl Fn(&str) -> bool,
-) -> String {
+) -> Cow<'a, str> {
+    if bin_item_names_have_their_place(bin_data_items) {
+        return Cow::Borrowed(xml);
+    }
     let canonical: HashMap<&str, String> = bin_data_items
         .iter()
         .enumerate()
         .map(|(i, item)| (item.id.as_str(), format!("image{}", i + 1)))
         .collect();
-    if canonical.is_empty() {
-        return xml.to_string();
-    }
     const KEY: &str = "binaryItemIDRef=\"";
     let mut out = String::with_capacity(xml.len());
     let mut rest = xml;
-    while let Some(pos) = rest.find(KEY) {
+    while let Some(pos) = utils::find_text(rest, KEY) {
         let value_start = pos + KEY.len();
         out.push_str(&rest[..value_start]);
         rest = &rest[value_start..];
@@ -516,16 +517,23 @@ fn canonicalize_bin_item_refs_where(
             Some(canon) => out.push_str(canon),
             None => out.push_str(value),
         }
-        rest = &rest[end..]; // 닫는 따옴표부터 이어 붙인다.
+        rest = &rest[end..]; // It continues with the closing quotation mark.
     }
     out.push_str(rest);
-    out
+    Cow::Owned(out)
 }
 
-/// 그림 글머리표의 manifest 참조도 본문 그림과 같은 BinData 순번으로 정규화한다.
-/// 글꼴 등의 다른 header 참조는 원본 ID로 별도 해석하므로 글머리표 구간만 바꾼다.
-fn canonicalize_bullet_image_refs(xml: &str, items: &[content::PackageItem]) -> String {
+/// Do the same for the image of a bullet. Only the text of the bullets changes, because the other references of the
+/// header keep their names.
+fn canonicalize_bullet_image_refs<'a>(
+    xml: &'a str,
+    items: &[content::PackageItem],
+) -> Cow<'a, str> {
     use quick_xml::events::Event;
+    if bin_item_names_have_their_place(items) || utils::find_text(xml, "bullet").is_none() {
+        return Cow::Borrowed(xml);
+    }
+    crate::diagnostics::file_counters::record_xml_pass();
     let mut reader = quick_xml::Reader::from_str(xml);
     let mut ranges = Vec::new();
     let mut start = None;
@@ -550,14 +558,14 @@ fn canonicalize_bullet_image_refs(xml: &str, items: &[content::PackageItem]) -> 
             || !xml.is_char_boundary(begin)
             || !xml.is_char_boundary(end)
         {
-            return xml.to_string();
+            return Cow::Borrowed(xml);
         }
         out.push_str(&xml[last..begin]);
         out.push_str(&canonicalize_bin_item_refs(&xml[begin..end], items));
         last = end;
     }
     out.push_str(&xml[last..]);
-    out
+    Cow::Owned(out)
 }
 
 fn attach_hwpx_master_page(
@@ -613,13 +621,14 @@ pub(crate) fn parse_hwpx_with_reservation(
     data: &[u8],
     reservation: Option<std::sync::Arc<dyn crate::storage::Reservation>>,
 ) -> Result<Document, HwpxError> {
-    parse_hwpx_package(data, reservation, false)
+    parse_hwpx_package(data, reservation, false, None)
 }
 
 fn parse_hwpx_package(
     data: &[u8],
     reservation: Option<std::sync::Arc<dyn crate::storage::Reservation>>,
     recover_legacy_alpha: bool,
+    threads: Option<usize>,
 ) -> Result<Document, HwpxError> {
     // 1. ZIP 컨테이너 열기
     let mut reader = reader::HwpxReader::open_with_reservation(data, reservation.clone())?;
@@ -887,34 +896,56 @@ fn parse_hwpx_package(
             })
         })
         .flatten();
+    let section_files = &package_info.section_files[..loaded_section_count];
+    let threads = threads.unwrap_or_else(|| {
+        // A conversion of a PDF counts its memory, and it can stop at each read. It reads the sections one after the other.
+        if reservation.is_some() {
+            1
+        } else {
+            section_threads::thread_count(&mut reader, section_files)
+        }
+    });
+    let context = section_threads::SectionContext {
+        ratio_alpha,
+        default_para_shape_id,
+        hwp5_origin: has_hwp5_origin,
+        paragraph_axis,
+        hwp3_origin: has_hwp3_origin && !has_hwp5_origin,
+    };
+    let (read_sections, default_para_shape_used) = section_threads::read_sections(
+        &mut reader,
+        section_files,
+        threads,
+        context,
+        |section_href, section_xml| {
+            let stored_xml_digest = hwp3_page_ownership
+                .as_ref()
+                .map(|_| crate::model::hwp3_page_ownership::digest(section_xml.as_bytes()));
+            let section_xml =
+                canonicalize_bin_item_refs(&section_xml, &package_info.bin_data_items);
+            let projected_xml = tracking_visibility.project(&section_xml)?;
+            let tracked = crate::model::document::TrackedText {
+                text_left_out: projected_xml.is_some(),
+                hidden_by: projected_xml.as_ref().and_then(|p| p.body_hidden_by),
+            };
+            let section_xml =
+                projected_xml.map_or(section_xml, |projection| Cow::Owned(projection.xml));
+            let master_page_refs = section::collect_hwpx_section_master_page_refs(&section_xml)
+                .unwrap_or_else(|e| {
+                    eprintln!("경고: {} masterPage 참조 파싱 실패: {}", section_href, e);
+                    Vec::new()
+                });
+            let parsed = section::parse_hwpx_section(&section_xml);
+            Ok((parsed, tracked, stored_xml_digest, master_page_refs))
+        },
+    );
     let mut sections = Vec::new();
-    for (section_idx, section_href) in package_info
-        .section_files
-        .iter()
-        .take(loaded_section_count)
-        .enumerate()
-    {
-        let section_xml = reader.read_file(section_href)?;
-        let stored_xml_digest = hwp3_page_ownership
-            .as_ref()
-            .map(|_| crate::model::hwp3_page_ownership::digest(section_xml.as_bytes()));
-        let section_xml = canonicalize_bin_item_refs(&section_xml, &package_info.bin_data_items);
-        let projected_xml = tracking_visibility.project(&section_xml)?;
-        let can_restore_page_ownership = projected_xml.is_none();
-        let tracked = crate::model::document::TrackedText {
-            text_left_out: projected_xml.is_some(),
-            hidden_by: projected_xml.as_ref().and_then(|p| p.body_hidden_by),
-        };
-        let section_xml = projected_xml.map_or(section_xml, |projection| projection.xml);
-        let master_page_refs = match section::collect_hwpx_section_master_page_refs(&section_xml) {
-            Ok(refs) => refs,
-            Err(e) => {
-                eprintln!("경고: {} masterPage 참조 파싱 실패: {}", section_href, e);
-                Vec::new()
-            }
-        };
-        match section::parse_hwpx_section(&section_xml) {
+    for (section_idx, read) in read_sections.into_iter().enumerate() {
+        let section_href = &section_files[section_idx];
+        let (parsed, tracked, stored_xml_digest, master_page_refs) = read?;
+        match parsed {
             Ok(mut section) => {
+                let can_restore_page_ownership = !tracked.text_left_out;
                 section.section_def.tracked = tracked;
                 if can_restore_page_ownership {
                     if let (Some(ownership), Some(xml_digest)) =
@@ -1005,17 +1036,21 @@ fn parse_hwpx_package(
         .filter(|item| is_internal_ole_package_item(item))
         .map(|item| item.href.clone())
         .collect();
-    let bin_resolver: std::sync::Arc<dyn crate::model::bin_data::BinDataResolver> =
-        std::sync::Arc::new(HwpxBinResolver {
-            // PDF 변환 중 예약된 읽기는 매번 취소 여부와 할당 예산을 확인한다.
-            cache: reservation.is_none().then(BinDataReadCache::default),
-            checked_deflate: Default::default(),
-            reader: std::sync::Mutex::new(reader::HwpxReader::open_with_reservation(
-                data,
-                reservation.clone(),
-            )?),
-            ole_hrefs,
-        });
+    let bin_resolver = std::sync::Arc::new(HwpxBinResolver {
+        // During a conversion of a PDF, each read asks for its memory and whether it must stop.
+        cache: reservation.is_none().then(BinDataReadCache::default),
+        checked_deflate: Default::default(),
+        // The images and the last parts of the package share the reader, which has the only copy of the file.
+        reader: std::sync::Mutex::new(reader),
+        ole_hrefs,
+    });
+    let read_part = |path: &str, max_bytes: usize| {
+        bin_resolver
+            .reader
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .read_file_bytes_limited(path, max_bytes)
+    };
 
     let mut bin_data_content = Vec::new();
     for (i, item) in package_info.bin_data_items.iter().enumerate() {
@@ -1045,7 +1080,7 @@ fn parse_hwpx_package(
     // 멈추면 뒤 차트를 모두 잃으므로 건너뛴다.
     for n in 1..=64u16 {
         let path = format!("Chart/chart{}.xml", n);
-        if let Ok(data) = reader.read_file_bytes(&path) {
+        if let Ok(data) = read_part(&path, reader::MAX_BINDATA_SIZE) {
             bin_data_content.push(BinDataContent {
                 id: 60000 + n,
                 data: data.into(),
@@ -1055,7 +1090,7 @@ fn parse_hwpx_package(
     }
 
     // Document 조립
-    if default_para_shape_scope.used() {
+    if default_para_shape_scope.used() || default_para_shape_used {
         // 한컴 2020 저장 대조: 참조 생략은 명시적 0번이 아닌 160% 기본 모양이다.
         // 명시 참조는 그대로 보존하며 중첩 문단도 같은 모델 모양을 사용한다.
         doc_info.para_shapes.push(crate::model::style::ParaShape {
@@ -1088,8 +1123,13 @@ fn parse_hwpx_package(
     // _LinkDoc, Scripts/JScriptVersion) 은 Stage 2.2 의 blank2010.hwp
     // fallback 으로 보강. cfb_writer (`src/serializer/cfb_writer.rs:155`)
     // 가 Document::extra_streams 를 그대로 OLE 스트림으로 작성.
-    let contract =
-        contract_streams::extract_contract_streams(&mut reader, super::MAX_THUMBNAIL_BYTES);
+    let contract = contract_streams::extract_contract_streams(
+        &mut bin_resolver
+            .reader
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()),
+        super::MAX_THUMBNAIL_BYTES,
+    );
 
     let mut doc = Document {
         memo_parents: Vec::new(),
@@ -1127,37 +1167,35 @@ fn parse_hwpx_package(
     super::populate_link_image_paths(&mut doc);
 
     // Restore the logical row owners before resolving paint ownership hashes.
-    if let Ok(bytes) = reader.read_file_bytes_limited(
+    if let Ok(bytes) = read_part(
         crate::model::table_row_grid::HWPX_ENTRY,
         crate::model::table_row_grid::MAX_BYTES,
     ) {
         crate::model::table_row_grid::decode(&mut doc, &bytes);
     }
-    if let Ok(bytes) = reader.read_file_bytes_limited(
+    if let Ok(bytes) = read_part(
         crate::model::border_paint::HWPX_ENTRY,
         crate::model::border_paint::MAX_BYTES,
     ) {
         crate::model::border_paint::decode(&mut doc, &bytes);
     }
-    if let Ok(bytes) = reader.read_file_bytes_limited(
+    if let Ok(bytes) = read_part(
         crate::model::text_clip::HWPX_ENTRY,
         crate::model::text_clip::MAX_BYTES,
     ) {
         crate::model::text_clip::decode(&mut doc, &bytes);
     }
-    if let Ok(bytes) = reader.read_file_bytes_limited(
+    if let Ok(bytes) = read_part(
         crate::model::text_paint::HWPX_ENTRY,
         crate::model::text_paint::MAX_BYTES,
     ) {
         crate::model::text_paint::decode(&mut doc, &bytes);
     }
-    if let Ok(bytes) =
-        reader.read_file_bytes_limited(crate::model::hyperlink_format::HWPX_ENTRY, 16 * 1024 * 1024)
-    {
+    if let Ok(bytes) = read_part(crate::model::hyperlink_format::HWPX_ENTRY, 16 * 1024 * 1024) {
         crate::model::hyperlink_format::decode(&mut doc, &bytes);
     }
     // 메모 댓글 관계.
-    if let Ok(bytes) = reader.read_file_bytes_limited(
+    if let Ok(bytes) = read_part(
         crate::model::memo_extended::HWPX_ENTRY,
         crate::model::memo_extended::MAX_BYTES,
     ) {
@@ -1195,6 +1233,7 @@ pub(super) fn parse_hwpx_for_open(
         decrypted.as_deref().unwrap_or(data),
         None,
         recover_legacy_alpha,
+        None,
     )?;
     // 암호를 풀어 연 패키지는 원본이 암호 문서다. HWP5 의 FileHeader 암호 플래그와 같은 뜻으로
     // `header.encrypted` 를 세운다(문서 정보·info·explain·explore 가 읽는다). 저장은 이 값으로
@@ -1266,6 +1305,30 @@ mod tests {
     fn test_parse_hwpx_invalid_data() {
         let result = parse_hwpx(&[0u8; 10]);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn a_document_from_threads_is_the_same() {
+        use crate::model::raw_provenance::{doc_info_model_digest, section_model_digest};
+        for path in [
+            "samples/2025 행정업무운영 편람(최종).hwpx",
+            "samples/hwpx/rural-administration/rda-administration-2026.hwpx",
+            "samples/issue7911/pdf-import-nested-table.hwpx",
+        ] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+            let data = std::fs::read(&path).unwrap();
+            let read = |threads| {
+                let doc = parse_hwpx_package(&data, None, false, Some(threads)).unwrap();
+                let sections: Vec<_> = doc.sections.iter().map(section_model_digest).collect();
+                (
+                    doc_info_model_digest(&doc.doc_info, &doc.doc_properties),
+                    sections,
+                )
+            };
+            let one = read(1);
+            assert!(one.1.len() > 10, "{}", path.display());
+            assert_eq!(one, read(6), "{}", path.display());
+        }
     }
 
     #[test]

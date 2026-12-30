@@ -1,12 +1,12 @@
 use super::*;
 use crate::parser::tags;
 
-fn make_record(tag_id: u16, level: u16, data: Vec<u8>) -> Record {
-    Record {
+fn make_record(tag_id: u16, level: u16, data: Vec<u8>) -> RecordRef<'static> {
+    RecordRef {
         tag_id,
         level,
         size: data.len() as u32,
-        data,
+        data: data.leak(),
     }
 }
 

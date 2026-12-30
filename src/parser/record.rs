@@ -1,83 +1,106 @@
-//! HWP 레코드 파싱
+//! The records of a HWP stream.
 //!
-//! HWP 레코드 헤더 구조 (4바이트):
-//! - bits 0~9:   태그 ID (0~1023)
-//! - bits 10~19: 레벨 (0~1023)
-//! - bits 20~31: 크기 (0~4095)
-//! - 크기 == 4095이면 다음 4바이트가 실제 크기 (확장)
-
-use byteorder::{LittleEndian, ReadBytesExt};
-use std::io::{Cursor, Read};
+//! The header of a record has four bytes:
+//! - bits 0 to 9: the kind (0 to 1023)
+//! - bits 10 to 19: the level (0 to 1023)
+//! - bits 20 to 31: the size (0 to 4095)
+//!
+//! If the size is 4095, the next four bytes have the true size.
 
 use super::tags;
 
-/// HWP 레코드
+/// A record of a HWP stream. The writers own the data, and the parsers borrow it as a [`RecordRef`].
 #[derive(Debug, Clone)]
-pub struct Record {
-    /// 태그 ID
+pub struct Record<D = Vec<u8>> {
+    /// The number of the kind of the record.
     pub tag_id: u16,
-    /// 레벨 (트리 깊이)
+    /// The depth of the record in the tree.
     pub level: u16,
-    /// 데이터 크기
+    /// The number of bytes of the data.
     pub size: u32,
-    /// 레코드 데이터
-    pub data: Vec<u8>,
+    /// The data without the header.
+    pub data: D,
 }
 
-impl Record {
-    /// 태그 이름 반환
+/// A record whose data stays in the buffer of its stream.
+pub type RecordRef<'a> = Record<&'a [u8]>;
+
+impl<D> Record<D> {
+    /// The name of the kind of the record.
     pub fn tag_name(&self) -> &'static str {
         tags::tag_name(self.tag_id)
     }
+}
 
-    /// 바이트 스트림에서 모든 레코드를 파싱
+impl Record {
+    /// Read all records of a stream. Each record has its own copy of the data.
     pub fn read_all(data: &[u8]) -> Result<Vec<Record>, RecordError> {
-        let mut cursor = Cursor::new(data);
-        let mut records = Vec::new();
+        let records = RecordRef::borrow_all(data)?;
+        Ok(records.into_iter().map(RecordRef::to_owned).collect())
+    }
 
-        while (cursor.position() as usize) < data.len() {
-            let remaining = data.len() - cursor.position() as usize;
-            if remaining < 4 {
-                break;
-            }
+    /// The same record for a parser.
+    pub fn borrowed(&self) -> RecordRef<'_> {
+        RecordRef {
+            tag_id: self.tag_id,
+            level: self.level,
+            size: self.size,
+            data: &self.data,
+        }
+    }
+}
 
-            let header = cursor
-                .read_u32::<LittleEndian>()
-                .map_err(|e| RecordError::IoError(e.to_string()))?;
+impl<'a> RecordRef<'a> {
+    /// The same record with its own copy of the data.
+    pub fn to_owned(self) -> Record {
+        Record {
+            tag_id: self.tag_id,
+            level: self.level,
+            size: self.size,
+            data: self.data.to_vec(),
+        }
+    }
 
+    /// Read all records of a stream. No data is copied.
+    pub fn borrow_all(data: &'a [u8]) -> Result<Vec<Self>, RecordError> {
+        let word = |at: usize| {
+            let bytes = data.get(at..)?.first_chunk::<4>()?;
+            Some(u32::from_le_bytes(*bytes))
+        };
+        let mut records: Vec<Self> = Vec::new();
+        let mut pos = 0usize;
+
+        // One to three bytes at the end are no header.
+        while let Some(header) = word(pos) {
+            pos += 4;
             let tag_id = (header & 0x3FF) as u16;
             let level = ((header >> 10) & 0x3FF) as u16;
-            let mut size = (header >> 20) as u32;
+            let mut size = header >> 20;
 
-            // 확장 크기: 크기 필드가 4095(0xFFF)이면 다음 4바이트가 실제 크기
+            // With the largest number, the next four bytes have the size.
             if size == 0xFFF {
-                size = cursor
-                    .read_u32::<LittleEndian>()
-                    .map_err(|e| RecordError::IoError(e.to_string()))?;
+                size = word(pos).ok_or_else(|| {
+                    RecordError::IoError("the size of the last record is not complete".into())
+                })?;
+                pos += 4;
             }
 
-            // 데이터 읽기
-            let pos = cursor.position() as usize;
-            // size 는 파일에서 온 확장 32비트 레코드 크기다. `pos + size` 를 그대로
-            // 더하면 usize 가 32비트인 wasm32(이 크레이트의 배포 타깃) 에서 랩어라운드가
-            // 일어나 경계 검사가 무력화되고, 뒤이어 vec![0u8; size] 가 4GB 할당을
-            // 시도한다. checked_add 로 오버플로 자체를 실패로 처리한다.
-            if pos
+            // The file gives the size, and `usize` has 32 bits in WebAssembly. Thus the sum can be too large.
+            let Some(record_data) = pos
                 .checked_add(size as usize)
-                .map_or(true, |end| end > data.len())
-            {
-                // 태그 0~15 는 HWPTAG_BEGIN 앞의 예약 영역이라 유효한 레코드가 아니다.
-                // 유효 레코드 뒤에서 그런 머리가 스트림 끝을 넘으면 마지막 유효 레코드
-                // 뒤의 채움·잔여 바이트다(한/글은 정상 연다). 앞서 읽은 예약 태그
-                // 채움까지 버리고 끝낸다. 유효 레코드가 없는 스트림은 그대로 오류다.
+                .and_then(|end| data.get(pos..end))
+            else {
+                // Numbers 0 to 15 are for no kind of record. If such a header after a true record goes past the end of the
+                // stream, it is only filler after the last record, and Hancom's program opens the file. Without a true
+                // record, the stream is damaged.
                 if tag_id < tags::HWPTAG_BEGIN
                     && records
                         .iter()
-                        .any(|record: &Record| record.tag_id >= tags::HWPTAG_BEGIN)
+                        .any(|record| record.tag_id >= tags::HWPTAG_BEGIN)
                 {
                     while records
                         .last()
-                        .is_some_and(|record: &Record| record.tag_id < tags::HWPTAG_BEGIN)
+                        .is_some_and(|record| record.tag_id < tags::HWPTAG_BEGIN)
                     {
                         records.pop();
                     }
@@ -88,14 +111,10 @@ impl Record {
                     expected: size as usize,
                     available: data.len().saturating_sub(pos),
                 });
-            }
+            };
+            pos += record_data.len();
 
-            let mut record_data = vec![0u8; size as usize];
-            cursor
-                .read_exact(&mut record_data)
-                .map_err(|e| RecordError::IoError(e.to_string()))?;
-
-            records.push(Record {
+            records.push(RecordRef {
                 tag_id,
                 level,
                 size,
@@ -107,7 +126,7 @@ impl Record {
     }
 }
 
-impl std::fmt::Display for Record {
+impl<D> std::fmt::Display for Record<D> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
@@ -234,6 +253,24 @@ mod tests {
         let display = format!("{}", records[0]);
         assert!(display.contains("PARA_HEADER"));
         assert!(display.contains("level=2"));
+    }
+
+    #[test]
+    fn a_borrowed_record_stays_in_the_buffer_of_the_stream() {
+        let mut bytes = make_record_bytes(tags::HWPTAG_PARA_HEADER, 0, &[1, 2]);
+        bytes.extend(make_extended_record_bytes(
+            tags::HWPTAG_PARA_TEXT,
+            1,
+            &[3; 5000],
+        ));
+        let records = RecordRef::borrow_all(&bytes).unwrap();
+        for (record, start) in records.iter().zip([4, 14]) {
+            assert_eq!(record.data.as_ptr(), bytes[start..].as_ptr());
+        }
+        assert_eq!(records[1].data, [3; 5000]);
+        // One to three bytes after the last record are no record.
+        bytes.extend([0xFF; 3]);
+        assert_eq!(RecordRef::borrow_all(&bytes).unwrap().len(), 2);
     }
 
     #[test]

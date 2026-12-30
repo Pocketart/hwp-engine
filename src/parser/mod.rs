@@ -543,16 +543,19 @@ fn parse_hwp_with_cfb(
     // Preview is optional document metadata.  A malformed or disproportionately
     // large thumbnail must not prevent the actual document from opening.
     let preview = extract_preview(&mut cfb, MAX_THUMBNAIL_BYTES);
+    // Whether the summary has a date from the years of HWP 3.
+    let summary_hwp3_era = cfb.detect_hwp3_variant();
+    // The images and the other streams share the reader, which has the only copy of the file.
+    let cfb = std::sync::Arc::new(std::sync::Mutex::new(cfb));
     let bin_data_content = load_bin_data_content(
-        &mut cfb,
-        raw_data,
+        &cfb,
         &doc_info.bin_data_list,
         compressed,
         encrypted,
         password,
     );
     let mut extra_streams = collect_extra_streams(
-        &mut cfb,
+        &mut cfb.lock().unwrap_or_else(|e| e.into_inner()),
         &doc_info.bin_data_list,
         &bin_data_content,
         encrypted,
@@ -575,13 +578,6 @@ fn parse_hwp_with_cfb(
         distribution,
         raw_data: Some(header_data),
     };
-
-    // [Task #1001] HWP3 변환본 식별 — HwpSummary HWP3 시대 년 검출.
-    // sample16-hwp5 같은 복잡한 변환본 (Task #554 의 PS<0.05 휴리스틱 미적용)
-    // 도 식별. 단 false positive (예: HWP5 에 HWP3 시대 텍스트만 인용된 일반
-    // 문서 — exam_eng) 차단 위해 PS/CS 비율도 추가 검증 (variant 는 작성자
-    // 다양한 스타일 사용 안하므로 작은 비율).
-    let summary_hwp3_era = cfb.detect_hwp3_variant();
 
     // [Issue #1770] rhwp HWPX→HWP 변환본 식별 — 마커 스트림 감지 (결정론).
     // 변환본 IR 은 HWPX LINE_SEG 시멘틱 그대로이므로 pagination/렌더의
@@ -618,9 +614,8 @@ fn parse_hwp_with_cfb(
     // [Task #554] HWP3 → HWP5 변환본 식별 + page_def margin_bottom 보정
     apply_hwp3_origin_fixup(&mut doc, summary_hwp3_era);
 
-    // [Task #1001] HwpSummary HWP3 시대 년 AND PS/CS 비율 작음 → 변환본 확정.
-    // 두 신호 결합으로 false positive 차단 (exam_eng 등 일반 HWP5 가 본문에
-    // HWP3 시대 텍스트만 인용한 경우).
+    // The document is a conversion of a HWP 3 file if its summary is from those years and if it also has few formats for
+    // its paragraphs. The summary alone is not sufficient, because the summary of a HWP 5 document can quote such a date.
     // [#1880 v2] rhwp HWPX→HWP 변환본 제외 — 원본 HWPX 가 HWP3-계보 요약정보를
     // 승계해도 rhwp 변환본 IR 은 HWPX 시멘틱이므로 spacing 반감 보정이 오발동
     // 하면 안 된다 (위 apply_hwp3_origin_fixup 게이트와 동일 근거).
@@ -2005,7 +2000,7 @@ fn serialized_bin_name<'a>(
 struct Hwp5BinResolver {
     cache: BinDataReadCache,
     checked_deflate: crate::model::stored_deflate::CheckedDeflate,
-    cfb: std::sync::Mutex<cfb_reader::CfbReader>,
+    cfb: std::sync::Arc<std::sync::Mutex<cfb_reader::CfbReader>>,
     /// 선두 4-byte size prefix 정규화가 필요한 OLE Storage 스트림명
     ole_streams: std::collections::HashSet<String>,
     /// 스트림별 압축 여부. HWPTAG_BIN_DATA 속성이 문서 전역 플래그보다 우선한다.
@@ -2254,8 +2249,7 @@ impl crate::model::bin_data::BinDataResolver for Hwp5BinResolver {
 }
 
 fn load_bin_data_content(
-    cfb: &mut cfb_reader::CfbReader,
-    data: &[u8],
+    cfb: &std::sync::Arc<std::sync::Mutex<cfb_reader::CfbReader>>,
     bin_data_list: &[crate::model::bin_data::BinData],
     compressed: bool,
     encrypted: bool,
@@ -2263,17 +2257,23 @@ fn load_bin_data_content(
 ) -> Vec<BinDataContent> {
     use crate::model::bin_data::BinDataType;
 
-    // 지연 로딩 리졸버가 참조할 OLE Storage 스트림 집합을 먼저 구성한다.
+    // An image has a name such as `BIN0001.jpg`, and an OLE object has the name `BIN0001.OLE`. An OLE object can have no
+    // extension in its record.
+    let stream_of = |bd: &crate::model::bin_data::BinData| {
+        let without_extension = if bd.data_type == BinDataType::Storage {
+            "OLE"
+        } else {
+            "dat"
+        };
+        let ext = bd.extension.as_deref().unwrap_or(without_extension);
+        (format!("BIN{:04X}.{}", bd.storage_id, ext), ext.to_string())
+    };
+
     let mut ole_streams = std::collections::HashSet::new();
     let mut compressed_streams = std::collections::HashMap::new();
     for bd in bin_data_list.iter() {
         if matches!(bd.data_type, BinDataType::Embedding | BinDataType::Storage) {
-            let ext = if bd.data_type == BinDataType::Storage {
-                bd.extension.as_deref().unwrap_or("OLE")
-            } else {
-                bd.extension.as_deref().unwrap_or("dat")
-            };
-            let storage_name = format!("BIN{:04X}.{}", bd.storage_id, ext);
+            let (storage_name, _) = stream_of(bd);
             if bd.data_type == BinDataType::Storage {
                 ole_streams.insert(storage_name.clone());
             }
@@ -2284,120 +2284,40 @@ fn load_bin_data_content(
         }
     }
 
-    let resolver: Option<std::sync::Arc<dyn crate::model::bin_data::BinDataResolver>> =
-        match cfb_reader::CfbReader::open(data) {
-            Ok(reader) => Some(std::sync::Arc::new(Hwp5BinResolver {
-                cache: BinDataReadCache::default(),
-                checked_deflate: Default::default(),
-                cfb: std::sync::Mutex::new(reader),
-                ole_streams,
-                compressed_streams,
-                encrypted,
-                password: password.map(|p| p.to_vec()),
-            })),
-            Err(e) => {
-                // 리졸버를 못 열면 지연 로딩 불가 — 기존처럼 즉시 로드로 폴백한다.
-                eprintln!(
-                    "경고: BinData 지연 로딩 리졸버 생성 실패: {} — 즉시 로드로 폴백",
-                    e
-                );
-                None
-            }
-        };
+    let resolver: std::sync::Arc<dyn crate::model::bin_data::BinDataResolver> =
+        std::sync::Arc::new(Hwp5BinResolver {
+            cache: BinDataReadCache::default(),
+            checked_deflate: Default::default(),
+            cfb: cfb.clone(),
+            ole_streams,
+            compressed_streams,
+            encrypted,
+            password: password.map(|p| p.to_vec()),
+        });
+    let cfb = cfb.lock().unwrap_or_else(|e| e.into_inner());
 
     let mut contents = Vec::new();
-
     for bd in bin_data_list.iter() {
-        // Embedding(이미지)과 Storage(OLE) 로드. Link는 외부 파일 참조이므로 제외
-        let is_storage = match bd.data_type {
-            BinDataType::Embedding => false,
-            BinDataType::Storage => true,
-            BinDataType::Link => {
-                // 연결 레코드도 순번 자리를 지켜야 뒤 그림이 제 항목을 가리킨다.
-                contents.push(crate::model::bin_data::link_slot());
-                continue;
-            }
-        };
-
-        // 스토리지 이름 생성: BIN0001.jpg (이미지) / BIN0001.OLE (OLE)
-        // Storage 타입은 확장자 정보가 없을 수 있으므로 "OLE"로 기본 폴백
-        let ext = if is_storage {
-            bd.extension.as_deref().unwrap_or("OLE")
-        } else {
-            bd.extension.as_deref().unwrap_or("dat")
-        };
-        let storage_name = format!("BIN{:04X}.{}", bd.storage_id, ext);
-        let stream_compressed =
-            bin_data_stream_is_compressed(bd.compression, compressed, encrypted);
-
-        // [Task #2263] 스트림 존재만 확인하고(압축 해제 없이) 지연 등록한다.
-        //
-        // 기존 동작은 읽기 실패 시 항목을 배열에 넣지 않고 건너뛴다. 이 의미를
-        // 보존해야 위치 기반 조회(`find_bin_data` 의 `get(id-1)`)와 왕복 길이
-        // 비교가 깨지지 않으므로, `has_stream` 으로 존재 여부만 미리 확인한다.
-        if let Some(resolver) = resolver.as_ref() {
-            if !cfb.has_stream(&format!("/BinData/{}", storage_name)) {
-                eprintln!("경고: BinData '{}' 스트림 없음", storage_name);
-                continue;
-            }
-            contents.push(BinDataContent {
-                id: bd.storage_id,
-                data: crate::model::bin_data::BinDataBytes::Lazy {
-                    resolver: resolver.clone(),
-                    key: storage_name.clone(),
-                },
-                extension: ext.to_string(),
-            });
+        if bd.data_type == BinDataType::Link {
+            // A link keeps its place, thus each later image has its correct number.
+            contents.push(crate::model::bin_data::link_slot());
             continue;
         }
-
-        match cfb.read_bin_data(&storage_name) {
-            Ok(data) => {
-                // 암호 문서: 복호화+압축해제. 그 외: 압축 해제 시도 (실패 시 원본).
-                let mut decompressed = if encrypted {
-                    let pwd = password.unwrap();
-                    match crypto::decrypt_password_protected_limited(
-                        &data,
-                        pwd,
-                        stream_compressed,
-                        MAX_PASSWORD_PROTECTED_BIN_DATA_OUTPUT_BYTES,
-                    ) {
-                        Ok(d) => d,
-                        Err(e) => {
-                            eprintln!(
-                                "경고: BinData '{}' 복호화 실패 (비밀번호 불일치?): {}",
-                                storage_name, e
-                            );
-                            continue;
-                        }
-                    }
-                } else {
-                    match cfb_reader::decompress_stream(&data) {
-                        Ok(d) => d,
-                        Err(_) => data, // 압축 해제 실패 시 원본 사용 (비압축 데이터)
-                    }
-                };
-
-                // Task #195 단계 6: OLE Storage는 해제 후 선두 4바이트 size prefix를 스킵하여
-                // 내부 CFB(`d0cf11e0...`) 시작 바이트부터 노출한다.
-                if is_storage && decompressed.len() >= 12 {
-                    // CFB 매직이 바로 시작하면 prefix 없음
-                    let cfb_magic = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
-                    if decompressed[..8] != cfb_magic && decompressed[4..12] == cfb_magic {
-                        decompressed.drain(..4);
-                    }
-                }
-
-                contents.push(BinDataContent {
-                    id: bd.storage_id,
-                    data: decompressed.into(),
-                    extension: ext.to_string(),
-                });
-            }
-            Err(e) => {
-                eprintln!("경고: BinData '{}' 로드 실패: {}", storage_name, e);
-            }
+        // The data stays compressed until something reads it. An item without a stream gets no place in the list, because
+        // `find_bin_data` and the comparison after a save count the items.
+        let (storage_name, extension) = stream_of(bd);
+        if !cfb.has_stream(&format!("/BinData/{}", storage_name)) {
+            eprintln!("경고: BinData '{}' 스트림 없음", storage_name);
+            continue;
         }
+        contents.push(BinDataContent {
+            id: bd.storage_id,
+            data: crate::model::bin_data::BinDataBytes::Lazy {
+                resolver: resolver.clone(),
+                key: storage_name,
+            },
+            extension,
+        });
     }
 
     contents

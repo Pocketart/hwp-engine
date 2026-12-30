@@ -12,86 +12,26 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use hash::Hash;
 use rhwp::DocumentCore;
 
-/// FNV-1a with 64 bits. It is the same in each build and needs no library.
-struct Hash(u64);
-
-/// A hash of the debug text of a value. The properties of a form have no fixed order in this text.
-struct DebugHash {
-    hash: Hash,
-    has_form: bool,
-}
-
-impl Hash {
-    fn of(bytes: &[u8]) -> u64 {
-        let mut hash = Self(0xcbf2_9ce4_8422_2325);
-        hash.add(bytes);
-        hash.0
-    }
-
-    fn add(&mut self, bytes: &[u8]) {
-        for byte in bytes {
-            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-}
-
-impl std::fmt::Write for DebugHash {
-    fn write_str(&mut self, text: &str) -> std::fmt::Result {
-        self.hash.add(text.as_bytes());
-        self.has_form |= text == "FormObject";
-        Ok(())
-    }
-}
-
-/// `json` has fewer fields, but its order is fixed.
-fn debug_hash(value: &impl std::fmt::Debug, json: impl Fn() -> Vec<u8>) -> u64 {
-    let mut out = DebugHash {
-        hash: Hash(0xcbf2_9ce4_8422_2325),
-        has_form: false,
-    };
-    std::fmt::write(&mut out, format_args!("{value:?}")).unwrap();
-    if out.has_form {
-        Hash::of(&json())
-    } else {
-        out.hash.0
-    }
-}
+#[path = "hash.rs"]
+mod hash;
 
 /// The sections, the styles and the content of the images. Not the place where an image is kept.
 fn document(doc: &DocumentCore) -> String {
     let document = doc.document();
-    let mut images = Hash(0xcbf2_9ce4_8422_2325);
+    let mut images = Hash::new();
     for image in &document.bin_data_content {
         images.add(&image.id.to_le_bytes());
         images.add(image.extension.as_bytes());
         images.add(&Hash::of(&image.data.load()).to_le_bytes());
     }
-    let sections = debug_hash(&document.sections, || {
-        let sections: Vec<_> = document
-            .sections
-            .iter()
-            .map(|section| (&section.section_def, &section.paragraphs))
-            .collect();
-        serde_json::to_vec(&sections).unwrap()
-    });
     format!(
-        "pages {} sections {sections:016x} styles {:016x} images {:016x}",
+        "pages {} sections {:016x} styles {:016x} images {:016x}",
         doc.page_count(),
-        debug_hash(
-            &(
-                &document.doc_info.char_shapes,
-                &document.doc_info.para_shapes,
-                &document.doc_info.styles,
-                &document.doc_info.border_fills,
-                &document.doc_info.font_faces,
-                &document.doc_info.numberings,
-                &document.doc_info.bullets,
-                &document.doc_info.tab_defs,
-            ),
-            Vec::new
-        ),
+        hash::sections(doc),
+        hash::styles(doc),
         images.0
     )
 }

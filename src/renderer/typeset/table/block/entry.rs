@@ -2054,10 +2054,27 @@ impl TypesetEngine {
                             ))
                 })
         });
-        // 전체 실측 상자가 저장 후속 줄을 새 쪽 원점에서 정확히 닫으면,
-        // 앞 내용이 표인지 일반 본문인지와 관계없이 같은 쪽 전이를 적용한다.
-        // 단순 되감김이나 첫 조각 선언은 이 공통 조회 결과를 만들지 못한다.
-        let complete_source_frame_restarts_page = next_rewinds_after_table
+        // If a section contains paragraphs without stored lines, the engine calculates the
+        // positions of all its lines again, and they increase over the page breaks. The positions
+        // of the file still show that the line of this table is the first line of a page.
+        let host_opens_source_page = para
+            .source_line_seg_vertical_pos
+            .as_ref()
+            .is_some_and(|host| host.first() == Some(&0))
+            && para_idx
+                .checked_sub(1)
+                .and_then(|previous| {
+                    paragraphs_all[previous]
+                        .source_line_seg_vertical_pos
+                        .as_ref()
+                })
+                .and_then(|previous| previous.last())
+                .is_some_and(|&previous| previous > 0);
+        // The stored frame contains the complete measured box, and the next stored line closes it
+        // from the top of a page. Then the table starts a new page, after a table and after text.
+        // A return to a smaller position alone, or the height of a first part, gives no such frame.
+        let complete_source_frame_restarts_page = (next_rewinds_after_table
+            || host_opens_source_page)
             && st.current_height > 0.5
             && !st.current_items.is_empty()
             && original_control_frame.is_some_and(|placement| {

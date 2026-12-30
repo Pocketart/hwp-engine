@@ -61,6 +61,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A document whose text uses an undefined letter format could not be saved as HWPX | Done | `b03d0757`: `a_document_with_an_undefined_letter_format_can_be_saved` | Not checked |
 | A save as HWPX lost the marks of tracked changes of an HWP file. Deleted sections got empty pages, and joined paragraphs lost their saved lines | Done | `9f95ba67` `7af0f2ba` `78ce01bc`: `deleted_text_stays_deleted_in_hwpx` | Not checked |
 | Six HWPX documents had another number of pages after a save | Done | `40da68c4`: `a_saved_hwpx_document_keeps_its_pages` | Not checked |
+| In some HWPX files, a page was drawn on the page before it, because a table that opens a page in the file did not start a new page | Done | `THISCOMMIT`: `the_public_documents_match_hancom.rs` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -75,8 +76,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A footnote or a bookmark that is added from a table cell uses the number of a wrong paragraph | Known | | Not checked |
 | Movement by words, the selection with F3, and joins in headers and notes go to a wrong place after an inline object | Known | | Not checked |
 | The layout uses the page margins of the first section for all sections of some HWPX files. One form then has 20 pages, and 18 in Hancom's program | Known | | Not checked |
-| Five files of `samples/public` have other page breaks than in Hancom's program. In document 21, HWP file, a table goes to the next page because it is 4 pixels too high | Known | `the_public_documents_match_hancom.rs` | Not checked |
-| Documents 15 and 16, HWPX files of Hancom Office 9.1, have one page less. The HWP files of the same documents are correct | Known | `the_public_documents_match_hancom.rs` | Not checked |
+| Three files of `samples/public` have other page breaks than in Hancom's program. In document 21, HWP file, a table goes to the next page because it is 4 pixels too high | Known | `the_public_documents_match_hancom.rs` | Not checked |
 | Document 24 has two pages more. The rows of a long table on page 4 have other heights | Known | `the_public_documents_match_hancom.rs` | Not checked |
 | If a section with tracked changes is edited, a save keeps only its visible text. The engine gives a warning | Known | | Not checked |
 | A save as HWP does not keep a changed drop cap of a chart. A save as HWPX keeps the old size in some chart objects | Known | | Not checked |

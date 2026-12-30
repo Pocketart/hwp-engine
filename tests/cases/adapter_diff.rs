@@ -1,12 +1,8 @@
 //! [#5392] M06-4: 전어댑터 상호 diff 골든 하네스.
 //!
-//! 있는 어댑터끼리 구조·capability·산출 해시/bbox 를 맞댄다. Svg/Null/Trace 는
-//! devel 에 있다. Png/Skia 는 `rhwp_has_*_backend` cfg 가 켜질 때만 컴파일된다.
-//! 러너(`scripts/run-adapter-diff.mjs`)가 원본+export 를 보고 cfg 를 켠다.
-//! 없으면 이 파일은 있는 어댑터만 비교하고, 없는 쪽은 컴파일에서 빠진다.
+//! It compares the structure, the capabilities and the results of all adapters.
 //!
 //! 장면은 `tools/adapter_diff/fixtures/ci-scene.json` 과 같다. samples/ 가 아니다.
-#![allow(unexpected_cfgs)]
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::paint::{CacheHint, GroupKind, LayerNode, PageLayerTree, PaintOp};
@@ -17,9 +13,7 @@ use rhwp::render_backend::{
 use rhwp::renderer::render_tree::{BoundingBox, PageBackgroundNode, RectangleNode, TextRunNode};
 use rhwp::renderer::{ShapeStyle, TextStyle};
 
-#[cfg(rhwp_has_png_backend)]
 use rhwp::render_backend::PngBackend;
-#[cfg(rhwp_has_skia_backend)]
 use rhwp::render_backend::SkiaBackend;
 
 /// `tools/adapter_diff/fixtures/ci-scene.json` 과 같은 싼 장면.
@@ -199,7 +193,6 @@ fn snap_trace(tree: &PageLayerTree) -> Snap {
     }
 }
 
-#[cfg(rhwp_has_png_backend)]
 fn snap_png(tree: &PageLayerTree) -> Snap {
     let caps = PngBackend::new().capabilities();
     let mut first = PngBackend::new();
@@ -226,7 +219,6 @@ fn snap_png(tree: &PageLayerTree) -> Snap {
     }
 }
 
-#[cfg(rhwp_has_skia_backend)]
 fn snap_skia(tree: &PageLayerTree) -> Snap {
     let caps = SkiaBackend::new().capabilities();
     let mut first = SkiaBackend::new();
@@ -253,40 +245,17 @@ fn snap_skia(tree: &PageLayerTree) -> Snap {
 
 fn present_snaps(tree: &PageLayerTree) -> Vec<Snap> {
     let mut snaps = vec![snap_svg(tree), snap_null(tree), snap_trace(tree)];
-    #[cfg(rhwp_has_png_backend)]
     snaps.push(snap_png(tree));
-    #[cfg(rhwp_has_skia_backend)]
     snaps.push(snap_skia(tree));
     snaps
 }
 
-fn skipped_optional() -> Vec<&'static str> {
-    let mut skipped = Vec::new();
-    if !cfg!(rhwp_has_png_backend) {
-        skipped.push("png");
-    }
-    if !cfg!(rhwp_has_skia_backend) {
-        skipped.push("skia");
-    }
-    skipped
-}
-
-/// 있는 어댑터를 모으고 없는 쪽은 로그로만 남긴다.
+/// Each adapter takes part in the comparison.
 #[test]
-fn present_adapters_are_listed_and_missing_ones_skipped() {
+fn each_adapter_is_compared() {
     let snaps = present_snaps(&scene_tree());
     let names: Vec<&str> = snaps.iter().map(|snap| snap.name).collect();
-    assert!(names.contains(&"svg"), "{names:?}");
-    assert!(names.contains(&"null"), "{names:?}");
-    assert!(names.contains(&"trace"), "{names:?}");
-    let skipped = skipped_optional();
-    for name in &names {
-        assert!(
-            !skipped.contains(name),
-            "skip 목록에 있는 어댑터를 비교했다: {name}"
-        );
-    }
-    eprintln!("adapter-diff present={names:?} skipped={skipped:?}");
+    assert_eq!(names, ["svg", "null", "trace", "png", "skia"]);
 }
 
 /// 구조: 이름 고유, capability 자기모순 없음.

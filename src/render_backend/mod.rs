@@ -421,12 +421,11 @@ mod tests {
         assert_multi_page_matches_advertisement(SvgBackend::new());
         assert_svg_advertised_capabilities_match_output();
         assert_instrument_advertised_capabilities_match_behavior();
-        assert_optional_png_capabilities_if_present();
-        assert_optional_skia_capabilities_if_present();
+        assert_png_capabilities();
+        assert_skia_capabilities();
     }
 
-    #[cfg(rhwp_has_png_backend)]
-    fn assert_optional_png_capabilities_if_present() {
+    fn assert_png_capabilities() {
         let caps = PngBackend::new().capabilities();
         assert_eq!(caps.name, "png");
         assert!(caps.raster_only);
@@ -463,11 +462,7 @@ mod tests {
         }
     }
 
-    #[cfg(not(rhwp_has_png_backend))]
-    fn assert_optional_png_capabilities_if_present() {}
-
-    #[cfg(rhwp_has_skia_backend)]
-    fn assert_optional_skia_capabilities_if_present() {
+    fn assert_skia_capabilities() {
         let caps = SkiaBackend::new().capabilities();
         assert_eq!(caps.name, "skia");
         assert!(caps.raster_only);
@@ -507,9 +502,6 @@ mod tests {
             );
         }
     }
-
-    #[cfg(not(rhwp_has_skia_backend))]
-    fn assert_optional_skia_capabilities_if_present() {}
 
     /// 페이지 배경을 **일부러 마지막에** 넣은 트리.
     /// `replay_page` 가 plane 순서로 재정렬하는지 보는 데 쓴다.
@@ -570,12 +562,11 @@ mod tests {
             svg.draw(&rect_op(0.0, 0.0)).unwrap_err(),
             RenderBackendError::NoOpenPage { call: "draw" }
         );
-        assert_optional_png_draw_without_begin_page();
-        assert_optional_skia_draw_without_begin_page();
+        assert_png_draw_without_begin_page();
+        assert_skia_draw_without_begin_page();
     }
 
-    #[cfg(rhwp_has_png_backend)]
-    fn assert_optional_png_draw_without_begin_page() {
+    fn assert_png_draw_without_begin_page() {
         let mut png = PngBackend::new();
         assert_eq!(
             png.draw(&rect_op(0.0, 0.0)).unwrap_err(),
@@ -583,20 +574,13 @@ mod tests {
         );
     }
 
-    #[cfg(not(rhwp_has_png_backend))]
-    fn assert_optional_png_draw_without_begin_page() {}
-
-    #[cfg(rhwp_has_skia_backend)]
-    fn assert_optional_skia_draw_without_begin_page() {
+    fn assert_skia_draw_without_begin_page() {
         let mut skia = SkiaBackend::new();
         assert_eq!(
             skia.draw(&rect_op(0.0, 0.0)).unwrap_err(),
             RenderBackendError::NoOpenPage { call: "draw" }
         );
     }
-
-    #[cfg(not(rhwp_has_skia_backend))]
-    fn assert_optional_skia_draw_without_begin_page() {}
 
     // 3. 페이지 경계 위반 — 중복 열기, 안 연 채 닫기, 안 닫고 끝내기.
     #[test]
@@ -784,8 +768,8 @@ mod tests {
         assert!(svg.trim_end().ends_with("</svg>"), "{svg}");
 
         assert_svg_advertised_capabilities_match_output();
-        assert_optional_png_capabilities_if_present();
-        assert_optional_skia_capabilities_if_present();
+        assert_png_capabilities();
+        assert_skia_capabilities();
     }
 
     // 10. 페이지별 SVG 문서를 이어 붙여 유효하지 않은 단일 SVG를 만들지 않는다.
@@ -803,8 +787,8 @@ mod tests {
         assert_multi_page_matches_advertisement(SvgBackend::new());
         assert_multi_page_matches_advertisement(NullBackend::new());
         assert_multi_page_matches_advertisement(TraceBackend::new());
-        assert_optional_png_capabilities_if_present();
-        assert_optional_skia_capabilities_if_present();
+        assert_png_capabilities();
+        assert_skia_capabilities();
     }
 
     // 11. 어댑터도 결정적이다 — 같은 페이지를 두 번 그리면 같은 바이트열이다.

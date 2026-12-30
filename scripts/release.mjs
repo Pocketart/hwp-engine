@@ -41,7 +41,7 @@ fs.rmSync(OUT, { recursive: true, force: true })
 for (const old of ['.source', 'glue', ...NAMES]) fs.rmSync(path.join(WORK, old), { recursive: true, force: true })
 fs.mkdirSync(path.join(WORK, '.source'), { recursive: true })
 fs.mkdirSync(path.join(OUT, 'ntocc'), { recursive: true })
-const source = execFileSync('git', ['archive', commit, 'Cargo.toml', 'Cargo.lock', 'build.rs', 'LICENSE', 'THIRD_PARTY_LICENSES.md',
+const source = execFileSync('git', ['archive', commit, 'Cargo.toml', 'Cargo.lock', 'LICENSE', 'THIRD_PARTY_LICENSES.md',
   'llms.txt', 'src', 'crates', 'vendor', 'assets', 'data', 'saved'], { cwd: ROOT, maxBuffer: 1 << 30 })
 execFileSync('tar', ['-x', '-C', path.join(WORK, '.source')], { input: source })
 for (const name of NAMES) fs.cpSync(path.join(programs, name), path.join(WORK, name), { recursive: true })

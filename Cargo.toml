@@ -14,7 +14,6 @@ autobins = false
 include = [
     "/Cargo.toml",
     "/Cargo.lock",
-    "/build.rs",
     "/src/**",
     "/LICENSE",
     "/THIRD_PARTY_LICENSES.md",

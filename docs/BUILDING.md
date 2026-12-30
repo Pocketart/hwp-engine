@@ -49,7 +49,7 @@ This repository has no server that runs the checks. The person or agent who push
 
 ## Measure
 
-[measure](../measure) has four scripts. Each one compares two or more builds. Build the old version in a second folder.
+[measure](../measure) has the scripts. They compare two or more builds. Build the old version in a second folder.
 
 **Speed**, in Chromium with the WebAssembly packages:
 
@@ -64,6 +64,14 @@ make tables and pictures, delete them, and paste three pages. It runs in Node.js
 
 ```bash
 node measure/batch.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+```
+
+**Charts** for README.md. Save the results with `--out measure/results/speed.json` and `--out measure/results/batch.json`. Then make the
+charts. Never change a chart by hand. `--check` finds a chart that does not show the saved results:
+
+```bash
+node measure/charts.mjs
+node measure/charts.mjs --check
 ```
 
 **Layout**, against PDFs that Hancom's program made. It takes about a minute, and with `--all` about 15 minutes:

@@ -129,6 +129,9 @@ interface PreparedRevision {
   checkScreen?: boolean;
 }
 
+/** A frame that a page hides, or that is too low, shows no page. The document must open there too, and paint later. */
+const hasArea = (size: { width: number; height: number }): boolean => size.width > 0 && size.height > 0;
+
 export class CanvasView {
   private virtualScroll: VirtualScroll;
   private canvasPool: CanvasPool;
@@ -379,7 +382,7 @@ export class CanvasView {
       if (this.initialPaintRecoveries === recoveries) this.initialPaintRecoveries = null;
     }
     if (!current()) return;
-    if (!this.currentVisiblePages.length
+    if ((!this.currentVisiblePages.length && hasArea(this.layoutViewportSize))
       || this.currentVisiblePages.some(page => !this.canvasPool.getCanvas(page)?.dataset.rhwpRenderedZoom)) {
       throw new Error('첫 화면의 페이지를 그리지 못했습니다.');
     }
@@ -506,7 +509,7 @@ export class CanvasView {
       viewport.width,
     );
     const failed = visiblePages.filter(pageIndex => !this.canvasPool.has(pageIndex));
-    if (visiblePages.length === 0 || failed.length > 0) {
+    if ((visiblePages.length === 0 && hasArea(viewport)) || failed.length > 0) {
       throw new Error(`document-agent visible page render 실패: ${failed.join(',') || 'none'}`);
     }
   }

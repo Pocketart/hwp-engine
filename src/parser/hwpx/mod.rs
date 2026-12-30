@@ -191,6 +191,13 @@ impl crate::model::bin_data::BinDataResolver for HwpxBinResolver {
         reader.raw_deflated_entry(key)
     }
 
+    fn is_deflated_zip_entry(&self, key: &str) -> bool {
+        self.reader
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_deflated_entry(key)
+    }
+
     fn resolve_checked_deflate(
         &self,
         key: &str,

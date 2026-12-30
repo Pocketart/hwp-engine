@@ -32,7 +32,7 @@ mod tracked_changes;
 pub mod utils;
 pub mod writer;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::model::bin_data::MAX_BIN_DATA_BYTES;
@@ -363,27 +363,24 @@ where
     let container_rdf = write_container_rdf(&section_hrefs);
     z.write_deflated("META-INF/container.rdf", container_rdf.as_bytes())?;
 
-    // 8. BinData ZIP 엔트리 (Stage 4)
-    //    `ctx.bin_data_map` 의 엔트리 순서대로 실제 바이너리를 ZIP에 추가.
-    //    3-way 단언(binaryItemIDRef ↔ manifest ↔ ZIP entry) 의 1차 출력 지점.
+    // 8. The images and objects, in the order of `ctx.bin_data_map`. The ids in the XML, the manifest and the ZIP
+    //    file
+    // must agree.
     ctx.check_storage()?;
     let bin_entries = ctx.try_bin_data_entries(storage)?;
     let mut zip_bin_entries: HashSet<String> = HashSet::new();
+    let mut contents: HashMap<u16, &crate::model::bin_data::BinDataContent> = HashMap::new();
+    for content in &doc.bin_data_content {
+        contents.entry(content.id).or_insert(content);
+    }
     for entry in &bin_entries {
-        // 외부 참조(isEmbeded=0)는 ZIP 엔트리가 없다 — manifest 항목만 방출 (#1891).
+        // A link has an entry in the manifest, but no file.
         if !entry.is_embedded {
             continue;
         }
-        let data = doc
-            .bin_data_content
-            .iter()
-            .find(|b| b.id == entry.bin_data_id)
-            .ok_or_else(|| {
-                SerializeError::XmlError(format!(
-                    "BinDataContent 누락: bin_data_id={}",
-                    entry.bin_data_id
-                ))
-            })?;
+        let data = contents.get(&entry.bin_data_id).copied().ok_or_else(|| {
+            SerializeError::XmlError(format!("no content for bin_data_id={}", entry.bin_data_id))
+        })?;
         let href = storage
             .string(&entry.href)
             .map_err(context::context_error)?;
@@ -403,16 +400,13 @@ where
                 continue;
             }
         }
-        // [Issue #3547] OLE Storage 복원: HWPX 파서(`normalize_ole_bytes`)는 내부 OLE 의
-        // 선두 4-byte LE size prefix 를 제거한다. 재부착 없이 쓰면 한컴이 CFB 매직
-        // (D0CF11E0)을 OLE 개체 크기(~3.75GB)로 오인하여 "메모리 부족" 오류가 발생한다.
-        // HWP5 저장기(`cfb_writer`, #954)와 동형의 복원 — prefix 가 없던(비 CFB) 입력은
-        // 매직 검사에서 걸러져 영향이 없다.
+        // The parser removes the four bytes with the size before an OLE object. Hancom's program needs them, as in an
+        // HWP
+        // file. See `cfb_writer`.
         //
-        // [#2550] 압축 해제 상한. HWP5 저장과 달리 ZIP 엔트리는 해제된 바이트의
-        // 재압축이 필수라 원본 통과 fallback 이 없다. 상한 초과는 [#1917] 이 정한
-        // 로드 실패 의미(빈 엔트리 placeholder + pic 컨트롤 보존)를 그대로 따른다 —
-        // 여기서 오류로 중단하면 폭탄 문서 하나가 저장 자체를 막는다.
+        // An item over the limit is not decompressed, because it can fill the memory. A ZIP entry needs the content,
+        // so the
+        // item becomes empty, and the report says so. An error here would prevent the save of the document.
         let bytes = match storage
             .bin_data(&data.data, MAX_BIN_DATA_BYTES)
             .map_err(|error| SerializeError::ZipError(error.to_string()))?
@@ -455,15 +449,19 @@ where
                 raw.uncompressed_size,
                 &raw.compressed_bytes,
             )?,
+            // Such an image is already compressed. See `is_compressed_image`.
+            None if !payload.is_empty()
+                && crate::model::bin_data::is_compressed_image(&data.extension) =>
+            {
+                z.write_stored(&entry.href, &payload)?
+            }
             None => z.write_deflated(&entry.href, &payload)?,
         }
     }
 
-    // 8-1. [#3546] OOXML 차트 파트 — Chart/chartN.xml 바이트 원형 방출.
-    //      원본 content.hpf 가 Chart 파트를 나열하지 않으므로 manifest·3-way
-    //      단언 대상 밖이며(collect_from_document 에서 분리), BinData 로 옮기면
-    //      한컴이 차트 XML 을 OLE 복합문서로 해석한다.
-    // chart_entries 순회 중에는 ctx를 불변 대여하므로 손실 이벤트를 잠시 분리한다.
+    // 8-1. The charts in OOXML keep their bytes. The manifest of Hancom's program does not name them. Hancom's
+    // program
+    // reads a chart in `BinData` as an OLE object.
     let mut chart_losses = Vec::new();
     for entry in &ctx.chart_entries {
         let data = doc

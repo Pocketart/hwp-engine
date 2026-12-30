@@ -182,7 +182,7 @@ impl DocumentCore {
         }
     }
 
-    /// 양식 개체 상세 정보를 반환한다 (properties HashMap 포함).
+    /// All data of a form object, with its other properties.
     /// ComboBox인 경우 스크립트에서 추출한 항목 목록도 포함.
     pub fn get_form_object_info_native(
         &self,

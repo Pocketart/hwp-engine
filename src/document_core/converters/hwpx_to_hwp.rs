@@ -1,24 +1,12 @@
-//! HWPX → HWP IR 매핑 어댑터
+//! Changes a document that came from an HWPX file, so that the HWP writer can save it.
 //!
-//! HWPX 파서가 채운 IR 을 HWP 직렬화기가 받아들이는 형태로 정규화한다.
-//!
-//! ## 핵심 원칙
-//!
-//! - **HWP 직렬화기 0줄 수정**: `serializer/cfb_writer.rs`, `body_text.rs`,
-//!   `control.rs` 등은 변경하지 않는다.
-//! - **IR 만 만진다**: 진입점은 `&mut Document` 이며, 출력은 IR 필드 갱신뿐.
-//! - **idempotent**: 같은 IR 에 두 번 호출해도 같은 결과.
-//! - **HWP 출처 보호**: `source_format == Hwpx` 일 때만 동작. HWP 출처는 no-op.
-//!
-//! ## 매핑 명세서
-//!
-//! HWP 직렬화기가 IR 에서 무엇을 읽는지가 단 하나의 명세서 (구현계획서 §1.3 참조).
-//!
-//! Stage 1 (현재): 진입점만 노출. 영역별 매핑은 Stage 2~ 에서 추가.
+//! - It changes only fields of the document. It does not change the writer.
+//! - A second call changes nothing.
+//! - It does nothing for a document that came from an HWP file.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
-use crate::model::bin_data::{BinDataStatus, BinDataType};
+use crate::model::bin_data::{is_compressed_image, BinDataCompression, BinDataStatus, BinDataType};
 use crate::model::control::Control;
 use crate::model::document::{
     Document, HwpVersion, Section, SectionDef, HWP3_ORIGIN_STREAM_PATH,
@@ -500,13 +488,11 @@ fn fold_hwpx_chart_ole_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
     report.chart_bin_data_contents_removed += removed;
 }
 
-/// HWPX embedded BinData를 한컴 HWP 저장 관례에 맞춰 materialize한다.
+/// Sets the `BIN_DATA` fields that only an HWP file has, as Hancom's program writes them.
 ///
-/// HWPX parser는 `content.hpf`의 BinData 항목을 모델에 등록하지만 HWP `BIN_DATA`
-/// record 전용 attr/status 값은 비워 둔다. 한컴 HWP 로더는 일반 embedded image의
-/// `BIN_DATA` record에서 `attr=0x0101` + Success 상태를 허용하지만, OLE storage가 함께
-/// 있는 문서에서는 한컴 저장본이 image/OLE 모두 NotAccessed 계약(`0x0001`/`0x0002`)을
-/// 사용한다. HWP 저장 직전에 HWPX 출처 모델을 이 계약으로 명시적으로 보정한다.
+/// An image has `attr` 0x0101 and the state Success. If the document also has an OLE storage, all items have the
+/// state
+/// NotAccessed, and `attr` is 0x0001 for an image and 0x0002 for the storage.
 fn normalize_bin_data_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
     let mut changed = false;
     let has_storage = doc
@@ -514,6 +500,15 @@ fn normalize_bin_data_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
         .bin_data_list
         .iter()
         .any(|bin_data| bin_data.data_type == BinDataType::Storage);
+    // A PNG, JPEG or GIF image is already compressed. The HWP file gets it without a second compression, as
+    // in files of Hancom's program. If the HWPX file compressed the image again, the save copies that data.
+    let without_compression: HashSet<u16> = doc
+        .bin_data_content
+        .iter()
+        .filter(|content| is_compressed_image(&content.extension))
+        .filter(|content| !content.data.is_deflated_zip_entry())
+        .map(|content| content.id)
+        .collect();
 
     for bin_data in &mut doc.doc_info.bin_data_list {
         if !matches!(
@@ -523,11 +518,23 @@ fn normalize_bin_data_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
             continue;
         }
 
-        let expected_attr = match bin_data.data_type {
+        let mut expected_attr = match bin_data.data_type {
             BinDataType::Embedding if has_storage => 0x0001,
             BinDataType::Embedding => 0x0101,
             BinDataType::Storage => 0x0002,
             BinDataType::Link => continue,
+        };
+        if bin_data.data_type == BinDataType::Embedding
+            && bin_data.compression == BinDataCompression::Default
+            && without_compression.contains(&bin_data.storage_id)
+        {
+            bin_data.compression = BinDataCompression::NoCompress;
+            changed = true;
+        }
+        expected_attr |= match bin_data.compression {
+            BinDataCompression::Default => 0,
+            BinDataCompression::Compress => 0x0010,
+            BinDataCompression::NoCompress => 0x0020,
         };
         if bin_data.attr != expected_attr {
             bin_data.attr = expected_attr;

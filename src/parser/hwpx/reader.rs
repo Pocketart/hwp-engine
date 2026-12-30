@@ -359,7 +359,15 @@ impl HwpxReader {
         })
     }
 
-    /// 아카이브 내 파일 목록을 반환한다.
+    /// Whether the entry is in the ZIP file with deflate compression. It reads no data.
+    pub(super) fn is_deflated_entry(&mut self, path: &str) -> bool {
+        self.file_index(path)
+            .ok()
+            .and_then(|index| self.archive.by_index_raw(index).ok())
+            .is_some_and(|file| file.compression() == zip::CompressionMethod::Deflated)
+    }
+
+    /// The names of all files in the archive.
     pub fn file_names(&self) -> Vec<String> {
         let Some(reservation) = &self.reservation else {
             return self.file_names.clone();

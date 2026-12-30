@@ -159,21 +159,21 @@ pub trait BinDataResolver:
         self.resolve(key).is_empty()
     }
 
-    /// 원본 컨테이너에 저장된 형태 그대로의 바이트를 반환한다 (압축 해제 없음).
-    ///
-    /// [#2550] 저장 경로가 상한 초과 항목(deflate bomb 포함)을 데이터 손실 없이
-    /// 통과시키기 위한 경로다. 복호화(크기 1:1)는 수행하되 압축 해제는 하지 않으므로
-    /// 반환 크기는 저장된 스트림 크기에 묶인다. 저장 형태를 노출할 수 없는
-    /// 컨테이너는 `None` 을 반환한다 (기본값).
+    /// The bytes as the file stores them, without decompression. A save uses them for an item that is too large to
+    /// decompress, so that no data is lost. `None` means that the container cannot give them.
     fn resolve_raw(&self, _key: &str) -> Option<StoredBinData> {
         None
     }
 
-    /// 원본 ZIP 엔트리가 deflate 로 저장돼 있으면 그 압축 바이트와 CRC-32·비압축 크기를
-    /// 반환한다 (압축 해제 없음). HWPX 저장이 바뀌지 않은 엔트리를 다시 압축하지 않고
-    /// 옮길 때 쓴다. ZIP 컨테이너가 아니거나 deflate 가 아니면 `None` 이다 (기본값).
+    /// The compressed data of a ZIP entry with its CRC-32 and its size, without decompression. `None` means that the
+    /// container is no ZIP file, or that the entry has no deflate compression.
     fn resolve_deflated_zip_entry(&self, _key: &str) -> Option<DeflatedZipEntry> {
         None
+    }
+
+    /// Whether the original ZIP file has this item in compressed form. It reads no data.
+    fn is_deflated_zip_entry(&self, _key: &str) -> bool {
+        false
     }
 
     /// Gives the compressed data of an unchanged image for a ZIP entry. Its content is equal to the
@@ -404,11 +404,9 @@ impl BinDataBytes {
         }
     }
 
-    /// 원본 컨테이너에 저장된 형태 그대로의 바이트를 얻는다 (압축 해제 없음).
-    ///
-    /// [#2550] `load_limited` 가 상한 초과로 실패한 항목을 저장 경로가 데이터 손실
-    /// 없이 통과시킬 때 사용한다. `Loaded` 는 이미 해제된 메모리 바이트라 저장
-    /// 형태가 없으므로 `None` 이다 (해당 항목은 폭탄 위험도 없다).
+    /// The bytes as the file stores them, without decompression. See [`BinDataResolver::resolve_raw`]. Bytes in
+    /// memory
+    /// have no stored form, so `Loaded` gives `None`.
     pub fn load_raw(&self) -> Option<StoredBinData> {
         match self {
             BinDataBytes::Loaded(_) => None,
@@ -416,12 +414,19 @@ impl BinDataBytes {
         }
     }
 
-    /// 원본 ZIP 의 deflate 엔트리를 그대로 얻는다 (압축 해제 없음). `Loaded` 와 ZIP 이 아닌
-    /// 컨테이너는 `None` 이다.
+    /// The compressed data of a ZIP entry. See [`BinDataResolver::resolve_deflated_zip_entry`].
     pub fn load_deflated_zip_entry(&self) -> Option<DeflatedZipEntry> {
         match self {
             BinDataBytes::Loaded(_) => None,
             BinDataBytes::Lazy { resolver, key } => resolver.resolve_deflated_zip_entry(key),
+        }
+    }
+
+    /// Whether the original ZIP file has this item in compressed form. It reads no data.
+    pub(crate) fn is_deflated_zip_entry(&self) -> bool {
+        match self {
+            BinDataBytes::Loaded(_) => false,
+            BinDataBytes::Lazy { resolver, key } => resolver.is_deflated_zip_entry(key),
         }
     }
 
@@ -468,12 +473,20 @@ impl From<Vec<u8>> for BinDataBytes {
     }
 }
 
-/// 연결(Link) 레코드 자리를 지키는 빈 항목(HWP5·HWP3 파서 공통).
+/// Whether an image with this file extension is already compressed. Hancom's program saves these types in an HWP file
+/// without a second compression. A second compression takes most of the time of a save. It makes a file with many
+/// JPEG images up to 30 percent smaller.
+pub(crate) fn is_compressed_image(extension: &str) -> bool {
+    ["png", "jpg", "jpeg", "gif"]
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
+}
+
+/// An empty item that keeps the place of a link record.
 ///
-/// 그림의 `bin_data_id` 는 BIN_DATA 레코드 순번이고 `content_index` 는 그 순번을
-/// 배열 위치로 쓴다. 연결 레코드는 저장 스트림이 없어 건너뛰면 뒤 항목이 한 칸씩
-/// 앞당겨져 뒤 그림이 다른 그림을 가리킨다. 저장 id 0 은 BIN0000 스트림이 될 수
-/// 없는 값이라 실제 항목과 겹치지 않는다.
+/// The `bin_data_id` of a picture is the number of a `BIN_DATA` record, and `content_index` uses it as a position. A
+/// link record has no stream. Without this item, each picture after it shows the image of another picture. The stream
+/// BIN0000 cannot exist, so the id 0 is free.
 pub(crate) fn link_slot() -> BinDataContent {
     BinDataContent {
         id: 0,

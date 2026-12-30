@@ -14,6 +14,7 @@
 // picture, and they paste three pages of the same document with their tables. An agent does the same steps in one batch.
 // A case stops after `--limit` seconds. Then the table shows the number of edits that it did, and the time for each edit is right.
 // At the end the pages of the single edits and of the batch must be the same. The last table shows how many are not.
+// A case that does not work stays in the tables as "failed", with the reason below. The last list says what the engine cannot do.
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -100,13 +101,29 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
   }
   const picture = (d) => Array.from({ length: d.pageCount() }, (_, page) => d.renderPageSvg(page))
   const different = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => a[i] !== b[i]).filter(Boolean).length
+  const reason = (error) => String(error?.message ?? error).slice(0, 160)
+  /** Edits that the engine refuses. Each one counts, and the first reason stays. */
+  const refused = { count: 0, first: undefined }
+  const attempt = (act) => {
+    try { return act() } catch (error) {
+      if (error instanceof WebAssembly.RuntimeError) throw error // the engine has stopped
+      refused.count++
+      refused.first ??= reason(error)
+    }
+  }
+  const takeRefused = () => {
+    const { count, first } = refused
+    refused.count = 0
+    refused.first = undefined
+    return count ? { count, first } : undefined
+  }
   const oneByOne = (d, list, act) => {
     const times = []
     const stop = now() + limit
     for (const [i, x] of list.entries()) {
       const from = now()
       if (from > stop) break
-      act(d, x, i)
+      attempt(() => act(d, x, i))
       d.pageCount()
       times.push(now() - from)
     }
@@ -115,7 +132,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
   const inOneBatch = (d, list, act) => {
     const from = now()
     d.beginBatch()
-    list.forEach((x, i) => act(d, x, i))
+    list.forEach((x, i) => attempt(() => act(d, x, i)))
     d.endBatch()
     d.pageCount()
     return now() - from
@@ -193,6 +210,50 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
     const total = now() - start
     return { d, times, total, pageCount, refused }
   }
+  /** What a program for agents and groups needs, tried on the document. */
+  const limits = (open, words, insert, reason) => {
+    const answer = {}
+    const [x, y] = evenly(words, 2)
+    const length = (d, at) => d.getParagraphLength(at.sec, at.para)
+    const test = (name, act) => { try { answer[name] = act() } catch (error) { answer[name] = `failed: ${reason(error)}` } }
+    test('A batch with a wrong edit is taken back as a whole', () => {
+      const d = open()
+      const before = length(d, x)
+      d.beginBatch()
+      insert(d, x, '가')
+      let wrong = 'the engine accepts the wrong edit'
+      try { d.insertText(x.sec, 99999999, 0, '가') } catch { wrong = '' }
+      d.endBatch()
+      const kept = length(d, x) !== before
+      d.free()
+      return wrong || (kept ? 'not supported: the edits before the wrong one stay' : 'yes')
+    })
+    test('A page can be drawn while a batch is open', () => {
+      const d = open()
+      d.beginBatch()
+      insert(d, x, '가나다라마')
+      const shown = d.renderPageSvg(x.page).length > 0
+      const waits = d.renderPageSvg(x.page)
+      d.endBatch()
+      const same = waits === d.renderPageSvg(x.page)
+      d.free()
+      return shown ? (same ? 'yes, with the new text' : 'only the pages from before the batch') : 'no'
+    })
+    test('Undo of one person keeps the later work of another person', () => {
+      const d = open()
+      const mark = d.saveSnapshot()
+      insert(d, x, '가')
+      const before = length(d, y)
+      insert(d, y, '나')
+      d.restoreSnapshot(mark)
+      const lost = length(d, y) === before
+      d.free()
+      return lost ? 'not supported: a saved state restores the full document, so the later work is lost' : 'yes'
+    })
+    test('Two different edits of the same place are merged', () => (m.HwpDocument.prototype.applyRemoteEdit || m.HwpDocument.prototype.mergeEdits
+      ? 'yes' : 'not supported: the engine has no function for it, the caller must put the edits in an order'))
+    return answer
+  }
   // The first document also warms the compiler, so it does not count.
   const warm = open()
   if (places.word.length) oneByOne(warm, evenly(places.word, 20), edit.word)
@@ -203,14 +264,25 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
     if (!places[kind].length) continue
     for (const count of counts) {
       const list = evenly(places[kind], count)
-      const a = open()
-      const single = summary(oneByOne(a, list, edit[kind]))
-      const b = open()
-      const batch = inOneBatch(b, list, edit[kind])
-      result.agent[`${kind} ${count}`] = { ...single, batch }
-      if (single.done === count && count === counts[0]) result.checks[kind] = { pages: b.pageCount(), different: different(picture(a), picture(b)) }
-      a.free()
-      b.free()
+      const row = result.agent[`${kind} ${count}`] = {}
+      try {
+        const a = open()
+        Object.assign(row, summary(oneByOne(a, list, edit[kind])))
+        row.refused = takeRefused()
+        const b = open()
+        row.batch = inOneBatch(b, list, edit[kind])
+        row.batchRefused = takeRefused()
+        // The saved file must open again with the same pages.
+        const saved = new m.HwpDocument(b.exportHwp())
+        row.saved = [b.pageCount(), saved.pageCount()]
+        saved.free()
+        if (row.done === count && count === counts[0]) result.checks[kind] = { pages: b.pageCount(), different: different(picture(a), picture(b)) }
+        a.free()
+        b.free()
+      } catch (error) {
+        row.failed = reason(error)
+        if (error instanceof WebAssembly.RuntimeError) return { ...result, stopped: `${kind} ${count}: ${row.failed}`, memory: exports.memory.buffer.byteLength }
+      }
     }
   }
   if (places.word.length) {
@@ -243,6 +315,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
       batch.d.free()
     }
   }
+  result.limits = limits(open, places.word, insert, reason)
   result.memory = exports.memory.buffer.byteLength
   return result
 }
@@ -301,7 +374,12 @@ await close()
 
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
 const show = (ms) => (ms < 10 ? ms.toFixed(1) : Math.round(ms).toLocaleString('en-US'))
-const get = (d, p, group, key, value) => median(results[d][p].map((one) => one[group][key][value]))
+/** The median, or "failed" if a round has no value. */
+const get = (d, p, group, key, value) => {
+  const values = results[d][p].map((one) => one[group]?.[key]?.[value])
+  return values.some((x) => x === undefined) ? undefined : median(values)
+}
+const time = (value) => (value === undefined ? '**failed**' : show(value))
 console.log(`${rounds} rounds, ${browserMode ? 'Chromium' : 'Node.js'}, ${os.cpus()[0].model}, ${os.cpus().length} threads, load ${before} to ${load()}. All times are medians in ms.`)
 for (const [d, one] of documents.entries()) {
   const base = results[d][0][0]
@@ -311,7 +389,7 @@ for (const [d, one] of documents.entries()) {
     for (const key of Object.keys(base[group])) {
       for (const [p, pack] of packages.entries()) {
         const value = (what) => get(d, p, group, key, what)
-        console.log(`| ${name(key)} | ${pack.name} | ${show(value('median'))} | ${show(value('p95'))} | ${show(value('longest'))} | ${value('done').toLocaleString('en-US')} | ${show(value('batch'))} |`)
+        console.log(`| ${name(key)} | ${pack.name} | ${time(value('median'))} | ${time(value('p95'))} | ${time(value('longest'))} | ${(value('done') ?? 0).toLocaleString('en-US')} | ${time(value('batch'))} |`)
       }
     }
   }
@@ -344,6 +422,16 @@ for (const [d, one] of documents.entries()) {
   for (const [p, pack] of packages.entries()) {
     const last = results[d][p].at(-1)
     const checks = Object.entries(last.checks).map(([kind, c]) => `${KINDS[kind] ?? 'Mixed work'}: ${c.different} of ${c.pages}`)
+    for (const [key, row] of Object.entries(last.agent)) {
+      const [kind, count] = key.split(' ')
+      const say = (text) => console.log(`\n**${pack.name}, ${count} × ${KINDS[kind]}:** ${text}`)
+      if (row.failed) say(`failed. ${row.failed}`)
+      if (row.refused) say(`${row.refused.count} single edits failed. The first reason: ${row.refused.first}`)
+      if (row.batchRefused) say(`${row.batchRefused.count} edits of the batch failed. The first reason: ${row.batchRefused.first}`)
+      if (row.saved && row.saved[0] !== row.saved[1]) say(`failed after saving. ${row.saved[0]} pages before, ${row.saved[1]} after it was opened again.`)
+    }
+    if (last.stopped) console.log(`\n**${pack.name}: the engine stopped, and the cases after it did not run.** ${last.stopped}`)
+    if (last.limits) console.log(`\n| What ${pack.name} can do | |\n| --- | --- |\n${Object.entries(last.limits).map(([what, text]) => `| ${what} | ${text} |`).join('\n')}`)
     console.log(`\n${pack.name}: memory ${Math.round(last.memory / 2 ** 20)} MB. Pages that differ between single edits and a batch: ${checks.join(', ')}`)
   }
 }

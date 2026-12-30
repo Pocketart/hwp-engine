@@ -628,6 +628,7 @@ impl DocumentCore {
         doc.refresh_stale_table_heights();
         doc.rebuild_embedded_exact_font_sources();
         doc.repair_reparsed_split_cell_cache();
+        doc.prepare_first_layout(storage).map_err(storage_error)?;
         if first_layout == FirstLayout::Waits {
             doc.first_layout_waits = true;
             doc.composed.resize_with(sec_count, Vec::new);

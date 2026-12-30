@@ -40,6 +40,20 @@ impl DocumentCore {
         Self::initialize_parsed_document(parsed, format, first, &crate::storage::Unbounded)
     }
 
+    /// Gives the first layout the same input as each later one. Without this step, a new layout without an edit can move
+    /// text to a different line or page.
+    pub(crate) fn prepare_first_layout<S: crate::storage::Storage>(
+        &mut self,
+        storage: &S,
+    ) -> Result<(), S::Error> {
+        self.document.seal_body_controls();
+        crate::renderer::style_resolver::use_declared_source_programs(
+            &self.document,
+            &mut self.styles,
+            storage,
+        )
+    }
+
     /// True: the document has no pages yet.
     pub fn first_layout_waits(&self) -> bool {
         self.first_layout_waits

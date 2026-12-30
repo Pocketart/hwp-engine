@@ -140,3 +140,16 @@ pub(super) fn refresh_with_storage<S: storage::Storage>(
     }
     Ok(())
 }
+
+/// An HWPX file names the type of each font. `resolve_styles_with_environment` uses this type, but
+/// `try_resolve_styles_for_document` does not, so the opening of a file calls this function too.
+pub(crate) fn use_declared_source_programs<S: storage::Storage>(
+    document: &Document,
+    styles: &mut ResolvedStyleSet,
+    storage: &S,
+) -> Result<(), S::Error> {
+    if document.provenance.format != crate::model::provenance::SourceFormat::Hwpx {
+        return Ok(());
+    }
+    refresh_with_storage(&document.doc_info, styles, true, None, storage)
+}

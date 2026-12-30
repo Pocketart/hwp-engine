@@ -7,6 +7,7 @@ use rhwp::document_core::CanvasMetricReply;
 use rhwp::paint::profile::RenderProfile;
 use rhwp::paint::LayerJsonOptions;
 use rhwp::renderer::font_environment::FontEnvironment;
+use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::renderer::supplemental_metrics::{MetricBackend, MetricContext};
 use rhwp::DocumentCore;
 
@@ -188,4 +189,69 @@ fn a_font_that_loads_late_gives_the_pages_of_its_widths() {
     known.finish_opening();
     assert!(pages(&late) == pages(&known));
     assert!(first != pages(&known));
+}
+
+/// The text of each line of a page, without blanks.
+fn lines(core: &DocumentCore, page: u32) -> Vec<String> {
+    fn text(node: &RenderNode, out: &mut String) {
+        if let RenderNodeType::TextRun(run) = &node.node_type {
+            out.extend(run.text.chars().filter(|ch| !ch.is_whitespace()));
+        }
+        node.children.iter().for_each(|child| text(child, out));
+    }
+    fn visit(node: &RenderNode, out: &mut Vec<String>) {
+        if matches!(node.node_type, RenderNodeType::TextLine(_)) {
+            let mut line = String::new();
+            text(node, &mut line);
+            out.push(line);
+        }
+        node.children.iter().for_each(|child| visit(child, out));
+    }
+    let mut out = Vec::new();
+    visit(&core.build_page_render_tree(page).unwrap().root, &mut out);
+    out
+}
+
+/// Opens a file in both ways, and checks that a new layout of the same content gives the same pages. The pages are SVG,
+/// because the layer JSON has the keys of the pictures, and these are new after a snapshot.
+fn open_and_lay_out_again(path: &str) -> DocumentCore {
+    let svg = |core: &DocumentCore| -> Vec<String> {
+        (0..core.page_count())
+            .map(|page| core.render_page_svg_native(page).unwrap())
+            .collect()
+    };
+    let data = bytes(path);
+    let mut opened = DocumentCore::from_bytes(&data).unwrap();
+    let mut late = DocumentCore::from_bytes_before_layout(&data).unwrap();
+    late.finish_opening();
+    let first = svg(&opened);
+    assert!(first == svg(&late), "{path}: layout after the opening");
+    for core in [&mut opened, &mut late] {
+        let start = thread_full_layouts();
+        let snapshot = core.save_snapshot_native();
+        core.restore_snapshot_native(snapshot).unwrap();
+        assert!(thread_full_layouts() > start, "{path}: no new layout");
+        assert!(first == svg(core), "{path}: second layout");
+    }
+    opened
+}
+
+/// The first layout did not use the saved lines of the tables, because they had no seal yet. Hancom 2022 and 2024 print
+/// the two headings at the end of page 36 (`pdf/issue1921/59043_regulatory_analysis-2022.pdf`).
+#[test]
+fn the_first_layout_uses_the_saved_lines_of_tables() {
+    let core = open_and_lay_out_again("samples/issue1921/59043_regulatory_analysis.hwp");
+    let has_heading =
+        |page| (lines(&core, page).iter()).any(|line| line.contains("피규제이외일반국민"));
+    assert!(has_heading(35));
+    assert!(!has_heading(36));
+}
+
+/// The first layout did not use the font types that an HWPX file names. Hancom 2024 breaks the line on page 12 after this
+/// word (`pdf/86712_regulatory_analysis-hwpx-2024.pdf`).
+#[test]
+fn the_first_layout_uses_the_font_types_of_an_hwpx_file() {
+    let core = open_and_lay_out_again("samples/issue1891/86712_regulatory_analysis.hwpx");
+    let lines = lines(&core, 11);
+    assert!(lines.iter().any(|line| line.ends_with("빠른의사결정을")));
 }

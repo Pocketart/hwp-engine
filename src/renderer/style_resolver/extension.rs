@@ -18,6 +18,16 @@ impl ResolvedStyleSet {
     ///
     /// Both sets are taken apart without `..`, so that a new field needs a decision here.
     pub(crate) fn extends(&self, old: &Self) -> bool {
+        let same_metrics = match (&self.supplemental_metrics, &old.supplemental_metrics) {
+            (None, None) => true,
+            (Some(new), Some(old)) => Arc::ptr_eq(new, old),
+            _ => false,
+        };
+        same_metrics && self.extends_tables_of(old)
+    }
+
+    /// The same, for a set without the measurements of the browser. The style tables do not have them.
+    pub(crate) fn extends_tables_of(&self, old: &Self) -> bool {
         let Self {
             section_tab_width_bits: _, // Each measurement has its value in the key.
             line_widths: _,
@@ -44,7 +54,7 @@ impl ResolvedStyleSet {
             isolated_jamo_font,
             page_number_char_style_id,
             page_number_font_is_hft,
-            supplemental_metrics,
+            supplemental_metrics: _,
             style_char_shapes,
             char_styles,
             para_styles,
@@ -87,11 +97,6 @@ impl ResolvedStyleSet {
             && *isolated_jamo_font == old.isolated_jamo_font
             && *page_number_char_style_id == old.page_number_char_style_id
             && *page_number_font_is_hft == old.page_number_font_is_hft
-            && match (supplemental_metrics, &old.supplemental_metrics) {
-                (None, None) => true,
-                (Some(new), Some(old)) => Arc::ptr_eq(new, old),
-                _ => false,
-            }
             && *hwp3_variant == old.hwp3_variant
             && *hft_ascii_halfwidth == old.hft_ascii_halfwidth
             && *style_char_shapes == old.style_char_shapes

@@ -24,6 +24,8 @@ mod missing_fonts;
 mod original_font_slots;
 pub(crate) use missing_fonts::{missing_char_table, missing_latin_default};
 mod extension;
+mod new_entries;
+pub(crate) use new_entries::NewStyles;
 mod page_number;
 mod source_program_rows;
 pub(crate) mod space_of_text;
@@ -60,7 +62,22 @@ pub(crate) fn try_resolve_styles_for_document<S: storage::Storage>(
     environment: Option<&super::font_environment::FontEnvironment>,
     storage: &S,
 ) -> Result<ResolvedStyleSet, S::Error> {
-    let profile = document.layout_profile();
+    try_resolve_styles_with_profile(
+        document,
+        dpi,
+        environment,
+        document.layout_profile(),
+        storage,
+    )
+}
+
+fn try_resolve_styles_with_profile<S: storage::Storage>(
+    document: &Document,
+    dpi: f64,
+    environment: Option<&super::font_environment::FontEnvironment>,
+    profile: crate::model::provenance::LayoutCompatibilityProfile,
+    storage: &S,
+) -> Result<ResolvedStyleSet, S::Error> {
     let lookup = missing_fonts::try_lookup_context(document, storage)?;
     let mut styles = try_resolve_styles_with_variant(&lookup, dpi, profile.hwp3_layout(), storage)?;
     styles.source_hwp3_native = profile.hwp3_native_layout();
@@ -260,7 +277,29 @@ pub(crate) fn resolve_styles_with_environment(
     environment: Option<&super::font_environment::FontEnvironment>,
     profile: crate::model::provenance::LayoutCompatibilityProfile,
 ) -> ResolvedStyleSet {
-    let mut styles = resolve_styles_for_document(document, dpi, environment);
+    resolve_styles_with_profiles(
+        document,
+        dpi,
+        environment,
+        document.layout_profile(),
+        profile,
+    )
+}
+
+/// `stored` is the profile of the file, and `profile` is the one for this session.
+fn resolve_styles_with_profiles(
+    document: &Document,
+    dpi: f64,
+    environment: Option<&super::font_environment::FontEnvironment>,
+    stored: crate::model::provenance::LayoutCompatibilityProfile,
+    profile: crate::model::provenance::LayoutCompatibilityProfile,
+) -> ResolvedStyleSet {
+    let resolved =
+        try_resolve_styles_with_profile(document, dpi, environment, stored, &storage::Unbounded);
+    let mut styles = match resolved {
+        Ok(styles) => styles,
+        Err(never) => match never {},
+    };
     apply_profile_text_metrics(&mut styles, document, profile);
     styles.inferred_ttf_requires_selection =
         environment.is_some_and(|env| env.explicitly_replaces_source_metrics());

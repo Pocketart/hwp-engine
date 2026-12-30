@@ -5,15 +5,13 @@
 //! a change of the style tables.
 
 use super::DocumentCore;
-use crate::model::document::{HwpVersion, RawRecord};
+use crate::model::document::{DocInfo, Document, FileHeader};
 use crate::model::event::DocumentEvent;
-use crate::model::provenance::{LayoutCompatibilityProfile, SourceProvenance};
+use crate::model::provenance::LayoutCompatibilityProfile;
 use crate::model::same::Same;
-use crate::model::style::{
-    BorderFill, Bullet, CharShape, Font, HeadType, Numbering, ParaShape, Style, TabDef,
-};
+use crate::model::style::HeadType;
 use crate::renderer::native_pua_fonts::NativePuaFonts;
-use crate::renderer::style_resolver::{space_of_text, ResolvedStyleSet};
+use crate::renderer::style_resolver::{space_of_text, NewStyles, ResolvedStyleSet};
 use std::sync::Arc;
 
 #[derive(Default)]
@@ -90,21 +88,17 @@ impl EditStyles {
 struct StyleSource {
     dpi: f64,
     profile: LayoutCompatibilityProfile,
-    provenance: SourceProvenance,
-    version: HwpVersion,
     native_pua_fonts: Arc<NativePuaFonts>,
-    font_faces: Vec<Vec<Font>>,
-    border_fills: Vec<BorderFill>,
-    char_shapes: Vec<CharShape>,
-    tab_defs: Vec<TabDef>,
-    numberings: Vec<Numbering>,
-    bullets: Vec<Bullet>,
-    para_shapes: Vec<ParaShape>,
-    styles: Vec<Style>,
-    extra_records: Vec<RawRecord>,
+    /// The header, the source and the style tables. It has no text.
+    tables: Document,
     /// The space width of these letter shapes follows the text of the document.
     space_styles: Vec<u32>,
     only_in_body: Vec<u32>,
+}
+
+/// The document has all entries of the kept tables. Does it have more?
+fn starts_with<T: Same>(new: &[T], old: &[T]) -> bool {
+    new.len() >= old.len() && T::same_slices(&new[..old.len()], old)
 }
 
 impl StyleSource {
@@ -115,44 +109,90 @@ impl StyleSource {
         Self {
             dpi: core.dpi,
             profile: core.effective_layout_profile(),
-            provenance: document.provenance.clone(),
-            version: document.header.version.clone(),
             native_pua_fonts: Arc::clone(&core.native_pua_fonts),
-            font_faces: info.font_faces.clone(),
-            border_fills: info.border_fills.clone(),
-            char_shapes: info.char_shapes.clone(),
-            tab_defs: info.tab_defs.clone(),
-            numberings: info.numberings.clone(),
-            bullets: info.bullets.clone(),
-            para_shapes: info.para_shapes.clone(),
-            styles: info.styles.clone(),
-            extra_records: info.extra_records.clone(),
+            tables: Document {
+                provenance: document.provenance.clone(),
+                header: FileHeader {
+                    version: document.header.version.clone(),
+                    ..Default::default()
+                },
+                doc_info: DocInfo {
+                    font_faces: info.font_faces.clone(),
+                    border_fills: info.border_fills.clone(),
+                    char_shapes: info.char_shapes.clone(),
+                    tab_defs: info.tab_defs.clone(),
+                    numberings: info.numberings.clone(),
+                    bullets: info.bullets.clone(),
+                    para_shapes: info.para_shapes.clone(),
+                    styles: info.styles.clone(),
+                    extra_records: info.extra_records.clone(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
             only_in_body: space_of_text::only_in_body(document, &space_styles),
             space_styles,
         }
     }
 
-    fn is_current(&self, core: &DocumentCore) -> bool {
+    /// False: a known entry or something else is different.
+    fn is_start_of(&self, core: &DocumentCore) -> bool {
         let document = &core.document;
-        let info = &document.doc_info;
+        let (known, info) = (&self.tables.doc_info, &document.doc_info);
         self.dpi.same(&core.dpi)
-            && self.char_shapes.len() == info.char_shapes.len()
-            && self.para_shapes.len() == info.para_shapes.len()
-            && self.border_fills.len() == info.border_fills.len()
             && self.profile == core.effective_layout_profile()
-            && self.provenance.same(&document.provenance)
-            && self.version.same(&document.header.version)
+            && self.tables.provenance.same(&document.provenance)
+            && self.tables.header.version.same(&document.header.version)
             && Arc::ptr_eq(&self.native_pua_fonts, &core.native_pua_fonts)
-            && self.font_faces.same(&info.font_faces)
-            && self.border_fills.same(&info.border_fills)
-            && self.char_shapes.same(&info.char_shapes)
-            && self.tab_defs.same(&info.tab_defs)
-            && self.numberings.same(&info.numberings)
-            && self.bullets.same(&info.bullets)
-            && self.para_shapes.same(&info.para_shapes)
-            && self.styles.same(&info.styles)
-            && self.extra_records.same(&info.extra_records)
+            && starts_with(&info.char_shapes, &known.char_shapes)
+            && starts_with(&info.para_shapes, &known.para_shapes)
+            && starts_with(&info.border_fills, &known.border_fills)
+            && starts_with(&info.tab_defs, &known.tab_defs)
+            && known.font_faces.same(&info.font_faces)
+            && known.numberings.same(&info.numberings)
+            && known.bullets.same(&info.bullets)
+            && known.styles.same(&info.styles)
+            && known.extra_records.same(&info.extra_records)
             && self.only_in_body == space_of_text::only_in_body(document, &self.space_styles)
+    }
+
+    fn has_all_entries_of(&self, core: &DocumentCore) -> bool {
+        let lengths = |info: &DocInfo| {
+            [
+                info.char_shapes.len(),
+                info.para_shapes.len(),
+                info.border_fills.len(),
+                info.tab_defs.len(),
+            ]
+        };
+        lengths(&self.tables.doc_info) == lengths(&core.document.doc_info)
+    }
+
+    /// `styles` are the results for this source. Resolves what `core` has more, and adds it to this source.
+    fn resolve_new_entries(
+        &mut self,
+        core: &DocumentCore,
+        styles: &ResolvedStyleSet,
+    ) -> Option<NewStyles> {
+        fn add<T: Clone>(entries: &mut Vec<T>, all: &[T]) {
+            entries.extend_from_slice(&all[entries.len()..]);
+        }
+        let (known, info) = (&mut self.tables.doc_info, &core.document.doc_info);
+        add(&mut known.para_shapes, &info.para_shapes);
+        add(&mut known.border_fills, &info.border_fills);
+        add(&mut known.tab_defs, &info.tab_defs);
+        let shapes = info.char_shapes[known.char_shapes.len()..].to_vec();
+        let before = std::mem::replace(&mut known.char_shapes, shapes);
+        let new = styles.resolve_new_entries(
+            &core.document,
+            &self.tables,
+            core.resolved_font_environment(),
+            core.document.layout_profile(),
+            self.profile,
+        );
+        let shapes = std::mem::replace(&mut self.tables.doc_info.char_shapes, before);
+        self.tables.doc_info.char_shapes.extend(shapes);
+        new
     }
 }
 
@@ -209,9 +249,13 @@ impl DocumentCore {
     }
 
     fn kept_styles(&mut self) -> Arc<ResolvedStyleSet> {
-        if let Some(kept) = &self.edit_styles.kept {
-            if kept.source.is_current(self) {
-                return Arc::clone(&kept.styles);
+        if let Some(mut kept) = self.edit_styles.kept.take() {
+            if kept.source.is_start_of(self)
+                && (kept.source.has_all_entries_of(self) || self.add_new_styles(&mut kept))
+            {
+                let styles = Arc::clone(&kept.styles);
+                self.edit_styles.kept = Some(kept);
+                return styles;
             }
         }
         let styles = Arc::new(self.resolve_render_styles());
@@ -221,6 +265,40 @@ impl DocumentCore {
             applied: None,
         });
         styles
+    }
+
+    /// False: resolve all.
+    fn add_new_styles(&mut self, kept: &mut KeptStyles) -> bool {
+        let Some(new) = kept.source.resolve_new_entries(self, &kept.styles) else {
+            return false;
+        };
+        if Arc::get_mut(&mut kept.styles).is_none() {
+            kept.styles = Arc::new(kept.styles.unshared());
+        }
+        if let Some(styles) = Arc::get_mut(&mut kept.styles) {
+            styles.add(new);
+        }
+        if kept.applied.is_some() {
+            self.styles.add_entries_of(&kept.styles);
+        }
+        true
+    }
+
+    /// Makes `styles` correct after a command that only added entries to the style tables, and keeps all measurements.
+    /// False: something else is different too, and nothing changed.
+    pub(crate) fn take_styles_that_only_add(&mut self) -> bool {
+        let kept = self.kept_styles();
+        if !kept.extends_tables_of(&self.styles) {
+            return false;
+        }
+        if self.edit_styles.measured_with.is_none() {
+            self.styles.add_entries_of(&kept);
+            return true;
+        }
+        let mut styles = kept.unshared();
+        styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
+        self.take_styles_with_measures(styles);
+        true
     }
 
     /// Runs `edit` for many paragraphs with styles that the engine resolves once.
@@ -250,15 +328,7 @@ impl DocumentCore {
         let applied = self.edit_styles.kept.as_ref().and_then(|kept| kept.applied);
         let Some(numbered) = applied else {
             let kept = self.edit_styles.kept.take();
-            let mut styles = (*resolved).clone();
-            // A copy must not share the tab width that a layout sets for one section.
-            styles.section_tab_width_bits = Arc::new(
-                resolved
-                    .section_tab_width_bits
-                    .load(std::sync::atomic::Ordering::Relaxed)
-                    .into(),
-            );
-            self.rebuild_resolved_styles_from(styles);
+            self.rebuild_resolved_styles_from(resolved.unshared());
             self.edit_styles.kept = kept.map(|kept| KeptStyles {
                 applied: Some(events),
                 ..kept
@@ -294,6 +364,78 @@ impl DocumentCore {
         );
         if let Some(kept) = &mut self.edit_styles.kept {
             kept.applied = Some(events);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::renderer::font_environment::FontEnvironment;
+
+    const FORMATS: [&str; 7] = [
+        r#"{"bold":true}"#,
+        r##"{"italic":true,"textColor":"#aa0000"}"##,
+        r#"{"fontSize":2100}"#,
+        r#"{"ratios":[80,80,80,80,80,80,80]}"#,
+        r#"{"spacings":[-9,-9,-9,-9,-9,-9,-9],"underline":true}"#,
+        r##"{"shadeColor":"#ffff00","superscript":true}"##,
+        r#"{"fontName":"함초롬바탕"}"#,
+    ];
+
+    /// After each new letter shape and paragraph shape, the kept styles are those that the engine resolves for all.
+    fn check(path: &str, fonts: Option<&str>) {
+        let mut doc = DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap();
+        if let Some(json) = fonts {
+            doc.set_font_environment(Some(FontEnvironment::from_json(json).unwrap()))
+                .unwrap();
+        }
+        let places: Vec<(usize, usize)> = (doc.document.sections.iter().enumerate())
+            .flat_map(|(s, section)| {
+                let text = |p: &usize| section.paragraphs[*p].text.chars().count() > 2;
+                (0..section.paragraphs.len())
+                    .filter(text)
+                    .map(move |p| (s, p))
+            })
+            .collect();
+        if places.is_empty() {
+            return;
+        }
+        doc.begin_batch_native().unwrap();
+        doc.kept_styles();
+        for (step, format) in FORMATS.iter().cycle().take(21).enumerate() {
+            let (s, p) = places[step * places.len() / 21];
+            doc.apply_char_format_native(s, p, 0, 2, format).unwrap();
+            if step % 5 == 0 {
+                let margin = format!(r#"{{"marginLeft":{}}}"#, 700 + 2 * step);
+                doc.apply_para_format_native(s, p, &margin).unwrap();
+            }
+            let kept = doc.kept_styles();
+            let all = doc.resolve_render_styles();
+            for (name, set) in [("kept", &*kept), ("in use", &doc.styles)] {
+                assert!(
+                    set.extends_tables_of(&all) && all.extends_tables_of(set),
+                    "{path}: other styles ({name}) after {format}"
+                );
+            }
+            assert_eq!(kept.space_styles_of_text, all.space_styles_of_text);
+        }
+    }
+
+    #[test]
+    fn new_entries_have_the_styles_of_a_full_resolution() {
+        let fonts = r#"{"id":"other","preserveSourceMetrics":true,"substitutions":{"휴먼명조":"HCR Batang","한양신명조":"Gulim","맑은 고딕":"Malgun Gothic"},"trueTypeFaces":["Gulim","HCR Batang"]}"#;
+        let named = [
+            "samples/exam_kor.hwp",
+            "samples/76076_regulatory_analysis.hwp",
+            "samples/k-water-rfp-2024.hwp",
+            "samples/hwpx/footnote-01.hwpx",
+            "samples/issue8737/156667654_saemangeum_press_release.hwpx",
+            "samples/issue6776/36367506-water-facility-approval.hwpx",
+        ];
+        for path in named {
+            check(path, None);
+            check(path, Some(fonts));
         }
     }
 }

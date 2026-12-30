@@ -152,7 +152,7 @@ impl DocumentCore {
         }
         self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_paragraph_format(sec, para, &[], &before, None);
+        self.rebuild_paragraph_format(sec, para, &[], &before);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,

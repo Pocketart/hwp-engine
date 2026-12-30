@@ -63,7 +63,7 @@ impl DocumentCore {
             self.refresh_styles_in_batch(Some(shapes));
             true
         } else {
-            self.take_styles_of_format(shapes, None)
+            self.take_styles_of_format(shapes)
         };
         let all_composed =
             self.composed.get(section_idx).map(Vec::len) == Some(para_idx + 1 + after.len());

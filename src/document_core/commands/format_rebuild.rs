@@ -7,8 +7,6 @@
 use super::table_compose::SavedLines;
 use crate::document_core::DocumentCore;
 use crate::model::style::HeadType;
-use crate::renderer::style_resolver::ResolvedStyleSet;
-use std::sync::Arc;
 
 /// What `rebuild_formatted_paragraph` needs from before the format.
 #[derive(Default)]
@@ -35,17 +33,15 @@ impl DocumentCore {
     /// Makes the pages correct after a format of one body paragraph, outside of a batch.
     ///
     /// `shapes` has the paragraph shapes before and after the format. It is empty for a format
-    /// of letters. `resolved` has the styles of the document as it is now, if the caller has
-    /// them.
+    /// of letters.
     pub(super) fn rebuild_formatted_paragraph(
         &mut self,
         section: usize,
         para: usize,
         shapes: &[u16],
         before: &BeforeFormat,
-        resolved: Option<Arc<ResolvedStyleSet>>,
     ) {
-        if !self.take_styles_of_format(shapes, resolved) {
+        if !self.take_styles_of_format(shapes) {
             self.rebuild_section(section);
             return;
         }
@@ -73,7 +69,7 @@ impl DocumentCore {
         }
         // Other sections can show the same header.
         if self.is_header_footer_control(section, para, control)
-            || !self.take_styles_of_format(shapes, None)
+            || !self.take_styles_of_format(shapes)
         {
             self.rebuild_section(section);
             return;
@@ -102,27 +98,15 @@ impl DocumentCore {
 
     /// Takes the new styles and keeps the measurements. False: the format can change something
     /// outside of its paragraph, and the caller must do the full work.
-    pub(super) fn take_styles_of_format(
-        &mut self,
-        shapes: &[u16],
-        resolved: Option<Arc<ResolvedStyleSet>>,
-    ) -> bool {
+    pub(super) fn take_styles_of_format(&mut self, shapes: &[u16]) -> bool {
         // A layout for a viewport composes its paragraphs again when it comes to them.
-        if self.viewport_layout.is_some() || self.format_changes_numbers(shapes) {
+        if self.viewport_layout.is_some()
+            || self.format_changes_numbers(shapes)
+            || !self.metrics_are_current()
+        {
             return false;
         }
-        let mut styles = resolved
-            .and_then(|styles| Arc::try_unwrap(styles).ok())
-            .unwrap_or_else(|| self.resolve_render_styles());
-        if !self.metrics_are_current() {
-            return false;
-        }
-        styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
-        if !styles.extends(&self.styles) {
-            return false;
-        }
-        self.take_styles_with_measures(styles);
-        true
+        self.take_styles_that_only_add()
     }
 
     /// The number of a paragraph depends on the paragraphs before it.

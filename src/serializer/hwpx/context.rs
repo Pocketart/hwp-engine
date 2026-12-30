@@ -158,6 +158,9 @@ pub struct SerializeContext {
     pub(super) native_hwpx_source: bool,
     /// 문서 전역 문단 ID 카운터 — `<hp:p id="...">` 에 발급한다.
     para_id_counter: u32,
+    /// The next paragraph is the empty copy that a split of a cell made. Its number stays 0, because the
+    /// layout recognizes the split by this number.
+    pub(super) next_paragraph_is_split_copy: bool,
     /// HWP3 전용 Hyperlink control을 HWPX `fieldBegin`으로 승격할 때 쓰는 ID.
     /// HWP3 원본에는 HWPX field ID가 없으므로, 기존 Field ID와 충돌 가능성이 낮은
     /// 상위 범위를 문서 내에서 단조 감소시켜 링크마다 다른 값을 발급한다.
@@ -222,6 +225,7 @@ impl Default for SerializeContext {
             para_page_num_pos_emitted: Some(false),
             native_hwpx_source: false,
             para_id_counter: 0,
+            next_paragraph_is_split_copy: false,
             generated_hyperlink_id: u32::MAX,
             sub_list_depth: 0,
             body_coldef_template_pending: false,

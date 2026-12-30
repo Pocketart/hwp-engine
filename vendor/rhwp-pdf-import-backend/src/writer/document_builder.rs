@@ -3945,10 +3945,7 @@ mod tests {
             .text("Before the table") // becomes reading_order=0
             .table(
                 RenderTable::new(vec![vec![TableCell::text("a"), TableCell::text("b")]])
-                    .with_column_widths(vec![
-                        ColumnWidth::Fixed(100.0),
-                        ColumnWidth::Fixed(100.0),
-                    ]),
+                    .with_column_widths(vec![ColumnWidth::Fixed(100.0), ColumnWidth::Fixed(100.0)]),
             )
             .text("After the table")
             .done();

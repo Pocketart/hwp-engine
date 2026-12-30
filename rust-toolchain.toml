@@ -1,5 +1,6 @@
+# Each person, agent and release uses this version. `rustup` installs it. To change it, run all tests and compare all pages.
 [toolchain]
-channel = "1.93.1"
+channel = "1.101.0"
 components = ["clippy", "rustfmt"]
 targets = ["wasm32-unknown-unknown"]
 profile = "minimal"

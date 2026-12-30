@@ -1,5 +1,7 @@
 //! 기존 조회 도구를 하나의 실행 파일과 하위 명령으로 연결한다.
 
+#[path = "../../allocator.rs"]
+mod allocator;
 #[path = "commands/rhwp-q-char-shape.rs"]
 mod char_shape;
 #[path = "commands/rhwp-q-control-layout.rs"]

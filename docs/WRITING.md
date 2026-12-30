@@ -72,7 +72,7 @@ next merge more difficult.
 
 ```bash
 node scripts/writing.mjs                # all documents of this repository
-node scripts/writing.mjs docs/MERGING.md   # one document, also with its passive sentences
+node scripts/writing.mjs docs/BUILDING.md  # one document, also with its passive sentences
 ```
 
 The command fails if a document has too many long sentences, too much passive voice, a contraction, or Korean text. Korean

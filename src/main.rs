@@ -6,6 +6,7 @@ use std::process;
 // The texts of the program in English. It is first, because its `eprintln!` is for all modules below it.
 #[macro_use]
 mod english;
+mod allocator;
 
 mod agent_profiles;
 mod anchor_log;

@@ -4,7 +4,7 @@
 
 | For | Program |
 | --- | --- |
-| The engine and the command line | Rust 1.93.1. `rustup` installs it from `rust-toolchain.toml` |
+| The engine and the command line | Rust 1.101.0. `rustup` installs it from `rust-toolchain.toml` |
 | The WebAssembly package | The target `wasm32-unknown-unknown` and [wasm-pack](https://github.com/drager/wasm-pack) |
 | The tests | [cargo-nextest](https://nexte.st) and Node.js 22 or later |
 | The editor | Node.js 22 or later |
@@ -43,6 +43,7 @@ node scripts/rust-test-suite-manifest.mjs --prepare    # writes tests/generated 
 cargo nextest run --cargo-profile release-test --tests --no-fail-fast
 (cd rhwp-studio && npm test && npm run build)          # needs pkg/
 (cd npm/hwpctrl-ocx && npm run test:contract)
+cargo fmt --all                                        # the format of the Rust code
 node scripts/writing.mjs                               # the documents, see WRITING.md
 ```
 
@@ -150,7 +151,7 @@ The numbers go up by one: `viewer-1`, `viewer-2`. Never change the files of a re
 | `npm` | The packages `@rhwp/editor` and `@rhwp/hwpctrl` |
 | `bindings/Native`, `rhwp-shared` | A C interface of the engine, and code that several parts use |
 | `assets`, `ttfs`, `data` | Free fonts and tables of widths, with their licences |
-| `scripts`, `tools` | Programs that make tables, fonts or test data, and the script for a merge |
+| `scripts`, `tools` | Programs that make tables, fonts or test data |
 | `fuzz` | Programs that try random input |
 | `measure` | The measurements of speed and layout |
 | `brand` | The logo, the icons and the script that draws them |

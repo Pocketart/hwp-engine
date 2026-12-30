@@ -41,11 +41,13 @@ fs.rmSync(OUT, { recursive: true, force: true })
 for (const old of ['.source', 'glue', ...NAMES]) fs.rmSync(path.join(WORK, old), { recursive: true, force: true })
 fs.mkdirSync(path.join(WORK, '.source'), { recursive: true })
 fs.mkdirSync(path.join(OUT, 'ntocc'), { recursive: true })
-const source = execFileSync('git', ['archive', commit, 'Cargo.toml', 'Cargo.lock', 'build.rs', 'LICENSE', 'THIRD_PARTY_LICENSES.md',
+const source = execFileSync('git', ['archive', commit, 'Cargo.toml', 'Cargo.lock', 'LICENSE', 'THIRD_PARTY_LICENSES.md',
   'llms.txt', 'src', 'crates', 'vendor', 'assets', 'data', 'saved'], { cwd: ROOT, maxBuffer: 1 << 30 })
 execFileSync('tar', ['-x', '-C', path.join(WORK, '.source')], { input: source })
 for (const name of NAMES) fs.cpSync(path.join(programs, name), path.join(WORK, name), { recursive: true })
-fs.copyFileSync(path.join(programs, 'Cargo.toml'), path.join(WORK, 'Cargo.toml'))
+// The engine decides the version of wasm-bindgen. Ntocc gets the changed file with the other ones.
+const settings = fs.readFileSync(path.join(programs, 'Cargo.toml'), 'utf8').replace(/^wasm-bindgen = "=.*"$/m, `wasm-bindgen = "=${binding}"`)
+for (const place of [WORK, path.join(OUT, 'ntocc')]) fs.writeFileSync(path.join(place, 'Cargo.toml'), settings)
 // The versions of the packages are the ones that the tests of the engine used.
 fs.copyFileSync(path.join(WORK, '.source/Cargo.lock'), path.join(WORK, 'Cargo.lock'))
 

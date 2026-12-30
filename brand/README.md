@@ -34,4 +34,4 @@ All drawings are SVG and need no font. The PNG and ICO files are made from them.
   `CHROME=/usr/bin/chromium node brand/build.mjs`. It also writes the icons of the editor. Then run `brand/guide.mjs` in
   the same way for the guide.
 - The colors of the editor are in `rhwp-studio/src/styles/brand.css`.
-- The program, the Rust package and the npm packages keep the name `rhwp`, so that a merge from rhwp stays easy.
+- The program, the Rust package and the npm packages keep the name `rhwp`.

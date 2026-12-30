@@ -279,10 +279,10 @@ pub unsafe extern "C" fn qcms_data_create_rgb_with_gamma(
     *mem = std::ptr::null_mut::<libc::c_void>();
     *size = 0;
     /*
-    	* total length = icc profile header(128) + tag count(4) +
-    	* (tag table item (12) * total tag (6 = 3 rTRC + 3 rXYZ)) + rTRC elements data (3 * 20)
-    	* + rXYZ elements data (3*16), and all tag data elements must start at the 4-byte boundary.
-    	*/
+     * total length = icc profile header(128) + tag count(4) +
+     * (tag table item (12) * total tag (6 = 3 rTRC + 3 rXYZ)) + rTRC elements data (3 * 20)
+     * + rXYZ elements data (3*16), and all tag data elements must start at the 4-byte boundary.
+     */
     xyz_count = 3; // rXYZ, gXYZ, bXYZ
     trc_count = 3; // rTRC, gTRC, bTRC
     length =

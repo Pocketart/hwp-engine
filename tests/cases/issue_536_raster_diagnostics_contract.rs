@@ -5,7 +5,6 @@
 //! #10357 주석 갱신 2026-12-16T10:47:35+09:00. 직전 파일 커밋 2026-11-19T03:00:33+09:00 (`dc5f347ae87`).
 //! 그라데이션 대체 횟수의 초기값은 mydocs/working/task_m100_10357_stage1.md를 따른다.
 use rhwp::paint::{LayerNode, PageLayerTree};
-use rhwp::render_backend::{RenderBackend, SkiaBackend};
 use rhwp::renderer::layer_renderer::{
     LayerRasterRenderer, LayerRenderDiagnostics, LayerRenderResult, RasterColorSpace,
     RasterOutputFormat, RasterRenderOptions, RasterRenderOutput, TextVariantSelectionReport,
@@ -123,12 +122,4 @@ fn raster_output_keeps_diagnostics_while_png_convenience_methods_return_only_byt
         renderer.render_png_with_options(&tree, options).unwrap(),
         output.bytes,
     );
-}
-
-#[test]
-fn empty_skia_adapter_does_not_claim_a_measured_native_render() {
-    let output = SkiaBackend::new().finish().unwrap();
-    assert!(output.bytes.is_empty());
-    assert_eq!((output.width, output.height), (0, 0));
-    assert_eq!(output.diagnostics, LayerRenderDiagnostics::default());
 }

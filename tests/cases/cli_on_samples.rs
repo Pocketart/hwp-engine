@@ -47,7 +47,10 @@ fn export_text_gives_an_object() {
 #[test]
 fn a_search_in_the_capabilities_finds_the_commands_for_fields() {
     let found = stdout(&["capabilities", "--search", "누름틀"], 0);
-    assert!(found.contains("fields") || found.contains("fill"), "{found}");
+    assert!(
+        found.contains("fields") || found.contains("fill"),
+        "{found}"
+    );
 }
 
 #[test]
@@ -127,6 +130,8 @@ fn a_document_has_the_same_content_as_itself() {
 
 #[test]
 fn render_diff_of_a_missing_file_is_an_error() {
-    let code = run(&["render-diff", "samples/no-such-file.hwp"]).status.code();
+    let code = run(&["render-diff", "samples/no-such-file.hwp"])
+        .status
+        .code();
     assert!(code == Some(1) || code == Some(2), "{code:?}");
 }

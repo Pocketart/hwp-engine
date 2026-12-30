@@ -295,6 +295,7 @@ impl DocumentCore {
             return;
         }
         self.render_normalization.sections.fill_with(|| None);
+        self.render_normalization.edits.forget_missing_copies();
         crate::renderer::layout::assign_numbering_markers(
             &mut self.document.sections,
             &self.styles,

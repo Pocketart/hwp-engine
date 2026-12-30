@@ -3,6 +3,7 @@ use super::copy_window::{CopyFacts, CopyWindow};
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
 use crate::model::paragraph::{NumberingMarker, Paragraph};
+use crate::model::provenance::LayoutCompatibilityProfile;
 use std::hash::{Hash, Hasher};
 
 /// An edit without a known place forgets all of this.
@@ -16,6 +17,16 @@ pub(crate) struct Known {
     pub change: Option<Change>,
     /// The next layout measures each paragraph again. Only that layout clears this.
     pub measure_all: bool,
+    /// The steps found nothing to change, so the section has no normalized copy.
+    pub no_copy: Option<NoCopy>,
+}
+
+/// The answer is the same while the section and its rules are the same.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct NoCopy {
+    pub revision: u64,
+    pub section: LayoutCompatibilityProfile,
+    pub document: LayoutCompatibilityProfile,
 }
 
 /// What changed since the last layout, in the paragraphs that the layout reads.
@@ -41,6 +52,7 @@ impl Change {
 impl Known {
     /// The text in a table or an object of this paragraph changed.
     pub(crate) fn changed_in_object(&mut self, paragraph: usize) {
+        self.no_copy = None;
         if let Some(facts) = &mut self.copy {
             facts.not_normalized(paragraph);
         }
@@ -73,6 +85,13 @@ impl SectionEdits {
 
     pub(crate) fn measures_all(&self, section: usize) -> bool {
         self.0.get(section).is_some_and(|known| known.measure_all)
+    }
+
+    /// A section without a copy can need one now.
+    pub(crate) fn forget_missing_copies(&mut self) {
+        for known in &mut self.0 {
+            known.no_copy = None;
+        }
     }
 
     /// The next edit makes the copy of the full section again.

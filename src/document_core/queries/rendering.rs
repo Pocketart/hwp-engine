@@ -7325,6 +7325,8 @@ impl DocumentCore {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
+        // An edit can call this before it marks the section.
+        self.render_normalization.edits.forget_missing_copies();
         self.compute_render_normalized_range_with_storage(None, storage)
     }
 
@@ -7367,6 +7369,19 @@ impl DocumentCore {
                 continue;
             }
             let profile = self.section_layout_profile(idx);
+            let this_state = super::section_edits::NoCopy {
+                revision: source_revision,
+                section: profile,
+                document: document_profile,
+            };
+            if active.is_none()
+                && previous[idx].is_none()
+                && !self.dirty_sections.get(idx).copied().unwrap_or(true)
+                && self.render_normalization.edits.known(idx).no_copy == Some(this_state)
+            {
+                storage.push(&mut out, None)?;
+                continue;
+            }
             let section = &self.document.sections[idx];
             if !whole && self.render_normalization.edits.known(idx).copy.is_none() {
                 continue;
@@ -7738,6 +7753,9 @@ impl DocumentCore {
                     facts,
                     &section.paragraphs,
                 );
+                if active.is_none() {
+                    self.render_normalization.edits.known(idx).no_copy = Some(this_state);
+                }
                 storage.push(&mut out, None)?;
                 continue;
             }

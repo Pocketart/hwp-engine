@@ -1432,7 +1432,7 @@ impl DocumentCore {
     ) {
         self.rebuild_section_deferred_in_batch(sec_idx, shapes);
         if self.batch_mode {
-            self.recompose_paragraph(sec_idx, para_idx);
+            self.recompose_formatted_paragraph(sec_idx, para_idx);
         }
     }
 

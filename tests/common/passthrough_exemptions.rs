@@ -113,6 +113,67 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("insert_picture_native_anchored"),
         "칸 경로를 검증한 뒤 같은 공통 구현에 칸 문단 앵커로 위임한다(#8556).",
     ),
+    // A text offset and a caret offset use the same insert function. It clears the raw stream of the section.
+    (
+        "commands/object_ops/note.rs",
+        "insert_footnote_native",
+        Exempt::DelegatesTo("insert_footnote_at"),
+        "Takes a text offset. `insert_footnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/note.rs",
+        "insert_endnote_native",
+        Exempt::DelegatesTo("insert_endnote_at"),
+        "Takes a text offset. `insert_endnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/equation.rs",
+        "insert_equation_native",
+        Exempt::DelegatesTo("insert_equation_at"),
+        "Takes a text offset. `insert_equation_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/common.rs",
+        "insert_new_number_native",
+        Exempt::DelegatesTo("insert_new_number_at"),
+        "Takes a text offset. `insert_new_number_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "queries/bookmark_query.rs",
+        "add_bookmark_native",
+        Exempt::DelegatesTo("add_bookmark_at_control"),
+        "Takes a text offset. `add_bookmark_at_control` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_footnote_logical_native",
+        Exempt::DelegatesTo("insert_footnote_at"),
+        "Changes the caret offset only. `insert_footnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_endnote_logical_native",
+        Exempt::DelegatesTo("insert_endnote_at"),
+        "Changes the caret offset only. `insert_endnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_equation_logical_native",
+        Exempt::DelegatesTo("insert_equation_at"),
+        "Changes the caret offset only. `insert_equation_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_new_number_logical_native",
+        Exempt::DelegatesTo("insert_new_number_at"),
+        "Changes the caret offset only. `insert_new_number_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "add_bookmark_logical_native",
+        Exempt::DelegatesTo("add_bookmark_at_control"),
+        "Changes the caret offset only. `add_bookmark_at_control` inserts the control and sets `raw_stream` to `None`.",
+    ),
     (
         "commands/clipboard.rs",
         "paste_internal_native",

@@ -5,12 +5,14 @@
 
 use crate::model::shape::{Caption, OleShape};
 
-/// The object for an HWP file. Its data, its frame and its instance id come from `fallback`.
+/// The object for an HWP file. Its data, its frame, its instance id and its drop cap style come from
+/// `fallback`. Both forms have their own drop cap style, and it does not change the place.
 /// The common properties and the caption come from `chart`. The frame does not depend on the size:
 /// Hancom's program writes 7200 x 7200 and no scale for a chart of each size.
 pub(super) fn with_chart_properties(mut fallback: OleShape, chart: &mut OleShape) -> OleShape {
     fallback.common = crate::model::shape::CommonObjAttr {
         instance_id: fallback.common.instance_id,
+        drop_cap_style: fallback.common.drop_cap_style,
         ..std::mem::take(&mut chart.common)
     };
     let unchanged = match (&fallback.caption, &chart.caption) {

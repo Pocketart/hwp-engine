@@ -14,6 +14,14 @@ case "${RHWP_WASM_CDYLIB_ONLY:-0}" in
   *) echo "RHWP_WASM_CDYLIB_ONLY must be 0 or 1" >&2; exit 2 ;;
 esac
 
+# The package uses the SIMD instructions of WebAssembly. RHWP_WASM_SIMD=0 makes a package for
+# browsers without them.
+case "${RHWP_WASM_SIMD:-1}" in
+  0) ;;
+  1) export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-C target-feature=+simd128" ;;
+  *) echo "RHWP_WASM_SIMD must be 0 or 1" >&2; exit 2 ;;
+esac
+
 real_cargo="${CARGO:-}"
 if [ -z "${real_cargo}" ]; then
   real_cargo="$(command -v cargo)"

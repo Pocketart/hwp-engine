@@ -5,6 +5,7 @@ use std::cell::Cell;
 thread_local! {
     static LETTERS_MEASURED_FOR_HALF_WIDTH: Cell<u64> = const { Cell::new(0) };
     static SECTION_HASHES: Cell<u64> = const { Cell::new(0) };
+    static IMAGES_DECOMPRESSED: Cell<u64> = const { Cell::new(0) };
 }
 
 fn add_one(counter: &'static std::thread::LocalKey<Cell<u64>>) {
@@ -28,4 +29,13 @@ pub fn thread_section_hashes() -> u64 {
 
 pub(crate) fn record_section_hash() {
     add_one(&SECTION_HASHES);
+}
+
+/// How many times the engine read and decompressed the data of an image or another embedded file.
+pub fn thread_images_decompressed() -> u64 {
+    IMAGES_DECOMPRESSED.with(Cell::get)
+}
+
+pub(crate) fn record_image_decompressed() {
+    add_one(&IMAGES_DECOMPRESSED);
 }

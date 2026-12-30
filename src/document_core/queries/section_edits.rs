@@ -11,6 +11,28 @@ pub(crate) struct Known {
     pub saved_rules: bool,
     /// What the steps found that made the normalized copy.
     pub copy: Option<CopyFacts>,
+    /// `None` says that the last layout can be wrong for each paragraph.
+    pub change: Option<Change>,
+}
+
+/// What changed since the last layout, in the paragraphs that the layout reads.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Change {
+    pub first: usize,
+    /// The section has as many paragraphs as before.
+    pub same_count: bool,
+}
+
+impl Change {
+    pub(crate) const NOTHING: Self = Self {
+        first: usize::MAX,
+        same_count: true,
+    };
+
+    pub(crate) fn also(&mut self, first: usize, same_count: bool) {
+        self.first = self.first.min(first);
+        self.same_count &= same_count;
+    }
 }
 
 #[derive(Default)]
@@ -58,10 +80,18 @@ impl SectionEdits {
         facts: CopyFacts,
         source: &[Paragraph],
     ) {
-        let kept = &mut self.known(section).copy;
-        match (window, kept) {
-            (Some(window), Some(kept)) => window.replace_facts(kept, facts, source),
-            (_, kept) => *kept = facts.of(source),
+        let known = self.known(section);
+        match (window, &mut known.copy) {
+            (Some(window), Some(kept)) => {
+                window.replace_facts(kept, facts, source);
+                if let Some(change) = &mut known.change {
+                    change.also(window.first_change(), window.same_count());
+                }
+            }
+            (_, kept) => {
+                *kept = facts.of(source);
+                known.change = None;
+            }
         }
     }
 }

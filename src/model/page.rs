@@ -157,7 +157,7 @@ pub enum PageBorderUiBasis {
 }
 
 /// 단 정의 ('cold' 컨트롤)
-#[derive(Debug, Clone, Default, serde::Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
 pub struct ColumnDef {
     /// 단 종류
     pub column_type: ColumnType,

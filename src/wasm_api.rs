@@ -1464,6 +1464,7 @@ impl HwpDocument {
     pub fn set_respect_vpos_reset(&mut self, enabled: bool) {
         if self.respect_vpos_reset != enabled {
             self.respect_vpos_reset = enabled;
+            self.core.render_normalization.edits.forget_all();
             // 모든 섹션 dirty 마킹 후 즉시 재페이지네이션
             for d in self.core.dirty_sections.iter_mut() {
                 *d = true;

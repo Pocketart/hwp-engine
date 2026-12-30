@@ -6552,6 +6552,9 @@ impl DocumentCore {
                     section,
                     &self.document.doc_info,
                 );
+            if hidden_review_section || use_paginator || viewport.is_some() {
+                self.render_normalization.restarts.forget(idx);
+            }
             let mut result = if keeps_pages {
                 std::mem::take(&mut self.pagination[idx])
             } else if hidden_review_section {
@@ -6730,11 +6733,22 @@ impl DocumentCore {
                         pages
                     }
                 } else {
-                    make_engine().run_layout_input_with_storage(
-                        &input,
-                        endnote_deferral,
-                        storage,
-                    )?
+                    let engine = make_engine();
+                    if input.force_break_before.is_empty() {
+                        let change = self.render_normalization.edits.known(idx).change;
+                        self.render_normalization.restarts.lay_out(
+                            &engine,
+                            &input,
+                            change,
+                            norm.is_some(),
+                            endnote_deferral,
+                            self.dpi,
+                            storage,
+                        )?
+                    } else {
+                        self.render_normalization.restarts.forget(idx);
+                        engine.run_layout_input_with_storage(&input, endnote_deferral, storage)?
+                    }
                 }
             };
             if let Some(started) = issue2424_typeset_started {
@@ -7099,7 +7113,12 @@ impl DocumentCore {
             }
             self.pagination[idx] = result;
             self.dirty_sections[idx] = !section_done;
-            self.render_normalization.edits.known(idx).saved_rules = !section.layout_edited();
+            let known = self.render_normalization.edits.known(idx);
+            known.saved_rules = !section.layout_edited();
+            if !keeps_pages {
+                known.change =
+                    (viewport.is_none()).then_some(super::section_edits::Change::NOTHING);
+            }
             // 문단 dirty 비트맵 초기화 (모든 문단 clean)
             let para_count = section.paragraphs.len();
             self.dirty_paragraphs[idx] = Some(storage.filled(para_count, false)?);
@@ -7961,8 +7980,12 @@ impl DocumentCore {
         } else {
             self.composed[section_idx][para_idx].clone()
         };
-        if let Some(facts) = &mut self.render_normalization.edits.known(section_idx).copy {
+        let known = self.render_normalization.edits.known(section_idx);
+        if let Some(facts) = &mut known.copy {
             facts.not_normalized(para_idx);
+        }
+        if let Some(change) = &mut known.change {
+            change.also(para_idx, true);
         }
         let Some(Some(section)) = self.render_normalization.sections.get_mut(section_idx) else {
             return;

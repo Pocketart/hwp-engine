@@ -141,6 +141,8 @@ pub(crate) struct CopyWindow {
     kept: Range<usize>,
     /// The place of `kept` in the old copy.
     old: Range<usize>,
+    /// The first paragraph of the source that is different.
+    first: usize,
     /// Columns at the start of `given`.
     pub columns: ColumnDef,
     /// A paragraph outside of the window needs the copy.
@@ -225,12 +227,27 @@ impl CopyWindow {
             given,
             kept: start..stop,
             old: start..old_stop,
+            first,
             columns: columns.unwrap_or_else(|| initial_columns(paragraphs)),
             needs_copy: outside(|facts| facts.needs_copy),
             geometry: (facts.new_geometry, outside(|facts| facts.new_geometry)),
             unplaced_rows: facts.unplaced_rows,
             has_copy,
         })
+    }
+
+    /// The first paragraph that is different for the layout. The steps can also change paragraphs
+    /// of the copy before the edited one.
+    pub(crate) fn first_change(&self) -> usize {
+        if self.has_copy {
+            self.kept.start
+        } else {
+            self.first
+        }
+    }
+
+    pub(crate) fn same_count(&self) -> bool {
+        self.kept.len() == self.old.len()
     }
 
     /// The answer for the full section, if the window has this answer. `None`: not known.

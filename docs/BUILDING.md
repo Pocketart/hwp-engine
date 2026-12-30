@@ -43,6 +43,7 @@ node scripts/rust-test-suite-manifest.mjs --prepare    # writes tests/generated 
 cargo nextest run --cargo-profile release-test --tests --no-fail-fast
 (cd rhwp-studio && npm test && npm run build)          # needs pkg/
 (cd npm/hwpctrl-ocx && npm run test:contract)
+cargo fmt --all                                        # the format of the Rust code
 node scripts/writing.mjs                               # the documents, see WRITING.md
 ```
 

@@ -23,7 +23,8 @@ requirement of the owner. It applies to documents, new code comments, commit mes
 - Korean text is only a quotation of document content, a menu item or the name of a font.
 
 Run `node scripts/writing.mjs` before each push. It refuses documents that do not follow these rules, and Korean text. No
-server checks this. `git config core.hooksPath .githooks` runs it for you at each push.
+server checks this. `git config core.hooksPath .githooks` runs it for you at each push. It also refuses Rust code
+without the standard format. `cargo fmt --all` repairs it.
 
 ## Rules
 

@@ -150,7 +150,7 @@ The numbers go up by one: `viewer-1`, `viewer-2`. Never change the files of a re
 | `npm` | The packages `@rhwp/editor` and `@rhwp/hwpctrl` |
 | `bindings/Native`, `rhwp-shared` | A C interface of the engine, and code that several parts use |
 | `assets`, `ttfs`, `data` | Free fonts and tables of widths, with their licences |
-| `scripts`, `tools` | Programs that make tables, fonts or test data, and the script for a merge |
+| `scripts`, `tools` | Programs that make tables, fonts or test data |
 | `fuzz` | Programs that try random input |
 | `measure` | The measurements of speed and layout |
 | `brand` | The logo, the icons and the script that draws them |

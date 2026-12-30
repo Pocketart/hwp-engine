@@ -9,11 +9,16 @@
 //! each rule checks the lines that it uses. A file with this edit has the same paragraphs, and it
 //! opens with the saved rules. Without them here, the page count on the screen was a different one.
 //! An edit in a table or in a paragraph with an object still turns the rules off.
+//!
+//! If the edit adds or removes height, the text moves until the next paragraph that starts a saved page.
+//! If a paragraph with an object stands on two saved pages there, the rules go off too.
 
 use super::DocumentCore;
 use crate::model::control::Control;
+use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
 use crate::model::provenance::LayoutCompatibilityProfile;
 use crate::model::style::{CharShape, CharShapeMods};
+use crate::renderer::height_cursor::{last_stored_restart, paragraph_origin_rewinds};
 
 /// Bold, italic and an emphasis mark are not here. They select a different table of widths, or can
 /// change the height of a line.
@@ -32,6 +37,15 @@ pub(crate) fn char_shape_mods_only_paint(mods: &CharShapeMods) -> bool {
         ..Default::default()
     };
     painted == *mods
+}
+
+/// The shapes of a range of text. `None` if the paragraph has no lines with a size: then its text has
+/// no places that an edit can keep.
+pub(crate) fn shapes_in_lines(paragraph: &Paragraph, start: usize, end: usize) -> Option<Vec<u32>> {
+    let lines = &paragraph.line_segs;
+    let sized = |line: &LineSeg| line.line_height > 0 && line.segment_width > 0;
+    (!lines.is_empty() && lines.iter().all(sized))
+        .then(|| paragraph.char_shape_ids_in_range(start, end))
 }
 
 /// The two shapes give each letter the same place.
@@ -58,6 +72,36 @@ fn same_positions(a: &CharShape, b: &CharShape) -> bool {
         && a.use_font_space == b.use_font_space
 }
 
+fn is_object(control: &Control) -> bool {
+    matches!(
+        control,
+        Control::Table(_)
+            | Control::Shape(_)
+            | Control::Picture(_)
+            | Control::Equation(_)
+            | Control::Form(_)
+    )
+}
+
+/// `after` starts with the last edited paragraph. Is there a paragraph with an object in its lines that
+/// has the end of one saved page and the start of the next one? Its lines have the places of two
+/// pages. If the text before it moves, all of them can come to one page, and the objects are then on
+/// each other.
+fn a_moved_object_has_places_on_two_pages(after: &[Paragraph]) -> bool {
+    for (index, paragraph) in after.iter().enumerate().skip(1) {
+        // The place of the edited paragraph is not known yet.
+        let starts_page = paragraph.column_type != ColumnBreakType::None
+            || (index > 1 && paragraph_origin_rewinds(&after[index - 1], paragraph));
+        if starts_page {
+            return false;
+        }
+        if last_stored_restart(paragraph).is_some() {
+            return paragraph.controls.iter().any(is_object);
+        }
+    }
+    false
+}
+
 impl DocumentCore {
     /// [`Self::effective_layout_profile`] for the layout of one section.
     pub(crate) fn section_layout_profile(&self, section: usize) -> LayoutCompatibilityProfile {
@@ -74,8 +118,12 @@ impl DocumentCore {
         )
     }
 
-    /// The new shape puts each letter at the place that the old shapes gave it.
-    pub(crate) fn char_shapes_only_paint(&self, old: &[u32], new: &[u32]) -> bool {
+    /// The new shape puts each letter at the place that the old shapes gave it. `old` comes from
+    /// [`shapes_in_lines`].
+    pub(crate) fn char_shapes_only_paint(&self, old: &Option<Vec<u32>>, new: &[u32]) -> bool {
+        let Some(old) = old else {
+            return false;
+        };
         let shapes = &self.document.doc_info.char_shapes;
         let get = |id: &u32| shapes.get(*id as usize);
         let Some(first) = new.first().and_then(get) else {
@@ -102,10 +150,12 @@ impl DocumentCore {
     }
 
     /// Call this after an edit of body text, a Return or a join. `paragraphs` have the text now.
+    /// `moves` says that the text after them moves up or down.
     pub(crate) fn keep_saved_rules_after_text_edit(
         &mut self,
         section: usize,
         paragraphs: std::ops::RangeInclusive<usize>,
+        moves: bool,
     ) {
         if !self.render_normalization.edits.uses_saved_rules(section) {
             return;
@@ -113,26 +163,35 @@ impl DocumentCore {
         let Some(section_ref) = self.document.sections.get_mut(section) else {
             return;
         };
-        let has_object = section_ref
-            .paragraphs
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| paragraphs.contains(index))
-            .flat_map(|(_, paragraph)| &paragraph.controls)
-            .any(|control| {
-                matches!(
-                    control,
-                    Control::Table(_)
-                        | Control::Shape(_)
-                        | Control::Picture(_)
-                        | Control::Equation(_)
-                        | Control::Form(_)
-                )
-            });
-        if has_object {
-            self.render_normalization.edits.forget(section);
-        } else if let Some(seal) = &mut section_ref.raw_provenance {
-            seal.positions_kept = true;
+        let (first, last) = paragraphs.into_inner();
+        let all = &section_ref.paragraphs;
+        let has_object = (all.iter().take(last + 1).skip(first))
+            .flat_map(|paragraph| &paragraph.controls)
+            .any(is_object);
+        let keep = !has_object
+            && !(moves && a_moved_object_has_places_on_two_pages(&all[last.min(all.len())..]));
+        if let Some(seal) = &mut section_ref.raw_provenance {
+            seal.positions_kept = keep;
+        }
+        if !keep {
+            self.leave_saved_rules(section);
+        }
+    }
+
+    /// The next layout of the section can not use the saved rules. If the last one used them, nothing
+    /// that it measured is valid now. A section that is not from a file has the same rules always.
+    pub(crate) fn leave_saved_rules(&mut self, section: usize) {
+        let from_file = (self.document.sections.get(section))
+            .is_some_and(|section| section.raw_provenance.is_some());
+        if !from_file
+            || self.paint_only_section == Some(section)
+            || !self.render_normalization.edits.uses_saved_rules(section)
+        {
+            return;
+        }
+        self.render_normalization.edits.forget(section);
+        if let Some(measured) = self.dirty_paragraphs.get_mut(section) {
+            *measured = None;
         }
     }
 

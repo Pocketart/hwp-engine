@@ -5211,16 +5211,18 @@ impl DocumentCore {
         self.invalidate_render_normalization_section(section_idx);
     }
 
-    /// For an edit of body text that knows which paragraphs it changed.
+    /// For an edit of body text that knows which paragraphs it changed, and if the text after them
+    /// moves.
     fn mark_section_dirty_here(
         &mut self,
         section_idx: usize,
         paragraphs: std::ops::RangeInclusive<usize>,
+        moves: bool,
     ) {
         let saved_rules = (self.render_normalization.edits).uses_saved_rules(section_idx);
         self.mark_section_dirty(section_idx);
         (self.render_normalization.edits).restore(section_idx, saved_rules);
-        self.keep_saved_rules_after_text_edit(section_idx, paragraphs);
+        self.keep_saved_rules_after_text_edit(section_idx, paragraphs, moves);
     }
 
     /// 구조가 안정적인 path edit에서 pagination만 dirty로 표시한다.
@@ -5231,6 +5233,7 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.leave_saved_rules(section_idx);
         self.render_normalization.edits.forget(section_idx);
         self.forget_kept_positions(section_idx);
         // 문단 dirty는 건드리지 않음 (셀 편집 시 문단 재측정 불필요)
@@ -5271,8 +5274,8 @@ impl DocumentCore {
     /// 단일 문단만 재조판한다.
     pub(crate) fn recompose_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
-        self.compose_edited_paragraph(section_idx, para_idx);
-        self.mark_section_dirty_here(section_idx, para_idx..=para_idx);
+        let moves = self.compose_edited_paragraph(section_idx, para_idx);
+        self.mark_section_dirty_here(section_idx, para_idx..=para_idx, moves);
         self.mark_paragraph_dirty(section_idx, para_idx);
     }
 
@@ -5283,18 +5286,19 @@ impl DocumentCore {
         page: u32,
         kept: Option<PageBeforeEdit>,
     ) -> Option<FocusedPageTreePatch> {
-        self.compose_edited_paragraph(section_idx, para_idx);
+        let moves = self.compose_edited_paragraph(section_idx, para_idx);
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
-        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx);
+        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx, moves);
         self.invalidate_page_tree_cache_page(page);
         self.keep_page_after_edit(page, section_idx, para_idx, kept?)
     }
 
-    fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) {
+    /// Returns true if the paragraph can have a new height.
+    fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) -> bool {
         if self.viewport_layout.is_some() && para_idx >= self.composed[section_idx].len() {
             // The edited source will be composed when this paragraph is reached.
-            return;
+            return true;
         }
         let _tabs = self.styles.section_tab_scope(
             self.document.sections[section_idx]
@@ -5303,8 +5307,14 @@ impl DocumentCore {
             self.dpi,
         );
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
-        self.composed[section_idx][para_idx] =
-            compose_paragraph_with_horizontal_shaping(para, &self.styles);
+        let new = compose_paragraph_with_horizontal_shaping(para, &self.styles);
+        let old = std::mem::replace(&mut self.composed[section_idx][para_idx], new);
+        let lines = |paragraph: &ComposedParagraph| -> Vec<(i32, i32)> {
+            (paragraph.lines.iter())
+                .map(|line| (line.line_height, line.line_spacing))
+                .collect()
+        };
+        lines(&old) != lines(&self.composed[section_idx][para_idx])
     }
 
     /// composed 벡터에 새 문단 항목을 삽입한다 (문단 분할/붙여넣기 후).
@@ -5323,7 +5333,7 @@ impl DocumentCore {
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
         let composed = compose_paragraph_with_horizontal_shaping(para, &self.styles);
         self.composed[section_idx].insert(para_idx, composed);
-        self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx);
+        self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx, true);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용 (전체 재측정 회피)
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_insert(para_idx);
@@ -5358,7 +5368,7 @@ impl DocumentCore {
             self.composed[section_idx].remove(para_idx);
         }
         let joined = para_idx.saturating_sub(1);
-        self.mark_section_dirty_here(section_idx, joined..=joined);
+        self.mark_section_dirty_here(section_idx, joined..=joined, true);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_remove(para_idx);
@@ -7086,11 +7096,9 @@ impl DocumentCore {
             }
             self.pagination[idx] = result;
             self.dirty_sections[idx] = !section_done;
-            if viewport.is_none() {
-                self.render_normalization
-                    .edits
-                    .laid_out(idx, !section.layout_edited());
-            }
+            self.render_normalization
+                .edits
+                .laid_out(idx, !section.layout_edited());
             // 문단 dirty 비트맵 초기화 (모든 문단 clean)
             let para_count = section.paragraphs.len();
             self.dirty_paragraphs[idx] = Some(storage.filled(para_count, false)?);

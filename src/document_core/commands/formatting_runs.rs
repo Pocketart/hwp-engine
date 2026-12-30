@@ -1,4 +1,5 @@
 //! #6788: 문자 단위 모양 구간 조회와 원자적 문단 복원.
+use crate::document_core::kept_positions::shapes_in_lines;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::event::DocumentEvent;
@@ -124,7 +125,7 @@ impl DocumentCore {
             self.dpi,
         );
         let paragraph = &mut self.document.sections[sec].paragraphs[para];
-        let old = paragraph.char_shape_ids_in_range(start, end);
+        let old = shapes_in_lines(paragraph, start, end);
         paragraph.restore_char_shape_runs(start, end, &runs);
         let new = paragraph.char_shape_ids_in_range(start, end);
         let only_paint = self.char_shapes_only_paint(&old, &new);
@@ -162,7 +163,7 @@ impl DocumentCore {
         if start == end {
             return Ok("{\"ok\":true}".into());
         }
-        let old = paragraph.char_shape_ids_in_range(start, end);
+        let old = shapes_in_lines(paragraph, start, end);
         paragraph.restore_char_shape_runs(start, end, &runs);
         let new = paragraph.char_shape_ids_in_range(start, end);
         let only_paint = self.char_shapes_only_paint(&old, &new);

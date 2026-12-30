@@ -79,7 +79,8 @@ impl ResolvedStyleSet {
             && *legacy_hft_symbol_point == old.legacy_hft_symbol_point
             && *preserve_hwp2007_hft_round_marker == old.preserve_hwp2007_hft_round_marker
             && *stored_rows_before_hancom_2024 == old.stored_rows_before_hancom_2024
-            && Arc::ptr_eq(native_pua_fonts, &old.native_pua_fonts)
+            && (Arc::ptr_eq(native_pua_fonts, &old.native_pua_fonts)
+                || native_pua_fonts == &old.native_pua_fonts)
             && *inferred_ttf_requires_selection == old.inferred_ttf_requires_selection
             && *char_overlap_size_bounds == old.char_overlap_size_bounds
             && *resolved_dpi == old.resolved_dpi

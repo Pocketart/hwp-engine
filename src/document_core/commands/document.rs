@@ -540,7 +540,8 @@ impl DocumentCore {
 
         let sec_count = document.sections.len();
         let mut doc = DocumentCore {
-            native_pua_fonts: Default::default(),
+            // The styles and the document use one font table. Then a new letter shape keeps all measurements.
+            native_pua_fonts: std::sync::Arc::clone(&styles.native_pua_fonts),
             document,
             pagination: Vec::new(),
             styles,

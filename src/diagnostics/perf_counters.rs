@@ -34,6 +34,7 @@ thread_local! {
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_STYLES_RESOLVED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_LINES_REPLACED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
     static THREAD_EQUATION_FRAME_LAYOUTS: Cell<u64> = const { Cell::new(0) };
@@ -234,6 +235,15 @@ pub fn thread_tables_measured() -> u64 {
 
 pub(crate) fn record_table_measured() {
     THREAD_TABLES_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Times that this thread resolved all styles of a document.
+pub fn thread_styles_resolved() -> u64 {
+    THREAD_STYLES_RESOLVED.with(Cell::get)
+}
+
+pub(crate) fn record_styles_resolved() {
+    THREAD_STYLES_RESOLVED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Pages whose tree this thread kept while an edit changed one line of it.

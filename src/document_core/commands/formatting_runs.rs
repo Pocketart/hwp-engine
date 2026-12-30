@@ -109,8 +109,9 @@ impl DocumentCore {
         if start == end {
             return Ok("{\"ok\":true}".into());
         }
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let section = &self.document.sections[sec];
+        let paragraph = &section.paragraphs[para];
         let columns = Self::find_initial_column_def(&section.paragraphs);
         let layout =
             PageLayoutInfo::from_page_def(&section.section_def.page_def, &columns, self.dpi);

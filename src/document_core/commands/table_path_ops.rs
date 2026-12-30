@@ -1202,17 +1202,19 @@ impl DocumentCore {
         let depth = path.len() - 1;
         let mut inner_path: Vec<(usize, usize, usize)> = path[..depth].to_vec();
         inner_path.push((control_idx, 0, 0));
-        for &(cell_idx, para_count) in reflow {
-            for cell_para_idx in 0..para_count {
-                inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
-                self.reflow_cell_paragraph_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &inner_path,
-                    cell_para_idx,
-                );
+        self.with_styles_resolved_once(|core| {
+            for &(cell_idx, para_count) in reflow {
+                for cell_para_idx in 0..para_count {
+                    inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
+                    core.reflow_cell_paragraph_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &inner_path,
+                        cell_para_idx,
+                    );
+                }
             }
-        }
+        });
     }
 
     /// 경로가 가리키는 표의 셀 속성을 수정한다 (`set_cell_properties_native`의 경로판).

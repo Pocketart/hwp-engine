@@ -3677,23 +3677,25 @@ impl DocumentCore {
         metrics: &[CellReflowMetrics],
         split_stale_cell_reflow: bool,
     ) {
-        for &(cell_idx, para_count) in cells {
-            let Some(cell_metrics) = metrics.get(cell_idx).copied() else {
-                continue;
-            };
-            for cell_para_idx in 0..para_count {
-                self.reflow_cell_paragraph_with_metrics(
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    cell_idx,
-                    cell_para_idx,
-                    cell_metrics,
-                    None,
-                    split_stale_cell_reflow,
-                );
+        self.with_styles_resolved_once(|core| {
+            for &(cell_idx, para_count) in cells {
+                let Some(cell_metrics) = metrics.get(cell_idx).copied() else {
+                    continue;
+                };
+                for cell_para_idx in 0..para_count {
+                    core.reflow_cell_paragraph_with_metrics(
+                        section_idx,
+                        parent_para_idx,
+                        control_idx,
+                        cell_idx,
+                        cell_para_idx,
+                        cell_metrics,
+                        None,
+                        split_stale_cell_reflow,
+                    );
+                }
             }
-        }
+        });
     }
 
     fn reflow_cell_paragraph_with_edit(
@@ -3741,7 +3743,7 @@ impl DocumentCore {
     ) {
         use crate::renderer::hwpunit_to_px;
 
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let available_width = hwpunit_to_px(
             metrics.width.saturating_sub(metrics.horizontal_padding),
             self.dpi,
@@ -4198,7 +4200,7 @@ impl DocumentCore {
         path: &[(usize, usize, usize)],
         cell_para_idx: usize,
     ) {
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         self.reflow_cell_paragraph_with_styles(
             section_idx,
             parent_para_idx,
@@ -4269,7 +4271,7 @@ impl DocumentCore {
         start_para: usize,
         ignore_reset_at: Option<usize>,
     ) {
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         self.recalculate_cell_paragraph_vpos_with_styles(
             section_idx,
             parent_para_idx,

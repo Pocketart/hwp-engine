@@ -28,6 +28,7 @@ pub use pdf_import_session::PdfImportSession;
 pub mod builders;
 mod canvas_metric_requests;
 mod canvas_metrics;
+mod edit_styles;
 mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod range_history;
@@ -309,6 +310,7 @@ pub struct DocumentCore {
     pub(crate) viewport_layout: Option<ViewportLayout>,
     /// 해소된 스타일 세트
     pub(crate) styles: ResolvedStyleSet,
+    pub(crate) edit_styles: edit_styles::EditStyles,
     native_pua_fonts: std::sync::Arc<crate::renderer::native_pua_fonts::NativePuaFonts>,
     pub(crate) canvas_metrics: Option<canvas_metrics::CanvasMetricSession>,
     // Preserve request identity across document and font-session replacement.
@@ -691,6 +693,7 @@ impl DocumentCore {
     /// normalization. Layout provenance remains in `Document::layout_profile`
     /// and is passed separately to cache-admission consumers.
     pub(crate) fn resolve_render_styles(&self) -> ResolvedStyleSet {
+        crate::diagnostics::perf_counters::record_styles_resolved();
         let mut styles = crate::renderer::style_resolver::resolve_styles_with_environment(
             &self.document,
             self.dpi,
@@ -828,6 +831,7 @@ impl DocumentCore {
             document: Document::default(),
             pagination: Vec::new(),
             styles: ResolvedStyleSet::default(),
+            edit_styles: Default::default(),
             native_pua_fonts: Default::default(),
             canvas_metrics: None,
             last_canvas_metric_ticket: 0,

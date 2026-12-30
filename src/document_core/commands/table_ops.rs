@@ -825,15 +825,17 @@ impl DocumentCore {
             }
         };
         if let Some((cell_idx, para_count)) = reflow_cell {
-            for cell_para_idx in 0..para_count {
-                self.reflow_cell_paragraph(
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    cell_idx,
-                    cell_para_idx,
-                );
-            }
+            self.with_styles_resolved_once(|core| {
+                for cell_para_idx in 0..para_count {
+                    core.reflow_cell_paragraph(
+                        section_idx,
+                        parent_para_idx,
+                        control_idx,
+                        cell_idx,
+                        cell_para_idx,
+                    );
+                }
+            });
             // The paragraphs came from separate cell coordinate frames. Width
             // reflow alone preserves their old vpos and can overlap them; consume
             // the same occupied-line ladder used after a cell split.
@@ -1840,25 +1842,27 @@ impl DocumentCore {
         if needs_reflow || wrap_changed {
             let mut cell_path = path.to_vec();
             let depth = cell_path.len() - 1;
-            for cell_para_idx in 0..reflow_para_count {
-                cell_path[depth] = (control_idx, cell_idx, cell_para_idx);
-                self.reflow_cell_paragraph_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &cell_path,
-                    cell_para_idx,
-                );
-            }
-            if wrap_changed {
-                cell_path[depth] = (control_idx, cell_idx, 0);
-                self.recalculate_cell_paragraph_vpos_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &cell_path,
-                    0,
-                    None,
-                );
-            }
+            self.with_styles_resolved_once(|core| {
+                for cell_para_idx in 0..reflow_para_count {
+                    cell_path[depth] = (control_idx, cell_idx, cell_para_idx);
+                    core.reflow_cell_paragraph_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &cell_path,
+                        cell_para_idx,
+                    );
+                }
+                if wrap_changed {
+                    cell_path[depth] = (control_idx, cell_idx, 0);
+                    core.recalculate_cell_paragraph_vpos_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &cell_path,
+                        0,
+                        None,
+                    );
+                }
+            });
         }
 
         if has_border_fill_change {
@@ -2979,17 +2983,19 @@ impl DocumentCore {
         let depth = path.len() - 1;
         let mut inner_path: Vec<(usize, usize, usize)> = path[..depth].to_vec();
         inner_path.push((control_idx, 0, 0));
-        for (cell_idx, para_count) in reflow_cells {
-            for cell_para_idx in 0..para_count {
-                inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
-                self.reflow_cell_paragraph_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &inner_path,
-                    cell_para_idx,
-                );
+        self.with_styles_resolved_once(|core| {
+            for (cell_idx, para_count) in reflow_cells {
+                for cell_para_idx in 0..para_count {
+                    inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
+                    core.reflow_cell_paragraph_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &inner_path,
+                        cell_para_idx,
+                    );
+                }
             }
-        }
+        });
 
         self.document.sections[section_idx].raw_stream = None;
         self.recompose_section(section_idx);

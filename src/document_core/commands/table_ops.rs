@@ -408,7 +408,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableRowInserted {
@@ -439,7 +439,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableColumnInserted {
@@ -503,6 +503,7 @@ impl DocumentCore {
 
         let doc_hwp3_layout = self.document.layout_profile().hwp3_layout();
         if let Some(start) = stored_start {
+            let saved_lines = self.saved_lines_after(section_idx, parent_para_idx);
             let paragraphs = &mut self.document.sections[section_idx].paragraphs;
             let parent = &mut paragraphs[parent_para_idx];
             if let Control::Table(table) = &parent.controls[control_idx] {
@@ -530,9 +531,10 @@ impl DocumentCore {
                     }
                 }
             }
+            self.compose_moved_paragraphs(section_idx, parent_para_idx, &saved_lines);
         }
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableRowDeleted {
@@ -562,7 +564,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableColumnDeleted {
@@ -779,7 +781,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellsMerged {
@@ -825,15 +827,17 @@ impl DocumentCore {
             }
         };
         if let Some((cell_idx, para_count)) = reflow_cell {
-            for cell_para_idx in 0..para_count {
-                self.reflow_cell_paragraph(
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    cell_idx,
-                    cell_para_idx,
-                );
-            }
+            self.with_styles_resolved_once(|core| {
+                for cell_para_idx in 0..para_count {
+                    core.reflow_cell_paragraph(
+                        section_idx,
+                        parent_para_idx,
+                        control_idx,
+                        cell_idx,
+                        cell_para_idx,
+                    );
+                }
+            });
             // The paragraphs came from separate cell coordinate frames. Width
             // reflow alone preserves their old vpos and can overlap them; consume
             // the same occupied-line ladder used after a cell split.
@@ -914,7 +918,7 @@ impl DocumentCore {
         control_idx: usize,
         cell_count: usize,
     ) -> Result<String, HwpError> {
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellSplit {
@@ -1523,7 +1527,7 @@ impl DocumentCore {
         if self.batch_mode {
             self.mark_section_dirty(section_idx);
         } else {
-            self.recompose_section(section_idx);
+            self.recompose_table_paragraph(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
         Ok(response)
@@ -1840,25 +1844,27 @@ impl DocumentCore {
         if needs_reflow || wrap_changed {
             let mut cell_path = path.to_vec();
             let depth = cell_path.len() - 1;
-            for cell_para_idx in 0..reflow_para_count {
-                cell_path[depth] = (control_idx, cell_idx, cell_para_idx);
-                self.reflow_cell_paragraph_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &cell_path,
-                    cell_para_idx,
-                );
-            }
-            if wrap_changed {
-                cell_path[depth] = (control_idx, cell_idx, 0);
-                self.recalculate_cell_paragraph_vpos_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &cell_path,
-                    0,
-                    None,
-                );
-            }
+            self.with_styles_resolved_once(|core| {
+                for cell_para_idx in 0..reflow_para_count {
+                    cell_path[depth] = (control_idx, cell_idx, cell_para_idx);
+                    core.reflow_cell_paragraph_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &cell_path,
+                        cell_para_idx,
+                    );
+                }
+                if wrap_changed {
+                    cell_path[depth] = (control_idx, cell_idx, 0);
+                    core.recalculate_cell_paragraph_vpos_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &cell_path,
+                        0,
+                        None,
+                    );
+                }
+            });
         }
 
         if has_border_fill_change {
@@ -2245,7 +2251,7 @@ impl DocumentCore {
         if self.batch_mode {
             self.mark_section_dirty(section_idx);
         } else {
-            self.recompose_section(section_idx);
+            self.recompose_table_paragraph(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
         Ok(response)
@@ -2337,7 +2343,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         self.apply_cell_border_fill_ids_edit(section_idx, parent_para_idx, control_idx, json)?;
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok("{\"ok\":true}".to_string())
@@ -2979,20 +2985,22 @@ impl DocumentCore {
         let depth = path.len() - 1;
         let mut inner_path: Vec<(usize, usize, usize)> = path[..depth].to_vec();
         inner_path.push((control_idx, 0, 0));
-        for (cell_idx, para_count) in reflow_cells {
-            for cell_para_idx in 0..para_count {
-                inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
-                self.reflow_cell_paragraph_by_path(
-                    section_idx,
-                    parent_para_idx,
-                    &inner_path,
-                    cell_para_idx,
-                );
+        self.with_styles_resolved_once(|core| {
+            for (cell_idx, para_count) in reflow_cells {
+                for cell_para_idx in 0..para_count {
+                    inner_path[depth] = (control_idx, cell_idx, cell_para_idx);
+                    core.reflow_cell_paragraph_by_path(
+                        section_idx,
+                        parent_para_idx,
+                        &inner_path,
+                        cell_para_idx,
+                    );
+                }
             }
-        }
+        });
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok("{\"ok\":true}".to_string())
@@ -3049,7 +3057,7 @@ impl DocumentCore {
         self.reflow_table_cell_paragraphs(section_idx, parent_para_idx, control_idx, &reflow_cells);
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok("{\"ok\":true}".to_string())
@@ -3138,7 +3146,7 @@ impl DocumentCore {
         }
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellSplit {
@@ -3242,7 +3250,7 @@ impl DocumentCore {
         }
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellSplit {
@@ -3476,7 +3484,7 @@ impl DocumentCore {
         self.reflow_table_cell_paragraphs(section_idx, parent_para_idx, control_idx, &reflow);
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok(super::super::helpers::json_ok_with(&format!(
@@ -3804,7 +3812,7 @@ impl DocumentCore {
         let response =
             self.set_table_properties_edit(section_idx, parent_para_idx, control_idx, json)?;
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
         Ok(response)
     }
@@ -4351,13 +4359,23 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         self.validate_table_bbox_ref(section_idx, parent_para_idx, control_idx)?;
 
-        let total_pages = self.page_count() as usize;
-        for page_num in 0..total_pages {
-            if let Some(result) =
-                self.find_table_bbox_on_page(section_idx, parent_para_idx, control_idx, page_num)?
-            {
-                return Ok(result);
-            }
+        let found = self.read_pages_of_control(
+            section_idx,
+            parent_para_idx,
+            &[(control_idx, 0, 0)],
+            0,
+            crate::document_core::queries::Pages::First,
+            |core, page| {
+                core.find_table_bbox_on_page(
+                    section_idx,
+                    parent_para_idx,
+                    control_idx,
+                    page as usize,
+                )
+            },
+        )?;
+        if let Some(result) = found.into_iter().next() {
+            return Ok(result);
         }
 
         Err(HwpError::RenderError(format!(
@@ -4460,19 +4478,26 @@ impl DocumentCore {
             None
         }
 
-        let total_pages = self.page_count() as usize;
-        for page_num in 0..total_pages {
-            if let Some(result) = self.with_page_tree_cached(page_num as u32, |tree| {
-                Ok(find_shape_bbox(
-                    &tree.root,
-                    section_idx,
-                    parent_para_idx,
-                    control_idx,
-                    page_num,
-                ))
-            })? {
-                return Ok(result);
-            }
+        let found = self.read_pages_of_control(
+            section_idx,
+            parent_para_idx,
+            &[(control_idx, 0, 0)],
+            0,
+            crate::document_core::queries::Pages::First,
+            |core, page| {
+                core.with_page_tree_cached(page, |tree| {
+                    Ok(find_shape_bbox(
+                        &tree.root,
+                        section_idx,
+                        parent_para_idx,
+                        control_idx,
+                        page as usize,
+                    ))
+                })
+            },
+        )?;
+        if let Some(result) = found.into_iter().next() {
+            return Ok(result);
         }
 
         Err(HwpError::RenderError(format!(

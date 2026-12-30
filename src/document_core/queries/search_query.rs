@@ -745,31 +745,38 @@ impl DocumentCore {
             // 두 by_path 함수는 **마지막 엔트리의 문단 인덱스를 보지 않고** 그 셀의 문단
             // 목록만 잡는다(대상 문단은 뒤 인자로 따로 받는다). 그래서 흐름 재계산을 묶는
             // 키에서는 마지막 문단 인덱스를 0 으로 정규화해 "같은 셀"을 한 덩어리로 만든다.
-            let mut cell_flow_starts = std::collections::BTreeMap::new();
-            for (section_idx, parent_para, path) in &affected_cell_paragraphs {
-                let Some(inner_para) = path.last().map(|entry| entry.2) else {
-                    continue;
-                };
-                self.reflow_cell_paragraph_by_path(*section_idx, *parent_para, path, inner_para);
+            self.with_styles_resolved_once(|core| {
+                let mut cell_flow_starts = std::collections::BTreeMap::new();
+                for (section_idx, parent_para, path) in &affected_cell_paragraphs {
+                    let Some(inner_para) = path.last().map(|entry| entry.2) else {
+                        continue;
+                    };
+                    core.reflow_cell_paragraph_by_path(
+                        *section_idx,
+                        *parent_para,
+                        path,
+                        inner_para,
+                    );
 
-                let mut container_key = path.clone();
-                if let Some(last) = container_key.last_mut() {
-                    last.2 = 0;
+                    let mut container_key = path.clone();
+                    if let Some(last) = container_key.last_mut() {
+                        last.2 = 0;
+                    }
+                    cell_flow_starts
+                        .entry((*section_idx, *parent_para, container_key))
+                        .and_modify(|start: &mut usize| *start = (*start).min(inner_para))
+                        .or_insert(inner_para);
                 }
-                cell_flow_starts
-                    .entry((*section_idx, *parent_para, container_key))
-                    .and_modify(|start: &mut usize| *start = (*start).min(inner_para))
-                    .or_insert(inner_para);
-            }
-            for ((section_idx, parent_para, path), start_para) in cell_flow_starts {
-                self.recalculate_cell_paragraph_vpos_by_path(
-                    section_idx,
-                    parent_para,
-                    &path,
-                    start_para,
-                    None,
-                );
-            }
+                for ((section_idx, parent_para, path), start_para) in cell_flow_starts {
+                    core.recalculate_cell_paragraph_vpos_by_path(
+                        section_idx,
+                        parent_para,
+                        &path,
+                        start_para,
+                        None,
+                    );
+                }
+            });
             affected_sections.sort();
             affected_sections.dedup();
             for sec_idx in affected_sections {

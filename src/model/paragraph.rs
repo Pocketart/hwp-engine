@@ -4,17 +4,46 @@ use super::control::{Control, FieldType, CTRL_CHAR_CODE_UNITS};
 use serde::{Deserialize, Serialize};
 
 mod control_source;
+mod join_formats;
 mod marker_head;
 
+pub use join_formats::JoinFormats;
 pub use marker_head::MarkerHead;
 
 /// 편집 입력의 줄바꿈을 LF로 통일한다. CR은 HWP5에서 문단 종료 코드다.
+///
+/// A vertical tab and a form feed become a line break. Tab, U+001E (non-breaking blank) and
+/// U+001F (fixed blank) stay. The other control characters are removed, because an HWP file reads
+/// most of them as the start of a control. Each function that puts text from outside into a
+/// paragraph calls this function first. `text-newlines.ts` in the editor has the same rules.
 pub fn normalize_text_newlines(text: &str) -> std::borrow::Cow<'_, str> {
-    if text.contains('\r') {
-        std::borrow::Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
-    } else {
-        std::borrow::Cow::Borrowed(text)
+    normalize_text_keeping(text, |_| false)
+}
+
+/// [`normalize_text_newlines`], but the control characters that `keep` accepts stay in the text.
+pub(crate) fn normalize_text_keeping(
+    text: &str,
+    keep: impl Fn(char) -> bool,
+) -> std::borrow::Cow<'_, str> {
+    let stays =
+        |ch: char| ch >= ' ' || matches!(ch, '\n' | '\t' | '\u{001E}' | '\u{001F}') || keep(ch);
+    if text.chars().all(stays) {
+        return std::borrow::Cow::Borrowed(text);
     }
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                chars.next_if_eq(&'\n');
+                out.push('\n');
+            }
+            '\u{000B}' | '\u{000C}' => out.push('\n'),
+            _ if stays(ch) => out.push(ch),
+            _ => {}
+        }
+    }
+    std::borrow::Cow::Owned(out)
 }
 
 /// 문자 offset 단위의 글자 모양 복원 구간. IR의 UTF-16 위치와 구분한다.
@@ -310,6 +339,9 @@ pub struct ParaMeta {
     pub raw_header_extra: Vec<u8>,
     /// TAB 확장 데이터 — 문단 전체가 통째로 이동하므로 분할 없이 그대로 옮긴다.
     pub tab_extended: Vec<[u16; 7]>,
+    /// Letter formats of both paragraphs before a join. Undo gives them back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join_formats: Option<JoinFormats>,
 }
 
 /// 문단 번호 시작 방식
@@ -2603,6 +2635,7 @@ impl Paragraph {
             numbering_restart: self.numbering_restart,
             raw_header_extra: self.raw_header_extra.clone(),
             tab_extended: self.tab_extended.clone(),
+            join_formats: None,
         }
     }
 
@@ -2615,6 +2648,7 @@ impl Paragraph {
         self.numbering_restart = meta.numbering_restart;
         self.raw_header_extra = meta.raw_header_extra;
         self.tab_extended = meta.tab_extended;
+        self.restore_removed_formats(meta.join_formats);
     }
 
     /// char_offset 위치에서 문단을 분할한다.

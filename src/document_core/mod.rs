@@ -28,9 +28,16 @@ pub use pdf_import_session::PdfImportSession;
 pub mod builders;
 mod canvas_metric_requests;
 mod canvas_metrics;
+mod edit_styles;
+mod first_layout;
+pub(crate) use first_layout::FirstLayout;
+mod kept_layout;
+mod kept_page_fonts;
+mod kept_width_requests;
 mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod range_history;
+mod shared_snapshot;
 use page_cache::{OutputCache, PageCache};
 
 // 문서별 보유 입력 상한. 레이어 트리에는 Native 스냅샷 한 건까지 담을 수 있다.
@@ -48,7 +55,9 @@ mod kept_positions;
 mod loaded_frame_restore;
 mod table_reflow_owners;
 mod tac_host_rows;
-pub use canvas_metric_requests::{CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest};
+pub use canvas_metric_requests::{
+    CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest, NewCanvasMetricBatch,
+};
 pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };
@@ -68,6 +77,7 @@ pub use commands::{
     TableCreationOptions,
 };
 pub mod converters;
+mod html_entities;
 pub(crate) mod html_table_import;
 mod html_table_width;
 /// 한글 클립보드 문서모델(hwpjson) → HWPX 변환
@@ -247,10 +257,9 @@ pub(crate) struct RenderNormalizationState {
 type BinDataRetention =
     Arc<std::collections::BTreeSet<commands::bin_data_prune::BinDataRetentionKey>>;
 
-#[derive(Clone)]
 struct DocumentSnapshot {
     id: u32,
-    document: Document,
+    document: shared_snapshot::SharedDocument,
     text_reflowed_tables: table_reflow_owners::TableReflowSnapshot,
     loaded_unreferenced_bin_data: BinDataRetention,
 }
@@ -263,7 +272,7 @@ enum PrintSolidFillPrefix {
 
 /// 마지막 전체 무효화 이후 내용이 달라질 수 있는 쪽만 별도로 기록한다.
 /// 캐시에서 트리가 축출돼도 이전 쪽의 래스터가 유효할 수 있어 슬롯과 수명을 분리한다.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct PageGenerations {
     sequence: u64,
     baseline: u64,
@@ -312,8 +321,14 @@ pub struct DocumentCore {
     pub(crate) viewport_layout: Option<ViewportLayout>,
     /// 해소된 스타일 세트
     pub(crate) styles: ResolvedStyleSet,
+    pub(crate) edit_styles: edit_styles::EditStyles,
     native_pua_fonts: std::sync::Arc<crate::renderer::native_pua_fonts::NativePuaFonts>,
     pub(crate) canvas_metrics: Option<canvas_metrics::CanvasMetricSession>,
+    /// The layout with the other widths, while the document stays the same.
+    kept_layout: Option<Box<kept_layout::KeptLayout>>,
+    /// The document is open, but `finish_opening` was not called yet. No function does a layout.
+    first_layout_waits: bool,
+    kept_page_fonts: RefCell<kept_page_fonts::KeptPageFonts>,
     // Preserve request identity across document and font-session replacement.
     last_canvas_metric_ticket: u64,
     pub(crate) legacy_font_outlines: crate::renderer::legacy_font_outline::HftOutlineFonts,
@@ -443,6 +458,8 @@ pub struct DocumentCore {
         RefCell<HashMap<usize, Vec<queries::doc_tree_nav::OverflowLink>>>,
     /// Undo/Redo용 Document 스냅샷 저장소 (ID → Document 클론)
     snapshot_store: Vec<DocumentSnapshot>,
+    /// The snapshot that the document was last equal to. The next one shares its parts.
+    snapshot_base: Option<u32>,
     /// 다음 스냅샷 ID
     pub(crate) next_snapshot_id: u32,
     /// [#5769] Undo/Redo용 삭제 조각 저장소 (ID → DeleteFragment).
@@ -698,6 +715,7 @@ impl DocumentCore {
     /// normalization. Layout provenance remains in `Document::layout_profile`
     /// and is passed separately to cache-admission consumers.
     pub(crate) fn resolve_render_styles(&self) -> ResolvedStyleSet {
+        crate::diagnostics::perf_counters::record_styles_resolved();
         let mut styles = crate::renderer::style_resolver::resolve_styles_with_environment(
             &self.document,
             self.dpi,
@@ -709,6 +727,13 @@ impl DocumentCore {
     }
 
     pub(crate) fn rebuild_resolved_styles(&mut self) -> bool {
+        let styles = self.resolve_render_styles();
+        self.rebuild_resolved_styles_from(styles)
+    }
+
+    /// `styles` is the result of `resolve_render_styles` for the document as it is now.
+    fn rebuild_resolved_styles_from(&mut self, styles: ResolvedStyleSet) -> bool {
+        self.edit_styles.forget();
         let equation_sections = crate::renderer::equation::declared_frame::set_generation(
             &mut self.document,
             self.hangul2024_compat,
@@ -724,8 +749,9 @@ impl DocumentCore {
         // source revision이 같아도 스타일 재해소 뒤에는 이전 투영을 재사용하지 않는다.
         self.render_normalization.sections.fill_with(|| None);
         self.render_normalization.edits.forget_all();
-        self.styles = self.resolve_render_styles();
+        self.styles = styles;
         self.forget_kept_measures();
+        self.measures_have_current_styles();
         self.styles.supplemental_metrics = self
             .canvas_metrics
             .as_ref()
@@ -836,8 +862,12 @@ impl DocumentCore {
             document: Document::default(),
             pagination: Vec::new(),
             styles: ResolvedStyleSet::default(),
+            edit_styles: Default::default(),
             native_pua_fonts: Default::default(),
             canvas_metrics: None,
+            kept_layout: None,
+            first_layout_waits: false,
+            kept_page_fonts: Default::default(),
             last_canvas_metric_ticket: 0,
             legacy_font_outlines: Default::default(),
             metafile_fonts: Default::default(),
@@ -895,6 +925,7 @@ impl DocumentCore {
             event_log: Vec::new(),
             overflow_links_cache: RefCell::new(HashMap::new()),
             snapshot_store: Vec::new(),
+            snapshot_base: None,
             next_snapshot_id: 0,
             fragment_store: Vec::new(),
             next_fragment_id: 0,

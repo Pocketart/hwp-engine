@@ -1,10 +1,12 @@
 //! Bounded source-side preparation. No font I/O and no paint-time document scan.
+use super::kept_width_requests::{Entry, KeptWidthRequests};
 use super::DocumentCore;
 use crate::model::{control::Control, paragraph::Paragraph, shape::ShapeObject};
 use crate::renderer::{
     canvas_text_font::CanvasTextFont,
     composer::compose_paragraph_for_metric_requests,
-    layout::{char_width_decisions_without_advances, resolved_to_text_style},
+    layout::char_width_decisions_without_advances,
+    style_resolver::ResolvedStyleSet,
     supplemental_metrics::{
         accepts_prepared_glyph_advance, MetricContext, MetricError, SupplementalMetric,
         MAX_SUPPLEMENTAL_ENTRIES, MAX_SUPPLEMENTAL_KEY_BYTES,
@@ -13,6 +15,7 @@ use crate::renderer::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Debug, Clone, Serialize)]
@@ -26,6 +29,14 @@ pub struct CanvasMetricRequest {
 pub struct CanvasMetricBatch {
     pub revision: u64,
     pub requests: Vec<CanvasMetricRequest>,
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewCanvasMetricBatch {
+    pub revision: u64,
+    pub requests: Vec<CanvasMetricRequest>,
+    /// How many widths the document needs, with those that the engine has.
+    pub needed: usize,
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -41,16 +52,50 @@ pub(super) struct PendingCanvasRequests {
     context: MetricContext,
     revision: u64,
     source: (u64, Vec<u64>, u64),
-    entries: BTreeMap<String, (CanvasMetricRequest, TextStyle)>,
+    entries: BTreeMap<String, Arc<Entry>>,
+    /// Widths that the caller does not have to measure again.
+    measured: Vec<SupplementalMetric>,
+}
+
+/// None: the browser cannot measure this style. The run keeps its portable layout.
+fn request(style: &TextStyle, cluster: &str) -> Result<Option<CanvasMetricRequest>, MetricError> {
+    crate::diagnostics::browser_width_counters::record_width_key();
+    let font = CanvasTextFont::for_positioned_text(style, 0.0)
+        .descriptor()
+        .to_owned();
+    // Validate the same style/scalar/descriptor contract before exposing a request.
+    match SupplementalMetric::from_canvas_measurement(style, cluster, &font, font.clone(), 0.0) {
+        Ok(metric) => Ok(Some(CanvasMetricRequest {
+            key: metric.request_key(),
+            cluster: cluster.into(),
+            font,
+        })),
+        Err(MetricError::InvalidStyle) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 struct Collector<'a> {
-    core: &'a DocumentCore,
-    entries: BTreeMap<String, (CanvasMetricRequest, TextStyle)>,
+    styles: &'a ResolvedStyleSet,
+    kept: &'a mut KeptWidthRequests,
+    /// By the number of the entry.
+    joined: Vec<bool>,
+    entries: BTreeMap<String, Arc<Entry>>,
     work: usize,
     bytes: usize,
 }
-impl Collector<'_> {
+impl<'a> Collector<'a> {
+    fn new(styles: &'a ResolvedStyleSet, kept: &'a mut KeptWidthRequests) -> Self {
+        Self {
+            styles,
+            kept,
+            joined: Vec::new(),
+            entries: BTreeMap::new(),
+            work: 0,
+            bytes: 0,
+        }
+    }
+
     fn budget(&mut self, work: usize, depth: usize) -> Result<(), MetricError> {
         self.work = self.work.saturating_add(work);
         if self.work > 4 * 1024 * 1024 || depth > 128 {
@@ -58,80 +103,106 @@ impl Collector<'_> {
         }
         Ok(())
     }
-    fn paragraphs(&mut self, paragraphs: &[Paragraph], depth: usize) -> Result<(), MetricError> {
-        for para in paragraphs {
-            self.budget(1 + para.text.len() + para.controls.len(), depth)?;
-            for line in compose_paragraph_for_metric_requests(para, &self.core.styles).lines {
-                for run in line.runs {
-                    // Markers/overlap have their own paint contracts, not ordinary text.
-                    if run.footnote_marker.is_some()
-                        || run.char_overlap.is_some()
-                        || run.display_text.is_some()
-                        || run.supplemental_metrics_blocked
+    /// The entries of one paragraph, without its tables and boxes.
+    fn scan(
+        &mut self,
+        para: &Paragraph,
+        key: Option<u64>,
+    ) -> Result<Arc<[Arc<Entry>]>, MetricError> {
+        crate::diagnostics::browser_width_counters::record_width_paragraph();
+        let mut list: Vec<Arc<Entry>> = Vec::new();
+        let mut own_shapes = true;
+        for line in compose_paragraph_for_metric_requests(para, self.styles).lines {
+            for run in line.runs {
+                own_shapes &= run.char_style_id == 0
+                    || para
+                        .char_shapes
+                        .iter()
+                        .any(|shape| shape.char_shape_id == run.char_style_id);
+                // Markers/overlap have their own paint contracts, not ordinary text.
+                if run.footnote_marker.is_some()
+                    || run.char_overlap.is_some()
+                    || run.display_text.is_some()
+                    || run.supplemental_metrics_blocked
+                {
+                    continue;
+                }
+                let mut style = run.text_style(self.styles);
+                style.supplemental_metrics = None;
+                let decisions = char_width_decisions_without_advances(&run.text, &style);
+                let mut slot = None;
+                let mut index = 0;
+                for cluster in run.text.graphemes(true) {
+                    let count = cluster.chars().count();
+                    let decision = &decisions[index];
+                    index += count;
+                    let ch = cluster.chars().next().unwrap();
+                    if count != 1
+                        || !accepts_prepared_glyph_advance(decision.width_source)
+                        || decision.dash_leader
+                        || ch.is_whitespace()
+                        || ch.is_control()
+                        || crate::renderer::enclosed_pua(ch).is_some()
                     {
                         continue;
                     }
-                    let mut style = run.text_style(&self.core.styles);
-                    style.supplemental_metrics = None;
-                    let decisions = char_width_decisions_without_advances(&run.text, &style);
-                    let mut index = 0;
-                    for cluster in run.text.graphemes(true) {
-                        let count = cluster.chars().count();
-                        let decision = &decisions[index];
-                        index += count;
-                        let ch = cluster.chars().next().unwrap();
-                        if count != 1
-                            || !accepts_prepared_glyph_advance(decision.width_source)
-                            || decision.dash_leader
-                            || ch.is_whitespace()
-                            || ch.is_control()
-                            || crate::renderer::enclosed_pua(ch).is_some()
-                        {
-                            continue;
+                    let slot = *slot.get_or_insert_with(|| self.kept.style_slot(&style));
+                    let answer = match self.kept.answer(slot, ch) {
+                        Some(answer) => answer,
+                        None => {
+                            let request = request(&style, cluster)?;
+                            self.kept.keep_answer(slot, ch, request)
                         }
-                        let font = CanvasTextFont::for_positioned_text(&style, 0.0)
-                            .descriptor()
-                            .to_owned();
-                        // Validate the same style/scalar/descriptor contract before exposing a request.
-                        let metric = match SupplementalMetric::from_canvas_measurement(
-                            &style,
-                            cluster,
-                            &font,
-                            font.clone(),
-                            0.0,
-                        ) {
-                            Ok(metric) => metric,
-                            // An unmeasurable source run keeps its portable layout.
-                            // Other valid requests in the document must still be collected.
-                            Err(MetricError::InvalidStyle) => continue,
-                            Err(error) => return Err(error),
-                        };
-                        let key = metric.request_key();
-                        if self.entries.contains_key(&key) {
-                            continue;
+                    };
+                    if let Some(entry) = answer {
+                        if !list.iter().any(|known| known.number == entry.number) {
+                            list.push(entry);
                         }
-                        self.bytes = self.bytes.saturating_add(
-                            key.len() + font.len() + cluster.len() + style.font_family.len(),
-                        );
-                        if self.entries.len() >= MAX_SUPPLEMENTAL_ENTRIES
-                            || self.bytes > MAX_SUPPLEMENTAL_KEY_BYTES
-                        {
-                            return Err(MetricError::LimitExceeded);
-                        }
-                        self.entries.insert(
-                            key.clone(),
-                            (
-                                CanvasMetricRequest {
-                                    key,
-                                    cluster: cluster.into(),
-                                    font,
-                                },
-                                style.clone(),
-                            ),
-                        );
                     }
                 }
             }
+        }
+        let list: Arc<[_]> = list.into();
+        if let Some(key) = key.filter(|_| own_shapes) {
+            self.kept.keep(key, list.clone());
+        }
+        Ok(list)
+    }
+
+    fn join(&mut self, list: &[Arc<Entry>]) -> Result<(), MetricError> {
+        for entry in list {
+            if self.joined.len() <= entry.number {
+                self.joined.resize(entry.number + 1, false);
+            }
+            if std::mem::replace(&mut self.joined[entry.number], true) {
+                continue;
+            }
+            let CanvasMetricRequest { key, cluster, font } = &entry.request;
+            if self.entries.contains_key(key) {
+                continue;
+            }
+            self.bytes = self.bytes.saturating_add(
+                key.len() + font.len() + cluster.len() + entry.style.font_family.len(),
+            );
+            if self.entries.len() >= MAX_SUPPLEMENTAL_ENTRIES
+                || self.bytes > MAX_SUPPLEMENTAL_KEY_BYTES
+            {
+                return Err(MetricError::LimitExceeded);
+            }
+            self.entries.insert(key.clone(), entry.clone());
+        }
+        Ok(())
+    }
+
+    fn paragraphs(&mut self, paragraphs: &[Paragraph], depth: usize) -> Result<(), MetricError> {
+        for para in paragraphs {
+            self.budget(1 + para.text.len() + para.controls.len(), depth)?;
+            let key = self.kept.key(para, self.styles);
+            let list = match key.and_then(|key| self.kept.get(key)) {
+                Some(list) => list,
+                None => self.scan(para, key)?,
+            };
+            self.join(&list)?;
             for control in &para.controls {
                 match control {
                     Control::Table(t) => {
@@ -246,22 +317,19 @@ impl DocumentCore {
         {
             return false;
         }
-        let mut collector = Collector {
-            core: self,
-            entries: BTreeMap::new(),
-            work: 0,
-            bytes: 0,
-        };
+        let mut kept = KeptWidthRequests::default();
+        let mut collector = Collector::new(&self.styles, &mut kept);
         if collector.paragraphs(std::slice::from_ref(para), 0).is_err() {
             return false;
         }
-        collector.entries.values().all(|(request, style)| {
+        collector.entries.values().all(|entry| {
             // Collector accepted only single-scalar clusters.
-            request
+            entry
+                .request
                 .cluster
                 .chars()
                 .next()
-                .is_some_and(|ch| snapshot.lookup(context, style, ch).is_some())
+                .is_some_and(|ch| snapshot.lookup(context, &entry.style, ch).is_some())
         })
     }
 
@@ -271,20 +339,83 @@ impl DocumentCore {
         context: MetricContext,
     ) -> Result<CanvasMetricBatch, MetricError> {
         self.begin_canvas_metric_session(context)?;
-        let mut collector = Collector {
-            core: self,
-            entries: BTreeMap::new(),
-            work: 0,
-            bytes: 0,
+        let entries = self.needed_canvas_metrics()?;
+        let requests = entries.values().map(|e| e.request.clone()).collect();
+        let revision = self.expect_canvas_metric_replies(context, entries, Vec::new())?;
+        Ok(CanvasMetricBatch { revision, requests })
+    }
+
+    /// Like `collect_canvas_metric_requests`, but without the characters that have a width from this session. The
+    /// caller must have the same fonts as at the last registration.
+    ///
+    /// When no request is left, there is nothing to register. Widths of deleted text can then stay until the next
+    /// registration, because a layout without them gives the same pages.
+    pub fn collect_new_canvas_metric_requests(
+        &mut self,
+        context: MetricContext,
+    ) -> Result<NewCanvasMetricBatch, MetricError> {
+        self.begin_canvas_metric_session(context)?;
+        let entries = self.needed_canvas_metrics()?;
+        let needed = entries.len();
+        let session = self.canvas_metrics.as_mut().unwrap();
+        session.pending = None;
+        let snapshot = session.prepared_snapshot(context);
+        let mut requests = Vec::new();
+        let mut measured = Vec::new();
+        for (key, entry) in &entries {
+            let same_font = session.registered.get(key) == Some(&entry.request.font);
+            let metric = snapshot.as_ref().filter(|_| same_font).and_then(|known| {
+                let ch = entry.request.cluster.chars().next()?;
+                known.lookup(context, &entry.style, ch).cloned()
+            });
+            match metric {
+                Some(metric) => measured.push(metric),
+                None => requests.push(entry.request.clone()),
+            }
+        }
+        let revision = if requests.is_empty() {
+            if snapshot.is_none() {
+                // The document needs no width. This is an answer too, for the check of one paragraph.
+                self.register_canvas_metrics(context, Vec::new())?;
+            }
+            self.last_canvas_metric_ticket
+        } else {
+            self.expect_canvas_metric_replies(context, entries, measured)?
         };
+        Ok(NewCanvasMetricBatch {
+            revision,
+            requests,
+            needed,
+        })
+    }
+
+    /// The characters of the full document that need a width. Only paragraphs that are new since the last call in this
+    /// session are composed.
+    fn needed_canvas_metrics(&mut self) -> Result<BTreeMap<String, Arc<Entry>>, MetricError> {
+        let mut kept = std::mem::take(&mut self.canvas_metrics.as_mut().unwrap().kept);
+        kept.start(&self.styles);
+        let mut collector = Collector::new(&self.styles, &mut kept);
+        let mut result = Ok(());
         for section in &self.document.sections {
-            collector.paragraphs(&section.paragraphs, 0)?;
+            result = result.and_then(|()| collector.paragraphs(&section.paragraphs, 0));
             for master in &section.section_def.master_pages {
-                collector.paragraphs(&master.paragraphs, 0)?;
+                result = result.and_then(|()| collector.paragraphs(&master.paragraphs, 0));
             }
         }
         let entries = collector.entries;
-        let requests = entries.values().map(|(r, _)| r.clone()).collect();
+        if result.is_ok() {
+            kept.finish();
+        }
+        self.canvas_metrics.as_mut().unwrap().kept = kept;
+        result.map(|()| entries)
+    }
+
+    fn expect_canvas_metric_replies(
+        &mut self,
+        context: MetricContext,
+        entries: BTreeMap<String, Arc<Entry>>,
+        measured: Vec<SupplementalMetric>,
+    ) -> Result<u64, MetricError> {
         let source = self.canvas_metric_source_revision();
         // Ticket numbers cross the WASM boundary as JavaScript numbers.
         const MAX_SAFE_TICKET: u64 = (1 << 53) - 1;
@@ -299,8 +430,9 @@ impl DocumentCore {
             revision,
             source,
             entries,
+            measured,
         });
-        Ok(CanvasMetricBatch { revision, requests })
+        Ok(revision)
     }
 
     pub fn register_canvas_metric_replies(
@@ -323,19 +455,20 @@ impl DocumentCore {
         {
             return Err(MetricError::ContextMismatch);
         }
-        if replies.len() != pending.entries.len() {
+        if replies.len() + pending.measured.len() != pending.entries.len() {
             return Err(MetricError::ContextMismatch);
         }
         let mut seen = std::collections::BTreeSet::new();
-        let mut entries = Vec::with_capacity(replies.len());
+        let mut entries = pending.measured.clone();
         for reply in replies {
             if !seen.insert(reply.key.clone()) {
                 return Err(MetricError::DuplicateKey);
             }
-            let (request, style) = pending
+            let Entry { request, style, .. } = pending
                 .entries
                 .get(&reply.key)
-                .ok_or(MetricError::ContextMismatch)?;
+                .ok_or(MetricError::ContextMismatch)?
+                .as_ref();
             if reply.font != request.font || reply.cluster != request.cluster {
                 return Err(MetricError::InvalidDescriptor);
             }
@@ -348,7 +481,11 @@ impl DocumentCore {
             )?);
         }
         let changed = self.register_canvas_metrics(context, entries)?;
-        self.canvas_metrics.as_mut().unwrap().pending = None;
+        let session = self.canvas_metrics.as_mut().unwrap();
+        let pending = session.pending.take().unwrap();
+        session.registered = (pending.entries.into_iter())
+            .map(|(key, entry)| (key, entry.request.font.clone()))
+            .collect();
         Ok(changed)
     }
 

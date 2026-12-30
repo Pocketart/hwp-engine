@@ -56,6 +56,7 @@ pub mod text_v2;
 mod text_v2_export;
 mod text_v2_slots;
 pub mod text_variants;
+pub mod used_fonts;
 
 pub use builder::LayerBuilder;
 pub use color_glyph::{

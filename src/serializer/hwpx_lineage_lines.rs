@@ -15,9 +15,10 @@ use crate::model::document::{Document, Section};
 
 pub(super) fn prepare_section<'a>(
     section: Cow<'a, Section>,
+    reuses_raw: bool,
     document: &Document,
 ) -> Cow<'a, Section> {
-    if !document.hwpx_origin_keeps_source_lines() || section.raw_provenance_permits_reuse() {
+    if !document.hwpx_origin_keeps_source_lines() || reuses_raw {
         return section;
     }
     let mut staged = section.into_owned();

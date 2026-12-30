@@ -393,6 +393,7 @@ impl DocumentCore {
             }
             // 셀·주석은 머리말·꼬리말·각주 글 넣기처럼 문단에 넣고 그 영역 폭으로 다시 짠다.
             (_, Some(text)) => {
+                let text = crate::model::paragraph::normalize_text_newlines(&text);
                 self.compose_paragraph_mut(host)?
                     .insert_text_at(text_offset, &text);
                 self.after_compose_edit(host);

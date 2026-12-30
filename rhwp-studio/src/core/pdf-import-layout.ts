@@ -26,6 +26,8 @@ export function isPdfBytes(data: Uint8Array): boolean {
 export interface DocumentFactory<T> {
   new (data: Uint8Array): T;
   importPdf?: (data: Uint8Array, options: unknown) => T;
+  /** Opens a document whose first layout waits. */
+  openBeforeLayout?: (data: Uint8Array) => T;
 }
 
 /**
@@ -37,9 +39,11 @@ export function createDocumentForBytes<T>(
   factory: DocumentFactory<T>,
   data: Uint8Array,
   layout: PdfImportLayout,
+  layoutLater = false,
 ): T {
   if (layout === 'editable' && typeof factory.importPdf === 'function' && isPdfBytes(data)) {
     return factory.importPdf(data, { layout: 'editable' });
   }
+  if (layoutLater && typeof factory.openBeforeLayout === 'function') return factory.openBeforeLayout(data);
   return new factory(data);
 }

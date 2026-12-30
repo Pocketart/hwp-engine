@@ -1377,9 +1377,11 @@ impl DocumentCore {
             )?
         };
 
-        for i in cell_para_idx..=last_para_idx {
-            self.reflow_cell_paragraph(section_idx, parent_para_idx, control_idx, cell_idx, i);
-        }
+        self.with_styles_resolved_once(|core| {
+            for i in cell_para_idx..=last_para_idx {
+                core.reflow_cell_paragraph(section_idx, parent_para_idx, control_idx, cell_idx, i);
+            }
+        });
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
         self.mark_section_dirty(section_idx);
@@ -1462,9 +1464,11 @@ impl DocumentCore {
         // 없어 깊이 ≥2 중첩 셀에 붙여넣은 문단이 이전 line_segs 를 그대로 유지했다.
         // #2755 가 delete/split/merge by_path 에 도입한 reflow_cell_paragraph_by_path
         // 를 붙여넣기 경로에도 동일하게 적용한다.
-        for i in cell_para_idx..=last_para_idx {
-            self.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
-        }
+        self.with_styles_resolved_once(|core| {
+            for i in cell_para_idx..=last_para_idx {
+                core.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
+            }
+        });
 
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);

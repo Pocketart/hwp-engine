@@ -17,6 +17,7 @@ use crate::model::header_footer::HeaderFooterApply;
 use crate::model::page::{ColumnDef, PageDef};
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::ShapeObject;
+pub use control_pages::ControlPages;
 
 /// 쪽 시작의 숨김 표식은 본문 점유가 아니다. 빈 컨트롤 호스트는 제외한다.
 pub(crate) fn page_starts_with_hidden_empty_lines(
@@ -500,6 +501,7 @@ pub struct PaginationResult {
     pub endnote_separator_above_hu: i32,
     /// 현재 섹션 미주의 정규화된 "구분선 아래" 마진(HU).
     pub endnote_separator_below_hu: i32,
+    pub control_pages: ControlPages,
 }
 
 /// 한 페이지에 배치될 콘텐츠
@@ -2441,6 +2443,7 @@ impl Paginator {
     }
 }
 
+pub(crate) mod control_pages;
 mod engine;
 mod stored_empty_prefix;
 pub(crate) use stored_empty_prefix::has_two_suppressed_before;

@@ -49,6 +49,7 @@ pub mod service;
 #[doc(hidden)]
 #[cfg(feature = "subsecond-dev")]
 pub mod subsecond_dev;
+pub mod viewer;
 #[cfg(feature = "wasm-api")]
 pub mod wasm_api;
 pub mod wmf;

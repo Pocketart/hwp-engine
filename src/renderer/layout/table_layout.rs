@@ -9,6 +9,7 @@ pub(crate) mod kept_measures;
 mod nested_empty_line_flow;
 mod nested_header_frame;
 mod nested_row_page_band;
+pub(crate) mod nested_walk;
 mod plain_cell_flow;
 mod reflow_block_frames;
 mod reflow_external_cut;
@@ -16591,7 +16592,9 @@ content_cell_y + pad_top + match cell.vertical_align {
             return units;
         }
         let issue2424_started = issue2424_profile_enabled().then(std::time::Instant::now);
+        let outer_parts = self.begin_parts();
         let mut units = self.cell_units_uncached(cell, table, styles);
+        let parts = self.end_parts(outer_parts);
         // 앞 글자가 이미 차지한 원점에서 이월된 독립 빈 줄은 원래 프레임의
         // 끝을 소유하지만 다음 저장 프레임을 열지는 않는다. 같은 셀에서 이후
         // 조각이 실제 저장 시작과 만나는 컷은 원래의 재시작을 다시 사용한다.
@@ -16635,7 +16638,11 @@ content_cell_y + pad_top + match cell.vertical_align {
                 .insert(key, std::sync::Arc::clone(&units));
         }
         if let Some(slot) = kept_slot {
-            self.keep_answer(slot, kept_measures::Answer::CellUnits(units.clone()));
+            self.keep_answer_with_parts(
+                slot,
+                kept_measures::Answer::CellUnits(units.clone()),
+                parts,
+            );
         }
         units
     }
@@ -17735,8 +17742,8 @@ content_cell_y + pad_top + match cell.vertical_align {
         if self.section_tab_key.get() != styles.section_tab_key() {
             self.cell_context_changed.set(true);
         }
-        crate::diagnostics::perf_counters::record_cell_unit_paragraphs(cell.paragraphs.len());
         if let Some(flow) = self.stored_single_column_cell_flow(&cell.paragraphs) {
+            crate::diagnostics::perf_counters::record_cell_unit_paragraphs(cell.paragraphs.len());
             return flow
                 .line_advances_hu()
                 .into_iter()
@@ -17793,6 +17800,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             }
         }
         if let Some(frame) = self.stored_empty_picture_cell_frame(cell, table, styles) {
+            crate::diagnostics::perf_counters::record_cell_unit_paragraphs(cell.paragraphs.len());
             // 같은 원본 프레임의 그림 띠와 마지막 빈 줄은 하나의 배치 소유다.
             // 작은 빈 줄만 먼저 소비하면 그림의 흐름 공간이 뒤 조각으로 갈라진다.
             return vec![CellUnit {
@@ -18608,13 +18616,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 .filter(|(control_idx, _)| !stored_square_picture_controls.contains(control_idx))
                 .collect();
             let para_non_inline_h = para_top_and_bottom_h + para_other_non_inline_h;
-            let comp = self.compose_cell_unit_paragraph(
-                p,
-                cell.text_direction,
-                cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
-                inner_width,
-                styles,
-            );
+            let comp = self.kept_cell_unit_paragraph(cell, p, inner_width, styles);
             // 재조판 좌표 뷰의 임시 복사본을 원본 주소 기반 캐시에 넘기지 않는다.
             let source_controls = &p.controls;
             let frame_paragraph = comp.paragraph_with_frame_geometry(p);
@@ -32218,8 +32220,9 @@ content_cell_y + pad_top + match cell.vertical_align {
         // 폭발한다. 반환 직전 한 번에 프로세스 카운터로 누적한다.
         let mut issue4129_visited: u64 = 0;
 
-        let mut u = 0;
-        while u < units.len() {
+        let walk = self.nested_walk_range(cell, &units, lo, hi, &mut issue4129_visited);
+        let mut u = walk.start;
+        while u < walk.end {
             // Reflow recursive runs use their actual child RowCut even on the
             // first fragment. Group once so the parent scan remains O(U).
             if (cell
@@ -32290,7 +32293,9 @@ content_cell_y + pad_top + match cell.vertical_align {
             let mut has_recursive_fragment = false;
             let mut has_non_recursive_fragment = false;
             let mut idx = u;
-            while idx < units.len() {
+            let known_run = walk.mixed_run(u);
+            let run_end = known_run.map_or(units.len(), |(end, _)| end);
+            while idx < run_end {
                 issue4129_visited += 1;
                 let unit = &units[idx];
                 if unit.mixed_nested_fragment {
@@ -32313,12 +32318,12 @@ content_cell_y + pad_top + match cell.vertical_align {
                 idx += 1;
             }
             debug_assert!(
-                idx >= units.len() || units[idx].para_idx > para_idx,
+                idx >= run_end || units[idx].para_idx > para_idx,
                 "cell_units mixed para_idx 단조성 위반: {} 뒤에 {}",
                 para_idx,
                 units[idx].para_idx,
             );
-            u = idx;
+            u = known_run.map_or(idx, |(_, next)| next);
 
             // A fragment ending exactly after a complete text child still has
             // a following source owner in the parent. Its closing line's

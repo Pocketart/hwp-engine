@@ -339,12 +339,15 @@ fn reflow_bytes(paths: &TableReflowSnapshot) -> usize {
 }
 
 impl DocumentCore {
+    /// The size of the document in a snapshot, just after `save_snapshot_native`. Snapshots
+    /// share their equal parts, so together they use less than the sum of these sizes.
     pub(crate) fn snapshot_retained_bytes(&self, id: u32) -> usize {
+        debug_assert_eq!(self.snapshot_base, Some(id));
         self.snapshot_store
             .iter()
             .find(|s| s.id == id)
             .map_or(usize::MAX, |s| {
-                owned_work::document_retained_bytes(&s.document)
+                owned_work::document_retained_bytes(&self.document)
                     .unwrap_or(usize::MAX)
                     .saturating_add(reflow_bytes(&s.text_reflowed_tables))
             })

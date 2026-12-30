@@ -23,9 +23,11 @@ mod document_font_chain;
 mod missing_fonts;
 mod original_font_slots;
 pub(crate) use missing_fonts::{missing_char_table, missing_latin_default};
+mod extension;
 mod page_number;
 mod source_program_rows;
-pub(crate) use source_program_rows::SourceProgramRowOwner;
+pub(crate) mod space_of_text;
+pub(crate) use source_program_rows::{use_declared_source_programs, SourceProgramRowOwner};
 mod resolved;
 pub(crate) mod word_compat;
 pub(crate) use crate::storage;
@@ -191,13 +193,16 @@ pub(crate) fn try_resolve_styles_for_document<S: storage::Storage>(
             }
         }
         for (id, style) in styles.char_styles.iter_mut().enumerate() {
-            if body_space_styles.contains(&(id as u32))
-                && !table_space_styles.contains(&(id as u32))
-                && style.font_size >= 56.0 / 3.0 - 0.01
+            if style.font_size >= 56.0 / 3.0 - 0.01
                 && style.font_family.split(',').next() == Some("한양신명조")
                 && style.font_space_em.is_none()
             {
-                style.font_space_em = Some(0.5);
+                styles.space_styles_of_text.push(id as u32);
+                if body_space_styles.contains(&(id as u32))
+                    && !table_space_styles.contains(&(id as u32))
+                {
+                    style.font_space_em = Some(0.5);
+                }
             }
         }
     }
@@ -892,6 +897,7 @@ fn try_resolve_styles_with_variant<S: storage::Storage>(
     let mut styles = ResolvedStyleSet {
         line_widths: Default::default(),
         kept_paragraphs: Default::default(),
+        space_styles_of_text: Default::default(),
         source_hwp3_native: false,
         legacy_body_symbols: false,
         word_compat_target: false,

@@ -13,6 +13,9 @@ pub mod explore;
 mod flow_equation_hit;
 /// [#9748] ←/→ 가 글자처럼 취급한 표를 지나는 자리의 캐럿 이동 조회.
 mod table_arrow_step;
+pub(crate) mod table_nodes;
+mod table_pages;
+pub(crate) use table_pages::Pages;
 mod transformed_text;
 // [#3281] `fields` CLI 가 필드 위치(NestedEntry)를 읽어야 하므로 공개한다.
 // 읽기 전용 질의 모듈이며 `structure`·`rendering` 과 같은 가시성이다.

@@ -76,6 +76,7 @@ fn normalize_ole_bytes(mut data: Vec<u8>) -> Vec<u8> {
 /// 렌더·직렬화되는 항목만 그때 푼다.
 struct HwpxBinResolver {
     cache: Option<BinDataReadCache>,
+    checked_deflate: crate::model::stored_deflate::CheckedDeflate,
     reader: std::sync::Mutex<reader::HwpxReader>,
     /// 선두 size prefix 정규화가 필요한 내부 OLE 엔트리 경로
     ole_hrefs: HashSet<String>,
@@ -91,6 +92,7 @@ impl std::fmt::Debug for HwpxBinResolver {
 
 impl HwpxBinResolver {
     fn read_limited(&self, key: &str, max_bytes: usize) -> Option<Vec<u8>> {
+        crate::diagnostics::file_counters::record_image_decompressed();
         let decoded = self
             .reader
             .lock()
@@ -112,6 +114,7 @@ impl HwpxBinResolver {
 
 impl crate::model::bin_data::BinDataResolver for HwpxBinResolver {
     fn resolve(&self, key: &str) -> Vec<u8> {
+        crate::diagnostics::file_counters::record_image_decompressed();
         let mut reader = match self.reader.lock() {
             Ok(r) => r,
             Err(poisoned) => poisoned.into_inner(),
@@ -186,6 +189,20 @@ impl crate::model::bin_data::BinDataResolver for HwpxBinResolver {
             Err(poisoned) => poisoned.into_inner(),
         };
         reader.raw_deflated_entry(key)
+    }
+
+    fn resolve_checked_deflate(
+        &self,
+        key: &str,
+    ) -> Option<crate::model::bin_data::DeflatedZipEntry> {
+        // Without a cache, each read must ask for permission. An OLE entry loses its first bytes.
+        if self.cache.is_none() || self.ole_hrefs.contains(key) {
+            return None;
+        }
+        let entry = self.resolve_deflated_zip_entry(key)?;
+        let expected = (entry.crc32, entry.uncompressed_size);
+        self.checked_deflate
+            .entry(key, || Some(entry.compressed_bytes), Some(expected))
     }
 }
 
@@ -970,6 +987,7 @@ fn parse_hwpx_package(
         std::sync::Arc::new(HwpxBinResolver {
             // PDF 변환 중 예약된 읽기는 매번 취소 여부와 할당 예산을 확인한다.
             cache: reservation.is_none().then(BinDataReadCache::default),
+            checked_deflate: Default::default(),
             reader: std::sync::Mutex::new(reader::HwpxReader::open_with_reservation(
                 data,
                 reservation.clone(),

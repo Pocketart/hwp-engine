@@ -113,6 +113,67 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("insert_picture_native_anchored"),
         "칸 경로를 검증한 뒤 같은 공통 구현에 칸 문단 앵커로 위임한다(#8556).",
     ),
+    // A text offset and a caret offset use the same insert function. It clears the raw stream of the section.
+    (
+        "commands/object_ops/note.rs",
+        "insert_footnote_native",
+        Exempt::DelegatesTo("insert_footnote_at"),
+        "Takes a text offset. `insert_footnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/note.rs",
+        "insert_endnote_native",
+        Exempt::DelegatesTo("insert_endnote_at"),
+        "Takes a text offset. `insert_endnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/equation.rs",
+        "insert_equation_native",
+        Exempt::DelegatesTo("insert_equation_at"),
+        "Takes a text offset. `insert_equation_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/common.rs",
+        "insert_new_number_native",
+        Exempt::DelegatesTo("insert_new_number_at"),
+        "Takes a text offset. `insert_new_number_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "queries/bookmark_query.rs",
+        "add_bookmark_native",
+        Exempt::DelegatesTo("add_bookmark_at_control"),
+        "Takes a text offset. `add_bookmark_at_control` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_footnote_logical_native",
+        Exempt::DelegatesTo("insert_footnote_at"),
+        "Changes the caret offset only. `insert_footnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_endnote_logical_native",
+        Exempt::DelegatesTo("insert_endnote_at"),
+        "Changes the caret offset only. `insert_endnote_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_equation_logical_native",
+        Exempt::DelegatesTo("insert_equation_at"),
+        "Changes the caret offset only. `insert_equation_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_new_number_logical_native",
+        Exempt::DelegatesTo("insert_new_number_at"),
+        "Changes the caret offset only. `insert_new_number_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "add_bookmark_logical_native",
+        Exempt::DelegatesTo("add_bookmark_at_control"),
+        "Changes the caret offset only. `add_bookmark_at_control` inserts the control and sets `raw_stream` to `None`.",
+    ),
     (
         "commands/clipboard.rs",
         "paste_internal_native",
@@ -1116,5 +1177,30 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         "delete_bookmark_at_native",
         Exempt::DelegatesTo("bookmark_edited"),
         "책갈피를 지운 뒤 주소 공통 후처리에 맡긴다. 그 helper가 구역 raw_stream을 비우고 다시 조판한다(바탕쪽은 구역 정의도 옮긴다).",
+    ),
+    (
+        "canvas_metric_requests.rs",
+        "collect_new_canvas_metric_requests",
+        Exempt::SessionState,
+        "It reads the document and changes only the browser widths of this session.",
+    ),
+    (
+        "first_layout.rs",
+        "finish_opening",
+        Exempt::WholeDocument,
+        "It is the last part of the opening. It does the first layout and seals the bytes that were read.",
+    ),
+    (
+        "kept_layout.rs",
+        "forget_kept_layout",
+        Exempt::SessionState,
+        "It drops a layout that is not in use. The document does not change.",
+    ),
+    // It makes the copies for the page layout again. The document stays as it is.
+    (
+        "queries/copy_window.rs",
+        "normalize_all_sections_again",
+        Exempt::SessionState,
+        "Only the copies for the page layout",
     ),
 ];

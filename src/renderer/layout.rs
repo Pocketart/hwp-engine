@@ -4508,6 +4508,8 @@ pub struct LayoutEngine {
     /// Actual row origins supplied by measurement, before fragment overrides.
     /// Saved cell frames use these origins rather than raw row minima.
     stored_frame_row_plans: std::cell::RefCell<std::collections::HashMap<usize, Vec<f64>>>,
+    /// Places in the lists of `cell_units_cache`. Cleared together with it.
+    nested_walks: table_layout::nested_walk::NestedWalks,
     /// Cell units of earlier passes. Only engines made for a layout pass have it.
     kept_measures: std::cell::RefCell<table_layout::kept_measures::KeptMeasuresLink>,
     /// [Issue #2063] 표 단위 불변량 `has_visible_text_with_nested_table` 를 표 포인터로
@@ -4647,7 +4649,9 @@ pub(crate) use shape_layout::{
     normalized_single_line_inline_textbox_host_with_storage,
 };
 pub(crate) use table_layout::border_style_has_diagonal;
-pub(crate) use table_layout::kept_measures::{KeptMeasures, KeptMeasuresPass, SettledTables};
+pub(crate) use table_layout::kept_measures::{
+    paragraph_content_digest, KeptMeasures, KeptMeasuresPass, SettledTables,
+};
 pub(crate) use table_layout::CellSquareStackTextFloor;
 pub(crate) use table_layout::SavedZeroOriginWitness;
 pub(crate) use table_partial::cell_crosses_fragment_end;
@@ -4804,6 +4808,7 @@ impl LayoutEngine {
             cell_units_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             nested_table_ptrs: std::cell::RefCell::new(std::collections::HashSet::new()),
             stored_frame_row_plans: std::cell::RefCell::new(std::collections::HashMap::new()),
+            nested_walks: Default::default(),
             kept_measures: Default::default(),
             table_nested_text_flag_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
             nested_table_body_height_cache: std::cell::RefCell::new(
@@ -4825,6 +4830,7 @@ impl LayoutEngine {
         self.cell_context_changed.set(false);
         self.forget_table_states();
         self.cell_units_cache.borrow_mut().clear();
+        self.nested_walks.clear();
         self.nested_table_ptrs.borrow_mut().clear();
         self.stored_frame_row_plans.borrow_mut().clear();
         self.table_nested_text_flag_cache.borrow_mut().clear();

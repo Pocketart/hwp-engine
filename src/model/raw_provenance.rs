@@ -269,6 +269,7 @@ pub struct SectionSeal {
 
 /// Section 모델 상태의 다이제스트 — raw 캐시 필드는 전수 구조분해로 뺀다.
 pub fn section_model_digest(section: &crate::model::document::Section) -> [u8; 32] {
+    crate::diagnostics::file_counters::record_section_hash();
     let crate::model::document::Section {
         section_def,
         paragraphs,
@@ -476,12 +477,7 @@ impl crate::model::document::Document {
     /// 시점에 호출. 컨트롤 봉인을 먼저 세우고(봉인 필드는 `#[serde(skip)]` 이라
     /// Section 다이제스트에 실리지 않는다) Section 봉인을 계산한다.
     pub fn seal_body_raw_provenance(&mut self) {
-        for section in &mut self.sections {
-            seal_raw_bearing_controls(&mut section.paragraphs);
-            for master_page in &mut section.section_def.master_pages {
-                seal_raw_bearing_controls(&mut master_page.paragraphs);
-            }
-        }
+        self.seal_body_controls();
         self.seal_section_tail_provenance();
         self.seal_loaded_memo_tails();
         let source_line_caches: Vec<_> = self
@@ -500,6 +496,17 @@ impl crate::model::document::Document {
             section.seal_raw_provenance();
             if let Some(seal) = &mut section.raw_provenance {
                 seal.preserves_source_line_cache = preserves_source_line_cache;
+            }
+        }
+    }
+
+    /// The part of `seal_body_raw_provenance` that the page layout reads: it uses the saved lines of a table only while
+    /// `Table::raw_ctrl_seal` agrees with the table.
+    pub(crate) fn seal_body_controls(&mut self) {
+        for section in &mut self.sections {
+            seal_raw_bearing_controls(&mut section.paragraphs);
+            for master_page in &mut section.section_def.master_pages {
+                seal_raw_bearing_controls(&mut master_page.paragraphs);
             }
         }
     }

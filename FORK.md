@@ -66,6 +66,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
 | One line of 17,323 is on no page in the random tables, in a cell with several long nested tables | Known | | Not checked |
 | If an HWP file declares too little height for a nested table, the table is painted too high. Lines can go below the paper | Known | | Not checked |
+| In Chrome on macOS, Korean letters lose their top strokes if the font file `HBatang.TTF` of Hancom is installed. The file stores wrong boxes for 10,749 of 11,172 letters, and Chrome cuts each letter to its box. The engine uses this font if the font of a document is missing. `HDotum.TTF` has the same wrong boxes | Known | | Not checked |
 | A table keeps its number of pages after most of its text was deleted, because its rows keep their saved height | Known | | Not checked |
 | After an edit in a cell, 19 sample documents have another layout than after a complete new layout. Before the repairs there were 143 | Known | | Not checked |
 | One letter at the start gives some documents one page more. 34 of 88 sample documents have the page count of Hancom's program after it. Before the repairs there were 26 | Known | | Not checked |

@@ -272,6 +272,8 @@ pub(in crate::renderer::typeset) struct StateView {
         std::collections::HashMap<usize, (usize, usize)>,
     /// [#8652] 호스트 글줄을 거두고 다음 쪽으로 넘긴 뒤 새 쪽에서 다시 준비할 표 문단.
     pub(in crate::renderer::typeset) restart_block_table_para: Option<usize>,
+    /// Paragraph, page and column of the last restart. A second restart from there gains nothing.
+    pub(in crate::renderer::typeset) block_table_restarted_at: Option<(usize, usize, u16)>,
     /// [#2015] pre-emit 한 host 텍스트의 실제 높이(px). vert_offset(para_start 기준)를
     /// current_height(=para_start+host_h) 기준으로 환산할 때 감액분으로 쓴다. typeset 예산과
     /// layout(table_partial.rs) 배치가 동일 감액을 적용해 정합한다.

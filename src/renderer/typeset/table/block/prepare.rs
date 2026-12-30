@@ -1671,7 +1671,8 @@ impl TypesetEngine {
                         | PageItem::PartialTable { para_index, .. } => *para_index == para_idx,
                         _ => false,
                     });
-                if carry_host_to_next_page {
+                let restarted_here = st.block_table_restarted_here(para_idx);
+                if carry_host_to_next_page && !restarted_here {
                     st.remove_last_item();
                     if let Some(restore) = host_pre_emit_restore {
                         st.align_flow_to(restore);
@@ -1679,7 +1680,7 @@ impl TypesetEngine {
                     st.retract_pre_emitted_host(para_idx);
                     st.advance_column_or_new_page();
                     st.request_block_table_restart(para_idx);
-                } else if restart_unemitted_host {
+                } else if restart_unemitted_host && !restarted_here {
                     st.advance_column_or_new_page();
                     st.request_block_table_restart(para_idx);
                 } else {

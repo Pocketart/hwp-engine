@@ -36,6 +36,26 @@ pub(crate) fn last_stored_restart(paragraph: &Paragraph) -> Option<&LineSeg> {
         .map(|pair| &pair[1])
 }
 
+/// Lines `start..end` of a paragraph are the first item of a page, but the saved layout starts a page
+/// at one of the later lines. The next paragraph has the saved axis of that page. This is the place
+/// of line `start` on the same axis. `None` if no saved page starts after line `start`.
+pub(crate) fn origin_before_inner_restart(
+    paragraph: &Paragraph,
+    start: usize,
+    end: usize,
+) -> Option<i32> {
+    let lines = paragraph
+        .line_segs
+        .get(start..end.min(paragraph.line_segs.len()))?;
+    let restart = 1 + lines
+        .windows(2)
+        .rposition(|pair| pair[1].vertical_pos < pair[0].vertical_pos)?;
+    let above = (lines[..restart].iter())
+        .map(|line| line.line_height.saturating_add(line.line_spacing))
+        .fold(0, i32::saturating_add);
+    Some(lines[restart].vertical_pos.saturating_sub(above))
+}
+
 /// A lower saved origin starts a different local ladder. Once its owner has
 /// been placed, the preceding ladder cannot anchor the following paragraph.
 pub(crate) fn paragraph_origin_rewinds(previous: &Paragraph, current: &Paragraph) -> bool {

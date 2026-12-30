@@ -27,7 +27,7 @@ mod extension;
 mod page_number;
 mod source_program_rows;
 pub(crate) mod space_of_text;
-pub(crate) use source_program_rows::SourceProgramRowOwner;
+pub(crate) use source_program_rows::{use_declared_source_programs, SourceProgramRowOwner};
 mod resolved;
 pub(crate) mod word_compat;
 pub(crate) use crate::storage;

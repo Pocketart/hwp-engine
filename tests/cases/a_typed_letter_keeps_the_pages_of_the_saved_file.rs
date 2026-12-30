@@ -3,6 +3,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::model::control::Control;
+use rhwp::model::table::Cell;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::DocumentCore;
 
@@ -107,4 +108,34 @@ fn a_letter_a_return_and_a_join_give_the_first_pages_back() {
         doc.merge_paragraph_native(section, para + 1).unwrap();
         assert_eq!(pages(&doc).len(), before.len(), "{path}: a Return");
     }
+}
+
+/// The first letter in a cell turns the rules for the saved layout off. The heights that the engine
+/// measured with these rules were still in use for the other tables of the section.
+#[test]
+fn a_letter_in_a_cell_measures_the_section_again() {
+    let path = "samples/issue9233/high-school-transfer-plan-cover-band.hwp";
+    let mut doc = open(path);
+    pages(&doc);
+    let mut cells = Vec::new();
+    for (para, paragraph) in doc.document().sections[0].paragraphs.iter().enumerate() {
+        for (control, object) in paragraph.controls.iter().enumerate() {
+            let Control::Table(table) = object else {
+                continue;
+            };
+            let plain = |content: &Cell| {
+                (content.paragraphs.iter())
+                    .position(|inner| inner.controls.is_empty() && inner.text.chars().count() >= 2)
+            };
+            let text = (table.cells.iter().enumerate())
+                .find_map(|(cell, content)| Some((para, control, cell, plain(content)?)));
+            cells.extend(text);
+        }
+    }
+    let (para, control, cell, inner) = cells[cells.len() / 2];
+    doc.insert_text_in_cell_native(0, para, control, cell, inner, 1, "가")
+        .unwrap();
+    let mut again = DocumentCore::new_empty();
+    again.set_document(doc.document().clone());
+    assert_same_pages(path, "a letter in a cell", &doc, &again);
 }

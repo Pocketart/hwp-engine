@@ -11150,10 +11150,23 @@ impl LayoutEngine {
                     if let PageItem::PartialParagraph {
                         para_index,
                         start_line,
+                        end_line,
                         ..
                     } = item
                     {
                         if *start_line > 0 {
+                            let moved = paragraphs.get(*para_index).and_then(|paragraph| {
+                                crate::renderer::height_cursor::origin_before_inner_restart(
+                                    paragraph,
+                                    *start_line,
+                                    *end_line,
+                                )
+                            });
+                            if let Some((origin, (_, anchor))) =
+                                moved.zip(hcursor.stored_column_origin)
+                            {
+                                hcursor.stored_column_origin = Some((origin, anchor));
+                            }
                             let seed = paragraphs
                                 .get(*para_index)
                                 .and_then(|p| p.line_segs.get(*start_line))
@@ -11163,7 +11176,7 @@ impl LayoutEngine {
                                         == 0
                                 })
                                 .map(|seg| {
-                                    seg.vertical_pos
+                                    moved.unwrap_or(seg.vertical_pos)
                                         - ((y_offset - visual_col_y) / self.dpi * 7200.0).round()
                                             as i32
                                 });

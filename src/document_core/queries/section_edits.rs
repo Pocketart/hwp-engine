@@ -1,5 +1,6 @@
 //! What is known about each section since its last layout.
 use super::copy_window::{CopyFacts, CopyWindow};
+use crate::document_core::DocumentCore;
 use crate::model::control::Control;
 use crate::model::paragraph::{NumberingMarker, Paragraph};
 use std::hash::{Hash, Hasher};
@@ -13,6 +14,8 @@ pub(crate) struct Known {
     pub copy: Option<CopyFacts>,
     /// `None` says that the last layout can be wrong for each paragraph.
     pub change: Option<Change>,
+    /// The next layout measures each paragraph again. Only that layout clears this.
+    pub measure_all: bool,
 }
 
 /// What changed since the last layout, in the paragraphs that the layout reads.
@@ -48,7 +51,16 @@ impl SectionEdits {
 
     /// Something changed, and the place is not known.
     pub(crate) fn forget(&mut self, section: usize) {
-        self.take(section);
+        let measure_all = self.take(section).measure_all;
+        self.known(section).measure_all = measure_all;
+    }
+
+    pub(crate) fn copy_facts(&self, section: usize) -> Option<&CopyFacts> {
+        self.0.get(section)?.copy.as_ref()
+    }
+
+    pub(crate) fn measures_all(&self, section: usize) -> bool {
+        self.0.get(section).is_some_and(|known| known.measure_all)
     }
 
     /// The next edit makes the copy of the full section again.
@@ -59,7 +71,9 @@ impl SectionEdits {
     }
 
     pub(crate) fn forget_all(&mut self) {
-        self.0.clear();
+        for section in 0..self.0.len() {
+            self.forget(section);
+        }
     }
 
     /// The functions that an edit with a place calls forget the section. Thus the edit takes this
@@ -93,6 +107,16 @@ impl SectionEdits {
                 known.change = None;
             }
         }
+    }
+}
+
+impl DocumentCore {
+    /// The paragraphs that changed since the last layout. `None` says to measure each paragraph.
+    pub(crate) fn paragraphs_to_measure(&self, section: usize) -> Option<&[bool]> {
+        if self.render_normalization.edits.measures_all(section) {
+            return None;
+        }
+        self.dirty_paragraphs.get(section)?.as_deref()
     }
 }
 

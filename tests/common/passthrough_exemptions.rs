@@ -1185,6 +1185,12 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         "It reads the document and changes only the browser widths of this session.",
     ),
     (
+        "queries/section_restart.rs",
+        "lay_out_all_sections_again",
+        Exempt::SessionState,
+        "It drops the points where a layout can start. The document does not change.",
+    ),
+    (
         "first_layout.rs",
         "finish_opening",
         Exempt::WholeDocument,

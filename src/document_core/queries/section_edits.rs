@@ -38,6 +38,18 @@ impl Change {
     }
 }
 
+impl Known {
+    /// The text in a table or an object of this paragraph changed.
+    pub(crate) fn changed_in_object(&mut self, paragraph: usize) {
+        if let Some(facts) = &mut self.copy {
+            facts.not_normalized(paragraph);
+        }
+        if let Some(change) = &mut self.change {
+            change.also(paragraph, true);
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct SectionEdits(Vec<Known>);
 

@@ -2969,7 +2969,11 @@ impl DocumentCore {
         {
             self.compute_render_normalized();
         }
-        self.mark_section_pagination_dirty(section_idx);
+        if loaded_frame_restored || source_cache_restored {
+            self.mark_section_pagination_dirty(section_idx);
+        } else {
+            self.mark_pages_dirty_in_object(section_idx, parent_para_idx);
+        }
         let new_text_len = old_text_len - deleted_count + new_chars_count;
         let focused_page_tree_patched = if !paginate_immediately
             && !source_cache_restored
@@ -3337,7 +3341,11 @@ impl DocumentCore {
         {
             self.compute_render_normalized();
         }
-        self.mark_section_pagination_dirty(section_idx);
+        if loaded_frame_restored || source_cache_restored {
+            self.mark_section_pagination_dirty(section_idx);
+        } else {
+            self.mark_pages_dirty_in_object(section_idx, parent_para_idx);
+        }
         let new_text_len = old_text_len.saturating_sub(deleted_count);
         let focused_page_tree_patched = if !paginate_immediately
             && !source_cache_restored
@@ -6107,7 +6115,7 @@ impl DocumentCore {
         // 바꾸므로 최외곽 host 문단의 측정 캐시를 무효화해야 한다.
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {
@@ -6263,7 +6271,7 @@ impl DocumentCore {
         // 바꾸므로 최외곽 host 문단의 측정 캐시를 무효화해야 한다.
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {
@@ -7504,7 +7512,7 @@ impl DocumentCore {
             self.invalidate_render_normalization_section(section_idx);
             self.invalidate_page_tree_cache_page(page);
         } else {
-            self.mark_section_dirty(section_idx);
+            self.mark_section_dirty_in_object(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
 
@@ -7604,7 +7612,7 @@ impl DocumentCore {
             // A job begun for an earlier edit does not know this one.
             self.cancel_deferred_pagination();
             self.deferred_pagination_descriptor = None;
-            self.mark_section_dirty(section_idx);
+            self.mark_section_dirty_in_object(section_idx, parent_para_idx);
             self.compute_render_normalized();
             self.invalidate_page_tree_cache();
             self.event_log.push(DocumentEvent::CellTextChanged {
@@ -7712,7 +7720,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
         self.event_log.push(DocumentEvent::CellTextChanged {
             section: section_idx,
@@ -7839,7 +7847,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {
@@ -7966,7 +7974,7 @@ impl DocumentCore {
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellTextChanged {

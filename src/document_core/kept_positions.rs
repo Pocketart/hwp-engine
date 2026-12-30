@@ -165,9 +165,13 @@ impl DocumentCore {
         };
         let (first, last) = paragraphs.into_inner();
         let all = &section_ref.paragraphs;
+        // A picture in the text is one large letter. If the lines keep their heights, nothing moves.
+        let stays = |control: &Control| {
+            !moves && matches!(control, Control::Picture(_)) && control.is_treat_as_char_object()
+        };
         let has_object = (all.iter().take(last + 1).skip(first))
             .flat_map(|paragraph| &paragraph.controls)
-            .any(is_object);
+            .any(|control| is_object(control) && !stays(control));
         let keep = !has_object
             && !(moves && a_moved_object_has_places_on_two_pages(&all[last.min(all.len())..]));
         if let Some(seal) = &mut section_ref.raw_provenance {

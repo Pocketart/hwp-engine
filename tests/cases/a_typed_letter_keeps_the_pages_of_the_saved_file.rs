@@ -110,6 +110,19 @@ fn a_letter_a_return_and_a_join_give_the_first_pages_back() {
     }
 }
 
+/// The first paragraph has the picture of the cover in its text. Hancom's program also keeps the pages
+/// after this letter. The saved file has the same pages when it is opened again.
+#[test]
+fn a_letter_beside_a_picture_in_the_text_keeps_the_pages() {
+    let path = "samples/issue9233/high-school-transfer-plan-cover-band.hwp";
+    let mut doc = open(path);
+    let before = doc.page_count();
+    doc.insert_text_native(0, 0, 0, "X").unwrap();
+    assert_eq!(doc.page_count(), before);
+    let again = open_again(&mut doc);
+    assert_same_pages(path, "a letter beside a picture", &doc, &again);
+}
+
 /// The first letter in a cell turns the rules for the saved layout off. The heights that the engine
 /// measured with these rules were still in use for the other tables of the section.
 #[test]

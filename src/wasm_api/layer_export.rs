@@ -143,9 +143,13 @@ impl HwpDocument {
     /// "enclosed":false}`. The list of a page is kept until its content changes.
     #[wasm_bindgen(js_name = getUsedFonts)]
     pub fn get_used_fonts_js(&self) -> Result<String, JsValue> {
-        let fonts = self.used_fonts().map_err(JsValue::from)?;
-        serde_json::to_string(&fonts).map_err(|e| JsValue::from_str(&e.to_string()))
+        super::render_patch_boundary::get_used_fonts(self)
     }
+}
+
+pub(crate) fn get_used_fonts_impl(document: &HwpDocument) -> Result<String, JsValue> {
+    let fonts = document.used_fonts().map_err(JsValue::from)?;
+    serde_json::to_string(&fonts).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 // Build, serialize and adapt resources in one hot call: otherwise a cold builder

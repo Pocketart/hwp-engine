@@ -476,7 +476,7 @@ impl TypesetEngine {
                         };
                         st.current_height + need <= st.available_height() + st.hangul2024_reclaimed
                     };
-                if std::env::var("RHWP_DIAG_COMPAT24").is_ok() && trigger {
+                if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok() && trigger {
                     eprintln!(
                         "DIAG_COMPAT24 reset-trigger pi={para_idx} refit={hangul2024_refit} \
                              cur={:.1} reclaimed={:.1}",

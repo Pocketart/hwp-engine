@@ -1,16 +1,20 @@
+import { t } from '../i18n/index.ts';
+
 export const CONTENT_LOSS_SCHEMA_VERSION = 1 as const;
 
 export type SerializedOutputFormat = 'hwp' | 'hwpx';
 export type ContentLossCode =
   | 'binaryContentEmptied'
   | 'controlOmitted'
-  | 'metadataReduced';
-export type ContentLossSubject = 'binaryData' | 'control' | 'fieldParameters' | 'reviewHistory';
+  | 'metadataReduced'
+  | 'undefinedReferenceReplaced';
+export type ContentLossSubject = 'binaryData' | 'control' | 'fieldParameters' | 'reviewHistory' | 'letterFormat';
 export type ContentLossReason =
   | 'resourceReadFailedOrLimitExceeded'
   | 'storedCompressionMismatch'
   | 'rawPassthroughUnavailable'
-  | 'unsupportedByOutputFormat';
+  | 'unsupportedByOutputFormat'
+  | 'undefinedInDocument';
 
 export interface ContentLossRecord {
   code: ContentLossCode;
@@ -18,6 +22,8 @@ export interface ContentLossRecord {
   path: string;
   reason: ContentLossReason;
   resourceId?: number;
+  /** The number of places in the document, if one record stands for many. */
+  places?: number;
 }
 
 export interface ContentLossReport {
@@ -47,18 +53,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isContentLossCode(value: unknown): value is ContentLossCode {
   return value === 'binaryContentEmptied'
     || value === 'controlOmitted'
-    || value === 'metadataReduced';
+    || value === 'metadataReduced'
+    || value === 'undefinedReferenceReplaced';
 }
 
 function isContentLossSubject(value: unknown): value is ContentLossSubject {
-  return value === 'binaryData' || value === 'control' || value === 'fieldParameters' || value === 'reviewHistory';
+  return value === 'binaryData' || value === 'control' || value === 'fieldParameters' || value === 'reviewHistory'
+    || value === 'letterFormat';
 }
 
 function isContentLossReason(value: unknown): value is ContentLossReason {
   return value === 'resourceReadFailedOrLimitExceeded'
     || value === 'storedCompressionMismatch'
     || value === 'rawPassthroughUnavailable'
-    || value === 'unsupportedByOutputFormat';
+    || value === 'unsupportedByOutputFormat'
+    || value === 'undefinedInDocument';
+}
+
+function isOptionalCount(value: unknown): value is number | undefined {
+  return value === undefined
+    || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
 }
 
 function parseLoss(value: unknown): ContentLossRecord | null {
@@ -67,16 +81,14 @@ function parseLoss(value: unknown): ContentLossRecord | null {
     || !isContentLossSubject(value.subject)
     || typeof value.path !== 'string'
     || !isContentLossReason(value.reason)) return null;
-  if (value.resourceId !== undefined
-    && (typeof value.resourceId !== 'number'
-      || !Number.isSafeInteger(value.resourceId)
-      || value.resourceId < 0)) return null;
+  if (!isOptionalCount(value.resourceId) || !isOptionalCount(value.places)) return null;
   return {
     code: value.code,
     subject: value.subject,
     path: value.path,
     reason: value.reason,
-    ...(value.resourceId === undefined ? {} : { resourceId: value.resourceId as number }),
+    ...(value.resourceId === undefined ? {} : { resourceId: value.resourceId }),
+    ...(value.places === undefined ? {} : { places: value.places }),
   };
 }
 
@@ -129,11 +141,11 @@ export function runReportedExport(exporter: () => WasmDocumentExport): DocumentE
 
 function subjectLabel(loss: ContentLossRecord): string {
   switch (loss.subject) {
-    case 'binaryData': return '그림·첨부 데이터';
-    case 'control': return '문서 개체';
-    case 'fieldParameters': return '필드 속성';
-    case 'reviewHistory': return '변경 내용 추적 기록';
-    default: return '문서 내용';
+    case 'binaryData': return t('exportContentLoss.binaryData');
+    case 'control': return t('exportContentLoss.control');
+    case 'fieldParameters': return t('exportContentLoss.fieldParameters');
+    case 'reviewHistory': return t('exportContentLoss.reviewHistory');
+    default: return t('exportContentLoss.other');
   }
 }
 
@@ -142,13 +154,16 @@ export function buildContentLossNotice(report: ContentLossReport): string | null
   if (report.losses.length === 0) return null;
   const format = report.outputFormat.toUpperCase();
   const shown = report.losses.slice(0, 3).map((loss) => {
+    if (loss.subject === 'letterFormat') {
+      return `• ${t('exportContentLoss.letterFormat', { places: loss.places ?? 1 })}`;
+    }
     const resource = loss.resourceId === undefined ? '' : ` #${loss.resourceId}`;
     return `• ${subjectLabel(loss)}${resource}: ${loss.path}`;
   });
   const remaining = report.losses.length - shown.length;
-  if (remaining > 0) shown.push(`• 그 밖의 손실 ${remaining}건`);
+  if (remaining > 0) shown.push(`• ${t('exportContentLoss.more', { count: remaining })}`);
   return [
-    `${format} 파일은 저장되었지만 일부 내용을 보존하지 못했습니다.`,
+    t('exportContentLoss.title', { format }),
     ...shown,
   ].join('\n');
 }

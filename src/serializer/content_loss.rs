@@ -6,9 +6,17 @@
 //! 다음 저장 실패 뒤에 남거나, 서로 다른 저장 바이트와 뒤섞일 수 없다.
 
 use std::fmt;
+use std::sync::OnceLock;
 
 /// content-loss JSON 계약 버전.
 pub const CONTENT_LOSS_SCHEMA_VERSION: u32 = 1;
+
+static WARNING_TEXT: OnceLock<fn(String) -> String> = OnceLock::new();
+
+/// The command line gives its translation here. Without it, the warnings of a save are Korean.
+pub fn translate_warnings_with(translate: fn(String) -> String) {
+    let _ = WARNING_TEXT.set(translate);
+}
 
 /// 이번 직렬화의 출력 형식.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -37,6 +45,8 @@ pub enum ContentLossCode {
     BinaryContentEmptied,
     ControlOmitted,
     MetadataReduced,
+    /// The document does not define a number that it uses. The save replaced it.
+    UndefinedReferenceReplaced,
 }
 
 /// 잃은 내용의 도메인 종류.
@@ -47,6 +57,7 @@ pub enum ContentLossSubject {
     Control,
     FieldParameters,
     ReviewHistory,
+    LetterFormat,
 }
 
 /// 손실이 필요해진 원인.
@@ -61,6 +72,8 @@ pub enum ContentLossReason {
     RawPassthroughUnavailable,
     /// 대상 형식에 대응 표현이 없다. 후속 컨트롤/메타데이터 생산자용이다.
     UnsupportedByOutputFormat,
+    /// The document itself has the fault.
+    UndefinedInDocument,
 }
 
 impl fmt::Display for ContentLossReason {
@@ -76,6 +89,7 @@ impl fmt::Display for ContentLossReason {
                 f.write_str("안전하게 통과시킬 원본 저장 바이트가 없음")
             }
             Self::UnsupportedByOutputFormat => f.write_str("출력 형식에 대응 표현이 없음"),
+            Self::UndefinedInDocument => f.write_str("문서에 정의가 없음"),
         }
     }
 }
@@ -92,6 +106,9 @@ pub struct ContentLoss {
     /// BinData 손실일 때의 공통 IR 자원 ID.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resource_id: Option<u16>,
+    /// The number of places in the document, if one report stands for many.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub places: Option<u32>,
 }
 
 impl ContentLoss {
@@ -106,6 +123,19 @@ impl ContentLoss {
             path: path.into(),
             reason,
             resource_id: Some(resource_id),
+            places: None,
+        }
+    }
+
+    /// `places` parts of the text used a letter format that the document does not define.
+    pub(crate) fn undefined_letter_format(places: u32) -> Self {
+        Self {
+            code: ContentLossCode::UndefinedReferenceReplaced,
+            subject: ContentLossSubject::LetterFormat,
+            path: "charPrIDRef".into(),
+            reason: ContentLossReason::UndefinedInDocument,
+            resource_id: None,
+            places: Some(places),
         }
     }
 }
@@ -123,6 +153,15 @@ impl fmt::Display for ContentLoss {
             ContentLossCode::ControlOmitted => {
                 write!(f, "{} 컨트롤을 산출물에 담지 못했습니다", self.path)
             }
+            ContentLossCode::MetadataReduced
+                if self.subject == ContentLossSubject::ReviewHistory =>
+            {
+                write!(
+                    f,
+                    "변경 내용 추적이 숨긴 글을 {}에 담지 못했습니다",
+                    self.path
+                )
+            }
             ContentLossCode::MetadataReduced => {
                 write!(
                     f,
@@ -130,6 +169,11 @@ impl fmt::Display for ContentLoss {
                     self.path
                 )
             }
+            ContentLossCode::UndefinedReferenceReplaced => write!(
+                f,
+                "문서에 정의되지 않은 글자 모양을 쓴 {}곳에 스타일의 기본 글자 모양을 적용했습니다",
+                self.places.unwrap_or(0)
+            ),
         }
     }
 }
@@ -207,7 +251,12 @@ impl ContentLossReport {
     /// 브라우저는 stderr를 받을 수 없으므로 reported API의 값을 소비해야 한다.
     pub fn write_warnings_to_stderr(&self) {
         for loss in &self.losses {
-            eprintln!("경고: {} 저장 중 {loss}", self.output_format);
+            let text = format!("경고: {} 저장 중 {loss}", self.output_format);
+            let text = match WARNING_TEXT.get() {
+                Some(translate) => translate(text),
+                None => text,
+            };
+            eprintln!("{text}");
         }
     }
 }

@@ -327,9 +327,11 @@ impl TypesetEngine {
             );
         let paper_overlay_tail_overflows_page = paragraphs[para_idx].column_type
             == ColumnBreakType::Column
-            && Self::upcoming_paper_overlay_tail_overflows_page(
+            && (Self::upcoming_paper_overlay_tail_overflows_page(
                 para_idx, paragraphs, &st.layout, self.dpi,
-            );
+            ) || super::band_below_frame::needs_new_page(
+                paragraphs, para_idx, &st.layout, self.dpi,
+            ));
 
         // [Task #853] 새 zone 이 현재 페이지 하단 가까이(여유 ≲ 헤더 띠 1개 높이)에서 시작하면
         // 그 zone 의 콘텐츠(헤더 띠 ~47px 또는 본문 줄들)가 body 하단을 넘어 렌더되므로 다음

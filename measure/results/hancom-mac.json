@@ -1,0 +1,222 @@
+{
+ "program": "Hancom Office HWP for Mac 12.30.0",
+ "date": "2026-12-30",
+ "unit": "ms of processor time of the full program",
+ "documents": {
+  "samples/exam_kor.hwp": {
+   "open": [
+    700.0,
+    672.43,
+    700.0
+   ],
+   "letter": [
+    10.5,
+    10.22,
+    10.2
+   ],
+   "return": [
+    13.33,
+    13.59,
+    11.0
+   ],
+   "undo a return": [
+    19.0,
+    19.43,
+    15.0
+   ],
+   "bold": [
+    14.0,
+    14.93,
+    9.5
+   ],
+   "paste about two pages": [
+    27.5,
+    33.53,
+    30.0
+   ],
+   "undo the paste": [
+    20.0,
+    22.94,
+    30.0
+   ],
+   "save": [
+    840.0,
+    849.8,
+    900.0
+   ]
+  },
+  "samples/k-water-rfp-2024.hwp": {
+   "open": [
+    650.0,
+    660.0,
+    662.47
+   ],
+   "letter": [
+    10.9,
+    11.0,
+    11.51
+   ],
+   "return": [
+    11.0,
+    11.67,
+    11.26
+   ],
+   "undo a return": [
+    17.5,
+    18.0,
+    16.91
+   ],
+   "bold": [
+    13.0,
+    13.5,
+    13.0
+   ],
+   "paste about two pages": [
+    30.0,
+    27.5,
+    30.83
+   ],
+   "undo the paste": [
+    22.5,
+    27.5,
+    23.32
+   ],
+   "save": [
+    260.0,
+    260.0,
+    263.99
+   ]
+  },
+  "samples/issue10486/cheongju-taxi-report-173p.hwp": {
+   "open": [
+    911.38,
+    930.0,
+    961.24
+   ],
+   "letter": [
+    11.22,
+    11.5,
+    11.42
+   ],
+   "return": [
+    13.93,
+    15.0,
+    14.6
+   ],
+   "undo a return": [
+    18.94,
+    19.5,
+    20.94
+   ],
+   "bold": [
+    14.5,
+    15.0,
+    14.5
+   ],
+   "paste about two pages": [
+    48.34,
+    47.5,
+    53.0
+   ],
+   "undo the paste": [
+    28.34,
+    32.5,
+    30.82
+   ],
+   "save": [
+    820.15,
+    840.0,
+    840.07
+   ]
+  },
+  "samples/issue10455/cheonan-waste-plan-full-252p.hwp": {
+   "open": [
+    1040.64,
+    1080.0,
+    1080.0
+   ],
+   "letter": [
+    9.73,
+    10.9,
+    14.5
+   ],
+   "return": [
+    11.93,
+    12.0,
+    22.33
+   ],
+   "undo a return": [
+    16.94,
+    18.5,
+    36.0
+   ],
+   "bold": [
+    13.01,
+    13.5,
+    39.5
+   ],
+   "paste about two pages": [
+    48.34,
+    62.5,
+    62.5
+   ],
+   "undo the paste": [
+    28.33,
+    42.5,
+    57.5
+   ],
+   "save": [
+    1527.52,
+    1530.0,
+    1570.0
+   ]
+  },
+  "samples/issue1949_giant_cell_nested_tables_perf.hwp": {
+   "open": [
+    841.43,
+    871.4,
+    851.56
+   ],
+   "memory MB": [
+    653,
+    587,
+    414
+   ],
+   "letter": [
+    16.83,
+    12.84,
+    13.21
+   ],
+   "return": [
+    29.93,
+    30.55,
+    30.88
+   ],
+   "undo a return": [
+    36.37,
+    37.36,
+    37.3
+   ],
+   "bold": [
+    30.43,
+    25.99,
+    30.46
+   ],
+   "paste about two pages": [
+    150.5,
+    142.97,
+    155.02
+   ],
+   "undo the paste": [
+    85.49,
+    55.81,
+    82.87
+   ],
+   "save": [
+    113.93,
+    114.48,
+    113.26
+   ]
+  }
+ }
+}

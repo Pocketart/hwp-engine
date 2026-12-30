@@ -4,7 +4,7 @@ use super::{line_breaking, ParagraphBox, ResolvedStyleSet};
 use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
 
 fn trace_margin_context(source: &Paragraph) -> bool {
-    std::env::var("RHWP_DIAG_MARGIN_CONTEXT").is_ok_and(|filter| {
+    crate::diagnostics::env::var("RHWP_DIAG_MARGIN_CONTEXT").is_ok_and(|filter| {
         filter == "all"
             || filter
                 .split(',')

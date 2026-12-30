@@ -156,7 +156,7 @@ impl TypesetEngine {
                 styles,
                 st.layout.body_area.height,
             ) {
-                if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+                if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                     eprintln!("DIAG_SCAN SOURCE_FIRST_ROW_FRAME pi={para_idx} cut={cut:?} opening={opening:.3} available={avail_for_rows:.3}");
                 }
                 if opening <= avail_for_rows + 0.1 {
@@ -396,7 +396,7 @@ impl TypesetEngine {
                     });
                     scan.end_row_height_override = Some(last_height + frame_height - scan.consumed);
                     scan.consumed = frame_height;
-                    if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
                         eprintln!("SOURCE_BODY_FRAME: pi={} end_row={} end_cut={:?} frame_h={:.3} last_h={:.3}",
                             para_idx, scan.end_row, scan.split_end_cut, scan.consumed,
                             scan.end_row_height_override.unwrap_or(0.0));
@@ -511,7 +511,7 @@ impl TypesetEngine {
             }
         }
         // [#3674 진단] 표 행 분할 스캔 입력/결과 — 동작 불변.
-        if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
             eprintln!(
                 "DIAG_SPLITSCAN pi={} sec={} cursor={} end_row={} consumed={:.1} avail={:.1} hdr={:.1} rows={} intra={} cont={}",
                 para_idx, st.section_index, cursor_row, end_row, consumed, avail_for_rows,
@@ -565,7 +565,7 @@ impl TypesetEngine {
                 // 되돌린 예산으로 표가 이 쪽에서 끝나면 각주도 이 쪽 몫이라 예약을 유지한다.
                 let refit_continues = refit.end_row < row_count || refit.split_end_limit > 0.0;
                 if refit.consumed > consumed + 0.5 && refit_continues {
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                             "DIAG_SCAN FN_REFIT pi={} consumed {:.1} -> {:.1} reserved={:.1}",
                             para_idx, consumed, refit.consumed, table_fn_reserved,

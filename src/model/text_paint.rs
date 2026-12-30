@@ -155,5 +155,6 @@ pub(crate) fn native_visibility_loss_with_storage<S: crate::storage::Storage>(
         path: storage.string("정밀 문자 획: rhwp 왕복 보존, 한컴 기본 표현 미지원")?,
         reason: ContentLossReason::UnsupportedByOutputFormat,
         resource_id: None,
+        places: None,
     })
 }

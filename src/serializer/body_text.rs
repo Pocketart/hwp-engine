@@ -66,23 +66,33 @@ pub(crate) fn serialize_section_for_version(section: &Section, version: u32) -> 
 }
 
 fn serialize_section_inner(section: &Section, version: Option<u32>) -> Vec<u8> {
-    match try_serialize_section_inner(section, version, None, &crate::storage::Unbounded) {
+    let reuses_raw = section.raw_provenance_permits_reuse();
+    match try_serialize_section_inner(
+        section,
+        reuses_raw,
+        version,
+        None,
+        &crate::storage::Unbounded,
+    ) {
         Ok(bytes) => bytes,
         Err(never) => match never {},
     }
 }
 
+/// `reuses_raw` is the result of `Section::raw_provenance_permits_reuse` for this section.
 pub(crate) fn try_serialize_section_for_version<S: crate::storage::Storage>(
     section: &Section,
+    reuses_raw: bool,
     version: u32,
     memos: &[(u32, &[Paragraph])],
     storage: &S,
 ) -> Result<Vec<u8>, S::Error> {
-    try_serialize_section_inner(section, Some(version), Some(memos), storage)
+    try_serialize_section_inner(section, reuses_raw, Some(version), Some(memos), storage)
 }
 
 fn try_serialize_section_inner<S: crate::storage::Storage>(
     section: &Section,
+    reuses_raw: bool,
     version: Option<u32>,
     document_memos: Option<&[(u32, &[Paragraph])]>,
     storage: &S,
@@ -110,7 +120,7 @@ fn try_serialize_section_inner<S: crate::storage::Storage>(
         Some(seal) => seal == crate::model::section_tail::memo_digest(memo_lists),
         None => memo_lists.is_empty(),
     };
-    if memo_raw_matches && section.raw_provenance_permits_reuse() {
+    if memo_raw_matches && reuses_raw {
         if let Some(ref raw) = section.raw_stream {
             return storage.copy_slice(raw);
         }
@@ -439,6 +449,9 @@ fn try_serialize_paragraph_with_msb<S: crate::storage::Storage>(
     records: &mut Vec<Record>,
     storage: &S,
 ) -> Result<(), S::Error> {
+    let cleaned = super::text_controls::without_unwritable_controls(para, storage)?;
+    let para = cleaned.as_ref().unwrap_or(para);
+
     // HWP는 모든 문단에 최소 1개의 PARA_CHAR_SHAPE 엔트리 필요
     // char_shapes가 비어있으면 기본 엔트리(위치 0, char_shape_id 0)를 사용
     let default_char_shape = [CharShapeRef {

@@ -67,7 +67,7 @@ pub(crate) fn square_successor_starts_beside_table(
     table: &Table,
 ) -> bool {
     use crate::model::paragraph::LineSeg;
-    if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+    if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
         eprintln!(
             "SQUARE_LANE_INPUT wrap={:?} tac={} first={:?} next={next:?}",
             table.common.text_wrap,
@@ -130,7 +130,7 @@ pub(crate) fn square_successor_starts_beside_table(
             .iter()
             .any(|line| i64::from(line.segment_width) > i64::from(last.segment_width))
         && contains_successor(last);
-    if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+    if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
         eprintln!(
             "SQUARE_LANE last={last:?} next={next:?} dirty={} continuous={continuous_lane}",
             host.stored_text_partition_is_dirty()

@@ -175,6 +175,13 @@ pub trait BinDataResolver:
     fn resolve_deflated_zip_entry(&self, _key: &str) -> Option<DeflatedZipEntry> {
         None
     }
+
+    /// Gives the compressed data of an unchanged image for a ZIP entry. Its content is equal to the
+    /// result of `resolve_limited` with the limit [`MAX_BIN_DATA_BYTES`]. `None` means that the
+    /// caller must load the content, also for damaged data.
+    fn resolve_checked_deflate(&self, _key: &str) -> Option<DeflatedZipEntry> {
+        None
+    }
 }
 
 /// 원본 컨테이너마다 별도로 유지하는 제한 읽기 결과. 스트림 키가 같아도
@@ -415,6 +422,14 @@ impl BinDataBytes {
         match self {
             BinDataBytes::Loaded(_) => None,
             BinDataBytes::Lazy { resolver, key } => resolver.resolve_deflated_zip_entry(key),
+        }
+    }
+
+    /// The compressed data of an unchanged image. See [`BinDataResolver::resolve_checked_deflate`].
+    pub(crate) fn load_checked_deflate(&self) -> Option<DeflatedZipEntry> {
+        match self {
+            BinDataBytes::Loaded(_) => None,
+            BinDataBytes::Lazy { resolver, key } => resolver.resolve_checked_deflate(key),
         }
     }
 

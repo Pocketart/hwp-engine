@@ -8,36 +8,68 @@ the command line. It is for people and programs that need fast editing, and page
 
 ## Speed
 
-A long document that a script made: 72 pages with tables in tables. The time for the change and the new page:
+Common edits in the middle of a plan with 252 pages, in rhwp, in this fork and in Hancom's own program:
 
-| | rhwp | rocket-hwp |
-| --- | ---: | ---: |
-| Open the document | 1,060 ms | **634 ms** |
-| A letter in plain text, with all page breaks | 289 ms | **91 ms** |
-| A letter in a table in a table, with all page breaks | 383 ms | **162 ms** |
-| A new paragraph | 387 ms | **160 ms** |
-| A new row in a table | 1,031 ms | **225 ms** |
-| A letter in plain text, with the page breaks later | 25 ms | 24 ms |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/program-waste-dark.svg">
+  <img src="docs/charts/program-waste-light.svg" alt="Times of common edits in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
+</picture>
 
-In a browser, a letter in a table in a table of this document is visible after 133 ms. In rhwp it takes 457 ms.
+This fork needs about half the time of rhwp for a letter, a new paragraph and a paste, and about one seventh for bold letters. In this long
+plan, HWP is still more than two times faster for letters and new paragraphs. This is the next target. This fork opens the plan in 315 ms, rhwp in 400 ms and HWP in
+1,080 ms.
 
-Not every step is faster, and a few are slower. These are three samples of this repository in a browser, rhwp → rocket-hwp:
+The engines ran in a browser, and all pages are correct after each edit. For HWP it is the processor time of the full program, so compare
+only large differences.
 
-| ms | Exam paper | Analysis, 82 pages | Handbook, 383 pages |
+Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" is the time until the letter is on the screen:
+
+<!-- table speed -->
+| ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
 | --- | ---: | ---: | ---: |
-| Open the document | 371 → 276 | 943 → 545 | 2,086 → 2,016 |
-| A letter in plain text, visible | 66 → 65 | 5.5 → 7.2 | 77 → 8.5 |
-| A letter in plain text, with all page breaks | 124 → 85 | 225 → 65 | 138 → 60 |
-| A letter in a long table, visible | 114 → 92 | 40 → 43 | 80 → 56 |
-| A letter in a table in a table, visible | 227 → 188 | 264 → 28 | 215 → 158 |
-| A new row in a table | 65 → 56 | 845 → 155 | 572 → 200 |
-| Paint a page | 40 → 41 | 3.0 → 4.3 | 43 → 50 |
-| Paint one line of a page | 3.9 → 5.1 | 0.8 → 1.2 | 3.5 → 4.9 |
+| Open the document | 81 → **56** | 168 → **117** | 329 → **242** |
+| Open it and show page 1 | 141 → **110** | 184 → **133** | 337 → **250** |
+| A letter in plain text, visible | 17 → **16** | 1.2 → **1.0** | 6.4 → 6.4 |
+| A letter in plain text, with all pages | 28 → **18** | 48 → **20** | 50 → **26** |
+| A letter in a long table, visible | 23 → 22 | 7.6 → **7.1** | 9.9 → 9.5 |
+| A letter in a long table, with all pages | 27 → **25** | 59 → **23** | 54 → **26** |
+| A letter in a table in a table, visible | 53 → **46** | 52 → **8.7** | – |
+| A letter in a table in a table, with all pages | 53 → **49** | 53 → **23** | – |
+| A new row in a table | 18 → **10** | 150 → **30** | 178 → **47** |
+| Paint a page | 11 → 11 | 0.6 → 0.6 | 3.6 → 3.5 |
+| Paint one line of a page | 3.9 → 3.8 | 0.1 → 0.1 | 2.4 → 2.4 |
+<!-- end -->
 
-**These are first numbers from a busy computer.** Other work ran beside them, so small differences mean nothing. The version of
-rhwp is always `915ddb6e8`. The long document was measured on 29 December 2026, with the changes for speed but before the repairs
-of tables. The samples were measured on 30 December 2026, with both, in one round. All values are medians. Both computers have
-an Intel Xeon E5-2683 v4 (2.10 GHz, 64 threads), the first with 125 GB of memory, the second with 91 GB.
+### Many edits, and several people
+
+An agent can make 1,000 edits in one batch, and the pages follow one time at the end:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/agent-waste-dark.svg">
+  <img src="docs/charts/agent-waste-light.svg" alt="Times for 1,000 edits in one batch in a plan with 252 pages: rhwp and rocket-hwp" width="100%">
+</picture>
+
+Twenty people edit the same document in turns. They type, make tables and pictures, and paste three pages with their tables:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/people-waste-dark.svg">
+  <img src="docs/charts/people-waste-light.svg" alt="Times of each step when 20 people edit a plan with 252 pages: rhwp and rocket-hwp" width="100%">
+</picture>
+
+A letter takes 18 ms with all pages correct, and 47 ms in rhwp. All 1,000 bold edits of the agent take 209 ms, and 1,325 ms in rhwp.
+Words in plain text are not much faster in a batch: 142 → 136 ms. A new table is the slowest step: 181 → 157 ms.
+
+**These parts fail or are not supported.** They are targets for later work, not promises:
+
+- **Failed: the number of pages after a save.** After many edits, a file can have another number of pages when it is opened again. After 1,000 words in
+  table cells, the waste plan has 285 pages before and 259 after. rhwp has the same fault.
+- **Failed: the same pages from a batch and from single edits.** In the Korean exam, 3 of 23 pages are different.
+- **Not supported:** a batch with a wrong edit is not taken back as a whole. The edits before the wrong one stay.
+- **Not supported:** undo for one person. A saved state restores the full document, so it also removes the later work of others.
+- **Not supported:** two different edits of the same place are not merged. The program around the engine must put them in an order.
+
+All values are medians, measured on 30 December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `7123cacfe`.
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md) has all documents, all numbers and the test conditions.
 
 ## Layout
 
@@ -47,26 +79,25 @@ The pages beside the PDFs that Hancom's program made from the same files. The do
 | | rhwp | rocket-hwp |
 | --- | ---: | ---: |
 | Documents with the correct number of pages | 1,534 (99.6 %) | 1,534 (99.6 %) |
-| Lines on the correct page, of 656,859 | 641,818 (97.71 %) | 641,818 (97.71 %) |
-| Lines within 1 mm of their place | 616,423 (93.84 %) | 616,423 (93.84 %) |
-| Lines not found | 7,913 | 7,913 |
+| Lines on the correct page, of 656,859 | 641,818 (97.71 %) | 641,819 (97.71 %) |
+| Lines within 1 mm of their place | 616,424 (93.84 %) | 616,524 (93.86 %) |
+| Lines not found | 7,913 | 7,912 |
 | Distance of a line from its place, median | 0.04 mm | 0.04 mm |
 
-**Here both versions are the same, line for line.** The fork repairs tables that are longer than a page, and the samples have
-almost none of the difficult ones.
+**Here both versions are almost the same.** Six documents have another layout, and none of them is worse. The fork repairs tables that
+are longer than a page, and the samples have almost none of the difficult ones.
 
 So a script makes 100 documents with random long tables, with merged cells and tables in cells. This table counts only text
 that is on no page. There is no PDF of Hancom's program for it:
 
 | | rhwp | rocket-hwp |
 | --- | ---: | ---: |
-| Documents that show all their text | 60 of 100 | **68 of 100** |
-| Lines that are on no page, of 17,323 | 4,101 | **3,799** |
+| Documents that show all their text | 60 of 100 | **99 of 100** |
+| Lines that are on no page, of 17,323 | 4,101 | **1** |
 
-The rest is lost in both versions, in the cases that [the list below](#what-is-known-to-be-wrong) names. No document shows less
-text than in rhwp.
+A nested table can be longer than its page. This fork continues it on the next page, and Hancom's program cuts it at the end of the paper.
 
-Measured on 30 December 2026: rhwp `915ddb6e8` against this fork `8abfa5bc4`. Both used the same fonts, all of them free. The
+Measured on 30 December 2026: rhwp `915ddb6e8` against this fork `7123cacfe`. Both used the same fonts, all of them free. The
 fonts of Hancom were not installed.
 
 ## Repeat the measurements
@@ -76,6 +107,10 @@ Build both versions as in [docs/BUILDING.md](docs/BUILDING.md). Then run:
 ```bash
 # Speed: the WebAssembly packages, in Chromium
 CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5
+# Common edits, beside the saved times of HWP for Mac
+CHROME=/usr/bin/chromium node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg
+# Many edits in one batch, and several people
+node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg
 # Layout: the programs. Leave out --all for a result in about a minute
 python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine rocket-hwp=target/release/rhwp --all
 # Long tables: make the documents, then count the lines
@@ -165,9 +200,9 @@ headers, footers, master pages and vertical text.
 
 ## What is known to be wrong
 
-- Text can be missing in some long table cells: a cell that is longer than a page, inside a table in
-  another cell. A long table in a cell that is divided between cells. Some tables three deep. Merged cells that overlap over
-  more than two pages.
+- One of the 100 documents with random long tables still loses one line, in a cell with several long nested tables.
+- After an edit, some documents have one page more than in Hancom's program. After many edits, some have another number of pages when they are opened
+  again.
 - Inline pictures stand about 2 mm too high.
 - In vertical text of a narrow cell, a bracket lies on the next letter.
 - Hancom's program moves a table into the text area if it starts slightly above it. This engine does not.

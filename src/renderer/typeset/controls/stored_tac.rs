@@ -1096,7 +1096,7 @@ pub(super) fn prepare(
                         .then(|| content_end + hwpunit_to_px(gap, dpi) + spacing_delta)
                 });
                 // 저장 축과 실제 내용 하단이 갈리는 경계를 같은 진단에서 추적한다.
-                if std::env::var("RHWP_DIAG_FLOW").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
                     eprintln!(
                         "DIAG_STORED_TAC pi={para_idx} current={} saved={} same_frame={same_frame} inherited={inherited_origin:?} previous={:?} page_base={:?} lazy_base={:?} anchor={} text_frame={:?}",
                         page.current_height, saved_origin, page.previous_content_bottom,
@@ -1156,7 +1156,7 @@ pub(super) fn prepare(
                         let residual = physical_height
                             - hwpunit_to_px(table.common.height as i32, dpi)
                             - caption_extent;
-                        if std::env::var("RHWP_DIAG_FLOW").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
                             eprintln!(
                                 "DIAG_STORED_TAC_FIT pi={para_idx} control={} measured={} physical={} declared={} caption={} residual={}",
                                 line.control, m.total_height, physical_height,

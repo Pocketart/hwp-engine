@@ -86,6 +86,7 @@ mod verification_exit_code_tests {
 }
 
 fn main() {
+    rhwp::serializer::content_loss::translate_warnings_with(english::text);
     let raw_args: Vec<String> = env::args().collect();
     // Private bounded IPC endpoint; no document bytes are passed in argv.
     if raw_args

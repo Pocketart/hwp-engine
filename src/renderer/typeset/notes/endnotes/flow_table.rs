@@ -123,7 +123,7 @@ impl TypesetEngine {
             let measured = measured_tables.iter().find(|measured| {
                 measured.para_index == para_index && measured.control_index == control_index
             });
-            if std::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
                 eprintln!(
                     "EN_FLOW_TABLE pi={para_index} ci={control_index} origin={origin:.3} rows={:?} available={:.3}",
                     formatted_table.row_heights,

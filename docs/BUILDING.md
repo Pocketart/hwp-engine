@@ -18,6 +18,13 @@ cargo build --release --features native-skia           # also writes PNG, and PD
 scripts/wasm-pack-locked.sh --target web --out-dir pkg # the WebAssembly package in pkg/
 ```
 
+The WebAssembly package uses the SIMD instructions of the browser. Chrome 91, Firefox 89, Safari 16.4 and all later
+versions have them. An older browser cannot open the package. To make a package for it, set `RHWP_WASM_SIMD=0`:
+
+```bash
+RHWP_WASM_SIMD=0 scripts/wasm-pack-locked.sh --target web --out-dir pkg
+```
+
 The editor in `rhwp-studio` uses the package in `pkg/`:
 
 ```bash
@@ -41,6 +48,9 @@ node scripts/writing.mjs                               # the documents, see WRIT
 
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`.
+- `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
+  test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
+  Mac. They contain the login name of the person who made them, so replace it before you commit them.
 - `cargo test` and `cargo run` print the Korean texts of the command line, because the tests of rhwp read them.
   `.cargo/config.toml` sets `RHWP_LANG=ko` for this. The program that you build prints English.
 - `cargo +nightly fuzz run TARGET` in `fuzz` looks for input that stops the engine.
@@ -49,7 +59,7 @@ This repository has no server that runs the checks. The person or agent who push
 
 ## Measure
 
-[measure](../measure) has three scripts. Each one compares two or more builds. Build the old version in a second folder.
+[measure](../measure) has the scripts. They compare two or more builds. Build the old version in a second folder.
 
 **Speed**, in Chromium with the WebAssembly packages:
 
@@ -58,6 +68,29 @@ CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg fork=pkg --rounds 5
 ```
 
 The builds take turns, and the table shows the median. Stop other work on the computer first, because it changes the times.
+
+**Many edits**: an agent that makes up to 10,000 edits, and up to 20 people who edit one document in turns. The people type,
+make tables and pictures, delete them, and paste three pages. It runs in Node.js, as on a server, or in Chromium with `--browser`:
+
+```bash
+node measure/batch.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+```
+
+**HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`
+has the results. This command does the same edits with the engine, in Chromium, and shows the times side by side:
+
+```bash
+node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+```
+
+**Charts** for README.md. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
+`batch.json` and `program.json` in the same folder. Then make the
+charts and the tables of README.md and docs/BENCHMARKS.md. Never change them by hand. `--check` finds one that does not show the saved results:
+
+```bash
+node measure/charts.mjs && node measure/report.mjs
+node measure/charts.mjs --check && node measure/report.mjs --check
+```
 
 **Layout**, against PDFs that Hancom's program made. It takes about a minute, and with `--all` about 15 minutes:
 

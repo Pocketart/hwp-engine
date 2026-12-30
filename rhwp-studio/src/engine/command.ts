@@ -144,6 +144,8 @@ export interface TextMutationEffects {
   readonly documentPaginationPending: boolean;
   readonly flowChanged: boolean;
   readonly paginationCompleted: boolean;
+  /** The engine has no job in steps for this layout. The editor must complete it when idle. */
+  readonly needsIdleFlush?: boolean;
   readonly affectedPageIndex?: number;
   readonly bodyParagraph?: BodyParagraphAddress;
   readonly focusedCursorGeometry?: FocusedCellCursorGeometry;
@@ -202,6 +204,7 @@ export class TextMutationEffectAccumulator {
         this.effects.documentPaginationPending || effects.documentPaginationPending,
       flowChanged: this.effects.flowChanged || effects.flowChanged,
       paginationCompleted: this.effects.paginationCompleted || effects.paginationCompleted,
+      ...(this.effects.needsIdleFlush || effects.needsIdleFlush ? { needsIdleFlush: true } : {}),
       ...(affectedPageIndex !== undefined ? { affectedPageIndex } : {}),
       ...(bodyParagraph ? { bodyParagraph } : {}),
       ...(focusedCursorGeometry ? { focusedCursorGeometry } : {}),
@@ -305,14 +308,14 @@ function isNestedCell(pos: DocumentPosition): boolean {
 }
 
 export function canUseDeferredCellTextInsert(pos: DocumentPosition, text: string): boolean {
-  if (!isCell(pos) || isNestedCell(pos)) return false;
+  if (!isCell(pos)) return false;
   if (text.length === 0 || text.length > MAX_PAGE_LOCAL_TEXT_EDIT_CHARS) return false;
   if (/[\r\n\t]/.test(text)) return false;
   return true;
 }
 
 export function canUseDeferredCellTextDelete(pos: DocumentPosition, count: number): boolean {
-  if (!isCell(pos) || isNestedCell(pos)) return false;
+  if (!isCell(pos)) return false;
   return Number.isInteger(count) && count > 0 && count <= MAX_PAGE_LOCAL_TEXT_EDIT_CHARS;
 }
 
@@ -321,7 +324,7 @@ export function canUseDeferredCellTextReplace(
   deleteCount: number,
   text: string,
 ): boolean {
-  if (!isCell(pos) || isNestedCell(pos)) return false;
+  if (!isCell(pos)) return false;
   if (
     !Number.isInteger(deleteCount) ||
     deleteCount < 1 ||
@@ -426,6 +429,20 @@ export function cellAxisPath(pos: DocumentPosition): CellPathEntry[] {
   }];
 }
 
+/** Compares all levels of the cell path, because the flat numbers have only the outer cell. */
+function isSameParagraph(a: DocumentPosition, b: DocumentPosition): boolean {
+  if (a.sectionIndex !== b.sectionIndex || a.paragraphIndex !== b.paragraphIndex) return false;
+  if (isCell(a) !== isCell(b)) return false;
+  if (!isCell(a)) return true;
+  const pathA = cellAxisPath(a);
+  const pathB = cellAxisPath(b);
+  return a.parentParaIndex === b.parentParaIndex
+    && pathA.length === pathB.length
+    && pathA.every((entry, i) => entry.controlIndex === pathB[i].controlIndex
+      && entry.cellIndex === pathB[i].cellIndex
+      && entry.cellParaIndex === pathB[i].cellParaIndex);
+}
+
 /** 셀 문단 구조 편집 뒤 flat/path 커서 위치를 같은 문단으로 맞춘다. */
 export function cellParagraphPosition(
   pos: DocumentPosition,
@@ -494,6 +511,7 @@ export function insertTextWithMutationEffects(
   text: string,
 ): TextMutationEffects {
   if (isNestedCell(pos)) {
+    if (canUseDeferredCellTextInsert(pos, text)) return replaceNestedCellTextWithMutationEffects(wasm, pos, 0, text);
     wasm.insertTextInCellByPath(pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, text, true);
   } else if (isCell(pos)) {
     if (canUseDeferredCellTextInsert(pos, text)) {
@@ -543,12 +561,31 @@ export function replaceBodyTextWithMutationEffects(
   };
 }
 
+/** Shows a few letters in a table in a table before the layout of the pages is complete. */
+function replaceNestedCellTextWithMutationEffects(
+  wasm: WasmBridge,
+  pos: DocumentPosition,
+  deleteCount: number,
+  text: string,
+): TextMutationEffects {
+  const { paginationDeferred, cellFlowChanged } = wasm.replaceTextInCellByPathDeferredPagination(
+    pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, deleteCount, text, true,
+  );
+  return {
+    documentPaginationPending: paginationDeferred,
+    flowChanged: cellFlowChanged,
+    paginationCompleted: !paginationDeferred,
+    ...(paginationDeferred ? { needsIdleFlush: true } : {}),
+  };
+}
+
 export function replaceCellTextWithMutationEffects(
   wasm: WasmBridge,
   pos: DocumentPosition,
   deleteCount: number,
   text: string,
 ): TextMutationEffects {
+  if (isNestedCell(pos)) return replaceNestedCellTextWithMutationEffects(wasm, pos, deleteCount, text);
   const result = wasm.replaceTextInCellDeferredPagination(
     pos.sectionIndex,
     pos.parentParaIndex!,
@@ -621,6 +658,7 @@ export function deleteTextWithMutationEffects(
   count: number,
 ): TextMutationEffects {
   if (isNestedCell(pos)) {
+    if (canUseDeferredCellTextDelete(pos, count)) return replaceNestedCellTextWithMutationEffects(wasm, pos, count, '');
     wasm.deleteTextInCellByPath(pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, count, true);
   } else if (isCell(pos)) {
     if (canUseDeferredCellTextDelete(pos, count)) {
@@ -654,6 +692,34 @@ function doDeleteTextImmediate(wasm: WasmBridge, pos: DocumentPosition, count: n
   }
 }
 
+// A caret offset counts letters and inline objects. A text offset counts only letters. The cell
+// functions of the bridge convert the offset, but the body functions expect a text offset.
+
+/** Inserts body text at a caret offset. */
+function insertBodyTextAtCaret(wasm: WasmBridge, pos: DocumentPosition, text: string): void {
+  wasm.insertTextLogical(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, text);
+}
+
+/** Changes the caret offset of a body position into a text offset. */
+function bodyTextPosition(wasm: WasmBridge, pos: DocumentPosition): DocumentPosition {
+  return { ...pos, charOffset: wasm.logicalToTextOffset(pos.sectionIndex, pos.paragraphIndex, pos.charOffset) };
+}
+
+function hasBodyObjects(wasm: WasmBridge, pos: DocumentPosition): boolean {
+  return !isCell(pos) && !!wasm.hasBodyInlineCaretSlots?.(pos.sectionIndex, pos.paragraphIndex);
+}
+
+/** Inserts text at the caret, in the body or in a cell. */
+function insertTextAtCaret(wasm: WasmBridge, pos: DocumentPosition, text: string): void {
+  if (hasBodyObjects(wasm, pos)) insertBodyTextAtCaret(wasm, pos, text);
+  else doInsertTextImmediate(wasm, pos, text);
+}
+
+/** Deletes text that `insertTextAtCaret` inserted at the same position. */
+function deleteTextAtCaret(wasm: WasmBridge, pos: DocumentPosition, count: number): void {
+  doDeleteTextImmediate(wasm, hasBodyObjects(wasm, pos) ? bodyTextPosition(wasm, pos) : pos, count);
+}
+
 function doGetTextRange(wasm: WasmBridge, pos: DocumentPosition, count: number): string {
   if (isNestedCell(pos)) {
     return wasm.getTextInCellByPath(pos.sectionIndex, pos.parentParaIndex!, cellPathJson(pos), pos.charOffset, count, true);
@@ -662,6 +728,41 @@ function doGetTextRange(wasm: WasmBridge, pos: DocumentPosition, count: number):
   } else {
     return wasm.getTextRange(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, count);
   }
+}
+
+/** Formats of consecutive letters: [number of letters, id of the letter format]. */
+type LetterFormats = [number, number][];
+
+/** Reads the formats of `count` letters after `pos`. The offset of `pos` is a caret offset. */
+function readLetterFormats(wasm: WasmBridge, pos: DocumentPosition, count: number): LetterFormats {
+  if (count === 0) return [];
+  let runs: CharShapeRun[] | undefined;
+  if (isCell(pos)) {
+    const path = cellPathJson(pos);
+    const start = wasm.textOffsetAtCaret?.(pos.sectionIndex, pos.parentParaIndex!, pos.charOffset, path) ?? pos.charOffset;
+    runs = wasm.getCharShapeRunsInCellByPath?.(pos.sectionIndex, pos.parentParaIndex!, path, start, start + count);
+  } else {
+    runs = wasm.getCharShapeRuns?.(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, pos.charOffset + count);
+  }
+  return (runs ?? []).map(run => [run.endOffset - run.startOffset, run.charShapeId]);
+}
+
+/**
+ * Gives inserted letters their former formats. New letters get the format of a neighbor, so most
+ * undo steps need no change here and no second layout.
+ */
+function restoreLetterFormats(wasm: WasmBridge, pos: DocumentPosition, formats: LetterFormats): void {
+  const count = formats.reduce((sum, [letters]) => sum + letters, 0);
+  if (count === 0) return;
+  const letterIds = (list: LetterFormats) => list.flatMap(([letters, id]) => Array<number>(letters).fill(id)).join();
+  if (letterIds(readLetterFormats(wasm, pos, count)) === letterIds(formats)) return;
+  const path = isCell(pos) ? cellPathJson(pos) : undefined;
+  let end = path === undefined ? pos.charOffset
+    : wasm.textOffsetAtCaret(pos.sectionIndex, pos.parentParaIndex!, pos.charOffset, path);
+  const start = end;
+  const runs = formats.map(([letters, charShapeId]) => ({ startOffset: end, endOffset: end += letters, charShapeId }));
+  if (path === undefined) wasm.setCharShapeRuns(pos.sectionIndex, pos.paragraphIndex, start, end, runs);
+  else wasm.setCharShapeRunsInCellByPath(pos.sectionIndex, pos.parentParaIndex!, path, start, end, runs);
 }
 
 /**
@@ -726,8 +827,7 @@ export class InsertTextCommand implements EditCommand {
 
   execute(wasm: WasmBridge): DocumentPosition {
     this.lastMutationEffects = NO_TEXT_MUTATION_EFFECTS;
-    if (!this.replacedText && !isCell(this.position)
-      && wasm.hasBodyInlineCaretSlots?.(this.position.sectionIndex, this.position.paragraphIndex)) {
+    if (!this.replacedText && hasBodyObjects(wasm, this.position)) {
       this.bodyLogical = true;
     }
     if (this.replacedText) {
@@ -752,9 +852,9 @@ export class InsertTextCommand implements EditCommand {
       const fragmentId = this.charFormat ? captureTextFragment(wasm, this.position) : null;
       if (fragmentId !== null) this.fragmentIds = [fragmentId];
       try {
-        wasm.insertTextLogical(this.position.sectionIndex, this.position.paragraphIndex, this.position.charOffset, this.text);
+        insertBodyTextAtCaret(wasm, this.position, this.text);
         if (this.charFormat) {
-          const from = wasm.logicalToTextOffset(this.position.sectionIndex, this.position.paragraphIndex, this.position.charOffset);
+          const from = bodyTextPosition(wasm, this.position).charOffset;
           applyCharShapeModsToRange(wasm, this.position, from, from + charCount(this.text), this.charFormat);
         }
       } catch (error) {
@@ -803,7 +903,7 @@ export class InsertTextCommand implements EditCommand {
     const position = isCell(this.position) ? this.position : {
       ...this.position,
       charOffset: this.bodyLogical
-        ? wasm.logicalToTextOffset(this.position.sectionIndex, this.position.paragraphIndex, this.position.charOffset)
+        ? bodyTextPosition(wasm, this.position).charOffset
         : Math.min(
         this.position.charOffset,
         wasm.getParagraphLength(this.position.sectionIndex, this.position.paragraphIndex) - charCount(this.text),
@@ -823,15 +923,7 @@ export class InsertTextCommand implements EditCommand {
     if (!(other instanceof InsertTextCommand)) return null;
     if (other.bodyLogical !== this.bodyLogical) return null;
     // 같은 문단/셀인지 확인
-    if (other.position.sectionIndex !== this.position.sectionIndex) return null;
-    if (other.position.paragraphIndex !== this.position.paragraphIndex) return null;
-    if (isCell(this.position) !== isCell(other.position)) return null;
-    if (isCell(this.position)) {
-      if (other.position.parentParaIndex !== this.position.parentParaIndex) return null;
-      if (other.position.controlIndex !== this.position.controlIndex) return null;
-      if (other.position.cellIndex !== this.position.cellIndex) return null;
-      if (other.position.cellParaIndex !== this.position.cellParaIndex) return null;
-    }
+    if (!isSameParagraph(this.position, other.position)) return null;
     // 연속 위치 확인
     const expectedOffset = this.position.charOffset + charCount(this.text);
     if (other.position.charOffset !== expectedOffset) return null;
@@ -863,6 +955,8 @@ export class DeleteTextCommand implements EditCommand {
 
   /** undo용 삭제된 텍스트 (execute 시 보존) */
   private deletedText: string;
+  /** Letter formats of `deletedText`, as [number of letters, id of the letter format]. */
+  private deletedFormats: LetterFormats = [];
   private fragmentId: number | null = null;
   private inlineDelete: SnapshotCommand | null = null;
   private lastMutationEffects: TextMutationEffects = NO_TEXT_MUTATION_EFFECTS;
@@ -928,6 +1022,9 @@ export class DeleteTextCommand implements EditCommand {
         this.fragmentId = wasm.captureDeleteRange(target.section, target.para, target.para);
       }
     }
+    if (this.fragmentId === null) {
+      this.deletedFormats = readLetterFormats(wasm, this.position, charCount(this.deletedText));
+    }
     try {
       this.lastMutationEffects = deleteTextWithMutationEffects(wasm, this.position, this.count);
     } catch (error) {
@@ -955,9 +1052,9 @@ export class DeleteTextCommand implements EditCommand {
       this.fragmentId = null;
     } else {
       doInsertTextImmediate(wasm, this.position, this.deletedText);
+      restoreLetterFormats(wasm, this.position, this.deletedFormats);
     }
-    const restoredLen = this.deletedText.length;
-    return { ...this.position, charOffset: this.position.charOffset + restoredLen };
+    return { ...this.position, charOffset: this.position.charOffset + charCount(this.deletedText) };
   }
 
   failureRecovery(): RollbackOutcome {
@@ -983,31 +1080,27 @@ export class DeleteTextCommand implements EditCommand {
     if (other.direction !== this.direction) return null;
     if (other.timestamp - this.timestamp > 300) return null;
     // 같은 문단/셀 확인
-    if (other.position.sectionIndex !== this.position.sectionIndex) return null;
-    if (other.position.paragraphIndex !== this.position.paragraphIndex) return null;
-    if (isCell(this.position) !== isCell(other.position)) return null;
-    if (isCell(this.position)) {
-      if (other.position.parentParaIndex !== this.position.parentParaIndex) return null;
-      if (other.position.controlIndex !== this.position.controlIndex) return null;
-      if (other.position.cellIndex !== this.position.cellIndex) return null;
-      if (other.position.cellParaIndex !== this.position.cellParaIndex) return null;
-    }
+    if (!isSameParagraph(this.position, other.position)) return null;
 
     if (this.direction === 'backward') {
       // Backspace: 연속 앞쪽 삭제
       if (other.position.charOffset === this.position.charOffset - other.count) {
-        return new DeleteTextCommand(
+        const merged = new DeleteTextCommand(
           other.position, this.count + other.count, 'backward',
           other.deletedText + this.deletedText, this.timestamp,
         );
+        merged.deletedFormats = [...other.deletedFormats, ...this.deletedFormats];
+        return merged;
       }
     } else {
       // Delete: 같은 위치에서 연속 삭제
       if (other.position.charOffset === this.position.charOffset) {
-        return new DeleteTextCommand(
+        const merged = new DeleteTextCommand(
           this.position, this.count + other.count, 'forward',
           this.deletedText + other.deletedText, this.timestamp,
         );
+        merged.deletedFormats = [...this.deletedFormats, ...other.deletedFormats];
+        return merged;
       }
     }
     return null;
@@ -1023,13 +1116,13 @@ export class InsertLineBreakCommand implements EditCommand {
   constructor(private position: DocumentPosition) {}
 
   execute(wasm: WasmBridge): DocumentPosition {
-    doInsertTextImmediate(wasm, this.position, '\n');
+    insertTextAtCaret(wasm, this.position, '\n');
     const newPos = { ...this.position, charOffset: this.position.charOffset + 1 };
     return newPos;
   }
 
   undo(wasm: WasmBridge): DocumentPosition {
-    doDeleteTextImmediate(wasm, this.position, 1);
+    deleteTextAtCaret(wasm, this.position, 1);
     return { ...this.position };
   }
 
@@ -1045,13 +1138,13 @@ export class InsertTabCommand implements EditCommand {
   constructor(private position: DocumentPosition) {}
 
   execute(wasm: WasmBridge): DocumentPosition {
-    doInsertTextImmediate(wasm, this.position, '\t');
+    insertTextAtCaret(wasm, this.position, '\t');
     const newPos = { ...this.position, charOffset: this.position.charOffset + 1 };
     return newPos;
   }
 
   undo(wasm: WasmBridge): DocumentPosition {
-    doDeleteTextImmediate(wasm, this.position, 1);
+    deleteTextAtCaret(wasm, this.position, 1);
     return { ...this.position };
   }
 
@@ -1105,7 +1198,8 @@ export class MergeParagraphCommand implements EditCommand {
   execute(wasm: WasmBridge): DocumentPosition {
     const { sectionIndex: sec, paragraphIndex: para } = this.position;
     // 병합 전 이전 문단 길이 기억
-    this.mergePointOffset = wasm.getParagraphLength(sec, para - 1);
+    // `splitParagraph` and the caret also count inline objects.
+    this.mergePointOffset = wasm.getParagraphLength(sec, para - 1, true);
     this.removedParaMeta = JSON.parse(wasm.mergeParagraph(sec, para)).removedParaMeta;
     return { sectionIndex: sec, paragraphIndex: para - 1, charOffset: this.mergePointOffset };
   }
@@ -1420,8 +1514,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       }
     };
     try {
-      if (cell) wasm.runInBatch(apply);
-      else apply();
+      wasm.runInBatch(apply);
     } catch (error) { applyFailures.push(error); }
     if (applyFailures.length > 0) {
       const failures: unknown[] = [];
@@ -1433,8 +1526,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       };
       if (attempted.length > 0) {
         try {
-          if (cell) wasm.runInBatch(rollback);
-          else rollback();
+          wasm.runInBatch(rollback);
         } catch (error) { failures.push(error); }
       }
       this.recoveryNeeded = failures.length > 0;
@@ -1482,8 +1574,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       }
     };
     try {
-      if (isCell(this.start)) wasm.runInBatch(restore);
-      else restore();
+      wasm.runInBatch(restore);
     } catch (error) { failures.push(error); }
     this.recoveryNeeded = failures.length > 0;
     if (this.recoveryNeeded) throw new CharFormatRecoveryError(failures);

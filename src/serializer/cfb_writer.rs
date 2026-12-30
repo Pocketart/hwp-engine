@@ -190,6 +190,7 @@ where
         .map(|(_, bytes)| shadow_margins::decode(bytes))
         .unwrap_or_default();
     let mut shadow_sections = shadow_margins::Sections::new();
+    let mut object_wraps = crate::model::shape::wrap_provenance::Sections::default();
     let mut rhwp_line_seg_sections = Vec::new();
     let mut preserved_line_cache_sections = Vec::new();
     let mut record_section_metadata =
@@ -199,6 +200,7 @@ where
          bytes: &[u8],
          shadow_entries: Vec<shadow_margins::Entry>| {
             let digest = crate::model::line_seg_tags::section_digest(bytes);
+            object_wraps.keep(section, output_index, digest);
             let reused_source = section.raw_stream.as_deref() == Some(bytes);
             if !reused_source || previous_line_seg_sections.contains(&digest) {
                 rhwp_line_seg_sections.push(digest);
@@ -225,46 +227,59 @@ where
     let mut content_loss = ContentLossReport::new(SerializedFormat::Hwp);
     let memos =
         crate::model::section_tail::collect(&doc.sections, storage).map_err(storage_error)?;
+    // The check hashes the full section, so each section is checked one time for this save. A changed
+    // copy of a section has no `raw_stream`, and the functions make a copy only if this is false.
+    let reuses_raw: Vec<bool> = doc
+        .sections
+        .iter()
+        .map(|section| section.raw_provenance_permits_reuse())
+        .collect();
     for (section_idx, section) in doc.sections.iter().enumerate() {
+        let reuses_raw = reuses_raw[section_idx];
         let source_viewtext = section
             .raw_provenance
             .as_ref()
-            .is_some_and(|seal| seal.from_viewtext);
+            .is_some_and(|seal| seal.from_viewtext)
+            || section.section_def.tracked.text_left_out;
         let tail: &[_] = if section_idx + 1 == doc.sections.len() {
             &memos
         } else {
             &[]
         };
-        let split_starts: Vec<usize> =
-            if !split_multi_sec_pr || section.raw_provenance_permits_reuse() {
-                Vec::new()
-            } else {
-                section
-                    .paragraphs
-                    .iter()
-                    .enumerate()
-                    .skip(1)
-                    .filter(|(_, p)| {
-                        p.controls
-                            .iter()
-                            .any(|c| matches!(c, crate::model::control::Control::SectionDef(_)))
-                    })
-                    .map(|(i, _)| i)
-                    .collect()
-            };
+        let split_starts: Vec<usize> = if !split_multi_sec_pr || reuses_raw {
+            Vec::new()
+        } else {
+            section
+                .paragraphs
+                .iter()
+                .enumerate()
+                .skip(1)
+                .filter(|(_, p)| {
+                    p.controls
+                        .iter()
+                        .any(|c| matches!(c, crate::model::control::Control::SectionDef(_)))
+                })
+                .map(|(i, _)| i)
+                .collect()
+        };
         if split_starts.is_empty() {
-            let prepared =
-                super::form_identity::prepare_section(section, doc, &mut form_id_allocator)?;
-            let prepared = super::hwpx_lineage_lines::prepare_section(prepared, doc);
+            let prepared = super::form_identity::prepare_section(
+                section,
+                reuses_raw,
+                doc,
+                &mut form_id_allocator,
+            )?;
+            let prepared = super::hwpx_lineage_lines::prepare_section(prepared, reuses_raw, doc);
             let shadow_capture = super::shadow_margin_metadata::Capture::start();
             let bytes = super::body_text::try_serialize_section_for_version(
                 &prepared,
+                reuses_raw,
                 output_version,
                 tail,
                 storage,
             )
             .map_err(storage_error)?;
-            if prepared.raw_provenance_permits_reuse() {
+            if reuses_raw {
                 let visible = crate::parser::tracked_viewtext::project(&bytes, &doc.doc_info)
                     .map_err(|error| SerializeError::UnsupportedInput(error.to_string()))?;
                 if source_viewtext || visible.is_some() {
@@ -334,11 +349,12 @@ where
                 raw_provenance: section.raw_provenance.clone(),
             };
             let prepared =
-                super::form_identity::prepare_section(&sub, doc, &mut form_id_allocator)?;
-            let prepared = super::hwpx_lineage_lines::prepare_section(prepared, doc);
+                super::form_identity::prepare_section(&sub, false, doc, &mut form_id_allocator)?;
+            let prepared = super::hwpx_lineage_lines::prepare_section(prepared, false, doc);
             let shadow_capture = super::shadow_margin_metadata::Capture::start();
             let bytes = super::body_text::try_serialize_section_for_version(
                 &prepared,
+                false,
                 output_version,
                 if k + 1 == starts.len() { tail } else { &[] },
                 storage,
@@ -394,7 +410,7 @@ where
     // 템플릿에서 만든 새 문서는 템플릿의 placeholder 미리보기("\r\n")를 물고
     // 나가 탐색기·한컴 미리보기에 빈 문서로 보인다. 원본 미리보기가 없거나
     // placeholder 이거나 원본 본문이 편집되었을 때 본문에서 새로 만든다.
-    let preview = supplement_preview(doc);
+    let preview = supplement_preview(doc, &reuses_raw);
 
     // 6. CFB 컨테이너 조립
     let mut extra_streams = storage
@@ -435,6 +451,24 @@ where
                 (
                     storage
                         .string(shadow_margins::STREAM)
+                        .map_err(storage_error)?,
+                    bytes,
+                ),
+            )
+            .map_err(storage_error)?;
+    }
+    use crate::model::shape::wrap_provenance;
+    extra_streams.retain(|(path, _)| path != wrap_provenance::STREAM);
+    if let Some(bytes) = object_wraps
+        .encode()
+        .map_err(SerializeError::UnsupportedInput)?
+    {
+        storage
+            .push(
+                &mut extra_streams,
+                (
+                    storage
+                        .string(wrap_provenance::STREAM)
                         .map_err(storage_error)?,
                     bytes,
                 ),
@@ -520,6 +554,11 @@ where
             crate::model::document::HWP3_EXTERNAL_REALIGN_STREAM_PATH.to_string(),
             b"1".to_vec(),
         ));
+    }
+    let first_margins = crate::model::first_version_margins::HWP_STREAM;
+    extra_streams.retain(|(path, _)| path != first_margins);
+    if let Some(bytes) = crate::model::first_version_margins::hwp_stream(doc) {
+        extra_streams.push((first_margins.to_string(), bytes));
     }
     extra_streams.retain(|(path, _)| path != crate::model::native_font_program::HWP_STREAM);
     if let Some(bytes) = crate::model::native_font_program::encode_with_storage(
@@ -619,6 +658,7 @@ where
                     .map_err(storage_error)?,
                 reason: ContentLossReason::RawPassthroughUnavailable,
                 resource_id: None,
+                places: None,
             },
             storage,
         )
@@ -627,11 +667,13 @@ where
 
 /// 편집된 HWP5의 미리보기에는 이전 본문이 남지 않게 한다.
 /// 무편집 원본의 미리보기는 그대로 보존한다.
-fn supplement_preview(doc: &Document) -> Option<Preview> {
+fn supplement_preview(doc: &Document, reuses_raw: &[bool]) -> Option<Preview> {
     if doc.provenance.format == crate::model::provenance::SourceFormat::Hwp5
-        && doc.sections.iter().any(|section| {
-            section.raw_provenance.is_some() && !section.raw_provenance_permits_reuse()
-        })
+        && doc
+            .sections
+            .iter()
+            .zip(reuses_raw)
+            .any(|(section, reuses_raw)| section.raw_provenance.is_some() && !reuses_raw)
     {
         let text = build_preview_text(doc);
         // An absent preview remains absent when there is no body text to

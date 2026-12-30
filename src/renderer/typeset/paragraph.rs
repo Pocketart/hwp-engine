@@ -341,7 +341,7 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
                         .map(|line| line.vertical_pos)
                 })
         };
-        if std::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
             eprintln!(
                 "DIAG_SPLIT_BUDGET pi={para_idx} page={} line={cursor_line} entry={on_entry_page} reserve={reserve} available={avail_for_lines} current={}",
                 st.pages.len(), st.current_height,
@@ -461,7 +461,7 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
                     (avail_for_lines - previous.map_or(0.0, |previous| previous.cost)).max(0.0);
                 let (candidate, used) = scan_with(level_avail, cap);
                 let valid = previous.is_none_or(|previous| candidate.end_line >= previous.line + 2);
-                if std::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() {
+                if crate::diagnostics::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() {
                     eprintln!(
                         "DIAG_OWN_NOTES pi={para_idx} cursor={cursor_line} level={level} cap={cap:?} avail={level_avail:.1} end={} valid={valid}",
                         candidate.end_line
@@ -556,7 +556,7 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
             }
         }
         content::record_first_fragment_origin(st, &fragment.item, paragraphs);
-        if std::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
             eprintln!(
                 "DIAG_FRAGMENT_COMMIT pi={} current={} height={} content={:?} item={:?}",
                 para_idx,
@@ -793,7 +793,7 @@ pub(super) fn place_fitted_paragraph_with_storage<S: crate::storage::Storage>(
         })
         .unwrap_or(0.0);
     let advance = advance - absorbed_spacing_before;
-    if std::env::var("RHWP_DIAG_ADV").is_ok() {
+    if crate::diagnostics::env::var("RHWP_DIAG_ADV").is_ok() {
         eprintln!(
             "DIAG_ADV pi={} adv={:.1} total={:.1} h4f={:.1} sb={:.1} sa={:.1} cur={:.1} columns={} page_base={:?} lazy_base={:?} dirty={} trim_before={} stored_successor={:?} stored_guide={:?}",
             para_idx,
@@ -1350,7 +1350,7 @@ pub(super) fn prepare_fit_budget_with_storage<S: crate::storage::Storage>(
     }
 
     // [#2243 진단] 문단 진입 시 누적 높이 — 항목별 실소비 델타 추적용. 동작 불변.
-    if std::env::var("RHWP_DIAG_FLOW").is_ok() {
+    if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
         eprintln!(
             "DIAG_FLOW pi={} cur_h={:.1} page={} items={} ct={:?} col={} start={} anchor={} page_base={:?} lazy_base={:?} stored={} dirty={} first={:?}",
             para_idx,

@@ -14,10 +14,11 @@ use crate::model::{
 
 pub(super) fn prepare_section<'a>(
     section: &'a Section,
+    reuses_raw: bool,
     document: &Document,
     allocator: &mut Option<Allocator>,
 ) -> Result<Cow<'a, Section>, SerializeError> {
-    if section.raw_provenance_permits_reuse() || !identity::has_unassigned_forms(section) {
+    if reuses_raw || !identity::has_unassigned_forms(section) {
         return Ok(Cow::Borrowed(section));
     }
     // All sections (including raw-reused and later sections) reserve their IDs.

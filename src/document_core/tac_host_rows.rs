@@ -238,7 +238,7 @@ impl DocumentCore {
         for index in shifted {
             self.mark_paragraph_dirty(section_idx, index);
         }
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_in_object(section_idx, para_idx);
         true
     }
 }

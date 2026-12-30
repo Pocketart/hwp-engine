@@ -75,7 +75,7 @@ impl LayoutEngine {
                     .iter()
                     .any(|control| matches!(control, Control::Table(_)))
             }) else {
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SCAN DEFER_WRAPPER_PREFIX? r={} c={} child_paras={} inner_table_para=none",
                         row,
@@ -92,7 +92,7 @@ impl LayoutEngine {
                     && !unit.mixed_nested_trailing
                     && unit.mixed_nested_source_para_idx == Some(first_inner_table_para)
             }) else {
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SCAN DEFER_WRAPPER_PREFIX? r={} c={} child_inner_para={} units={} mixed_sources={:?}",
                         row,
@@ -117,7 +117,7 @@ impl LayoutEngine {
                 .copied()
                 .unwrap_or(wrapper_units.len())
                 .min(wrapper_units.len());
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                     "DIAG_SCAN DEFER_WRAPPER_PREFIX? r={} c={} inner_start={} partial_end={} start_cut={:?} end_cut={:?}",
                     row, wrapper_cell.col, inner_table_start, partial_end, start_cut, end_cut,
@@ -152,7 +152,7 @@ impl LayoutEngine {
             // 갱신되지 않은 경로가 있다. 현재 `TypesetState`가 보유한 fresh 본문
             // 높이를 호출자가 넘겨야 실제 다음 페이지 수용성을 판정할 수 있다.
             let body_height = fresh_body_height;
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                     "DIAG_SCAN DEFER_WRAPPER_PREFIX_FIT r={} prefix={:.1} body={:.1} prefix_end={:?}",
                     row, prefix_height, body_height, prefix_end,

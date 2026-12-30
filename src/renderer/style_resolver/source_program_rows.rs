@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SourceProgramRowOwner {
     /// 유형을 명시한 HWPX TTF와 변경 추적 0x08이 없는 현재 프로그램 조판.
     DeclaredTrueType,
@@ -19,7 +19,7 @@ pub(super) fn refresh_with_storage<S: storage::Storage>(
     environment: Option<&super::super::font_environment::FontEnvironment>,
     storage: &S,
 ) -> Result<(), S::Error> {
-    let trace = std::env::var("RHWP_DIAG_SOURCE_PROGRAM").ok();
+    let trace = crate::diagnostics::env::var("RHWP_DIAG_SOURCE_PROGRAM").ok();
     styles.source_program_projection_slots = Default::default();
     // #8639의 양방향 한컴 Print와 구판/현재 HWPX의 독립 0→8 Print 대조:
     // 0x08이면 같은 가로 상자의 저장 줄을 유지한다. 대체 선언의 유무가
@@ -80,7 +80,7 @@ pub(super) fn refresh_with_storage<S: storage::Storage>(
             }
             if trace
                 .as_ref()
-                .is_some_and(|filter| filter == "all" || font.name.contains(filter))
+                .is_some_and(|filter| *filter == "all" || font.name.contains(filter))
             {
                 eprintln!("SOURCE_PROGRAM shape={shape_id} lang={language} declared_hwpx_ttf={declared_hwpx_ttf} source={:?} primary={primary:?} alt={} subst={:?} metric={:?} original_glyph={:?} trusted={} verified={} source_ttf={}", font.name, font.alt_type, font.subst_font.as_ref().map(|subst| (subst.font_type, &subst.face)), style.metric_face_for_lang(language), style.original_glyph_metric_face_for_lang(language), style.font_metric_trusted_for_lang(language), super::super::layout::verified_source_projection_face(primary, style.bold, style.italic), style.source_ttf_for_lang(language));
             }
@@ -139,4 +139,17 @@ pub(super) fn refresh_with_storage<S: storage::Storage>(
         }
     }
     Ok(())
+}
+
+/// An HWPX file names the type of each font. `resolve_styles_with_environment` uses this type, but
+/// `try_resolve_styles_for_document` does not, so the opening of a file calls this function too.
+pub(crate) fn use_declared_source_programs<S: storage::Storage>(
+    document: &Document,
+    styles: &mut ResolvedStyleSet,
+    storage: &S,
+) -> Result<(), S::Error> {
+    if document.provenance.format != crate::model::provenance::SourceFormat::Hwpx {
+        return Ok(());
+    }
+    refresh_with_storage(&document.doc_info, styles, true, None, storage)
 }

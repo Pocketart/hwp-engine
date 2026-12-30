@@ -86,6 +86,10 @@ class FakeWasm {
     return { ok: true, charOffset: args[2], documentPaginationPending: false, flowChanged: false };
   }
   deleteTextInCellByPath(...args) { this.calls.push({ name: 'delete-cell', args }); }
+  replaceTextInCellByPathDeferredPagination(...args) {
+    this.calls.push({ name: 'delete-cell', args });
+    return { ok: true, charOffset: args[3], paginationDeferred: true, cellFlowChanged: false, focusedPageTreePatched: false };
+  }
   insertText(...args) { this.calls.push({ name: 'insert', args }); }
   insertTextInCellByPath(...args) { this.calls.push({ name: 'insert-cell', args }); }
 

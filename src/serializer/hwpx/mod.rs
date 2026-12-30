@@ -18,6 +18,7 @@ pub mod field;
 pub mod fixtures;
 pub mod form;
 pub mod header;
+mod letter_formats;
 pub mod master_page;
 pub mod package_check;
 pub mod picture;
@@ -27,6 +28,7 @@ pub mod section;
 pub mod shape;
 pub mod static_assets;
 pub mod table;
+mod tracked_changes;
 pub mod utils;
 pub mod writer;
 
@@ -68,6 +70,7 @@ fn reusable_deflate(
             .then_some(entry);
     }
     let stored = data.load_raw().filter(|stored| stored.compressed)?;
+    crate::diagnostics::file_counters::record_image_decompressed();
     let mut inflated =
         flate2::CrcReader::new(flate2::read::DeflateDecoder::new(stored.bytes.as_slice()));
     let inflated_size = std::io::copy(
@@ -137,8 +140,17 @@ where
 {
     use static_assets::*;
 
+    let (doc, lost) = tracked_changes::with_hidden_text(doc);
+    let doc = &*doc;
+
     // 1-pass: ID 풀 구성
     let mut ctx = SerializeContext::try_collect_from_document(doc, storage, reservation)?;
+    ctx.define_letter_formats(doc, storage)?;
+    for section in lost {
+        ctx.content_loss
+            .record_with_storage(tracked_changes::hidden_text_loss(section), storage)
+            .map_err(context::context_error)?;
+    }
 
     // 1. mimetype (반드시 최초 엔트리, STORED, extra field 없음)
     z.write_stored("mimetype", b"application/hwp+zip")?;
@@ -372,6 +384,25 @@ where
                     entry.bin_data_id
                 ))
             })?;
+        let href = storage
+            .string(&entry.href)
+            .map_err(context::context_error)?;
+        storage
+            .reserve_set(&mut zip_bin_entries, 1)
+            .map_err(context::context_error)?;
+        zip_bin_entries.insert(href);
+        // An unchanged image is not loaded. An OLE object can get four more bytes below.
+        if !data.extension.eq_ignore_ascii_case("ole") {
+            if let Some(raw) = data.data.load_checked_deflate() {
+                z.write_precompressed_deflated(
+                    &entry.href,
+                    raw.crc32,
+                    raw.uncompressed_size,
+                    &raw.compressed_bytes,
+                )?;
+                continue;
+            }
+        }
         // [Issue #3547] OLE Storage 복원: HWPX 파서(`normalize_ole_bytes`)는 내부 OLE 의
         // 선두 4-byte LE size prefix 를 제거한다. 재부착 없이 쓰면 한컴이 CFB 매직
         // (D0CF11E0)을 OLE 개체 크기(~3.75GB)로 오인하여 "메모리 부족" 오류가 발생한다.
@@ -426,13 +457,6 @@ where
             )?,
             None => z.write_deflated(&entry.href, &payload)?,
         }
-        let href = storage
-            .string(&entry.href)
-            .map_err(context::context_error)?;
-        storage
-            .reserve_set(&mut zip_bin_entries, 1)
-            .map_err(context::context_error)?;
-        zip_bin_entries.insert(href);
     }
 
     // 8-1. [#3546] OOXML 차트 파트 — Chart/chartN.xml 바이트 원형 방출.
@@ -522,6 +546,10 @@ where
     if let Some(marker) = doc.hwpx_aux_entry(HWP5_ORIGIN_HWPX_MARKER_PATH) {
         z.write_deflated(HWP5_ORIGIN_HWPX_MARKER_PATH, marker)?;
     }
+    let first_margins = crate::model::first_version_margins::HWPX_PART;
+    if let Some(marker) = doc.hwpx_aux_entry(first_margins) {
+        z.write_deflated(first_margins, marker)?;
+    }
     // [#9039] HWP 줄 규칙을 쓰는 HWPX 계보(`/RhwpHwpxOrigin` = 1) — 다시 열 때 같은 저장
     // 줄을 XML 규칙으로 다시 짜지 않도록 값을 그대로 옮긴다.
     if let Some(marker) = doc.hwpx_origin_hwp_line_rules() {
@@ -554,6 +582,13 @@ where
             crate::model::document::HWP3_EXTERNAL_REALIGN_HWPX_PATH,
             b"1",
         )?;
+    }
+
+    if ctx.undefined_char_shapes > 0 {
+        let loss = ContentLoss::undefined_letter_format(ctx.undefined_char_shapes);
+        ctx.content_loss
+            .record_with_storage(loss, storage)
+            .map_err(context::context_error)?;
     }
 
     // 참조 정합성 단언 (Stage 1+)

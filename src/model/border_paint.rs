@@ -1201,5 +1201,6 @@ pub(crate) fn native_editing_loss_with_storage<S: crate::storage::Storage>(
         path: storage.string("셀 테두리 그림 소유: rhwp 왕복 보존, 한컴 편집 소유 미지원")?,
         reason: ContentLossReason::UnsupportedByOutputFormat,
         resource_id: None,
+        places: None,
     })
 }

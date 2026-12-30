@@ -1458,12 +1458,13 @@ pub(crate) fn plan_square_table_host(
         dpi,
         allow_opening_stored_rows && style.head_type == crate::model::style::HeadType::None,
     );
-    let spacing_before =
-        if para.line_segs.is_empty() && std::env::var("RHWP_EXP_BODY_FRESH").is_err() {
-            0.0
-        } else {
-            style.spacing_before
-        };
+    let spacing_before = if para.line_segs.is_empty()
+        && crate::diagnostics::env::var("RHWP_EXP_BODY_FRESH").is_err()
+    {
+        0.0
+    } else {
+        style.spacing_before
+    };
     let geometry = |anchor_offset_hwp| {
         let outer_top = hwpunit_to_px(
             signed_hwpunit(c.vertical_offset).saturating_add(anchor_offset_hwp),

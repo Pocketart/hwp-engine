@@ -7,6 +7,13 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# The package uses the SIMD instructions of WebAssembly. RHWP_WASM_SIMD=0 makes a package for
+# browsers without them.
+$simd = if ([string]::IsNullOrEmpty($env:RHWP_WASM_SIMD)) { '1' } else { $env:RHWP_WASM_SIMD }
+if ($simd -notin '0', '1') {
+    throw 'RHWP_WASM_SIMD must be 0 or 1'
+}
+
 function Resolve-Application([string]$Name) {
     return (Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 }
@@ -27,6 +34,8 @@ $shimWasmPack = Join-Path $shimDirectory (Split-Path -Leaf $wasmPack)
 $previousPath = $env:PATH
 $hadRealCargo = Test-Path Env:RHWP_WASM_PACK_REAL_CARGO
 $previousRealCargo = $env:RHWP_WASM_PACK_REAL_CARGO
+$hadRustFlags = Test-Path Env:RUSTFLAGS
+$previousRustFlags = $env:RUSTFLAGS
 $exitCode = 1
 
 New-Item -ItemType Directory -Path $shimDirectory -Force | Out-Null
@@ -67,12 +76,20 @@ try {
     }
     $env:PATH = "$shimDirectory;$previousPath"
     $env:RHWP_WASM_PACK_REAL_CARGO = $realCargo
+    if ($simd -eq '1') {
+        $env:RUSTFLAGS = "$previousRustFlags -C target-feature=+simd128".Trim()
+    }
     # Windows searches the wasm-pack executable directory before PATH. Run a
     # temporary sibling copy so cargo_metadata resolves this proxy cargo.exe.
     & $shimWasmPack @arguments
     $exitCode = $LASTEXITCODE
 } finally {
     $env:PATH = $previousPath
+    if ($hadRustFlags) {
+        $env:RUSTFLAGS = $previousRustFlags
+    } else {
+        Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
+    }
     if ($hadRealCargo) {
         $env:RHWP_WASM_PACK_REAL_CARGO = $previousRealCargo
     } else {

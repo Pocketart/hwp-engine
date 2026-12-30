@@ -689,6 +689,9 @@ pub(crate) fn section_body_fully_hidden(
     {
         return false;
     }
+    if section.section_def.tracked.hidden_by.is_some() {
+        return true;
+    }
     let Some(data) = section.raw_stream.as_deref() else {
         return false;
     };

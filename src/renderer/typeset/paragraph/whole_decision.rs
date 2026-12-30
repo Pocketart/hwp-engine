@@ -77,7 +77,7 @@ pub(in crate::renderer::typeset) fn decide_whole_fit(
     let stored_vpos_rewind_break = stored_vpos_rewind_break && !reconsider_synthetic_break;
     let stored_vpos_rewind_overflow_break =
         stored_vpos_rewind_overflow_break && !reconsider_synthetic_break;
-    if std::env::var("RHWP_DIAG_COMPAT24").is_ok()
+    if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok()
         && stored_vpos_rewinds(preceding_stored_vpos(paragraphs, para_idx), para)
     {
         eprintln!(
@@ -99,7 +99,7 @@ pub(in crate::renderer::typeset) fn decide_whole_fit(
     let hangul2024_blank_spill = st.profile.hangul2024_layout()
         && st.hangul2024_spill_para == Some(para_idx)
         && !st.current_items.is_empty();
-    if std::env::var("RHWP_DIAG_6031").is_ok()
+    if crate::diagnostics::env::var("RHWP_DIAG_6031").is_ok()
         && st.current_height + page_end_fit_height > available
     {
         eprintln!(

@@ -1420,7 +1420,7 @@ impl DocumentCore {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
-        if self.viewport_layout.is_some() {
+        if self.viewport_layout.is_some() || self.first_layout_waits() {
             self.composed.clear();
             self.composed
                 .resize_with(self.document.sections.len(), Vec::new);
@@ -5211,6 +5211,43 @@ impl DocumentCore {
         self.invalidate_render_normalization_section(section_idx);
     }
 
+    /// For an edit of body text that knows which paragraphs it changed, and if the text after them
+    /// moves.
+    fn mark_section_dirty_here(
+        &mut self,
+        section_idx: usize,
+        paragraphs: std::ops::RangeInclusive<usize>,
+        moves: bool,
+    ) {
+        let known = self.render_normalization.edits.take(section_idx);
+        self.mark_section_dirty(section_idx);
+        self.render_normalization.edits.restore(section_idx, known);
+        self.keep_saved_rules_after_text_edit(section_idx, paragraphs, moves);
+    }
+
+    /// For an edit of text in a table or an object of this paragraph.
+    pub(crate) fn mark_section_dirty_in_object(&mut self, section_idx: usize, paragraph: usize) {
+        self.mark_dirty_in_object(section_idx, paragraph, Self::mark_section_dirty);
+    }
+
+    /// The same, for an edit that does not make the normalized copy again.
+    pub(crate) fn mark_pages_dirty_in_object(&mut self, section_idx: usize, paragraph: usize) {
+        self.mark_dirty_in_object(section_idx, paragraph, Self::mark_section_pagination_dirty);
+    }
+
+    fn mark_dirty_in_object(
+        &mut self,
+        section_idx: usize,
+        paragraph: usize,
+        mark: fn(&mut Self, usize),
+    ) {
+        let mut known = self.render_normalization.edits.take(section_idx);
+        mark(self, section_idx);
+        known.changed_in_object(paragraph);
+        self.render_normalization.edits.restore(section_idx, known);
+        self.leave_saved_rules(section_idx);
+    }
+
     /// 구조가 안정적인 path edit에서 pagination만 dirty로 표시한다.
     ///
     /// 렌더 정규화의 section revision은 구조/기하 변경을 뜻하므로 여기서는 유지한다.
@@ -5219,11 +5256,15 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.leave_saved_rules(section_idx);
+        self.render_normalization.edits.forget(section_idx);
+        self.forget_kept_positions(section_idx);
         // 문단 dirty는 건드리지 않음 (셀 편집 시 문단 재측정 불필요)
     }
 
     /// section 구조·페이지 기하 변경으로 해당 normalization projection을 무효화한다.
     pub(crate) fn invalidate_render_normalization_section(&mut self, section_idx: usize) {
+        self.render_normalization.edits.known(section_idx).copy = None;
         if self.render_normalization.section_revisions.len() <= section_idx {
             self.render_normalization
                 .section_revisions
@@ -5257,8 +5298,8 @@ impl DocumentCore {
     /// 단일 문단만 재조판한다.
     pub(crate) fn recompose_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
-        self.compose_edited_paragraph(section_idx, para_idx);
-        self.mark_section_dirty(section_idx);
+        let moves = self.compose_edited_paragraph(section_idx, para_idx);
+        self.mark_section_dirty_here(section_idx, para_idx..=para_idx, moves);
         self.mark_paragraph_dirty(section_idx, para_idx);
     }
 
@@ -5269,17 +5310,19 @@ impl DocumentCore {
         page: u32,
         kept: Option<PageBeforeEdit>,
     ) -> Option<FocusedPageTreePatch> {
-        self.compose_edited_paragraph(section_idx, para_idx);
+        let moves = self.compose_edited_paragraph(section_idx, para_idx);
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
+        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx, moves);
         self.invalidate_page_tree_cache_page(page);
         self.keep_page_after_edit(page, section_idx, para_idx, kept?)
     }
 
-    fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) {
+    /// Returns true if the paragraph can have a new height.
+    fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) -> bool {
         if self.viewport_layout.is_some() && para_idx >= self.composed[section_idx].len() {
             // The edited source will be composed when this paragraph is reached.
-            return;
+            return true;
         }
         let _tabs = self.styles.section_tab_scope(
             self.document.sections[section_idx]
@@ -5288,8 +5331,14 @@ impl DocumentCore {
             self.dpi,
         );
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
-        self.composed[section_idx][para_idx] =
-            compose_paragraph_with_horizontal_shaping(para, &self.styles);
+        let new = compose_paragraph_with_horizontal_shaping(para, &self.styles);
+        let old = std::mem::replace(&mut self.composed[section_idx][para_idx], new);
+        let lines = |paragraph: &ComposedParagraph| -> Vec<(i32, i32)> {
+            (paragraph.lines.iter())
+                .map(|line| (line.line_height, line.line_spacing))
+                .collect()
+        };
+        lines(&old) != lines(&self.composed[section_idx][para_idx])
     }
 
     /// composed 벡터에 새 문단 항목을 삽입한다 (문단 분할/붙여넣기 후).
@@ -5308,7 +5357,7 @@ impl DocumentCore {
         let para = &self.document.sections[section_idx].paragraphs[para_idx];
         let composed = compose_paragraph_with_horizontal_shaping(para, &self.styles);
         self.composed[section_idx].insert(para_idx, composed);
-        self.mark_section_dirty(section_idx);
+        self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx, true);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용 (전체 재측정 회피)
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_insert(para_idx);
@@ -5342,7 +5391,8 @@ impl DocumentCore {
         if para_idx < self.composed[section_idx].len() {
             self.composed[section_idx].remove(para_idx);
         }
-        self.mark_section_dirty(section_idx);
+        let joined = para_idx.saturating_sub(1);
+        self.mark_section_dirty_here(section_idx, joined..=joined, true);
         // measured_sections: 인덱스 조정으로 기존 측정값 재사용
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_remove(para_idx);
@@ -5524,6 +5574,7 @@ impl DocumentCore {
 
     /// 모든 구역을 dirty로 표시한다.
     pub(crate) fn mark_all_sections_dirty(&mut self) {
+        self.render_normalization.edits.forget_all();
         for d in &mut self.dirty_sections {
             *d = true;
         }
@@ -5635,7 +5686,7 @@ impl DocumentCore {
                 }
             },
         };
-        let profile = self.effective_layout_profile();
+        let profile = self.section_layout_profile(section_index);
         let hwp3_origin_flow_spacing_before = uses_hwp3_origin_flow_spacing_before(&self.document);
         let measurer = HeightMeasurer::new(self.dpi)
             .with_hwp3_variant(profile.hwp3_layout())
@@ -5664,9 +5715,7 @@ impl DocumentCore {
                 composed,
                 &self.styles,
                 &self.measured_sections[section_index],
-                self.dirty_paragraphs
-                    .get(section_index)
-                    .and_then(|dirty| dirty.as_deref()),
+                self.paragraphs_to_measure(section_index),
                 Some(column_width),
             )
         } else {
@@ -5842,6 +5891,7 @@ impl DocumentCore {
                     endnote_between_notes_hu: 0,
                     endnote_separator_above_hu: 0,
                     endnote_separator_below_hu: 0,
+                    control_pages: Default::default(),
                 });
         }
         self.pagination[section_index] = result;
@@ -5868,6 +5918,8 @@ impl DocumentCore {
             .resize_with(self.document.sections.len(), || None);
         let paragraph_count = self.document.sections[section_index].paragraphs.len();
         self.dirty_paragraphs[section_index] = Some(vec![false; paragraph_count]);
+        let known = self.render_normalization.edits.known(section_index);
+        known.measure_all = false;
         self.para_column_map
             .resize_with(self.document.sections.len(), Vec::new);
         self.para_column_map[section_index] = vec![0; paragraph_count];
@@ -6004,6 +6056,16 @@ impl DocumentCore {
         clean_prefix: usize,
     ) -> Result<(), S::Error> {
         self.pending_pagination_job = None;
+        self.kept_layout = None;
+        if self.first_layout_waits() {
+            return Ok(());
+        }
+        if self.dirty_sections.iter().all(|&dirty| dirty) {
+            crate::diagnostics::browser_width_counters::record_full_layout();
+        }
+        let all_new = self.measured_tables.is_empty() && self.dirty_sections.iter().all(|&d| d);
+        self.edit_styles
+            .pages_get(self.effective_layout_profile(), all_new);
         let sec_count = self.document.sections.len().max(1);
         let empty_breaks: Vec<std::collections::HashSet<usize>> = {
             let mut out = storage.vec(sec_count)?;
@@ -6059,17 +6121,18 @@ impl DocumentCore {
         // [#7436] 편집으로 문단이 늘거나 줄면 뒤 번호가 바뀐다. 측정·배치 전에 문서 순서로
         // 번호 문자열을 다시 정해 두 경로가 같은 값을 쓰게 한다.
         if viewport.as_ref().is_none_or(|(state, _)| !state.started) {
-            crate::renderer::layout::assign_numbering_markers(
+            let changed = crate::renderer::layout::assign_numbering_markers(
                 &mut self.document.sections,
                 &self.styles,
             );
+            self.normalize_new_markers(&changed);
         }
         if let Some((state, _)) = viewport.as_mut() {
             state.started = true;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let issue2424_profile_enabled =
-            std::env::var("RHWP_2424_PROFILE").is_ok_and(|value| !value.is_empty() && value != "0");
+        let issue2424_profile_enabled = crate::diagnostics::env::var("RHWP_2424_PROFILE")
+            .is_ok_and(|value| !value.is_empty() && value != "0");
         #[cfg(target_arch = "wasm32")]
         let issue2424_profile_enabled = false;
         let issue2424_pass_started = issue2424_profile_enabled.then(std::time::Instant::now);
@@ -6166,13 +6229,12 @@ impl DocumentCore {
         // 판단은 Document::layout_profile 이 단일 소유 (Issue #1770 규칙 승계).
         // 세션 호환 모드(hangul2024)는 effective_layout_profile 이 합성한다.
         let profile = self.effective_layout_profile();
-        let measurer = HeightMeasurer::new(self.dpi)
+        let mut measurer = HeightMeasurer::new(self.dpi)
             .with_hwp3_variant(profile.hwp3_layout())
             .with_stored_geometry_policy(profile.stored_geometry_policy())
             .with_native_hwp5(profile.hwp5_stored_pagination_layout())
             .with_hwpx_stored_layout(profile.hwpx_stored_layout())
             .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
-            .with_session_edited(profile.session_edited())
             .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
             .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay));
 
@@ -6226,6 +6288,7 @@ impl DocumentCore {
                     endnote_between_notes_hu: 0,
                     endnote_separator_above_hu: 0,
                     endnote_separator_below_hu: 0,
+                    control_pages: Default::default(),
                 },
             )?;
         }
@@ -6309,7 +6372,24 @@ impl DocumentCore {
             let _tabs = self
                 .styles
                 .section_tab_scope(section.section_def.default_tab_spacing, self.dpi);
-            if !self.dirty_sections[idx] {
+            let received = super::section_carry::Received {
+                page_number_pos: crate::storage::try_clone(&carry_page_number_pos, storage)?,
+                last_page_number: carry_last_page_number,
+                headers: (
+                    crate::storage::try_clone(&carry_header_odd, storage)?,
+                    crate::storage::try_clone(&carry_header_even, storage)?,
+                ),
+                footers: (
+                    crate::storage::try_clone(&carry_footer_odd, storage)?,
+                    crate::storage::try_clone(&carry_footer_even, storage)?,
+                ),
+                master_pages: (
+                    crate::storage::try_clone(&carry_master_odd, storage)?,
+                    crate::storage::try_clone(&carry_master_even, storage)?,
+                ),
+            };
+            let clean = !self.dirty_sections[idx];
+            if clean && (viewport.is_some() || !self.section_carries.changed(idx, &received)) {
                 // dirty가 아닌 구역에서도 carry를 업데이트
                 if let Some(pages) = self.pagination.get(idx) {
                     if let Some(last) = pages.pages.last() {
@@ -6362,12 +6442,26 @@ impl DocumentCore {
                 }
             };
 
+            // Only the values from other sections are new. A filler page of HWP3 depends on them.
+            let keeps_pages = clean
+                && !should_insert_hwp3_title_filler_page(true, idx, section, 1)
+                && self
+                    .section_carries
+                    .restore(idx, &mut self.pagination[idx], storage)?;
+
+            // An edit in a different section does not change the layout rules of this one.
+            let profile = self.section_layout_profile(idx);
+            measurer.set_session_edited(profile.session_edited());
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
-            let kept_measures = self.render_normalization.kept_measures.begin_pass(idx);
+            let kept_measures = if keeps_pages {
+                self.render_normalization.kept_measures.same_pass(idx)
+            } else {
+                self.render_normalization.kept_measures.begin_pass(idx)
+            };
             // A viewport measures a section in parts and keeps those itself.
             if viewport.is_none() {
                 if self.measured_sections[idx].fallback_paragraphs.is_empty()
-                    || self.dirty_paragraphs[idx].is_none()
+                    || self.paragraphs_to_measure(idx).is_none()
                 {
                     kept_measures.measures_all_tables();
                 }
@@ -6375,7 +6469,15 @@ impl DocumentCore {
             }
             // 증분 측정: 이전 측정 데이터가 있으면 문단/표 수준 선택적 캐싱
             let issue2424_measure_started = issue2424_profile_enabled.then(std::time::Instant::now);
-            let measured = if viewport.is_some() {
+            let measured = if keeps_pages {
+                std::mem::replace(
+                    &mut self.measured_sections[idx],
+                    MeasuredSection {
+                        fallback_paragraphs: Vec::new(),
+                        tables: Vec::new(),
+                    },
+                )
+            } else if viewport.is_some() {
                 let columns = Self::find_initial_column_def(para_src);
                 let frame =
                     crate::renderer::page_layout::PageLayoutInfo::from_page_def_with_storage(
@@ -6416,10 +6518,7 @@ impl DocumentCore {
                 )?;
                 measured
             } else if !self.measured_sections[idx].fallback_paragraphs.is_empty() {
-                let dirty_paras = self
-                    .dirty_paragraphs
-                    .get(idx)
-                    .and_then(|opt| opt.as_deref());
+                let dirty_paras = self.paragraphs_to_measure(idx);
                 let column_def_sel = Self::find_initial_column_def(para_src);
                 let layout_sel =
                     crate::renderer::page_layout::PageLayoutInfo::from_page_def_with_storage(
@@ -6473,7 +6572,7 @@ impl DocumentCore {
                 || uses_hwp3_origin_page_tolerance(&self.document);
             let column_def = Self::find_initial_column_def(para_src);
             // TypesetEngine을 main pagination으로 사용. RHWP_USE_PAGINATOR=1 로 fallback 가능.
-            let use_paginator = std::env::var("RHWP_USE_PAGINATOR")
+            let use_paginator = crate::diagnostics::env::var("RHWP_USE_PAGINATOR")
                 .map(|v| v == "1")
                 .unwrap_or(false);
             let mut section_done = true;
@@ -6485,10 +6584,15 @@ impl DocumentCore {
                     section,
                     &self.document.doc_info,
                 );
-            let mut result = if hidden_review_section {
+            if hidden_review_section || use_paginator || viewport.is_some() {
+                self.render_normalization.restarts.forget(idx);
+            }
+            let mut result = if keeps_pages {
+                std::mem::take(&mut self.pagination[idx])
+            } else if hidden_review_section {
                 crate::renderer::pagination::PaginationResult::default()
             } else if use_paginator && viewport.is_none() {
-                let profile = self.document.layout_profile();
+                let profile = self.document.section_layout_profile(idx);
                 paginator.paginate_with_measured_profile_with_storage(
                     para_src,
                     &measured,
@@ -6661,11 +6765,22 @@ impl DocumentCore {
                         pages
                     }
                 } else {
-                    make_engine().run_layout_input_with_storage(
-                        &input,
-                        endnote_deferral,
-                        storage,
-                    )?
+                    let engine = make_engine();
+                    if input.force_break_before.is_empty() {
+                        let change = self.render_normalization.edits.known(idx).change;
+                        self.render_normalization.restarts.lay_out(
+                            &engine,
+                            &input,
+                            change,
+                            norm.is_some(),
+                            endnote_deferral,
+                            self.dpi,
+                            storage,
+                        )?
+                    } else {
+                        self.render_normalization.restarts.forget(idx);
+                        engine.run_layout_input_with_storage(&input, endnote_deferral, storage)?
+                    }
                 }
             };
             if let Some(started) = issue2424_typeset_started {
@@ -6686,6 +6801,7 @@ impl DocumentCore {
             ) {
                 insert_hwp3_title_filler_page(&mut result, idx);
             }
+            self.section_carries.keep(idx, received, &result, storage)?;
 
             self.measured_tables[idx] = crate::storage::try_clone(&measured.tables, storage)?;
             storage.reserve(
@@ -7029,6 +7145,13 @@ impl DocumentCore {
             }
             self.pagination[idx] = result;
             self.dirty_sections[idx] = !section_done;
+            let known = self.render_normalization.edits.known(idx);
+            known.saved_rules = !section.layout_edited();
+            known.measure_all = false;
+            if !keeps_pages {
+                known.change =
+                    (viewport.is_none()).then_some(super::section_edits::Change::NOTHING);
+            }
             // 문단 dirty 비트맵 초기화 (모든 문단 clean)
             let para_count = section.paragraphs.len();
             self.dirty_paragraphs[idx] = Some(storage.filled(para_count, false)?);
@@ -7129,6 +7252,7 @@ impl DocumentCore {
                 state.started = false;
                 for result in self.pagination.iter_mut().skip(state.section) {
                     result.pages.clear();
+                    result.control_pages.forget();
                 }
                 self.dirty_sections[state.section..].fill(true);
                 self.measured_sections.truncate(state.section);
@@ -7201,6 +7325,8 @@ impl DocumentCore {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
+        // An edit can call this before it marks the section.
+        self.render_normalization.edits.forget_missing_copies();
         self.compute_render_normalized_range_with_storage(None, storage)
     }
 
@@ -7224,7 +7350,12 @@ impl DocumentCore {
         storage.reserve(&mut previous, additional)?;
         previous.resize_with(sec_count, || None);
         let mut out = storage.vec(sec_count)?;
-        for idx in 0..sec_count {
+        let document_profile = profile;
+        // Each section is tried with a window around the edit first, and then as a whole.
+        for (idx, whole) in (0..sec_count).flat_map(|idx| [(idx, false), (idx, true)]) {
+            if out.len() > idx {
+                continue;
+            }
             if active.is_some_and(|section| section != idx) {
                 storage.push(&mut out, previous[idx].take())?;
                 continue;
@@ -7237,14 +7368,60 @@ impl DocumentCore {
                 storage.push(&mut out, previous[idx].take())?;
                 continue;
             }
+            let profile = self.section_layout_profile(idx);
+            let this_state = super::section_edits::NoCopy {
+                revision: source_revision,
+                section: profile,
+                document: document_profile,
+            };
+            if active.is_none()
+                && previous[idx].is_none()
+                && !self.dirty_sections.get(idx).copied().unwrap_or(true)
+                && self.render_normalization.edits.known(idx).no_copy == Some(this_state)
+            {
+                storage.push(&mut out, None)?;
+                continue;
+            }
             let section = &self.document.sections[idx];
+            if !whole && self.render_normalization.edits.known(idx).copy.is_none() {
+                continue;
+            }
+            let rules = super::copy_window::CopyRules {
+                section: profile,
+                document: document_profile,
+                owns_line_cache: !profile.hwp3_layout() && self.owns_section_line_cache(idx),
+            };
+            let window = if whole {
+                None
+            } else {
+                let facts = self.render_normalization.edits.copy_facts(idx);
+                let window = facts.and_then(|facts| {
+                    super::copy_window::CopyWindow::around_edit(
+                        facts,
+                        rules,
+                        section,
+                        Self::find_initial_column_def,
+                        self.paragraphs_to_measure(idx),
+                        previous[idx].as_mut(),
+                    )
+                });
+                if window.is_none() {
+                    continue;
+                }
+                window
+            };
+            let source = match &window {
+                Some(window) => &section.paragraphs[window.given.clone()],
+                None => &section.paragraphs[..],
+            };
+            crate::diagnostics::perf_counters::record_paragraphs_normalized(source.len());
             // 원고지 구역은 글 문단을 칸 격자로 짠다(렌더 사본에서만).
             let cell_grid = section.section_def.cell_grid();
             let pd = &section.section_def.page_def;
             let relative_tables = crate::renderer::render_normalization::paper_relative_tables::normalize_with_storage(
-                &section.paragraphs, pd, &self.styles, self.dpi, storage,
+                source, pd, &self.styles, self.dpi, storage,
             )?;
-            let relative_source = relative_tables.as_deref().unwrap_or(&section.paragraphs);
+            let relative_source = relative_tables.as_deref().unwrap_or(source);
             let cached_frames =
                 crate::renderer::render_normalization::cached_frame_owner::normalize_with_storage(
                     relative_source,
@@ -7269,7 +7446,13 @@ impl DocumentCore {
             };
             let stored_equation_ladder = if let Some(source) = equation_flow_source {
                 crate::renderer::render_normalization::stored_equation_ladder::normalize_with_storage(
-                    cached_frames.as_deref().unwrap_or(relative_source),
+                    // This step reads the full section, and it stops at the first paragraph that
+                    // does not belong to such a section.
+                    if window.is_some() {
+                        &section.paragraphs
+                    } else {
+                        cached_frames.as_deref().unwrap_or(relative_source)
+                    },
                     &self.document.doc_info,
                     pd,
                     source,
@@ -7278,6 +7461,13 @@ impl DocumentCore {
             } else {
                 None
             };
+            let full_section_steps = relative_tables.is_some()
+                || cached_frames.is_some()
+                || stored_equation_ladder.is_some()
+                || cell_grid.is_some();
+            if window.is_some() && full_section_steps {
+                continue;
+            }
             let source_paragraphs = stored_equation_ladder
                 .as_deref()
                 .or(cached_frames.as_deref())
@@ -7297,7 +7487,7 @@ impl DocumentCore {
                     .map(|(i, _)| i),
             )?;
             // [#2004] 표 셀 내부 부동 이미지 스택 검출(본문 스택과 별개 경로).
-            let has_cell_stack = source_paragraphs.iter().any(|p| {
+            let cell_stack = source_paragraphs.iter().position(|p| {
                 p.controls.iter().any(|ctrl| match ctrl {
                     Control::Table(table) => table.cells.iter().any(|cell| {
                         cell.paragraphs
@@ -7307,6 +7497,15 @@ impl DocumentCore {
                     _ => false,
                 })
             });
+            let has_cell_stack = cell_stack.is_some();
+            use crate::renderer::render_normalization::long_nested_tables;
+            let page = long_nested_tables::Page {
+                body_height: body_h_hu,
+                styles: &self.styles,
+                dpi: self.dpi,
+                storage,
+            };
+            let long_tables = long_nested_tables::hosts(source_paragraphs, &page)?;
             let math_tables =
                 crate::renderer::render_normalization::math_table::normalize_with_storage(
                     source_paragraphs,
@@ -7320,7 +7519,7 @@ impl DocumentCore {
                     storage,
                 )?;
             let text_metrics = if !profile.hwp3_layout() {
-                let owned_hwp5_cells = self.owns_section_line_cache(idx);
+                let owned_hwp5_cells = rules.owns_line_cache;
                 crate::renderer::render_normalization::stored_text_metrics::normalize_with_storage(
                     math_textboxes
                         .as_deref()
@@ -7368,9 +7567,17 @@ impl DocumentCore {
             let refresh_markers = (profile.hwp5_stored_pagination_layout()
                 || profile.hwpx_stored_layout())
                 && !profile.legacy_hwp3_stored_geometry();
+            let mut full_section_spacing = false;
+            let word_tail_source = text_metrics
+                .as_deref()
+                .or(math_textboxes.as_deref().or(math_tables.as_deref()))
+                .unwrap_or(source_paragraphs);
             let stored_word_tails = if !profile.session_edited() {
-                let settled =
-                    (self.render_normalization.kept_measures).settled_tables(idx, &self.styles);
+                let settled = (self.render_normalization.kept_measures).settled_tables(
+                    idx,
+                    &self.styles,
+                    window.is_none(),
+                );
                 // 구판 자체 변환본은 원 HWP의 줄을 보존했지만 XML 1.2의
                 // 여백 단위는 달라졌다. marker 2 이후와 한컴 원본은 제외한다.
                 let previous_margins = if self
@@ -7387,20 +7594,23 @@ impl DocumentCore {
                 } else {
                     None
                 };
-                crate::renderer::render_normalization::stored_word_tail::normalize_with_storage(
-                    text_metrics
-                        .as_deref()
-                        .or(math_textboxes.as_deref().or(math_tables.as_deref()))
-                        .unwrap_or(source_paragraphs),
+                let columns = match &window {
+                    Some(window) => window.columns.clone(),
+                    None => Self::find_initial_column_def(source_paragraphs),
+                };
+                let tails = crate::renderer::render_normalization::stored_word_tail::normalize_with_storage(
+                    word_tail_source,
                     &self.styles,
                     pd,
-                    &Self::find_initial_column_def(source_paragraphs),
+                    &columns,
                     refresh_markers,
                     self.dpi,
                     previous_margins.as_ref(),
                     Some(&settled),
                     storage,
-                )?
+                )?;
+                full_section_spacing = settled.rebuilt_spacing.get() || previous_margins.is_some();
+                tails
             } else {
                 None
             };
@@ -7410,8 +7620,19 @@ impl DocumentCore {
                 || stored_word_tails.is_some()
                 || math_textboxes.is_some()
                 || math_tables.is_some();
-            let unplaced_rows =
-                normalize_widthless_rows && section_has_unplaced_stored_rows(source_paragraphs);
+            let paragraph_geometry_changed = match &window {
+                None => paragraph_geometry_changed,
+                Some(window) => match window.new_geometry(paragraph_geometry_changed) {
+                    Some(changed) if !full_section_spacing => changed,
+                    _ => continue,
+                },
+            };
+            let unplaced_rows = normalize_widthless_rows
+                && section_has_unplaced_stored_rows(if window.is_some() {
+                    &section.paragraphs
+                } else {
+                    source_paragraphs
+                });
             let widthless: Vec<usize> = storage.collect(
                 source_paragraphs
                     .iter()
@@ -7457,26 +7678,84 @@ impl DocumentCore {
             // 자기 자리차지 표 띠에 걸친 저장 줄은 한컴이 띠 끝으로 내리고 같은 저장
             // 프레임의 뒤 사다리를 함께 민다. 측정·배치가 같은 사다리를 소비하도록
             // 렌더 사본의 저장 위치를 그 결과로 바꾼다.
-            let band_crossing = (profile.hwp5_stored_pagination_layout()
+            let crossing = if (profile.hwp5_stored_pagination_layout()
                 || profile.hwpx_stored_layout())
                 && !profile.session_edited()
-                && source_paragraphs.iter().enumerate().any(|(index, paragraph)| {
+            {
+                source_paragraphs.iter().enumerate().position(|(index, paragraph)| {
                     crate::renderer::render_normalization::stored_band_crossing_line::band_crossing_line_shift(
                         paragraph,
                         next_frame_vpos(source_paragraphs, index),
                     )
                     .is_some()
-                });
-            if matches.is_empty()
+                })
+            } else {
+                None
+            };
+            let band_crossing = crossing.is_some();
+            // Without facts, the next edit gives all paragraphs to the steps again. A document
+            // that is only opened keeps none.
+            let complete = source_revision > 0
+                && active.is_none()
+                && !full_section_steps
+                && !full_section_spacing;
+            let mut facts = super::copy_window::CopyFacts::new(
+                rules,
+                unplaced_rows,
+                paragraph_geometry_changed,
+                complete,
+                &[
+                    source_paragraphs,
+                    math_tables.as_deref().unwrap_or(source_paragraphs),
+                    word_tail_source,
+                ],
+            );
+            facts.needs_copy(
+                (matches.iter().chain(&pushed_square_hosts).chain(&widthless))
+                    .chain(&text_metric_changes)
+                    .copied()
+                    .chain(inline_frames.iter().map(|(index, _)| *index))
+                    .chain(crossing)
+                    .chain(cell_stack)
+                    .chain(long_tables.iter().copied()),
+            );
+            for (before, after) in [
+                (Some(source_paragraphs), math_tables.as_deref()),
+                (
+                    math_tables.as_deref().or(Some(source_paragraphs)),
+                    math_textboxes.as_deref(),
+                ),
+                (Some(word_tail_source), stored_word_tails.as_deref()),
+            ] {
+                if let (Some(before), Some(after)) = (before, after) {
+                    facts.new_geometry(before, after);
+                }
+            }
+            let no_copy = matches.is_empty()
                 && pushed_square_hosts.is_empty()
                 && !band_crossing
                 && !has_cell_stack
+                && long_tables.is_empty()
                 && widthless.is_empty()
                 && inline_frames.is_empty()
                 && !paragraph_geometry_changed
                 && text_metrics.is_none()
-                && cell_grid.is_none()
-            {
+                && cell_grid.is_none();
+            if let Some(window) = &window {
+                if !window.holds(&facts, !no_copy) {
+                    continue;
+                }
+            }
+            if no_copy && window.as_ref().is_none_or(|window| !window.has_copy) {
+                self.render_normalization.edits.keep_facts(
+                    idx,
+                    window.as_ref(),
+                    facts,
+                    &section.paragraphs,
+                );
+                if active.is_none() {
+                    self.render_normalization.edits.known(idx).no_copy = Some(this_state);
+                }
                 storage.push(&mut out, None)?;
                 continue;
             }
@@ -7600,6 +7879,9 @@ impl DocumentCore {
                     reclassify_cell_floating_stacks(p, min_height_hu);
                 }
             }
+            for &index in &long_tables {
+                long_nested_tables::divide(&mut np[index], &page)?;
+            }
             for &i in &matches {
                 reclassify_floating_pictures_inline(&mut np[i]);
             }
@@ -7624,6 +7906,7 @@ impl DocumentCore {
                 Vec::new()
             };
             let base = self.composed.get(idx);
+            let first = window.as_ref().map_or(0, |window| window.given.start);
             let count = if active.is_some() {
                 self.composed[idx].len()
             } else {
@@ -7632,12 +7915,30 @@ impl DocumentCore {
             let nc = storage.try_collect(np.iter().take(count).enumerate().map(|(i, p)| {
                 compose_normalized_line(
                     p,
-                    base.and_then(|c| c.get(i)),
+                    base.and_then(|c| c.get(first + i)),
                     kind(i),
                     &self.styles,
                     storage,
                 )
             }))?;
+            if let Some(window) = &window {
+                let Some(mut copy) = previous[idx].take() else {
+                    unreachable!("a window without a copy ends above");
+                };
+                window.replace(&mut copy, np, nc);
+                copy.source_revision = source_revision;
+                self.render_normalization.edits.keep_facts(
+                    idx,
+                    Some(window),
+                    facts,
+                    &section.paragraphs,
+                );
+                storage.push(&mut out, Some(copy))?;
+                continue;
+            }
+            self.render_normalization
+                .edits
+                .keep_facts(idx, None, facts, &section.paragraphs);
             storage.bytes(
                 std::mem::size_of::<Vec<Paragraph>>()
                     + std::mem::size_of::<Vec<ComposedParagraph>>(),
@@ -7733,7 +8034,7 @@ impl DocumentCore {
         para_idx: usize,
     ) {
         let mut source_para = self.document.sections[section_idx].paragraphs[para_idx].clone();
-        let profile = self.effective_layout_profile();
+        let profile = self.section_layout_profile(section_idx);
         let source_composed = if profile.hwpx_stored_layout()
             && !profile.legacy_hwp3_stored_geometry()
             && has_widthless_stored_rows(&source_para)
@@ -7744,6 +8045,13 @@ impl DocumentCore {
         } else {
             self.composed[section_idx][para_idx].clone()
         };
+        let known = self.render_normalization.edits.known(section_idx);
+        if let Some(facts) = &mut known.copy {
+            facts.not_normalized(para_idx);
+        }
+        if let Some(change) = &mut known.change {
+            change.also(para_idx, true);
+        }
         let Some(Some(section)) = self.render_normalization.sections.get_mut(section_idx) else {
             return;
         };
@@ -8140,7 +8448,7 @@ impl DocumentCore {
         typesetter.apply_section_format_context(
             self.section_render_paragraphs(sec_idx),
             &self.styles,
-            self.effective_layout_profile(),
+            self.section_layout_profile(sec_idx),
             self.document.sections.get(sec_idx).map_or(0, |section| {
                 crate::model::page::PageAreas::from_page_def(&section.section_def.page_def)
                     .body_area
@@ -9466,7 +9774,7 @@ impl DocumentCore {
         // 단일 소유 (Issue #1770 규칙 승계). set_layout_profile 의 결합 부수효과
         // (variant → flow spacing_before)는 다음 줄이 종전 순서대로 덮어쓴다.
         self.layout_engine
-            .set_layout_profile(self.effective_layout_profile());
+            .set_layout_profile(self.page_layout_profile(page_num));
         self.layout_engine.set_hwp3_origin_flow_spacing_before(
             uses_hwp3_origin_flow_spacing_before(&self.document),
         );

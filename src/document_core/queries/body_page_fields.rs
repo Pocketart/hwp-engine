@@ -252,7 +252,10 @@ impl DocumentCore {
                 ));
             }
             for section in changed_sections {
+                // A new display value is not an edit.
+                self.paint_only_section = Some(section);
                 self.recompose_section(section);
+                self.end_paint_only_edit();
             }
             self.paginate_pass(force_breaks);
         }

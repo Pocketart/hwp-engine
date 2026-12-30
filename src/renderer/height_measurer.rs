@@ -2359,6 +2359,11 @@ impl HeightMeasurer {
         self
     }
 
+    /// Each section of a document has its own edits, but one pass uses one measurer.
+    pub(crate) fn set_session_edited(&mut self, enabled: bool) {
+        self.session_edited = enabled;
+    }
+
     pub fn with_hwp3_origin_flow_spacing_before(mut self, enabled: bool) -> Self {
         self.use_hwp3_origin_flow_spacing_before = enabled;
         self
@@ -5498,6 +5503,17 @@ let body_height=match nested_body_heights
                             // 쓴다. 독립 Print의 200→0 HU 대조군도 그림·표 하단이 같다.
                             // 이 앞 간격까지 그림 자리에 흡수하며 앞 제목 문단은 보존한다.
                             if crate::renderer::para_has_no_stored_line_segs(pp) {
+                                // The columns of vertical text stand side by side, so the
+                                // paragraphs share one height, not a sum. This paragraph has no
+                                // column. It gave the height only if no other one has a column.
+                                if cell.text_direction != 0 {
+                                    let any_column = cell
+                                        .paragraphs
+                                        .iter()
+                                        .flat_map(|p| &p.line_segs)
+                                        .any(|seg| seg.segment_width > 0);
+                                    return if any_column { 0.0 } else { text_height };
+                                }
                                 let before = if para_relative_object {
                                     0.0
                                 } else {
@@ -6714,7 +6730,7 @@ let body_height=match nested_body_heights
                 let fire = declared_rows_sum > common_h * 1.01
                     && per_row.iter().all(|h| *h > 0.0)
                     && raw_table_height - declared_rows_sum <= shrink_threshold;
-                if fire && std::env::var("RHWP_DIAG_5757").is_ok() {
+                if fire && crate::diagnostics::env::var("RHWP_DIAG_5757").is_ok() {
                     eprintln!(
                         "DIAG5757 fire rows={row_count} common={common_h:.1} declared={declared_rows_sum:.1} raw={raw_table_height:.1} wrap={:?} pb={:?}",
                         table.common.text_wrap, table.layout_page_break(),
@@ -7245,7 +7261,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         let baseline_declared_row_heights = storage.collect(
             (0..row_heights.len()).map(|row| declared_row_height_px(table, row, self.dpi)),
         )?;
-        if std::env::var("RHWP_DIAG_MEASURED_TABLE").is_ok_and(|filter| {
+        if crate::diagnostics::env::var("RHWP_DIAG_MEASURED_TABLE").is_ok_and(|filter| {
             filter == "all"
                 || filter
                     .split(',')

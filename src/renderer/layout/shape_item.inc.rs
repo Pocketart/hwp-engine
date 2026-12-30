@@ -270,7 +270,7 @@ impl LayoutEngine {
                             } else {
                                 para_start_y.get(&para_index).copied().unwrap_or(y_offset)
                             };
-                            if std::env::var("RHWP_5715_DBG").is_ok() {
+                            if crate::diagnostics::env::var("RHWP_5715_DBG").is_ok() {
                                 eprintln!(
                                     "[5715] pi={para_index} ci={control_index} base={para_base_y:.1} from_map={} y_off={y_offset:.1}",
                                     para_start_y.contains_key(&para_index)

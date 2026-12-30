@@ -10,8 +10,9 @@ fn an_edit_in_the_second_section_keeps_the_first_giant_cell_warm() {
     let mut doc = core.document().clone();
     assert_eq!(doc.sections.len(), 1);
     doc.sections.push(doc.sections[0].clone());
-    core.set_document(doc);
+    // The drawing uses the lines of the layout, so count from before the layout.
     let before = WorkCounters::current();
+    core.set_document(doc);
     let original = core.render_page_svg_native(5).unwrap();
     let initial = WorkCounters::current().since(before).cell_unit_paragraphs;
     eprintln!("cold {initial}");

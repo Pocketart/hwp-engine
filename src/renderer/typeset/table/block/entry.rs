@@ -636,7 +636,7 @@ impl TypesetEngine {
 
         // [Task #1046 Stage 1] 표 측정 드리프트 진단: 페이지네이터 effective_height vs
         // MeasuredTable 행높이 합(+cell_spacing). RHWP_TABLE_DRIFT=1 시 출력.
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             let (mt_sum, mt_rows, mt_cs) = match mt {
                 Some(m) => {
                     let cs_total = m.cell_spacing * (m.row_heights.len() as f64 + 1.0);
@@ -975,7 +975,7 @@ impl TypesetEngine {
                 // [#2279 진단] footer 흡수/분할 판정 변수 분해 — 동작 불변.
                 // underrun = 이 단의 문단 place 가 트림한 (total_height − advance) 누계
                 // (렌더/한글 좌표와의 발산 중 문단-sa 성분; 표 place 성분은 미포함).
-                if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                     eprintln!(
                         "DIAG_SCAN FOOTER pi={} anchor_vpos={} cur_h={:.2} target_y={:.2} sync_h={:.2} \
                          block_h={:.2} v_off={:.2} avail={:.2} avail_after={:.2} slack_code={:.2} margin={:.1} underrun={:.2} base={:?} lazy={:?} compacted={:.2}",
@@ -1023,7 +1023,7 @@ impl TypesetEngine {
                     st.align_flow_to(sync_h);
                 } else if !st.current_items.is_empty() {
                     // 배타 영역 침범 → 발신명의 블록을 통째로 다음 쪽에 단독 배치(분할 부적절).
-                    if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
                         eprintln!(
                             "DIAG_ADVA pi={} sec={} cur_h={:.1}",
                             para_idx, st.section_index, st.current_height
@@ -1191,7 +1191,7 @@ impl TypesetEngine {
                 && !table.common.allow_overlap
                 && (crate::renderer::float_placement::table_cell_lines_exceed_frame(table)
                     || placed_sibling_exceeds_saved_cell()));
-        if std::env::var("RHWP_DIAG_2813").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_2813").is_ok() {
             eprintln!(
                 "DIAG_2813 pi={} ci={} float={} vis_text={} segs={} real_segs={} bounds={:?} cur_h={:.1} avail={:.1} verdict={}",
                 para_idx,
@@ -1247,7 +1247,7 @@ impl TypesetEngine {
             && !saved_host_line_after_stack_fits
         {
             // [#3674 진단] 통짜 이월 분기 발동 기록 — 동작 불변.
-            if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
                 eprintln!(
                     "DIAG_2439_DEFER pi={} cur_h={:.1} total={:.1} avail={:.1} coanchor={}",
                     para_idx,
@@ -1257,7 +1257,7 @@ impl TypesetEngine {
                     has_preceding_coanchored_float,
                 );
             }
-            if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
                 eprintln!(
                     "DIAG_ADVB pi={} sec={} cur_h={:.1}",
                     para_idx, st.section_index, st.current_height
@@ -1760,7 +1760,7 @@ impl TypesetEngine {
                         <= st.base_available_height()
                             - st.current_zone_y_offset
                             - st.current_bottom_fixed_exclusion;
-            if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                 eprintln!(
                     "DIAG_SCAN DECL_DEFER? pi={} cur_h={:.1} declared={:.1} avail={:.1} host_h={:.1} host_before={:.1} v_off={:.1} outer_top={:.1} saved={:?} bottom_fits={} splits_here={} near_anchor_fragment={} internal_reset={} next_rewind={} internal_reset_resync={} multirow_internal_reset_resync={} own_fn_fragment={}",
                     para_idx,
@@ -1876,7 +1876,7 @@ impl TypesetEngine {
                         crate::model::table::TablePageBreak::RowBreak
                     ))
             {
-                if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+                if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
                     eprintln!(
                         "DIAG_ADVC pi={} sec={} cur_h={:.1}",
                         para_idx, st.section_index, st.current_height
@@ -3087,7 +3087,7 @@ impl TypesetEngine {
             ((placement.occupied_bottom - bottom).abs() <= bottom.abs().max(1.0) * 1e-9)
                 .then_some(placement)
         });
-        if std::env::var("RHWP_TABLE_DRIFT").is_ok() {
+        if crate::diagnostics::env::var("RHWP_TABLE_DRIFT").is_ok() {
             eprintln!("TABLE_SAVED_WHOLE_FRAME pi={para_idx} source={saved_table_source_frame:?} placement={saved_whole_body_placement:?}");
         }
         let resolved_host_placement = closed_source_frame_placement
@@ -3502,7 +3502,7 @@ impl TypesetEngine {
                 0.0
             };
             // [#3674 진단] fit 분기 발동 사유 — 동작 불변.
-            if std::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
                 eprintln!(
                     "DIAG_FIT pi={} sec={} plain={} overlay={} declared={} saved={} cur_h={:.1} total={:.1} avail={:.1}",
                     para_idx, st.section_index,

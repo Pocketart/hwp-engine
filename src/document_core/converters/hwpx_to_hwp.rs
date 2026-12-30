@@ -436,6 +436,9 @@ fn for_each_ole_mut(doc: &mut Document, f: &mut dyn FnMut(&mut OleShape)) {
 /// `rotate_image`·`drawing_aspect`·`caption` 뿐이다. 그중 HWP5 로 나가는 것은
 /// 앞의 둘이고 둘 다 fallback 쪽이 정답이다.
 ///
+/// An edit changes only the chart. Thus `chart_fallback::with_chart_properties` gives the size,
+/// the position and the other common properties of the chart to the fallback.
+///
 /// ## fallback 이 없으면
 ///
 /// `<hp:switch>` 없이 `<hp:chart>` 만 있거나 `<hp:default>` 가 빠진 case-only switch 는
@@ -457,18 +460,7 @@ fn fold_hwpx_chart_ole_for_hwp(doc: &mut Document, report: &mut AdapterReport) {
         }
         match ole.chart_switch_fallback.take() {
             Some(fallback) => {
-                // 편집한 차트의 인라인 속성은 저장용 대체 OLE에도 유지한다.
-                let treat_as_char = ole.common.treat_as_char;
-                // [#4319] 파서가 `<hp:chart>` 와 `<hp:default><hp:ole>` 양쪽의
-                // `<hp:caption>` 을 읽는다. 실물은 두 브랜치가 같은 캡션을 중복
-                // 기록하지만, chart 쪽에만 있는 경우 fallback 채택으로 조용히
-                // 사라지지 않게 이월한다.
-                let chart_caption = ole.caption.take();
-                *ole = *fallback;
-                ole.common.treat_as_char = treat_as_char;
-                if ole.caption.is_none() {
-                    ole.caption = chart_caption;
-                }
+                *ole = super::chart_fallback::with_chart_properties(*fallback, ole);
                 debug_assert!(
                     ole.chart_id_ref.is_none() && ole.chart_switch_fallback.is_none(),
                     "fallback 브랜치에는 HWPX 차트 표식이 없어야 한다 — 멱등성 계약"

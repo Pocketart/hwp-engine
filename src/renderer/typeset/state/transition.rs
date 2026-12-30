@@ -103,6 +103,7 @@ impl TypesetState {
                 pre_emitted_host_paras: std::collections::HashSet::new(),
                 pre_emitted_host_tails: std::collections::HashMap::new(),
                 restart_block_table_para: None,
+                block_table_restarted_at: None,
                 pre_emitted_host_heights: std::collections::HashMap::new(),
                 pre_emitted_host_content_heights: std::collections::HashMap::new(),
                 skip_safety_margin_once: false,
@@ -299,7 +300,7 @@ impl TypesetState {
             available
         };
         // [#3707 진단] 가용 높이의 차감 내역과 최종 물리 경계를 함께 기록한다.
-        if std::env::var("RHWP_DIAG_AVAIL").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_AVAIL").is_ok() {
             eprintln!(
                 "DIAG_AVAIL base={:.1} fn_h={:.1} penalty={:.1} zone_y={:.1} bottom_fixed={:.1} → {:.1}",
                 base,
@@ -1293,7 +1294,7 @@ impl TypesetState {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
-        if std::env::var("RHWP_FLOW_BREAK_DEBUG").is_ok() {
+        if crate::diagnostics::env::var("RHWP_FLOW_BREAK_DEBUG").is_ok() {
             eprintln!(
                 "FLOW_BREAK caller={} page={} column={} height={} next_note={:?}",
                 std::panic::Location::caller(),
@@ -1322,7 +1323,9 @@ impl TypesetState {
             // [#5699 H1] 밴드 교정 바닥은 단 흐름 좌표 — 새 단에서 리셋.
             self.data.ladder_band_floor = 0.0;
             // [compat 2024] 앵커 줄 회수 누계는 단 단위 — 새 단에서 리셋.
-            if self.data.hangul2024_reclaimed > 0.0 && std::env::var("RHWP_DIAG_COMPAT24").is_ok() {
+            if self.data.hangul2024_reclaimed > 0.0
+                && crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok()
+            {
                 eprintln!(
                     "DIAG_COMPAT24 clear@column-advance reclaimed={:.1}",
                     self.data.hangul2024_reclaimed
@@ -1501,7 +1504,9 @@ impl TypesetState {
         // [#5699 H1] 밴드 교정 바닥은 쪽 단위.
         self.data.ladder_band_floor = 0.0;
         // [compat 2024] 앵커 줄 회수 누계는 쪽 단위 — 새 쪽에서 리셋.
-        if self.data.hangul2024_reclaimed > 0.0 && std::env::var("RHWP_DIAG_COMPAT24").is_ok() {
+        if self.data.hangul2024_reclaimed > 0.0
+            && crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok()
+        {
             eprintln!(
                 "DIAG_COMPAT24 clear@new-page reclaimed={:.1}",
                 self.data.hangul2024_reclaimed

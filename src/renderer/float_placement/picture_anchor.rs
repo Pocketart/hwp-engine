@@ -17,7 +17,7 @@ pub(crate) fn stored_picture_anchor_delta(
     let Control::Picture(picture) = paragraph.controls.get(control_index)? else {
         return None;
     };
-    let debug = std::env::var_os("RHWP_PICTURE_ANCHOR_DEBUG").is_some();
+    let debug = crate::diagnostics::env::var_os("RHWP_PICTURE_ANCHOR_DEBUG").is_some();
     if debug {
         eprintln!(
             "PICTURE_ANCHOR_INPUT id={} ci={} rows={} dirty={} raw={:?} offset={} width={} height={}",

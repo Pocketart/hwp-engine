@@ -88,7 +88,7 @@ impl TypesetEngine {
             .stored_partial_fragment_complete_extent(input, budget, &scan)
             .or_else(|| self.stored_body_closing_fragment_extent(st, input, budget, &scan));
         let trace_frame = |stage: &str, end: usize, height: f64, last: Option<f64>| {
-            if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
                 let prefix_end = end.saturating_sub(1);
                 eprintln!(
                     "DIAG_SCAN FRAGMENT_FRAME stage={} pi={} rows={}..{} continuation={} height={:.6} last={:?} cut_prefix={:.6} measured_prefix={:.6}",
@@ -2334,7 +2334,7 @@ impl TypesetEngine {
                     let ledger_box = last_height + ledger_band.unwrap_or(band).max(band);
                     end_row_height_override = Some(ledger_box);
                     partial_height += ledger_box - reserved;
-                    if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                         eprintln!(
                         "DIAG_SPAN_END_BAND row={} content={:.6} physical_before={:.6} band={:.6} physical_after={:.6} fragment_after={:.6}",
                         last_row, split_end_limit, last_height, band, row_box, partial_height,
@@ -2374,7 +2374,7 @@ impl TypesetEngine {
                         partial_height += ledger_box - reserved;
                         ledger_end_row_trim = ledger_box - row_box;
                         own_row_end_band = true;
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                                 "DIAG_ROW_END_BAND row={} content={:.6} declared={:.6} box={:.6} fragment_after={:.6}",
                                 last_row, last_height, own_declared, ledger_box, partial_height,
@@ -2489,7 +2489,7 @@ impl TypesetEngine {
                         partial_height += band;
                         block_band_row = Some(row);
                         block_band_row_cut = band_row_cut.clone();
-                        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
                             eprintln!(
                                 "DIAG_BLOCK_END_BAND row={row} content={content:.3} declared={declared:.3} band={band:.3} fragment_after={partial_height:.3}"
                             );
@@ -3332,7 +3332,7 @@ impl TypesetEngine {
                     return None;
                 }
                 #[cfg(not(target_arch = "wasm32"))]
-                if std::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
+                if crate::diagnostics::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
                     eprintln!(
                         "DIAG_ROW_TAIL reflow pi={para_idx} row={row} complete={complete_physical_end_cut} full={full:.6} used={used:.6} tail={tail:.6} carried={carried:?} cut={next_cut:?}"
                     );
@@ -3615,7 +3615,7 @@ impl TypesetEngine {
             // 씌워져 글자가 아래 행과 포개졌다(한컴 PDF 는 밴드 없이 새
             // 행을 전체 높이로 시작).
             let tail_band_continues = split_end_limit > 0.0 || crossing_span_owns_tail;
-            if std::env::var("RHWP_DIAG_5714").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_5714").is_ok() {
                 eprintln!(
                     "DIAG_5714 FRAG pi={} cursor_row={} end_row={} limit={:.1} full={:.1} tail={:.1} split_end_limit={:.1} continues={}",
                     para_idx, cursor_row, end_row, limit, full, tail,
@@ -3693,7 +3693,7 @@ impl TypesetEngine {
             st.advance_column_or_new_page();
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if std::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
             eprintln!(
                 "DIAG_ROW_TAIL selected pi={para_idx} cursor={cursor_row} end={end_row} complete={complete_physical_end_cut} crossing_span={crossing_span_owns_tail} reflow={} override={next_start_row_height_override:?} cut={next_cut:?}",
                 layout_engine.row_uses_reflow_physical_frame(table, end_row.saturating_sub(1))
@@ -3764,7 +3764,7 @@ impl TypesetEngine {
         is_continuation: bool,
     ) {
         let host = input.source.paragraph;
-        if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
             eprintln!(
                 "DIAG_SCAN TERMINAL_SOURCE_CANDIDATE pi={} ci={} continuation={} columns={} host_dirty={} cell_dirty={} last_control={} current={:.3}",
                 input.source.para_index,
@@ -3798,7 +3798,7 @@ impl TypesetEngine {
             return;
         }
         self.restore_consumed_cell_prefix_axis(st, input);
-        if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
             eprintln!(
                 "DIAG_SCAN TERMINAL_SOURCE_OWNER pi={} next={} text_len={} controls={} lines={} source_lines={:?} first_line={:?} current={:.3} margin={} hwp5={} hwpx={}",
                 input.source.para_index,
@@ -3855,7 +3855,7 @@ impl TypesetEngine {
             }
             return;
         };
-        if std::env::var_os("RHWP_DIAG_SCAN").is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
             eprintln!(
                 "DIAG_SCAN TERMINAL_SOURCE_GAP pi={} next={} current={:.3} gap={:.3} resolved={:.3}",
                 input.source.para_index, index, st.current_height, gap, st.current_height + gap,

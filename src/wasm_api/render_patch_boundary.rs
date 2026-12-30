@@ -207,6 +207,13 @@ hot_render_boundaries! {
         options: crate::paint::LayerJsonOptions,
     ) -> Result<JsValue, JsValue> = super::layer_export::export_text_value_impl;
 
+    // The list of fonts builds the layer tree of each page and keeps it for the painter.
+    #[cfg(target_arch = "wasm32")]
+    exports ["getUsedFonts"]
+    fn get_used_fonts(
+        document: &HwpDocument,
+    ) -> Result<String, JsValue> = super::layer_export::get_used_fonts_impl;
+
     // 레이어 평면 분류. `getLayerPlaneSummary` 를 먹여 static flow 분리 여부, overlay 캔버스
     // 생성 여부, **부분 재도색 자격 여부**를 정한다. 여기가 옛 코드면 페인트는 새 코드로
     // 그리고 합성 판정은 옛 코드로 내려 둘이 어긋난다.

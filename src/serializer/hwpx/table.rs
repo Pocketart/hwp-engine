@@ -144,6 +144,9 @@ where
     write_cellzone_list_with_storage(w, table, storage)?;
 
     // tr[]: 행 단위 반복. 각 행에 속한 셀 (cell.row == r) 을 col 오름차순으로 출력.
+    let may_have_split = !ctx.native_hwpx_source
+        && table.col_count == 2
+        && table.cells.iter().filter(|cell| cell.col == 1).count() == 1;
     for row_idx in 0..table.row_count {
         start_tag_with_storage(w, "hp:tr", storage)?;
         let mut row_cells: Vec<&Cell> = storage
@@ -154,6 +157,12 @@ where
             .map_err(xml_error)?;
         row_cells.sort_by_key(|c| c.col);
         for cell in row_cells {
+            ctx.next_paragraph_is_split_copy = may_have_split
+                && cell.col == 1
+                && crate::renderer::typeset::is_reparsed_single_column_cell_split_row(
+                    table,
+                    usize::from(cell.row),
+                );
             write_cell_with_storage(w, cell, ctx, storage)?;
         }
         end_tag_with_storage(w, "hp:tr", storage)?;
@@ -506,7 +515,8 @@ where
     let result = (|| -> Result<(), SerializeError> {
         ctx.sub_list_depth += 1;
         let mut vert_cursor: u32 = 0;
-        for para in paragraphs {
+        for (index, para) in paragraphs.iter().enumerate() {
+            ctx.changes.prepare_lines(&paragraphs[index..]);
             ctx.para_shape_ids.reference(para.para_shape_id);
             let sid = ctx.effective_style_id(para.style_id);
             ctx.style_ids.reference(sid as u16);
@@ -514,7 +524,10 @@ where
             let (runs, linesegs, advance) =
                 render_paragraph_parts_with_storage(para, vert_cursor, ctx, storage)?;
             vert_cursor = advance;
-            let pid = ctx.next_para_id();
+            let mut pid = ctx.next_para_id();
+            if std::mem::take(&mut ctx.next_paragraph_is_split_copy) {
+                pid = 0;
+            }
             let mut p_xml = render_hp_p_open_with_storage(para, pid, sid, storage)?;
             // [#5873] 셀 안 구역 나누기 — #4056 의 본문 경로와 같은 보완.
             if let Some(crate::model::control::Control::SectionDef(sd)) = para
@@ -525,7 +538,11 @@ where
                 storage
                     .push_str(
                         &mut p_xml,
-                        &build_secpr_run_with_storage(sd, first_run_char_shape_id(para), storage)?,
+                        &build_secpr_run_with_storage(
+                            sd,
+                            ctx.defined_char_shape(first_run_char_shape_id(para), para.style_id),
+                            storage,
+                        )?,
                     )
                     .map_err(xml_error)?;
             }

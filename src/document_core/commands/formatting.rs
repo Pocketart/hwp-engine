@@ -5,6 +5,7 @@ use super::super::helpers::{
     json_has_border_keys, json_has_tab_keys, parse_char_shape_mods, parse_json_i16_array,
     parse_para_shape_mods,
 };
+use crate::document_core::kept_positions::{char_shape_mods_only_paint, shapes_in_lines};
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::event::DocumentEvent;
@@ -197,7 +198,8 @@ impl DocumentCore {
             return Ok(());
         }
 
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
+        let section = &self.document.sections[sec_idx];
         let dpi = self.dpi;
         // 어느 저장 줄도 비우기 전에 모든 문단 상자를 검사한다. 문단 여백이 단 폭을
         // 넘는 요청은 기존 저장 줄을 잃거나 범위 일부만 바꾸지 않고 거절한다.
@@ -1227,12 +1229,14 @@ impl DocumentCore {
             mods.border_fill_id = Some(bf_id);
         }
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
+        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut resolved = None;
         self.apply_char_mods_to_paragraph(sec_idx, para_idx, start_offset, end_offset, &mods)?;
 
         // 텍스트 폭/높이에 영향을 주는 글자 모양 변경 시 LineSeg 재계산.
         // 장평/자간은 글꼴 크기처럼 줄나눔과 페이지네이션을 바꾼다.
         if char_shape_mods_affect_text_flow(&mods) {
-            let styles = self.resolve_render_styles();
+            let styles = self.edit_styles();
             let section = &self.document.sections[sec_idx];
             let page_def = &section.section_def.page_def;
             let column_def = DocumentCore::find_initial_column_def(&section.paragraphs);
@@ -1264,10 +1268,13 @@ impl DocumentCore {
                 self.dpi,
                 hwp3,
             );
+            resolved = Some(styles);
         }
 
+        self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &before, resolved);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1307,8 +1314,15 @@ impl DocumentCore {
             )));
         }
 
+        let old = shapes_in_lines(
+            &self.document.sections[sec_idx].paragraphs[para_idx],
+            start_offset,
+            end_offset,
+        );
+        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let before = self.lines_before_format(sec_idx, para_idx);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let available_box = {
             let section = &self.document.sections[sec_idx];
             let page_def = &section.section_def.page_def;
@@ -1328,22 +1342,28 @@ impl DocumentCore {
         {
             let para = &mut self.document.sections[sec_idx].paragraphs[para_idx];
             para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
-            reflow_line_segs(para, available_box, &styles, self.dpi);
+            if !only_paint {
+                reflow_line_segs(para, available_box, &styles, self.dpi);
+            }
         }
-        self.fit_cell_grid(sec_idx, para_idx, &styles);
-        let hwp3 = self.document.layout_profile().hwp3_layout();
-        recalculate_section_vpos(
-            &mut self.document.sections[sec_idx].paragraphs,
-            para_idx,
-            None,
-            stored_end,
-            &styles,
-            self.dpi,
-            hwp3,
-        );
+        if !only_paint {
+            self.fit_cell_grid(sec_idx, para_idx, &styles);
+            let hwp3 = self.document.layout_profile().hwp3_layout();
+            recalculate_section_vpos(
+                &mut self.document.sections[sec_idx].paragraphs,
+                para_idx,
+                None,
+                stored_end,
+                &styles,
+                self.dpi,
+                hwp3,
+            );
+        }
 
+        self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[], &before, None);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1366,16 +1386,35 @@ impl DocumentCore {
     ///
     /// 패스스루(raw_stream) 무효화는 #2724 가드가 뮤테이터 본문의 직접 토큰을 요구하므로
     /// 호출자가 하고, 이 헬퍼는 파생 상태 정리만 소유한다.
-    pub(crate) fn rebuild_section_deferred_in_batch(&mut self, sec_idx: usize) {
+    ///
+    /// `shapes`: see `refresh_styles_in_batch`.
+    pub(crate) fn rebuild_section_deferred_in_batch(
+        &mut self,
+        sec_idx: usize,
+        shapes: Option<&[u16]>,
+    ) {
         if self.batch_mode {
-            self.rebuild_resolved_styles();
-            self.styles.supplemental_metrics = self
-                .canvas_metrics
-                .as_ref()
-                .and_then(super::super::canvas_metrics::CanvasMetricSession::active_snapshot);
+            self.refresh_styles_in_batch(shapes);
             self.mark_section_dirty(sec_idx);
         } else {
             self.rebuild_section(sec_idx);
+        }
+    }
+
+    /// Outside of a batch, a format of one paragraph keeps the measurements of the document. See
+    /// `format_rebuild.rs` for `before` and `resolved`.
+    pub(super) fn rebuild_paragraph_format(
+        &mut self,
+        sec_idx: usize,
+        para_idx: usize,
+        shapes: &[u16],
+        before: &super::format_rebuild::BeforeFormat,
+        resolved: Option<std::sync::Arc<ResolvedStyleSet>>,
+    ) {
+        if self.batch_mode {
+            self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, Some(shapes));
+        } else {
+            self.rebuild_formatted_paragraph(sec_idx, para_idx, shapes, before, resolved);
         }
     }
 
@@ -1385,18 +1424,32 @@ impl DocumentCore {
     /// 본문 문단은 셀과 달리 composed 에 글자 모양 런을 들고 있다. 다시 조합하지 않으면
     /// `end_batch` 의 paginate 가 옛 런으로 재고 그린다. 배치 밖에서는 전체 rebuild 가
     /// 구역을 다시 조합하므로 따로 할 일이 없다.
-    pub(crate) fn rebuild_paragraph_deferred_in_batch(&mut self, sec_idx: usize, para_idx: usize) {
-        self.rebuild_section_deferred_in_batch(sec_idx);
+    fn rebuild_paragraph_deferred_in_batch(
+        &mut self,
+        sec_idx: usize,
+        para_idx: usize,
+        shapes: Option<&[u16]>,
+    ) {
+        self.rebuild_section_deferred_in_batch(sec_idx, shapes);
         if self.batch_mode {
-            self.recompose_paragraph(sec_idx, para_idx);
+            self.recompose_formatted_paragraph(sec_idx, para_idx);
         }
     }
 
     /// 줄 높이·문단 간격까지 바꾸는 본문 서식의 꼬리 — `rebuild_paragraph_deferred_in_batch` 와
     /// 같되, 뒤 문단의 저장 세로 위치도 옮겨지므로 배치를 끝낼 때 구역의 기존 측정값을
     /// 재사용하지 않게 한다.
-    fn rebuild_paragraph_flow_deferred_in_batch(&mut self, sec_idx: usize, para_idx: usize) {
-        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx);
+    fn rebuild_paragraph_flow_deferred_in_batch(
+        &mut self,
+        sec_idx: usize,
+        para_idx: usize,
+        shapes: Option<&[u16]>,
+    ) {
+        self.rebuild_paragraph_deferred_in_batch(sec_idx, para_idx, shapes);
+        self.forget_measures_of_section_in_batch(sec_idx);
+    }
+
+    fn forget_measures_of_section_in_batch(&mut self, sec_idx: usize) {
         if self.batch_mode {
             if let Some(dirty) = self.dirty_paragraphs.get_mut(sec_idx) {
                 *dirty = None;
@@ -1488,8 +1541,10 @@ impl DocumentCore {
             self.pending_cell_format_vpos = true;
         }
 
+        self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1568,8 +1623,10 @@ impl DocumentCore {
         }
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
+        self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_ctrl, &[]);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1630,25 +1687,34 @@ impl DocumentCore {
                 self.document.doc_info.char_shapes.len()
             )));
         }
-        {
+        let old = {
             let cell_para = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)?;
+            let old = shapes_in_lines(cell_para, start_offset, end_offset);
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
-        }
-        // [#2755] 깊이 ≥ 2 중첩 셀도 최내곽 셀 폭으로 재래핑한다(복원 대상 모양의 내용을 알 수
-        // 없으므로 flat set_char_shape_id_in_cell_native 처럼 무조건).
-        let inner_cpi = path.last().map(|e| e.2).unwrap_or(0);
-        self.reflow_cell_paragraph_by_path(sec_idx, parent_para_idx, path, inner_cpi);
-        // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
-        // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
-        // 배치 경계에서 조각마다 한 번만 돈다.
-        if let Ok(cell_para) = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path) {
-            cell_para.cell_format_vpos_dirty = true;
-        }
-        self.pending_cell_format_vpos = true;
+            old
+        };
         let outer_ctrl = path[0].0;
-        self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
+        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        if !only_paint {
+            // [#2755] 깊이 ≥ 2 중첩 셀도 최내곽 셀 폭으로 재래핑한다(복원 대상 모양의 내용을 알 수
+            // 없으므로 flat set_char_shape_id_in_cell_native 처럼 무조건).
+            let inner_cpi = path.last().map(|e| e.2).unwrap_or(0);
+            self.reflow_cell_paragraph_by_path(sec_idx, parent_para_idx, path, inner_cpi);
+            // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
+            // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
+            // 배치 경계에서 조각마다 한 번만 돈다.
+            if let Ok(cell_para) =
+                self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)
+            {
+                cell_para.cell_format_vpos_dirty = true;
+            }
+            self.pending_cell_format_vpos = true;
+            self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
+        }
+        self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_ctrl, &[]);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1678,7 +1744,7 @@ impl DocumentCore {
             )));
         }
 
-        {
+        let old = {
             let cell_para = self.get_cell_paragraph_mut(
                 sec_idx,
                 parent_para_idx,
@@ -1686,32 +1752,38 @@ impl DocumentCore {
                 cell_idx,
                 cell_para_idx,
             )?;
+            let old = shapes_in_lines(cell_para, start_offset, end_offset);
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
+            old
+        };
+        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        if !only_paint {
+            self.reflow_cell_paragraph(
+                sec_idx,
+                parent_para_idx,
+                control_idx,
+                cell_idx,
+                cell_para_idx,
+            );
+            // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
+            // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
+            // 배치 경계에서 조각마다 한 번만 돈다.
+            if let Ok(cell_para) = self.get_cell_paragraph_mut(
+                sec_idx,
+                parent_para_idx,
+                control_idx,
+                cell_idx,
+                cell_para_idx,
+            ) {
+                cell_para.cell_format_vpos_dirty = true;
+            }
+            self.pending_cell_format_vpos = true;
+            self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         }
-
-        self.reflow_cell_paragraph(
-            sec_idx,
-            parent_para_idx,
-            control_idx,
-            cell_idx,
-            cell_para_idx,
-        );
-        // [#7265] 리플로우가 줄 수·높이를 바꿨으면 후속 문단 사다리도 다시 세운다.
-        // #6639 의 지연 기구를 그대로 쓴다 — 저장 RowBreak 원점을 보존하고
-        // 배치 경계에서 조각마다 한 번만 돈다.
-        if let Ok(cell_para) = self.get_cell_paragraph_mut(
-            sec_idx,
-            parent_para_idx,
-            control_idx,
-            cell_idx,
-            cell_para_idx,
-        ) {
-            cell_para.cell_format_vpos_dirty = true;
-        }
-        self.pending_cell_format_vpos = true;
-        self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
+        self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
+        self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -1777,6 +1849,8 @@ impl DocumentCore {
             mods.border_spacing = Some([arr[0], arr[1], arr[2], arr[3]]);
         }
 
+        let before = self.lines_before_format(sec_idx, para_idx);
+        let mut resolved = None;
         let base_id = self.document.sections[sec_idx].paragraphs[para_idx].para_shape_id;
         // 같은 줄 간격을 다시 지정해도 문서에서 읽은 줄 분할을 보존한다.
         let base_shape = self.document.doc_info.para_shapes.get(base_id as usize);
@@ -1818,7 +1892,7 @@ impl DocumentCore {
         // 사용하므로). 줄간격뿐 아니라 여백/들여쓰기/줄나눔 단위도 사용 가능 폭·토큰
         // 경계를 바꾼다 — [#4324] para_shape_mods_affect_text_flow(:16 부근) 참고.
         if para_shape_mods_affect_text_flow(&mods) {
-            let styles = self.resolve_render_styles();
+            let styles = self.edit_styles();
             let section = &self.document.sections[sec_idx];
             let page_def = &section.section_def.page_def;
             let column_def = DocumentCore::find_initial_column_def(&section.paragraphs);
@@ -1837,6 +1911,7 @@ impl DocumentCore {
                 self.dpi,
             );
             self.fit_cell_grid(sec_idx, para_idx, &styles);
+            resolved = Some(styles);
         }
 
         // 문단 간격은 줄 나눔을 바꾸지 않지만 이 문단과 뒤 문단의 저장 세로 위치를 옮긴다.
@@ -1845,7 +1920,7 @@ impl DocumentCore {
             || mods.spacing_before.is_some()
             || mods.spacing_after.is_some()
         {
-            let styles = self.resolve_render_styles();
+            let styles = resolved.take().unwrap_or_else(|| self.edit_styles());
             let hwp3_layout = self.document.layout_profile().hwp3_layout();
             crate::renderer::composer::recalculate_section_vpos(
                 &mut self.document.sections[sec_idx].paragraphs,
@@ -1856,10 +1931,12 @@ impl DocumentCore {
                 self.dpi,
                 hwp3_layout,
             );
+            resolved = Some(styles);
         }
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[base_id, new_id], &before, resolved);
+        self.forget_measures_of_section_in_batch(sec_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -1895,12 +1972,13 @@ impl DocumentCore {
             )));
         }
 
+        let before = self.lines_before_format(sec_idx, para_idx);
         let old_id = self.document.sections[sec_idx].paragraphs[para_idx].para_shape_id;
         let marker_changed = marker_shape_changed(
             &self.document.doc_info.para_shapes[old_id as usize],
             &self.document.doc_info.para_shapes[para_shape_id as usize],
         );
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let available_box = {
             let section = &self.document.sections[sec_idx];
             let page_def = &section.section_def.page_def;
@@ -1943,7 +2021,8 @@ impl DocumentCore {
         );
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx);
+        self.rebuild_paragraph_format(sec_idx, para_idx, &[old_id, para_shape_id], &before, None);
+        self.forget_measures_of_section_in_batch(sec_idx);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -2000,6 +2079,7 @@ impl DocumentCore {
         }
 
         let affects_vpos;
+        let changed_shapes;
         let marker_changed;
         {
             let para = self
@@ -2024,6 +2104,7 @@ impl DocumentCore {
                 return Ok("{\"ok\":true}".into());
             }
             let new_id = self.document.find_or_create_para_shape(base_id, &mods);
+            changed_shapes = [base_id, new_id];
             let new_shape = &self.document.doc_info.para_shapes[new_id as usize];
             affects_vpos = missing_base_shape
                 || cell_para_shape_affects_vpos(
@@ -2092,7 +2173,7 @@ impl DocumentCore {
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
 
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &changed_shapes);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -2181,7 +2262,12 @@ impl DocumentCore {
         self.pending_cell_format_vpos |= affects_vpos;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(
+            sec_idx,
+            parent_para_idx,
+            control_idx,
+            &[old_id, para_shape_id],
+        );
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -2334,7 +2420,7 @@ impl DocumentCore {
             Some(para) => para.para_shape_id,
             None => return,
         };
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let paragraph_box =
             body_paragraph_box_for_para_shape(self, sec_idx, para_shape_id, &styles);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
@@ -2408,7 +2494,7 @@ impl DocumentCore {
     /// 분할 1줄 그대로인 꼬리말이 본문을 절반으로 좁힌 뒤에도 렌더에서 386.7px 로 본문
     /// 오른쪽 끝(396.9px) 안에 들어온다 (samples/hwp3-sample19-hwp5.hwp).
     pub(crate) fn reflow_body_paragraphs_in_section(&mut self, sec_idx: usize) {
-        let styles = self.resolve_render_styles();
+        let styles = self.edit_styles();
         let dpi = self.dpi;
         let wrap_width = self.body_wrap_width(sec_idx);
         let Some(section) = self.document.sections.get_mut(sec_idx) else {
@@ -2501,7 +2587,7 @@ impl DocumentCore {
 
             self.reflow_body_paragraph(sec_idx, para_idx);
             self.document.sections[sec_idx].raw_stream = None;
-            self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx);
+            self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx, None);
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: sec_idx,
                 para: para_idx,
@@ -2540,7 +2626,7 @@ impl DocumentCore {
 
         self.reflow_body_paragraph(sec_idx, para_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx);
+        self.rebuild_paragraph_flow_deferred_in_batch(sec_idx, para_idx, None);
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: para_idx,
@@ -2609,7 +2695,7 @@ impl DocumentCore {
             self.pending_cell_format_vpos = true;
             self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
             self.document.sections[sec_idx].raw_stream = None;
-            self.rebuild_section_deferred_in_batch(sec_idx);
+            self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: sec_idx,
                 para: parent_para_idx,
@@ -2668,7 +2754,12 @@ impl DocumentCore {
         self.pending_cell_format_vpos = true;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, control_idx);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(
+            sec_idx,
+            parent_para_idx,
+            control_idx,
+            &[current_psid, new_para_shape_id],
+        );
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,
@@ -2773,7 +2864,7 @@ impl DocumentCore {
             self.pending_cell_format_vpos |= !header_footer;
             self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_control);
             self.document.sections[sec_idx].raw_stream = None;
-            self.rebuild_section_deferred_in_batch(sec_idx);
+            self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_control, &[]);
             self.event_log.push(DocumentEvent::CharFormatChanged {
                 section: sec_idx,
                 para: parent_para_idx,
@@ -2818,7 +2909,12 @@ impl DocumentCore {
         self.pending_cell_format_vpos |= !header_footer;
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_control);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_section_deferred_in_batch(sec_idx);
+        self.rebuild_formatted_cell(
+            sec_idx,
+            parent_para_idx,
+            outer_control,
+            &[current_psid, new_para_shape_id],
+        );
         self.event_log.push(DocumentEvent::ParaFormatChanged {
             section: sec_idx,
             para: parent_para_idx,

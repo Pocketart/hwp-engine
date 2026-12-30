@@ -646,7 +646,7 @@ pub(in crate::renderer::typeset) fn native_hwp5_existing_footnote_reset_boundary
             let flow_prev_bottom = flow_prev_top + fmt.line_heights[prev_idx];
             let flow_next_bottom =
                 flow_prev_top + fmt.line_advance(prev_idx) + fmt.line_heights[next_idx];
-            if std::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
+            if crate::diagnostics::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
                 eprintln!(
                     "DIAG_FN_RESET_OVERLAP line={next_idx} prev_bottom={flow_prev_bottom:.1} next_bottom={flow_next_bottom:.1} top={footnote_top:.1} anchored_top={anchored_footnote_top:.1} existing={actual_footnote_height:.1} current_notes={}",
                     projected_current_notes.len()

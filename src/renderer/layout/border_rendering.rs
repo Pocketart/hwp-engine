@@ -853,6 +853,10 @@ pub(crate) fn render_edge_borders(
     top_clip_y: Option<f64>,
 ) -> Vec<RenderNode> {
     let mut nodes = Vec::new();
+    // A damaged file can have cells in a table that says it has no rows.
+    if row_col_x.is_empty() {
+        return nodes;
+    }
     let row_count = if row_y.len() > 1 { row_y.len() - 1 } else { 0 };
 
     // 수평 엣지 렌더링
@@ -1038,6 +1042,10 @@ pub(crate) fn render_transparent_borders(
     table_y: f64,
 ) -> Vec<RenderNode> {
     let mut nodes = Vec::new();
+    // A damaged file can have cells in a table that says it has no rows.
+    if row_col_x.is_empty() {
+        return nodes;
+    }
     let color: u32 = 0x0000FF; // BGR: Red
     let width = 0.4_f64;
     let dash = StrokeDash::Dot;

@@ -26,7 +26,9 @@ impl TypesetEngine {
         // 원본 호스트·선언 상자에서 인증한 같은 종료선을 그대로 소비한다.
         let has_source_bottom = input.start.stored_fragment_body_bottom_inset.is_some()
             || (scan.split_block_start.is_some() && budget.source_frame_bottom.is_some());
-        if std::env::var_os("RHWP_DIAG_SCAN").is_some() && scan.split_block_start.is_some() {
+        if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some()
+            && scan.split_block_start.is_some()
+        {
             eprintln!(
                 "DIAG_SCAN BLOCK_CLOSING_SOURCE rows={}..{} inset={:?} source={} start_block={} bottom={:?}",
                 input.start.cursor_row, scan.end_row,
@@ -189,7 +191,7 @@ impl TypesetEngine {
                 last
             };
         let height = before + last;
-        if std::env::var("RHWP_DIAG_SCAN").is_ok() {
+        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
             eprintln!(
                 "DIAG_SCAN BODY_CLOSING_FRAME rows={}..{} accepted_start={:?} frame={height:.6} prefix={before:.6} last={last:.6} selected={selected:.6}",
                 first, scan.end_row, scan.accepted_start_row_box,

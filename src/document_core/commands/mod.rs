@@ -18,7 +18,7 @@ pub use control_codes::ControlCode;
 // [#5769] 삭제의 참 역연산 — 조각 저장소. DeleteFragment 타입이 DocumentCore
 // 필드로 쓰이므로 pub(crate).
 pub(crate) mod delete_fragment;
-mod document;
+pub(super) mod document;
 pub(crate) use document::HwpExportSnapshot;
 mod source_line_ladder;
 // [jb] 외부 문서(다른 서식표)를 커서에 끼워 넣기 — 한글 클립보드 문서모델 붙여넣기용
@@ -41,7 +41,11 @@ pub use object_ops::{
 };
 pub(crate) mod picture_transform_journal;
 // [#3565] 대형 문서 결함을 이분법으로 좁히기 위한 쪽 범위 추출.
+mod format_rebuild;
+mod format_repaint;
 pub mod page_extract;
+mod snapshot_restore;
+mod table_compose;
 mod table_formula;
 // 구역 나누기·합치기 — 한/글 [쪽-구역 나누기]와 구역 경계 지우기.
 mod section_ops;

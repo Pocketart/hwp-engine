@@ -55,9 +55,11 @@ pub(crate) fn count_hft_ascii_witnesses(
     {
         return witnesses;
     }
+    // The widths belong to the fonts and formats of this document, so they end with this check.
+    let mut known = KnownWidths::new();
     for section in &document.sections {
         for para in &section.paragraphs {
-            count_paragraph(para, styles, dpi, &mut witnesses);
+            count_paragraph(para, styles, dpi, &mut known, &mut witnesses);
         }
     }
     witnesses
@@ -70,15 +72,24 @@ fn stored_lines(para: &Paragraph) -> Vec<&LineSeg> {
         .collect()
 }
 
-/// 글자 하나의 폭 — 비례(`false`)·반각(`true`) 두 해석.
-fn char_widths(styles: &ResolvedStyleSet, shape_id: u32, ch: char) -> (f64, f64, bool) {
-    let lang = detect_lang_category(ch);
-    let mut style = resolved_to_text_style(styles, shape_id, lang);
-    let hft_ascii = ch.is_ascii_graphic()
+/// The widths of each letter with the number of its format, as [`char_widths`] gives them.
+type KnownWidths = std::collections::HashMap<(char, u32), (f64, f64, bool)>;
+
+/// 한글 전용 HFT face 로 그리는 ASCII 글자인가. Only a line with such a letter can be a witness.
+fn is_hft_ascii(styles: &ResolvedStyleSet, shape_id: u32, ch: char) -> bool {
+    ch.is_ascii_graphic()
         && styles
             .char_styles
             .get(shape_id as usize)
-            .is_some_and(|cs| cs.hft_hangul_face_for_lang(lang));
+            .is_some_and(|cs| cs.hft_hangul_face_for_lang(detect_lang_category(ch)))
+}
+
+/// 글자 하나의 폭 — 비례(`false`)·반각(`true`) 두 해석.
+fn char_widths(styles: &ResolvedStyleSet, shape_id: u32, ch: char) -> (f64, f64, bool) {
+    crate::diagnostics::file_counters::record_letter_measured_for_half_width();
+    let lang = detect_lang_category(ch);
+    let mut style = resolved_to_text_style(styles, shape_id, lang);
+    let hft_ascii = is_hft_ascii(styles, shape_id, ch);
     let text = ch.to_string();
     style.hft_hangul_face = false;
     let proportional = estimate_text_width_unrounded(&text, &style);
@@ -97,6 +108,7 @@ fn count_paragraph(
     para: &Paragraph,
     styles: &ResolvedStyleSet,
     dpi: f64,
+    known: &mut KnownWidths,
     witnesses: &mut HftAsciiWitnesses,
 ) {
     let lines = stored_lines(para);
@@ -109,12 +121,22 @@ fn count_paragraph(
     if chars.iter().any(|ch| (*ch as u32) < 0x20) {
         return;
     }
+    let shape_id = |index: usize| para.char_shape_id_at(index).unwrap_or(0);
+    if !chars
+        .iter()
+        .enumerate()
+        .any(|(index, ch)| ch.is_ascii_graphic() && is_hft_ascii(styles, shape_id(index), *ch))
+    {
+        return;
+    }
     let widths: Vec<(f64, f64, bool)> = chars
         .iter()
         .enumerate()
         .map(|(index, ch)| {
-            let shape_id = para.char_shape_id_at(index).unwrap_or(0);
-            char_widths(styles, shape_id, *ch)
+            let shape_id = shape_id(index);
+            *known
+                .entry((*ch, shape_id))
+                .or_insert_with(|| char_widths(styles, shape_id, *ch))
         })
         .collect();
     let line_range = |line_index: usize| -> (usize, usize) {

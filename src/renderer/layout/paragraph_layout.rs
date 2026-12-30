@@ -444,7 +444,7 @@ fn attach_horizontal_shaping_initial_lane(
 /// Phase 1 (#517) — 본질 정정 (#467/#491/#496) 시 결함 측정·재현 자동화에 사용.
 #[inline]
 pub(crate) fn layout_debug_enabled() -> bool {
-    std::env::var("RHWP_LAYOUT_DEBUG")
+    crate::diagnostics::env::var("RHWP_LAYOUT_DEBUG")
         .map(|v| v == "1")
         .unwrap_or(false)
 }
@@ -833,10 +833,13 @@ pub(crate) fn numbering_head_text(
 /// 순서는 구역 → 문단 → 그 문단의 표 칸·머리말·꼬리말 문단(재귀)이다. 계수기는 구역을 넘어
 /// 이어진다(배치의 쪽별 재생과 같은 연속). 빈 기본 표 앵커 문단은 배치가 계수기를 진행하지 않으므로
 /// 여기서도 건너뛴다.
+///
+/// Returns the section and the body paragraph of each marker that is new.
 pub(crate) fn assign_numbering_markers(
     sections: &mut [crate::model::document::Section],
     styles: &ResolvedStyleSet,
-) {
+) -> Vec<(usize, usize)> {
+    let mut changed = Vec::new();
     // 글상자는 본문의 번호 계수기를 진행하지 않는 별도 흐름이다. 다만 명시된
     // 빈 머리도 본문 거리를 갖는다. 표시 번호를 합성하거나 본문 계수기를 바꾸지
     // 않고 이 경우의 공통 머리 기하만 저장 줄 없는 글상자에 미리 전달한다.
@@ -894,11 +897,11 @@ pub(crate) fn assign_numbering_markers(
         }
     }
     let mut state = super::NumberingState::default();
-    for section in sections {
+    for (section_index, section) in sections.iter_mut().enumerate() {
         let outline_numbering_id = section.section_def.outline_numbering_id;
-        for root in &mut section.paragraphs {
+        for (root_index, root) in section.paragraphs.iter_mut().enumerate() {
             super::numbering_flow::walk_mut(root, &mut |para| {
-                para.numbering_marker = match styles.para_styles.get(para.para_shape_id as usize) {
+                let marker = match styles.para_styles.get(para.para_shape_id as usize) {
                     Some(style) if style.head_type == HeadType::Bullet => {
                         bullet_marker_text(style, styles)
                             .map_or(NumberingMarker::Absent, |(text, head)| {
@@ -922,6 +925,12 @@ pub(crate) fn assign_numbering_markers(
                     }
                     _ => NumberingMarker::Absent,
                 };
+                if para.numbering_marker != marker {
+                    para.numbering_marker = marker;
+                    if changed.last() != Some(&(section_index, root_index)) {
+                        changed.push((section_index, root_index));
+                    }
+                }
                 for control in &mut para.controls {
                     if let Control::Shape(shape) = control {
                         visit_shape(shape, styles, outline_numbering_id);
@@ -930,6 +939,7 @@ pub(crate) fn assign_numbering_markers(
             });
         }
     }
+    changed
 }
 
 /// [#7418] 목록 마커(글머리표·번호)가 문단 줄 상자에 더하는 기하(px).
@@ -7523,7 +7533,7 @@ impl LayoutEngine {
                     )
                 });
             // [#2279 진단] 줄별 pitch 분해 — 동작 불변.
-            if let Ok(pat) = std::env::var("RHWP_DIAG_PITCH") {
+            if let Ok(pat) = crate::diagnostics::env::var("RHWP_DIAG_PITCH") {
                 if para.map(|p| p.text.contains(&pat)).unwrap_or(false) {
                     eprintln!(
                         "DIAG_PITCH li={} raw_lh={:.2} raw_ls={:.2} max_fs={:.2} -> lh={:.2} ls={:.2} stored_ls_cnt={}",
@@ -8295,7 +8305,7 @@ impl LayoutEngine {
                         page_h,
                         text_y - page_h,
                     );
-                    if std::env::var("RHWP_DIAG_OVERFLOW_CELL").is_ok() {
+                    if crate::diagnostics::env::var("RHWP_DIAG_OVERFLOW_CELL").is_ok() {
                         eprintln!(
                             "DIAG_OVERFLOW_CELL_CTX: section={} pi={} line={} ctx={cell_ctx:?}",
                             section_index, para_index, line_idx,
@@ -9973,7 +9983,7 @@ impl LayoutEngine {
                 || skip_advance_empty_tac_picture
                 || skip_advance_empty_tac_lead;
             // RHWP_DEBUG_PARA_TAC="95,96,97" — 대상 pi 를 콤마 목록으로 지정 (빈 값/all=전체).
-            if std::env::var("RHWP_DEBUG_PARA_TAC").is_ok_and(|v| {
+            if crate::diagnostics::env::var("RHWP_DEBUG_PARA_TAC").is_ok_and(|v| {
                 v.is_empty()
                     || v == "all"
                     || v.split(',').any(|t| t.trim().parse() == Ok(para_index))

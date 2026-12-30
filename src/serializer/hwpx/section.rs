@@ -44,6 +44,7 @@ use super::context::SerializeContext;
 use super::field::{
     write_bookmark, write_field_begin, write_field_end, write_field_end_full, write_hyperlink_begin,
 };
+use super::tracked_changes::InlineMark;
 use super::utils::{
     xml_error, xml_escape, xml_escape_with_storage, xml_insert, xml_replacen, xml_value,
 };
@@ -737,6 +738,7 @@ where
     // [#1584] 첫 문단 렌더 직전 set — 본문 첫 ColumnDef(섹션 템플릿 흡수분)의 인라인
     // XML 방출만 1회 억제한다(슬롯 위치는 보존). 렌더 직후 reset 하여 추가 문단 누설 방지.
     ctx.body_coldef_template_pending = true;
+    ctx.changes.prepare_lines(&section.paragraphs);
     let first_parts = match first_para {
         Some(p) => render_paragraph_parts_with_storage(p, vert_cursor, ctx, storage),
         None => Ok((String::new(), String::new(), vert_cursor)),
@@ -837,7 +839,7 @@ where
         // 섹션 첫 run(secPr/colPr 전용)의 charPrIDRef 를 첫 텍스트 run id 와 일치시킨다.
         // 파서는 이 run 시작에서도 (0, id) 를 기록하므로, id 가 다르면 재파싱 시
         // 가짜 (0, 0) entry 가 생긴다 (#1378 stage1 양상 ②).
-        let first_cs = first_run_char_shape_id(p);
+        let first_cs = ctx.defined_char_shape(first_run_char_shape_id(p), p.style_id);
         if first_cs != 0 {
             let new_secpr_run = xml_value(
                 storage,
@@ -893,7 +895,8 @@ where
     // 추가 문단: `</hp:p></hs:sec>` 직전에 `<hp:p>` 요소를 삽입.
     if section.paragraphs.len() > 1 {
         let mut extra = String::new();
-        for p in section.paragraphs.iter().skip(1) {
+        for (index, p) in section.paragraphs.iter().enumerate().skip(1) {
+            ctx.changes.prepare_lines(&section.paragraphs[index..]);
             let (runs, linesegs, advance) =
                 render_paragraph_parts_with_storage(p, vert_cursor, ctx, storage)?;
             ctx.check_storage()?;
@@ -917,7 +920,11 @@ where
                 storage
                     .push_str(
                         &mut extra,
-                        &build_secpr_run_with_storage(sd, first_run_char_shape_id(p), storage)?,
+                        &build_secpr_run_with_storage(
+                            sd,
+                            ctx.defined_char_shape(first_run_char_shape_id(p), p.style_id),
+                            storage,
+                        )?,
                     )
                     .map_err(xml_error)?;
             }
@@ -979,8 +986,13 @@ where
     xml_value(
         storage,
         format_args!(
-            r#"<hp:p id="{}" paraPrIDRef="{}" styleIDRef="{}" pageBreak="{}" columnBreak="{}" merged="0">"#,
-            id, p.para_shape_id, style_id_ref, page_break, column_break,
+            r#"<hp:p id="{}" paraPrIDRef="{}" styleIDRef="{}" pageBreak="{}" columnBreak="{}" {}>"#,
+            id,
+            p.para_shape_id,
+            style_id_ref,
+            page_break,
+            column_break,
+            super::tracked_changes::paragraph_attributes(p),
         ),
     )
 }
@@ -1085,6 +1097,7 @@ pub(super) fn render_paragraph_parts_with_storage<S: crate::storage::Storage>(
 where
     S::Error: std::fmt::Display,
 {
+    let joined_units = std::mem::take(&mut ctx.changes.joined_units);
     let symbols = super::body_symbols::BodySymbolExpansion::for_paragraph(
         para,
         ctx.legacy_body_symbols,
@@ -1230,7 +1243,8 @@ where
         let line_seg_axis_end = symbols
             .project(para.char_count.max(serialized_axis_end))
             .saturating_add(injected_prefix_units)
-            .saturating_sub(hwp5_only_units);
+            .saturating_sub(hwp5_only_units)
+            .saturating_add(joined_units);
         let axis_line_segs = if !crate::serializer::line_cache::can_serialize_hwpx_line_partition(
             para,
             ctx.sub_list_depth == 0 && ctx.body_uses_source_frames,
@@ -1311,6 +1325,8 @@ pub(crate) fn line_segs_are_all_synthetic(line_segs: &[LineSeg]) -> bool {
         && line_segs
             .iter()
             .all(|s| s.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0)
+        // A line without a height comes only from a file. The reader keeps such lines, and the layout uses them.
+        && line_segs.iter().any(|s| s.line_height != 0)
 }
 
 /// [#6869] HWPX 저장이 접는(내지 않는) 쪽 번호 위치 컨트롤의 인덱스 — 한 문단에서 첫 번째를
@@ -1772,6 +1788,8 @@ struct RunSplitter {
     /// 지금까지 복원한 안내문 잔재의 UTF-16 길이(#3545). `segs` 는 IR 축이고 잔재는 IR 에
     /// 없는 방출 전용 글이라, 잔재 뒤 직렬화 위치는 IR 위치보다 이만큼 크다(#8998).
     residue_shift: u32,
+    /// The ranges that got a new letter format in a tracked change.
+    letter_format_changes: Vec<crate::model::paragraph::RangeTag>,
 }
 
 impl RunSplitter {
@@ -1808,6 +1826,7 @@ impl RunSplitter {
             runs: String::new(),
             content: String::new(),
             residue_shift: 0,
+            letter_format_changes: super::tracked_changes::letter_format_changes(para),
         })
     }
 
@@ -1880,12 +1899,15 @@ impl RunSplitter {
     where
         S::Error: std::fmt::Display,
     {
+        let (start, shape) = self.segs[self.next - 1];
+        let end = self.segs.get(self.next).map_or(u32::MAX, |next| next.0);
+        let change = super::tracked_changes::run_attribute(&self.letter_format_changes, start..end);
         storage
             .push_str(
                 &mut self.runs,
                 &xml_value(
                     storage,
-                    format_args!(r#"<hp:run charPrIDRef="{}">"#, self.segs[self.next - 1].1),
+                    format_args!(r#"<hp:run charPrIDRef="{shape}"{change}>"#),
                 )?,
             )
             .map_err(xml_error)?;
@@ -2254,11 +2276,55 @@ where
 /// 그 문단부터 본문을 통째 폐기하는 트리거다.
 /// 문자와 개체 슬롯을 같은 UTF-16 축에서 보며, 형광펜 자체는 축을 소비하지 않는다.
 struct PositionedMarkpens<'a> {
-    marks: Vec<(u32, &'a crate::model::paragraph::MarkpenMark)>,
+    marks: Vec<(u32, InlineMark<'a>)>,
     next: usize,
 }
 
 impl PositionedMarkpens<'_> {
+    /// Write the ends of tracked changes up to `position` into the run that ends there.
+    fn end_changes_with_storage<S: crate::storage::Storage>(
+        &mut self,
+        position: u32,
+        splitter: &mut RunSplitter,
+        storage: &S,
+    ) -> Result<(), SerializeError>
+    where
+        S::Error: std::fmt::Display,
+    {
+        while let Some((pos, InlineMark::ChangeEnd(xml))) = self.marks.get(self.next) {
+            if *pos > position {
+                break;
+            }
+            for part in ["<hp:t>", xml, "</hp:t>"] {
+                storage
+                    .push_str(&mut splitter.content, part)
+                    .map_err(xml_error)?;
+            }
+            self.next += 1;
+        }
+        Ok(())
+    }
+
+    /// Write the marks of tracked changes before the end of a field, which is at `position`.
+    fn flush_changes_with_storage<S: crate::storage::Storage>(
+        &mut self,
+        position: u32,
+        splitter: &mut RunSplitter,
+        text: &mut String,
+        para: &Paragraph,
+        cursor: &mut InlineCursor<'_>,
+        storage: &S,
+    ) -> Result<(), SerializeError>
+    where
+        S::Error: std::fmt::Display,
+    {
+        let changes = |mark: &(u32, InlineMark)| !matches!(mark.1, InlineMark::Markpen(_));
+        if !self.marks[self.next..].iter().any(changes) {
+            return Ok(());
+        }
+        self.flush_with_storage(position, splitter, text, para, cursor, storage)
+    }
+
     fn flush(
         &mut self,
         position: u32,
@@ -2304,7 +2370,8 @@ impl PositionedMarkpens<'_> {
             cursor,
             storage,
         )?;
-        while let Some(&(pos, mark)) = self.marks.get(self.next) {
+        while let Some((pos, mark)) = self.marks.get(self.next) {
+            let pos = *pos;
             if pos > position {
                 break;
             }
@@ -2312,8 +2379,18 @@ impl PositionedMarkpens<'_> {
             storage
                 .push_str(&mut splitter.content, "<hp:t>")
                 .map_err(xml_error)?;
-            match &mark.color {
-                Some(color) => storage
+            let color = match mark {
+                InlineMark::Markpen(mark) => Some(&mark.color),
+                InlineMark::Change(xml) | InlineMark::ChangeEnd(xml) => {
+                    storage
+                        .push_str(&mut splitter.content, xml)
+                        .map_err(xml_error)?;
+                    None
+                }
+            };
+            match color {
+                None => {}
+                Some(Some(color)) => storage
                     .push_str(
                         &mut splitter.content,
                         &xml_value(
@@ -2325,7 +2402,7 @@ impl PositionedMarkpens<'_> {
                         )?,
                     )
                     .map_err(xml_error)?,
-                None => storage
+                Some(None) => storage
                     .push_str(&mut splitter.content, "<hp:markpenEnd/>")
                     .map_err(xml_error)?,
             }
@@ -2383,7 +2460,8 @@ where
     // 빈 IR 의 fallback 0 은 제외 — char_shapes 미등록 문서(`Document::default()`)의
     // 직렬화를 깨지 않도록.
     for cs in &para.char_shapes {
-        ctx.char_shape_ids.reference(cs.char_shape_id);
+        let id = ctx.text_char_shape(cs.char_shape_id, para.style_id);
+        ctx.char_shape_ids.reference(id);
     }
 
     // [#1592] 완전 빈 문단(원본에 <hp:run> 없음)은 run 을 방출하지 않는다. char_shapes=[]
@@ -2405,6 +2483,9 @@ where
 
     ctx.check_storage()?;
     let mut splitter = RunSplitter::new_with_storage(para, storage)?;
+    for (_, id) in &mut splitter.segs {
+        *id = ctx.defined_char_shape(*id, para.style_id);
+    }
 
     let slot_count = inferred_control_slot_count(para);
     // [#4778] U+FFFC 마커는 컨트롤이 없어도 위치 축의 정규 시민이다(HWP3 암호 변환본:
@@ -2529,8 +2610,11 @@ where
         ..Default::default()
     };
 
+    let changes = ctx.changes.marks(para);
+
     // fast path: 슬롯·필드·고아 fieldEnd·경계 없음 — 텍스트 전체를 단일 run 으로
-    if slots.is_empty()
+    if changes.is_empty()
+        && slots.is_empty()
         && para.field_ranges.is_empty()
         && para.orphan_field_ends.is_empty()
         && splitter.single_run()
@@ -2613,7 +2697,8 @@ where
             .collect(
                 para.markpen_marks
                     .iter()
-                    .map(|m| (m.stream_position(para), m)),
+                    .map(|m| (m.stream_position(para), InlineMark::Markpen(m)))
+                    .chain(changes),
             )
             .map_err(xml_error)?,
         next: 0,
@@ -2672,6 +2757,14 @@ where
                     && fr.start_char_idx == fr.end_char_idx
                     && fr.control_idx + fr.inner_slot_count == emitted_ctrl_idx
                 {
+                    markpens.flush_changes_with_storage(
+                        splitter.ir_pos(expected_utf16_pos),
+                        &mut splitter,
+                        &mut text_buf,
+                        para,
+                        &mut cursor,
+                        storage,
+                    )?;
                     let guide_units = emit_field_end_at_with_storage(
                         &mut splitter,
                         para,
@@ -2689,6 +2782,14 @@ where
         // [Task #1556] 빈 문단의 고아 fieldEnd (char_idx == 0).
         for (i, ofe) in para.orphan_field_ends.iter().enumerate() {
             if ofe.char_idx == 0 && !orphan_emitted[i] {
+                markpens.flush_changes_with_storage(
+                    splitter.ir_pos(expected_utf16_pos),
+                    &mut splitter,
+                    &mut text_buf,
+                    para,
+                    &mut cursor,
+                    storage,
+                )?;
                 splitter.cut_before_with_storage(splitter.ir_pos(expected_utf16_pos), storage)?;
                 emit_orphan_field_end_with_storage(&mut splitter.content, ofe, storage)?;
                 expected_utf16_pos = expected_utf16_pos.saturating_add(8);
@@ -2763,6 +2864,14 @@ where
                     &mut cursor,
                     storage,
                 )?;
+                markpens.flush_changes_with_storage(
+                    splitter.ir_pos(expected_utf16_pos),
+                    &mut splitter,
+                    &mut text_buf,
+                    para,
+                    &mut cursor,
+                    storage,
+                )?;
                 splitter.cut_before_with_storage(splitter.ir_pos(expected_utf16_pos), storage)?;
                 emit_orphan_field_end_with_storage(
                     &mut splitter.content,
@@ -2815,6 +2924,14 @@ where
                     && fr.end_char_idx == idx
                     && fr.control_idx + fr.inner_slot_count == emitted_ctrl_idx
                 {
+                    markpens.flush_changes_with_storage(
+                        splitter.ir_pos(expected_utf16_pos),
+                        &mut splitter,
+                        &mut text_buf,
+                        para,
+                        &mut cursor,
+                        storage,
+                    )?;
                     let guide_units = emit_field_end_at_with_storage(
                         &mut splitter,
                         para,
@@ -2837,6 +2954,14 @@ where
                     &mut splitter.content,
                     &mut text_buf,
                     &para.tab_extended,
+                    &mut cursor,
+                    storage,
+                )?;
+                markpens.flush_changes_with_storage(
+                    splitter.ir_pos(expected_utf16_pos),
+                    &mut splitter,
+                    &mut text_buf,
+                    para,
                     &mut cursor,
                     storage,
                 )?;
@@ -2899,6 +3024,14 @@ where
                     &mut splitter.content,
                     &mut text_buf,
                     &para.tab_extended,
+                    &mut cursor,
+                    storage,
+                )?;
+                markpens.flush_changes_with_storage(
+                    splitter.ir_pos(expected_utf16_pos),
+                    &mut splitter,
+                    &mut text_buf,
+                    para,
                     &mut cursor,
                     storage,
                 )?;
@@ -2976,6 +3109,7 @@ where
                 char_pos,
                 storage,
             )?;
+            markpens.end_changes_with_storage(char_pos, &mut splitter, storage)?;
             splitter.cut_before_with_storage(char_pos, storage)?;
         }
 
@@ -3007,6 +3141,14 @@ where
                     &mut splitter.content,
                     &mut text_buf,
                     &para.tab_extended,
+                    &mut cursor,
+                    storage,
+                )?;
+                markpens.flush_changes_with_storage(
+                    splitter.ir_pos(expected_utf16_pos),
+                    &mut splitter,
+                    &mut text_buf,
+                    para,
                     &mut cursor,
                     storage,
                 )?;
@@ -3056,6 +3198,14 @@ where
             if begin_slot_pending {
                 continue;
             }
+            markpens.flush_changes_with_storage(
+                splitter.ir_pos(expected_utf16_pos),
+                &mut splitter,
+                &mut text_buf,
+                para,
+                &mut cursor,
+                storage,
+            )?;
             let guide_units = emit_field_end_at_with_storage(
                 &mut splitter,
                 para,
@@ -3077,6 +3227,14 @@ where
                 ofe.char_idx >= text_char_count,
                 "미방출 고아 fieldEnd 는 텍스트 끝이어야 함"
             );
+            markpens.flush_changes_with_storage(
+                splitter.ir_pos(expected_utf16_pos),
+                &mut splitter,
+                &mut text_buf,
+                para,
+                &mut cursor,
+                storage,
+            )?;
             splitter.cut_before_with_storage(splitter.ir_pos(expected_utf16_pos), storage)?;
             emit_orphan_field_end_with_storage(&mut splitter.content, ofe, storage)?;
             expected_utf16_pos = expected_utf16_pos.saturating_add(8);
@@ -3118,6 +3276,14 @@ where
                 && fr.start_char_idx == fr.end_char_idx
                 && fr.control_idx + fr.inner_slot_count == emitted_ctrl_idx
             {
+                markpens.flush_changes_with_storage(
+                    splitter.ir_pos(expected_utf16_pos),
+                    &mut splitter,
+                    &mut text_buf,
+                    para,
+                    &mut cursor,
+                    storage,
+                )?;
                 let guide_units = emit_field_end_at_with_storage(
                     &mut splitter,
                     para,
@@ -3135,6 +3301,14 @@ where
     // [Task #1893] 방어: 지연분이 슬롯 루프에서 매칭되지 못했으면 말미에 방출(종전 동작).
     for (i, fr) in para.field_ranges.iter().enumerate() {
         if !field_end_emitted[i] {
+            markpens.flush_changes_with_storage(
+                splitter.ir_pos(expected_utf16_pos),
+                &mut splitter,
+                &mut text_buf,
+                para,
+                &mut cursor,
+                storage,
+            )?;
             let guide_units = emit_field_end_at_with_storage(
                 &mut splitter,
                 para,
@@ -3706,7 +3880,10 @@ where
             .push_str(out, &render_autonum_with_storage(an, storage)?)
             .map_err(xml_error)?,
         Control::Form(form) => match checked_xml_result(
-            writer_to_string_with_storage(|w| super::form::write_form(w, form), storage),
+            writer_to_string_with_storage(
+                |w| super::form::write_form(w, &ctx.defined_form(form)),
+                storage,
+            ),
             storage,
         )? {
             // 폼은 <hp:run> 직접 자식 (Table/Picture와 동일, <hp:ctrl> 비포장)
@@ -3714,7 +3891,10 @@ where
             Err(e) => eprintln!("[hwpx] Form 직렬화 실패: {e}"),
         },
         Control::CharOverlap(co) => storage
-            .push_str(out, &render_compose_with_storage(co, storage)?)
+            .push_str(
+                out,
+                &render_compose_with_storage(&ctx.defined_overlap(co), storage)?,
+            )
             .map_err(xml_error)?,
         // [Task #1587] 덧말(Ruby) 인라인 방출. is_hwpx_inline_slot 에 등록돼 슬롯 위치는
         // 자동이나 종전 방출 arm 부재로 드롭됐다. parse_dutmal 의 역매핑.

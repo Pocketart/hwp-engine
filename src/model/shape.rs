@@ -7,6 +7,7 @@ use super::*;
 
 pub mod shadow;
 pub(crate) mod shadow_margin_provenance;
+pub(crate) mod wrap_provenance;
 
 #[derive(Debug, Clone, Copy, serde::Serialize)]
 pub struct StoredHwpShapeMargin {
@@ -550,12 +551,10 @@ pub struct TextBox {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paint_clip: Option<Vec<super::text_clip::TextClipPath>>,
     /// LIST_HEADER list_attr (라운드트립 보존용)
-    pub list_attr: u32,
-    /// HWPX `textDirection="VERTICALALL"` 구분 보존 (#1379).
     ///
-    /// `list_attr` bit 0~2 는 VERTICAL/VERTICALALL 을 모두 code 1 로 합치므로
-    /// (renderer 세로쓰기 분기 호환), HWPX 라운드트립용 구분은 본 필드로 보존한다.
-    pub vertical_all: bool,
+    /// Bits 0 to 2 are the direction of the text: 0 is horizontal, 1 is vertical with turned Latin
+    /// letters (`VERTICAL`), 2 is vertical with upright ones (`VERTICALALL`).
+    pub list_attr: u32,
     /// 세로 정렬 (list_attr bit 5~6: 0=top, 1=center, 2=bottom)
     pub vertical_align: crate::model::table::VerticalAlign,
     /// 왼쪽 여백

@@ -29,7 +29,8 @@ pub(super) fn for_next_unit(
     #[cfg(not(target_arch = "wasm32"))]
     {
         static TRACE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *TRACE.get_or_init(|| std::env::var_os("RHWP_DIAG_REFLOW_CAPACITY").is_some())
+        if *TRACE
+            .get_or_init(|| crate::diagnostics::env::var_os("RHWP_DIAG_REFLOW_CAPACITY").is_some())
             && (next_height - available).abs() <= unit.height.abs()
         {
             let paragraph = cell.paragraphs.get(unit.para_idx);

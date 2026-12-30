@@ -686,9 +686,9 @@ impl LayoutEngine {
         // [Task #2225] 그림 미지정(bin 참조 실패 + 외부 경로 없음): 한컴은 편집기
         // 에서만 점선 테두리+그림-없음 아이콘으로 표시하고 인쇄 등가 출력은
         // 미출력 — 의미 노드(MissingPicture)로 방출해 백엔드별 분기를 일원화.
-        if picture_data_is_unusable(image_data.as_deref())
-            && picture.image_attr.external_path.is_none()
-        {
+        let picture_missing = picture_data_is_unusable(image_data.as_deref())
+            && picture.image_attr.external_path.is_none();
+        if picture_missing {
             let ph_id = tree.next_id();
             parent_node.children.push(RenderNode::new(
                 ph_id,
@@ -704,7 +704,10 @@ impl LayoutEngine {
                 ),
                 rotated_frame_node_box(pic_x, pic_y, pic_width, pic_height, node_box_size),
             ));
-            return;
+            // The caption is text of the document. It stays also if the picture has no data.
+            if picture.caption.is_none() {
+                return;
+            }
         }
 
         // 그림 자르기: crop 좌표를 그대로 저장 (렌더러에서 이미지 px 크기와 비교)
@@ -754,7 +757,9 @@ impl LayoutEngine {
         );
         img_node.source_inline_picture = picture.common.treat_as_char;
 
-        self.append_picture_image_node(tree, parent_node, picture, img_node);
+        if !picture_missing {
+            self.append_picture_image_node(tree, parent_node, picture, img_node);
+        }
 
         // [#6284] 캡션 렌더링 — 기하는 위에서 예약한 띠와 같은 산식이다
         // (`layout_body_picture` 의 캡션 방출부와 같은 규칙).
@@ -862,7 +867,7 @@ impl LayoutEngine {
         // cursor_rect 의 hit-test 루프가 picture 클릭 인식. 셀 외부 / 본문 picture 는
         // 기존 register path (paragraph_layout) 가 처리하므로 cell_ctx Some + tac=true
         // 인 경우만.
-        if picture.common.treat_as_char {
+        if picture.common.treat_as_char && !picture_missing {
             if let (Some(sec), Some(para_for_layout), Some(ctrl)) =
                 (section_index, para_index, control_index)
             {

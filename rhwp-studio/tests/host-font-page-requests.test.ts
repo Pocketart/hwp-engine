@@ -54,6 +54,19 @@ test('Canvas2D collects the edited portable page and invalidates uncertain page 
     bridge._documentGeneration++;
     check(1, [0, 1], 2);
     check(null, [0, 1], 2);
+
+    // An engine with the list of the fonts exports no page, whichever edit it was.
+    pages[0] = 'Bravo';
+    let layouts: boolean[] = [];
+    bridge.doc = { getUsedFonts() {
+      layouts.push(active);
+      return JSON.stringify({ text: pages.map(family => [family, false, false]), equations: [], enclosed: false });
+    } };
+    active = true;
+    check(null, [], 2);
+    check(1, [], 2);
+    assert.deepEqual(layouts, [false, true], 'a full collection reads the portable layout');
+    assert.equal(active, true);
     await setHostFontProvider(null);
   } finally {
     await vite.close();

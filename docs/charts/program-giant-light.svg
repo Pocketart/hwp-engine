@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="510" viewBox="0 0 840 510" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
+<title>One giant table, 115 pages: rhwp, this fork and HWP for Mac</title>
+<desc>Type a letter: rhwp 254 ms, rocket-hwp 74 ms, HWP for Mac 13 ms. New paragraph: rhwp 253 ms, rocket-hwp 73 ms, HWP for Mac 31 ms. Undo the new paragraph: rhwp 252 ms, rocket-hwp 73 ms, HWP for Mac 37 ms. Bold letters: rhwp 251 ms, rocket-hwp 72 ms, HWP for Mac 30 ms. Paste about two pages: rhwp 263 ms, rocket-hwp 81 ms, HWP for Mac 151 ms. Undo the paste: rhwp 247 ms, rocket-hwp 70 ms, HWP for Mac 83 ms</desc>
+<text x="0.0" y="20.0" fill="#191919" font-size="17" font-weight="600">One giant table, 115 pages: rhwp, this fork and HWP for Mac</text>
+<text x="0.0" y="41.0" fill="#666666">The engines: in a browser, all pages correct. HWP: processor time of the full program. In ms, shorter is better.</text>
+<rect x="0" y="57" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="18.0" y="67.5" fill="#191919">rhwp</text>
+<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="87.6" y="67.5" fill="#191919">rocket-hwp</text>
+<rect x="183.6" y="57" width="12" height="12" rx="3" fill="#00b894"/>
+<text x="201.6" y="67.5" fill="#191919">HWP for Mac</text>
+<line x1="206.0" x2="206.0" y1="88" y2="476" stroke="#c2c2c2"/>
+<text x="206.0" y="494.0" fill="#666666" text-anchor="middle">0 ms</text>
+<line x1="392.7" x2="392.7" y1="88" y2="476" stroke="#e7e7e7"/>
+<text x="392.7" y="494.0" fill="#666666" text-anchor="middle">100</text>
+<line x1="579.3" x2="579.3" y1="88" y2="476" stroke="#e7e7e7"/>
+<text x="579.3" y="494.0" fill="#666666" text-anchor="middle">200</text>
+<line x1="766.0" x2="766.0" y1="88" y2="476" stroke="#e7e7e7"/>
+<text x="766.0" y="494.0" fill="#666666" text-anchor="middle">300</text>
+<text x="194.0" y="127.5" fill="#191919" text-anchor="end">Type a letter</text>
+<path d="M206 100h469.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-469.4z" fill="#257de0"/>
+<text x="685.4" y="111.0" fill="#191919" font-size="12">254</text>
+<path d="M206 116h133.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-133.4z" fill="#f47230"/>
+<text x="349.4" y="127.0" fill="#191919" font-size="12">74</text>
+<path d="M206 132h20.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-20.7z" fill="#00b894"/>
+<text x="236.7" y="143.0" fill="#191919" font-size="12">13</text>
+<text x="194.0" y="191.5" fill="#191919" text-anchor="end">New paragraph</text>
+<path d="M206 164h468.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-468.1z" fill="#257de0"/>
+<text x="684.1" y="175.0" fill="#191919" font-size="12">253</text>
+<path d="M206 180h132.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-132.5z" fill="#f47230"/>
+<text x="348.5" y="191.0" fill="#191919" font-size="12">73</text>
+<path d="M206 196h53.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-53.0z" fill="#00b894"/>
+<text x="269.0" y="207.0" fill="#191919" font-size="12">31</text>
+<text x="194.0" y="255.5" fill="#191919" text-anchor="end">Undo the new paragraph</text>
+<path d="M206 228h465.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-465.7z" fill="#257de0"/>
+<text x="681.7" y="239.0" fill="#191919" font-size="12">252</text>
+<path d="M206 244h132.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-132.5z" fill="#f47230"/>
+<text x="348.5" y="255.0" fill="#191919" font-size="12">73</text>
+<path d="M206 260h65.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-65.6z" fill="#00b894"/>
+<text x="281.6" y="271.0" fill="#191919" font-size="12">37</text>
+<text x="194.0" y="319.5" fill="#191919" text-anchor="end">Bold letters</text>
+<path d="M206 292h464.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-464.3z" fill="#257de0"/>
+<text x="680.3" y="303.0" fill="#191919" font-size="12">251</text>
+<path d="M206 308h130.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-130.2z" fill="#f47230"/>
+<text x="346.2" y="319.0" fill="#191919" font-size="12">72</text>
+<path d="M206 324h52.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-52.8z" fill="#00b894"/>
+<text x="268.8" y="335.0" fill="#191919" font-size="12">30</text>
+<text x="194.0" y="383.5" fill="#191919" text-anchor="end">Paste about two pages</text>
+<path d="M206 356h487.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-487.1z" fill="#257de0"/>
+<text x="703.1" y="367.0" fill="#191919" font-size="12">263</text>
+<path d="M206 372h146.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-146.3z" fill="#f47230"/>
+<text x="362.3" y="383.0" fill="#191919" font-size="12">81</text>
+<path d="M206 388h276.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-276.9z" fill="#00b894"/>
+<text x="492.9" y="399.0" fill="#191919" font-size="12">151</text>
+<text x="194.0" y="447.5" fill="#191919" text-anchor="end">Undo the paste</text>
+<path d="M206 420h456.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-456.1z" fill="#257de0"/>
+<text x="672.1" y="431.0" fill="#191919" font-size="12">247</text>
+<path d="M206 436h126.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-126.7z" fill="#f47230"/>
+<text x="342.7" y="447.0" fill="#191919" font-size="12">70</text>
+<path d="M206 452h150.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-150.7z" fill="#00b894"/>
+<text x="366.7" y="463.0" fill="#191919" font-size="12">83</text>
+</svg>

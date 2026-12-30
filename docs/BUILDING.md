@@ -64,6 +64,16 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
   test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
   Mac. They contain the login name of the person who made them, so replace it before you commit them.
+- `the_public_documents_match_hancom` compares the documents of `samples/public` with PDFs that HWP for Mac made: the
+  pages, the lines on each page, and the pages after a save. The first command below adds a document, and corrects a Korean
+  file name from a Mac. Then run the test, and copy the new rows:
+
+  ```bash
+  .venv/bin/python measure/add_document.py DOCUMENT.hwpx DOCUMENT.pdf
+  node scripts/run-rust-test.mjs the_public_documents_match_hancom
+  cp output/public-results.tsv tests/fixtures/public/results.tsv
+  ```
+
 - `cargo test` and `cargo run` print the Korean texts of the command line, because the tests of rhwp read them.
   `.cargo/config.toml` sets `RHWP_LANG=ko` for this. The program that you build prints English.
 - `cargo +nightly fuzz run TARGET` in `fuzz` looks for input that stops the engine.
@@ -111,7 +121,8 @@ node measure/charts.mjs --check && node measure/report.mjs --check
 python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=target/release/rhwp
 ```
 
-The top of the script says how it selects the documents. All builds use the fonts of the computer.
+The top of the script says how it selects the documents. All builds use the fonts of the computer. `--public` measures the
+documents of `samples/public` instead, and shows a row for each document.
 
 **Files**: this tool opens each document, saves it as HWP and as HWPX, and opens the saved files again. `check` writes one line for
 each document, with a hash of its pages, its content and each part of the saved files. Two builds that write the same lines open

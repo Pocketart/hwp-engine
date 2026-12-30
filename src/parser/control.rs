@@ -5,7 +5,7 @@
 
 use super::body_text::parse_paragraph_list;
 use super::byte_reader::ByteReader;
-use super::record::Record;
+use super::record::RecordRef;
 use super::tags;
 
 use crate::model::control::{
@@ -22,7 +22,7 @@ use crate::model::Padding;
 /// ctrl_id 기반으로 컨트롤 파싱
 ///
 /// body_text::parse_ctrl_header에서 secd/cold 이외의 컨트롤을 위임받는다.
-pub fn parse_control(ctrl_id: u32, ctrl_data: &[u8], child_records: &[Record]) -> Control {
+pub fn parse_control(ctrl_id: u32, ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     match ctrl_id {
         tags::CTRL_TABLE => parse_table_control(ctrl_data, child_records),
         tags::CTRL_GEN_SHAPE => parse_gso_control(ctrl_data, child_records),
@@ -163,7 +163,7 @@ fn parse_field_control(ctrl_id: u32, ctrl_data: &[u8]) -> Control {
 // ============================================================
 
 /// 표 컨트롤 파싱
-fn parse_table_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_table_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let mut table = Table::default();
 
     // ctrl_data = CommonObjAttr (Shape/GSO와 동일 구조, hwplib: ForCtrlHeaderGso)
@@ -205,11 +205,10 @@ fn parse_table_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
             .position(|r| r.tag_id == tags::HWPTAG_LIST_HEADER);
 
         if let Some(start) = caption_start {
-            // 캡션 레코드 범위 수집 (TABLE 레코드 이전까지)
-            let caption_records: Vec<Record> =
-                child_records[start..table_idx].iter().cloned().collect();
+            // The caption has all records before the record of the table.
+            let caption_records = &child_records[start..table_idx];
             if !caption_records.is_empty() {
-                table.caption = Some(parse_caption(&caption_records));
+                table.caption = Some(parse_caption(caption_records));
             }
         }
     }
@@ -221,7 +220,7 @@ fn parse_table_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
     while idx < child_records.len() {
         match child_records[idx].tag_id {
             tags::HWPTAG_TABLE => {
-                parse_table_record(&child_records[idx].data, &mut table);
+                parse_table_record(child_records[idx].data, &mut table);
                 table_record_seen = true;
                 idx += 1;
             }
@@ -340,14 +339,14 @@ fn parse_table_record(data: &[u8], table: &mut Table) {
 /// 표 셀 파싱 (LIST_HEADER + 내부 문단)
 ///
 /// records[0] = LIST_HEADER, records[1..] = 셀 내부 레코드
-fn parse_cell(records: &[Record]) -> Cell {
+fn parse_cell(records: &[RecordRef<'_>]) -> Cell {
     let mut cell = Cell::default();
 
     if records.is_empty() {
         return cell;
     }
 
-    let data = &records[0].data;
+    let data = records[0].data;
     let mut r = ByteReader::new(data);
 
     // LIST_HEADER 공통 필드
@@ -461,14 +460,14 @@ pub(crate) fn parse_cell_field_name(extra: &[u8]) -> Option<String> {
 ///
 /// records[0] = LIST_HEADER (캡션 데이터 포함), records[1..] = 캡션 내부 문단
 /// HWP 스펙: 표 73 (캡션 리스트), 표 74 (캡션), 표 75 (캡션 속성)
-pub(crate) fn parse_caption(records: &[Record]) -> Caption {
+pub(crate) fn parse_caption(records: &[RecordRef<'_>]) -> Caption {
     let mut caption = Caption::default();
 
     if records.is_empty() {
         return caption;
     }
 
-    let data = &records[0].data;
+    let data = records[0].data;
     let mut r = ByteReader::new(data);
 
     // LIST_HEADER 공통 필드 (8바이트: n_para + list_attr + width_ref)
@@ -516,7 +515,7 @@ pub(crate) use shape::{parse_common_obj_attr, parse_gso_control};
 // ============================================================
 
 /// 머리말 컨트롤 파싱
-fn parse_header_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_header_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let mut header = Header::default();
 
     if !ctrl_data.is_empty() {
@@ -546,7 +545,7 @@ fn parse_header_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
 }
 
 /// 꼬리말 컨트롤 파싱
-fn parse_footer_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_footer_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let mut footer = Footer::default();
 
     if !ctrl_data.is_empty() {
@@ -580,7 +579,7 @@ fn parse_footer_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
 // ============================================================
 
 /// 각주 컨트롤 파싱
-fn parse_footnote_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_footnote_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let mut footnote = Footnote::default();
     // [Task #1050] hwplib CtrlHeaderFootnote 정합:
     //   number(UInt4) + before(WChar) + after(WChar) + numberShape(UInt4) + instanceId(UInt4, optional)
@@ -606,7 +605,7 @@ fn parse_footnote_control(ctrl_data: &[u8], child_records: &[Record]) -> Control
 }
 
 /// 미주 컨트롤 파싱
-fn parse_endnote_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_endnote_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let mut endnote = Endnote::default();
     // [Task #1050] CTRL_FOOTNOTE 와 동일 구조
     if ctrl_data.len() >= 4 {
@@ -632,10 +631,10 @@ fn parse_endnote_control(ctrl_data: &[u8], child_records: &[Record]) -> Control 
 
 /// [Task #1050] CTRL_FOOTNOTE / CTRL_ENDNOTE 의 직속 LIST_HEADER property 읽기.
 /// 형식: paraCount(SInt4) + property(UInt4) + 8 byte zero padding.
-fn find_list_header_property_for_footnote_endnote(child_records: &[Record]) -> u32 {
+fn find_list_header_property_for_footnote_endnote(child_records: &[RecordRef<'_>]) -> u32 {
     for record in child_records {
         if record.tag_id == crate::parser::tags::HWPTAG_LIST_HEADER && record.data.len() >= 8 {
-            let mut r = ByteReader::new(&record.data);
+            let mut r = ByteReader::new(record.data);
             let _para_count = r.read_i32().unwrap_or(0);
             return r.read_u32().unwrap_or(0);
         }
@@ -648,7 +647,7 @@ fn find_list_header_property_for_footnote_endnote(child_records: &[Record]) -> u
 // ============================================================
 
 /// 숨은 설명 컨트롤 파싱
-fn parse_hidden_comment_control(child_records: &[Record]) -> Control {
+fn parse_hidden_comment_control(child_records: &[RecordRef<'_>]) -> Control {
     let mut comment = HiddenComment::default();
     comment.paragraphs = find_list_header_paragraphs(child_records);
     Control::HiddenComment(Box::new(comment))
@@ -884,7 +883,7 @@ fn parse_char_overlap(ctrl_data: &[u8]) -> Control {
 /// LIST_HEADER와 PARA_HEADER가 동일 level인 경우가 있으므로 (표 셀 내 각주 등),
 /// level 필터링 대신 LIST_HEADER 이후의 모든 레코드를 parse_paragraph_list에 위임.
 fn find_list_header_paragraphs(
-    child_records: &[Record],
+    child_records: &[RecordRef<'_>],
 ) -> Vec<crate::model::paragraph::Paragraph> {
     let mut idx = 0;
     while idx < child_records.len() {
@@ -914,7 +913,7 @@ struct HeaderFooterListLayoutFields {
 }
 
 fn find_list_header_layout_and_paragraphs(
-    child_records: &[Record],
+    child_records: &[RecordRef<'_>],
 ) -> (
     HeaderFooterListLayoutFields,
     Vec<crate::model::paragraph::Paragraph>,
@@ -929,7 +928,7 @@ fn find_list_header_layout_and_paragraphs(
     let mut idx = 0;
     while idx < child_records.len() {
         if child_records[idx].tag_id == tags::HWPTAG_LIST_HEADER {
-            let mut r = ByteReader::new(&child_records[idx].data);
+            let mut r = ByteReader::new(child_records[idx].data);
             let _para_count = r.read_u16().unwrap_or(0);
             layout.list_attr = r.read_u32().unwrap_or(0);
             let _reserved = r.read_u16().unwrap_or(0);
@@ -953,7 +952,7 @@ fn find_list_header_layout_and_paragraphs(
 ///
 /// CTRL_HEADER(eqed)의 ctrl_data에서 CommonObjAttr를 읽고,
 /// 자식 레코드 HWPTAG_EQEDIT에서 수식 스크립트 등을 추출한다.
-fn parse_equation_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_equation_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let common = parse_common_obj_attr(ctrl_data);
 
     let mut equation = Equation {
@@ -974,7 +973,7 @@ fn parse_equation_control(ctrl_data: &[u8], child_records: &[Record]) -> Control
         {
             equation.caption = Some(parse_caption(&child_records[start..index]));
         }
-        let data = &child_records[index].data;
+        let data = child_records[index].data;
         let mut r = ByteReader::new(data);
 
         // attr: u32 (4바이트) — bit0: lineMode (0=글자단위/CHAR, 1=줄단위/LINE)
@@ -1032,7 +1031,7 @@ fn parse_equation_control(ctrl_data: &[u8], child_records: &[Record]) -> Control
 ///
 /// ctrl_data에서 width/height를 추출하고,
 /// HWPTAG_FORM_OBJECT 자식 레코드에서 타입 ID와 속성 문자열을 파싱한다.
-fn parse_form_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
+fn parse_form_control(ctrl_data: &[u8], child_records: &[RecordRef<'_>]) -> Control {
     let mut form = FormObject {
         enabled: true,
         ..Default::default()
@@ -1060,7 +1059,7 @@ fn parse_form_control(ctrl_data: &[u8], child_records: &[Record]) -> Control {
         .iter()
         .find(|r| r.tag_id == tags::HWPTAG_FORM_OBJECT)
     {
-        let data = &rec.data;
+        let data = rec.data;
         if data.len() >= 14 {
             // bytes 0-3: 타입 ID 문자열 (예: "tbp+", "tbc+", "boc+", "tbr+", "tde+")
             let type_id = &data[0..4];

@@ -131,7 +131,7 @@ where
         storage,
     )?;
 
-    // --- 자식: sz, pos, outMargin, (caption — 옵셔널), inMargin, tr[] ---
+    // The children in the order that the format requires: sz, pos, outMargin, caption, inMargin, the areas, the rows.
     write_sz_with_storage(w, &table.common, storage)?;
     write_pos_with_storage(w, &table.common, storage)?;
     write_out_margin_with_storage(w, table, storage)?;
@@ -139,24 +139,24 @@ where
         write_caption_with_storage(w, caption, ctx, storage)?;
     }
     write_in_margin_with_storage(w, table, storage)?;
-    // cellzoneList: inMargin 다음, tr 앞 (OWPML 자식 순서). 셀 영역 테두리/배경
-    // 오버레이를 정의한다. 파서가 table.zones 로 보존하므로 그대로 되살린다.
+    // The borders and backgrounds of areas of cells. They come after `inMargin` and before the rows.
     write_cellzone_list_with_storage(w, table, storage)?;
 
-    // tr[]: 행 단위 반복. 각 행에 속한 셀 (cell.row == r) 을 col 오름차순으로 출력.
+    // The rows, and in each row its cells in the order of the columns.
     let may_have_split = !ctx.native_hwpx_source
         && table.col_count == 2
         && table.cells.iter().filter(|cell| cell.col == 1).count() == 1;
+    // One sort finds the cells of all rows. Cells with the same row and column keep their order.
+    crate::diagnostics::file_counters::record_cells_visited_for_rows(table.cells.len());
+    let mut cells: Vec<&Cell> = storage.collect(table.cells.iter()).map_err(xml_error)?;
+    storage
+        .bytes(std::mem::size_of_val(cells.as_slice()))
+        .map_err(xml_error)?;
+    cells.sort_by_key(|cell| (cell.row, cell.col));
+    let mut cells = cells.into_iter().peekable();
     for row_idx in 0..table.row_count {
         start_tag_with_storage(w, "hp:tr", storage)?;
-        let mut row_cells: Vec<&Cell> = storage
-            .collect(table.cells.iter().filter(|c| c.row == row_idx))
-            .map_err(xml_error)?;
-        storage
-            .bytes(std::mem::size_of_val(row_cells.as_slice()))
-            .map_err(xml_error)?;
-        row_cells.sort_by_key(|c| c.col);
-        for cell in row_cells {
+        while let Some(cell) = cells.next_if(|cell| cell.row == row_idx) {
             ctx.next_paragraph_is_split_copy = may_have_split
                 && cell.col == 1
                 && crate::renderer::typeset::is_reparsed_single_column_cell_split_row(

@@ -8,7 +8,7 @@ use crate::model::shape::shadow_margin_provenance::{Entry, SectionMargins};
 use crate::model::shape::ShapeObject;
 use crate::model::Padding;
 
-use super::{record::Record, tags};
+use super::{record::RecordRef, tags};
 
 #[derive(Default)]
 struct State {
@@ -53,7 +53,7 @@ impl Drop for Scope {
     }
 }
 
-pub(super) fn bind_records(records: &[Record]) {
+pub(super) fn bind_records(records: &[RecordRef<'_>]) {
     SOURCE.with_borrow_mut(|source| {
         for entry in std::mem::take(&mut source.entries) {
             if let Some(record) = records.get(entry.record).filter(|record| {

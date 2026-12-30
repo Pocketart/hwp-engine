@@ -2,7 +2,10 @@
 //!
 //! header.rs, section.rs 등에서 공통으로 사용하는 XML 파싱 헬퍼.
 
-use quick_xml::events::Event;
+use std::borrow::Cow;
+
+use quick_xml::events::attributes::Attribute;
+use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
 use super::HwpxError;
@@ -44,21 +47,98 @@ pub fn local_name<T: XmlNameBytes + ?Sized>(name: &T) -> &[u8] {
     }
 }
 
-/// 속성 값을 String으로 변환 (XML 엔티티 unescape 포함).
+/// The place of a short text in a long one. It is many times faster than `str::find`, thus a parser can use it to find out
+/// whether it must read a file again.
+pub(crate) fn find_text(text: &str, wanted: &str) -> Option<usize> {
+    memchr::memmem::find(text.as_bytes(), wanted.as_bytes())
+}
+
+/// How many names [`Attributes`] compares. A tag with more attributes is not from Hancom, and the library reads the rest.
+const COMPARED_NAMES: usize = 32;
+
+/// The attributes of a tag. It leaves out an attribute that is not complete, and a name that the tag already had.
 ///
-/// quick-xml 은 속성값을 **원문 그대로**(`&amp;` 등 이스케이프된 형태) 보관한다.
-/// IR 은 시맨틱 값(예: `R&D`)을 저장해야 하고, 직렬화 측 writer 가 유일한 escape
-/// 권위가 되어야 대칭이 성립한다. unescape 를 빠뜨리면 폼 caption 등 문자열 속성이
-/// 저장할 때마다 한 겹씩 이중 이스케이프된다(`R&&D`→`R&amp;&amp;D`→…, Task #1534).
-///
-/// 숫자/열거형 속성은 엔티티가 없어 unescape 가 no-op 이라 무영향. 미정의 엔티티/
-/// malformed 입력은 원문 lossy 로 안전 폴백한다.
-pub fn attr_str(attr: &quick_xml::events::attributes::Attribute) -> String {
-    let raw = attr.value.as_ref();
-    match quick_xml::escape::unescape(raw) {
-        Ok(value) => value.into_owned(),
-        Err(_) => raw.to_owned(),
+/// The library compares each name with all earlier names, which was a tenth of the time to read a file. This type compares
+/// a short hash of the names instead.
+pub struct Attributes<'a> {
+    tag: &'a BytesStart<'a>,
+    rest: quick_xml::events::attributes::Attributes<'a>,
+    hashes: [u16; COMPARED_NAMES],
+    read: usize,
+}
+
+/// Read the attributes of a tag.
+pub fn attributes<'a>(tag: &'a BytesStart<'a>) -> Attributes<'a> {
+    let mut rest = tag.attributes();
+    rest.with_checks(false);
+    Attributes {
+        tag,
+        rest,
+        hashes: [0; COMPARED_NAMES],
+        read: 0,
     }
+}
+
+impl<'a> Iterator for Attributes<'a> {
+    type Item = Attribute<'a>;
+
+    fn next(&mut self) -> Option<Attribute<'a>> {
+        while self.read < COMPARED_NAMES {
+            let place = self.read;
+            let Ok(attribute) = self.rest.next()? else {
+                self.leave_to_the_library();
+                break;
+            };
+            self.read += 1;
+            let name = attribute.key.as_ref();
+            let hash = name.bytes().fold(1u16, |hash, byte| {
+                hash.wrapping_mul(31).wrapping_add(byte.into())
+            });
+            let seen = self.hashes[..place].contains(&hash) && self.has_before(name, place);
+            self.hashes[place] = hash;
+            if self.read == COMPARED_NAMES {
+                self.leave_to_the_library();
+            }
+            if !seen {
+                return Some(attribute);
+            }
+        }
+        self.rest.by_ref().flatten().next()
+    }
+}
+
+impl Attributes<'_> {
+    /// Let the library read the rest of the tag. It has a set for many names, thus a tag with thousands of them takes no
+    /// quadratic time. It also knows the name of an attribute with a faulty value.
+    fn leave_to_the_library(&mut self) {
+        self.rest = self.tag.attributes();
+        self.rest.by_ref().take(self.read).for_each(drop);
+        self.read = COMPARED_NAMES;
+    }
+
+    /// Whether one of the first attributes of the tag has this name.
+    fn has_before(&self, name: &str, place: usize) -> bool {
+        let mut earlier = self.tag.attributes();
+        earlier
+            .with_checks(false)
+            .take(place)
+            .flatten()
+            .any(|attribute| attribute.key.as_ref() == name)
+    }
+}
+
+/// The value of an attribute without XML escapes, for example `R&D` for `R&amp;D`.
+///
+/// The model has the plain text, and only the writer adds escapes. If this step were missing, each save would escape
+/// the text again. An unknown entity stays as it is. A value without `&` needs no copy, as each number and name.
+pub fn attr_text<'a>(attr: &'a Attribute) -> Cow<'a, str> {
+    let raw = attr.value.as_ref();
+    quick_xml::escape::unescape(raw).unwrap_or(Cow::Borrowed(raw))
+}
+
+/// The text of [`attr_text`] as a value that its caller can keep.
+pub fn attr_str(attr: &Attribute) -> String {
+    attr_text(attr).into_owned()
 }
 
 /// 속성 값이 특정 문자열과 일치하는지 확인 (비교용)
@@ -66,28 +146,28 @@ pub fn attr_eq(attr: &quick_xml::events::attributes::Attribute, val: &str) -> bo
     attr.value.as_ref() == val
 }
 
-pub fn parse_u8(attr: &quick_xml::events::attributes::Attribute) -> u8 {
-    attr_str(attr).parse().unwrap_or(0)
+pub fn parse_u8(attr: &Attribute) -> u8 {
+    attr_text(attr).parse().unwrap_or(0)
 }
 
-pub fn parse_i8(attr: &quick_xml::events::attributes::Attribute) -> i8 {
-    attr_str(attr).parse().unwrap_or(0)
+pub fn parse_i8(attr: &Attribute) -> i8 {
+    attr_text(attr).parse().unwrap_or(0)
 }
 
-pub fn parse_u16(attr: &quick_xml::events::attributes::Attribute) -> u16 {
-    attr_str(attr).parse().unwrap_or(0)
+pub fn parse_u16(attr: &Attribute) -> u16 {
+    attr_text(attr).parse().unwrap_or(0)
 }
 
-pub fn parse_i16(attr: &quick_xml::events::attributes::Attribute) -> i16 {
-    attr_str(attr).parse().unwrap_or(0)
+pub fn parse_i16(attr: &Attribute) -> i16 {
+    attr_text(attr).parse().unwrap_or(0)
 }
 
-pub fn parse_u32(attr: &quick_xml::events::attributes::Attribute) -> u32 {
-    attr_str(attr).parse().unwrap_or(0)
+pub fn parse_u32(attr: &Attribute) -> u32 {
+    attr_text(attr).parse().unwrap_or(0)
 }
 
-pub fn parse_i32(attr: &quick_xml::events::attributes::Attribute) -> i32 {
-    attr_str(attr).parse().unwrap_or(0)
+pub fn parse_i32(attr: &Attribute) -> i32 {
+    attr_text(attr).parse().unwrap_or(0)
 }
 
 /// HWPX는 음수 HWPUNIT 값을 unsigned 32-bit decimal 문자열로 저장하는 경우가 있다.
@@ -95,8 +175,8 @@ pub fn parse_i32(attr: &quick_xml::events::attributes::Attribute) -> i32 {
 /// 예: `4294964867`은 HWP5 little-endian 필드에서 `0xfffff683`, 즉 signed `-2429`이다.
 /// 일반 `i32::parse`는 이 값을 overflow로 실패하므로, 먼저 i32를 시도하고 실패하면
 /// u32로 읽어 wrapping cast 한다.
-pub fn parse_i32_wrapping(attr: &quick_xml::events::attributes::Attribute) -> i32 {
-    let s = attr_str(attr);
+pub fn parse_i32_wrapping(attr: &Attribute) -> i32 {
+    let s = attr_text(attr);
     if let Ok(v) = s.parse::<i32>() {
         return v;
     }
@@ -107,9 +187,8 @@ pub fn parse_i32_wrapping(attr: &quick_xml::events::attributes::Attribute) -> i3
 }
 
 /// "#RRGGBB" → 0x00BBGGRR, "#AARRGGBB" → 0xAABBGGRR (alpha 보존)
-pub fn parse_color(attr: &quick_xml::events::attributes::Attribute) -> u32 {
-    let s = attr_str(attr);
-    parse_color_str(&s)
+pub fn parse_color(attr: &Attribute) -> u32 {
+    parse_color_str(&attr_text(attr))
 }
 
 /// 색상 문자열을 HWP ColorRef로 변환
@@ -180,9 +259,8 @@ pub fn parse_alpha_byte(raw: &str) -> Option<u8> {
 }
 
 /// 속성 값을 bool로 파싱 ("true", "1" → true)
-pub fn parse_bool(attr: &quick_xml::events::attributes::Attribute) -> bool {
-    let s = attr_str(attr);
-    s == "true" || s == "1"
+pub fn parse_bool(attr: &Attribute) -> bool {
+    matches!(attr_text(attr).as_ref(), "true" | "1")
 }
 
 /// OWPML `winBrush/@hatchStyle`을 HWP 무늬 번호(0~5)로 변환한다.
@@ -206,10 +284,9 @@ pub fn parse_gradient_type(value: &str) -> i16 {
 
 /// XML 요소를 자식 포함하여 건너뛰기 (깊이 추적)
 pub fn skip_element(reader: &mut Reader<&[u8]>, _end_tag: &[u8]) -> Result<(), HwpxError> {
-    let mut buf = Vec::new();
     let mut depth = 1u32;
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(_)) => {
                 depth += 1;
             }
@@ -223,7 +300,6 @@ pub fn skip_element(reader: &mut Reader<&[u8]>, _end_tag: &[u8]) -> Result<(), H
             Err(e) => return Err(HwpxError::XmlError(format!("skip: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(())
 }
@@ -231,6 +307,41 @@ pub fn skip_element(reader: &mut Reader<&[u8]>, _end_tag: &[u8]) -> Result<(), H
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tag_has_each_attribute_one_time() {
+        let read = |xml: &str| {
+            let tag = BytesStart::from_content(xml, 1);
+            let ours: Vec<(String, String)> = attributes(&tag)
+                .map(|a| (a.key.as_ref().to_string(), attr_str(&a)))
+                .collect();
+            let of_the_library: Vec<(String, String)> = tag
+                .attributes()
+                .flatten()
+                .map(|a| (a.key.as_ref().to_string(), attr_str(&a)))
+                .collect();
+            assert_eq!(ours, of_the_library, "{xml}");
+            ours.len()
+        };
+        assert_eq!(read(r#"p id="1" id="2" style="R&amp;D""#), 2);
+        assert_eq!(read(r#"p id=1 style="3" id = '2' id"#), 1);
+        // "Aa" and "BB" have the same hash.
+        assert_eq!(read(r#"p Aa="1" BB="2" Aa="3" BB="4""#), 2);
+        for count in [COMPARED_NAMES - 1, COMPARED_NAMES, 3 * COMPARED_NAMES] {
+            let names: String = (0..count).map(|i| format!(r#" n{i}="{i}""#)).collect();
+            assert_eq!(read(&format!(r#"p{names}{names}"#)), count);
+        }
+    }
+
+    #[test]
+    fn a_value_without_escapes_is_not_copied() {
+        let tag = BytesStart::from_content(r##"p a="-12" b="R&amp;D" c="&none;""##, 1);
+        let values: Vec<_> = attributes(&tag).collect();
+        assert!(matches!(attr_text(&values[0]), Cow::Borrowed("-12")));
+        assert_eq!(parse_i16(&values[0]), -12);
+        assert_eq!(attr_text(&values[1]), "R&D");
+        assert_eq!(attr_text(&values[2]), "&none;");
+    }
 
     #[test]
     fn test_local_name() {

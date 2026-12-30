@@ -850,6 +850,13 @@ impl ParagraphFloatPlacement {
         {
             return None;
         }
+        // The flow adds the line of a host with only spaces below the table as a line of text.
+        // Then the box of the table ends before this line, and the line counts one time.
+        let line_in_box = if super::whitespace_host_line_below_float(host) {
+            0
+        } else {
+            tail
+        };
         Some(Self {
             flow: ParagraphFloatFlow::Exclusion,
             anchor_y: origin,
@@ -857,7 +864,7 @@ impl ParagraphFloatPlacement {
             stored_successor_line_origin: Some(origin + (physical + tail) as f64 * dpi / 7200.0),
             table_left: None,
             table_top: origin + (offset + i64::from(table.outer_margin_top)) as f64 * dpi / 7200.0,
-            occupied_bottom: origin + (physical + tail) as f64 * dpi / 7200.0,
+            occupied_bottom: origin + (physical + line_in_box) as f64 * dpi / 7200.0,
         })
     }
 }

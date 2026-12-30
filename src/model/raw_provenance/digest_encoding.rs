@@ -1,21 +1,21 @@
-//! 모델 값의 다이제스트용 이진 인코딩.
+//! A binary encoding of a model value for its digest.
 //!
-//! 봉인 다이제스트는 같은 프로세스 안에서 같은 타입의 값끼리만 비교한다(저장 시 재사용
-//! 판정). 그 비교에 필요한 것은 **같은 타입 안에서 다른 값이 다른 바이트 열이 되는 것**
-//! 뿐이므로, JSON 처럼 문자열을 이스케이프하고 숫자를 십진 표기로 바꿀 필요가 없다.
+//! The engine compares digests only in one process and only for values of the same type, when a save decides whether it
+//! can use the original bytes again. Thus the encoding must give different bytes for different values of one type, and
+//! nothing more. It needs no names of fields, no escapes and no decimal numbers.
 //!
-//! - 모든 값 앞에 종류 태그를 쓴다.
-//! - 문자열·바이트는 길이를 앞에 쓴다.
-//! - 시퀀스·맵은 원소마다 표지를 쓰고 끝 표지로 닫는다(길이를 몰라도 접두 부호가 된다).
-//! - 구조체 필드는 이름을 함께 쓴다(`skip_serializing_if` 로 필드가 빠져도 모호하지 않다).
-//! - 열거형 변형은 변형 번호를 쓴다.
-//! - float 는 비트 그대로 쓴다. JSON 이 null 로 합치던 NaN·무한대도 구별한다.
+//! - Each value starts with a tag for its kind. No kind has the tag [`tag::END`].
+//! - The length is before a text and before bytes.
+//! - Elements, entries and fields follow one after the other, and [`tag::END`] closes them.
+//! - A field that `skip_serializing_if` leaves out has the tag [`tag::SKIPPED_FIELD`], thus each field keeps its place.
+//! - A variant of an enumeration has its number.
+//! - A floating-point number has all its bits, thus NaN and infinity are different.
 //!
-//! 맵 순회 순서는 직렬화 대상이 정한다(JSON 인코딩과 같다).
+//! The value decides the order of the entries of a map.
 
 use serde::ser::{self, Serialize};
 
-/// 버퍼에 모아 큰 덩어리로 해시에 넘긴다.
+/// It collects the bytes and gives them to the hash in large blocks.
 pub(super) struct DigestWriter {
     hasher: blake3::Hasher,
     buffer: Vec<u8>,
@@ -27,7 +27,8 @@ impl DigestWriter {
     pub(super) fn new() -> Self {
         Self {
             hasher: blake3::Hasher::new(),
-            buffer: Vec::with_capacity(FLUSH_AT + 1024),
+            // Most values are one small record. The buffer of a section grows to its full size in a few steps.
+            buffer: Vec::with_capacity(1024),
         }
     }
 
@@ -36,6 +37,7 @@ impl DigestWriter {
         *self.hasher.finalize().as_bytes()
     }
 
+    #[inline]
     fn write(&mut self, bytes: &[u8]) {
         self.buffer.extend_from_slice(bytes);
         if self.buffer.len() >= FLUSH_AT {
@@ -44,8 +46,18 @@ impl DigestWriter {
         }
     }
 
+    #[inline]
     fn tag(&mut self, tag: u8) {
         self.write(&[tag]);
+    }
+
+    /// Write a tag and a number of `N` bytes in one step.
+    #[inline]
+    fn number<const N: usize>(&mut self, tag: u8, value: [u8; N]) {
+        let mut bytes = [0u8; 17];
+        bytes[0] = tag;
+        bytes[1..=N].copy_from_slice(&value);
+        self.write(&bytes[..=N]);
     }
 
     fn len(&mut self, len: usize) {
@@ -89,12 +101,8 @@ mod tag {
     pub(super) const MAP: u8 = 28;
     pub(super) const STRUCT: u8 = 29;
     pub(super) const STRUCT_VARIANT: u8 = 30;
-    pub(super) const ELEMENT: u8 = 31;
-    pub(super) const KEY: u8 = 32;
-    pub(super) const VALUE: u8 = 33;
-    pub(super) const FIELD: u8 = 34;
-    pub(super) const SKIPPED_FIELD: u8 = 35;
-    pub(super) const END: u8 = 36;
+    pub(super) const SKIPPED_FIELD: u8 = 31;
+    pub(super) const END: u8 = 32;
 }
 
 #[derive(Debug)]
@@ -132,28 +140,23 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
         Ok(())
     }
     fn serialize_i8(self, v: i8) -> Result {
-        self.tag(tag::I8);
-        self.write(&v.to_le_bytes());
+        self.number(tag::I8, v.to_le_bytes());
         Ok(())
     }
     fn serialize_i16(self, v: i16) -> Result {
-        self.tag(tag::I16);
-        self.write(&v.to_le_bytes());
+        self.number(tag::I16, v.to_le_bytes());
         Ok(())
     }
     fn serialize_i32(self, v: i32) -> Result {
-        self.tag(tag::I32);
-        self.write(&v.to_le_bytes());
+        self.number(tag::I32, v.to_le_bytes());
         Ok(())
     }
     fn serialize_i64(self, v: i64) -> Result {
-        self.tag(tag::I64);
-        self.write(&v.to_le_bytes());
+        self.number(tag::I64, v.to_le_bytes());
         Ok(())
     }
     fn serialize_i128(self, v: i128) -> Result {
-        self.tag(tag::I128);
-        self.write(&v.to_le_bytes());
+        self.number(tag::I128, v.to_le_bytes());
         Ok(())
     }
     fn serialize_u8(self, v: u8) -> Result {
@@ -161,38 +164,31 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
         Ok(())
     }
     fn serialize_u16(self, v: u16) -> Result {
-        self.tag(tag::U16);
-        self.write(&v.to_le_bytes());
+        self.number(tag::U16, v.to_le_bytes());
         Ok(())
     }
     fn serialize_u32(self, v: u32) -> Result {
-        self.tag(tag::U32);
-        self.write(&v.to_le_bytes());
+        self.number(tag::U32, v.to_le_bytes());
         Ok(())
     }
     fn serialize_u64(self, v: u64) -> Result {
-        self.tag(tag::U64);
-        self.write(&v.to_le_bytes());
+        self.number(tag::U64, v.to_le_bytes());
         Ok(())
     }
     fn serialize_u128(self, v: u128) -> Result {
-        self.tag(tag::U128);
-        self.write(&v.to_le_bytes());
+        self.number(tag::U128, v.to_le_bytes());
         Ok(())
     }
     fn serialize_f32(self, v: f32) -> Result {
-        self.tag(tag::F32);
-        self.write(&v.to_bits().to_le_bytes());
+        self.number(tag::F32, v.to_bits().to_le_bytes());
         Ok(())
     }
     fn serialize_f64(self, v: f64) -> Result {
-        self.tag(tag::F64);
-        self.write(&v.to_bits().to_le_bytes());
+        self.number(tag::F64, v.to_bits().to_le_bytes());
         Ok(())
     }
     fn serialize_char(self, v: char) -> Result {
-        self.tag(tag::CHAR);
-        self.write(&u32::from(v).to_le_bytes());
+        self.number(tag::CHAR, u32::from(v).to_le_bytes());
         Ok(())
     }
     fn serialize_str(self, v: &str) -> Result {
@@ -228,8 +224,7 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
         variant_index: u32,
         _variant: &'static str,
     ) -> Result {
-        self.tag(tag::UNIT_VARIANT);
-        self.write(&variant_index.to_le_bytes());
+        self.number(tag::UNIT_VARIANT, variant_index.to_le_bytes());
         Ok(())
     }
     fn serialize_newtype_struct<T: ?Sized + Serialize>(
@@ -247,8 +242,7 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
         _variant: &'static str,
         value: &T,
     ) -> Result {
-        self.tag(tag::NEWTYPE_VARIANT);
-        self.write(&variant_index.to_le_bytes());
+        self.number(tag::NEWTYPE_VARIANT, variant_index.to_le_bytes());
         value.serialize(self)
     }
     fn serialize_seq(self, _len: Option<usize>) -> Result<Compound<'a>> {
@@ -270,8 +264,7 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
         _variant: &'static str,
         _len: usize,
     ) -> Result<Compound<'a>> {
-        self.tag(tag::TUPLE_VARIANT);
-        self.write(&variant_index.to_le_bytes());
+        self.number(tag::TUPLE_VARIANT, variant_index.to_le_bytes());
         Ok(Compound(self))
     }
     fn serialize_map(self, _len: Option<usize>) -> Result<Compound<'a>> {
@@ -289,8 +282,7 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
         _variant: &'static str,
         _len: usize,
     ) -> Result<Compound<'a>> {
-        self.tag(tag::STRUCT_VARIANT);
-        self.write(&variant_index.to_le_bytes());
+        self.number(tag::STRUCT_VARIANT, variant_index.to_le_bytes());
         Ok(Compound(self))
     }
 }
@@ -298,20 +290,12 @@ impl<'a> ser::Serializer for &'a mut DigestWriter {
 pub(super) struct Compound<'a>(&'a mut DigestWriter);
 
 impl Compound<'_> {
-    fn element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
-        self.0.tag(tag::ELEMENT);
+    fn part<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
         value.serialize(&mut *self.0)
     }
 
-    fn field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result {
-        self.0.tag(tag::FIELD);
-        self.0.str(key);
-        value.serialize(&mut *self.0)
-    }
-
-    fn skipped_field(&mut self, key: &'static str) -> Result {
+    fn skipped_field(&mut self) -> Result {
         self.0.tag(tag::SKIPPED_FIELD);
-        self.0.str(key);
         Ok(())
     }
 
@@ -325,7 +309,7 @@ impl ser::SerializeSeq for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
     fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
-        self.element(value)
+        self.part(value)
     }
     fn end(self) -> Result {
         Compound::end(self)
@@ -336,7 +320,7 @@ impl ser::SerializeTuple for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
     fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
-        self.element(value)
+        self.part(value)
     }
     fn end(self) -> Result {
         Compound::end(self)
@@ -347,7 +331,7 @@ impl ser::SerializeTupleStruct for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
     fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
-        self.element(value)
+        self.part(value)
     }
     fn end(self) -> Result {
         Compound::end(self)
@@ -358,7 +342,7 @@ impl ser::SerializeTupleVariant for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
     fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
-        self.element(value)
+        self.part(value)
     }
     fn end(self) -> Result {
         Compound::end(self)
@@ -369,12 +353,10 @@ impl ser::SerializeMap for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
     fn serialize_key<T: ?Sized + Serialize>(&mut self, key: &T) -> Result {
-        self.0.tag(tag::KEY);
-        key.serialize(&mut *self.0)
+        self.part(key)
     }
     fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result {
-        self.0.tag(tag::VALUE);
-        value.serialize(&mut *self.0)
+        self.part(value)
     }
     fn end(self) -> Result {
         Compound::end(self)
@@ -384,11 +366,11 @@ impl ser::SerializeMap for Compound<'_> {
 impl ser::SerializeStruct for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
-    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result {
-        self.field(key, value)
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, _key: &'static str, value: &T) -> Result {
+        self.part(value)
     }
-    fn skip_field(&mut self, key: &'static str) -> Result {
-        self.skipped_field(key)
+    fn skip_field(&mut self, _key: &'static str) -> Result {
+        self.skipped_field()
     }
     fn end(self) -> Result {
         Compound::end(self)
@@ -398,13 +380,69 @@ impl ser::SerializeStruct for Compound<'_> {
 impl ser::SerializeStructVariant for Compound<'_> {
     type Ok = ();
     type Error = DigestError;
-    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result {
-        self.field(key, value)
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, _key: &'static str, value: &T) -> Result {
+        self.part(value)
     }
-    fn skip_field(&mut self, key: &'static str) -> Result {
-        self.skipped_field(key)
+    fn skip_field(&mut self, _key: &'static str) -> Result {
+        self.skipped_field()
     }
     fn end(self) -> Result {
         Compound::end(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn digest<T: Serialize>(value: T) -> [u8; 32] {
+        let mut writer = DigestWriter::new();
+        value.serialize(&mut writer).unwrap();
+        writer.finish()
+    }
+
+    #[test]
+    fn different_values_of_one_type_have_different_digests() {
+        #[derive(serde::Serialize)]
+        struct Fields {
+            #[serde(skip_serializing_if = "Option::is_none")]
+            first: Option<u8>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            second: Option<u8>,
+        }
+        let fields = |first, second| digest(Fields { first, second });
+        assert_ne!(fields(Some(1), None), fields(None, Some(1)));
+        assert_ne!(fields(None, None), fields(Some(0), None));
+
+        let lists = |lists: &[&[u8]]| digest(lists);
+        let all = [
+            lists(&[&[1, 2]]),
+            lists(&[&[1], &[2]]),
+            lists(&[&[1, 2], &[]]),
+            lists(&[&[], &[1, 2]]),
+            lists(&[]),
+        ];
+        for (i, a) in all.iter().enumerate() {
+            assert!(all[..i].iter().all(|b| a != b), "value {i}");
+        }
+
+        assert_ne!(digest(("ab", "c")), digest(("a", "bc")));
+        assert_ne!(digest(Some(None::<u8>)), digest(None::<Option<u8>>));
+        assert_ne!(digest([0.0_f64]), digest([-0.0_f64]));
+    }
+
+    #[test]
+    fn a_field_has_no_name_and_a_byte_has_only_its_tag() {
+        #[derive(serde::Serialize)]
+        struct Raw {
+            a_long_name_of_a_field: Vec<u8>,
+        }
+        let mut writer = DigestWriter::new();
+        let raw = Raw {
+            a_long_name_of_a_field: vec![tag::END; 1000],
+        };
+        raw.serialize(&mut writer).unwrap();
+        // The tags for the start and the end of the structure and of the list come in addition.
+        assert_eq!(writer.buffer.len(), 2 * 1000 + 4);
     }
 }

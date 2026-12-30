@@ -2,9 +2,10 @@
 // Measures one or more WebAssembly packages of the engine in Chromium. All values are medians in ms.
 //
 //   (cd rhwp-studio && npm ci)      # once, for puppeteer-core
-//   node measure/speed.mjs rhwp=OLD/pkg fork=NEW/pkg [--rounds 3] [--only exam] [--out FILE.json]
+//   node measure/speed.mjs rhwp=OLD/pkg fork=NEW/pkg [--rounds 3] [--only exam] [--public | --stress] [--out FILE.json]
 //
-// CHROME is the program of Chromium or Chrome, if it is not in a usual place.
+// CHROME is the program of Chromium or Chrome, if it is not in a usual place. `--public` measures the documents of
+// `samples/public`, and `--stress` those of `samples/stress`. `--only 15_,24_` takes the documents with one of these texts in their file name.
 //
 // The versions take turns: each round opens the document new in each version, in a new page of the browser, and the
 // next round begins with the other version. Each round does each change three times and keeps the median.
@@ -15,7 +16,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ROOT, computer, load, median, packagesOf, show, startBrowser } from './browser.mjs'
+import { ROOT, computer, documentsOf, groupOf, load, median, packagesOf, show, startBrowser } from './browser.mjs'
 
 const DOCUMENTS = [
   { name: 'exam', title: 'Exam paper, two columns', file: 'samples/exam_kor.hwp' },
@@ -41,9 +42,10 @@ const option = (name, value) => (args.includes(name) ? args.splice(args.indexOf(
 const rounds = Number(option('--rounds', 3))
 const only = option('--only')?.split(',')
 const out = option('--out')
+const group = groupOf(args)
 const packages = packagesOf(args)
 if (!packages.length) {
-  console.error('node measure/speed.mjs NAME=PACKAGE [NAME=PACKAGE] [--rounds N] [--only NAMES] [--out FILE]')
+  console.error('node measure/speed.mjs NAME=PACKAGE [NAME=PACKAGE] [--rounds N] [--only NAMES] [--public | --stress] [--out FILE]')
   process.exit(2)
 }
 
@@ -198,7 +200,7 @@ async function round({ url, spots }) {
   return result
 }
 
-const documents = DOCUMENTS.filter((one) => !only || only.includes(one.name))
+const documents = documentsOf(DOCUMENTS, group, only)
 const first = await engine(packages[0].folder)
 for (const one of documents) {
   one.bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, one.file)))

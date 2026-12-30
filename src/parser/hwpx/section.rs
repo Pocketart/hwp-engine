@@ -41,9 +41,9 @@ use crate::model::HwpUnit16;
 use crate::parser::tags;
 
 use super::utils::{
-    attr_str, local_name, parse_alpha_byte, parse_bool, parse_color, parse_fill_alpha_byte,
-    parse_gradient_type, parse_hatch_style, parse_i16, parse_i32, parse_i32_wrapping, parse_i8,
-    parse_u16, parse_u32, parse_u8, skip_element,
+    attr_str, attr_text, attributes, find_text, local_name, parse_alpha_byte, parse_bool,
+    parse_color, parse_fill_alpha_byte, parse_gradient_type, parse_hatch_style, parse_i16,
+    parse_i32, parse_i32_wrapping, parse_i8, parse_u16, parse_u32, parse_u8, skip_element,
 };
 use super::HwpxError;
 
@@ -58,17 +58,16 @@ pub fn parse_hwpx_section(xml: &str) -> Result<Section, HwpxError> {
         },
         ..Section::default()
     };
+    crate::diagnostics::file_counters::record_xml_pass();
     let mut reader = Reader::from_str(xml);
-    let mut buf = Vec::new();
 
-    // [#4898] 0높이 lineseg 정규화(#2070)의 판단 범위를 구역으로 넓힌다 — 문단 단위로
-    // 보면 한컴이 접어 둔 숨은 블록까지 지우게 된다. RAII 로 되돌려 중첩 파싱(표 셀 안의
-    // 구역 없음)이나 다음 구역에 값이 새지 않게 한다.
+    // Lines without a height mean something else if other lines of the section have one: Hancom's program folds a hidden
+    // block in this way. The scope ends with this section.
     let sized = section_xml_has_sized_lineseg(xml);
     let _lineseg_scope = SectionLinesegScope::enter(sized);
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) => {
                 let ename = e.name();
                 let local = local_name(ename.as_ref());
@@ -88,7 +87,6 @@ pub fn parse_hwpx_section(xml: &str) -> Result<Section, HwpxError> {
             Err(e) => return Err(HwpxError::XmlError(format!("section: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     link_orphan_field_ends_recursive(&mut section.paragraphs);
@@ -263,20 +261,52 @@ pub fn link_orphan_field_ends_across_sections(sections: &mut [Section]) {
     }
 }
 
-/// section XML의 `<hp:masterPage idRef="...">` 참조를 문서 순서대로 수집한다.
+/// The references `<hp:masterPage idRef="...">` of a section, in the order of the text.
 pub fn collect_hwpx_section_master_page_refs(xml: &str) -> Result<Vec<String>, HwpxError> {
-    let mut reader = Reader::from_str(xml);
+    const NAME: &str = "masterPage";
     let mut refs = Vec::new();
-    let mut buf = Vec::new();
+    // Only the few tags with this name are read. A comment can contain such a tag, thus a section with one needs a full pass.
+    if find_text(xml, "<!").is_some() {
+        read_master_page_refs(Reader::from_str(xml), &mut refs)?;
+        return Ok(refs);
+    }
+    for at in memchr::memmem::find_iter(xml.as_bytes(), NAME) {
+        // Each section also has the attribute `masterPageCnt`.
+        let is_name = matches!(
+            xml.as_bytes().get(at + NAME.len()),
+            Some(b' ' | b'\t' | b'\r' | b'\n' | b'/' | b'>')
+        );
+        let Some(start) = xml[..at].rfind('<').filter(|_| is_name) else {
+            continue;
+        };
+        let prefix = &xml[start + 1..at];
+        if !(prefix.is_empty() || prefix.ends_with(':')) {
+            continue;
+        }
+        if let Ok(Event::Start(tag) | Event::Empty(tag)) =
+            Reader::from_str(&xml[start..]).read_event()
+        {
+            if local_name(tag.name().as_ref()) == NAME.as_bytes() {
+                push_master_page_id_ref(&tag, &mut refs);
+            }
+        }
+    }
+    Ok(refs)
+}
 
+fn read_master_page_refs(
+    mut reader: Reader<&[u8]>,
+    refs: &mut Vec<String>,
+) -> Result<(), HwpxError> {
+    crate::diagnostics::file_counters::record_xml_pass();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
                 if local_name(e.name().as_ref()) == b"masterPage" {
-                    push_master_page_id_ref(e, &mut refs);
+                    push_master_page_id_ref(e, refs);
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(Event::Eof) => return Ok(()),
             Err(e) => {
                 return Err(HwpxError::XmlError(format!(
                     "section masterPage refs: {}",
@@ -285,14 +315,11 @@ pub fn collect_hwpx_section_master_page_refs(xml: &str) -> Result<Vec<String>, H
             }
             _ => {}
         }
-        buf.clear();
     }
-
-    Ok(refs)
 }
 
 fn push_master_page_id_ref(e: &quick_xml::events::BytesStart, refs: &mut Vec<String>) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         if attr.key.as_ref().as_bytes() == b"idRef" {
             let id_ref = attr_str(&attr);
             if !id_ref.is_empty() {
@@ -306,11 +333,10 @@ fn push_master_page_id_ref(e: &quick_xml::events::BytesStart, refs: &mut Vec<Str
 pub fn parse_hwpx_master_page(xml: &str) -> Result<MasterPage, HwpxError> {
     let mut master_page = MasterPage::default();
     let mut reader = Reader::from_str(xml);
-    let mut buf = Vec::new();
     let mut root_sub_list_seen = false;
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) => {
                 let ename = e.name();
                 let local = local_name(ename.as_ref());
@@ -343,7 +369,6 @@ pub fn parse_hwpx_master_page(xml: &str) -> Result<MasterPage, HwpxError> {
             Err(e) => return Err(HwpxError::XmlError(format!("masterpage: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     if master_page.text_width > 0 || master_page.text_height > 0 {
@@ -382,7 +407,7 @@ fn parse_master_page_start(e: &quick_xml::events::BytesStart, master_page: &mut 
     let mut is_last_page = false;
     let mut is_optional_page = false;
     let mut page_duplicate: Option<bool> = None;
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"type" => {
                 let value = attr_str(&attr);
@@ -403,14 +428,14 @@ fn parse_master_page_start(e: &quick_xml::events::BytesStart, master_page: &mut 
                 }
             }
             b"pageDuplicate" => {
-                let duplicate = attr_str(&attr) != "0";
+                let duplicate = attr_text(&attr) != "0";
                 page_duplicate = Some(duplicate);
                 master_page.overlap = duplicate;
             }
             b"pageNumber" => master_page.hwpx_page_number = Some(parse_u16(&attr)),
             // 인쇄할 때 바탕쪽 맨 위로 보내기(한컴 12.30 저장본). serializer 는 방출하나 종전엔 미독 →
             // pageFront="1" 바탕쪽이 왕복 시 "0" 으로 바뀌었다.
-            b"pageFront" => master_page.page_front = attr_str(&attr) != "0",
+            b"pageFront" => master_page.page_front = attr_text(&attr) != "0",
             _ => {}
         }
     }
@@ -437,7 +462,7 @@ fn parse_master_page_start(e: &quick_xml::events::BytesStart, master_page: &mut 
 }
 
 fn parse_master_page_sub_list(e: &quick_xml::events::BytesStart, master_page: &mut MasterPage) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"textWidth" => master_page.text_width = parse_u32(&attr),
             b"textHeight" => master_page.text_height = parse_u32(&attr),
@@ -447,7 +472,7 @@ fn parse_master_page_sub_list(e: &quick_xml::events::BytesStart, master_page: &m
             // HORIZONTAL 로 고정 출력하지만 종전엔 파서가 미독 →
             // textDirection="VERTICAL" 바탕쪽이 왕복 시 가로쓰기로 바뀌었다.
             b"textDirection" => {
-                master_page.text_direction = if attr_str(&attr) == "VERTICAL" { 1 } else { 0 };
+                master_page.text_direction = if attr_text(&attr) == "VERTICAL" { 1 } else { 0 };
             }
             _ => {}
         }
@@ -475,7 +500,7 @@ fn build_hwpx_master_page_list_header(master_page: &MasterPage) -> Vec<u8> {
 // ─── SectionDef / PageDef ───
 
 fn parse_section_def_start(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"textDirection" => {
                 let val = attr_str(&attr);
@@ -513,7 +538,7 @@ fn parse_section_def_start(e: &quick_xml::events::BytesStart, sec_def: &mut Sect
 }
 
 fn parse_page_pr(e: &quick_xml::events::BytesStart, page: &mut PageDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"width" => page.width = parse_u32(&attr),
             b"height" => page.height = parse_u32(&attr),
@@ -525,7 +550,7 @@ fn parse_page_pr(e: &quick_xml::events::BytesStart, page: &mut PageDef) {
             // 저장되고, landscape=true 일 때 렌더러가 swap 한다(page.rs). 종전엔
             // landscape 를 무시해 가로 용지 HWPX 가 항상 세로로 렌더되는 결함.
             b"landscape" => {
-                page.landscape = attr_str(&attr).eq_ignore_ascii_case("NARROWLY");
+                page.landscape = attr_text(&attr).eq_ignore_ascii_case("NARROWLY");
             }
             b"gutterType" => {
                 let value = attr_str(&attr);
@@ -547,7 +572,7 @@ fn parse_page_pr(e: &quick_xml::events::BytesStart, page: &mut PageDef) {
 }
 
 fn parse_grid(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"lineGrid" => sec_def.line_grid = parse_i32(&attr) as i16,
             b"charGrid" => sec_def.char_grid = parse_i32(&attr) as i16,
@@ -558,7 +583,7 @@ fn parse_grid(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) {
 }
 
 fn parse_page_margin(e: &quick_xml::events::BytesStart, page: &mut PageDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"left" => page.margin_left = parse_u32(&attr),
             b"right" => page.margin_right = parse_u32(&attr),
@@ -784,7 +809,7 @@ fn parse_paragraph_body(
     let mut has_column_break_attr = false;
     let mut has_page_break_attr = false;
     let mut has_para_shape_ref = false;
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"id" => {
                 if let Ok(s) = std::str::from_utf8(attr.value.as_ref().as_bytes()) {
@@ -827,7 +852,6 @@ fn parse_paragraph_body(
     }
 
     // 문단 내용 파싱
-    let mut buf = Vec::new();
     let mut text_parts: Vec<String> = Vec::new();
     // 각 요소의 조각·스칼라 위치를 실제 모델 문자 위치로 투영할 때 사용한다.
     let mut nb_space_parts: Vec<(usize, usize)> = Vec::new();
@@ -861,7 +885,7 @@ fn parse_paragraph_body(
         if self_closing {
             break;
         }
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -870,9 +894,7 @@ fn parse_paragraph_body(
                         if local == b"markpenEnd" {
                             text_parts.push(MARKPEN_END_PART.to_string());
                         } else {
-                            let color = ce
-                                .attributes()
-                                .flatten()
+                            let color = attributes(ce)
                                 .find(|a| a.key.as_ref().as_bytes() == b"color")
                                 .map(|a| attr_str(&a))
                                 .unwrap_or_default();
@@ -881,7 +903,7 @@ fn parse_paragraph_body(
                     }
                     b"run" => {
                         // 런 시작: charPrIDRef 읽기
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             if attr.key.as_ref().as_bytes() == b"charPrIDRef" {
                                 current_char_shape_id = parse_u32(&attr);
                             }
@@ -1092,9 +1114,7 @@ fn parse_paragraph_body(
                         if local == b"markpenEnd" {
                             text_parts.push(MARKPEN_END_PART.to_string());
                         } else {
-                            let color = ce
-                                .attributes()
-                                .flatten()
+                            let color = attributes(ce)
                                 .find(|a| a.key.as_ref().as_bytes() == b"color")
                                 .map(|a| attr_str(&a))
                                 .unwrap_or_default();
@@ -1105,7 +1125,7 @@ fn parse_paragraph_body(
                         // self-closing 빈 run (예: <hp:run charPrIDRef="42"/>)
                         // 빈 paragraph 의 char_shape 가 누락되어 default(id=0) 로
                         // 처리되면 line height 계산이 어긋나 pagination 차이 발생.
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             if attr.key.as_ref().as_bytes() == b"charPrIDRef" {
                                 current_char_shape_id = parse_u32(&attr);
                             }
@@ -1149,7 +1169,6 @@ fn parse_paragraph_body(
             Err(e) => return Err(HwpxError::XmlError(format!("paragraph: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // FIELD_BEGIN/FIELD_END 쌍은 HWP PARA_TEXT에서 각각 8 code unit을 차지한다.
@@ -1417,11 +1436,10 @@ fn parse_sec_pr_children(
     reader: &mut Reader<&[u8]>,
     sec_def: &mut SectionDef,
 ) -> Result<Option<ColumnDef>, HwpxError> {
-    let mut buf = Vec::new();
     let mut col_def: Option<ColumnDef> = None;
     let mut page_border_fill_count = 0usize;
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) => {
                 let ename = e.name();
                 let local = local_name(ename.as_ref());
@@ -1488,7 +1506,6 @@ fn parse_sec_pr_children(
             Err(e) => return Err(HwpxError::XmlError(format!("secPr: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(col_def)
 }
@@ -1506,15 +1523,14 @@ fn parse_note_pr_children(
 ) -> Result<(), HwpxError> {
     let is_end_note = end_tag == b"endNotePr";
     let mut saw_above_line = false;
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
                 let ename = e.name();
                 let local = local_name(ename.as_ref());
                 match local {
                     b"autoNumFormat" => {
-                        for attr in e.attributes().flatten() {
+                        for attr in attributes(e) {
                             match attr.key.as_ref().as_bytes() {
                                 b"type" => {
                                     if let Ok(s) =
@@ -1530,15 +1546,15 @@ fn parse_note_pr_children(
                                 // 빈 장식 문자는 HWPX에서 명시적으로 "없음"을 뜻한다 (#6872).
                                 b"suffixChar" => {
                                     shape.suffix_char =
-                                        attr_str(&attr).chars().next().unwrap_or('\0');
+                                        attr_text(&attr).chars().next().unwrap_or('\0');
                                 }
                                 b"prefixChar" => {
                                     shape.prefix_char =
-                                        attr_str(&attr).chars().next().unwrap_or('\0');
+                                        attr_text(&attr).chars().next().unwrap_or('\0');
                                 }
                                 b"userChar" => {
                                     shape.user_char =
-                                        attr_str(&attr).chars().next().unwrap_or('\0');
+                                        attr_text(&attr).chars().next().unwrap_or('\0');
                                 }
                                 b"supscript" => {
                                     shape.number_code_superscript = parse_bool_attr(&attr);
@@ -1551,7 +1567,7 @@ fn parse_note_pr_children(
                         shape.deco_chars_from_source = true;
                     }
                     b"noteLine" => {
-                        for attr in e.attributes().flatten() {
+                        for attr in attributes(e) {
                             match attr.key.as_ref().as_bytes() {
                                 b"length" => {
                                     if let Ok(s) =
@@ -1589,7 +1605,7 @@ fn parse_note_pr_children(
                         }
                     }
                     b"noteSpacing" => {
-                        for attr in e.attributes().flatten() {
+                        for attr in attributes(e) {
                             match attr.key.as_ref().as_bytes() {
                                 // 공식 미주/각주 모양 의미:
                                 // betweenNotes → 앞 번호 주석 내용과 다음 번호 주석 내용 사이
@@ -1641,7 +1657,7 @@ fn parse_note_pr_children(
                         }
                     }
                     b"numbering" => {
-                        for attr in e.attributes().flatten() {
+                        for attr in attributes(e) {
                             match attr.key.as_ref().as_bytes() {
                                 b"type" => {
                                     if let Ok(s) =
@@ -1676,7 +1692,7 @@ fn parse_note_pr_children(
                         }
                     }
                     b"placement" => {
-                        for attr in e.attributes().flatten() {
+                        for attr in attributes(e) {
                             match attr.key.as_ref().as_bytes() {
                                 b"place" => {
                                     if let Ok(s) =
@@ -1734,7 +1750,6 @@ fn parse_note_pr_children(
             }
             _ => {}
         }
-        buf.clear();
     }
     shape.attr = shape.encode_attr();
     Ok(())
@@ -1787,9 +1802,8 @@ fn parse_page_border_fill(
     reader: &mut Reader<&[u8]>,
 ) -> Result<(PageBorderFill, String), HwpxError> {
     let (mut page_border_fill, apply_type) = parse_page_border_fill_empty(e);
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref child)) | Ok(Event::Empty(ref child)) => {
                 if local_name(child.name().as_ref()) == b"offset" {
                     parse_page_border_fill_offset(child, &mut page_border_fill);
@@ -1806,7 +1820,6 @@ fn parse_page_border_fill(
             }
             _ => {}
         }
-        buf.clear();
     }
     Ok((page_border_fill, apply_type))
 }
@@ -1819,7 +1832,7 @@ fn parse_page_border_fill_empty(e: &quick_xml::events::BytesStart) -> (PageBorde
     let mut header_inside = false;
     let mut footer_inside = false;
 
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"borderFillIDRef" => page_border_fill.border_fill_id = parse_u16(&attr),
             b"textBorder" => text_border = attr_str(&attr),
@@ -1854,7 +1867,7 @@ fn parse_page_border_fill_offset(
     e: &quick_xml::events::BytesStart,
     page_border_fill: &mut PageBorderFill,
 ) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"left" => page_border_fill.spacing_left = parse_i16(&attr),
             b"right" => page_border_fill.spacing_right = parse_i16(&attr),
@@ -1895,7 +1908,7 @@ fn page_border_fill_attr(
 
 /// <hp:startNum> 요소 파싱
 fn parse_start_num(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"page" => sec_def.page_num = parse_u16(&attr),
             b"pic" => sec_def.picture_num = parse_u16(&attr),
@@ -1904,7 +1917,7 @@ fn parse_start_num(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) 
             // 쪽 번호 시작 종류(0=이어서/1=홀수/2=짝수, flags bit20-21). 종전엔
             // 미독이라 HWPX 왕복 시 홀/짝 시작이 유실됐다(serializer 는 BOTH 고정).
             b"pageStartsOn" => {
-                sec_def.page_num_type = match attr_str(&attr).as_str() {
+                sec_def.page_num_type = match attr_text(&attr).as_ref() {
                     "ODD" => 1,
                     "EVEN" => 2,
                     _ => 0,
@@ -1917,10 +1930,10 @@ fn parse_start_num(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) 
 
 /// <hp:visibility> 요소 파싱
 fn parse_visibility(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"hideFirstHeader" => {
-                sec_def.hide_header = attr_str(&attr) == "1";
+                sec_def.hide_header = attr_text(&attr) == "1";
                 if sec_def.hide_header {
                     sec_def.flags |= 0x0001;
                 } else {
@@ -1928,7 +1941,7 @@ fn parse_visibility(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef)
                 }
             }
             b"hideFirstFooter" => {
-                sec_def.hide_footer = attr_str(&attr) == "1";
+                sec_def.hide_footer = attr_text(&attr) == "1";
                 if sec_def.hide_footer {
                     sec_def.flags |= 0x0002;
                 } else {
@@ -1936,7 +1949,7 @@ fn parse_visibility(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef)
                 }
             }
             b"hideFirstMasterPage" => {
-                sec_def.hide_master_page = attr_str(&attr) == "1";
+                sec_def.hide_master_page = attr_text(&attr) == "1";
                 if sec_def.hide_master_page {
                     sec_def.flags |= 0x0004;
                 } else {
@@ -1978,7 +1991,7 @@ fn parse_visibility(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef)
                 }
             }
             b"hideFirstEmptyLine" => {
-                sec_def.hide_empty_line = attr_str(&attr) == "1";
+                sec_def.hide_empty_line = attr_text(&attr) == "1";
                 if sec_def.hide_empty_line {
                     sec_def.flags |= 0x0008_0000;
                 } else {
@@ -1993,10 +2006,10 @@ fn parse_visibility(e: &quick_xml::events::BytesStart, sec_def: &mut SectionDef)
 /// <hp:colPr> 요소의 속성 파싱 → ColumnDef
 fn parse_col_pr(e: &quick_xml::events::BytesStart) -> ColumnDef {
     let mut cd = ColumnDef::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"type" => {
-                cd.column_type = match attr_str(&attr).as_str() {
+                cd.column_type = match attr_text(&attr).as_ref() {
                     "NEWSPAPER" => ColumnType::Normal,
                     "BalancedNewspaper" => ColumnType::Distribute,
                     "Parallel" => ColumnType::Parallel,
@@ -2004,7 +2017,7 @@ fn parse_col_pr(e: &quick_xml::events::BytesStart) -> ColumnDef {
                 };
             }
             b"layout" => {
-                cd.direction = match attr_str(&attr).as_str() {
+                cd.direction = match attr_text(&attr).as_ref() {
                     "RIGHT" => ColumnDirection::RightToLeft,
                     "MIRROR" => ColumnDirection::Mirror,
                     _ => ColumnDirection::LeftToRight,
@@ -2025,9 +2038,8 @@ fn parse_col_pr_with_children(
     reader: &mut Reader<&[u8]>,
 ) -> Result<ColumnDef, HwpxError> {
     let mut cd = parse_col_pr(e);
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref ce)) => {
                 let cname = ce.name();
                 match local_name(cname.as_ref()) {
@@ -2063,16 +2075,15 @@ fn parse_col_pr_with_children(
             Err(e) => return Err(HwpxError::XmlError(format!("colPr: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(cd)
 }
 
 fn parse_col_line(e: &quick_xml::events::BytesStart, cd: &mut ColumnDef) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
-            b"type" => cd.separator_type = parse_hwpx_line_type(&attr_str(&attr)),
-            b"width" => cd.separator_width = parse_hwpx_line_width(&attr_str(&attr)),
+            b"type" => cd.separator_type = parse_hwpx_line_type(&attr_text(&attr)),
+            b"width" => cd.separator_width = parse_hwpx_line_width(&attr_text(&attr)),
             b"color" => cd.separator_color = parse_color(&attr),
             _ => {}
         }
@@ -2097,7 +2108,7 @@ fn parse_col_line(e: &quick_xml::events::BytesStart, cd: &mut ColumnDef) {
 fn parse_col_sz(e: &quick_xml::events::BytesStart, cd: &mut ColumnDef) {
     let mut width: HwpUnit16 = 0;
     let mut gap: HwpUnit16 = 0;
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"width" => width = parse_hwpunit16_saturating(&attr, "colSz@width"),
             // gap 은 스키마상 xs:nonNegativeInteger — 음수 폴백 없이 0 이상만 허용.
@@ -2197,9 +2208,8 @@ fn parse_hwpx_line_width(value: &str) -> u8 {
 
 /// <hp:linesegarray> 내부의 <hp:lineseg> 요소들을 파싱한다.
 fn parse_lineseg_array(reader: &mut Reader<&[u8]>, para: &mut Paragraph) -> Result<(), HwpxError> {
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref e)) => {
                 let ename = e.name();
                 let local = local_name(ename.as_ref());
@@ -2217,7 +2227,6 @@ fn parse_lineseg_array(reader: &mut Reader<&[u8]>, para: &mut Paragraph) -> Resu
             Err(e) => return Err(HwpxError::XmlError(format!("linesegarray: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(())
 }
@@ -2225,7 +2234,7 @@ fn parse_lineseg_array(reader: &mut Reader<&[u8]>, para: &mut Paragraph) -> Resu
 /// 단일 <hp:lineseg> 요소의 속성을 LineSeg로 변환한다.
 fn parse_lineseg_element(e: &quick_xml::events::BytesStart) -> LineSeg {
     let mut seg = LineSeg::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"textpos" => seg.text_start = parse_u32(&attr),
             b"vertpos" => seg.vertical_pos = parse_i32(&attr),
@@ -2338,10 +2347,9 @@ fn read_text_content_with_tabs(reader: &mut Reader<&[u8]>) -> Result<ParsedTextC
     let mut saw_hyphen_element = false;
     let mut saw_fixed_space_element = false;
     let mut literal_figure_spaces = Vec::new();
-    let mut buf = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Text(ref t)) => {
                 append_literal_text(&mut text, &parts, &mut literal_figure_spaces, t.as_ref());
             }
@@ -2403,9 +2411,7 @@ fn read_text_content_with_tabs(reader: &mut Reader<&[u8]>) -> Result<ParsedTextC
                         if local == b"markpenEnd" {
                             parts.push(MARKPEN_END_PART.to_string());
                         } else {
-                            let color = ce
-                                .attributes()
-                                .flatten()
+                            let color = attributes(ce)
                                 .find(|a| a.key.as_ref().as_bytes() == b"color")
                                 .map(|a| attr_str(&a))
                                 .unwrap_or_default();
@@ -2427,9 +2433,7 @@ fn read_text_content_with_tabs(reader: &mut Reader<&[u8]>) -> Result<ParsedTextC
                         if !text.is_empty() {
                             parts.push(std::mem::take(&mut text));
                         }
-                        let ignore = ce
-                            .attributes()
-                            .flatten()
+                        let ignore = attributes(ce)
                             .find(|a| a.key.as_ref().as_bytes() == b"ignore")
                             .map(|a| {
                                 let v = a.value.as_ref().to_lowercase();
@@ -2452,7 +2456,6 @@ fn read_text_content_with_tabs(reader: &mut Reader<&[u8]>) -> Result<ParsedTextC
             Err(e) => return Err(HwpxError::XmlError(format!("text: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     if !text.is_empty() || parts.is_empty() {
@@ -2475,7 +2478,7 @@ fn parse_tab_extension(e: &quick_xml::events::BytesStart) -> [u16; 7] {
     let mut leader = 0u16;
     let mut tab_type = 0u16;
 
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"width" => ext[0] = parse_u16(&attr),
             b"leader" => leader = parse_u16(&attr) & 0x00ff,
@@ -2512,7 +2515,7 @@ fn parse_table(
     table.common.numbering_type = crate::model::shape::ObjectNumberingType::Table;
 
     // 표 기본 속성
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"id" | b"instid" => table.common.instance_id = parse_u32(&attr),
             b"zOrder" => table.common.z_order = parse_i32(&attr),
@@ -2521,7 +2524,7 @@ fn parse_table(
             b"cellSpacing" => table.cell_spacing = parse_i16(&attr),
             b"borderFillIDRef" => table.border_fill_id = parse_u16(&attr),
             b"noAdjust" => {
-                if attr_str(&attr) == "1" {
+                if attr_text(&attr) == "1" {
                     table_record_flags |= 0x08;
                 }
             }
@@ -2538,10 +2541,10 @@ fn parse_table(
                 };
             }
             b"repeatHeader" => {
-                table.repeat_header = attr_str(&attr) == "1";
+                table.repeat_header = attr_text(&attr) == "1";
             }
             b"textWrap" => {
-                table.common.text_wrap = match attr_str(&attr).as_str() {
+                table.common.text_wrap = match attr_text(&attr).as_ref() {
                     // 표 textWrap 파서만 TIGHT/THROUGH arm 이 빠져 있어, 방출측
                     // (text_wrap_str)이 내는 이 두 값이 SQUARE 로 유실됐다. 도형/그림/차트
                     // 파서(같은 파일 2228/2795/5681)는 이미 처리하므로 표만 맞춘다.
@@ -2554,7 +2557,7 @@ fn parse_table(
                 };
             }
             b"textFlow" => {
-                table.common.text_flow = match attr_str(&attr).as_str() {
+                table.common.text_flow = match attr_text(&attr).as_ref() {
                     "LEFT_ONLY" => crate::model::shape::TextFlow::LeftOnly,
                     "RIGHT_ONLY" => crate::model::shape::TextFlow::RightOnly,
                     "LARGEST_ONLY" => crate::model::shape::TextFlow::LargestOnly,
@@ -2564,7 +2567,7 @@ fn parse_table(
             // [#2697] 표만 numberingType arm 이 없어 캡션 번호 범주가 파싱 단계에서
             // 유실됐다. 도형 파서(같은 파일 2855)와 동형. 방출측은 종전 "TABLE" 하드코딩.
             b"numberingType" => {
-                table.common.numbering_type = match attr_str(&attr).to_ascii_uppercase().as_str() {
+                table.common.numbering_type = match attr_text(&attr).to_ascii_uppercase().as_str() {
                     "PICTURE" => crate::model::shape::ObjectNumberingType::Picture,
                     "TABLE" => crate::model::shape::ObjectNumberingType::Table,
                     "EQUATION" => crate::model::shape::ObjectNumberingType::Equation,
@@ -2573,20 +2576,19 @@ fn parse_table(
             }
             // [#2855] 표만 lock arm 이 없어 개체 잠금이 파싱 단계에서 유실됐다. 도형/그림
             // 계열이 공유하는 parse_object_element_attrs(같은 파일 2905행, #2840)와 동형.
-            b"lock" => table.common.locked = attr_str(&attr) == "1",
+            b"lock" => table.common.locked = attr_text(&attr) == "1",
             _ => {}
         }
     }
 
     // 표 내용 파싱 (행/셀)
-    let mut buf = Vec::new();
     let mut current_row: u16 = 0;
     let mut physical_rows = 0usize;
     let mut inside_row = false;
     let mut all_cells_inside_rows = true;
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -2615,7 +2617,7 @@ fn parse_table(
                     b"tr" => physical_rows += 1,
                     b"tc" => all_cells_inside_rows = false,
                     b"sz" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => {
                                     table.common.width = parse_u32(&attr);
@@ -2625,11 +2627,11 @@ fn parse_table(
                                 }
                                 b"widthRelTo" => {
                                     table.common.width_criterion =
-                                        parse_size_criterion(&attr_str(&attr), true);
+                                        parse_size_criterion(&attr_text(&attr), true);
                                 }
                                 b"heightRelTo" => {
                                     table.common.height_criterion =
-                                        parse_size_criterion(&attr_str(&attr), false);
+                                        parse_size_criterion(&attr_text(&attr), false);
                                 }
                                 // [#2697] 표만 protect arm 이 없어 "표 크기 보호"가 파싱
                                 // 단계에서 유실됐다. 도형(2907)·사각형(5967)·양식(5590)
@@ -2640,11 +2642,11 @@ fn parse_table(
                         }
                     }
                     b"pos" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"treatAsChar" => {
                                     table.common.treat_as_char =
-                                        attr_str(&attr) == "1" || attr_str(&attr) == "true";
+                                        attr_text(&attr) == "1" || attr_text(&attr) == "true";
                                 }
                                 // [#2784] affectLSpacing(줄 간격에 영향) — 표 pos 되읽기.
                                 b"affectLSpacing" => {
@@ -2657,14 +2659,14 @@ fn parse_table(
                                         if parse_bool(&attr) { 1 } else { 0 };
                                 }
                                 b"vertRelTo" => {
-                                    table.common.vert_rel_to = match attr_str(&attr).as_str() {
+                                    table.common.vert_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => crate::model::shape::VertRelTo::Paper,
                                         "PAGE" => crate::model::shape::VertRelTo::Page,
                                         _ => crate::model::shape::VertRelTo::Para,
                                     };
                                 }
                                 b"horzRelTo" => {
-                                    table.common.horz_rel_to = match attr_str(&attr).as_str() {
+                                    table.common.horz_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => crate::model::shape::HorzRelTo::Paper,
                                         "PAGE" => crate::model::shape::HorzRelTo::Page,
                                         "COLUMN" => crate::model::shape::HorzRelTo::Column,
@@ -2672,7 +2674,7 @@ fn parse_table(
                                     };
                                 }
                                 b"vertAlign" => {
-                                    table.common.vert_align = match attr_str(&attr).as_str() {
+                                    table.common.vert_align = match attr_text(&attr).as_ref() {
                                         "TOP" => crate::model::shape::VertAlign::Top,
                                         "CENTER" => crate::model::shape::VertAlign::Center,
                                         "BOTTOM" => crate::model::shape::VertAlign::Bottom,
@@ -2682,7 +2684,7 @@ fn parse_table(
                                     };
                                 }
                                 b"horzAlign" => {
-                                    table.common.horz_align = match attr_str(&attr).as_str() {
+                                    table.common.horz_align = match attr_text(&attr).as_ref() {
                                         "LEFT" => crate::model::shape::HorzAlign::Left,
                                         "CENTER" => crate::model::shape::HorzAlign::Center,
                                         "RIGHT" => crate::model::shape::HorzAlign::Right,
@@ -2703,7 +2705,7 @@ fn parse_table(
                         }
                     }
                     b"outMargin" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => table.outer_margin_left = parse_i16(&attr),
                                 b"right" => table.outer_margin_right = parse_i16(&attr),
@@ -2715,7 +2717,7 @@ fn parse_table(
                     }
                     b"inMargin" => {
                         // 표 안쪽 여백 → table.padding
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => table.padding.left = parse_i16(&attr),
                                 b"right" => table.padding.right = parse_i16(&attr),
@@ -2727,7 +2729,7 @@ fn parse_table(
                     }
                     b"cellzone" => {
                         let mut zone = crate::model::table::TableZone::default();
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"startColAddr" => zone.start_col = parse_u16(&attr),
                                 b"startRowAddr" => zone.start_row = parse_u16(&attr),
@@ -2763,7 +2765,6 @@ fn parse_table(
             Err(e) => return Err(HwpxError::XmlError(format!("table: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // [Task #1772] outMargin → common.margin 동기화 (IR 계약).
@@ -2982,9 +2983,9 @@ fn parse_caption_sub_list_attrs(
 ) {
     use crate::model::shape::CaptionVertAlign;
 
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         if attr.key.as_ref().as_bytes() == b"vertAlign" {
-            caption.vert_align = match attr_str(&attr).as_str() {
+            caption.vert_align = match attr_text(&attr).as_ref() {
                 "CENTER" => CaptionVertAlign::Center,
                 "BOTTOM" => CaptionVertAlign::Bottom,
                 // 누락·미지·미래 lexical 값은 모델 기본값을 쓴다. 다른 HWPX subList
@@ -3003,10 +3004,10 @@ fn parse_caption(
     use crate::model::shape::{Caption, CaptionDirection};
 
     let mut caption = Caption::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"side" => {
-                caption.direction = match attr_str(&attr).as_str() {
+                caption.direction = match attr_text(&attr).as_ref() {
                     "LEFT" => CaptionDirection::Left,
                     "RIGHT" => CaptionDirection::Right,
                     "TOP" => CaptionDirection::Top,
@@ -3017,15 +3018,14 @@ fn parse_caption(
             b"gap" => caption.spacing = parse_i16(&attr),
             b"width" => caption.width = parse_i32(&attr) as u32,
             b"lastWidth" => caption.max_width = parse_i32(&attr) as u32,
-            b"fullSz" => caption.include_margin = attr_str(&attr) == "1",
+            b"fullSz" => caption.include_margin = attr_text(&attr) == "1",
             _ => {}
         }
     }
 
     // subList 내 문단 파싱
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -3050,7 +3050,6 @@ fn parse_caption(
             Err(e) => return Err(HwpxError::XmlError(format!("caption: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(caption)
 }
@@ -3066,7 +3065,7 @@ fn parse_table_cell(
     cell.row_span = 1;
 
     // <hp:tc> 요소 자체의 속성 파싱
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"borderFillIDRef" => cell.border_fill_id = parse_u16(&attr),
             b"header" => cell.set_header(parse_bool(&attr)),
@@ -3087,15 +3086,14 @@ fn parse_table_cell(
     }
 
     // 셀 자식 요소 파싱
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
                 match local {
                     b"cellAddr" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"colAddr" => {
                                     cell.col = parse_u16(&attr);
@@ -3106,7 +3104,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellSpan" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"colSpan" => cell.col_span = parse_u16(&attr).max(1),
                                 b"rowSpan" => cell.row_span = parse_u16(&attr).max(1),
@@ -3115,7 +3113,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellSz" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => cell.width = parse_u32(&attr),
                                 b"height" => cell.height = parse_u32(&attr),
@@ -3124,7 +3122,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellMargin" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => cell.padding.left = parse_i16(&attr),
                                 b"right" => cell.padding.right = parse_i16(&attr),
@@ -3136,7 +3134,7 @@ fn parse_table_cell(
                     }
                     b"tcPr" => {
                         // 셀 속성 (legacy format)
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"borderFillIDRef" => cell.border_fill_id = parse_u16(&attr),
                                 b"textDirection" => {
@@ -3145,7 +3143,7 @@ fn parse_table_cell(
                                         cell_text_direction_from_hwpx(val.as_str());
                                 }
                                 b"vAlign" => {
-                                    cell.vertical_align = match attr_str(&attr).as_str() {
+                                    cell.vertical_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => VerticalAlign::Center,
                                         "BOTTOM" => VerticalAlign::Bottom,
                                         _ => VerticalAlign::Top,
@@ -3157,10 +3155,10 @@ fn parse_table_cell(
                     }
                     b"subList" => {
                         // subList: vertAlign + textDirection 속성 파싱
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"vertAlign" => {
-                                    cell.vertical_align = match attr_str(&attr).as_str() {
+                                    cell.vertical_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => VerticalAlign::Center,
                                         "BOTTOM" => VerticalAlign::Bottom,
                                         _ => VerticalAlign::Top,
@@ -3171,13 +3169,13 @@ fn parse_table_cell(
                                 // 유실됐다(cellPr 경로는 serializer 가 방출하지 않음).
                                 b"textDirection" => {
                                     cell.text_direction =
-                                        cell_text_direction_from_hwpx(attr_str(&attr).as_str());
+                                        cell_text_direction_from_hwpx(attr_text(&attr).as_ref());
                                 }
                                 // [#4898] 줄바꿈 방식. 종전엔 읽지 않아 HWP5 저장에서 항상
                                 // BREAK(0)이 됐고, SQUEEZE 셀은 한글이 줄을 다시 나눠
                                 // 셀·표 높이가 달라졌다(코퍼스 표본에 SQUEEZE 3,019회).
                                 b"lineWrap" => {
-                                    cell.line_wrap = match attr_str(&attr).as_str() {
+                                    cell.line_wrap = match attr_text(&attr).as_ref() {
                                         "SQUEEZE" => 1,
                                         "KEEP" => 2,
                                         _ => 0,
@@ -3188,7 +3186,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellPr" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"borderFillIDRef" => cell.border_fill_id = parse_u16(&attr),
                                 b"textDirection" => {
@@ -3197,7 +3195,7 @@ fn parse_table_cell(
                                         cell_text_direction_from_hwpx(val.as_str());
                                 }
                                 b"vAlign" => {
-                                    cell.vertical_align = match attr_str(&attr).as_str() {
+                                    cell.vertical_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => VerticalAlign::Center,
                                         "BOTTOM" => VerticalAlign::Bottom,
                                         _ => VerticalAlign::Top,
@@ -3220,7 +3218,7 @@ fn parse_table_cell(
                 let local = local_name(cname.as_ref());
                 match local {
                     b"cellAddr" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"colAddr" => {
                                     cell.col = parse_u16(&attr);
@@ -3231,7 +3229,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellSpan" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"colSpan" => cell.col_span = parse_u16(&attr).max(1),
                                 b"rowSpan" => cell.row_span = parse_u16(&attr).max(1),
@@ -3240,7 +3238,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellSz" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => cell.width = parse_u32(&attr),
                                 b"height" => cell.height = parse_u32(&attr),
@@ -3249,7 +3247,7 @@ fn parse_table_cell(
                         }
                     }
                     b"cellMargin" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => cell.padding.left = parse_i16(&attr),
                                 b"right" => cell.padding.right = parse_i16(&attr),
@@ -3272,7 +3270,6 @@ fn parse_table_cell(
             Err(e) => return Err(HwpxError::XmlError(format!("tc: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // 셀에 문단이 없으면 빈 문단 추가
@@ -3309,12 +3306,12 @@ fn parse_picture(
     let mut lock = false;
 
     // <hp:pic> 요소 자체의 속성 파싱
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"id" => common.instance_id = parse_u32(&attr),
             b"zOrder" => common.z_order = parse_i32(&attr),
             b"textWrap" => {
-                common.text_wrap = match attr_str(&attr).as_str() {
+                common.text_wrap = match attr_text(&attr).as_ref() {
                     "SQUARE" => TextWrap::Square,
                     "TIGHT" => TextWrap::Tight,
                     "THROUGH" => TextWrap::Through,
@@ -3325,7 +3322,7 @@ fn parse_picture(
                 };
             }
             b"textFlow" => {
-                common.text_flow = match attr_str(&attr).as_str() {
+                common.text_flow = match attr_text(&attr).as_ref() {
                     "LEFT_ONLY" => crate::model::shape::TextFlow::LeftOnly,
                     "RIGHT_ONLY" => crate::model::shape::TextFlow::RightOnly,
                     "LARGEST_ONLY" => crate::model::shape::TextFlow::LargestOnly,
@@ -3339,19 +3336,19 @@ fn parse_picture(
                     href = Some(value);
                 }
             }
-            b"groupLevel" => shape_attr.group_level = attr_str(&attr).parse().unwrap_or(0),
+            b"groupLevel" => shape_attr.group_level = attr_text(&attr).parse().unwrap_or(0),
             // [#2861] 좌우 반전(한컴 Automation InsertPicture 의 reverse 옵션과 동일 개념).
             // 종전 미매칭으로 조용히 버려져 직렬화 시 항상 reverse="0" 하드코딩되던 유실.
-            b"reverse" => reverse = attr_str(&attr) == "1",
+            b"reverse" => reverse = attr_text(&attr) == "1",
             // [#2875] 개체 잠금(보호). 종전 미매칭으로 조용히 버려져 직렬화 시 항상
             // lock="0" 하드코딩되던 유실 — #2861(reverse), #2855(hp:tbl lock)과 동일 패턴.
-            b"lock" => lock = attr_str(&attr) == "1",
+            b"lock" => lock = attr_text(&attr) == "1",
             // dropcapstyle (개체를 감싼 문단의 드롭캡 표시 방식) 보존.
             // 미파싱 상태에서는 picture.rs 방출측이 항상 "None"으로 되돌려,
             // DoubleLine/TripleLine/Margin 드롭캡 문단에 있던 그림이 저장 시
             // 드롭캡 스타일을 잃는다.
             b"dropcapstyle" => {
-                common.drop_cap_style = match attr_str(&attr).as_str() {
+                common.drop_cap_style = match attr_text(&attr).as_ref() {
                     "DoubleLine" => crate::model::shape::DropCapStyle::DoubleLine,
                     "TripleLine" => crate::model::shape::DropCapStyle::TripleLine,
                     "Margin" => crate::model::shape::DropCapStyle::Margin,
@@ -3362,7 +3359,7 @@ fn parse_picture(
             // 종전 미파싱으로 그림에 번호 범주를 NONE 등으로 변경한 HWPX에서 IR 기본값(None)으로
             // 떨어져 왕복 시 "PICTURE"로 강제복원되던 결함을 수정한다.
             b"numberingType" => {
-                common.numbering_type = match attr_str(&attr).to_ascii_uppercase().as_str() {
+                common.numbering_type = match attr_text(&attr).to_ascii_uppercase().as_str() {
                     "PICTURE" => crate::model::shape::ObjectNumberingType::Picture,
                     "TABLE" => crate::model::shape::ObjectNumberingType::Table,
                     "EQUATION" => crate::model::shape::ObjectNumberingType::Equation,
@@ -3376,9 +3373,8 @@ fn parse_picture(
     // 이미지 속성 읽기
     let mut has_pos = false; // <pos> 파싱 여부 — <offset>이 덮어쓰지 않도록 방지
     let mut caption: Option<crate::model::shape::Caption> = None;
-    let mut buf = Vec::new();
     loop {
-        let event = reader.read_event_into(&mut buf);
+        let event = reader.read_event();
         // [#5797] 자기닫힘 자식은 하위 파서를 태우지 않는다 — parse_shape_object 참고.
         let self_closing = matches!(&event, Ok(Event::Empty(_)));
         match event {
@@ -3407,7 +3403,7 @@ fn parse_picture(
                     }
                     b"sz" => {
                         // 최종 표시 크기 (최우선)
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => {
                                     let v = parse_u32(&attr);
@@ -3427,11 +3423,11 @@ fn parse_picture(
                                 // {Paper, Page, Absolute} 로 제한한다.
                                 b"widthRelTo" => {
                                     common.width_criterion =
-                                        parse_size_criterion(&attr_str(&attr), true);
+                                        parse_size_criterion(&attr_text(&attr), true);
                                 }
                                 b"heightRelTo" => {
                                     common.height_criterion =
-                                        parse_size_criterion(&attr_str(&attr), false);
+                                        parse_size_criterion(&attr_text(&attr), false);
                                 }
                                 b"protect" => common.size_protect = parse_bool(&attr),
                                 _ => {}
@@ -3440,7 +3436,7 @@ fn parse_picture(
                     }
                     b"curSz" => {
                         // 현재 크기 → common + shape_attr.current_width/height
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => {
                                     let v = parse_u32(&attr);
@@ -3462,7 +3458,7 @@ fn parse_picture(
                     }
                     // [#1389] 원본 이미지 픽셀 크기 — verbatim 적재
                     b"imgDim" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"dimwidth" => img_dim.0 = parse_u32(&attr),
                                 b"dimheight" => img_dim.1 = parse_u32(&attr),
@@ -3473,7 +3469,7 @@ fn parse_picture(
                     b"orgSz" => {
                         // 원본 크기 → shape_attr.original_width/height (렌더러 이미지 Fill 크기에 사용)
                         // curSz/sz가 없을 때 common.width/height 폴백으로도 사용
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => {
                                     let v = parse_u32(&attr);
@@ -3497,11 +3493,11 @@ fn parse_picture(
                     }
                     b"pos" => {
                         has_pos = true;
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"treatAsChar" => {
                                     common.treat_as_char =
-                                        attr_str(&attr) == "1" || attr_str(&attr) == "true";
+                                        attr_text(&attr) == "1" || attr_text(&attr) == "true";
                                 }
                                 // [#2784] affectLSpacing(줄 간격에 영향) — 그림/도형 pos 되읽기.
                                 b"affectLSpacing" => common.affect_line_spacing = parse_bool(&attr),
@@ -3515,7 +3511,7 @@ fn parse_picture(
                                         if parse_bool(&attr) { 1 } else { 0 };
                                 }
                                 b"vertRelTo" => {
-                                    common.vert_rel_to = match attr_str(&attr).as_str() {
+                                    common.vert_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => VertRelTo::Paper,
                                         "PAGE" => VertRelTo::Page,
                                         "PARA" => VertRelTo::Para,
@@ -3523,7 +3519,7 @@ fn parse_picture(
                                     };
                                 }
                                 b"horzRelTo" => {
-                                    common.horz_rel_to = match attr_str(&attr).as_str() {
+                                    common.horz_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => HorzRelTo::Paper,
                                         "PAGE" => HorzRelTo::Page,
                                         "COLUMN" => HorzRelTo::Column,
@@ -3532,7 +3528,7 @@ fn parse_picture(
                                     };
                                 }
                                 b"vertAlign" => {
-                                    common.vert_align = match attr_str(&attr).as_str() {
+                                    common.vert_align = match attr_text(&attr).as_ref() {
                                         "TOP" => VertAlign::Top,
                                         "CENTER" => VertAlign::Center,
                                         "BOTTOM" => VertAlign::Bottom,
@@ -3542,7 +3538,7 @@ fn parse_picture(
                                     };
                                 }
                                 b"horzAlign" => {
-                                    common.horz_align = match attr_str(&attr).as_str() {
+                                    common.horz_align = match attr_text(&attr).as_ref() {
                                         "LEFT" => HorzAlign::Left,
                                         "CENTER" => HorzAlign::Center,
                                         "RIGHT" => HorzAlign::Right,
@@ -3562,7 +3558,7 @@ fn parse_picture(
                         }
                     }
                     b"outMargin" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => common.margin.left = parse_i16(&attr),
                                 b"right" => common.margin.right = parse_i16(&attr),
@@ -3573,7 +3569,7 @@ fn parse_picture(
                         }
                     }
                     b"inMargin" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => padding.left = parse_i16(&attr),
                                 b"right" => padding.right = parse_i16(&attr),
@@ -3584,7 +3580,7 @@ fn parse_picture(
                         }
                     }
                     b"imgClip" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => crop.left = parse_i32(&attr),
                                 b"right" => crop.right = parse_i32(&attr),
@@ -3595,7 +3591,7 @@ fn parse_picture(
                         }
                     }
                     b"img" | b"image" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"binaryItemIDRef" => {
                                     // "image1" → BinData ID 1
@@ -3608,10 +3604,10 @@ fn parse_picture(
                                 b"contrast" => img_attr.contrast = parse_i8(&attr),
                                 b"alpha" => {
                                     img_attr.transparency =
-                                        parse_picture_transparency_attr(&attr_str(&attr));
+                                        parse_picture_transparency_attr(&attr_text(&attr));
                                 }
                                 b"effect" => {
-                                    img_attr.effect = match attr_str(&attr).as_str() {
+                                    img_attr.effect = match attr_text(&attr).as_ref() {
                                         "REAL_PIC" => ImageEffect::RealPic,
                                         "GRAY_SCALE" => ImageEffect::GrayScale,
                                         "BLACK_WHITE" => ImageEffect::BlackWhite,
@@ -3630,7 +3626,7 @@ fn parse_picture(
                         // shape_attr.offset_x/offset_y에 항상 저장 (그룹 내부 좌표용).
                         // <pos>가 이미 파싱된 경우 페이지 레벨 좌표(vertOffset/horzOffset)는
                         // 덮어쓰지 않는다. <pos>가 없는 경우에만 폴백으로 적용한다.
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => {
                                     let v = parse_i32_wrapping(&attr);
@@ -3675,7 +3671,6 @@ fn parse_picture(
             Err(e) => return Err(HwpxError::XmlError(format!("pic: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     if common.instance_id == 0 && picture_instance_id != 0 {
@@ -3710,10 +3705,9 @@ fn parse_picture(
 
 fn parse_picture_effects(reader: &mut Reader<&[u8]>) -> Result<PictureEffects, HwpxError> {
     let mut effects = PictureEffects::default();
-    let mut buf = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) if local_name(e.name().as_ref()) == b"shadow" => {
                 effects.shadow = Some(parse_picture_shadow(e, reader)?);
             }
@@ -3723,9 +3717,9 @@ fn parse_picture_effects(reader: &mut Reader<&[u8]>) -> Result<PictureEffects, H
             Ok(Event::Empty(ref e) | Event::Start(ref e))
                 if local_name(e.name().as_ref()) == b"softEdge" =>
             {
-                for attr in e.attributes().flatten() {
+                for attr in attributes(e) {
                     if attr.key.as_ref() == "radius" {
-                        effects.soft_edge_radius = attr_str(&attr)
+                        effects.soft_edge_radius = attr_text(&attr)
                             .parse::<f64>()
                             .ok()
                             .filter(|radius| radius.is_finite() && *radius >= 0.0);
@@ -3737,7 +3731,6 @@ fn parse_picture_effects(reader: &mut Reader<&[u8]>) -> Result<PictureEffects, H
             Err(e) => return Err(HwpxError::XmlError(format!("effects: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(effects)
@@ -3748,10 +3741,9 @@ fn parse_picture_shadow(
     reader: &mut Reader<&[u8]>,
 ) -> Result<PictureShadow, HwpxError> {
     let mut shadow = parse_picture_shadow_attrs(e);
-    let mut buf = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref e)) => match local_name(e.name().as_ref()) {
                 b"skew" => shadow.skew = Some(parse_effect_point(e)),
                 b"scale" => shadow.scale = Some(parse_effect_point(e)),
@@ -3768,7 +3760,6 @@ fn parse_picture_shadow(
             Err(e) => return Err(HwpxError::XmlError(format!("shadow: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(shadow)
@@ -3791,7 +3782,7 @@ fn parse_picture_transparency_attr(raw: &str) -> u8 {
 
 fn parse_picture_shadow_attrs(e: &quick_xml::events::BytesStart<'_>) -> PictureShadow {
     let mut shadow = PictureShadow::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"style" => shadow.style = Some(attr_str(&attr)),
             b"alpha" => shadow.alpha = Some(attr_str(&attr)),
@@ -3808,7 +3799,7 @@ fn parse_picture_shadow_attrs(e: &quick_xml::events::BytesStart<'_>) -> PictureS
 
 fn parse_effect_point(e: &quick_xml::events::BytesStart<'_>) -> EffectPoint {
     let mut point = EffectPoint::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"x" => point.x = Some(attr_str(&attr)),
             b"y" => point.y = Some(attr_str(&attr)),
@@ -3823,10 +3814,9 @@ fn parse_effect_color(
     reader: &mut Reader<&[u8]>,
 ) -> Result<EffectColor, HwpxError> {
     let mut color = parse_effect_color_attrs(e);
-    let mut buf = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref e)) if local_name(e.name().as_ref()) == b"rgb" => {
                 color.rgb = Some(parse_effect_rgb(e));
             }
@@ -3835,7 +3825,6 @@ fn parse_effect_color(
             Err(e) => return Err(HwpxError::XmlError(format!("effectsColor: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(color)
@@ -3843,7 +3832,7 @@ fn parse_effect_color(
 
 fn parse_effect_color_attrs(e: &quick_xml::events::BytesStart<'_>) -> EffectColor {
     let mut color = EffectColor::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"type" => color.color_type = Some(attr_str(&attr)),
             b"schemeIdx" => color.scheme_idx = Some(attr_str(&attr)),
@@ -3857,7 +3846,7 @@ fn parse_effect_color_attrs(e: &quick_xml::events::BytesStart<'_>) -> EffectColo
 
 fn parse_effect_rgb(e: &quick_xml::events::BytesStart<'_>) -> EffectRgb {
     let mut rgb = EffectRgb::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"r" => rgb.r = Some(attr_str(&attr)),
             b"g" => rgb.g = Some(attr_str(&attr)),
@@ -3975,12 +3964,12 @@ fn parse_object_element_attrs(
     shape_attr: &mut ShapeComponentAttr,
 ) -> ObjectElementIds {
     let mut ids = ObjectElementIds::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"id" => common.instance_id = parse_u32(&attr),
             b"zOrder" => common.z_order = parse_i32(&attr),
             b"textWrap" => {
-                common.text_wrap = match attr_str(&attr).as_str() {
+                common.text_wrap = match attr_text(&attr).as_ref() {
                     "SQUARE" => TextWrap::Square,
                     "TIGHT" => TextWrap::Tight,
                     "THROUGH" => TextWrap::Through,
@@ -3991,7 +3980,7 @@ fn parse_object_element_attrs(
                 };
             }
             b"textFlow" => {
-                common.text_flow = match attr_str(&attr).as_str() {
+                common.text_flow = match attr_text(&attr).as_ref() {
                     "LEFT_ONLY" => crate::model::shape::TextFlow::LeftOnly,
                     "RIGHT_ONLY" => crate::model::shape::TextFlow::RightOnly,
                     "LARGEST_ONLY" => crate::model::shape::TextFlow::LargestOnly,
@@ -3999,11 +3988,11 @@ fn parse_object_element_attrs(
                 };
             }
             b"instid" => ids.instid = parse_u32(&attr),
-            b"groupLevel" => shape_attr.group_level = attr_str(&attr).parse().unwrap_or(0),
+            b"groupLevel" => shape_attr.group_level = attr_text(&attr).parse().unwrap_or(0),
             b"ratio" => ids.round_rate = parse_u8(&attr).min(100),
             // [Task #1379] numberingType (캡션 번호 범주) 보존 — exam_kor 등 광범위 사용.
             b"numberingType" => {
-                common.numbering_type = match attr_str(&attr).to_ascii_uppercase().as_str() {
+                common.numbering_type = match attr_text(&attr).to_ascii_uppercase().as_str() {
                     "PICTURE" => crate::model::shape::ObjectNumberingType::Picture,
                     "TABLE" => crate::model::shape::ObjectNumberingType::Table,
                     "EQUATION" => crate::model::shape::ObjectNumberingType::Equation,
@@ -4012,13 +4001,13 @@ fn parse_object_element_attrs(
             }
             // 선/연결선의 방향 뒤집기(isReverseHV). serializer 는 방출하나 파서가
             // 되읽지 않아 HWPX 원본 선의 방향 반전이 왕복 시 유실됐다.
-            b"isReverseHV" => ids.is_reverse_hv = attr_str(&attr) == "1",
+            b"isReverseHV" => ids.is_reverse_hv = attr_text(&attr) == "1",
             // [#2840] 개체 잠금(lock) — 종전 미파싱으로 <hp:equation> 직렬화 시
             // 항상 "0"으로 되돌아가 원본의 잠금 상태가 유실됐다.
-            b"lock" => common.locked = attr_str(&attr) == "1",
+            b"lock" => common.locked = attr_text(&attr) == "1",
             // 문단 첫 글자 장식 글상자의 장식 방식. 그림(위)과 같이 도형·표·수식도 읽는다.
             b"dropcapstyle" => {
-                common.drop_cap_style = match attr_str(&attr).as_str() {
+                common.drop_cap_style = match attr_text(&attr).as_ref() {
                     "DoubleLine" => crate::model::shape::DropCapStyle::DoubleLine,
                     "TripleLine" => crate::model::shape::DropCapStyle::TripleLine,
                     "Margin" => crate::model::shape::DropCapStyle::Margin,
@@ -4046,7 +4035,7 @@ fn parse_object_layout_child(
 ) {
     match local {
         b"sz" => {
-            for attr in ce.attributes().flatten() {
+            for attr in attributes(ce) {
                 match attr.key.as_ref().as_bytes() {
                     b"width" => {
                         let v = parse_u32(&attr);
@@ -4061,10 +4050,10 @@ fn parse_object_layout_child(
                         }
                     }
                     b"widthRelTo" => {
-                        common.width_criterion = parse_size_criterion(&attr_str(&attr), true);
+                        common.width_criterion = parse_size_criterion(&attr_text(&attr), true);
                     }
                     b"heightRelTo" => {
-                        common.height_criterion = parse_size_criterion(&attr_str(&attr), false);
+                        common.height_criterion = parse_size_criterion(&attr_text(&attr), false);
                     }
                     b"protect" => common.size_protect = parse_bool(&attr),
                     _ => {}
@@ -4072,7 +4061,7 @@ fn parse_object_layout_child(
             }
         }
         b"curSz" => {
-            for attr in ce.attributes().flatten() {
+            for attr in attributes(ce) {
                 match attr.key.as_ref().as_bytes() {
                     b"width" => {
                         let v = parse_u32(&attr);
@@ -4095,7 +4084,7 @@ fn parse_object_layout_child(
             }
         }
         b"orgSz" => {
-            for attr in ce.attributes().flatten() {
+            for attr in attributes(ce) {
                 match attr.key.as_ref().as_bytes() {
                     b"width" => {
                         let v = parse_u32(&attr);
@@ -4119,10 +4108,11 @@ fn parse_object_layout_child(
         }
         b"pos" => {
             *has_pos = true;
-            for attr in ce.attributes().flatten() {
+            for attr in attributes(ce) {
                 match attr.key.as_ref().as_bytes() {
                     b"treatAsChar" => {
-                        common.treat_as_char = attr_str(&attr) == "1" || attr_str(&attr) == "true";
+                        common.treat_as_char =
+                            attr_text(&attr) == "1" || attr_text(&attr) == "true";
                     }
                     // [#2784] affectLSpacing(줄 간격에 영향) — 공통 개체 pos 되읽기.
                     b"affectLSpacing" => common.affect_line_spacing = parse_bool(&attr),
@@ -4134,7 +4124,7 @@ fn parse_object_layout_child(
                         common.prevent_page_break = if parse_bool(&attr) { 1 } else { 0 };
                     }
                     b"vertRelTo" => {
-                        common.vert_rel_to = match attr_str(&attr).as_str() {
+                        common.vert_rel_to = match attr_text(&attr).as_ref() {
                             "PAPER" => VertRelTo::Paper,
                             "PAGE" => VertRelTo::Page,
                             "PARA" => VertRelTo::Para,
@@ -4142,7 +4132,7 @@ fn parse_object_layout_child(
                         };
                     }
                     b"horzRelTo" => {
-                        common.horz_rel_to = match attr_str(&attr).as_str() {
+                        common.horz_rel_to = match attr_text(&attr).as_ref() {
                             "PAPER" => HorzRelTo::Paper,
                             "PAGE" => HorzRelTo::Page,
                             "COLUMN" => HorzRelTo::Column,
@@ -4151,7 +4141,7 @@ fn parse_object_layout_child(
                         };
                     }
                     b"vertAlign" => {
-                        common.vert_align = match attr_str(&attr).as_str() {
+                        common.vert_align = match attr_text(&attr).as_ref() {
                             "TOP" => VertAlign::Top,
                             "CENTER" => VertAlign::Center,
                             "BOTTOM" => VertAlign::Bottom,
@@ -4161,7 +4151,7 @@ fn parse_object_layout_child(
                         };
                     }
                     b"horzAlign" => {
-                        common.horz_align = match attr_str(&attr).as_str() {
+                        common.horz_align = match attr_text(&attr).as_ref() {
                             "LEFT" => HorzAlign::Left,
                             "CENTER" => HorzAlign::Center,
                             "RIGHT" => HorzAlign::Right,
@@ -4177,7 +4167,7 @@ fn parse_object_layout_child(
             }
         }
         b"offset" => {
-            for attr in ce.attributes().flatten() {
+            for attr in attributes(ce) {
                 match attr.key.as_ref().as_bytes() {
                     b"x" => {
                         let v = parse_i32_wrapping(&attr);
@@ -4198,7 +4188,7 @@ fn parse_object_layout_child(
             }
         }
         b"outMargin" => {
-            for attr in ce.attributes().flatten() {
+            for attr in attributes(ce) {
                 match attr.key.as_ref().as_bytes() {
                     b"left" => common.margin.left = parse_i16(&attr),
                     b"right" => common.margin.right = parse_i16(&attr),
@@ -4215,7 +4205,7 @@ fn parse_object_layout_child(
 }
 
 fn parse_shape_flip(e: &quick_xml::events::BytesStart, shape_attr: &mut ShapeComponentAttr) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"horizontal" => shape_attr.horz_flip = parse_bool(&attr),
             b"vertical" => shape_attr.vert_flip = parse_bool(&attr),
@@ -4241,7 +4231,7 @@ fn parse_shape_rotation_info(
     e: &quick_xml::events::BytesStart,
     shape_attr: &mut ShapeComponentAttr,
 ) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"angle" => shape_attr.rotation_angle = parse_i16(&attr),
             b"centerX" => shape_attr.rotation_center.x = parse_i32(&attr),
@@ -4258,10 +4248,9 @@ fn parse_picture_img_rect(
     border_y: &mut [i32; 4],
 ) -> Result<(), HwpxError> {
     let mut pts = [(0i32, 0i32); 4];
-    let mut buf = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) | Ok(Event::Empty(ref ce)) => {
                 let index = match local_name(ce.name().as_ref()) {
                     b"pt0" => Some(0),
@@ -4271,7 +4260,7 @@ fn parse_picture_img_rect(
                     _ => None,
                 };
                 if let Some(index) = index {
-                    for attr in ce.attributes().flatten() {
+                    for attr in attributes(ce) {
                         match attr.key.as_ref().as_bytes() {
                             b"x" => pts[index].0 = parse_i32(&attr),
                             b"y" => pts[index].1 = parse_i32(&attr),
@@ -4289,7 +4278,6 @@ fn parse_picture_img_rect(
             Err(e) => return Err(HwpxError::XmlError(format!("imgRect: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // HWP SHAPE_PICTURE 레코드는 HWPX 꼭짓점을 x/y 배열이 아니라 4개 스칼라씩
@@ -4333,8 +4321,8 @@ fn parse_rendering_info(
     // 행렬 값 파싱 헬퍼
     fn read_matrix(ce: &quick_xml::events::BytesStart) -> [f64; 6] {
         let mut m = [0.0f64; 6];
-        for attr in ce.attributes().flatten() {
-            let val: f64 = attr_str(&attr)
+        for attr in attributes(ce) {
+            let val: f64 = attr_text(&attr)
                 .parse()
                 .map(hwp5_matrix_value)
                 .unwrap_or(0.0);
@@ -4377,13 +4365,12 @@ fn parse_rendering_info(
         raw
     }
 
-    let mut buf = Vec::new();
     let mut trans = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]; // identity
     let mut sca_rot_pairs: Vec<([f64; 6], [f64; 6])> = Vec::new();
     let mut pending_sca: Option<[f64; 6]> = None;
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -4409,7 +4396,6 @@ fn parse_rendering_info(
             Err(e) => return Err(HwpxError::XmlError(format!("renderingInfo: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // sca만 있고 rot이 없는 경우 처리
@@ -4465,14 +4451,14 @@ fn parse_line_shape_attr(e: &quick_xml::events::BytesStart) -> ShapeBorderLine {
     }
 
     let mut bl = ShapeBorderLine::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"color" => bl.color = parse_color(&attr),
             b"width" => bl.width = parse_i32(&attr),
-            b"alpha" => bl.alpha = parse_alpha_byte(&attr_str(&attr)).unwrap_or(0),
+            b"alpha" => bl.alpha = parse_alpha_byte(&attr_text(&attr)).unwrap_or(0),
             b"style" => {
                 // 선 스타일 → attr 비트 플래그 (하위 바이트)
-                let style_val: u32 = match attr_str(&attr).as_str() {
+                let style_val: u32 = match attr_text(&attr).as_ref() {
                     // 정본 코드 0=NONE(표 borderFill·HWP5 doc_info 와 동일). 종전 0x40 은
                     // bit 6 이 endCap(bit 6~9)에 겹쳐 써져 소실됐다(#1531).
                     "NONE" => 0,
@@ -4494,7 +4480,7 @@ fn parse_line_shape_attr(e: &quick_xml::events::BytesStart) -> ShapeBorderLine {
                 bl.attr = (bl.attr & !0xFF) | style_val;
             }
             b"endCap" => {
-                let end_cap: u32 = match attr_str(&attr).as_str() {
+                let end_cap: u32 = match attr_text(&attr).as_ref() {
                     "ROUND" => 0,
                     "FLAT" => 1,
                     "SQUARE" => 2,
@@ -4503,10 +4489,10 @@ fn parse_line_shape_attr(e: &quick_xml::events::BytesStart) -> ShapeBorderLine {
                 bl.attr = (bl.attr & !(0x0F << 6)) | ((end_cap & 0x0F) << 6);
             }
             b"headStyle" => {
-                bl.attr = (bl.attr & !(0x3F << 10)) | (arrow_shape(&attr_str(&attr)) << 10);
+                bl.attr = (bl.attr & !(0x3F << 10)) | (arrow_shape(&attr_text(&attr)) << 10);
             }
             b"tailStyle" => {
-                bl.attr = (bl.attr & !(0x3F << 16)) | (arrow_shape(&attr_str(&attr)) << 16);
+                bl.attr = (bl.attr & !(0x3F << 16)) | (arrow_shape(&attr_text(&attr)) << 16);
             }
             // HWP5 선 속성처럼 시작 채움은 bit 30, 끝 채움은 bit 31이다.
             b"headfill" => {
@@ -4524,17 +4510,17 @@ fn parse_line_shape_attr(e: &quick_xml::events::BytesStart) -> ShapeBorderLine {
                 }
             }
             b"headSz" => {
-                if let Some(size) = arrow_size(&attr_str(&attr)) {
+                if let Some(size) = arrow_size(&attr_text(&attr)) {
                     bl.attr = (bl.attr & !(0x0F << 22)) | ((size & 0x0F) << 22);
                 }
             }
             b"tailSz" => {
-                if let Some(size) = arrow_size(&attr_str(&attr)) {
+                if let Some(size) = arrow_size(&attr_text(&attr)) {
                     bl.attr = (bl.attr & !(0x0F << 26)) | ((size & 0x0F) << 26);
                 }
             }
             b"outlineStyle" => {
-                bl.outline_style = match attr_str(&attr).as_str() {
+                bl.outline_style = match attr_text(&attr).as_ref() {
                     "NORMAL" => 0,
                     "OUTER" => 1,
                     "INNER" => 2,
@@ -4548,9 +4534,9 @@ fn parse_line_shape_attr(e: &quick_xml::events::BytesStart) -> ShapeBorderLine {
 }
 
 fn parse_connect_line_type_attr(e: &quick_xml::events::BytesStart) -> LinkLineType {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         if attr.key.as_ref().as_bytes() == b"type" {
-            return match attr_str(&attr).to_ascii_uppercase().as_str() {
+            return match attr_text(&attr).to_ascii_uppercase().as_str() {
                 "STRAIGHT_ONEWAY" => LinkLineType::StraightOneWay,
                 "STRAIGHT_BOTH" => LinkLineType::StraightBoth,
                 "STROKE_NOARROW" => LinkLineType::StrokeNoArrow,
@@ -4573,9 +4559,9 @@ fn parse_connect_line_type_attr(e: &quick_xml::events::BytesStart) -> LinkLineTy
 /// `type` 속성이 `<hp:connectLine>`(연결선 화살표 종류) 등 다른 도형 태그에도 쓰이므로
 /// 반드시 `<hp:arc>` 요소 자체(shape_type == b"arc")에서만 호출한다.
 fn parse_arc_type_attr(e: &quick_xml::events::BytesStart) -> u8 {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         if attr.key.as_ref().as_bytes() == b"type" {
-            return match attr_str(&attr).to_ascii_uppercase().as_str() {
+            return match attr_text(&attr).to_ascii_uppercase().as_str() {
                 "PIE" => 1,
                 "CHORD" => 2,
                 _ => 0,
@@ -4589,9 +4575,8 @@ fn parse_arc_type_attr(e: &quick_xml::events::BytesStart) -> u8 {
 fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError> {
     use crate::model::style::{FillType, GradientFill, ImageFill, ImageFillMode, SolidFill};
     let mut fill = Fill::default();
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref ce)) | Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -4602,18 +4587,18 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                             pattern_type: -1,
                             ..SolidFill::default()
                         };
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"faceColor" => solid.background_color = parse_color(&attr),
                                 b"hatchColor" => solid.pattern_color = parse_color(&attr),
                                 b"hatchStyle" => {
-                                    if let Some(pattern_type) = parse_hatch_style(&attr_str(&attr))
+                                    if let Some(pattern_type) = parse_hatch_style(&attr_text(&attr))
                                     {
                                         solid.pattern_type = pattern_type;
                                     }
                                 }
                                 b"alpha" => {
-                                    if let Some(alpha) = parse_fill_alpha_byte(&attr_str(&attr)) {
+                                    if let Some(alpha) = parse_fill_alpha_byte(&attr_text(&attr)) {
                                         fill.alpha = alpha;
                                     }
                                 }
@@ -4625,10 +4610,10 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                     b"gradation" => {
                         fill.fill_type = FillType::Gradient;
                         let mut grad = GradientFill::default();
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"type" => {
-                                    grad.gradient_type = parse_gradient_type(&attr_str(&attr))
+                                    grad.gradient_type = parse_gradient_type(&attr_text(&attr))
                                 }
                                 b"angle" => grad.angle = parse_i16(&attr),
                                 b"centerX" => grad.center_x = parse_i16(&attr),
@@ -4636,7 +4621,7 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                                 b"blur" | b"step" => grad.blur = parse_i16(&attr),
                                 b"stepCenter" => grad.step_center = parse_u8(&attr),
                                 b"alpha" => {
-                                    if let Some(alpha) = parse_fill_alpha_byte(&attr_str(&attr)) {
+                                    if let Some(alpha) = parse_fill_alpha_byte(&attr_text(&attr)) {
                                         fill.alpha = alpha;
                                     }
                                 }
@@ -4650,7 +4635,7 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                         // Header BorderFill already handles the same construct; shape-local
                         // fillBrush needs the same color stop materialization for rendering.
                         if let Some(ref mut grad) = fill.gradient {
-                            for attr in ce.attributes().flatten() {
+                            for attr in attributes(ce) {
                                 if attr.key.as_ref().as_bytes() == b"value" {
                                     grad.colors.push(parse_color(&attr));
                                 }
@@ -4660,12 +4645,12 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                     b"imgBrush" => {
                         fill.fill_type = FillType::Image;
                         let mut img = ImageFill::default();
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 // [#2563] 헤더(borderFill) 파서와 동일한 12종 매핑.
                                 // 종전엔 4종만 받아 TOTAL 등 8종이 TILE 로 붕괴했다.
                                 b"mode" => {
-                                    img.fill_mode = match attr_str(&attr).as_str() {
+                                    img.fill_mode = match attr_text(&attr).as_ref() {
                                         "TILE" | "TILE_ALL" => ImageFillMode::TileAll,
                                         "TILE_HORZ_TOP" => ImageFillMode::TileHorzTop,
                                         "TILE_HORZ_BOTTOM" => ImageFillMode::TileHorzBottom,
@@ -4695,7 +4680,7 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                     // 헤더(borderFill) 파서 header.rs 의 b"img" arm 과 동형.
                     b"img" | b"image" => {
                         if let Some(ref mut img_fill) = fill.image {
-                            for attr in ce.attributes().flatten() {
+                            for attr in attributes(ce) {
                                 match attr.key.as_ref().as_bytes() {
                                     b"binaryItemIDRef" => {
                                         let val = attr_str(&attr);
@@ -4711,7 +4696,7 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
                                     b"bright" => img_fill.contrast = parse_i8(&attr),
                                     b"contrast" => img_fill.brightness = parse_i8(&attr),
                                     b"effect" => {
-                                        img_fill.effect = match attr_str(&attr).as_str() {
+                                        img_fill.effect = match attr_text(&attr).as_ref() {
                                             "GRAY_SCALE" => 1,
                                             "BLACK_WHITE" => 2,
                                             _ => 0, // REAL_PIC
@@ -4734,14 +4719,13 @@ fn parse_shape_fill_brush(reader: &mut Reader<&[u8]>) -> Result<Fill, HwpxError>
             Err(e) => return Err(HwpxError::XmlError(format!("fillBrush: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(fill)
 }
 
 /// [Task #1598] `<hc:center x="" y="">` 류 점 요소의 x/y 속성을 Point 로 읽는다.
 fn parse_xy(e: &quick_xml::events::BytesStart, p: &mut crate::model::Point) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"x" => p.x = parse_i32(&attr),
             b"y" => p.y = parse_i32(&attr),
@@ -4757,10 +4741,10 @@ fn parse_shape_shadow_attr(e: &quick_xml::events::BytesStart) -> (u32, u32, i32,
     let mut shadow_offset_y = 0_i32;
     let mut shadow_alpha = 0_u8;
 
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"type" => {
-                shadow_type = crate::model::shape::shadow::from_hwpx(&attr_str(&attr));
+                shadow_type = crate::model::shape::shadow::from_hwpx(&attr_text(&attr));
             }
             b"color" => shadow_color = parse_color(&attr),
             b"offsetX" => shadow_offset_x = parse_i32(&attr),
@@ -4808,9 +4792,8 @@ fn parse_draw_text_body(
     reader: &mut Reader<&[u8]>,
     text_box: &mut TextBox,
 ) -> Result<(), HwpxError> {
-    let mut buf = Vec::new();
     loop {
-        let event = reader.read_event_into(&mut buf);
+        let event = reader.read_event();
         // [#5797] 자기닫힘 자식은 하위 파서를 태우지 않는다 — parse_shape_object 참고.
         let self_closing = matches!(&event, Ok(Event::Empty(_)));
         match event {
@@ -4819,10 +4802,10 @@ fn parse_draw_text_body(
                 let local = local_name(cname.as_ref());
                 match local {
                     b"subList" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"vertAlign" => {
-                                    let align_code = match attr_str(&attr).as_str() {
+                                    let align_code = match attr_text(&attr).as_ref() {
                                         "CENTER" => 1_u32,
                                         "BOTTOM" => 2_u32,
                                         _ => 0_u32,
@@ -4842,7 +4825,7 @@ fn parse_draw_text_body(
                                 // 가 세로쓰기 (`layout_vertical_textbox_text_with_paras`)
                                 // 활성화. "VERTICAL" is 1 and "VERTICALALL" is 2, as in a cell.
                                 b"textDirection" => {
-                                    let direction_code: u32 = match attr_str(&attr).as_str() {
+                                    let direction_code: u32 = match attr_text(&attr).as_ref() {
                                         "VERTICAL" => 1,
                                         "VERTICALALL" => 2,
                                         _ => 0,
@@ -4863,7 +4846,7 @@ fn parse_draw_text_body(
                     }
                     b"textMargin" => {
                         text_box.text_margin_explicit = true;
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => text_box.margin_left = parse_i16(&attr),
                                 b"right" => text_box.margin_right = parse_i16(&attr),
@@ -4890,7 +4873,6 @@ fn parse_draw_text_body(
             Err(e) => return Err(HwpxError::XmlError(format!("drawText: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(())
 }
@@ -4943,9 +4925,8 @@ fn parse_shape_object(
 
     let tag_name = String::from_utf8_lossy(shape_type).to_string();
     let mut caption: Option<crate::model::shape::Caption> = None;
-    let mut buf = Vec::new();
     loop {
-        let event = reader.read_event_into(&mut buf);
+        let event = reader.read_event();
         // [#5797] 자기닫힘 표기(`<hp:x/>`)에는 자식도 종료 태그도 없다. 여는 태그로
         // 보고 하위 파서를 태우면 그 파서가 없는 종료 태그를 찾아 이 도형의 남은
         // 자식과 **뒤 형제 도형**까지 통째로 삼킨다.
@@ -4986,7 +4967,7 @@ fn parse_shape_object(
                         text_box = Some(tb);
                     }
                     b"pt0" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x_coords[0] = parse_i32(&attr),
                                 b"y" => y_coords[0] = parse_i32(&attr),
@@ -4995,7 +4976,7 @@ fn parse_shape_object(
                         }
                     }
                     b"pt1" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x_coords[1] = parse_i32(&attr),
                                 b"y" => y_coords[1] = parse_i32(&attr),
@@ -5004,7 +4985,7 @@ fn parse_shape_object(
                         }
                     }
                     b"pt2" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x_coords[2] = parse_i32(&attr),
                                 b"y" => y_coords[2] = parse_i32(&attr),
@@ -5013,7 +4994,7 @@ fn parse_shape_object(
                         }
                     }
                     b"pt3" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x_coords[3] = parse_i32(&attr),
                                 b"y" => y_coords[3] = parse_i32(&attr),
@@ -5026,7 +5007,7 @@ fn parse_shape_object(
                     b"pt" => {
                         let mut px: i32 = 0;
                         let mut py: i32 = 0;
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => px = parse_i32(&attr),
                                 b"y" => py = parse_i32(&attr),
@@ -5045,10 +5026,10 @@ fn parse_shape_object(
                         let mut x2: i32 = 0;
                         let mut y2: i32 = 0;
                         let mut segment_type = 0;
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"type" => {
-                                    segment_type = u8::from(attr_str(&attr) == "CURVE");
+                                    segment_type = u8::from(attr_text(&attr) == "CURVE");
                                 }
                                 b"x1" => x1 = parse_i32(&attr),
                                 b"y1" => y1 = parse_i32(&attr),
@@ -5064,7 +5045,7 @@ fn parse_shape_object(
                         curve_segment_types.push(segment_type);
                     }
                     b"startPt" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x_coords[0] = parse_i32(&attr),
                                 b"y" => y_coords[0] = parse_i32(&attr),
@@ -5075,7 +5056,7 @@ fn parse_shape_object(
                         }
                     }
                     b"endPt" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x_coords[1] = parse_i32(&attr),
                                 b"y" => y_coords[1] = parse_i32(&attr),
@@ -5087,7 +5068,7 @@ fn parse_shape_object(
                     }
                     b"point" => {
                         let mut point = ConnectorControlPoint::default();
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => point.x = parse_i32(&attr),
                                 b"y" => point.y = parse_i32(&attr),
@@ -5131,7 +5112,6 @@ fn parse_shape_object(
             Err(e) => return Err(HwpxError::XmlError(format!("{}: {}", tag_name, e))),
             _ => {}
         }
-        buf.clear();
     }
 
     let storage_kind = if text_box.is_some() {
@@ -5303,9 +5283,8 @@ fn parse_container_body(
     parse_object_element_attrs(e, &mut common, &mut shape_attr);
 
     let mut caption: Option<crate::model::shape::Caption> = None;
-    let mut buf = Vec::new();
     loop {
-        let event = reader.read_event_into(&mut buf);
+        let event = reader.read_event();
         // [#5797] 자기닫힘 자식은 하위 파서를 태우지 않는다 — parse_shape_object 참고.
         let self_closing = matches!(&event, Ok(Event::Empty(_)));
         match event {
@@ -5380,7 +5359,6 @@ fn parse_container_body(
             Err(e) => return Err(HwpxError::XmlError(format!("container: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     materialize_shape_hwp_storage_defaults(&mut common, &mut shape_attr, ShapeStorageKind::Group);
@@ -5407,9 +5385,8 @@ fn parse_ctrl(
     text_parts: &mut Vec<String>,
     field_end_attrs: &mut Vec<(u32, u32)>,
 ) -> Result<(), HwpxError> {
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -5593,7 +5570,6 @@ fn parse_ctrl(
             Err(e) => return Err(HwpxError::XmlError(format!("ctrl: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(())
 }
@@ -5609,7 +5585,7 @@ fn parse_bool_attr(attr: &quick_xml::events::attributes::Attribute) -> bool {
 fn parse_field_end_attrs(e: &quick_xml::events::BytesStart) -> (u32, u32) {
     let mut begin_id_ref = 0u32;
     let mut field_id = 0u32;
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"beginIDRef" => begin_id_ref = parse_u32(&attr),
             b"fieldid" => field_id = parse_u32(&attr),
@@ -5621,7 +5597,7 @@ fn parse_field_end_attrs(e: &quick_xml::events::BytesStart) -> (u32, u32) {
 
 fn parse_page_hiding_attrs(e: &quick_xml::events::BytesStart) -> PageHide {
     let mut ph = PageHide::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"hideHeader" => ph.hide_header = parse_bool_attr(&attr),
             b"hideFooter" => ph.hide_footer = parse_bool_attr(&attr),
@@ -5659,10 +5635,10 @@ fn number_type_code(value: &str) -> u8 {
 
 fn parse_page_num_attrs(e: &quick_xml::events::BytesStart) -> PageNumberPos {
     let mut pn = PageNumberPos::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"pos" => {
-                pn.position = match attr_str(&attr).as_str() {
+                pn.position = match attr_text(&attr).as_ref() {
                     "NONE" => 0,
                     "TOP_LEFT" => 1,
                     "TOP_CENTER" => 2,
@@ -5678,7 +5654,7 @@ fn parse_page_num_attrs(e: &quick_xml::events::BytesStart) -> PageNumberPos {
                 };
             }
             b"formatType" => {
-                pn.format = number_type_code(&attr_str(&attr));
+                pn.format = number_type_code(&attr_text(&attr));
             }
             // [#7633] 줄표(측면) 문자. 한/글은 `""`·공백·속성 없음을 줄표 없는 쪽 번호로,
             // `"-"` 만 `- 1 -` 로 그린다. 빈 값을 `'-'` 로 채우면 줄표가 새로 생긴다.
@@ -5702,9 +5678,8 @@ fn parse_page_num_attrs(e: &quick_xml::events::BytesStart) -> PageNumberPos {
 fn parse_index_mark_element(reader: &mut Reader<&[u8]>) -> Result<IndexMark, HwpxError> {
     let mut im = IndexMark::default();
     let mut cur: Option<&'static str> = None;
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref e)) => {
                 cur = match local_name(e.name().as_ref()) {
                     b"firstKey" => Some("first"),
@@ -5731,7 +5706,6 @@ fn parse_index_mark_element(reader: &mut Reader<&[u8]>) -> Result<IndexMark, Hwp
             Err(e) => return Err(HwpxError::XmlError(format!("indexmark: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(im)
 }
@@ -5739,7 +5713,7 @@ fn parse_index_mark_element(reader: &mut Reader<&[u8]>) -> Result<IndexMark, Hwp
 /// `<hp:pageNumCtrl pageStartsOn="BOTH|EVEN|ODD"/>` (ParaList XML schema.xml:134)
 fn parse_page_num_ctrl_attrs(e: &quick_xml::events::BytesStart) -> PageNumCtrl {
     let mut pnc = PageNumCtrl::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         if attr.key.as_ref().as_bytes() == b"pageStartsOn" {
             pnc.page_starts_on =
                 PageStartsOn::from_hwpx(&attr.value.as_ref().to_owned().to_uppercase());
@@ -5750,7 +5724,7 @@ fn parse_page_num_ctrl_attrs(e: &quick_xml::events::BytesStart) -> PageNumCtrl {
 
 fn parse_bookmark_attrs(e: &quick_xml::events::BytesStart) -> Bookmark {
     let mut bm = Bookmark::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         if attr.key.as_ref().as_bytes() == b"name" {
             bm.name = attr_str(&attr);
         }
@@ -5760,10 +5734,10 @@ fn parse_bookmark_attrs(e: &quick_xml::events::BytesStart) -> Bookmark {
 
 fn parse_new_num_attrs(e: &quick_xml::events::BytesStart) -> NewNumber {
     let mut nn = NewNumber::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"num" => nn.number = parse_u16(&attr),
-            b"numType" => nn.number_type = parse_num_type(&attr_str(&attr)),
+            b"numType" => nn.number_type = parse_num_type(&attr_text(&attr)),
             _ => {}
         }
     }
@@ -5772,13 +5746,13 @@ fn parse_new_num_attrs(e: &quick_xml::events::BytesStart) -> NewNumber {
 
 fn parse_autonum_attrs(e: &quick_xml::events::BytesStart) -> AutoNumber {
     let mut an = AutoNumber::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"num" => {
                 an.number = parse_u16(&attr);
                 an.assigned_number = an.number;
             }
-            b"numType" => an.number_type = parse_num_type(&attr_str(&attr)),
+            b"numType" => an.number_type = parse_num_type(&attr_text(&attr)),
             _ => {}
         }
     }
@@ -5790,7 +5764,7 @@ fn parse_field_begin_attrs(e: &quick_xml::events::BytesStart) -> Field {
     let mut field_name: Option<String> = None;
     let mut id_attr: Option<u32> = None;
     let mut fieldid_attr: Option<u32> = None;
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"type" => {
                 let raw = attr_str(&attr);
@@ -5804,19 +5778,19 @@ fn parse_field_begin_attrs(e: &quick_xml::events::BytesStart) -> Field {
             b"name" => field_name = Some(attr_str(&attr)),
             // [Task #852 Stage 2.5] HWP5 직렬화에 필요한 필드 메타
             b"id" => {
-                if let Ok(v) = attr_str(&attr).parse::<u32>() {
+                if let Ok(v) = attr_text(&attr).parse::<u32>() {
                     id_attr = Some(v);
                 }
             }
             b"fieldid" => {
-                if let Ok(v) = attr_str(&attr).parse::<u32>() {
+                if let Ok(v) = attr_text(&attr).parse::<u32>() {
                     // fieldid (instance ID) — 정답지의 CTRL_HEADER 끝에 저장
                     fieldid_attr = Some(v);
                 }
             }
             b"editable" => {
                 // properties bit 0 = editable in form
-                if attr_str(&attr) == "1" {
+                if attr_text(&attr) == "1" {
                     f.properties |= 1;
                 }
             }
@@ -5936,10 +5910,10 @@ fn parse_ctrl_header(
     reader: &mut Reader<&[u8]>,
 ) -> Result<Control, HwpxError> {
     let mut header = Header::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"applyPageType" => {
-                header.apply_to = parse_apply_page_type(&attr_str(&attr));
+                header.apply_to = parse_apply_page_type(&attr_text(&attr));
             }
             b"id" => {
                 header
@@ -5965,10 +5939,10 @@ fn parse_ctrl_footer(
     reader: &mut Reader<&[u8]>,
 ) -> Result<Control, HwpxError> {
     let mut footer = Footer::default();
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"applyPageType" => {
-                footer.apply_to = parse_apply_page_type(&attr_str(&attr));
+                footer.apply_to = parse_apply_page_type(&attr_text(&attr));
             }
             b"id" => {
                 footer
@@ -5998,7 +5972,7 @@ fn parse_ctrl_footnote(
     // suffixChar → after_decoration_letter (default 0x29 ')')
     // instId → instance_id (UInt4)
     note.after_decoration_letter = 0x0029; // default ')'
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"number" => note.number = parse_u16(&attr),
             // [#1199] prefixChar(코드포인트 숫자) → before_decoration_letter
@@ -6068,7 +6042,7 @@ fn parse_ctrl_endnote(
     let mut note = Endnote::default();
     // [Task #1050] Footnote 와 동일 매핑
     note.after_decoration_letter = 0x0029;
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"number" => note.number = parse_u16(&attr),
             // [#1199] prefixChar(코드포인트 숫자) → before_decoration_letter
@@ -6274,14 +6248,13 @@ fn parse_ctrl_autonum(
 ) -> Result<Control, HwpxError> {
     let mut an = parse_autonum_attrs(e);
     // autoNumFormat 등 자식 요소 파싱
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) | Ok(Event::Empty(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
                 if local == b"autoNumFormat" {
-                    for attr in ce.attributes().flatten() {
+                    for attr in attributes(ce) {
                         match attr.key.as_ref().as_bytes() {
                             // autoNumFormat type 은 문자열 enum (DIGIT/CIRCLE_DIGIT/…).
                             // 과거 parse_u8 은 문자열을 0으로만 떨궈 DIGIT 외 형식을 잃었다.
@@ -6289,7 +6262,7 @@ fn parse_ctrl_autonum(
                             b"type" => {
                                 // 모델의 순서값이 아니라 HWP의 실제 번호 코드로 통일한다.
                                 // USER_CHAR=0x81이며 본문 참조·접두·왕복 저장이 함께 쓴다.
-                                an.format = number_type_code(&attr_str(&attr));
+                                an.format = number_type_code(&attr_text(&attr));
                             }
                             b"userChar" => {
                                 let s = attr_str(&attr);
@@ -6319,7 +6292,6 @@ fn parse_ctrl_autonum(
             Err(e) => return Err(HwpxError::XmlError(format!("autoNum: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(Control::AutoNumber(an))
 }
@@ -6338,16 +6310,15 @@ fn parse_ctrl_field_begin(
 ) -> Result<Control, HwpxError> {
     let mut f = parse_field_begin_attrs(e);
     // parameters 자식에서 Command 값 추출
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
                 if local == b"parameters" {
                     parse_field_parameters(ce, reader, &mut f)?;
                 } else if local == b"subList" && f.field_type == FieldType::Memo {
-                    for attr in ce.attributes().flatten() {
+                    for attr in attributes(ce) {
                         if attr.key.as_ref().as_bytes() == b"textDirection" {
                             let dir = attr_str(&attr);
                             if dir != "HORIZONTAL" {
@@ -6371,7 +6342,6 @@ fn parse_ctrl_field_begin(
             Err(e) => return Err(HwpxError::XmlError(format!("fieldBegin: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(Control::Field(f))
 }
@@ -6479,7 +6449,7 @@ fn open_param_frame<'a>(
     for attr in attrs {
         match attr.key.as_ref().as_bytes() {
             b"name" => name = Some(attr_str(&attr)),
-            b"xml:space" if attr_str(&attr) == "preserve" => preserve_space = true,
+            b"xml:space" if attr_text(&attr) == "preserve" => preserve_space = true,
             _ => {}
         }
     }
@@ -6538,7 +6508,6 @@ fn parse_field_parameters(
     reader: &mut Reader<&[u8]>,
     field: &mut Field,
 ) -> Result<(), HwpxError> {
-    let mut buf = Vec::new();
     let mut in_command = false;
     let mut in_memo_number = false;
 
@@ -6547,11 +6516,11 @@ fn parse_field_parameters(
     // parameters 자식은 stringParam/integerParam(name 속성 + 텍스트)만으로
     // 단순하므로 이벤트 재방출이 안전하다.
     let mut raw = String::from("<hp:parameters");
-    for attr in start.attributes().flatten() {
+    for attr in attributes(start) {
         raw.push(' ');
         raw.push_str(&String::from_utf8_lossy(attr.key.as_ref().as_bytes()));
         raw.push_str("=\"");
-        raw.push_str(&escape_xml_text(&attr_str(&attr)));
+        raw.push_str(&escape_xml_text(&attr_text(&attr)));
         raw.push('"');
     }
     raw.push('>');
@@ -6559,9 +6528,7 @@ fn parse_field_parameters(
     // [#4396] 병행해서 트리도 만든다 — HWP5 왕복(포맷을 벗어남)에서 `raw_parameters_xml`
     // 이 무효화된 뒤에도 Prop/Direction/Path/Category 등이 Command 하나로 축소되지
     // 않도록. 루트(parameters) 프레임을 스택 바닥에 미리 얹어둔다.
-    let root_name = start
-        .attributes()
-        .flatten()
+    let root_name = attributes(start)
         .find(|a| a.key.as_ref().as_bytes() == b"name")
         .map(|a| attr_str(&a));
     let mut stack: Vec<ParamFrame> = vec![ParamFrame::List {
@@ -6571,36 +6538,37 @@ fn parse_field_parameters(
 
     // 현재 열린 파라미터 요소 태그(닫을 때 사용).
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
                 let tag = cname.as_ref().to_string();
                 raw.push('<');
                 raw.push_str(&tag);
-                for attr in ce.attributes().flatten() {
+                for attr in attributes(ce) {
                     raw.push(' ');
                     raw.push_str(&String::from_utf8_lossy(attr.key.as_ref().as_bytes()));
                     raw.push_str("=\"");
-                    raw.push_str(&escape_xml_text(&attr_str(&attr)));
+                    raw.push_str(&escape_xml_text(&attr_text(&attr)));
                     raw.push('"');
                 }
                 raw.push('>');
                 if local == b"stringParam" {
-                    for attr in ce.attributes().flatten() {
-                        if attr.key.as_ref().as_bytes() == b"name" && attr_str(&attr) == "Command" {
+                    for attr in attributes(ce) {
+                        if attr.key.as_ref().as_bytes() == b"name" && attr_text(&attr) == "Command"
+                        {
                             in_command = true;
                             field.command.clear();
                         }
                     }
                 } else if local == b"integerParam" {
-                    for attr in ce.attributes().flatten() {
-                        if attr.key.as_ref().as_bytes() == b"name" && attr_str(&attr) == "Number" {
+                    for attr in attributes(ce) {
+                        if attr.key.as_ref().as_bytes() == b"name" && attr_text(&attr) == "Number" {
                             in_memo_number = true;
                         }
                     }
                 }
-                if let Some(frame) = open_param_frame(local, ce.attributes().flatten()) {
+                if let Some(frame) = open_param_frame(local, attributes(ce)) {
                     if matches!(frame, ParamFrame::List { .. }) {
                         ensure_list_param_depth(&stack)?;
                     }
@@ -6612,23 +6580,24 @@ fn parse_field_parameters(
                 let local = local_name(cname.as_ref());
                 raw.push('<');
                 raw.push_str(cname.as_ref());
-                for attr in ce.attributes().flatten() {
+                for attr in attributes(ce) {
                     raw.push(' ');
                     raw.push_str(&String::from_utf8_lossy(attr.key.as_ref().as_bytes()));
                     raw.push_str("=\"");
-                    raw.push_str(&escape_xml_text(&attr_str(&attr)));
+                    raw.push_str(&escape_xml_text(&attr_text(&attr)));
                     raw.push('"');
                 }
                 raw.push_str("/>");
                 if local == b"stringParam" {
-                    for attr in ce.attributes().flatten() {
-                        if attr.key.as_ref().as_bytes() == b"name" && attr_str(&attr) == "Command" {
+                    for attr in attributes(ce) {
+                        if attr.key.as_ref().as_bytes() == b"name" && attr_text(&attr) == "Command"
+                        {
                             field.command.clear();
                         }
                     }
                 }
                 // 자기닫힘(빈 값) — 여닫 없이 즉시 부모에 붙인다.
-                if let Some(frame) = open_param_frame(local, ce.attributes().flatten()) {
+                if let Some(frame) = open_param_frame(local, attributes(ce)) {
                     if matches!(frame, ParamFrame::List { .. }) {
                         ensure_list_param_depth(&stack)?;
                     }
@@ -6719,7 +6688,6 @@ fn parse_field_parameters(
             Err(e) => return Err(HwpxError::XmlError(format!("parameters: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     field.raw_parameters_xml = Some(raw);
     Ok(())
@@ -6732,9 +6700,8 @@ fn parse_sublist_paragraphs(
     end_tag: &[u8],
 ) -> Result<Vec<Paragraph>, HwpxError> {
     let mut paragraphs = Vec::new();
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -6759,7 +6726,6 @@ fn parse_sublist_paragraphs(
             }
             _ => {}
         }
-        buf.clear();
     }
     Ok(paragraphs)
 }
@@ -6781,10 +6747,9 @@ fn parse_sublist_paragraphs_with_layout(
 ) -> Result<HwpxSubListLayout, HwpxError> {
     let mut layout = HwpxSubListLayout::default();
     let mut root_sub_list_seen = false;
-    let mut buf = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -6824,7 +6789,6 @@ fn parse_sublist_paragraphs_with_layout(
             }
             _ => {}
         }
-        buf.clear();
     }
 
     Ok(layout)
@@ -6834,10 +6798,10 @@ fn parse_hwpx_sublist_layout_attrs(
     e: &quick_xml::events::BytesStart,
     layout: &mut HwpxSubListLayout,
 ) {
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"vertAlign" => {
-                layout.list_attr |= match attr_str(&attr).as_str() {
+                layout.list_attr |= match attr_text(&attr).as_ref() {
                     "CENTER" => 1 << 21,
                     "BOTTOM" => 2 << 21,
                     _ => 0,
@@ -6861,10 +6825,10 @@ fn parse_compose(
 ) -> Result<Control, HwpxError> {
     let mut co = CharOverlap::default();
     // 요소 속성 파싱
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"circleType" => {
-                co.border_type = match attr_str(&attr).as_str() {
+                co.border_type = match attr_text(&attr).as_ref() {
                     "CHAR" => 0,
                     "SHAPE_CIRCLE" => 1,
                     "SHAPE_REVERSAL_CIRCLE" => 2,
@@ -6885,21 +6849,20 @@ fn parse_compose(
             }
             b"charSz" => co.inner_char_size = parse_i8(&attr),
             b"composeType" => {
-                co.expansion = match attr_str(&attr).as_str() {
+                co.expansion = match attr_text(&attr).as_ref() {
                     "OVERLAP" => 1,
                     _ => 0, // SPREAD
                 };
             }
             // 한컴 HWPX는 `composeText="장"`처럼 속성에 글자를 넣기도 한다.
             // 자식 element form(<composeText>장</composeText>)이 뒤에 나오면 그쪽이 덮어쓴다.
-            b"composeText" => co.chars = attr_str(&attr).chars().collect(),
+            b"composeText" => co.chars = attr_text(&attr).chars().collect(),
             _ => {}
         }
     }
     // 자식 요소 파싱 (composeText, charPr)
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -6915,7 +6878,7 @@ fn parse_compose(
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
                 if local == b"charPr" {
-                    for attr in ce.attributes().flatten() {
+                    for attr in attributes(ce) {
                         if attr.key.as_ref().as_bytes() == b"prIDRef" {
                             co.char_shape_ids.push(parse_u32(&attr));
                         }
@@ -6932,7 +6895,6 @@ fn parse_compose(
             Err(e) => return Err(HwpxError::XmlError(format!("compose: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(Control::CharOverlap(co))
 }
@@ -6940,9 +6902,8 @@ fn parse_compose(
 /// `<composeText>` 내부 텍스트를 읽는다.
 fn read_compose_text(reader: &mut Reader<&[u8]>) -> Result<String, HwpxError> {
     let mut text = String::new();
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Text(ref t)) => {
                 text.push_str(t.as_ref());
             }
@@ -6964,7 +6925,6 @@ fn read_compose_text(reader: &mut Reader<&[u8]>) -> Result<String, HwpxError> {
             Err(e) => return Err(HwpxError::XmlError(format!("composeText: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(text)
 }
@@ -6976,10 +6936,10 @@ fn parse_dutmal(
 ) -> Result<Control, HwpxError> {
     let mut ruby = Ruby::default();
     // 요소 속성 (#1587 — posType/align 분리 보존 + szRatio/option/styleIDRef)
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"posType" => {
-                ruby.pos_type = match attr_str(&attr).as_str() {
+                ruby.pos_type = match attr_text(&attr).as_ref() {
                     "TOP" => 0,
                     "BOTTOM" => 1,
                     _ => 0,
@@ -6987,7 +6947,7 @@ fn parse_dutmal(
             }
             b"align" => {
                 // HWP `tdut`과 같은 문단 정렬 번호로 읽어 두 형식 사이에서 값이 바뀌지 않게 한다.
-                ruby.align = match attr_str(&attr).as_str() {
+                ruby.align = match attr_text(&attr).as_ref() {
                     "LEFT" => 1,
                     "RIGHT" => 2,
                     "CENTER" => 3,
@@ -6997,21 +6957,20 @@ fn parse_dutmal(
                 };
             }
             b"szRatio" => {
-                ruby.sz_ratio = attr_str(&attr).parse().unwrap_or(0);
+                ruby.sz_ratio = attr_text(&attr).parse().unwrap_or(0);
             }
             b"option" => {
-                ruby.option = attr_str(&attr).parse().unwrap_or(0);
+                ruby.option = attr_text(&attr).parse().unwrap_or(0);
             }
             b"styleIDRef" => {
-                ruby.style_id_ref = attr_str(&attr).parse().unwrap_or(0);
+                ruby.style_id_ref = attr_text(&attr).parse().unwrap_or(0);
             }
             _ => {}
         }
     }
     // 자식 요소 파싱 (mainText 기준 텍스트 + subText 덧말)
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -7036,7 +6995,6 @@ fn parse_dutmal(
             Err(e) => return Err(HwpxError::XmlError(format!("dutmal: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(Control::Ruby(ruby))
 }
@@ -7044,9 +7002,8 @@ fn parse_dutmal(
 /// dutmal 내부 텍스트 요소(mainText, subText)의 텍스트를 읽는다.
 fn read_dutmal_text(reader: &mut Reader<&[u8]>, end_tag: &[u8]) -> Result<String, HwpxError> {
     let mut text = String::new();
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Text(ref t)) => {
                 text.push_str(t.as_ref());
             }
@@ -7075,7 +7032,6 @@ fn read_dutmal_text(reader: &mut Reader<&[u8]>, end_tag: &[u8]) -> Result<String
             }
             _ => {}
         }
-        buf.clear();
     }
     Ok(text)
 }
@@ -7107,16 +7063,16 @@ fn parse_equation(
 
     // 공통 개체 속성 + 수식 속성 파싱
     parse_object_element_attrs(e, &mut common, &mut shape_attr);
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"version" => version_info = attr_str(&attr),
-            b"baseLine" => baseline = attr_str(&attr).parse().unwrap_or(85),
+            b"baseLine" => baseline = attr_text(&attr).parse().unwrap_or(85),
             b"textColor" => color = parse_color(&attr),
             b"baseUnit" => font_size = parse_u32(&attr),
             // [#2727] LINE 이면 bit0 set. 종전엔 미파싱으로 왕복 시 CHAR 로 고정됐다.
             // `attr`/`eqedit` 두 필드가 동일한 값을 보관하므로 함께 채운다.
             b"lineMode" => {
-                if attr_str(&attr).eq_ignore_ascii_case("LINE") {
+                if attr_text(&attr).eq_ignore_ascii_case("LINE") {
                     eq_attr |= EQUATION_LINE_MODE_BIT;
                 } else {
                     eq_attr &= !EQUATION_LINE_MODE_BIT;
@@ -7132,9 +7088,8 @@ fn parse_equation(
     let mut caption = None;
     let mut in_script = false;
 
-    let mut buf = Vec::new();
     loop {
-        let event = reader.read_event_into(&mut buf);
+        let event = reader.read_event();
         let self_closing = matches!(&event, Ok(Event::Empty(_)));
         match event {
             Ok(Event::Start(ref ce)) | Ok(Event::Empty(ref ce)) => {
@@ -7207,7 +7162,6 @@ fn parse_equation(
             Err(e) => return Err(HwpxError::XmlError(format!("equation: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     let mut equation = Equation {
@@ -7276,7 +7230,7 @@ fn parse_form_object(
 
     // 요소 속성 파싱 (AbstractFormObjectType + AbstractButtonObjectType)
     // [Task #852 Stage 2.4] HWP5 직렬화에 필요한 ComboBox/Edit/Button 속성 보존
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             b"name" => form.name = attr_str(&attr),
             b"caption" => form.caption = attr_str(&attr),
@@ -7287,7 +7241,7 @@ fn parse_form_object(
             // (OWPML AbstractButtonObjectType). INDETERMINATE 를 UNCHECKED 로
             // 뭉개면 라운드트립 시 tri-state 체크박스의 중간 상태가 유실된다.
             b"value" => {
-                form.value = match attr_str(&attr).as_str() {
+                form.value = match attr_text(&attr).as_ref() {
                     "CHECKED" => 1,
                     "INDETERMINATE" => 2,
                     _ => 0,
@@ -7392,12 +7346,11 @@ fn parse_form_object(
 
     // 자식 요소 순회
     let end_tag = local_name(e.name().as_ref()).to_vec();
-    let mut buf = Vec::new();
     // (value, displayText) 쌍으로 보존 — comboBox 항목
     let mut list_items: Vec<(String, String)> = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -7436,7 +7389,7 @@ fn parse_form_object(
                 match local {
                     b"sz" => {
                         // <hp:sz width="..." widthRelTo="..." height="..." heightRelTo="..." protect="..."/>
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => {
                                     form.width = parse_u32(&attr);
@@ -7465,7 +7418,7 @@ fn parse_form_object(
                     }
                     b"pos" => {
                         // <hp:pos .../> 앵커링 (표준 ShapePositionType 11속성) — 라운드트립 보존
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             let key = match attr.key.as_ref().as_bytes() {
                                 b"treatAsChar" => "PosTreatAsChar",
                                 b"affectLSpacing" => "PosAffectLSpacing",
@@ -7485,14 +7438,14 @@ fn parse_form_object(
                             match attr.key.as_ref().as_bytes() {
                                 b"treatAsChar" => form.common.treat_as_char = parse_bool(&attr),
                                 b"vertRelTo" => {
-                                    form.common.vert_rel_to = match attr_str(&attr).as_str() {
+                                    form.common.vert_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => VertRelTo::Paper,
                                         "PAGE" => VertRelTo::Page,
                                         _ => VertRelTo::Para,
                                     };
                                 }
                                 b"horzRelTo" => {
-                                    form.common.horz_rel_to = match attr_str(&attr).as_str() {
+                                    form.common.horz_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => HorzRelTo::Paper,
                                         "PAGE" => HorzRelTo::Page,
                                         "COLUMN" => HorzRelTo::Column,
@@ -7500,7 +7453,7 @@ fn parse_form_object(
                                     };
                                 }
                                 b"vertAlign" => {
-                                    form.common.vert_align = match attr_str(&attr).as_str() {
+                                    form.common.vert_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => VertAlign::Center,
                                         "BOTTOM" => VertAlign::Bottom,
                                         "INSIDE" => VertAlign::Inside,
@@ -7509,7 +7462,7 @@ fn parse_form_object(
                                     };
                                 }
                                 b"horzAlign" => {
-                                    form.common.horz_align = match attr_str(&attr).as_str() {
+                                    form.common.horz_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => HorzAlign::Center,
                                         "RIGHT" => HorzAlign::Right,
                                         "INSIDE" => HorzAlign::Inside,
@@ -7531,7 +7484,7 @@ fn parse_form_object(
                     }
                     b"outMargin" => {
                         // <hp:outMargin left=".." right=".." top=".." bottom=".."/> — 라운드트립 보존
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             let key = match attr.key.as_ref().as_bytes() {
                                 b"left" => "OutMarginLeft",
                                 b"right" => "OutMarginRight",
@@ -7557,7 +7510,7 @@ fn parse_form_object(
                         // <hp:listItem displayText="..." value="..."/> (comboBox 항목)
                         let mut value = String::new();
                         let mut display = String::new();
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"value" => value = attr_str(&attr),
                                 b"displayText" => display = attr_str(&attr),
@@ -7569,7 +7522,7 @@ fn parse_form_object(
                     b"formCharPr" => {
                         // <hp:formCharPr charPrIDRef="0" followContext="0" autoSz="1" wordWrap="0"/>
                         // [Task #852 Stage 2.4] HWP5 CharShapeSet 직렬화에 필요한 속성 보존
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"charPrIDRef" => {
                                     form.properties
@@ -7603,7 +7556,6 @@ fn parse_form_object(
             Err(e) => return Err(HwpxError::XmlError(format!("form_object: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // comboBox 항목 목록(값 + 표시 텍스트)을 properties에 저장
@@ -7626,10 +7578,9 @@ fn parse_form_object(
 fn parse_switch_chart_or_ole(reader: &mut Reader<&[u8]>) -> Result<Option<Control>, HwpxError> {
     let mut chart_ctrl: Option<Control> = None;
     let mut ole_ctrl: Option<Control> = None;
-    let mut buf = Vec::new();
     let mut in_case = false;
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Start(ref ce)) | Ok(Event::Empty(ref ce)) => {
                 let cname = ce.name();
                 let local = local_name(cname.as_ref());
@@ -7667,7 +7618,6 @@ fn parse_switch_chart_or_ole(reader: &mut Reader<&[u8]>) -> Result<Option<Contro
             Err(e) => return Err(HwpxError::XmlError(format!("switch: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     // [#3546] 차트가 있으면 <hp:default> 의 fallback OLE 를 버리지 않고 차트에
     // 매달아 보존한다 — 저장 시 원형 <hp:switch>/<hp:case>/<hp:default> 구조
@@ -7692,7 +7642,7 @@ fn parse_ole_drop_cap_style(
 ) -> crate::model::shape::DropCapStyle {
     use crate::model::shape::DropCapStyle;
 
-    match attr_str(attr).as_str() {
+    match attr_text(attr).as_ref() {
         "DoubleLine" => DropCapStyle::DoubleLine,
         "TripleLine" => DropCapStyle::TripleLine,
         "Margin" => DropCapStyle::Margin,
@@ -7712,14 +7662,14 @@ fn parse_hp_chart_element(
     let mut chart_id_ref: Option<String> = None;
     let mut id_attr: u32 = 0;
 
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             // [#2882] common.numbering_type(ObjectNumberingType) 도 함께 채운다.
             // 직렬화기(numbering_type_str, serializer/hwpx/shape.rs)가 참조하는
             // 필드는 이것뿐이라, bool 지역 변수만으로는 저장 시 항상 NONE 으로
             // 되쓰인다(공용 도형 파서 section.rs:2892 와 동일 패턴으로 맞춤).
             b"numberingType" => {
-                common.numbering_type = match attr_str(&attr).to_ascii_uppercase().as_str() {
+                common.numbering_type = match attr_text(&attr).to_ascii_uppercase().as_str() {
                     "PICTURE" => crate::model::shape::ObjectNumberingType::Picture,
                     "TABLE" => crate::model::shape::ObjectNumberingType::Table,
                     "EQUATION" => crate::model::shape::ObjectNumberingType::Equation,
@@ -7728,7 +7678,7 @@ fn parse_hp_chart_element(
             }
             b"zOrder" => common.z_order = parse_i32(&attr),
             b"textWrap" => {
-                common.text_wrap = match attr_str(&attr).as_str() {
+                common.text_wrap = match attr_text(&attr).as_ref() {
                     "SQUARE" => TextWrap::Square,
                     "TIGHT" => TextWrap::Tight,
                     "THROUGH" => TextWrap::Through,
@@ -7739,7 +7689,7 @@ fn parse_hp_chart_element(
                 };
             }
             b"textFlow" => {
-                common.text_flow = match attr_str(&attr).as_str() {
+                common.text_flow = match attr_text(&attr).as_ref() {
                     "LEFT_ONLY" => crate::model::shape::TextFlow::LeftOnly,
                     "RIGHT_ONLY" => crate::model::shape::TextFlow::RightOnly,
                     "LARGEST_ONLY" => crate::model::shape::TextFlow::LargestOnly,
@@ -7761,7 +7711,7 @@ fn parse_hp_chart_element(
             b"instid" => common.instance_id = parse_u32(&attr),
             // [#2931] 개체 잠금(lock) — 종전 미파싱으로 직렬화 시 항상 "0"으로
             // 되돌아가 차트 개체의 잠금 상태가 유실됐다.
-            b"lock" => common.locked = attr_str(&attr) == "1",
+            b"lock" => common.locked = attr_text(&attr) == "1",
             b"dropcapstyle" => common.drop_cap_style = parse_ole_drop_cap_style(&attr),
             _ => {}
         }
@@ -7836,14 +7786,14 @@ fn parse_hp_ole_element(
     // 지역에 받아 두었다가 채운다.
     let mut group_level: u16 = 0;
 
-    for attr in e.attributes().flatten() {
+    for attr in attributes(e) {
         match attr.key.as_ref().as_bytes() {
             // [#2882] common.numbering_type(ObjectNumberingType) 도 함께 채운다.
             // 직렬화기(numbering_type_str, serializer/hwpx/shape.rs)가 참조하는
             // 필드는 이것뿐이라, bool 지역 변수만으로는 저장 시 항상 NONE 으로
             // 되쓰인다(공용 도형 파서 section.rs:2892 와 동일 패턴으로 맞춤).
             b"numberingType" => {
-                common.numbering_type = match attr_str(&attr).to_ascii_uppercase().as_str() {
+                common.numbering_type = match attr_text(&attr).to_ascii_uppercase().as_str() {
                     "PICTURE" => crate::model::shape::ObjectNumberingType::Picture,
                     "TABLE" => crate::model::shape::ObjectNumberingType::Table,
                     "EQUATION" => crate::model::shape::ObjectNumberingType::Equation,
@@ -7853,7 +7803,7 @@ fn parse_hp_ole_element(
             // 표시 방식(아이콘/썸네일/인쇄용/내용). serializer 는 방출하나 종전엔
             // 파서가 읽지 않아 ICON 등이 왕복 시 CONTENT 로 바뀌었다.
             b"drawAspect" => {
-                draw_aspect = match attr_str(&attr).as_str() {
+                draw_aspect = match attr_text(&attr).as_ref() {
                     "ICON" => OleDrawingAspect::Icon,
                     "THUMBNAIL" => OleDrawingAspect::Thumbnail,
                     "DOCPRINT" => OleDrawingAspect::DocPrint,
@@ -7862,7 +7812,7 @@ fn parse_hp_ole_element(
             }
             b"zOrder" => common.z_order = parse_i32(&attr),
             b"textWrap" => {
-                common.text_wrap = match attr_str(&attr).as_str() {
+                common.text_wrap = match attr_text(&attr).as_ref() {
                     "SQUARE" => TextWrap::Square,
                     "TIGHT" => TextWrap::Tight,
                     "THROUGH" => TextWrap::Through,
@@ -7873,7 +7823,7 @@ fn parse_hp_ole_element(
                 };
             }
             b"textFlow" => {
-                common.text_flow = match attr_str(&attr).as_str() {
+                common.text_flow = match attr_text(&attr).as_ref() {
                     "LEFT_ONLY" => crate::model::shape::TextFlow::LeftOnly,
                     "RIGHT_ONLY" => crate::model::shape::TextFlow::RightOnly,
                     "LARGEST_ONLY" => crate::model::shape::TextFlow::LargestOnly,
@@ -7892,11 +7842,11 @@ fn parse_hp_ole_element(
             }
             // [#2931] 개체 잠금(lock) — 종전 미파싱으로 직렬화 시 항상 "0"으로
             // 되돌아가 OLE 개체의 잠금 상태가 유실됐다.
-            b"lock" => common.locked = attr_str(&attr) == "1",
+            b"lock" => common.locked = attr_text(&attr) == "1",
             b"dropcapstyle" => common.drop_cap_style = parse_ole_drop_cap_style(&attr),
             // [#5716] groupLevel — 종전 미파싱으로 그룹 멤버 OLE 의 중첩 레벨이
             // 왕복 시 0 으로 유실됐다(직렬화기 하드코딩도 같은 이슈에서 제거).
-            b"groupLevel" => group_level = attr_str(&attr).parse().unwrap_or(0),
+            b"groupLevel" => group_level = attr_text(&attr).parse().unwrap_or(0),
             _ => {}
         }
     }
@@ -8008,10 +7958,9 @@ fn parse_common_shape_children(
     // 파서만 shape-component 자식 arm 이 없던 간극).
     line_shape_out: &mut Option<crate::model::style::ShapeBorderLine>,
 ) -> Result<(), HwpxError> {
-    let mut buf = Vec::new();
     let mut has_pos = false;
     loop {
-        let event = reader.read_event_into(&mut buf);
+        let event = reader.read_event();
         // [#5797] 자기닫힘 자식은 하위 파서를 태우지 않는다 — parse_shape_object 참고.
         let self_closing = matches!(&event, Ok(Event::Empty(_)));
         match event {
@@ -8022,7 +7971,7 @@ fn parse_common_shape_children(
                     b"extent" => {
                         let mut x = 0i32;
                         let mut y = 0i32;
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"x" => x = parse_i32(&attr),
                                 b"y" => y = parse_i32(&attr),
@@ -8051,7 +8000,7 @@ fn parse_common_shape_children(
                         *line_shape_out = Some(parse_line_shape_attr(ce));
                     }
                     b"sz" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"width" => common.width = parse_u32(&attr),
                                 b"height" => common.height = parse_u32(&attr),
@@ -8062,11 +8011,11 @@ fn parse_common_shape_children(
                                 // Absolute} 로 제한한다.
                                 b"widthRelTo" => {
                                     common.width_criterion =
-                                        parse_size_criterion(&attr_str(&attr), true);
+                                        parse_size_criterion(&attr_text(&attr), true);
                                 }
                                 b"heightRelTo" => {
                                     common.height_criterion =
-                                        parse_size_criterion(&attr_str(&attr), false);
+                                        parse_size_criterion(&attr_text(&attr), false);
                                 }
                                 b"protect" => common.size_protect = parse_bool(&attr),
                                 _ => {}
@@ -8075,17 +8024,17 @@ fn parse_common_shape_children(
                     }
                     b"pos" => {
                         has_pos = true;
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"vertRelTo" => {
-                                    common.vert_rel_to = match attr_str(&attr).as_str() {
+                                    common.vert_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => VertRelTo::Paper,
                                         "PAGE" => VertRelTo::Page,
                                         _ => VertRelTo::Para,
                                     };
                                 }
                                 b"horzRelTo" => {
-                                    common.horz_rel_to = match attr_str(&attr).as_str() {
+                                    common.horz_rel_to = match attr_text(&attr).as_ref() {
                                         "PAPER" => HorzRelTo::Paper,
                                         "PAGE" => HorzRelTo::Page,
                                         "COLUMN" => HorzRelTo::Column,
@@ -8093,7 +8042,7 @@ fn parse_common_shape_children(
                                     };
                                 }
                                 b"vertAlign" => {
-                                    common.vert_align = match attr_str(&attr).as_str() {
+                                    common.vert_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => VertAlign::Center,
                                         "BOTTOM" => VertAlign::Bottom,
                                         "INSIDE" => VertAlign::Inside,
@@ -8102,7 +8051,7 @@ fn parse_common_shape_children(
                                     };
                                 }
                                 b"horzAlign" => {
-                                    common.horz_align = match attr_str(&attr).as_str() {
+                                    common.horz_align = match attr_text(&attr).as_ref() {
                                         "CENTER" => HorzAlign::Center,
                                         "RIGHT" => HorzAlign::Right,
                                         "INSIDE" => HorzAlign::Inside,
@@ -8137,7 +8086,7 @@ fn parse_common_shape_children(
                         }
                     }
                     b"outMargin" => {
-                        for attr in ce.attributes().flatten() {
+                        for attr in attributes(ce) {
                             match attr.key.as_ref().as_bytes() {
                                 b"left" => common.margin.left = parse_i32(&attr) as i16,
                                 b"right" => common.margin.right = parse_i32(&attr) as i16,
@@ -8171,7 +8120,6 @@ fn parse_common_shape_children(
             Err(e) => return Err(HwpxError::XmlError(format!("shape_children: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
     Ok(())
 }
@@ -9562,11 +9510,10 @@ mod tests {
           <hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>
         </hp:renderingInfo>"#;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let mut shape_attr = ShapeComponentAttr::default();
 
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"renderingInfo" => {
                     parse_rendering_info(&mut reader, &mut shape_attr).unwrap();
                     break;
@@ -9574,7 +9521,6 @@ mod tests {
                 Event::Eof => panic!("renderingInfo not found"),
                 _ => {}
             }
-            buf.clear();
         }
 
         fn read_f64(raw: &[u8], offset: usize) -> f64 {
@@ -9639,11 +9585,10 @@ mod tests {
           <hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>
         </hp:renderingInfo>"#;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let mut shape_attr = ShapeComponentAttr::default();
 
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"renderingInfo" => {
                     parse_rendering_info(&mut reader, &mut shape_attr).unwrap();
                     break;
@@ -9651,7 +9596,6 @@ mod tests {
                 Event::Eof => panic!("renderingInfo not found"),
                 _ => {}
             }
-            buf.clear();
         }
 
         fn read_f64(raw: &[u8], offset: usize) -> f64 {
@@ -9677,14 +9621,13 @@ mod tests {
   <hp:integerParam name="Number">2</hp:integerParam>
 </hp:parameters>"#;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let mut field = Field {
             field_type: FieldType::Memo,
             ..Default::default()
         };
 
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"parameters" => {
                     let start = e.to_owned();
                     parse_field_parameters(&start, &mut reader, &mut field).unwrap();
@@ -9693,7 +9636,6 @@ mod tests {
                 Event::Eof => panic!("parameters not found"),
                 _ => {}
             }
-            buf.clear();
         }
 
         assert_eq!(field.command, "MEMO/65535/2/1650281184/31247371/user/\\;;");
@@ -9706,11 +9648,10 @@ mod tests {
         // 덮여 바깥 </hp:listParam> 닫는 태그가 누락돼 raw_parameters_xml 이 불균형이었다.
         let xml = r#"<hp:parameters xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" cnt="1" name=""><hp:listParam cnt="1" name="L"><hp:stringParam name="A">x</hp:stringParam></hp:listParam></hp:parameters>"#;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let mut field = Field::default();
 
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"parameters" => {
                     let start = e.to_owned();
                     parse_field_parameters(&start, &mut reader, &mut field).unwrap();
@@ -9719,7 +9660,6 @@ mod tests {
                 Event::Eof => panic!("parameters not found"),
                 _ => {}
             }
-            buf.clear();
         }
 
         let raw = field.raw_parameters_xml.expect("raw_parameters_xml");
@@ -9765,10 +9705,9 @@ mod tests {
 
     fn parse_parameters_xml(xml: &str) -> Result<Field, HwpxError> {
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let mut field = Field::default();
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"parameters" => {
                     let start = e.to_owned();
                     parse_field_parameters(&start, &mut reader, &mut field)?;
@@ -9777,7 +9716,6 @@ mod tests {
                 Event::Eof => panic!("parameters not found"),
                 _ => {}
             }
-            buf.clear();
         }
     }
 
@@ -9798,11 +9736,10 @@ mod tests {
   <hp:stringParam name="Command"><![CDATA[HYPERLINK "https://example.com/?a=1&b=2"]]></hp:stringParam>
 </hp:parameters>"#;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let mut field = Field::default();
 
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"parameters" => {
                     let start = e.to_owned();
                     parse_field_parameters(&start, &mut reader, &mut field).unwrap();
@@ -9811,7 +9748,6 @@ mod tests {
                 Event::Eof => panic!("parameters not found"),
                 _ => {}
             }
-            buf.clear();
         }
 
         assert_eq!(field.command, "HYPERLINK \"https://example.com/?a=1&b=2\"");
@@ -9821,10 +9757,9 @@ mod tests {
     fn test_parse_memo_field_begin_uses_id_as_hwp5_field_id() {
         let xml = r#"<hp:fieldBegin xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" type="MEMO" id="2135782115" fieldid="623209829" />"#;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
 
         loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Empty(ref e) | Event::Start(ref e)
                     if local_name(e.name().as_ref()) == b"fieldBegin" =>
                 {
@@ -9837,7 +9772,6 @@ mod tests {
                 Event::Eof => panic!("fieldBegin not found"),
                 _ => {}
             }
-            buf.clear();
         }
     }
 
@@ -9929,9 +9863,8 @@ mod tests {
     fn task1512_non_memo_field_uses_unique_id() {
         fn parse_one(xml: &str) -> Field {
             let mut reader = Reader::from_str(xml);
-            let mut buf = Vec::new();
             loop {
-                match reader.read_event_into(&mut buf).unwrap() {
+                match reader.read_event().unwrap() {
                     Event::Empty(ref e) | Event::Start(ref e)
                         if local_name(e.name().as_ref()) == b"fieldBegin" =>
                     {
@@ -11019,16 +10952,14 @@ mod tests {
         let xml = r##"<hp:equation xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"
             id="1" version="Equation Version 60" baseLine="0" textColor="#000000" baseUnit="1000" font="HYhwpEQ"><hp:script><![CDATA[a < b > c]]></hp:script></hp:equation>"##;
         let mut reader = Reader::from_str(xml);
-        let mut buf = Vec::new();
         let ctrl = loop {
-            match reader.read_event_into(&mut buf).unwrap() {
+            match reader.read_event().unwrap() {
                 Event::Start(ref e) if local_name(e.name().as_ref()) == b"equation" => {
                     break parse_equation(e, &mut reader).unwrap();
                 }
                 Event::Eof => panic!("equation not found"),
                 _ => {}
             }
-            buf.clear();
         };
         let Control::Equation(eq) = ctrl else {
             panic!("expected Equation control");

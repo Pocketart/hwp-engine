@@ -46,8 +46,9 @@ impl std::fmt::Display for CfbError {
 impl std::error::Error for CfbError {}
 
 impl CfbReader {
-    /// 바이트 데이터에서 CFB 컨테이너 열기
+    /// Open the container. It keeps its own copy of the file.
     pub fn open(data: &[u8]) -> Result<Self, CfbError> {
+        crate::diagnostics::file_counters::record_file_copied();
         let cursor = Cursor::new(data.to_vec());
         let compound =
             cfb::CompoundFile::open(cursor).map_err(|e| CfbError::OpenError(e.to_string()))?;

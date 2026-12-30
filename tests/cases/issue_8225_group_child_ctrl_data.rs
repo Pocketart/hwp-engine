@@ -280,7 +280,8 @@ fn header_and_component_slots_are_independent_of_caption_controls() {
                 expected.len(),
                 1 + usize::from(header_data.is_some()) + usize::from(component_data.is_some())
             );
-            let paragraph = parse_paragraph(&source).unwrap();
+            let borrowed: Vec<_> = source.iter().map(Record::borrowed).collect();
+            let paragraph = parse_paragraph(&borrowed).unwrap();
             let mut saved = Vec::new();
             serialize_control(
                 &paragraph.controls[0],

@@ -18,7 +18,7 @@
 mod master_page_scope;
 
 use super::byte_reader::ByteReader;
-use super::record::Record;
+use super::record::RecordRef;
 use super::tags;
 
 mod drawing_text_structure;
@@ -96,7 +96,8 @@ pub(super) fn parse_section_with_previous(
     data: &[u8],
     previous: &mut [Section],
 ) -> Result<Section, BodyTextError> {
-    let records = Record::read_all(data).map_err(|e| BodyTextError::RecordError(e.to_string()))?;
+    let records =
+        RecordRef::borrow_all(data).map_err(|e| BodyTextError::RecordError(e.to_string()))?;
     super::shadow_margin_scope::bind_records(&records);
     drawing_text_structure::validate(&records)?;
     let _lines = sized_lines::Scope::enter(&records);
@@ -158,7 +159,7 @@ pub(super) fn parse_section_with_previous(
                 .map(|record| RawRecord {
                     tag_id: record.tag_id,
                     level: record.level,
-                    data: record.data.clone(),
+                    data: record.data.to_vec(),
                 })
                 .collect(),
             ..Default::default()
@@ -449,7 +450,7 @@ impl Drop for SectionDepthGuard {
 /// 문단 레코드 그룹에서 Paragraph 구성
 ///
 /// records[0] = PARA_HEADER, records[1..] = 자식 레코드
-pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
+pub fn parse_paragraph(records: &[RecordRef<'_>]) -> Result<Paragraph, BodyTextError> {
     // [#4827] 문단↔표↔셀 상호재귀 깊이 상한 — 위 `SectionDepthGuard` 참고. 진입 즉시 +1,
     // 반환(오류·조기 반환 포함) 시 -1. 상한 초과 시 `parse_paragraph_list` 의 `if let Ok(..)`
     // 가 해당 하위 트리만 절단하고 나머지는 정상 파싱한다.
@@ -459,7 +460,7 @@ pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
         return Err(BodyTextError::ParseError("PARA_HEADER 레코드 없음".into()));
     }
 
-    let mut para = parse_para_header(&records[0].data);
+    let mut para = parse_para_header(records[0].data);
     let base_level = records[0].level;
 
     let mut i = 1;
@@ -474,7 +475,7 @@ pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
 
         match record.tag_id {
             tags::HWPTAG_PARA_TEXT => {
-                let parts = parse_para_text(&record.data);
+                let parts = parse_para_text(record.data);
                 para.text = parts.text;
                 para.literal_figure_spaces = parts.literal_figure_spaces;
                 para.unpaired_surrogates = parts.unpaired_surrogates;
@@ -498,10 +499,10 @@ pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
                 }
             }
             tags::HWPTAG_PARA_CHAR_SHAPE => {
-                para.char_shapes = parse_para_char_shape(&record.data);
+                para.char_shapes = parse_para_char_shape(record.data);
             }
             tags::HWPTAG_PARA_LINE_SEG => {
-                para.line_segs = parse_para_line_seg(&record.data);
+                para.line_segs = parse_para_line_seg(record.data);
                 if !RHWP_LINE_SEG_TAGS.with(std::cell::Cell::get) {
                     // 한/글 저장 줄의 bit 31 은 rhwp 합성 표지가 아니다(#8939).
                     for seg in &mut para.line_segs {
@@ -510,7 +511,7 @@ pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
                 }
             }
             tags::HWPTAG_PARA_RANGE_TAG => {
-                para.range_tags = parse_para_range_tag(&record.data);
+                para.range_tags = parse_para_range_tag(record.data);
             }
             tags::HWPTAG_CTRL_HEADER => {
                 // 컨트롤의 자식 레코드 범위 수집
@@ -528,16 +529,16 @@ pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
                     Control::Equation(_) => ctrl_records[1..]
                         .iter()
                         .find(|r| r.level == record.level + 1 && r.tag_id == tags::HWPTAG_CTRL_DATA)
-                        .map(|r| r.data.clone()),
+                        .map(|r| r.data.to_vec()),
                     Control::SectionDef(_) => {
                         section_def_ctrl_data_index(&ctrl_records[1..], record.level)
-                            .map(|index| ctrl_records[index + 1].data.clone())
+                            .map(|index| ctrl_records[index + 1].data.to_vec())
                     }
                     _ => ctrl_records[1..]
                         .iter()
                         .take_while(|r| r.tag_id != tags::HWPTAG_CTRL_HEADER)
                         .find(|r| r.tag_id == tags::HWPTAG_CTRL_DATA)
-                        .map(|r| r.data.clone()),
+                        .map(|r| r.data.to_vec()),
                 };
 
                 // CTRL_DATA에서 필드 이름 추출 → Field.ctrl_data_name에 설정
@@ -572,18 +573,18 @@ pub fn parse_paragraph(records: &[Record]) -> Result<Paragraph, BodyTextError> {
 
 /// 그림 헤더와 구성 요소에 같은 ParameterSet이 있어도 각 소유자의 레코드를 보존한다.
 fn drawing_ctrl_data(
-    records: &[Record],
+    records: &[RecordRef<'_>],
     common: &mut crate::model::shape::CommonObjAttr,
 ) -> Option<Vec<u8>> {
     use crate::model::shape::DropCapStyle;
 
-    fn direct_data(owner: &[Record]) -> Option<&[u8]> {
+    fn direct_data<'a>(owner: &[RecordRef<'a>]) -> Option<&'a [u8]> {
         let (parent, descendants) = owner.split_first()?;
         descendants
             .iter()
             .take_while(|r| r.level > parent.level)
             .find(|r| r.level == parent.level + 1 && r.tag_id == tags::HWPTAG_CTRL_DATA)
-            .map(|r| r.data.as_slice())
+            .map(|r| r.data)
     }
 
     let header = direct_data(records);
@@ -1049,7 +1050,7 @@ fn parse_para_range_tag(data: &[u8]) -> Vec<RangeTag> {
 /// 레코드 목록에서 문단 리스트 추출 (재귀 파싱용)
 ///
 /// TABLE 셀, 머리말/꼬리말, 각주/미주 등에서 문단 목록을 파싱할 때 사용.
-pub fn parse_paragraph_list(records: &[Record]) -> Vec<Paragraph> {
+pub fn parse_paragraph_list(records: &[RecordRef<'_>]) -> Vec<Paragraph> {
     let mut paragraphs = Vec::new();
     let mut idx = 0;
 
@@ -1080,7 +1081,7 @@ pub fn parse_paragraph_list(records: &[Record]) -> Vec<Paragraph> {
 ///
 /// records[0] = CTRL_HEADER, records[1..] = 자식 레코드
 /// ctrl_id(처음 4바이트)로 컨트롤 종류를 식별한다.
-fn parse_ctrl_header(records: &[Record]) -> Control {
+fn parse_ctrl_header(records: &[RecordRef<'_>]) -> Control {
     if records.is_empty() || records[0].tag_id != tags::HWPTAG_CTRL_HEADER {
         return Control::Unknown(UnknownControl {
             ctrl_id: 0,
@@ -1088,7 +1089,7 @@ fn parse_ctrl_header(records: &[Record]) -> Control {
         });
     }
 
-    let data = &records[0].data;
+    let data = records[0].data;
     if data.len() < 4 {
         return Control::Unknown(UnknownControl {
             ctrl_id: 0,
@@ -1121,7 +1122,7 @@ fn parse_ctrl_header(records: &[Record]) -> Control {
 /// 기존 control 파싱 계약처럼 첫 중첩 CTRL_HEADER까지만 검색한다. 그 뒤의
 /// 직접 자식 CTRL_DATA는 바탕쪽 등 raw 자식 레코드의 일부일 수 있으므로
 /// 원래 위치를 유지해야 한다.
-fn section_def_ctrl_data_index(child_records: &[Record], ctrl_level: u16) -> Option<usize> {
+fn section_def_ctrl_data_index(child_records: &[RecordRef<'_>], ctrl_level: u16) -> Option<usize> {
     let direct_child_level = ctrl_level.saturating_add(1);
     child_records
         .iter()
@@ -1141,7 +1142,11 @@ fn section_def_ctrl_data_index(child_records: &[Record], ctrl_level: u16) -> Opt
 /// 구역 정의 추가 바이트(`SectionDef::raw_ctrl_extra`) 안 메모 모양 번호의 자리.
 pub(crate) const MEMO_SHAPE_ID_AT: usize = 6;
 
-fn parse_section_def(ctrl_data: &[u8], child_records: &[Record], ctrl_level: u16) -> SectionDef {
+fn parse_section_def(
+    ctrl_data: &[u8],
+    child_records: &[RecordRef<'_>],
+    ctrl_level: u16,
+) -> SectionDef {
     let mut sd = SectionDef::default();
     let mut r = ByteReader::new(ctrl_data);
 
@@ -1197,10 +1202,10 @@ fn parse_section_def(ctrl_data: &[u8], child_records: &[Record], ctrl_level: u16
 
         match record.tag_id {
             tags::HWPTAG_PAGE_DEF => {
-                sd.page_def = parse_page_def(&record.data);
+                sd.page_def = parse_page_def(record.data);
             }
             tags::HWPTAG_FOOTNOTE_SHAPE => {
-                let fs = parse_footnote_shape_record(&record.data);
+                let fs = parse_footnote_shape_record(record.data);
                 if footnote_count == 0 {
                     sd.footnote_shape = fs;
                 } else {
@@ -1209,7 +1214,7 @@ fn parse_section_def(ctrl_data: &[u8], child_records: &[Record], ctrl_level: u16
                 footnote_count += 1;
             }
             tags::HWPTAG_PAGE_BORDER_FILL => {
-                let pbf = parse_page_border_fill(&record.data);
+                let pbf = parse_page_border_fill(record.data);
                 if border_fill_count == 0 {
                     sd.page_border_fill = pbf;
                 } else {
@@ -1223,7 +1228,7 @@ fn parse_section_def(ctrl_data: &[u8], child_records: &[Record], ctrl_level: u16
                     .push(crate::model::document::RawRecord {
                         tag_id: record.tag_id,
                         level: record.level,
-                        data: record.data.clone(),
+                        data: record.data.to_vec(),
                     });
             }
         }
@@ -1246,13 +1251,13 @@ fn parse_master_pages_from_raw(raw_records: &[RawRecord], section_flags: u32) ->
     let mut master_pages = Vec::new();
 
     // RawRecord를 Record로 변환
-    let records: Vec<Record> = raw_records
+    let records: Vec<RecordRef<'_>> = raw_records
         .iter()
-        .map(|r| Record {
+        .map(|r| RecordRef {
             tag_id: r.tag_id,
             level: r.level,
             size: r.data.len() as u32,
-            data: r.data.clone(),
+            data: &r.data,
         })
         .collect();
 
@@ -1286,7 +1291,7 @@ fn parse_master_pages_from_raw(raw_records: &[RawRecord], section_flags: u32) ->
             .unwrap_or(HeaderFooterApply::Both);
 
         // LIST_HEADER 데이터 파싱
-        let list_data = &records[start].data;
+        let list_data = records[start].data;
         let raw_list_header = list_data.to_vec();
         let mut r = ByteReader::new(list_data);
 

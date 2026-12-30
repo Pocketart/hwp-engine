@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Measures many edits: the work of an agent, and of several people who edit one document at the same time.
 //
-//   node measure/batch.mjs rhwp=OLD/pkg fork=NEW/pkg [--rounds 3] [--only waste] [--limit 5] [--browser] [--out FILE.json]
+//   node measure/batch.mjs rhwp=OLD/pkg fork=NEW/pkg [--rounds 3] [--only waste] [--limit 5] [--browser] [--public | --stress] [--out FILE.json]
 //
 // It uses the WebAssembly packages in Node.js, as on a server. `--browser` uses Chromium. It needs `(cd rhwp-studio && npm ci)`
-// once, and CHROME if the program is not in a usual place.
+// once, and CHROME if the program is not in a usual place. `--public` measures the documents of `samples/public`,
+// and `--stress` those of `samples/stress`. `--only 15_,24_` takes those with one of these texts in their file name.
 //
 // Agent: N edits at places that lie evenly in the document. "One by one" has correct pages after each edit. "In one batch" has
 // them at the end. An edit is a word in plain text, a word in a table cell, or bold letters.
@@ -18,7 +19,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ROOT, computer, load, median, packagesOf, show, startBrowser } from './browser.mjs'
+import { ROOT, computer, documentsOf, groupOf, load, median, packagesOf, show, startBrowser } from './browser.mjs'
 
 const DOCUMENTS = [
   { name: 'exam', title: 'Korean exam', file: 'samples/exam_kor.hwp' },
@@ -38,6 +39,7 @@ const args = process.argv.slice(2)
 const flag = (name) => args.includes(name) && Boolean(args.splice(args.indexOf(name), 1))
 const option = (name, value) => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : value)
 const browserMode = flag('--browser')
+const group = groupOf(args)
 const rounds = Number(option('--rounds', 3))
 const limit = Number(option('--limit', 5)) * 1000
 const only = option('--only')?.split(',')
@@ -46,7 +48,7 @@ const people = option('--people', '1,2,5,20').split(',').map(Number)
 const out = option('--out')
 const packages = packagesOf(args)
 if (!packages.length) {
-  console.error('node measure/batch.mjs NAME=PACKAGE [NAME=PACKAGE] [--rounds N] [--only NAMES] [--limit SECONDS] [--browser] [--out FILE]')
+  console.error('node measure/batch.mjs NAME=PACKAGE [NAME=PACKAGE] [--rounds N] [--only NAMES] [--limit SECONDS] [--browser] [--public | --stress] [--out FILE]')
   process.exit(2)
 }
 
@@ -341,7 +343,7 @@ async function measure({ url, wasm, bytes, picture64, counts, people, limit }) {
   return result
 }
 
-const documents = DOCUMENTS.filter((one) => !only || only.includes(one.name))
+const documents = documentsOf(DOCUMENTS, group, only)
 const picture64 = fs.readFileSync(path.join(ROOT, PICTURE)).toString('base64')
 for (const one of documents) one.bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, one.file)))
 let run = async (p, d, turn) => measure({

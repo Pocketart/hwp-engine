@@ -8,7 +8,7 @@
 //! BORDER_FILL → CHAR_SHAPE → TAB_DEF → PARA_SHAPE → STYLE
 
 use super::byte_reader::ByteReader;
-use super::record::Record;
+use super::record::RecordRef;
 use super::tags;
 
 use crate::model::bin_data::{BinData, BinDataCompression, BinDataStatus, BinDataType};
@@ -58,7 +58,8 @@ struct IdMappings {
 ///
 /// 압축 해제된 DocInfo 레코드 바이트를 파싱하여 DocInfo, DocProperties를 반환.
 pub fn parse_doc_info(data: &[u8]) -> Result<(DocInfo, DocProperties), DocInfoError> {
-    let records = Record::read_all(data).map_err(|e| DocInfoError::RecordError(e.to_string()))?;
+    let records =
+        RecordRef::borrow_all(data).map_err(|e| DocInfoError::RecordError(e.to_string()))?;
 
     let mut doc_info = DocInfo::default();
     let mut doc_props = DocProperties::default();
@@ -74,21 +75,21 @@ pub fn parse_doc_info(data: &[u8]) -> Result<(DocInfo, DocProperties), DocInfoEr
     for record in &records {
         match record.tag_id {
             tags::HWPTAG_DOCUMENT_PROPERTIES => {
-                doc_props = parse_document_properties(&record.data)?;
+                doc_props = parse_document_properties(record.data)?;
             }
             tags::HWPTAG_ID_MAPPINGS => {
-                id_mappings = parse_id_mappings(&record.data)?;
+                id_mappings = parse_id_mappings(record.data)?;
                 doc_info.bullet_count = id_mappings.bullet_count;
                 doc_info.memo_shape_count = id_mappings.memo_shape_count;
             }
             tags::HWPTAG_BIN_DATA => {
-                let mut bin_data = parse_bin_data(&record.data)?;
-                bin_data.raw_data = Some(record.data.clone());
+                let mut bin_data = parse_bin_data(record.data)?;
+                bin_data.raw_data = Some(record.data.to_vec());
                 doc_info.bin_data_list.push(bin_data);
             }
             tags::HWPTAG_FACE_NAME => {
-                let mut font = parse_face_name(&record.data)?;
-                font.raw_data = Some(record.data.clone());
+                let mut font = parse_face_name(record.data)?;
+                font.raw_data = Some(record.data.to_vec());
 
                 // 현재 언어 카테고리 결정
                 while current_lang < 7
@@ -103,52 +104,52 @@ pub fn parse_doc_info(data: &[u8]) -> Result<(DocInfo, DocProperties), DocInfoEr
                 }
             }
             tags::HWPTAG_BORDER_FILL => {
-                let mut bf = parse_border_fill(&record.data)?;
-                bf.raw_data = Some(record.data.clone());
+                let mut bf = parse_border_fill(record.data)?;
+                bf.raw_data = Some(record.data.to_vec());
                 doc_info.border_fills.push(bf);
             }
             tags::HWPTAG_CHAR_SHAPE => {
-                let mut cs = parse_char_shape(&record.data)?;
-                cs.raw_data = Some(record.data.clone());
+                let mut cs = parse_char_shape(record.data)?;
+                cs.raw_data = Some(record.data.to_vec());
                 doc_info.char_shapes.push(cs);
             }
             tags::HWPTAG_TAB_DEF => {
-                let mut td = parse_tab_def(&record.data)?;
-                td.raw_data = Some(record.data.clone());
+                let mut td = parse_tab_def(record.data)?;
+                td.raw_data = Some(record.data.to_vec());
                 doc_info.tab_defs.push(td);
             }
             tags::HWPTAG_NUMBERING => {
-                let mut numbering = parse_numbering(&record.data)?;
-                numbering.raw_data = Some(record.data.clone());
+                let mut numbering = parse_numbering(record.data)?;
+                numbering.raw_data = Some(record.data.to_vec());
                 doc_info.numberings.push(numbering);
             }
             tags::HWPTAG_BULLET => {
-                let mut bullet = parse_bullet(&record.data)?;
-                bullet.raw_data = Some(record.data.clone());
+                let mut bullet = parse_bullet(record.data)?;
+                bullet.raw_data = Some(record.data.to_vec());
                 doc_info.bullets.push(bullet);
             }
             tags::HWPTAG_PARA_SHAPE => {
-                let mut ps = parse_para_shape(&record.data)?;
-                ps.raw_data = Some(record.data.clone());
+                let mut ps = parse_para_shape(record.data)?;
+                ps.raw_data = Some(record.data.to_vec());
                 doc_info.para_shapes.push(ps);
             }
             tags::HWPTAG_STYLE => {
-                let mut style = parse_style(&record.data)?;
-                style.raw_data = Some(record.data.clone());
+                let mut style = parse_style(record.data)?;
+                style.raw_data = Some(record.data.to_vec());
                 doc_info.styles.push(style);
             }
             // 미지원 태그: 원시 데이터 보존 (라운드트립용)
             _ => {
                 // [Issue #6208] 보존은 그대로 두고 인쇄 방식만 **파생**으로 읽는다.
                 if record.tag_id == tags::HWPTAG_DOC_DATA {
-                    if let Some(pm) = parse_doc_data_print_method(&record.data) {
+                    if let Some(pm) = parse_doc_data_print_method(record.data) {
                         doc_info.print_method = Some(pm);
                     }
                 }
                 doc_info.extra_records.push(RawRecord {
                     tag_id: record.tag_id,
                     level: record.level,
-                    data: record.data.clone(),
+                    data: record.data.to_vec(),
                 });
             }
         }

@@ -2,7 +2,10 @@
 //! The official OWPML model defines type/hide, Id/TcId, paraend and merged.
 //! Hidden spans affect text and objects; paint and pagination consume one IR.
 
-use super::{utils::local_name, HwpxError};
+use super::{
+    utils::{find_text, local_name},
+    HwpxError,
+};
 use quick_xml::{
     events::{BytesStart, Event},
     Reader, Writer,
@@ -19,8 +22,12 @@ pub(crate) struct Projection {
 }
 impl Visibility {
     pub(crate) fn from_header(xml: &str) -> Result<Self, HwpxError> {
-        let mut reader = Reader::from_str(xml);
         let mut hidden = HashMap::new();
+        if find_text(xml, "trackChange").is_none() {
+            return Ok(Self(hidden));
+        }
+        crate::diagnostics::file_counters::record_xml_pass();
+        let mut reader = Reader::from_str(xml);
         loop {
             match reader.read_event().map_err(xml_error)? {
                 Event::Start(e) | Event::Empty(e)
@@ -45,6 +52,7 @@ impl Visibility {
         if self.0.is_empty() {
             return Ok(None);
         }
+        crate::diagnostics::file_counters::record_xml_pass();
         // A header can retain unused history. Such a section must keep its
         // original parsing path and stored paragraph/line partition.
         let mut scan = Reader::from_str(xml);

@@ -5,6 +5,8 @@
     .venv/bin/python measure/layout.py --engine rhwp=OLD/rhwp --engine fork=NEW/rhwp --all
 
 Without `--all` it takes each tenth document, which needs about a minute. `--jobs N` sets the number of processes.
+`--public` takes the documents of `samples/public` instead, with the PDFs that HWP for Mac made, and shows a row for each.
+`--stress` does the same with the large documents of `samples/stress`.
 `--made FOLDER` measures something else: which lines of the documents from `measure/tables.mjs` are on no page.
 
 The rule that selects the documents does not look at a result:
@@ -114,6 +116,13 @@ def select():
             if info.get('Producer', '').startswith('Hancom PDF'):
                 found[source].append((plain, YEARS.index(year), os.path.join(folder, name)))
     return sorted((source, min(pdfs)[2]) for source, pdfs in found.items())
+
+
+def select_group(group):
+    """The documents that `measure/add_document.py` added to a folder of `samples`, and their PDFs."""
+    sources = sorted(glob.glob(os.path.join(ROOT, 'samples', group, '*.hwp*')))
+    pdfs = os.path.join(ROOT, 'pdf', 'hancom-mac', group)
+    return [(path, os.path.join(pdfs, os.path.splitext(os.path.basename(path))[0] + '.pdf')) for path in sources]
 
 
 # --- the engine ------------------------------------------------------------------------------------------------------
@@ -340,10 +349,23 @@ def table(title, results, names):
         print('Not drawn:', *f)
 
 
+def rows_of(results, names):
+    print('\n| Document | Build | Pages in the PDF | Pages | Lines | On the correct page | Within 1 mm | Median distance |')
+    print('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for r in results:
+        for n in names:
+            found, all_ = r[n].get('distances', []), max(r[n]['lines'], 1)
+            print(f"| {os.path.basename(r['source'])} | {n} | {r[n]['pages']} | {r[n].get('own_pages', '-')} | {r[n]['lines']} "
+                  f"| {100 * r[n].get('right', 0) / all_:.1f} % | {100 * sum(d <= 1 for d in found) / all_:.1f} % "
+                  f"| {statistics.median(found or [0]):.2f} mm |")
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('--engine', action='append', required=True, metavar='NAME=PROGRAM')
     ask.add_argument('--all', action='store_true', help='all documents')
+    ask.add_argument('--public', action='store_const', const='public', dest='group', help='the documents of samples/public')
+    ask.add_argument('--stress', action='store_const', const='stress', dest='group', help='the documents of samples/stress')
     ask.add_argument('--made', metavar='FOLDER', help='the documents that measure/tables.mjs made')
     ask.add_argument('--only', help='only sources with this text in their path')
     ask.add_argument('--jobs', type=int, default=8)
@@ -364,11 +386,11 @@ def main():
         return
     os.makedirs(say.cache, exist_ok=True)
     began = time.time()
-    pairs = select()
+    pairs = select_group(say.group) if say.group else select()
     print(f'{len(pairs)} documents follow the rule', file=sys.stderr)
     if say.only:
         pairs = [p for p in pairs if say.only in p[0]]
-    elif not say.all:
+    elif not say.all and not say.group:
         pairs = pairs[::10]
     if say.list:
         for source, path in pairs:
@@ -383,6 +405,8 @@ def main():
     if say.out:
         json.dump({'results': results, 'paper': paper}, open(say.out, 'w'), ensure_ascii=False)
     print(f'{len(paper)} documents left out, because the PDF has other paper. {time.time() - began:.0f} s')
+    if say.group:
+        rows_of(results, names)
     table('All documents', results, names)
     if len(names) > 1:
         differ = [r for r in results if len({r[n].get('hash') for n in names}) > 1]

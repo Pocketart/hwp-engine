@@ -76,7 +76,6 @@ pub struct PackageInfo {
 pub fn parse_content_hpf(xml: &str) -> Result<PackageInfo, HwpxError> {
     let mut reader = Reader::from_str(xml);
     let mut info = PackageInfo::default();
-    let mut buf = Vec::new();
 
     // 임시 저장: 모든 item을 수집 후 섹션은 spine 순서로 정렬
     // [Task #873] is_embedded 추가 — isEmbeded="0" (외부 file 참조) 식별
@@ -84,7 +83,7 @@ pub fn parse_content_hpf(xml: &str) -> Result<PackageInfo, HwpxError> {
     let mut spine_order: Vec<String> = Vec::new(); // idref 순서
 
     loop {
-        match reader.read_event_into(&mut buf) {
+        match reader.read_event() {
             Ok(Event::Empty(ref e)) | Ok(Event::Start(ref e)) => {
                 let ename = e.name();
                 let local_name = local_tag_name(ename.as_ref());
@@ -125,7 +124,6 @@ pub fn parse_content_hpf(xml: &str) -> Result<PackageInfo, HwpxError> {
             Err(e) => return Err(HwpxError::XmlError(format!("content.hpf: {}", e))),
             _ => {}
         }
-        buf.clear();
     }
 
     // spine 순서대로 섹션 파일 추출

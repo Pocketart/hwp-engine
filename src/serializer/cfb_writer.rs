@@ -872,10 +872,10 @@ where
     }
 
     // 4. /BinData/BIN{XXXX}.{ext}
-    // BinData는 개별 압축 속성에 따라 재압축
+    // Each item has its own flag for compression.
     const CFB_MAGIC: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
     for (index, content) in bin_data_content.iter().enumerate() {
-        // 연결 레코드 자리 항목은 저장 스트림이 없다.
+        // A link has no stream.
         if crate::model::bin_data::is_link_slot(content, bin_data_list.get(index)) {
             continue;
         }
@@ -891,11 +891,9 @@ where
             .display(&format_args!("/BinData/{}", storage_name))
             .map_err(storage_error)?;
 
-        // 원본 HWP5 에서 바뀌지 않은 항목은 저장된 스트림을 그대로 쓴다. 압축을 풀었다가
-        // 다시 압축하는 것과 내용이 같고(OLE 크기 prefix 도 원본 그대로다), 원본 바이트를
-        // 보존한다. 편집·추가한 바이트는 저장 형태가 없어 아래 경로로 다시 만든다.
-        // 저장 압축 상태가 이 문서가 기대하는 상태와 다르면(암호 저장의 압축 강제 등)
-        // 통과시키지 않는다.
+        // An unchanged item of an HWP file keeps its stored bytes, with the size before an OLE object. If the stored
+        // bytes are not compressed as this file needs them, for example in a file with a password, the save makes them
+        // again.
         if let Some(stored) = content
             .data
             .load_raw()
@@ -905,20 +903,33 @@ where
             continue;
         }
 
-        // [#2550] 압축 해제 상한. 초과 항목(deflate bomb 포함)은 해제 없이 원본
-        // 저장 바이트를 그대로 통과시킨다 — 재압축·OLE prefix 복원·매직 판정은
-        // 해제된 바이트에만 의미가 있고, 원본 스트림은 이미 그 처리가 끝난
-        // 형태이므로 전부 건너뛴다. 정상 대용량 개체는 무손실, 폭탄은 애초에
-        // 해제하지 않으므로 OOM 이 없다.
+        // An unchanged image of an HWPX file: the save copies its compressed data. A check of that data found no
+        // damage. An OLE object needs its size before the content, so it is not copied.
+        let is_storage = bin_data_list
+            .iter()
+            .any(|bd| bd.data_type == BinDataType::Storage && bd.storage_id == content.id);
+        if should_compress && !is_storage {
+            if let Some(image) = content.data.load_checked_deflate() {
+                storage
+                    .push(
+                        &mut streams,
+                        (path, encrypt_if_password(image.compressed_bytes, password)),
+                    )
+                    .map_err(storage_error)?;
+                continue;
+            }
+        }
+
+        // An item over the limit is not decompressed, because it can fill the memory. Its stored bytes go into the
+        // file without a change, so no data is lost.
         let bytes = match storage
             .bin_data(&content.data, MAX_BIN_DATA_BYTES)
             .map_err(storage_error)?
         {
             Some(bytes) => bytes,
             None => match content.data.load_raw() {
-                // 저장 형태를 그대로 쓰려면 그 압축 상태가 이 문서에서 기대되는
-                // 상태와 같아야 한다. 다르면(암호 저장의 압축 강제 등) 읽는 쪽이
-                // 압축 바이트를 원본으로 오해해 조용히 깨지므로 통과시키지 않는다.
+                // The stored bytes are correct only if this file expects the same compression. If not, a reader takes
+                // compressed bytes for the content.
                 Some(stored) if stored.compressed == should_compress => {
                     storage
                         .push(
@@ -929,8 +940,8 @@ where
                     continue;
                 }
                 Some(_) => {
-                    // 상한 초과 + 압축 상태 불일치 — 해제(OOM 위험)도, 그대로 쓰기
-                    // (오독)도 안 된다. 렌더·클립보드와 같은 placeholder 로 접는다.
+                    // Too large to decompress, and the compression is different: the item becomes empty, and the
+                    // report says so.
                     content_loss
                         .record_with_storage(
                             ContentLoss::binary_content_emptied(
@@ -949,11 +960,8 @@ where
                         .map_err(storage_error)?;
                     continue;
                 }
-                // HWPX ZIP·인메모리 항목처럼 원본 HWP5 저장 형태가 없는 경우에는
-                // 안전한 raw passthrough가 불가능하다. 여기서 `load()`로 되돌아가면
-                // HWPX deflate bomb가 다시 무제한 materialize되므로 placeholder로
-                // 접는다. 이미 메모리에 있는 `Loaded` 값도 `load_limited()`에서
-                // 길이를 확인했으므로 같은 경로를 탄다.
+                // An item of an HWPX file or in memory has no stored bytes for an HWP file. `load()` has no limit, so
+                // the item becomes empty here, and the report says so.
                 None => {
                     content_loss
                         .record_with_storage(
@@ -976,15 +984,9 @@ where
             },
         };
 
-        // OLE Storage 복원: 파서(`load_bin_data_content`)는 내부 CFB 를 바로 노출하기 위해
-        // 선두 4-byte LE size prefix 를 제거(`drain(..4)`)한다. 직렬화 시 이를 다시 붙이지
-        // 않으면 한컴이 CFB 매직(D0CF11E0)을 OLE 개체 크기(~3.75GB)로 오인하여
-        // "메모리 부족" 오류가 발생한다. 파서의 strip 조건을 그대로 미러링한다.
-        let is_ole_storage = bytes.len() >= 8
-            && bytes[..8] == CFB_MAGIC
-            && bin_data_list
-                .iter()
-                .any(|bd| bd.data_type == BinDataType::Storage && bd.storage_id == content.id);
+        // The parser removes the four bytes with the size before an OLE object. Hancom's program needs them: without
+        // them, it reads the first bytes of the object as a size of 3.75 GB and reports that the memory is full.
+        let is_ole_storage = bytes.len() >= 8 && bytes[..8] == CFB_MAGIC && is_storage;
         let payload: Vec<u8> = if is_ole_storage {
             let mut v = storage
                 .vec(bytes.len().saturating_add(4))

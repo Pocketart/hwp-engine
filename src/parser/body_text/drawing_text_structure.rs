@@ -1,6 +1,6 @@
 //! Validate unambiguous missing owned text structure before tolerant paragraph parsing.
 use super::BodyTextError;
-use crate::parser::{record::Record, tags};
+use crate::parser::{record::RecordRef, tags};
 
 struct Owner {
     level: u16,
@@ -31,7 +31,7 @@ impl Owner {
 
 /// One bounded stack over already-decoded records; no recursive reparsing or
 /// allocation based on the document's declared paragraph count.
-pub(super) fn validate(records: &[Record]) -> Result<(), BodyTextError> {
+pub(super) fn validate(records: &[RecordRef<'_>]) -> Result<(), BodyTextError> {
     let mut owners: Vec<Owner> = Vec::new();
     for record in records {
         while owners

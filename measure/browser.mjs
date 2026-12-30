@@ -17,6 +17,19 @@ export const computer = () => ({ processor: os.cpus()[0].model, threads: os.cpus
 /** NAME=FOLDER of the command line. */
 export const packagesOf = (args) => args.map((one) => ({ name: one.split('=')[0], folder: path.resolve(one.slice(one.indexOf('=') + 1)) }))
 
+/** The folder of `samples` that `--public` or `--stress` names. Takes the option out of the command line. */
+export const groupOf = (args) => ['public', 'stress'].find((name) => args.includes(`--${name}`) && args.splice(args.indexOf(`--${name}`), 1))
+
+/** The documents to measure: those of the script, or those of a folder of `samples`. `only` has parts of file names. */
+export function documentsOf(known, group, only) {
+  const folder = `samples/${group}`
+  const all = !group ? known : fs.readdirSync(path.join(ROOT, folder)).filter((name) => /\.hwpx?$/.test(name)).sort()
+    .map((name) => ({ name, title: name, file: `${folder}/${name}` }))
+  const found = all.filter((one) => !only || only.some((part) => one.name === part || one.file.includes(part)))
+  if (!found.length) throw new Error(`No document has one of these texts in its name: ${only}`)
+  return found
+}
+
 function chrome() {
   const known = [process.env.CHROME, '/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']

@@ -265,10 +265,10 @@ impl PdfImportSession {
         Ok(core)
     }
 
-    pub(crate) fn prepare_hwp_snapshot(
+    pub(crate) fn prepare_hwp_snapshot<'a>(
         &self,
-        core: &DocumentCore,
-    ) -> Result<crate::document_core::commands::HwpExportSnapshot, HwpError> {
+        core: &'a DocumentCore,
+    ) -> Result<crate::document_core::commands::HwpExportSnapshot<'a>, HwpError> {
         if !self.started || self.failed {
             return Err(HwpError::InvalidFile(
                 "PDF_IMPORT_SESSION: invalid or failed snapshot request".into(),

@@ -159,6 +159,11 @@ impl LayoutEngine {
         styles: &ResolvedStyleSet,
         object_frame_only: bool,
     ) -> bool {
+        if !object_frame_only
+            && self.unit_starts_a_saved_page_of_a_nested_cell(cell, table, index, styles)
+        {
+            return true;
+        }
         let profile = self.profile.get();
         if profile.session_edited()
             || !(profile.hwpx_stored_layout() || profile.hwp5_stored_pagination_layout())

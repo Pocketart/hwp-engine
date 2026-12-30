@@ -4,7 +4,7 @@
 //! 한글 어절/글자, 영어 단어/하이픈, CJK 개별 분할을 지원한다.
 
 use super::picture_anchor_projection::{self, FramePurpose};
-use super::supplemental_clusters::{ParagraphMetricScope, SourceScalars};
+use super::supplemental_clusters::{MeasuredStyle, ParagraphMetricScope, SourceScalars};
 use super::{char_lang_slot, find_active_char_shape, is_lang_neutral, ComposedParagraph};
 use crate::model::control::{Control, CTRL_CHAR_CODE_UNITS};
 use crate::model::paragraph::{CharShapeRef, ColumnBreakType, LineSeg, Paragraph, SpaceMetric};
@@ -854,9 +854,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                 // 한 글자 폭으로 재면 줄을 두 글자 일찍 끊는다. 그리기(`split_into_clusters`)처럼
                 // 묶어 잰다.
                 let cluster_end = hangul_jamo_cluster_end(text_chars, i);
-                let mut single = [0u8; 4];
-                let display = metric_display(&text_chars[i..cluster_end], &mut single, storage)?;
-                let mut w = line_break_text_width(&display, &ts)
+                let mut w = cluster_width(&text_chars[i..cluster_end], &ts, storage)?
                     + (i..cluster_end)
                         .map(|idx| inline_width_px_at(inline_controls, idx, styles))
                         .sum::<f64>();
@@ -890,7 +888,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                     };
                     let follow_ts =
                         metric_scope.try_style(styles, follow_style, follow_lang, i, storage)?;
-                    w += reflow_scalar_width(text_chars[i], &follow_ts)
+                    w += follow_ts.advance_of(text_chars[i])
                         + inline_width_px_at(inline_controls, i, styles);
                     i += 1;
                 }
@@ -989,10 +987,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         let sid = find_active_char_shape(char_shapes, u16p);
                         let lang = if is_lang_neutral(c) { current_lang } else { 1 };
                         let ts = metric_scope.try_style(styles, sid, lang, ci, storage)?;
-                        cw.push(
-                            reflow_scalar_width(c, &ts)
-                                + inline_width_px_at(inline_controls, ci, styles),
-                        );
+                        cw.push(ts.advance_of(c) + inline_width_px_at(inline_controls, ci, styles));
                     }
                     storage.push(
                         &mut tokens,
@@ -1019,8 +1014,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                 current_lang = 1;
                 let ts = metric_scope.try_style(styles, style_id, current_lang, i, storage)?;
                 let fs = token_line_font_size(styles, style_id);
-                let w =
-                    reflow_scalar_width(ch, &ts) + inline_width_px_at(inline_controls, i, styles);
+                let w = ts.advance_of(ch) + inline_width_px_at(inline_controls, i, styles);
                 storage.push(
                     &mut tokens,
                     BreakToken::Text {
@@ -1055,7 +1049,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
             };
             let ts = metric_scope.try_style(styles, style_id, lang, i, storage)?;
             let fs = token_line_font_size(styles, style_id);
-            let w = reflow_scalar_width(ch, &ts) + inline_width_px_at(inline_controls, i, styles);
+            let w = ts.advance_of(ch) + inline_width_px_at(inline_controls, i, styles);
             storage.push(
                 &mut tokens,
                 BreakToken::Text {
@@ -1076,7 +1070,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
 }
 
 /// 모든 토큰 분기가 원문 슬롯을 보존하며 동일한 표시 글리프를 측정한다.
-fn reflow_scalar_width(ch: char, style: &crate::renderer::TextStyle) -> f64 {
+pub(super) fn reflow_scalar_width(ch: char, style: &crate::renderer::TextStyle) -> f64 {
     let display = super::verified_pua_replay_scalar(ch).unwrap_or(ch);
     let mut bytes = [0u8; 4];
     line_break_text_width(display.encode_utf8(&mut bytes), style)
@@ -1130,24 +1124,21 @@ fn measure_token_width(
     }
 }
 
-/// Scalar display uses the shared mapping without per-glyph heap strings.
-fn metric_display<'a, S: crate::renderer::style_resolver::storage::Storage>(
+/// The width of the letters that the engine draws as one letter.
+fn cluster_width<S: crate::renderer::style_resolver::storage::Storage>(
     chars: &[char],
-    single: &'a mut [u8; 4],
+    style: &MeasuredStyle,
     storage: &S,
-) -> Result<std::borrow::Cow<'a, str>, S::Error> {
-    if let [scalar] = chars {
-        let scalar = super::verified_pua_replay_scalar(*scalar).unwrap_or(*scalar);
-        return Ok(std::borrow::Cow::Borrowed(scalar.encode_utf8(single)));
+) -> Result<f64, S::Error> {
+    if let [letter] = chars {
+        return Ok(style.advance_of(*letter));
     }
-    Ok(std::borrow::Cow::Owned(
-        storage.chars(
-            chars
-                .iter()
-                .copied()
-                .map(|c| super::verified_pua_replay_scalar(c).unwrap_or(c)),
-        )?,
-    ))
+    let display = storage.chars(
+        chars
+            .iter()
+            .map(|&c| super::verified_pua_replay_scalar(c).unwrap_or(c)),
+    )?;
+    Ok(line_break_text_width(&display, style))
 }
 
 /// 토큰 전체 폭과, **그 합을 이루는 글자별 폭**을 함께 낸다.
@@ -1196,10 +1187,8 @@ fn try_measure_token_chars<S: crate::renderer::style_resolver::storage::Storage>
         };
         let ts = metric_scope.try_style(styles, style_id, lang, idx, storage)?;
         // 원문과 언어 슬롯은 유지하고 paint와 같은 1:1 표시 글리프로 잰다.
-        let mut single = [0u8; 4];
-        let display = metric_display(&chars[offset..cluster_end], &mut single, storage)?;
-        let width =
-            line_break_text_width(&display, &ts) + inline_width_px_at(inline_controls, idx, styles);
+        let width = cluster_width(&chars[offset..cluster_end], &ts, storage)?
+            + inline_width_px_at(inline_controls, idx, styles);
         total += width;
         if retain_widths {
             char_widths.push(width);
@@ -1344,7 +1333,7 @@ fn prepare_paragraph_projection(
             }
             '\t' | '\n' | '\r' => 0.0,
             ' ' => text_style.space_advances().0,
-            _ => reflow_scalar_width(character, &text_style),
+            _ => text_style.advance_of(character),
         } + inline_width_px_at(inline_controls, index, styles);
         pen += scalar_width.max(0.0);
         base_positions.push(pen);

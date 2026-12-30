@@ -1,6 +1,10 @@
 //! Project logical paragraph graphemes across style/language and stored-line splits.
 use super::{ComposedParagraph, ComposedTextRun, SpaceMetric};
+use crate::renderer::kept::{lock, FoldBuilder};
 use crate::renderer::supplemental_metrics::scalar_eligibility;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// 표시 글자는 같지만 원본 저장 표기에 따라 전진이 다른 글자의 위치.
 #[derive(Debug, Clone, Copy, Default)]
@@ -42,13 +46,24 @@ pub(crate) fn is_low_surrogate(unit: u16) -> bool {
     (0xDC00..=0xDFFF).contains(&unit)
 }
 
-/// A letter style of one paragraph. All letters with the same key share it.
+/// A letter style for new lines, with the widths of its letters. All letters with the same key share it.
 pub(crate) struct MeasuredStyle {
     style: super::TextStyle,
     space: SpaceMetric,
-    unspaced: std::cell::OnceCell<super::TextStyle>,
-    space_advances: std::cell::OnceCell<(f64, f64)>,
+    unspaced: OnceLock<super::TextStyle>,
+    space_advances: OnceLock<(f64, f64)>,
+    letters: Mutex<HashMap<char, LetterWidth, FoldBuilder>>,
 }
+
+#[derive(Clone, Copy)]
+struct LetterWidth {
+    advance: f64,
+    /// The part that the letter spacing adds.
+    spacing: f64,
+}
+
+/// More different letters than one style of a document has.
+const MAX_LETTERS: usize = 1 << 13;
 
 impl std::ops::Deref for MeasuredStyle {
     type Target = super::TextStyle;
@@ -58,8 +73,33 @@ impl std::ops::Deref for MeasuredStyle {
 }
 
 impl MeasuredStyle {
+    fn letter(&self, ch: char) -> LetterWidth {
+        if let Some(width) = lock(&self.letters).get(&ch) {
+            return *width;
+        }
+        let width = LetterWidth {
+            advance: super::line_breaking::reflow_scalar_width(ch, &self.style),
+            spacing: self.measure_letter_spacing(ch),
+        };
+        let mut letters = lock(&self.letters);
+        if letters.len() >= MAX_LETTERS {
+            letters.clear();
+        }
+        letters.insert(ch, width);
+        width
+    }
+
+    /// The width that a letter alone takes in a line.
+    pub(super) fn advance_of(&self, ch: char) -> f64 {
+        self.letter(ch).advance
+    }
+
     /// The width that the letter spacing adds to `ch`.
     pub(super) fn letter_spacing_of(&self, ch: char) -> f64 {
+        self.letter(ch).spacing
+    }
+
+    fn measure_letter_spacing(&self, ch: char) -> f64 {
         use crate::renderer::layout::{
             glyph_letter_spacing_advance_from, has_letter_spacing, without_letter_spacing,
         };
@@ -87,8 +127,8 @@ impl MeasuredStyle {
     }
 }
 
-/// All that can make the styles of two letters of one paragraph different.
-#[derive(PartialEq, Eq, Clone, Copy)]
+/// All that can make the styles of two letters different, if the set of styles is the same.
+#[derive(PartialEq, Eq, Hash, Clone, Copy)]
 struct StyleKey {
     id: u32,
     /// The language that the letter takes from the letters before it.
@@ -99,6 +139,41 @@ struct StyleKey {
     literal_figure_space: bool,
     unpaired_low_surrogate: bool,
     space: SpaceMetric,
+    space_of_paragraph: SpaceMetric,
+    section_tab: u64,
+}
+
+/// More styles than the paragraphs of an edit use.
+const MAX_STYLES: usize = 1 << 10;
+
+/// The measured letter styles of one set of styles, which owns them.
+#[derive(Default)]
+pub(crate) struct LetterStyles(Mutex<HashMap<StyleKey, Arc<MeasuredStyle>, FoldBuilder>>);
+
+impl LetterStyles {
+    fn get(&self, key: &StyleKey, styles: &super::ResolvedStyleSet) -> Option<Arc<MeasuredStyle>> {
+        let style = lock(&self.0).get(key).cloned()?;
+        // The browser can bring its own widths after the engine measured with other ones.
+        let widths = (styles.supplemental_metrics.as_ref()).filter(|_| key.allows_supplemental);
+        let same = match (&style.supplemental_metrics, widths) {
+            (None, None) => true,
+            (Some(known), Some(widths)) => Arc::ptr_eq(known, widths),
+            _ => false,
+        };
+        same.then_some(style)
+    }
+
+    fn insert(&self, key: StyleKey, style: Arc<MeasuredStyle>) {
+        let mut known = lock(&self.0);
+        if known.len() >= MAX_STYLES {
+            known.clear();
+        }
+        known.insert(key, style);
+    }
+
+    pub(crate) fn forget(&self) {
+        lock(&self.0).clear();
+    }
 }
 
 /// The rules and the styles that measure the letters of one paragraph.
@@ -108,8 +183,8 @@ pub(crate) struct ParagraphMetricScope<'a> {
     space: SpaceMetric,
     chars: &'a [char],
     source_scalars: SourceScalars<'a>,
-    /// A paragraph has few different styles. A list is faster than a map.
-    measured: std::cell::RefCell<Vec<(StyleKey, std::rc::Rc<MeasuredStyle>)>>,
+    /// The styles of this paragraph. It has few, thus a list is faster than the map of the styles.
+    measured: RefCell<Vec<(StyleKey, Arc<MeasuredStyle>)>>,
 }
 
 impl<'a> ParagraphMetricScope<'a> {
@@ -144,7 +219,7 @@ impl<'a> ParagraphMetricScope<'a> {
             space: SpaceMetric::Stored,
             chars,
             source_scalars: SourceScalars::default(),
-            measured: std::cell::RefCell::default(),
+            measured: RefCell::default(),
         })
     }
 
@@ -185,6 +260,8 @@ impl<'a> ParagraphMetricScope<'a> {
                 .word_spacing
                 .metric_at(self.chars, index)
                 .unwrap_or(self.space),
+            space_of_paragraph: self.space,
+            section_tab: styles.section_tab_key(),
         }
     }
 
@@ -214,7 +291,7 @@ impl<'a> ParagraphMetricScope<'a> {
         lang: usize,
         index: usize,
         storage: &S,
-    ) -> Result<std::rc::Rc<MeasuredStyle>, S::Error> {
+    ) -> Result<Arc<MeasuredStyle>, S::Error> {
         let key = self.key(styles, id, lang, index);
         let known = self
             .measured
@@ -225,12 +302,21 @@ impl<'a> ParagraphMetricScope<'a> {
         if let Some(style) = known {
             return Ok(style);
         }
-        let style = std::rc::Rc::new(MeasuredStyle {
-            style: make_style(styles, key, storage)?,
-            space: self.space,
-            unspaced: std::cell::OnceCell::new(),
-            space_advances: std::cell::OnceCell::new(),
-        });
+        let kept = &styles.line_widths.letters;
+        let style = match kept.get(&key, styles) {
+            Some(style) => style,
+            None => {
+                let style = Arc::new(MeasuredStyle {
+                    style: make_style(styles, key, storage)?,
+                    space: self.space,
+                    unspaced: OnceLock::new(),
+                    space_advances: OnceLock::new(),
+                    letters: Mutex::default(),
+                });
+                kept.insert(key, Arc::clone(&style));
+                style
+            }
+        };
         self.measured.borrow_mut().push((key, style.clone()));
         Ok(style)
     }

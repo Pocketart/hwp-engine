@@ -7357,7 +7357,7 @@ impl DocumentCore {
         let additional = sec_count.saturating_sub(previous.len());
         storage.reserve(&mut previous, additional)?;
         previous.resize_with(sec_count, || None);
-        let mut out = storage.vec(sec_count)?;
+        let mut out: Vec<Option<super::super::RenderNormalizedSection>> = storage.vec(sec_count)?;
         let document_profile = profile;
         // Each section is tried with a window around the edit first, and then as a whole.
         for (idx, whole) in (0..sec_count).flat_map(|idx| [(idx, false), (idx, true)]) {
@@ -7755,6 +7755,15 @@ impl DocumentCore {
                 }
             }
             if no_copy && window.as_ref().is_none_or(|window| !window.has_copy) {
+                if let (Some(copy), Some(dirty)) =
+                    (&previous[idx], self.dirty_paragraphs.get_mut(idx))
+                {
+                    super::copy_window::mark_other_tables(
+                        dirty,
+                        &copy.paragraphs,
+                        &section.paragraphs,
+                    );
+                }
                 self.render_normalization.edits.keep_facts(
                     idx,
                     window.as_ref(),
@@ -7943,6 +7952,14 @@ impl DocumentCore {
                 );
                 storage.push(&mut out, Some(copy))?;
                 continue;
+            }
+            if let Some(dirty) = self.dirty_paragraphs.get_mut(idx) {
+                let before = previous[idx].as_ref().map(|copy| &copy.paragraphs[..]);
+                super::copy_window::mark_other_tables(
+                    dirty,
+                    before.unwrap_or(&section.paragraphs),
+                    &np,
+                );
             }
             self.render_normalization
                 .edits

@@ -69,6 +69,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A table that a batch changed kept its old height if the same batch added or removed a paragraph after it | Done | `ebd093ab9f`: `a_batch_measures_a_changed_table_again.rs` | Not checked |
 | A table in a text line kept the old height of its line if the same batch also added or deleted another table | Done | `fd7ca9e0fb`: `a_new_or_deleted_object_keeps_the_other_tables.rs` | Not checked |
 | A format in a batch turned the rules for the saved layout off. The same format alone did not | Done | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
+| A format that moved lines gave other pages on the screen than in the saved file, and other pages than the same format in a batch. After larger letters, 18 of 186 sample documents had another number of pages when the saved file was opened again. Now there are 3 | Done | `a4d280304e`: `a_typed_letter_keeps_the_pages_of_the_saved_file.rs`, `a_batch_does_not_repeat_work_for_each_edit.rs` | No |
 | After a letter in a cell, the rows of another table could have a wrong height | Done | `06a40cf393`: `a_letter_gives_the_other_tables_their_new_lines.rs` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
@@ -87,7 +88,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Document 24 of `samples/public` has two pages more than in Hancom's program, as HWPX and as HWP. The rows of a long table on page 4 have other heights | Known | `the_public_documents_match_hancom.rs` | Not checked |
 | If a section with tracked changes is edited, a save keeps only its visible text. The engine gives a warning | Known | | Not checked |
 | A save as HWP does not keep a changed drop cap of a chart. A save as HWPX keeps the old size in some chart objects | Known | | Not checked |
-| After larger letters, two sample documents have another number of pages when the saved file is opened again. Examples: `access_pass_form.hwp` and `issue8799/f17.hwp` | Known | | Not checked |
+| After larger letters, some documents have another number of pages when the saved file is opened again. Examples: `k-water-rfp-2024.hwp` and `issue8715/20579561_sangju_ltc_designation_criteria.hwp` | Known | | No |
 | After the undo of a deleted table, a row of this table can be lower than before. A saved state for undo does not have the row heights of the opened file. This changed the page in 16 of 35,216 undos and redos of random edits | Known | | Not checked |
 
 `random_tables_keep_every_line_on_a_page` (`a4fd8e3f94`) checks that every line of 399 random tables is on a page.
@@ -144,6 +145,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The engine makes each letter style of a paragraph one time when it breaks the lines. It keeps the measured width of each letter with this style | Done | One batch of 10,000 words, 20 pages in two columns: 2,214 → 487 ms. In cells: 5,153 → 665 ms | `0cd87adc2d` `0d4d0191d8`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
 | A format in a batch keeps the measurements of the tables | Done | In the line before the last one | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
 | An undo or a redo makes only the changed paragraphs again, and resolves no styles | Done | Undo, 252 pages: 143 → 20 ms. Redo: 62 → 21 ms | `807408e559`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
+| The engine keeps the measurements of the tables with the rules for the saved layout and without them. A paste turns these rules off, and its undo turns them on again | Done | After a format, 252 pages: the undo of a paste 84 → 52 ms, and each later paste 68 → 37 ms | `69396ef40b`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
 | A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
 | A format of letters in a cell lays out the section again, also if no letter moves. An underline, 252 pages: 18 ms, and 0.3 ms in plain text | Known | | | Not checked |

@@ -49,6 +49,8 @@ cargo fmt --all                                        # the format of the Rust 
 node scripts/writing.mjs                               # the documents, see WRITING.md
 ```
 
+- After a changed line, the engine tests build in 22 seconds and run in 277. A first build takes 271 seconds. The folder
+  `target/release-test` needs about 9 GB.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
   takes about 15 seconds.

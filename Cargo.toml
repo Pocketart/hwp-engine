@@ -610,9 +610,17 @@ lto = true
 codegen-units = 1
 strip = "debuginfo"
 
+# For the complete run of the engine tests. The dependencies are fast code, and a changed line builds again quickly.
 [profile.release-test]
 inherits = "release"
-lto = false
+lto = "off"
+codegen-units = 256
+incremental = true
+opt-level = 2
+strip = "none"
+
+[profile.release-test.package."*"]
+opt-level = 3
 codegen-units = 16
 
 # #2269 PDF 채번 비결정 근본 정정 — svg2pdf 0.13 의 HashMap 반복(폰트 객체 방출·

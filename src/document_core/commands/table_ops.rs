@@ -408,7 +408,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableRowInserted {
@@ -439,7 +439,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableColumnInserted {
@@ -503,6 +503,7 @@ impl DocumentCore {
 
         let doc_hwp3_layout = self.document.layout_profile().hwp3_layout();
         if let Some(start) = stored_start {
+            let saved_lines = self.saved_lines_after(section_idx, parent_para_idx);
             let paragraphs = &mut self.document.sections[section_idx].paragraphs;
             let parent = &mut paragraphs[parent_para_idx];
             if let Control::Table(table) = &parent.controls[control_idx] {
@@ -530,9 +531,10 @@ impl DocumentCore {
                     }
                 }
             }
+            self.compose_moved_paragraphs(section_idx, parent_para_idx, &saved_lines);
         }
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableRowDeleted {
@@ -562,7 +564,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableColumnDeleted {
@@ -779,7 +781,7 @@ impl DocumentCore {
         )?;
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellsMerged {
@@ -916,7 +918,7 @@ impl DocumentCore {
         control_idx: usize,
         cell_count: usize,
     ) -> Result<String, HwpError> {
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellSplit {
@@ -1525,7 +1527,7 @@ impl DocumentCore {
         if self.batch_mode {
             self.mark_section_dirty(section_idx);
         } else {
-            self.recompose_section(section_idx);
+            self.recompose_table_paragraph(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
         Ok(response)
@@ -2249,7 +2251,7 @@ impl DocumentCore {
         if self.batch_mode {
             self.mark_section_dirty(section_idx);
         } else {
-            self.recompose_section(section_idx);
+            self.recompose_table_paragraph(section_idx, parent_para_idx);
             self.paginate_if_needed();
         }
         Ok(response)
@@ -2341,7 +2343,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         self.apply_cell_border_fill_ids_edit(section_idx, parent_para_idx, control_idx, json)?;
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok("{\"ok\":true}".to_string())
@@ -2998,7 +3000,7 @@ impl DocumentCore {
         });
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok("{\"ok\":true}".to_string())
@@ -3055,7 +3057,7 @@ impl DocumentCore {
         self.reflow_table_cell_paragraphs(section_idx, parent_para_idx, control_idx, &reflow_cells);
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok("{\"ok\":true}".to_string())
@@ -3144,7 +3146,7 @@ impl DocumentCore {
         }
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellSplit {
@@ -3248,7 +3250,7 @@ impl DocumentCore {
         }
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::CellSplit {
@@ -3482,7 +3484,7 @@ impl DocumentCore {
         self.reflow_table_cell_paragraphs(section_idx, parent_para_idx, control_idx, &reflow);
 
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
         Ok(super::super::helpers::json_ok_with(&format!(
@@ -3810,7 +3812,7 @@ impl DocumentCore {
         let response =
             self.set_table_properties_edit(section_idx, parent_para_idx, control_idx, json)?;
         self.document.sections[section_idx].raw_stream = None;
-        self.recompose_section(section_idx);
+        self.recompose_table_paragraph(section_idx, parent_para_idx);
         self.paginate_if_needed();
         Ok(response)
     }

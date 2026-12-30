@@ -78,6 +78,10 @@ test('SDK validates password-save responses and does not forward peer error text
   }
   result = artifact;
   assert.deepEqual(await editor.exportPasswordProtectedDocument(request), artifact);
+  const undefinedLetterFormat = { code: 'undefinedReferenceReplaced', subject: 'letterFormat',
+    path: 'Contents/header.xml', reason: 'undefinedInDocument', places: 2 };
+  result = { ...artifact, contentLoss: { ...artifact.contentLoss, count: 1, losses: [undefinedLetterFormat] } };
+  assert.deepEqual(await editor.exportPasswordProtectedDocument(request), result);
   result = { schemaVersion: 1, persistedProtection: 'password-protected', loadedFormat: 'hwpx',
     documentEpoch: 2, changeSeq: 3, requiresPasswordForSave: false };
   await assert.rejects(editor.getSaveProtectionState(), { code: 'INVALID_RESPONSE' });

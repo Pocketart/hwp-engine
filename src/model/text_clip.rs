@@ -280,6 +280,7 @@ pub(crate) fn native_visibility_loss_with_storage<S: crate::storage::Storage>(
         path: storage.string("글상자 텍스트 클립: rhwp 왕복 보존, 한컴 기본 표현 미지원")?,
         reason: ContentLossReason::UnsupportedByOutputFormat,
         resource_id: None,
+        places: None,
     })
 }
 pub fn decode(doc: &mut Document, bytes: &[u8]) {

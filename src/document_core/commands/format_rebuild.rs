@@ -10,14 +10,26 @@ use crate::model::style::HeadType;
 use crate::renderer::style_resolver::ResolvedStyleSet;
 use std::sync::Arc;
 
+/// What `rebuild_formatted_paragraph` needs from before the format.
+#[derive(Default)]
+pub(super) struct BeforeFormat {
+    lines: SavedLines,
+    /// The section has the bytes of its file, thus the format is its first edit.
+    saved_body: bool,
+}
+
 impl DocumentCore {
-    /// The saved lines that `rebuild_formatted_paragraph` needs from before the format.
-    pub(super) fn lines_before_format(&self, section: usize, para: usize) -> SavedLines {
+    /// Call this before the format changes the paragraph or `raw_stream`.
+    pub(super) fn lines_before_format(&self, section: usize, para: usize) -> BeforeFormat {
         if self.batch_mode {
             // The end of the batch lays out the section, without a comparison.
-            return SavedLines::new();
+            return BeforeFormat::default();
         }
-        self.saved_lines_after(section, para)
+        BeforeFormat {
+            lines: self.saved_lines_after(section, para),
+            saved_body: (self.document.sections.get(section))
+                .is_some_and(|section| section.raw_stream.is_some()),
+        }
     }
 
     /// Makes the pages correct after a format of one body paragraph, outside of a batch.
@@ -30,7 +42,7 @@ impl DocumentCore {
         section: usize,
         para: usize,
         shapes: &[u16],
-        before: &SavedLines,
+        before: &BeforeFormat,
         resolved: Option<Arc<ResolvedStyleSet>>,
     ) {
         if !self.take_styles_of_format(shapes, resolved) {
@@ -38,8 +50,11 @@ impl DocumentCore {
             return;
         }
         self.flush_cell_format_vpos();
+        if self.repaint_formatted_paragraph(section, para, before.saved_body) {
+            return;
+        }
         self.recompose_formatted_paragraph(section, para);
-        self.compose_moved_paragraphs(section, para, before);
+        self.compose_moved_paragraphs(section, para, &before.lines);
         self.paginate();
     }
 

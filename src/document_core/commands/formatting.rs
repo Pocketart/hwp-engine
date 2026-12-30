@@ -1408,7 +1408,7 @@ impl DocumentCore {
         sec_idx: usize,
         para_idx: usize,
         shapes: &[u16],
-        before: &super::table_compose::SavedLines,
+        before: &super::format_rebuild::BeforeFormat,
         resolved: Option<std::sync::Arc<ResolvedStyleSet>>,
     ) {
         if self.batch_mode {

@@ -15,6 +15,7 @@
 //! | inline frames | its paragraph | its paragraph, and later lines of the frame |
 //! | `stored_band_crossing_line` | the paragraph after | its paragraph, and later lines of the frame |
 //! | stacks of pictures | its paragraph | its paragraph |
+//! | `long_nested_tables` | its paragraph | its paragraph |
 //! | cell grid | the full section | the full section |
 //! | composition | whether one paragraph of the section has a new geometry | its paragraph |
 //!

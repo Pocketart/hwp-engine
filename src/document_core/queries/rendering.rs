@@ -7460,6 +7460,14 @@ impl DocumentCore {
                 })
             });
             let has_cell_stack = cell_stack.is_some();
+            use crate::renderer::render_normalization::long_nested_tables;
+            let page = long_nested_tables::Page {
+                body_height: body_h_hu,
+                styles: &self.styles,
+                dpi: self.dpi,
+                storage,
+            };
+            let long_tables = long_nested_tables::hosts(source_paragraphs, &page)?;
             let math_tables =
                 crate::renderer::render_normalization::math_table::normalize_with_storage(
                     source_paragraphs,
@@ -7670,7 +7678,8 @@ impl DocumentCore {
                     .copied()
                     .chain(inline_frames.iter().map(|(index, _)| *index))
                     .chain(crossing)
-                    .chain(cell_stack),
+                    .chain(cell_stack)
+                    .chain(long_tables.iter().copied()),
             );
             for (before, after) in [
                 (Some(source_paragraphs), math_tables.as_deref()),
@@ -7688,6 +7697,7 @@ impl DocumentCore {
                 && pushed_square_hosts.is_empty()
                 && !band_crossing
                 && !has_cell_stack
+                && long_tables.is_empty()
                 && widthless.is_empty()
                 && inline_frames.is_empty()
                 && !paragraph_geometry_changed
@@ -7827,6 +7837,9 @@ impl DocumentCore {
                 for p in np.iter_mut() {
                     reclassify_cell_floating_stacks(p, min_height_hu);
                 }
+            }
+            for &index in &long_tables {
+                long_nested_tables::divide(&mut np[index], &page)?;
             }
             for &i in &matches {
                 reclassify_floating_pictures_inline(&mut np[i]);

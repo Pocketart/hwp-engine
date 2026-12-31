@@ -1,10 +1,14 @@
 @import './styles/base.css';
 @import './styles/brand.css';
+@import './styles/icons.css';
+@import './styles/theme-switch.css';
+@import './styles/app-bar.css';
 @import './styles/menu-bar.css';
 @import './styles/toolbar.css';
 @import './styles/style-bar.css';
 @import './styles/editor.css';
 @import './styles/side-panel.css';
+@import './styles/outline-panel.css';
 @import './styles/status-bar.css';
 @import './styles/dialogs.css';
 @import './styles/zoom-dialog.css';
@@ -30,13 +34,11 @@
 @import './styles/responsive.css';
 @import './styles/theme-flat.css';
 @import './styles/theme-oldschool.css';
-@import './styles/skin-onboarding.css';
 
 /* ── 브리지 창 제어 (chrome-v1) ──────────────────────────────
    표시만 끈다. 커맨드 레지스트리와 단축키는 그대로 살아 있어 외부 JS 제어가 계속 동작한다. */
 .rhwp-chrome-no-menu #studio-header { display: none; }
-.rhwp-chrome-no-toolbar #icon-toolbar,
-.rhwp-chrome-no-toolbar #style-bar { display: none; }
+.rhwp-chrome-no-toolbar #toolbar { display: none; }
 .rhwp-chrome-no-status #status-bar { display: none; }
 
 /* ── 도구 상자 보이기/숨기기 (보기 > 도구 상자) ──────────────
@@ -44,6 +46,7 @@
    찍어 첫 페인트부터 숨긴 상태로 그린다(깜빡임 방지). 동기화는 view/toolbox-visibility.ts. */
 :root[data-toolbox-basic="hidden"] #icon-toolbar { display: none; }
 :root[data-toolbox-format="hidden"] #style-bar { display: none; }
+:root[data-toolbox-basic="hidden"][data-toolbox-format="hidden"] #toolbar { display: none; }
 
 /* ── 처리 중 대기 커서 ────────────────────────────────────
    큰 문서 로딩처럼 빈 화면이 오래 보이는 동안 "일하는 중"을 커서로 알린다.

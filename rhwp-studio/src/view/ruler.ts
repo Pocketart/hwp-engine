@@ -20,7 +20,7 @@ import {
   type ActivePageSnapshot,
 } from './active-page.ts';
 import { resolveRulerScale } from './ruler-scale.ts';
-import { isRulerLabelInsidePage } from './ruler-label-geometry.ts';
+import { isRulerLabelInsidePage, isRulerTickFree } from './ruler-label-geometry.ts';
 
 export type { RulerPinCommit };
 
@@ -30,6 +30,14 @@ const PX_PER_MM = 96 / 25.4;
 /** 눈금자 높이/너비 (CSS px) */
 const RULER_SIZE = 20;
 
+const LABEL_FONT = '9.5px system-ui, sans-serif';
+
+/** The lines stand in the middle of the ruler: a long one for a number without room, one for each half, and the small ones. */
+function tickLength(tickIndex: number, labelEvery: number, middleEvery: number): number {
+  if (tickIndex % labelEvery === 0) return 8;
+  return tickIndex % middleEvery === 0 ? 6 : 3;
+}
+
 /** 문단 마커 크기 (CSS px) */
 const MARKER_SIZE = 6;
 
@@ -38,6 +46,7 @@ const PIN_HIT_RADIUS = MARKER_SIZE + 2;
 
 
 interface RulerPalette {
+  outside: string;
   bgMargin: string;
   bgBody: string;
   tick: string;
@@ -203,10 +212,11 @@ export class Ruler {
 
   private palette(): RulerPalette {
     return {
-      bgMargin: cssVar('--ruler-bg', '#d0d0d0'),
+      outside: cssVar('--doc-workspace', '#f0f2f7'),
+      bgMargin: cssVar('--ruler-bg', '#dfe3ec'),
       bgBody: cssVar('--ruler-body', '#ffffff'),
-      tick: cssVar('--ruler-tick', '#555555'),
-      text: cssVar('--ruler-text', '#333333'),
+      tick: cssVar('--ruler-tick', '#9aa2b3'),
+      text: cssVar('--ruler-text', '#5f6779'),
       marker: cssVar('--ruler-marker', '#4080c0'),
     };
   }
@@ -585,8 +595,8 @@ export class Ruler {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palette = this.palette();
 
-    // 전체 배경 (여백색)
-    ctx.fillStyle = palette.bgMargin;
+    // Beside the page, the ruler has the color of the area around the page.
+    ctx.fillStyle = palette.outside;
     ctx.fillRect(0, 0, canvasW, canvasH);
 
     // 문서를 닫아도 지난 문서의 핀이 배열에 남아 있으면 hover·드래그가 계속 걸리고,
@@ -622,6 +632,9 @@ export class Ruler {
     const pageLeftPinX = this.hDrag?.kind === 'pageMarginLeft' ? this.hDrag.x : bodyLeftPx;
     const pageRightPinX = this.hDrag?.kind === 'pageMarginRight' ? this.hDrag.x : bodyRightPx;
 
+    ctx.fillStyle = palette.bgMargin;
+    ctx.fillRect(pageScreenLeft, 0, pageDisplayWidth, canvasH);
+
     if (editingContext && this.inCell) {
       // 셀 모드: 셀 영역만 본문 톤, 나머지는 여백 톤
       const cellLeftPx = pageScreenLeft + this.cellX * zoom;
@@ -649,17 +662,6 @@ export class Ruler {
       ctx.fillRect(pageLeftPinX, 0, pageRightPinX - pageLeftPinX, canvasH);
     }
 
-    // 용지 전체 범위. 본문 띠만으로는 저배율에서 눈금자가 용지보다 짧아 보이므로
-    // 시작·끝을 명시한다. 문서 좌표는 바꾸지 않는 화면 표시선이다.
-    ctx.strokeStyle = palette.tick;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(pageScreenLeft, 0);
-    ctx.lineTo(pageScreenLeft, canvasH);
-    ctx.moveTo(pageScreenLeft + pageDisplayWidth, 0);
-    ctx.lineTo(pageScreenLeft + pageDisplayWidth, canvasH);
-    ctx.stroke();
-
     // 화면 밀도에 맞춘 mm 눈금 그리기
     const mmPx = PX_PER_MM * zoom;
     const pageWidthMm = Math.ceil(pageInfo.width / PX_PER_MM);
@@ -671,9 +673,9 @@ export class Ruler {
     ctx.strokeStyle = palette.tick;
     ctx.fillStyle = palette.text;
     ctx.lineWidth = 0.5;
-    ctx.font = '9px sans-serif';
+    ctx.font = LABEL_FONT;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
+    ctx.textBaseline = 'middle';
 
     for (let tickIndex = 0; tickIndex <= tickCount; tickIndex++) {
       const mm = tickIndex * scale.tickStepMm;
@@ -682,31 +684,17 @@ export class Ruler {
       // 화면 밖 스킵
       if (x < -10 || x > canvasW + 10) continue;
 
-      let tickH: number;
-      if (tickIndex % labelEvery === 0) {
-        tickH = 10;
-        // 숫자는 cm 단위. 저배율에서는 5cm·10cm처럼 더 큰 단계만 남는다.
-        const cm = mm / 10;
-        if (cm > 0) {
-          const label = `${cm}`;
-          if (isRulerLabelInsidePage(
-            x,
-            ctx.measureText(label).width,
-            pageScreenLeft,
-            pageDisplayWidth,
-          )) {
-            ctx.fillText(label, x, 1);
-          }
-        }
-      } else if (tickIndex % middleEvery === 0) {
-        tickH = 6;
-      } else {
-        tickH = 3;
+      // The number of centimeters stands in the place of its line. A small zoom shows each fifth or tenth number.
+      const label = tickIndex % labelEvery === 0 && mm > 0 ? `${mm / 10}` : '';
+      if (label && isRulerLabelInsidePage(x, ctx.measureText(label).width, pageScreenLeft, pageDisplayWidth)) {
+        ctx.fillText(label, x, canvasH / 2 + 0.5);
+        continue;
       }
-
+      if (!label && !isRulerTickFree(mm, scale.labelStepMm, mmPx)) continue;
+      const tickH = tickLength(tickIndex, labelEvery, middleEvery);
       ctx.beginPath();
-      ctx.moveTo(x, canvasH);
-      ctx.lineTo(x, canvasH - tickH);
+      ctx.moveTo(x, (canvasH - tickH) / 2);
+      ctx.lineTo(x, (canvasH + tickH) / 2);
       ctx.stroke();
     }
 
@@ -781,8 +769,8 @@ export class Ruler {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palette = this.palette();
 
-    // 전체 배경 (여백색)
-    ctx.fillStyle = palette.bgMargin;
+    // Beside the page, the ruler has the color of the area around the page.
+    ctx.fillStyle = palette.outside;
     ctx.fillRect(0, 0, canvasW, canvasH);
 
     const activePageIdx = this.rulerPageIndex();
@@ -819,22 +807,12 @@ export class Ruler {
     // 손댈 수단이 없었다.
     const marginTopPx = pageScreenTop + pageInfo.marginTop * zoom;
     const marginBottomPx = pageScreenTop + (pageInfo.height - pageInfo.marginBottom) * zoom;
-    // 밝은 띠 = 쪽 여백 안쪽. 핀 두 개가 그 띠의 양 끝이다 — 가로 눈금자와 같은 읽는 법이다
-    // (가로는 머리말이 없어 "여백 안쪽"이 곧 본문이다). 머리말/꼬리말을 세 번째 톤으로
-    // 나누는 안은 버렸다: 어두운 테마의 여백↔본문 색차가 rgb 9 뿐이라 그 사이에 낀 톤은
-    // 보이지 않고, 핀이 무엇을 가리키는지만 흐려진다.
+    // The light band is the part of the page between its margins, and the two pins are its ends, as in the horizontal
+    // ruler. The header and the footer have no color of their own, because then the pins would be hard to understand.
+    ctx.fillStyle = palette.bgMargin;
+    ctx.fillRect(0, pageScreenTop, canvasW, pageInfo.height * zoom);
     ctx.fillStyle = palette.bgBody;
     ctx.fillRect(0, marginTopPx, canvasW, marginBottomPx - marginTopPx);
-
-    const pageDisplayHeight = pageInfo.height * zoom;
-    ctx.strokeStyle = palette.tick;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, pageScreenTop);
-    ctx.lineTo(canvasW, pageScreenTop);
-    ctx.moveTo(0, pageScreenTop + pageDisplayHeight);
-    ctx.lineTo(canvasW, pageScreenTop + pageDisplayHeight);
-    ctx.stroke();
 
     // 드래그 중이면 잡은 핀만 마우스 위치로 대체 (라이브 프리뷰)
     const topY = this.vDrag?.kind === 'top' && this.vDrag.pageIdx === pageIdx
@@ -854,7 +832,7 @@ export class Ruler {
     ctx.strokeStyle = palette.tick;
     ctx.fillStyle = palette.text;
     ctx.lineWidth = 0.5;
-    ctx.font = '9px sans-serif';
+    ctx.font = LABEL_FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -865,26 +843,19 @@ export class Ruler {
       // 화면 밖 스킵
       if (y < -10 || y > canvasH + 10) continue;
 
-      let tickW: number;
-      if (tickIndex % labelEvery === 0) {
-        tickW = 10;
-        const cm = mm / 10;
-        if (cm > 0) {
-          ctx.save();
-          ctx.translate(canvasW / 2 - 2, y);
-          ctx.rotate(-Math.PI / 2);
-          ctx.fillText(`${cm}`, 0, 0);
-          ctx.restore();
-        }
-      } else if (tickIndex % middleEvery === 0) {
-        tickW = 6;
-      } else {
-        tickW = 3;
+      if (tickIndex % labelEvery === 0 && mm > 0) {
+        ctx.save();
+        ctx.translate(canvasW / 2 + 0.5, y);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(`${mm / 10}`, 0, 0);
+        ctx.restore();
+        continue;
       }
-
+      if (!isRulerTickFree(mm, scale.labelStepMm, mmPx)) continue;
+      const tickW = tickLength(tickIndex, labelEvery, middleEvery);
       ctx.beginPath();
-      ctx.moveTo(canvasW, y);
-      ctx.lineTo(canvasW - tickW, y);
+      ctx.moveTo((canvasW - tickW) / 2, y);
+      ctx.lineTo((canvasW + tickW) / 2, y);
       ctx.stroke();
     }
 

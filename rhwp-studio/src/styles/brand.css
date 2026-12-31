@@ -1,9 +1,9 @@
-/* The colors of rocket-hwp for the default look: the night and the fire of the logo. brand/README.md lists them.
- * They replace tokens of base.css, so that file stays the same as in rhwp. The other skins keep their own colors. */
+/* The accent colors of rocket-hwp: the night and the fire of the logo. brand/README.md lists them.
+ * base.css has the surfaces, borders and texts. A skin can replace both. */
 :root {
   --ui-selected: #ffe9db;
-  --ui-menu-open: #1b2456;
-  --ui-menu-open-border: #2a3574;
+  --ui-menu-open: #dfe4ef;
+  --ui-menu-open-border: transparent;
   --ui-accent-bg: #fdefe6;
   --ui-accent-bg-light: #fef6f0;
   --ui-link: #b93a08;
@@ -15,23 +15,28 @@
   --accent-light: #ea580c;
   --accent-hover: #f5b895;
   --accent-subtle: #d9682f;
+  /* The one filled button of a place, for example Save. */
+  --ui-primary: #1b2456;
+  --ui-primary-hover: #2a3574;
 }
 
 :root[data-theme-effective="dark"] {
-  --ui-selected: #5a3320;
-  --ui-menu-open: #c2410c;
-  --ui-menu-open-border: #ea580c;
-  --ui-accent-bg: #4a2a1c;
-  --ui-accent-bg-light: #573222;
+  --ui-selected: #4b2c1d;
+  --ui-menu-open: #323232;
+  --ui-menu-open-border: transparent;
+  --ui-accent-bg: #3d271c;
+  --ui-accent-bg-light: #472d20;
   --ui-link: #ffb27d;
   --ui-focus-soft: rgba(255, 154, 87, 0.24);
   --focus-ring: #ff9a57;
   --ruler-marker: #ff9a57;
-  --accent-primary: #e8590c;
+  --accent-primary: #d9530b;
   --accent-strong: #ffb27d;
   --accent-light: #ff8a4c;
   --accent-hover: #8a4a2a;
   --accent-subtle: #d9682f;
+  --ui-primary: #c2410c;
+  --ui-primary-hover: #d9530b;
 }
 
 .about-product-name img {

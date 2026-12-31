@@ -84,7 +84,7 @@ runTest('Chrome Auto Dark Mode 대응', async ({ page }) => {
   assert(light.effective === 'light', 'TC2: effective theme도 light다');
   assert(light.colorScheme === 'light only', 'TC2: root color-scheme이 light only다');
   assert(light.colorSchemeMeta === 'only light', 'TC2: meta color-scheme이 only light다');
-  assert(light.themeColor === '#f5f5f5', 'TC2: theme-color는 light token이다');
+  assert(light.themeColor === '#f7f8fb', 'TC2: theme-color는 light token이다');
 
   const lightMenuPixel = await sampleElementPixel(page, '#menu-bar');
   assert(
@@ -98,7 +98,7 @@ runTest('Chrome Auto Dark Mode 대응', async ({ page }) => {
   assert(dark.effective === 'dark', 'TC3: effective theme도 dark다');
   assert(dark.colorScheme === 'dark only', 'TC3: root color-scheme이 dark only다');
   assert(dark.colorSchemeMeta === 'only dark', 'TC3: meta color-scheme이 only dark다');
-  assert(dark.themeColor === '#2b3037', 'TC3: theme-color는 dark token이다');
+  assert(dark.themeColor === '#181818', 'TC3: theme-color는 dark token이다');
 
   const darkMenuPixel = await sampleElementPixel(page, '#menu-bar');
   assert(

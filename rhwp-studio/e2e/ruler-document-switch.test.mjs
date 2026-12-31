@@ -77,6 +77,8 @@ runTest('문서 전환 시 눈금자 갱신', async ({ page }) => {
       theme: { mode: 'system', skin: 'default', skinChosen: true },
     }));
   });
+  // A page in landscape and the panel with the headings must both have room.
+  await page.setViewport({ width: 1600, height: 900 });
   await page.reload({ waitUntil: 'networkidle0' });
   await page.evaluate(() => new Promise(r => setTimeout(r, 1500)));
 

@@ -1162,6 +1162,11 @@ export class WasmBridge {
     return this.doc?.getSectionCount() ?? 0;
   }
 
+  /** The headings with an outline number of Hancom's program. Pages count from 1. */
+  getOutlineNavigation(): import('@/view/document-outline').Heading[] {
+    return this.doc ? JSON.parse(this.doc.getOutlineNavigation()).outline : [];
+  }
+
   getPageInfo(pageNum: number): PageInfo {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.getPageInfo(pageNum));

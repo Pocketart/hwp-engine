@@ -113,10 +113,8 @@ export const insertCommands: CommandDef[] = [
     label: t('command.insert.shape.label'),
     icon: 'icon-shape',
     canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const anchor = document.getElementById('tb-shape');
-      if (!anchor) return;
-      showShapePicker(anchor, {
+    execute(services, params) {
+      showShapePicker(params?.anchorEl as HTMLElement | undefined, {
         onSelect(type: ShapeType) {
           const ih = services.getInputHandler();
           if (ih) ih.enterShapePlacementMode(type);
@@ -270,7 +268,7 @@ export const insertCommands: CommandDef[] = [
     id: 'insert:note-close',
     label: t('command.insert.noteClose.registryLabel'),
     icon: 'icon-delete',
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: (ctx) => ctx.hasDocument && ctx.inNote !== false,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;

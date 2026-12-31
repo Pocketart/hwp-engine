@@ -137,7 +137,7 @@ export class MemoMargin {
     for (const [name, value] of [['visibility', this.visible], ['guides', this.connected]] as const) {
       for (const item of document.querySelectorAll('[data-cmd="view:memo-' + name + '"]')) {
         item.classList.toggle('active', value);
-        item.setAttribute('aria-pressed', String(value));
+        item.setAttribute('aria-checked', String(value));
       }
     }
     this.schedule();

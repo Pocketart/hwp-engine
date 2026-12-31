@@ -4,6 +4,9 @@
  */
 
 import { t } from '../i18n/index.ts';
+import { moveWithArrows, reachableControls } from './drop-down.ts';
+import { placeMenu } from './menu-position.ts';
+
 export type ShapeType = 'line' | 'rectangle' | 'ellipse' | 'polygon' | 'arc'
   | 'connector-straight' | 'connector-stroke' | 'connector-arc'
   | 'connector-straight-arrow' | 'connector-stroke-arrow' | 'connector-arc-arrow';
@@ -52,6 +55,19 @@ function closePicker(): void {
     currentPicker = null;
   }
   document.removeEventListener('mousedown', onOutsideClick, true);
+  document.removeEventListener('keydown', onKey, true);
+}
+
+function onKey(event: KeyboardEvent): void {
+  if (!currentPicker) return;
+  if (event.key === 'Escape') closePicker();
+  else if (currentPicker.contains(event.target as Node)) {
+    moveWithArrows(currentPicker, event, { next: ['ArrowRight', 'ArrowDown'], previous: ['ArrowLeft', 'ArrowUp'] });
+    return;
+  } else if (event.key === 'ArrowDown') reachableControls(currentPicker)[0]?.focus();
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 function onOutsideClick(e: MouseEvent): void {
@@ -60,8 +76,12 @@ function onOutsideClick(e: MouseEvent): void {
   }
 }
 
-export function showShapePicker(anchorEl: HTMLElement, opts: ShapePickerOptions): void {
+/** `source` is the entry of a menu or the button that a person clicked. The search of the menus has none. */
+export function showShapePicker(source: HTMLElement | undefined, opts: ShapePickerOptions): void {
   if (currentPicker) { closePicker(); return; }
+  // The entry goes away with its menu, but the title of the menu stays.
+  const title = source?.closest('.menu-item')?.querySelector<HTMLElement>('.menu-title');
+  const visible = [title, source, document.querySelector<HTMLElement>('#tb-more > button')].find((one) => one && one.getClientRects().length > 0);
 
   const panel = document.createElement('div');
   panel.className = 'shape-picker';
@@ -100,14 +120,11 @@ export function showShapePicker(anchorEl: HTMLElement, opts: ShapePickerOptions)
     panel.appendChild(grid);
   }
 
-  // 위치 계산
-  const rect = anchorEl.getBoundingClientRect();
   panel.style.position = 'fixed';
-  panel.style.left = `${rect.left}px`;
-  panel.style.top = `${rect.bottom + 2}px`;
-
   document.body.appendChild(panel);
+  placeMenu(panel, visible ?? document.body, 'below');
   currentPicker = panel;
+  document.addEventListener('keydown', onKey, true);
 
   setTimeout(() => {
     document.addEventListener('mousedown', onOutsideClick, true);

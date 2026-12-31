@@ -1,121 +1,108 @@
 import type { CommandRegistry } from '@/command/registry';
 import type { CommandDispatcher } from '@/command/dispatcher';
-import type { CommandDef } from '@/command/types';
 import { formatShortcutLabel } from '@/engine/navigation-keymap';
 
 import { t } from '../i18n/index.ts';
+
+interface Row {
+  id: string;
+  label: string;
+  keys: string;
+  /** The menu that has this command, for example "서식 › 정렬" */
+  place: string;
+  icon: string;
+}
+
 /**
- * `/` 커맨드 팔레트
+ * The search of all commands. The first button of the toolbar and Ctrl+/ open it.
  *
- * 편집 영역에서 `/` 키를 누르면 열리는 검색형 커맨드 실행창.
- * Notion/Linear/GitHub 패턴: 한글/영문 레이블 + 단축키로 필터링.
+ * It finds a command by its name, its menu, its keys or its id, and shows where the command is in the menus.
  */
 export class CommandPalette {
   private overlay: HTMLDivElement | null = null;
   private input: HTMLInputElement | null = null;
   private list: HTMLDivElement | null = null;
-  private items: CommandDef[] = [];
-  private selectedIdx = 0;
-  private captureHandler: ((e: KeyboardEvent) => void) | null = null;
+  private rows: Row[] = [];
+  private shown: Row[] = [];
+  private selected = 0;
+  private onKey: ((event: KeyboardEvent) => void) | null = null;
 
   constructor(
     private registry: CommandRegistry,
     private dispatcher: CommandDispatcher,
   ) {}
 
-  /** 팔레트를 열고 검색 입력에 포커스 */
-  open(): void {
-    if (this.overlay) return; // 이미 열림
-
-    this.items = this.buildItems();
-    this.selectedIdx = 0;
+  /** With `anchor`, the search opens at this button. Otherwise it is in the middle of the window. */
+  open(anchor?: HTMLElement): void {
+    if (this.overlay) return;
+    this.rows = this.readRows();
 
     this.overlay = document.createElement('div');
     this.overlay.className = 'cp-overlay';
 
     const panel = document.createElement('div');
     panel.className = 'cp-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', t('ui.tbSearch.label'));
+    if (anchor) {
+      const at = anchor.getBoundingClientRect();
+      this.overlay.classList.add('at-button');
+      panel.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 488))}px`;
+      panel.style.top = `${at.top - 6}px`;
+    }
 
-    // 입력 영역
-    const inputWrap = document.createElement('div');
-    inputWrap.className = 'cp-input-wrap';
-
-    const slash = document.createElement('span');
-    slash.className = 'cp-slash';
-    slash.textContent = '/';
+    const field = document.createElement('div');
+    field.className = 'cp-input-wrap';
+    const icon = document.createElement('span');
+    icon.className = 'icon icon-find';
+    icon.setAttribute('aria-hidden', 'true');
 
     this.input = document.createElement('input');
     this.input.type = 'text';
     this.input.className = 'cp-input';
     this.input.placeholder = t('dialog.commandPalette.input.placeholder');
+    this.input.setAttribute('aria-label', t('dialog.commandPalette.input.placeholder'));
+    this.input.setAttribute('role', 'combobox');
+    this.input.setAttribute('aria-expanded', 'true');
+    this.input.setAttribute('aria-controls', 'cp-list');
+    this.input.setAttribute('aria-autocomplete', 'list');
     this.input.autocomplete = 'off';
     this.input.spellcheck = false;
+    field.append(icon, this.input);
 
-    inputWrap.appendChild(slash);
-    inputWrap.appendChild(this.input);
-    panel.appendChild(inputWrap);
-
-    // 결과 목록
     this.list = document.createElement('div');
     this.list.className = 'cp-list';
-    panel.appendChild(this.list);
+    this.list.id = 'cp-list';
+    this.list.setAttribute('role', 'listbox');
+    this.list.setAttribute('aria-label', t('ui.tbSearch.label'));
+    panel.append(field, this.list);
+    this.overlay.append(panel);
+    document.body.append(this.overlay);
+    this.show(this.rows);
 
-    this.overlay.appendChild(panel);
-    document.body.appendChild(this.overlay);
+    this.input.addEventListener('input', () => this.show(this.find(this.input!.value)));
 
-    this.renderList(this.items);
-
-    // 입력 이벤트
-    this.input.addEventListener('input', () => {
-      this.selectedIdx = 0;
-      const filtered = this.filter(this.input!.value);
-      this.renderList(filtered);
-    });
-
-    // 키보드 캡처
-    this.captureHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        this.close();
-        return;
-      }
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        e.stopPropagation();
-        this.moveSelection(1);
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopPropagation();
-        this.moveSelection(-1);
-        return;
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        e.stopPropagation();
-        this.executeSelected();
-        return;
-      }
-      // 그 외 키는 input으로 전달 허용 — stopPropagation만 (편집 영역 방지)
-      e.stopPropagation();
+    this.onKey = (event) => {
+      // No key of the search goes to the text of the document.
+      event.stopPropagation();
+      if (event.isComposing) return;
+      if (event.key === 'Escape') this.close();
+      else if (event.key === 'ArrowDown') this.select(this.selected + 1);
+      else if (event.key === 'ArrowUp') this.select(this.selected - 1);
+      else if (event.key === 'Enter') this.run(this.selected);
+      else if (event.key !== 'Tab') return;
+      event.preventDefault();
     };
-    document.addEventListener('keydown', this.captureHandler, true);
-
-    // 오버레이 바깥 클릭 시 닫기
-    this.overlay.addEventListener('mousedown', (e) => {
-      if (e.target === this.overlay) this.close();
+    document.addEventListener('keydown', this.onKey, true);
+    this.overlay.addEventListener('mousedown', (event) => {
+      if (event.target === this.overlay) this.close();
     });
-
     this.input.focus();
   }
 
   close(): void {
-    if (this.captureHandler) {
-      document.removeEventListener('keydown', this.captureHandler, true);
-      this.captureHandler = null;
-    }
+    if (this.onKey) document.removeEventListener('keydown', this.onKey, true);
+    this.onKey = null;
     this.overlay?.remove();
     this.overlay = null;
     this.input = null;
@@ -126,118 +113,102 @@ export class CommandPalette {
     return this.overlay !== null;
   }
 
-  // ─── private ────────────────────────────────────────────────
-
-  /** 팔레트에 노출할 커맨드 목록 구성 (disabled 제외) */
-  private buildItems(): CommandDef[] {
-    const all: CommandDef[] = [];
-    for (const id of this.registry.getAllIds()) {
-      const def = this.registry.get(id)!;
-      // canExecute가 항상 false인 stub는 제외
-      if (def.canExecute) {
-        const ctx = {
-          hasDocument: false, hasSelection: false, hasCopiedFormat: false, inTable: false,
-          inCellSelectionMode: false, hasMultiCellSelection: false, hasTableTransposeClipboard: false, inTableObjectSelection: false,
-          inPictureObjectSelection: false, inField: false, isEditable: true,
-          editMode: 'normal' as const, isFormMode: false, canEditFormField: false,
-          canUndo: false, canRedo: false, zoom: 1.0, showControlCodes: false, showParagraphMarks: false,
-        };
-        // canExecute(ctx=hasDocument:false) → false 인 경우도 목록에는 포함
-        // (실행 시점에 dispatcher가 다시 판단)
-      }
-      all.push(def);
+  /** All commands. Those of a menu come first, in the order of the menus. */
+  private readRows(): Row[] {
+    const places = new Map<string, { place: string; icon: string; order: number }>();
+    for (const item of document.querySelectorAll<HTMLElement>('#menu-bar .md-item[data-cmd]')) {
+      const id = item.dataset.cmd!;
+      if (places.has(id)) continue;
+      const menu = item.closest('.menu-item')?.querySelector('.menu-title')?.textContent ?? '';
+      const sub = item.closest('.md-sub')?.querySelector(':scope > .md-label')?.textContent ?? '';
+      const icon = item.querySelector('.md-icon')?.className.match(/\bicon-[\w-]+/)?.[0] ?? '';
+      places.set(id, { place: [menu, sub].filter(Boolean).join(' › '), icon, order: places.size });
     }
-    return all;
+    return this.registry.getAllIds()
+      .map((id) => ({ id, def: this.registry.get(id)!, at: places.get(id) }))
+      .sort((left, right) => (left.at?.order ?? Infinity) - (right.at?.order ?? Infinity) || 0)
+      .map(({ id, def, at }) => ({
+        id,
+        label: def.label,
+        keys: def.shortcutLabel ?? '',
+        place: at?.place ?? '',
+        icon: at?.icon ?? '',
+      }));
   }
 
-  /** 검색어로 필터링 */
-  private filter(query: string): CommandDef[] {
-    const q = query.trim().toLowerCase();
-    if (!q) return this.items;
-    return this.items.filter(def => {
-      if (def.label.toLowerCase().includes(q)) return true;
-      if (def.id.toLowerCase().includes(q)) return true;
-      if (def.shortcutLabel && (def.shortcutLabel.toLowerCase().includes(q) || formatShortcutLabel(def.shortcutLabel).toLowerCase().includes(q))) return true;
-      return false;
-    });
+  /** The commands with these letters in the name come before those with the letters in the menu, the keys or the id. */
+  private find(query: string): Row[] {
+    const wanted = query.trim().toLowerCase();
+    if (!wanted) return this.rows;
+    const has = (text: string) => text.toLowerCase().includes(wanted);
+    const byName = this.rows.filter((row) => has(row.label));
+    const byRest = this.rows.filter((row) => !has(row.label)
+      && (has(row.place) || has(row.id) || (row.keys !== '' && (has(row.keys) || has(formatShortcutLabel(row.keys))))));
+    return [...byName, ...byRest];
   }
 
-  private renderList(filtered: CommandDef[]): void {
-    if (!this.list) return;
-    this.list.replaceChildren();
-
-    if (filtered.length === 0) {
+  private show(rows: Row[]): void {
+    this.shown = rows;
+    this.selected = 0;
+    const list = this.list!;
+    if (rows.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'cp-empty';
       empty.textContent = t('dialog.commandPalette.empty.text');
-      this.list.appendChild(empty);
+      list.replaceChildren(empty);
+      this.input!.removeAttribute('aria-activedescendant');
       return;
     }
+    list.replaceChildren(...rows.map((row, index) => this.rowElement(row, index)));
+    list.scrollTop = 0;
+    this.select(0);
+  }
 
-    filtered.forEach((def, idx) => {
-      const row = document.createElement('div');
-      row.className = 'cp-item' + (idx === this.selectedIdx ? ' cp-item--selected' : '');
-      row.dataset.idx = String(idx);
-
-      const labelEl = document.createElement('span');
-      labelEl.className = 'cp-item-label';
-      labelEl.textContent = def.label;
-
-      row.appendChild(labelEl);
-
-      if (def.shortcutLabel) {
-        const kbd = document.createElement('span');
-        kbd.className = 'cp-item-shortcut';
-        kbd.textContent = formatShortcutLabel(def.shortcutLabel);
-        row.appendChild(kbd);
-      }
-
-      row.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        this.selectedIdx = idx;
-        this.executeSelected(filtered);
-      });
-
-      row.addEventListener('mousemove', () => {
-        this.selectedIdx = idx;
-        this.updateSelection(filtered.length);
-      });
-
-      this.list!.appendChild(row);
+  private rowElement(row: Row, index: number): HTMLElement {
+    const element = document.createElement('div');
+    element.className = 'cp-item';
+    element.id = `cp-item-${index}`;
+    element.setAttribute('role', 'option');
+    const enabled = this.dispatcher.isEnabled(row.id);
+    if (!enabled) element.setAttribute('aria-disabled', 'true');
+    const part = (className: string, text: string): HTMLElement => {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = text;
+      return span;
+    };
+    element.append(part(`icon ${row.icon}`, ''), part('cp-item-label', row.label));
+    if (row.place) element.append(part('cp-item-place', row.place));
+    if (row.keys) element.append(part('cp-item-shortcut', formatShortcutLabel(row.keys)));
+    element.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      this.run(index);
     });
-
-    // 현재 선택 항목이 보이도록 스크롤
-    this.scrollToSelected();
-  }
-
-  private moveSelection(delta: number): void {
-    if (!this.list) return;
-    const count = this.list.querySelectorAll('.cp-item').length;
-    if (count === 0) return;
-    this.selectedIdx = (this.selectedIdx + delta + count) % count;
-    this.updateSelection(count);
-    this.scrollToSelected();
-  }
-
-  private updateSelection(count: number): void {
-    if (!this.list) return;
-    this.list.querySelectorAll('.cp-item').forEach((el, i) => {
-      el.classList.toggle('cp-item--selected', i === this.selectedIdx);
+    element.addEventListener('mousemove', () => {
+      if (this.selected !== index) this.select(index, false);
     });
-    void count; // suppress unused warning
+    return element;
   }
 
-  private scrollToSelected(): void {
-    if (!this.list) return;
-    const sel = this.list.querySelector('.cp-item--selected') as HTMLElement | null;
-    sel?.scrollIntoView({ block: 'nearest' });
+  private select(index: number, scroll = true): void {
+    const count = this.shown.length;
+    if (count === 0 || !this.list) return;
+    this.selected = (index + count) % count;
+    for (const element of this.list.querySelectorAll('.cp-item--selected')) {
+      element.classList.remove('cp-item--selected');
+      element.setAttribute('aria-selected', 'false');
+    }
+    const element = this.list.children[this.selected];
+    element.classList.add('cp-item--selected');
+    element.setAttribute('aria-selected', 'true');
+    this.input!.setAttribute('aria-activedescendant', element.id);
+    if (scroll) element.scrollIntoView({ block: 'nearest' });
   }
 
-  private executeSelected(filtered?: CommandDef[]): void {
-    const items = filtered ?? this.filter(this.input?.value ?? '');
-    const def = items[this.selectedIdx];
-    if (!def) return;
+  private run(index: number): void {
+    const row = this.shown[index];
+    if (!row || !this.dispatcher.isEnabled(row.id)) return;
     this.close();
-    this.dispatcher.dispatch(def.id);
+    this.dispatcher.dispatch(row.id);
   }
 }

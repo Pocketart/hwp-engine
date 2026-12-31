@@ -179,6 +179,19 @@ Each change of the engine is one commit with a test that fails without it. The f
 | In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 2.0 ms, and 0.2 ms in other documents | Known | | | Not checked |
 | An edit normalizes only the paragraphs near it, also in a document whose saved lines do not start again on each page | Done | A Return, 82 pages, together with the row about the pages after an edit: 16.2 → 1.9 ms. Normalized paragraphs: 839 → 9 | `fde235f4f4`: `an_edit_normalizes_few_paragraphs_without_saved_lines` | Not checked |
 
+## The interface of the editor
+
+The model is a plain word processor in the browser. The names, the menus and the shortcuts of Hancom's program stay.
+
+| What | State | Test | In rhwp |
+| --- | --- | --- | --- |
+| A switch automatic / light / dark in the top bar. All colors, corners and heights are tokens of `base.css` and `brand.css`. The two other skins are only sets of colors now | Done | `e2e/theme-switch.test.mjs`, `tests/theme-skin.test.ts` | In a submenu |
+| The name of the document above the menus. A click changes it, and the text beside it says if the document is saved. The menus work with F10 and the arrow keys, and each command is in a menu. All icons are our own drawings in `src/icons` | Done | `e2e/top-bar.test.mjs`, `tests/every-command-stays.test.ts`, `tests/menu-position.test.ts`, `tests/document-name.test.ts` | No name, no keys. The icons were like those of Hancom's program |
+| One toolbar in place of two rows, from the search of the menus to "clear format". It has the style, the script, the font, the size and the line spacing in percent. What does not fit goes into the panel "More tools". New: indent, clear format, a palette for the letters and any line spacing | Done | `e2e/toolbar.test.mjs`, `tests/toolbar-layout.test.ts`, `e2e/responsive.test.mjs` | Two rows with buttons to scroll |
+| A panel at the left with the headings of the document. Most real documents have no outline styles. For them, the panel finds signs such as "제1장", "Ⅰ.", "□" and numbers in small tables: 229 headings of 252 pages in 11 ms. It reads the document only after a pause in the edits | Done | `e2e/outline-panel.test.mjs`, `tests/document-outline.test.ts` | No |
+| The tools of a table show only while the caret is in a table, and no other tool moves. The rulers, the border of the page and the status bar are quiet. A ruler shows only the page, and its numbers stand between the lines | Done | `e2e/context-tools.test.mjs`, `tests/context-tools.test.ts`, `tests/ruler-label-geometry.test.ts` | No table tools. Dark lines around the rulers |
+| The dark theme is near black, and its greys have no tint. Each text has the contrast of WCAG AA on each surface. The dialogs have the same quiet frame as the panels, without a colored title | Done | `tests/dark-theme.test.ts` | No |
+
 ## Additions
 
 | What | State | Commit | In rhwp |
@@ -221,5 +234,7 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - The parts of the PDF package `pdf_oxide` that the import does not use: the converters for Office files, the writer, the
   signatures, and the interfaces for C, Python and JavaScript. An old `zip` package with known security problems went with them.
 - The module `render_backend`, a common interface for the drawing code that nothing used.
+- The AI panel of the editor, which sent parts of a document to a provider with the key of the user. The editor deletes a key
+  that the panel stored in the browser (`tests/no-ai-panel.test.ts`).
 
 If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp).

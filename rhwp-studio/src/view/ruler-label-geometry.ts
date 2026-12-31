@@ -18,3 +18,14 @@ export function isRulerLabelInsidePage(
   return centerX - halfLabelWidth >= pageLeft
     && centerX + halfLabelWidth <= pageRight;
 }
+
+/** The width of one digit of a number in the ruler, in CSS px, and the room that a number needs at each side. */
+const DIGIT_WIDTH = 5.7;
+const ROOM = 1.5;
+
+/** Does the small line stand free, or does it touch the nearest number? A number stands at each `labelStepMm`, but not at 0. */
+export function isRulerTickFree(mm: number, labelStepMm: number, mmPx: number): boolean {
+  const labelMm = Math.round(mm / labelStepMm) * labelStepMm;
+  if (labelMm === 0) return true;
+  return Math.abs(mm - labelMm) * mmPx >= (String(labelMm / 10).length * DIGIT_WIDTH) / 2 + ROOM;
+}

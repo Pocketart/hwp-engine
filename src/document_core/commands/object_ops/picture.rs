@@ -1,5 +1,6 @@
 //! 그림 삽입/속성/crop native 명령 (object_ops 분할, #1904).
 
+use super::picture_inline_migration::{move_mark_to_start, pushes_own_lines};
 use super::MIN_SHAPE_SIZE;
 use crate::document_core::helpers::{get_textbox_from_shape, get_textbox_from_shape_mut};
 use crate::document_core::DocumentCore;
@@ -624,11 +625,13 @@ impl DocumentCore {
             caption_removed,
             should_migrate_to_inline,
             should_migrate_to_floating,
+            new_push,
         ) = {
             let pic =
                 self.resolve_picture_control_mut(section_idx, parent_para_idx, control_idx)?;
             // [Task #1151 v2] tac false→true migration 검출용 snapshot.
             let was_tac = pic.common.treat_as_char;
+            let pushed_lines = pushes_own_lines(&pic.common);
             let had_caption = pic.caption.is_some();
             let caption_width_before = picture_caption_text_width(pic);
             let caption_created = Self::apply_picture_props_inner(pic, props_json);
@@ -648,6 +651,7 @@ impl DocumentCore {
                 had_caption && pic.caption.is_none(),
                 !was_tac && now_tac,
                 was_tac && !now_tac,
+                !pushed_lines && pushes_own_lines(&pic.common),
             )
         };
 
@@ -656,7 +660,7 @@ impl DocumentCore {
         // 불변이다. 텍스트 없는 문단의 첫 줄은 그림 높이를 따르고, 혼합 줄은
         // 실제 소속 프레임에서 재조판한다. text/char_offsets/paragraph 수는 보존한다.
         let mut reflowed_body_end = None;
-        if should_migrate_to_inline || should_migrate_to_floating {
+        if should_migrate_to_inline || should_migrate_to_floating || new_push {
             let styles = self.resolve_render_styles();
             let width = self.picture_host_width(section_idx, Some(parent_para_idx))?;
             let section = self.document.sections.get_mut(section_idx).ok_or_else(|| {
@@ -692,7 +696,9 @@ impl DocumentCore {
                 crate::renderer::composer::ParagraphBox::content_for_style(width, style, self.dpi)
             };
             let stored_end = crate::renderer::composer::paragraph_flow_end(para);
-            let has_text = !para.text.is_empty();
+            let moved = new_push && move_mark_to_start(para, control_idx);
+            let new_lines = should_migrate_to_inline || should_migrate_to_floating || moved;
+            let has_text = !para.text.is_empty() && new_lines;
             if should_migrate_to_inline {
                 Self::migrate_picture_floating_to_inline(
                     para,
@@ -701,7 +707,10 @@ impl DocumentCore {
                     &styles,
                     self.dpi,
                 );
-            } else if para.text.is_empty() && para.char_offsets.is_empty() {
+            } else if should_migrate_to_floating
+                && para.text.is_empty()
+                && para.char_offsets.is_empty()
+            {
                 Self::migrate_empty_picture_para_inline_to_floating(para);
             } else if has_text {
                 super::picture_inline_migration::reflow_text_host(para, frame, &styles, self.dpi);

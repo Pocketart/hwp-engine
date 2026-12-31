@@ -168,6 +168,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 
 | What | State | Commit | In rhwp |
 | --- | --- | --- | --- |
+| The Korean texts of the editor are the words of Hancom's program, for example `진하게`, `불러오기` and `최근 사용 문서` | Done | `rhwp-studio/tests/i18n-korean-words.test.ts` | No |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |

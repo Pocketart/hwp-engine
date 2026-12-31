@@ -475,7 +475,7 @@ async function clickDialogButton(page, title, label) {
 }
 
 async function enterSaveAsName(page, fileName, action = 'confirm') {
-  const title = '다른 이름으로 저장';
+  const title = '다른 이름으로 저장하기';
   await waitForDialog(page, title);
   const dialog = await findDialog(page, title);
   requireCondition(dialog !== null, 'Save As dialog exists');
@@ -796,7 +796,7 @@ await runTest('Issue #4430 content-loss artifact reaches explicit Studio saves',
   await clickFileCommand(page, EXPECTED.hwp.command);
   await enterSaveAsName(page, 'issue4430-fallback', 'confirm');
   await waitForHarnessEvent(page, 'picker:error');
-  await waitForDialog(page, '다른 이름으로 저장');
+  await waitForDialog(page, '다른 이름으로 저장하기');
   snapshot = await harnessSnapshot(page);
   assertNoNotice(snapshot, 'primary picker failure while fallback name is pending');
   assert(!snapshot.events.includes('anchor:click'), 'fallback download has not started before name confirmation');
@@ -889,8 +889,8 @@ await runTest('Issue #4430 content-loss artifact reaches explicit Studio saves',
   await installPersistenceHarness(page, { picker: 'success', handleName: 'unused.hwp' });
   await markDocumentDirty(page);
   await clickFileCommand(page, EXPECTED.hwp.command);
-  await clickDialogButton(page, '다른 이름으로 저장', '취소');
-  await waitForDialog(page, '다른 이름으로 저장', true);
+  await clickDialogButton(page, '다른 이름으로 저장하기', '취소');
+  await waitForDialog(page, '다른 이름으로 저장하기', true);
   await settleUi(page);
   snapshot = await harnessSnapshot(page);
   assert(snapshot.events.length === 0 && snapshot.alerts.length === 0,
@@ -934,9 +934,9 @@ await runTest('Issue #4430 content-loss artifact reaches explicit Studio saves',
   await clickFileCommand(page, EXPECTED.hwp.command);
   await enterSaveAsName(page, 'issue4430-fallback-cancel', 'confirm');
   await waitForHarnessEvent(page, 'picker:error');
-  await waitForDialog(page, '다른 이름으로 저장');
-  await clickDialogButton(page, '다른 이름으로 저장', '취소');
-  await waitForDialog(page, '다른 이름으로 저장', true);
+  await waitForDialog(page, '다른 이름으로 저장하기');
+  await clickDialogButton(page, '다른 이름으로 저장하기', '취소');
+  await waitForDialog(page, '다른 이름으로 저장하기', true);
   await settleUi(page);
   snapshot = await harnessSnapshot(page);
   assertEventOrder(snapshot.events, [

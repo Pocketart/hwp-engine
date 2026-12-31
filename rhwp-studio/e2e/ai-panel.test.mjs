@@ -294,7 +294,7 @@ runTest('AI 대화 패널', async ({ page }) => {
     await page.click('.ai-change-card[data-state="pending"] .ai-change-apply');
   }
   await page.waitForFunction(() => !window.rhwpStudio.plugins.invoke('ai-assistant', 'conversation', []).busy, { timeout: 15000 });
-  assert(summaries[0].includes('굵게') && summaries[0].includes('20pt'), `TC12: 글자 모양 카드 (${summaries[0]})`);
+  assert(summaries[0].includes('진하게') && summaries[0].includes('20pt'), `TC12: 글자 모양 카드 (${summaries[0]})`);
   assert(summaries[1].includes('정렬 가운데'), `TC12: 문단 모양 카드 (${summaries[1]})`);
   assert(summaries[2].startsWith('표 만들기') && summaries[2].includes('2행 × 2열'), `TC12: 표 카드 (${summaries[2]})`);
   const formatted = await page.evaluate(() => {

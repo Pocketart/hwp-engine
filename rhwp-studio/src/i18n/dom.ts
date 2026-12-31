@@ -1,11 +1,10 @@
 /**
- * 정적 마크업 적용 — `data-i18n*` 속성이 붙은 요소를 현재 로케일로 갱신한다.
+ * Puts the texts of the current language into the static markup: the elements with a `data-i18n*` attribute.
  *
- * 원문 텍스트는 마크업에 그대로 남겨 둔다. 스크립트가 로드되기 전 첫 페인트에도
- * 한국어가 정상으로 보여야 하기 때문이다(무회귀의 일부).
+ * The markup has Korean texts of its own, so that the first paint shows Korean before a script runs.
  */
 
-import { getEffectiveLocale, originalText, t } from './core.ts';
+import { getEffectiveLocale, t } from './core.ts';
 
 /** 텍스트 내용을 바꾸는 속성. */
 const TEXT_ATTR = 'data-i18n';
@@ -20,12 +19,14 @@ const SELECTOR = [TEXT_ATTR, LINES_ATTR, ...ATTR_TARGETS.map((name) => `${TEXT_A
   .map((name) => `[${name}]`)
   .join(',');
 
+/** The elements that have their text already. After that, their text belongs to the program. */
+const translated = new WeakSet<Element>();
+
 /**
- * 주어진 뿌리 아래의 표시 문자열을 현재 로케일로 갱신한다. 두 번 불러도 같다(멱등).
+ * Puts the texts of the current language into all elements below a root.
  *
- * **요소가 아직 원문(초기 문구)을 보이고 있을 때만** 바꾼다. 앱이 그 자리에 현재 상태를 써 넣었으면
- * (상태 표시줄의 `구역: 2 / 3`, `수정` 모드 등) 그 글자는 초기 문구가 아니므로 건드리지 않는다.
- * 원문을 번역한 초기 문구로 덮으면 실제 상태와 다른 표시가 남는다(이슈 #5852 검토 ①).
+ * Each element gets its text only one time. The program can then write its state there, for example
+ * the section `2 / 3` in the status bar, and a second call does not replace it.
  */
 export function applyI18nToDom(root: ParentNode = document): void {
   for (const el of root.querySelectorAll<HTMLElement>(SELECTOR)) {
@@ -34,45 +35,21 @@ export function applyI18nToDom(root: ParentNode = document): void {
   syncDocumentLang();
 }
 
-/** 요소 하나를 갱신한다. 동적으로 만든 요소에 쓴다. */
+/** Puts the texts of the current language into one element, for an element that a script makes. */
 export function applyI18nToElement(el: HTMLElement): void {
+  if (translated.has(el)) return;
+  translated.add(el);
+
   const textKey = el.getAttribute(TEXT_ATTR);
-  if (textKey && showsOriginal(ownText(el), textKey)) setOwnText(el, t(textKey));
+  if (textKey) setOwnText(el, t(textKey));
 
   const linesKey = el.getAttribute(LINES_ATTR);
-  if (linesKey && showsOriginal(el.textContent, linesKey)) setLines(el, t(linesKey));
+  if (linesKey) setLines(el, t(linesKey));
 
   for (const name of ATTR_TARGETS) {
     const key = el.getAttribute(`${TEXT_ATTR}-${name}`);
-    if (key && showsOriginal(el.getAttribute(name), key)) el.setAttribute(name, t(key));
+    if (key) el.setAttribute(name, t(key));
   }
-}
-
-/** 공백·줄바꿈은 마크업 들여쓰기와 `<br>` 재구성에서 달라지므로 비교에서 뺀다. */
-function squash(value: string): string {
-  return value.replace(/\s+/g, '');
-}
-
-/**
- * 요소가 지금 원문을 보이는가. 비어 있거나, 원문이거나, 이미 현재 로케일 값이면 참이다.
- * 원문을 모르는 키(카탈로그에 없음)는 예전처럼 바꾼다 — 결과는 키 폴백이라 도구가 잡는다.
- */
-function showsOriginal(current: string | null, key: string): boolean {
-  if (current === null || squash(current) === '') return true;
-  const original = originalText(key);
-  if (original === undefined) return true;
-  const shown = squash(current);
-  return shown === squash(original) || shown === squash(t(key));
-}
-
-/** 요소가 **직접** 가진 텍스트(자식 요소 안의 글자는 뺀다). */
-function ownText(el: HTMLElement): string {
-  const TEXT_NODE = 3;
-  let text = '';
-  for (const node of Array.from(el.childNodes)) {
-    if (node.nodeType === TEXT_NODE) text += node.nodeValue ?? '';
-  }
-  return text;
 }
 
 /**

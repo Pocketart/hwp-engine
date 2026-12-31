@@ -34,3 +34,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `merged-rows-at-page-end-354` | The same for rows of a merged cell in the middle of the table. |
 | `merged-cells-divided-by-height-62` | A row that has only merged cells is the last row of the page, and the page has space for a part of it. |
 | `rest-of-merged-rows-552` | Such a row continues on the next page with the rest of its height. |
+| `nested-rest-of-merged-cell-297` | The rest of a merged cell of a nested table is higher than the last row of this cell. |

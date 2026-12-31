@@ -31875,6 +31875,17 @@ content_cell_y + pad_top + match cell.vertical_align {
             && !cut.is_block_split
             && !cut.start_cut_is_block;
         let mut complete_rows = complete_frame.then(|| Vec::with_capacity(cut.end_row));
+        let header = physical;
+        let continues_a_merged_cell = |row: usize| {
+            !cut.is_block_split
+                && !cut.start_cut_is_block
+                && (cut.start_row > 0 || !cut.start_cut.is_empty())
+                && child.cells.iter().any(|cell| {
+                    cell.row_span > 1
+                        && usize::from(cell.row) <= cut.start_row
+                        && usize::from(cell.row) + usize::from(cell.row_span) == row + 1
+                })
+        };
         for row in cut.start_row..cut.end_row {
             let start_cut = if row == cut.start_row {
                 cut.start_cut.as_slice()
@@ -31903,6 +31914,23 @@ content_cell_y + pad_top + match cell.vertical_align {
                 content
             };
             physical += row_height;
+            // The painter gives the last row of a merged cell the space for the rest of the cell.
+            if continues_a_merged_cell(row) {
+                if let Some(need) = self.straddle_continuation_demand(
+                    child,
+                    row,
+                    cut.start_row,
+                    &cut.start_cut,
+                    cut.start_cut_is_block,
+                    None,
+                    &resolved_rows,
+                    &[],
+                    styles,
+                    (cut.end_row, cut.end_cut.is_empty()),
+                ) {
+                    physical = physical.max(header + need.required());
+                }
+            }
             if let Some(rows) = complete_rows.as_mut() {
                 rows.push(row_height);
             }

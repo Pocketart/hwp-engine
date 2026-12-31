@@ -319,7 +319,7 @@ impl DocumentCore {
     }
 
     /// 주소가 가리키는 문단 목록과 그 안의 문단 번호.
-    fn bookmark_list_mut(
+    pub(crate) fn bookmark_list_mut(
         &mut self,
         place: &BookmarkPlace,
     ) -> Result<(&mut Vec<Paragraph>, usize), HwpError> {
@@ -351,7 +351,7 @@ impl DocumentCore {
     }
 
     /// 머리말·꼬리말 주소를 그 컨트롤을 가진 본문 문단과 본문에서 시작하는 경로로 바꾼다.
-    fn header_footer_path(
+    pub(crate) fn header_footer_path(
         &self,
         place: &BookmarkPlace,
         hf: BookmarkHeaderFooter,
@@ -366,6 +366,22 @@ impl DocumentCore {
         let mut path = vec![(control, 0, place.para)];
         path.extend_from_slice(&place.cell_path);
         Ok((host, path))
+    }
+
+    /// The paragraph at this place, also in a caption, a note, a header or a footer.
+    pub(crate) fn paragraph_at(&self, place: &BookmarkPlace) -> Option<&Paragraph> {
+        let (host, path) = match place.header_footer {
+            Some(header) => self.header_footer_path(place, header).ok()?,
+            None => (place.para, place.cell_path.clone()),
+        };
+        let section = self.document.sections.get(place.section)?;
+        let mut paragraph = section.paragraphs.get(host)?;
+        for (control, cell, inner) in path {
+            let lists = child_lists(paragraph.controls.get(control)?);
+            let (_, _, list) = lists.into_iter().find(|(own, ..)| *own == cell)?;
+            paragraph = list.get(inner)?;
+        }
+        Some(paragraph)
     }
 
     /// 책갈피를 넣거나 빼면 같은 문단 또는 그 문단의 개체 안에 있는 활성 누름틀의 컨트롤 번호를 맞춘다.

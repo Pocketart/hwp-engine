@@ -55,15 +55,23 @@ fn the_caption_of_an_equation_has_its_number() {
     }
 }
 
+/// Headings and objects in a text box, a cell, a header and a footnote, with codes for the table of contents, with
+/// spaces around the text, without a caption and without a category.
+const CASES: &str = "samples/contents_and_references/hancom-mac-cases.hwpx";
+
 /// Headings and captions with a note, a line break, a tab, special spaces and a number, and empty ones.
 const MORE_CASES: &str = "samples/contents_and_references/hancom-mac-cases-2.hwpx";
 
-/// Hancom's own tables of contents: all lists, headings of an outline level and of a style, and an automatic tab.
-const CONTENTS: [&str; 4] = [
+/// Hancom's own tables of contents: all lists, headings of an outline level, of a style and with a code, and an
+/// automatic tab.
+const CONTENTS: [&str; 7] = [
     HWPX,
     HWP,
     "samples/contents_and_references/hancom-mac-styles.hwpx",
     "samples/contents_and_references/hancom-mac-automatic-tab.hwpx",
+    CASES,
+    "samples/contents_and_references/hancom-mac-cases-codes.hwpx",
+    MORE_CASES,
 ];
 
 fn texts(doc: &HwpDocument) -> Vec<&str> {

@@ -567,14 +567,11 @@ impl DocumentCore {
                 match (target.id, target.control) {
                     (None, _) => true,
                     (Some(_), Some(_)) => false,
-                    (Some(id), None) => {
-                        self.contents_paragraph(&target.place)
-                            .is_some_and(|paragraph| {
-                                first
-                                    .get(&id)
-                                    .is_some_and(|first| !std::ptr::eq(*first, paragraph))
-                            })
-                    }
+                    (Some(id), None) => self.paragraph_at(&target.place).is_some_and(|paragraph| {
+                        first
+                            .get(&id)
+                            .is_some_and(|first| !std::ptr::eq(*first, paragraph))
+                    }),
                 }
             })
             .collect();
@@ -586,12 +583,8 @@ impl DocumentCore {
         );
         for index in missing {
             let target = &mut targets[index];
-            let place = target.place.clone();
-            let (section, at) = (
-                place.section,
-                place.cell_path.last().map_or(place.para, |entry| entry.2),
-            );
-            let Ok(list) = self.contents_list_mut(&place) else {
+            let section = target.place.section;
+            let Ok((list, at)) = self.bookmark_list_mut(&target.place) else {
                 continue;
             };
             let paragraph = &mut list[at];
@@ -607,20 +600,6 @@ impl DocumentCore {
             };
             self.document.sections[section].raw_stream = None;
         }
-    }
-
-    fn contents_paragraph(&self, place: &BookmarkPlace) -> Option<&Paragraph> {
-        let body = self
-            .document
-            .sections
-            .get(place.section)?
-            .paragraphs
-            .get(place.para)?;
-        if place.cell_path.is_empty() {
-            return Some(body);
-        }
-        self.resolve_paragraph_by_path(place.section, place.para, &place.cell_path)
-            .ok()
     }
 
     /// The list of paragraphs that contains the paragraph at this place.
@@ -1141,7 +1120,8 @@ fn old_line(paragraph: &Paragraph, para: usize, field_id: u32) -> Option<OldLine
         }
         _ => None,
     });
-    (!key.is_empty()).then_some(OldLine { para, key, link })
+    // Hancom's program writes no text for a caption that starts with an empty paragraph.
+    (!key.is_empty() || link.is_some()).then_some(OldLine { para, key, link })
 }
 
 /// Finds the old line of each target, and the targets before the table of contents that it must not add.
@@ -1451,7 +1431,8 @@ fn rewrite_line(paragraph: &mut Paragraph, target: &ContentsTarget) -> bool {
                 .iter()
                 .take_while(|ch| ch.is_whitespace())
                 .count();
-            paragraph.replace_field_text(lead, tab - lead, &new, None);
+            let new = if lead > 0 { new.trim_start() } else { &new };
+            paragraph.replace_field_text(lead, tab - lead, new, None);
             forget_tab_widths(paragraph);
             changed = true;
         }

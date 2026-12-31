@@ -52,6 +52,7 @@ import * as _mouse from './input-handler-mouse';
 import * as _table from './input-handler-table';
 import * as _keyboard from './input-handler-keyboard';
 import * as _keys from './key-actions';
+import { changeCellNumbers, type NumberChange } from './cell-numbers';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
 import { PictureCropMode } from './picture-crop-mode';
@@ -2668,6 +2669,10 @@ export class InputHandler {
       selectionBefore: selection ? { mode: 'cellBlock', state: selection } : null,
     });
     return true;
+  }
+
+  changeCellNumbers(change: NumberChange): void {
+    changeCellNumbers.call(this, change);
   }
 
   private getParaFormatTargetsAtCursor(): ParaFormatTarget[] {

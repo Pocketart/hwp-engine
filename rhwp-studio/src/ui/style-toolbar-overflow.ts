@@ -112,7 +112,7 @@ export class StyleToolbarOverflowController {
     this.trigger = trigger;
     this.triggerIcon = triggerIcon;
     this.panel = panel;
-    this.mediaQuery = matchMedia(getLocale() === 'en'
+    this.mediaQuery = matchMedia(getLocale() !== 'ko'
       ? STYLE_TOOLBAR_EN_OVERFLOW_QUERY
       : STYLE_TOOLBAR_OVERFLOW_QUERY);
     this.paragraphButtons = Array.from(

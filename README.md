@@ -235,7 +235,7 @@ const file = new HwpDocument(new Uint8Array(await (await fetch('letter.hwp')).ar
 document.body.innerHTML = file.renderPageSvg(0)
 ```
 
-`rhwp-studio` is a complete editor on top of this package. [npm/editor](npm/editor/README.md) puts it into another page.
+`rhwp-studio` is a complete editor on top of this package. Its interface has 17 languages. [npm/editor](npm/editor/README.md) puts it into another page.
 The npm packages `@rhwp/core` and `@rhwp/editor` come from rhwp and do not have the changes of this fork.
 
 ## What it reads and writes

@@ -1,46 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LOCALE_QUERY_PARAM, resolveLocale } from '../src/i18n/resolve.ts';
+import { directionOf, LANGUAGES, matchLocale } from '../src/i18n/languages.ts';
+import { resolveLocale } from '../src/i18n/resolve.ts';
 
-test('질의 문자열이 저장값과 브라우저 설정보다 앞선다', () => {
-  assert.equal(
-    resolveLocale({ search: `?${LOCALE_QUERY_PARAM}=en`, stored: 'ko', navigator: 'ko-KR' }),
-    'en',
-  );
+test('each language of a system gets the nearest language of the interface', () => {
+  const expected: Record<string, string | null> = {
+    'en-US': 'en', EN: 'en', 'ko-KR': 'ko', ko_KR: 'ko', 'es-MX': 'es', 'es-419': 'es', 'fr-CA': 'fr', 'de-AT': 'de',
+    'pt-PT': 'pt-BR', pt: 'pt-BR', 'pt-BR': 'pt-BR', 'ar-EG': 'ar', 'ur-IN': 'ur', 'hi-IN': 'hi', 'bn-BD': 'bn',
+    zh: 'zh-CN', 'zh-CN': 'zh-CN', 'zh-SG': 'zh-CN', 'zh-Hans-HK': 'zh-CN', 'zh-TW': 'zh-TW', 'zh-HK': 'zh-TW',
+    'zh-MO': 'zh-TW', 'zh-Hant': 'zh-TW', 'zh-Hant-CN': 'zh-TW', 'in-ID': 'id', id: 'id', 'tr-TR': 'tr', 'vi-VN': 'vi',
+    'it-IT': null, nl: null, '': null, '*': null,
+  };
+  for (const [tag, locale] of Object.entries(expected)) assert.equal(matchLocale(tag), locale, tag);
+  assert.equal(matchLocale(null), null);
+  for (const { id } of LANGUAGES) assert.equal(matchLocale(id), id);
 });
 
-test('질의 문자열이 없으면 저장된 사용자 선택을 쓴다', () => {
-  assert.equal(resolveLocale({ search: '', stored: 'en', navigator: 'ko-KR' }), 'en');
+test('the address decides, then the user, then the first known language of the system, then English', () => {
+  assert.equal(resolveLocale({ search: '?lang=ja', stored: 'ko', system: ['fr-FR'] }), 'ja');
+  assert.equal(resolveLocale({ search: '?url=a.hwp', stored: 'ko', system: ['fr-FR'] }), 'ko');
+  assert.equal(resolveLocale({ search: '', stored: null, system: ['nl-NL', 'fr-FR', 'en'] }), 'fr');
+  assert.equal(resolveLocale({ search: '?lang=xx', stored: 'yy', system: ['ko-KR'] }), 'ko');
+  assert.equal(resolveLocale({ search: '?%%%', stored: null, system: ['nl-NL'] }), 'en');
+  assert.equal(resolveLocale({}), 'en');
 });
 
-test('브라우저 설정은 기본으로 따르지 않는다 — 고른 적 없는데 화면이 바뀌면 안 된다', () => {
-  assert.equal(resolveLocale({ search: null, stored: null, navigator: 'en-GB' }), 'ko');
-});
-
-test('preferBrowserLanguage 를 켜면 그때 브라우저 설정을 쓴다', () => {
-  assert.equal(
-    resolveLocale({ search: null, stored: null, navigator: 'en-GB', preferBrowserLanguage: true }),
-    'en',
-  );
-});
-
-test('아무 단서가 없으면 ko 로 떨어진다', () => {
-  assert.equal(resolveLocale({}), 'ko');
-  assert.equal(resolveLocale({ search: '', stored: null, navigator: null }), 'ko');
-});
-
-test('지원하지 않는 값은 무시하고 다음 단계로 넘어간다', () => {
-  assert.equal(resolveLocale({ search: '?lang=ja', stored: 'en', navigator: 'ko' }), 'en');
-  assert.equal(
-    resolveLocale({ search: '?lang=ja', stored: 'zz', navigator: 'ja-JP', preferBrowserLanguage: true }),
-    'ko',
-  );
-});
-
-test('망가진 질의 문자열이 예외를 만들지 않는다', () => {
-  assert.equal(
-    resolveLocale({ search: '?%%%', stored: null, navigator: 'en', preferBrowserLanguage: true }),
-    'en',
-  );
+test('only Arabic and Urdu go from right to left', () => {
+  assert.deepEqual(LANGUAGES.filter(({ id }) => directionOf(id) === 'rtl').map(({ id }) => id), ['ar', 'ur']);
 });

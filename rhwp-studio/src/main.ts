@@ -130,8 +130,7 @@ import { SidePanelController, createDomSidePanelView } from '@/view/side-panel-h
 import { navigateToSearchHit } from '@/ui/find-dialog';
 import { DesktopHost, getDesktopTransport, isDesktopFormat, type DesktopState } from '@/desktop/desktop-host';
 
-// 언어팩 초기화 — 정적 마크업의 라벨을 결정된 로케일로 갱신한다. 카탈로그에 없는 키는
-// 원문(ko)으로 물러나므로 번역이 없는 상태에서도 화면은 도입 전과 같다.
+// The texts of the page change to the language of the user before anything else uses them.
 initI18n();
 
 const desktopTransport = getDesktopTransport(window);

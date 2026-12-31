@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve, extname, join } from 'path';
 import { readFileSync, readFile, stat } from 'fs';
 import { VitePWA } from 'vite-plugin-pwa';
+import { catalogsAtUse, catalogsToIgnore, chunkFileNames, i18nPlugin } from './vite-i18n.ts';
 
 const configDir = import.meta.dirname;
 const pkg = JSON.parse(readFileSync(resolve(configDir, 'package.json'), 'utf-8'));
@@ -87,6 +88,7 @@ export default defineConfig({
     // 현재 약 2.2 MB인 Studio 진입 청크는 허용하되 추가 증가는 계속 알린다.
     chunkSizeWarningLimit: 2500,
     rolldownOptions: {
+      output: { chunkFileNames },
       checks: { bundlerTimings: false },
       onwarn(warning, defaultHandler) {
         const message = warning.message.replaceAll('\\', '/');
@@ -100,6 +102,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    i18nPlugin(),
     {
       name: 'ignore-subsecond-patch-artifacts',
       handleHotUpdate(context) {
@@ -185,8 +188,10 @@ export default defineConfig({
         // WASM (~12 MB) is kept out of precache to avoid blocking SW installation;
         // CacheFirst at runtime still gives offline access after the first load.
         globPatterns: ['**/*.{js,css,html,png,svg,ico,woff,woff2,ttf,otf}'],
+        globIgnores: catalogsToIgnore,
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         runtimeCaching: [
+          catalogsAtUse,
           {
             urlPattern: /\.wasm$/,
             handler: 'CacheFirst',

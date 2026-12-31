@@ -136,11 +136,12 @@ test('title·aria-label·placeholder·value 속성을 바꾼다', () => {
   );
 });
 
-test('번역이 없으면 원문이 그대로 들어간다', () => {
-  withCatalogs({ 'menu.file.open': '열기' }, {}, () => {
+test('the English text replaces the Korean one if the language has no text', () => {
+  withCatalogs({ 'menu.file.open': '열기' }, { 'menu.file.open': 'Open' }, () => {
+    setLocale('ja');
     const el = fakeElement({ 'data-i18n': 'menu.file.open' }, [textNode('열기')]);
     applyI18nToElement(el as never);
-    assert.equal(el.textContent, '열기');
+    assert.equal(el.textContent, 'Open');
   });
 });
 

@@ -1,3 +1,4 @@
+import './support/korean-system.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { requireMemoSuccess, memoTargetPath, validateMemoEdit } from '../src/core/memo-editor.ts';

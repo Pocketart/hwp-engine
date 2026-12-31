@@ -32,7 +32,7 @@ import type { CompareOptions, DiffItem, DiffKind } from '@/compare/types';
 import { clearHistory, deleteHistorySnapshot, getHistoryPayload, listHistoryMeta, saveHistoryIrSnapshot } from '@/history/idb-store';
 import type { DocHistoryEntryMeta } from '@/history/types';
 
-import { t } from '../i18n/index.ts';
+import { getLocale, t } from '../i18n/index.ts';
 const DEFAULT_KINDS: DiffKind[] = ['text', 'table', 'shape', 'image', 'chart', 'paragraphMeta'];
 
 const HISTORY_COMPARE_OPTS: CompareOptions = {
@@ -172,7 +172,7 @@ export class HistoryDialog {
       li.className = 'history-entry';
       if (e.id === this.selectedId) li.classList.add('selected');
       li.dataset.id = e.id;
-      const dt = new Date(e.createdAt).toLocaleString('ko-KR');
+      const dt = new Date(e.createdAt).toLocaleString(getLocale());
       const kindNote = e.storageKind === 'legacy' ? t('dialog.history.refreshList.text') : '';
       li.innerHTML = `<strong>${this.escape(e.label)}</strong><div class="history-entry-meta">${this.escape(e.sourceFileName)} · ${(e.byteLength / 1024).toFixed(1)} KB${kindNote} · ${dt}</div>`;
       li.addEventListener('click', () => {
@@ -188,7 +188,7 @@ export class HistoryDialog {
   private async onSaveSnapshot(): Promise<void> {
     const { wasm } = this.services;
     try {
-      const label = this.labelInput.value.trim() || new Date().toLocaleString('ko-KR');
+      const label = this.labelInput.value.trim() || new Date().toLocaleString(getLocale());
       const snap = buildSnapshotFromWasm(wasm, label, HISTORY_COMPARE_OPTS);
       await saveHistoryIrSnapshot(label, wasm.fileName, snap);
       this.labelInput.value = '';

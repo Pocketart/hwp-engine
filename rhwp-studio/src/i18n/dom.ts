@@ -4,15 +4,16 @@
  * The markup has Korean texts of its own, so that the first paint shows Korean before a script runs.
  */
 
-import { getEffectiveLocale, t } from './core.ts';
+import { getLocale, t } from './core.ts';
+import { directionOf } from './languages.ts';
 
-/** 텍스트 내용을 바꾸는 속성. */
+/** The attribute with the key of the text of an element. */
 const TEXT_ATTR = 'data-i18n';
 
-/** `<br>` 로 나뉜 여러 줄 라벨을 바꾸는 속성. 값의 줄바꿈이 `<br>` 이 된다. */
+/** The attribute with the key of a text of several lines. Each new line becomes a `<br>`. */
 const LINES_ATTR = 'data-i18n-lines';
 
-/** 속성값을 바꾸는 속성 목록: `data-i18n-title` → `title`. */
+/** The attributes that can have a text: `data-i18n-title` has the key for `title`. */
 const ATTR_TARGETS = ['title', 'placeholder', 'aria-label', 'value'] as const;
 
 const SELECTOR = [TEXT_ATTR, LINES_ATTR, ...ATTR_TARGETS.map((name) => `${TEXT_ATTR}-${name}`)]
@@ -53,10 +54,8 @@ export function applyI18nToElement(el: HTMLElement): void {
 }
 
 /**
- * 요소가 **직접** 가진 텍스트만 바꾼다.
- *
- * `textContent` 로 덮으면 아이콘 span 이나 단축키 표시 같은 자식 요소가 사라진다.
- * 자식이 있으면 첫 번째 의미 있는 텍스트 노드만 갈아 끼우고 나머지 직계 텍스트는 비운다.
+ * Changes only the text of the element itself, and keeps its other elements, for example an icon or a shortcut.
+ * The first text node gets the text. The other text nodes become empty.
  */
 function setOwnText(el: HTMLElement, value: string): void {
   const TEXT_NODE = 3;
@@ -73,7 +72,7 @@ function setOwnText(el: HTMLElement, value: string): void {
   for (const extra of meaningful.slice(1)) extra.nodeValue = '';
 }
 
-/** 줄바꿈이 든 값을 텍스트 노드와 `<br>` 로 재구성한다. innerHTML 을 쓰지 않는다. */
+/** Writes the lines as text nodes with a `<br>` between them. */
 function setLines(el: HTMLElement, value: string): void {
   const lines = value.split('\n');
   el.textContent = '';
@@ -84,10 +83,13 @@ function setLines(el: HTMLElement, value: string): void {
 }
 
 /**
- * `<html lang>` 을 화면에 실제로 나타나는 언어에 맞춘다.
- * 접근성 도구와 글꼴 선택이 이 값을 믿으므로, 번역이 없는 로케일을 적지 않는다.
+ * Tells the browser the language and the direction of the interface. Screen readers and the choice of a font use them.
+ * `styles/direction.css` keeps the page of the document from left to right.
  */
 export function syncDocumentLang(): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.lang = getEffectiveLocale();
+  const root = document.documentElement;
+  root.lang = getLocale();
+  root.dir = directionOf(getLocale());
+  root.removeAttribute('data-texts');
 }

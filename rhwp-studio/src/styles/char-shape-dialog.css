@@ -6,6 +6,10 @@
 .cs-dialog {
   width: 520px;
 }
+/* The texts of the other languages are longer than the Korean ones. */
+html:not([lang='ko']) .cs-dialog {
+  width: 560px;
+}
 
 /* 메인 레이아웃: 좌측(탭+컨텐츠) + 우측(버튼) */
 .cs-main-row {
@@ -37,6 +41,7 @@
 
 .cs-right-col .dialog-btn {
   width: 72px;
+  padding-inline: 4px;
   white-space: nowrap;
 }
 

@@ -32663,7 +32663,13 @@ content_cell_y + pad_top + match cell.vertical_align {
 
         // 빈 꼬리 밴드도 이 조각의 실제 행 높이다. 걸침 셀 요구와 비교하기
         // 전에 적용해 typeset의 누적 예약과 같은 높이 공간을 사용한다.
-        if let Some(limit) = start_row_height_override {
+        // If this part cuts the same row again, the row has only the height of its cut. The rest of a
+        // merged cell can be higher than a page, and it goes on in the next parts.
+        let cut_again = start_row + 1 == end_row
+            && !start_cut.is_empty()
+            && !end_cut.is_empty()
+            && end_row_height_override.is_none();
+        if let Some(limit) = start_row_height_override.filter(|_| !cut_again) {
             if start_row < row_count {
                 // 일반 셀의 내용 컷은 남은 내용 최소를 유지한다. 일반 컷을 적을
                 // 슬롯이 없는 병합 행은 전달된 실제 잔여 행 상자를 소비한다.

@@ -36,3 +36,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `rest-of-merged-rows-552` | Such a row continues on the next page with the rest of its height. |
 | `nested-rest-of-merged-cell-297` | The rest of a merged cell of a nested table is higher than the last row of this cell. |
 | `high-declared-height-60` | Only the declared height of the table goes below the page. The line below the table was lost. |
+| `row-on-three-pages-297` | One row starts before a page and ends after it. |

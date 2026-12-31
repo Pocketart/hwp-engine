@@ -3,7 +3,8 @@
 use super::super::helpers::{
     get_textbox_from_shape, logical_paragraph_length, logical_to_text_offset,
 };
-use super::super::queries::rendering::{FocusedPageTreePatch, PageBeforeEdit};
+use super::super::queries::rendering::FocusedPageTreePatch;
+use super::body_edit_pages::BodyEditPages;
 use super::cell_edit_pages::CellEditPages;
 use super::clipboard::text_to_split_logical_offset;
 use super::formatting::restore_para_meta;
@@ -593,7 +594,7 @@ fn relative_paragraph_flow_advance(paragraph: &Paragraph) -> Option<i64> {
 /// 수 있다. 줄 수·높이는 그대로라 `cellFlowChanged=false`가 맞지만 cache patch에는 같은
 /// line signature가 필요하다 (#3137). 첫 HWPX edit의 metric/tag 정규화는 full reflow
 /// fallback이므로 이 helper에서는 start 외의 identity만 비교한다.
-fn line_seg_metrics_match_ignoring_text_start(left: &LineSeg, right: &LineSeg) -> bool {
+pub(super) fn line_seg_metrics_match_ignoring_text_start(left: &LineSeg, right: &LineSeg) -> bool {
     left.vertical_pos == right.vertical_pos
         && left.line_height == right.line_height
         && left.text_height == right.text_height
@@ -1682,45 +1683,6 @@ impl From<FocusedPageTreePatch> for FocusedPagePatchReply {
     }
 }
 
-/// The pages of a paragraph before an edit of its text. If the edit keeps the place and the size of
-/// each line, and the place of the following paragraph, then all pages keep their breaks.
-struct BodyEditPages {
-    pages: Vec<u32>,
-    /// A changed profile can affect every page, even with equal lines.
-    profile: crate::model::provenance::LayoutCompatibilityProfile,
-    lines: Vec<LineSeg>,
-    following: Option<(usize, i32)>,
-    kept: Option<PageBeforeEdit>,
-}
-
-impl BodyEditPages {
-    /// The letters can go to the next line, or come back from it.
-    fn lines_stay(&self, core: &DocumentCore, section_idx: usize, para_idx: usize) -> bool {
-        let paragraphs = &core.document.sections[section_idx].paragraphs;
-        let lines = &paragraphs[para_idx].line_segs;
-        self.profile == core.effective_layout_profile()
-            && lines.len() == self.lines.len()
-            && lines
-                .iter()
-                .zip(&self.lines)
-                .all(|(new, old)| line_seg_metrics_match_ignoring_text_start(new, old))
-            && self.following.is_none_or(|(next, y)| {
-                paragraphs[next]
-                    .line_segs
-                    .first()
-                    .is_some_and(|line| line.vertical_pos == y)
-            })
-    }
-
-    /// The page to paint again, if there is only one.
-    fn single_page(&self) -> Option<u32> {
-        match self.pages.as_slice() {
-            [page] => Some(*page),
-            _ => None,
-        }
-    }
-}
-
 impl DocumentCore {
     pub fn replace_body_text_local_native(
         &mut self,
@@ -1924,151 +1886,6 @@ impl DocumentCore {
             affected_page_index,
             focused_page_patch: focused_page_patch.map(Into::into),
         })
-    }
-
-    fn pages_for_plain_body_edit(
-        &self,
-        section_idx: usize,
-        para_idx: usize,
-        char_offset: usize,
-        delete_count: usize,
-        text: &str,
-    ) -> Option<BodyEditPages> {
-        use crate::model::paragraph::ColumnBreakType;
-        use crate::renderer::pagination::PageItem;
-        use crate::renderer::typeset::TypesetEngine;
-
-        let section = &self.document.sections[section_idx];
-        let para = &section.paragraphs[para_idx];
-        let rendered_paragraphs = self.section_render_paragraphs(section_idx);
-        let rendered = rendered_paragraphs.get(para_idx)?;
-        if self.batch_mode
-            || self.render_normalization.kept_measures.are_forgotten()
-            || self.dirty_sections.iter().any(|&dirty| dirty)
-            || self.pending_pagination_job.is_some()
-            || self.deferred_pagination_descriptor.is_some()
-            || section.section_def.cell_grid().is_some()
-            || self
-                .effective_layout_profile()
-                .legacy_hwp3_stored_geometry()
-            || para.column_type != ColumnBreakType::None
-            || para.line_segs.is_empty()
-            || para.stored_text_partition_is_dirty()
-            || !para.controls.is_empty()
-            || !para.title_marks.is_empty()
-            || !para.orphan_field_ends.is_empty()
-            || para.layout_only_fill_lines != 0
-            || para.hwpx_axis_shift != 0
-            || (delete_count == 0 && text.is_empty())
-            || !para
-                .text
-                .chars()
-                .take(char_offset)
-                .any(|ch| !ch.is_whitespace())
-            || char_offset.checked_add(delete_count)? > para.char_offsets.len()
-            || text.chars().any(char::is_control)
-            || rendered.line_segs != para.line_segs
-            || rendered.text != para.text
-            || rendered.layout_object_projection
-            || rendered.layout_float_band
-            || rendered.layout_stored_first_origin.is_some()
-            || rendered.layout_rebased_body_axis
-            || rendered.source_line_seg_vertical_pos.is_some()
-        {
-            return None;
-        }
-
-        let pages = self.find_pages_for_paragraph(section_idx, para_idx).ok()?;
-        let page_start = self.pagination[..section_idx]
-            .iter()
-            .map(|result| result.pages.len())
-            .sum::<usize>();
-        let pagination = &self.pagination[section_idx];
-        if pages.is_empty()
-            || pagination.hidden_empty_paras.contains(&para_idx)
-            || pagination.pre_emitted_host_paras.contains(&para_idx)
-            || pagination
-                .wrap_around_paras
-                .iter()
-                .any(|wrapped| wrapped.para_index == para_idx)
-        {
-            return None;
-        }
-        for page in &pages {
-            let content = pagination
-                .pages
-                .get((*page as usize).checked_sub(page_start)?)?;
-            for column in &content.column_contents {
-                let mut owns = false;
-                for item in &column.items {
-                    match item {
-                        PageItem::FullParagraph { para_index }
-                        | PageItem::PartialParagraph { para_index, .. }
-                            if *para_index == para_idx =>
-                        {
-                            owns = true;
-                        }
-                        item if item.para_index() == para_idx => return None,
-                        _ => {}
-                    }
-                }
-                let layout = column.zone_layout.as_ref().unwrap_or(&content.layout);
-                if owns
-                    && (column.endnote_flow
-                        || column.computed_paragraphs.contains_key(&para_idx)
-                        || column.host_compositions.contains_key(&para_idx)
-                        || column.wrap_anchors.contains_key(&para_idx)
-                        || column.page_band_flow_starts.contains_key(&para_idx)
-                        || column.inline_flow_plans.contains_key(&para_idx)
-                        || !TypesetEngine::plain_text_edit_keeps_heading_geometry(
-                            rendered_paragraphs,
-                            para_idx,
-                            &column.items,
-                            layout.body_area.height,
-                            self.dpi,
-                        ))
-                {
-                    return None;
-                }
-            }
-        }
-        let following = section.paragraphs[para_idx + 1..]
-            .iter()
-            .enumerate()
-            .find_map(|(offset, p)| {
-                p.line_segs
-                    .first()
-                    .map(|row| (para_idx + 1 + offset, row.vertical_pos))
-            });
-        let kept = match (pages.as_slice(), para.line_segs.len()) {
-            ([page], 1) => self.page_before_edit(*page, section_idx, para_idx),
-            _ => None,
-        };
-        Some(BodyEditPages {
-            pages,
-            profile: self.effective_layout_profile(),
-            lines: para.line_segs.clone(),
-            following,
-            kept,
-        })
-    }
-
-    /// The edited paragraph has its new composed lines, and no line has a new place or size.
-    fn keep_pages_after_body_edit(
-        &mut self,
-        section_idx: usize,
-        para_idx: usize,
-        before: BodyEditPages,
-    ) -> Option<FocusedPageTreePatch> {
-        self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
-        self.mark_paragraph_dirty(section_idx, para_idx);
-        self.forget_kept_positions(section_idx);
-        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx, false);
-        for page in &before.pages {
-            self.invalidate_page_tree_cache_page(*page);
-        }
-        let page = before.single_page()?;
-        self.keep_page_after_edit(page, section_idx, para_idx, before.kept?)
     }
 
     /// The UTF-16 place of a letter for the caret. After the last letter, it is the end of the

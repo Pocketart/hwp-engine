@@ -1,5 +1,6 @@
 // [#6840] 발췌 산출물에서 참조 없는 BinData 를 버린다 — 쪽을 잘라도 파일이 줄지 않던 문제.
 pub(crate) mod bin_data_prune;
+mod body_edit_pages;
 mod border_paint_bands;
 pub(crate) mod border_paint_edit;
 mod border_paint_structure;

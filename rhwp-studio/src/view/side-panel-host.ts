@@ -70,6 +70,8 @@ export class SidePanelController implements SidePanelRegistry {
   private activeId: string | null = null;
   private readonly view: SidePanelView;
   private readonly widths: WidthStore;
+  /** Tells the rail and the menu which panel is open. */
+  onChange?: (activeId: string | null) => void;
 
   constructor(view: SidePanelView, widths: WidthStore = localStorageWidthStore) {
     this.view = view;
@@ -109,6 +111,7 @@ export class SidePanelController implements SidePanelRegistry {
       this.activeId = null;
       this.view.hide();
       this.notify(entry, false);
+      this.onChange?.(null);
       return false;
     }
 
@@ -126,6 +129,7 @@ export class SidePanelController implements SidePanelRegistry {
     this.activeId = id;
     this.view.show(id, entry.spec.title, width);
     this.notify(entry, true);
+    this.onChange?.(id);
     return true;
   }
 
@@ -158,14 +162,17 @@ export function createDomSidePanelView(
 
   const header = document.createElement('div');
   header.className = 'spl-header';
-  const title = document.createElement('span');
+  const title = document.createElement('h2');
   title.className = 'spl-title';
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'spl-close';
+  close.className = 'tb-btn spl-close';
   close.setAttribute('aria-label', closeLabel);
   close.title = closeLabel;
-  close.textContent = '×';
+  const cross = document.createElement('span');
+  cross.className = 'icon icon-close';
+  cross.setAttribute('aria-hidden', 'true');
+  close.append(cross);
   header.append(title, close);
 
   const body = document.createElement('div');

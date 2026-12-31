@@ -18,6 +18,8 @@ import { CanvasView } from '@/view/canvas-view';
 import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
+import { pagePanel } from '@/ui/page-panel';
+import { initSideRail } from '@/ui/side-rail';
 import { initOutlinePanel } from '@/ui/outline-panel';
 import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
@@ -453,8 +455,8 @@ function pruneEmbedChrome(): void {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
   // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
-  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel']) document.getElementById(id)?.remove();
-  document.querySelectorAll('[data-cmd="view:outline"]').forEach((item) => item.remove());
+  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel', 'side-rail']) document.getElementById(id)?.remove();
+  document.querySelectorAll('[data-cmd="view:outline"], [data-sub="panels"]').forEach((item) => item.remove());
   const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
   if (!dropdown) return;
   dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
@@ -473,6 +475,10 @@ for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open'
   const button = document.getElementById(id);
   button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
   button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
+}
+if (sidePanels) {
+  sidePanels.register(pagePanel(commandServices, (command) => { dispatcher.dispatch(command); }));
+  initSideRail(document.getElementById('side-rail')!, sidePanels, eventBus, (command) => { dispatcher.dispatch(command); });
 }
 const documentName = initDocumentName({
   document: wasm,

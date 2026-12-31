@@ -187,6 +187,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | A panel at the left with the headings of the document. Most real documents have no outline styles. For them, the panel finds signs such as "제1장", "Ⅰ.", "□" and numbers in small tables: 229 headings of 252 pages in 11 ms. It reads the document only after a pause in the edits | Done | `e2e/outline-panel.test.mjs`, `tests/document-outline.test.ts` | No |
 | The tools of a table show only while the caret is in a table, and no other tool moves. The rulers, the border of the page and the status bar are quiet. A ruler shows only the page, and its numbers stand between the lines | Done | `e2e/context-tools.test.mjs`, `tests/context-tools.test.ts`, `tests/ruler-label-geometry.test.ts` | No table tools. Dark lines around the rulers |
 | The dark theme is near black, and its greys have no tint. Each text has the contrast of WCAG AA on each surface. The dialogs have the same quiet frame as the panels, without a colored title | Done | `tests/dark-theme.test.ts` | No |
+| A quiet rail at the right opens side panels, one at a time. The first one is the page setup: paper, background and border. Each change is in the document at once, as one step of undo, for this section or for the whole document. Each section keeps its other values. A paper has the size of Hancom's program, also B4, B5, Letter and Legal | Done | `e2e/page-panel.test.mjs`, `tests/page-scope.test.ts` | No |
 
 ## Additions
 

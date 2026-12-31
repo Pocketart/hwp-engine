@@ -47,7 +47,7 @@ export function textPanel(services: CommandServices, dispatch: (command: string)
     const slot = (): number | null => (script.select.value === 'all' ? null : Number(script.select.value));
     const script = selectField({
       label: t('ui.textPanel.script'),
-      choices: SCRIPTS.map((value, index) => [value, t(`dialog.charShape.${SCRIPT_NAMES[index]}`)] as const),
+      choices: SCRIPTS.map((value, index) => [value, t(index === 0 ? 'ui.fontLang.option.all' : `dialog.charShape.${SCRIPT_NAMES[index]}`)] as const),
       onChange: () => show(),
     });
     const font = selectField<string>({

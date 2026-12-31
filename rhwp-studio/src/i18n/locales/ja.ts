@@ -2445,7 +2445,7 @@ export default {
   "ui.fontLang.option.4": "その他",
   "ui.fontLang.option.5": "記号",
   "ui.fontLang.option.6": "ユーザー",
-  "ui.fontLang.option.all": "フォント セット",
+  "ui.fontLang.option.all": "すべて",
   "ui.fontLang.tooltip": "フォントの言語",
   "ui.fontName.tooltip": "フォント",
   "ui.fontSize.tooltip": "フォント サイズ (pt)",

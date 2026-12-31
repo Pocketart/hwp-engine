@@ -93,6 +93,30 @@ runTest('Languages of the interface', async ({ browser }) => {
   }
   await closePage(russian.page);
 
+  setTestCase('The choices of the panels and of the toolbar in French');
+  const french = await open(browser, ['fr']);
+  await loadHwpFile(french.page, DOCUMENT);
+  for (const name of ['text', 'page']) {
+    await french.page.click(`#side-rail [data-panel="${name}"]`);
+    const choices = await french.page.evaluate(() => {
+      const panel = document.querySelector('#side-panel-host');
+      const pen = document.createElement('canvas').getContext('2d');
+      const lists = new Map();
+      for (const tab of [...panel.querySelectorAll('[role=tab]')].filter((one) => one.checkVisibility())) {
+        tab.click();
+        for (const list of [...document.querySelectorAll('#side-panel-host .sp-grid select, #font-lang')].filter((one) => one.checkVisibility())) {
+          const style = getComputedStyle(list);
+          pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const room = list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          lists.set(list, [...list.options].filter((choice) => pen.measureText(choice.text).width > room + 1).map((choice) => choice.text));
+        }
+      }
+      return { lists: lists.size, cut: [...lists.values()].flat() };
+    });
+    assert(choices.lists > 1 && choices.cut.length === 0, `${name}: each choice has room in its field: ${JSON.stringify(choices)}`);
+  }
+  await closePage(french.page);
+
   setTestCase('Arabic');
   const arabic = await open(browser, ['ar-EG']);
   assert(arabic.shown.lang === 'ar' && arabic.shown.dir === 'rtl', `lang=ar dir=rtl: ${JSON.stringify(arabic.shown)}`);

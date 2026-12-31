@@ -2445,7 +2445,7 @@ export default {
   "ui.fontLang.option.4": "Diğer",
   "ui.fontLang.option.5": "Simge",
   "ui.fontLang.option.6": "Kullanıcı",
-  "ui.fontLang.option.all": "Yazı tipi kümesi",
+  "ui.fontLang.option.all": "Tümü",
   "ui.fontLang.tooltip": "Yazı tipi dili",
   "ui.fontName.tooltip": "Yazı tipi",
   "ui.fontSize.tooltip": "Yazı tipi boyutu (pt)",

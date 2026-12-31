@@ -49,6 +49,7 @@ pub mod page_extract;
 mod snapshot_restore;
 mod table_compose;
 mod table_formula;
+pub mod table_of_contents;
 // 구역 나누기·합치기 — 한/글 [쪽-구역 나누기]와 구역 경계 지우기.
 mod section_ops;
 mod table_ops;

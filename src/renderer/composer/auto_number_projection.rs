@@ -32,7 +32,7 @@ pub(crate) fn keep_label_out_of_symbol_slot(marker: &mut ComposedTextRun) {
     marker.neutral_space_origin = None;
 }
 
-fn label(number: &AutoNumber) -> String {
+pub(crate) fn label(number: &AutoNumber) -> String {
     let mut text = String::new();
     if number.prefix_char != '\0' {
         text.push(number.prefix_char);

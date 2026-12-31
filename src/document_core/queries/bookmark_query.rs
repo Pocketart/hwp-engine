@@ -851,7 +851,11 @@ fn child_lists(ctrl: &Control) -> Vec<(usize, &'static str, &[Paragraph])> {
 }
 
 /// `start` 문단에서 연 다단락 필드의 고아 끝 표지: (문단, 그 문단의 고아 끝 번호).
-fn orphan_end_of(paragraphs: &[Paragraph], start: usize, field_id: u32) -> Option<(usize, usize)> {
+pub(crate) fn orphan_end_of(
+    paragraphs: &[Paragraph],
+    start: usize,
+    field_id: u32,
+) -> Option<(usize, usize)> {
     paragraphs
         .iter()
         .enumerate()
@@ -865,7 +869,7 @@ fn orphan_end_of(paragraphs: &[Paragraph], start: usize, field_id: u32) -> Optio
 }
 
 /// 문단 목록의 모든 필드 범위 ((시작 문단, 글자), (끝 문단, 글자)). 끝을 모르는 필드는 시작 자리에서 끝난다.
-fn field_spans(paragraphs: &[Paragraph]) -> Vec<((usize, usize), (usize, usize))> {
+pub(crate) fn field_spans(paragraphs: &[Paragraph]) -> Vec<((usize, usize), (usize, usize))> {
     let mut spans = Vec::new();
     for (para_idx, para) in paragraphs.iter().enumerate() {
         let positions = find_control_text_positions(para);

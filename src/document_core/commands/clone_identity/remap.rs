@@ -163,6 +163,41 @@ pub(crate) fn reidentify_with_allocator(
     })
 }
 
+/// Gives a new number to an object that has none, so that a link can name it.
+pub(crate) fn give_object_id(control: &mut Control, allocator: &mut Allocator) -> Option<u32> {
+    match control {
+        Control::Table(table) => {
+            remap_common_raw(
+                &mut table.common,
+                &mut table.raw_ctrl_data,
+                &mut table.raw_ctrl_seal,
+                allocator,
+            )
+            .ok()?;
+            Some(table.common.instance_id)
+        }
+        Control::Equation(equation) => {
+            remap_common_raw(
+                &mut equation.common,
+                &mut equation.raw_ctrl_data,
+                &mut equation.raw_ctrl_seal,
+                allocator,
+            )
+            .ok()?;
+            Some(equation.common.instance_id)
+        }
+        Control::Picture(picture) => {
+            picture.common.instance_id = allocator.common().ok()?;
+            Some(picture.common.instance_id)
+        }
+        Control::Shape(shape) => {
+            shape.common_mut().instance_id = allocator.common().ok()?;
+            Some(shape.common().instance_id)
+        }
+        _ => None,
+    }
+}
+
 fn subject_common(map: &mut ReferenceMap, old: u32, target: u32) {
     if old != 0 {
         map.add(old, target);

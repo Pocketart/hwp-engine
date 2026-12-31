@@ -1209,4 +1209,16 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::SessionState,
         "Only the copies for the page layout",
     ),
+    (
+        "commands/table_of_contents.rs",
+        "create_table_of_contents_native",
+        Exempt::DelegatesTo("settle_paragraphs"),
+        "Puts the new lines into the section. `settle_paragraphs` sets `raw_stream` to `None`. `give_ids` does the same for each section with a new number.",
+    ),
+    (
+        "commands/table_of_contents.rs",
+        "update_table_of_contents_native",
+        Exempt::DelegatesTo("settle_paragraphs"),
+        "Changes the lines of the field. `settle_paragraphs` sets `raw_stream` to `None`. `give_ids` does the same for each section with a new number.",
+    ),
 ];

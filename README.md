@@ -79,6 +79,18 @@ Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" 
 | Paint one line of a page | 3.8 → 3.7 | 0.1 → 0.1 | 2.2 → 2.3 |
 <!-- end -->
 
+### Formats of letters
+
+Bold, italic, underline, strikethrough, highlight, color, size, font and more, in the same plan:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/formats-faster-dark.svg">
+  <img src="docs/charts/formats-faster-light.svg" alt="How many times faster than rhwp this fork is for 14 formats of letters in a plan with 252 pages" width="100%">
+</picture>
+
+A format that moves no letter takes 0.2 ms: underline, strikethrough, highlight and color. All others take about 19 ms, and about 180 ms in rhwp. In a
+table cell, each format takes 17 to 19 ms. [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-formats-of-letters) has the times for three documents.
+
 ### Many edits, and several people
 
 An agent can make 1,000 edits in one batch, and the pages follow one time at the end:
@@ -153,6 +165,8 @@ Build both versions as in [docs/BUILDING.md](docs/BUILDING.md). Then run:
 CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5
 # Common edits, beside the saved times of HWP for Mac
 CHROME=/usr/bin/chromium node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg
+# Formats of letters
+node measure/formats.mjs rhwp=OLD/pkg rocket-hwp=pkg
 # Many edits in one batch, and several people
 node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg
 # Layout: the programs. Leave out --all for a result in about a minute

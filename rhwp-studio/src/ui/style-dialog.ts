@@ -26,6 +26,7 @@ import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
 import type { CharProperties, ParaProperties } from '@/core/types';
 import { ModalDialog } from './dialog';
+import { deleteStyle } from './style-actions';
 
 import { t } from '../i18n/index.ts';
 interface StyleEntry {
@@ -258,43 +259,12 @@ export class StyleDialog extends ModalDialog {
     ].join('<br>');
   }
 
+  /** The list stays open after it. */
   private handleDelete(): void {
-    if (this.selectedId === 0) {
-      alert(t('dialog.style.handleDelete.message'));
-      return;
-    }
     const style = this.styles.find(s => s.id === this.selectedId);
-    if (!style) return;
-    if (!confirm(t('dialog.style.handleDelete.message.x2fd130', { p1: style.name }))) return;
-    const deletedId = this.selectedId;
-    // [Task #3387] 삭제는 스타일 목록뿐 아니라 그 스타일을 쓰던 전 문단의 style_id 와
-    // 뒤 ID 의 재배정까지 바꾸는 전문서 효과다. 스냅샷이 Document 전체를 담고 복원이
-    // 스타일 해석 캐시까지 재구성하므로(restore_snapshot_native) snapshot 으로 기록한다.
-    // 이 다이얼로그는 삭제 뒤에도 열려 있는 매니저형이라 작업마다 개별 스냅샷이다.
-    try {
-      const ih = this.services?.getInputHandler();
-      if (ih) {
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'deleteStyle',
-          operation: (wasm) => {
-            // 의미상 실패(false)면 throw 해 before==after 무변 스냅샷 엔트리를 막는다.
-            if (!wasm.deleteStyle(deletedId)) {
-              throw new Error('[StyleDialog] 스타일 삭제 실패');
-            }
-            return ih.getPosition();
-          },
-        });
-      } else {
-        this.wasm.deleteStyle(deletedId);
-        this.eventBus.emit('document-changed');
-      }
-      this.selectedId = 0;
-      this.loadStyles();
-      this.updateInfo();
-    } catch (err) {
-      console.warn('[StyleDialog] 삭제 실패:', err);
-    }
+    if (!style || !this.services || !deleteStyle(this.services, style)) return;
+    this.selectedId = 0;
+    this.refresh();
   }
 
   /** 외부에서 스타일 목록 새로고침 (편집/추가 후) */

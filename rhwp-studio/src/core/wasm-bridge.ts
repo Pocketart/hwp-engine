@@ -5135,6 +5135,15 @@ export class WasmBridge {
     return JSON.parse((this.doc as any).replaceOne(query, newText, caseSensitive));
   }
 
+  /** The places in notes, headers and footers. `searchAllText` has the others. */
+  searchNoteHeaderText(query: string, caseSensitive: boolean): import('./find-text').NoteHit[] {
+    return this.doc ? JSON.parse(this.doc.searchNoteHeaderText(query, caseSensitive)) : [];
+  }
+
+  replaceAllInNotesHeaders(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceAllResult {
+    return this.doc ? JSON.parse(this.doc.replaceAllInNotesHeaders(query, newText, caseSensitive)) : { ok: false };
+  }
+
   replaceAll(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceAllResult {
     if (!this.doc || typeof (this.doc as any).replaceAll !== 'function') return { ok: false };
     return JSON.parse((this.doc as any).replaceAll(query, newText, caseSensitive));

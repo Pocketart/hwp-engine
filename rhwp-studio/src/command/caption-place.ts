@@ -28,6 +28,19 @@ const NEW_CAPTION = { captionWidth: Math.round(30 * 283.46), captionSpacing: Mat
 /** The number of the cell that means "the caption" for a table and a shape. In a picture, the caption is cell 0. */
 const CAPTION_CELL = 65534;
 
+export type CaptionPlaceName = keyof typeof CAPTION_PLACES;
+
+/** The place of the caption in the properties of an object or a table. */
+export function captionPlaceOf(props: { hasCaption?: boolean; captionDirection?: unknown; captionVertAlign?: unknown }): CaptionPlaceName | 'none' {
+  if (!props.hasCaption) return 'none';
+  const numberIn = (value: unknown, names: readonly string[]): number => (typeof value === 'number' ? value : names.indexOf(String(value)));
+  const side = numberIn(props.captionDirection, SIDES);
+  const align = numberIn(props.captionVertAlign, ALIGNS);
+  // Above and below, the caption has the whole width, thus the alignment has no effect.
+  const found = Object.entries(CAPTION_PLACES).find(([, place]) => place.side === side && (side >= 2 || place.align === align));
+  return (found?.[0] ?? 'bottom') as CaptionPlaceName;
+}
+
 interface CaptionTarget {
   table: boolean;
   ref: ObjectPropsRef;

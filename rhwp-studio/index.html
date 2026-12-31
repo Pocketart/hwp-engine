@@ -161,10 +161,16 @@
               </div>
             </div>
             <div class="md-item" role="menuitemcheckbox" aria-checked="true" data-cmd="view:outline"><span class="md-icon icon-outline"></span><span class="md-label" data-i18n="ui.outline.title">개요</span></div>
+            <div class="md-item disabled" data-cmd="view:panel-pages"><span class="md-icon icon-page-count"></span><span class="md-label" data-i18n="command.view.panelPages.label">쪽 모양 보기</span></div>
+            <div class="md-item disabled" data-cmd="view:panel-bookmarks"><span class="md-icon icon-bookmark"></span><span class="md-label" data-i18n="command.view.panelBookmarks.label">책갈피 보기</span></div>
             <div class="md-sub" data-sub="panels">
               <span class="md-label" data-i18n="ui.panels.title">작업 창</span><span class="md-arrow">▶</span>
               <div class="md-sub-panel">
+                <div class="md-item disabled" data-cmd="view:panel-text" role="menuitemcheckbox" aria-checked="false" data-panel="text"><span class="md-icon icon-char-shape"></span><span class="md-label" data-i18n="ui.panels.text">글자 모양/문단 모양</span></div>
+                <div class="md-item disabled" data-cmd="view:panel-object" role="menuitemcheckbox" aria-checked="false" data-panel="object"><span class="md-icon icon-obj-props"></span><span class="md-label" data-i18n="ui.panels.object">개체 속성</span></div>
                 <div class="md-item disabled" data-cmd="view:panel-page" role="menuitemcheckbox" aria-checked="false" data-panel="page"><span class="md-icon icon-page-setup"></span><span class="md-label" data-i18n="dialog.pageSetup.matchesPaperPreset.title">편집 용지</span></div>
+                <div class="md-item disabled" data-cmd="view:panel-find" role="menuitemcheckbox" aria-checked="false" data-panel="find"><span class="md-icon icon-find-replace"></span><span class="md-label" data-i18n="ui.panels.find">찾기/찾아 바꾸기</span></div>
+                <div class="md-item disabled" data-cmd="view:panel-review" role="menuitemcheckbox" aria-checked="false" data-panel="review"><span class="md-icon icon-comment"></span><span class="md-label" data-i18n="ui.panels.review">검토</span></div>
               </div>
             </div>
             <div class="md-sep"></div>
@@ -498,6 +504,7 @@
         </div>
         <div class="tb-group" data-gives-way="first">
           <button type="button" class="tb-btn" data-cmd="file:print" title="인쇄 (Ctrl+P)" data-i18n-title="ui.tbPrint.tooltip"><span class="icon icon-print" aria-hidden="true"></span></button>
+          </span>
           <button type="button" class="tb-btn" data-cmd="edit:format-copy" title="모양 복사 (Alt+C)" data-i18n-title="command.edit.formatCopy.tooltip" aria-pressed="false"><span class="icon icon-format-copy" aria-hidden="true"></span></button>
         </div>
         <div class="tb-group" data-gives-way="first">
@@ -627,6 +634,8 @@
         <div class="tb-group">
           <button type="button" class="tb-btn" data-cmd="format:clear" title="글자 서식 지우기" data-i18n-title="command.format.clear.label"><span class="icon icon-clear-format" aria-hidden="true"></span></button>
         </div>
+          </span>
+        </div>
       </div>
 
       <!-- The tools of one context: a note, a header or footer, a picture, or a table. ui/context-tools.ts shows one group. -->
@@ -724,13 +733,21 @@
 
     <!-- 에디터 영역 (눈금자 포함) -->
     <div id="workspace">
-      <nav id="outline-panel" aria-label="개요" data-i18n-aria-label="ui.outline.title">
+      <nav id="outline-panel" aria-label="문서 탐색" data-i18n-aria-label="ui.navigation.title">
         <div class="ol-head">
-          <h2 data-i18n="ui.outline.title">개요</h2>
+          <div class="ol-tabs" role="tablist">
+            <button type="button" class="ol-tab" role="tab" id="ol-tab-headings" data-tab="headings" aria-controls="ol-headings" aria-selected="true" data-i18n="ui.outline.title">개요</button>
+            <button type="button" class="ol-tab" role="tab" id="ol-tab-pages" data-tab="pages" aria-controls="ol-pages" aria-selected="false" tabindex="-1" data-i18n="ui.pages.title">쪽 모양</button>
+            <button type="button" class="ol-tab" role="tab" id="ol-tab-bookmarks" data-tab="bookmarks" aria-controls="ol-bookmarks" aria-selected="false" tabindex="-1" data-i18n="ui.bookmarks.title">책갈피</button>
+          </div>
           <button type="button" class="tb-btn" data-cmd="view:outline" aria-controls="outline-panel" aria-expanded="true" title="개요 닫기" data-i18n-title="ui.outline.close"><span class="icon icon-chevron-left" aria-hidden="true"></span></button>
         </div>
-        <ul id="outline-list"></ul>
-        <p id="outline-note"></p>
+        <div class="ol-body" id="ol-headings" role="tabpanel" aria-labelledby="ol-tab-headings">
+          <ul id="outline-list" class="ol-list"></ul>
+          <p id="outline-note" class="ol-note"></p>
+        </div>
+        <div class="ol-body" id="ol-pages" role="tabpanel" aria-labelledby="ol-tab-pages" hidden></div>
+        <div class="ol-body" id="ol-bookmarks" role="tabpanel" aria-labelledby="ol-tab-bookmarks" hidden></div>
       </nav>
       <button type="button" id="outline-open" data-cmd="view:outline" aria-controls="outline-panel" aria-expanded="false" title="개요 열기" data-i18n-title="ui.outline.open"><span class="icon icon-outline" aria-hidden="true"></span></button>
       <main id="editor-area" aria-label="문서 편집 영역" data-i18n-aria-label="ui.editorArea.ariaLabel">
@@ -743,7 +760,11 @@
         <aside id="side-panel-host" hidden></aside>
       </main>
       <div id="side-rail" role="toolbar" aria-orientation="vertical" aria-label="작업 창" data-i18n-aria-label="ui.panels.title">
+        <button type="button" class="tb-btn" data-cmd="view:panel-text" data-panel="text" aria-controls="side-panel-host" aria-expanded="false" title="글자 모양/문단 모양" data-i18n-title="ui.panels.text"><span class="icon icon-char-shape" aria-hidden="true"></span></button>
+        <button type="button" class="tb-btn" data-cmd="view:panel-object" data-panel="object" aria-controls="side-panel-host" aria-expanded="false" title="개체 속성" data-i18n-title="ui.panels.object"><span class="icon icon-obj-props" aria-hidden="true"></span></button>
         <button type="button" class="tb-btn" data-cmd="view:panel-page" data-panel="page" aria-controls="side-panel-host" aria-expanded="false" title="편집 용지" data-i18n-title="dialog.pageSetup.matchesPaperPreset.title"><span class="icon icon-page-setup" aria-hidden="true"></span></button>
+        <button type="button" class="tb-btn" data-cmd="view:panel-find" data-panel="find" aria-controls="side-panel-host" aria-expanded="false" title="찾기/찾아 바꾸기" data-i18n-title="ui.panels.find"><span class="icon icon-find-replace" aria-hidden="true"></span></button>
+        <button type="button" class="tb-btn" data-cmd="view:panel-review" data-panel="review" aria-controls="side-panel-host" aria-expanded="false" title="검토" data-i18n-title="ui.panels.review"><span class="icon icon-comment" aria-hidden="true"></span></button>
       </div>
     </div>
 

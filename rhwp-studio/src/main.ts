@@ -20,6 +20,10 @@ import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
 import { pagePanel } from '@/ui/page-panel';
 import { initSideRail } from '@/ui/side-rail';
+import { textPanel } from '@/ui/text-panel';
+import { objectPanel } from '@/ui/object-panel';
+import { findPanel } from '@/ui/find-panel';
+import { reviewPanel } from '@/ui/review-panel';
 import { initOutlinePanel } from '@/ui/outline-panel';
 import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
@@ -471,7 +475,12 @@ for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open'
   button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
 }
 if (sidePanels) {
-  sidePanels.register(pagePanel(commandServices, (command) => { dispatcher.dispatch(command); }));
+  const run = (command: string, params?: Record<string, unknown>): void => { dispatcher.dispatch(command, params); };
+  const enabled = (command: string): boolean => dispatcher.isEnabled(command);
+  for (const panel of [
+    textPanel(commandServices, run), objectPanel(commandServices, run, enabled), pagePanel(commandServices, run),
+    findPanel(commandServices, run), reviewPanel(commandServices, run, enabled),
+  ]) sidePanels.register(panel);
   initSideRail(document.getElementById('side-rail')!, sidePanels, eventBus, (command) => { dispatcher.dispatch(command); });
 }
 const documentName = initDocumentName({
@@ -908,6 +917,20 @@ async function initialize(): Promise<void> {
         pageNumber: (page) => wasm.getPageInfo(page).pageNumber || page + 1,
         jump: goToHeading,
         focusText: () => inputHandler?.focus(),
+        pages: {
+          pages: () => (wasm.pageCount > 0 ? wasm.getAllPageInfo() : []),
+          render: (page, canvas, scale) => wasm.renderPageToCanvas(page, canvas, scale),
+          goToPage: (page) => { canvasView?.gotoPage(page); },
+        },
+        bookmarks: {
+          bookmarks: () => wasm.getBookmarks(),
+          pageNumberOf: (section, paragraph) => {
+            const page = wasm.getPageOfPosition(section, paragraph).page;
+            return page === undefined ? null : wasm.getPageInfo(page).pageNumber || page + 1;
+          },
+          goTo: ({ sec, para }) => goToHeading({ section: sec, paragraph: para }),
+          edit: () => { dispatcher.dispatch('insert:bookmark'); },
+        },
       });
     }
 

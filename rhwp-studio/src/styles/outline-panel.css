@@ -26,13 +26,35 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 10px 6px 20px;
+  gap: 4px;
+  padding: 10px 10px 6px 12px;
 }
 
 .ol-head .tb-btn:not(:hover) { background: transparent; color: var(--color-text-secondary); }
-.ol-head h2 { margin: 0; font-size: var(--font-size-md); font-weight: 600; }
+.ol-tabs { display: flex; gap: 2px; min-width: 0; }
+.ol-tab { min-height: 28px; padding: 4px 8px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-text-secondary); font: inherit; white-space: nowrap; cursor: pointer; }
+.ol-tab:hover { background: var(--ui-toolbar-hover); color: var(--color-text); }
+.ol-tab[aria-selected='true'] { background: var(--ui-selected); color: var(--accent-strong); font-weight: 600; }
+.ol-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
-#outline-list {
+.ol-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.ol-body[hidden] { display: none; }
+#ol-pages { display: block; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#ol-pages[hidden] { display: none; }
+#ol-bookmarks > .sp-button { flex: none; align-self: flex-start; margin: 4px 16px 16px; }
+
+/* Small pictures of the pages */
+.ol-pages { display: grid; grid-template-columns: repeat(2, 104px); justify-content: center; gap: 12px 14px; margin: 0; padding: 6px 8px 16px; list-style: none; }
+.ol-page-button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; cursor: pointer; }
+.ol-sheet { display: block; box-sizing: border-box; width: 100%; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--ui-border); }
+.ol-sheet > canvas { display: block; width: 100%; height: 100%; }
+.ol-page-button:hover .ol-sheet { box-shadow: 0 0 0 1px var(--ui-border-strong); }
+.ol-page-button[aria-current] { color: var(--accent-strong); font-weight: 600; }
+.ol-page-button[aria-current] .ol-sheet { box-shadow: 0 0 0 2px var(--accent-primary); }
+.ol-page-button:focus-visible { outline: none; }
+.ol-page-button:focus-visible .ol-sheet { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+.ol-list {
   flex: 0 1 auto;
   min-height: 0;
   margin: 0;
@@ -114,9 +136,9 @@
 
 .ol-page { flex: none; color: var(--color-text-muted); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; font-weight: 400; }
 
-#outline-note { flex: none; margin: 0; padding: 8px 20px 12px; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; word-break: keep-all; }
-#outline-note:empty { display: none; }
-#outline-note.ol-empty { padding-top: 0; color: var(--color-text-secondary); font-size: var(--font-size-base); }
+.ol-note { flex: none; margin: 0; padding: 8px 20px 12px; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; word-break: keep-all; }
+.ol-note:empty { display: none; }
+.ol-note.ol-empty { padding-top: 0; color: var(--color-text-secondary); font-size: var(--font-size-base); }
 
 /* The round button that brings the panel back. On a phone, the button of the status bar does it, because the page needs the room. */
 #outline-open {

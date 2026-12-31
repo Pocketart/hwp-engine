@@ -3,7 +3,7 @@ import { CharShapeDialog } from '@/ui/char-shape-dialog';
 import { ParaShapeDialog } from '@/ui/para-shape-dialog';
 import { NumberingDialog } from '@/ui/numbering-dialog';
 import { StyleDialog } from '@/ui/style-dialog';
-import { StyleEditDialog } from '@/ui/style-edit-dialog';
+import { addStyle, editStyle } from '@/ui/style-actions';
 import { PicturePropsDialog } from '@/ui/picture-props-dialog';
 import { EquationPropertiesDialog } from '@/ui/equation-props-dialog';
 import { TableCellPropsDialog } from '@/ui/table-cell-props-dialog';
@@ -466,34 +466,8 @@ export const formatCommands: CommandDef[] = [
       if (!ih) return;
       const dialog = new StyleDialog(services.wasm, services.eventBus, services);
 
-      // 편집 요청
-      dialog.onEditRequest = (styleId: number) => {
-        const styles = services.wasm.getStyleList();
-        const style = styles.find((s: { id: number }) => s.id === styleId);
-        if (!style) return;
-        const editDlg = new StyleEditDialog(services.wasm, services.eventBus, 'edit', {
-          id: style.id, name: style.name, englishName: style.englishName,
-          type: style.type, nextStyleId: style.nextStyleId,
-        }, undefined, services);
-        editDlg.onSave = () => dialog.refresh();
-        editDlg.show();
-      };
-
-      // 추가 요청
-      dialog.onAddRequest = () => {
-        let baseInfo = {};
-        try {
-          baseInfo = {
-            charProps: ih.getCharProperties(),
-            paraProps: ih.getParaProperties('spacing'),
-          };
-        } catch {
-          baseInfo = {};
-        }
-        const addDlg = new StyleEditDialog(services.wasm, services.eventBus, 'add', undefined, baseInfo, services);
-        addDlg.onSave = () => dialog.refresh();
-        addDlg.show();
-      };
+      dialog.onEditRequest = (styleId) => editStyle(services, styleId, () => dialog.refresh());
+      dialog.onAddRequest = () => addStyle(services, () => dialog.refresh());
 
       // 설정(적용)
       dialog.onApply = (styleId: number) => {

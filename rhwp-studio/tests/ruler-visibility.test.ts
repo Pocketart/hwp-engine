@@ -7,10 +7,10 @@ const responsive = readFileSync(new URL('../src/styles/responsive.css', import.m
   .replace(/\/\*[\s\S]*?\*\//g, '');
 const [screen, print] = responsive.split(/@media\s+print\s*\{/);
 
-// CSS 구조 계약만 검사한다. 실제 viewport·grid 위치 검증은 responsive E2E가 담당한다.
+// Reads only the style sheet. The browser test of the small screens measures the places.
 test('눈금자 20px grid는 모바일·낮은 높이에서도 반응형 override로 교체되지 않는다', () => {
   assert.match(editor, /#editor-area\s*\{[^}]*display:\s*grid;/s);
-  assert.match(editor, /grid-template-columns:\s*20px minmax\(0, 1fr\)/);
+  assert.match(editor, /grid-template-columns:\s*\[ruler\] var\(--ruler-column, 20px\) \[page\] minmax\(0, 1fr\)/);
   assert.match(editor, /grid-template-rows:\s*20px minmax\(0, 1fr\)/);
   assert.doesNotMatch(screen, /#(?:editor-area|h-ruler|v-ruler|ruler-corner)\b/);
 });

@@ -6,6 +6,7 @@
  * The mouse never takes the focus from the text, so the selection stays. Enter and Space open the panel, the down arrow
  * also goes into it, and Escape comes back to the button. A click on an element with `data-closes` closes the panel.
  */
+import { readingKey } from './direction.ts';
 import { placeMenu } from './menu-position.ts';
 
 const FOCUSABLE = 'button, select, input:not([type="color"]):not([type="file"])';
@@ -19,7 +20,8 @@ export function reachableControls(root: Element): HTMLElement[] {
 
 /** Moves the focus from one control to another with the arrow keys. In a text field, the arrow must be at the end of the text. */
 export function moveWithArrows(root: Element, event: KeyboardEvent, keys: { next: string[]; previous: string[] }): boolean {
-  const step = keys.next.includes(event.key) ? 1 : keys.previous.includes(event.key) ? -1 : 0;
+  const key = readingKey(event.key);
+  const step = keys.next.includes(key) ? 1 : keys.previous.includes(key) ? -1 : 0;
   const from = event.target as HTMLElement;
   if (step === 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
   if (from instanceof HTMLInputElement) {

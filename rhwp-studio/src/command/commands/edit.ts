@@ -1,4 +1,4 @@
-import type { CommandDef } from '../types';
+import type { CommandDef, CommandServices } from '../types';
 import { FieldEditDialog } from '@/ui/field-edit-dialog';
 import { FindDialog, navigateToSearchHit } from '@/ui/find-dialog';
 import { GotoDialog } from '@/ui/goto-dialog';
@@ -16,6 +16,25 @@ let historyDialogInstance: HistoryDialog | null = null;
 let compareDialogInstance: CompareDialog | null = null;
 /** 비교/이력 공용 세션 스토어 */
 let compareSessionStore: CompareSessionStore | null = null;
+
+/** The next or the previous result of the last search, also without the dialog. */
+function findAgain(services: CommandServices, forward: boolean): void {
+  if (findDialogInstance?.isOpen()) {
+    if (forward) findDialogInstance.findNext();
+    else findDialogInstance.findPrev();
+    return;
+  }
+  const ih = services.getInputHandler();
+  if (!ih || !FindDialog.lastQuery) return;
+  // The last result is still selected. The one before it starts before this selection.
+  const pos = (forward ? null : ih.getSelection()?.start) ?? ih.getCursorPosition();
+  const hit = services.wasm.searchText(
+    FindDialog.lastQuery, pos.sectionIndex, pos.paragraphIndex, pos.charOffset, forward, FindDialog.lastCaseSensitive,
+    // [#3865] The dialog also finds text in cells.
+    true,
+  );
+  navigateToSearchHit(ih, hit);
+}
 
 export const editCommands: CommandDef[] = [
   {
@@ -165,25 +184,13 @@ export const editCommands: CommandDef[] = [
     label: t('command.edit.findAgain.label'),
     shortcutLabel: 'Ctrl+L',
     canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      if (findDialogInstance && findDialogInstance.isOpen()) {
-        findDialogInstance.findNext();
-      } else if (FindDialog.lastQuery) {
-        // 대화상자 없이 WASM 직접 검색
-        const ih = services.getInputHandler();
-        if (!ih) return;
-        const pos = ih.getCursorPosition();
-        const result = services.wasm.searchText(
-          FindDialog.lastQuery, pos.sectionIndex, pos.paragraphIndex,
-          pos.charOffset, true, FindDialog.lastCaseSensitive,
-          // [#3865] 대화상자와 같은 범위를 본다 — 한쪽만 셀을 다루면 같은 문서에서
-          // Ctrl+F 는 표 안을 찾는데 F3 는 못 찾는 상태가 된다.
-          true,
-        );
-        // 이동 규칙도 대화상자와 공유한다(셀 매치는 셀 좌표로 간다).
-        navigateToSearchHit(ih, result);
-      }
-    },
+    execute: (services) => findAgain(services, true),
+  },
+  {
+    id: 'edit:find-previous',
+    label: t('command.edit.findPrevious.label'),
+    canExecute: (ctx) => ctx.hasDocument,
+    execute: (services) => findAgain(services, false),
   },
   {
     id: 'edit:compare-documents',

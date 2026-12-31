@@ -1,4 +1,6 @@
 import { ModalDialog } from './dialog';
+import { openFormDialog } from './form-dialog';
+import { choiceField, make } from './panel-controls';
 
 import { t } from '../i18n/index.ts';
 class HwpPasswordDialog extends ModalDialog {
@@ -210,4 +212,24 @@ class HwpSavePasswordDialog extends ModalDialog {
 /** 새 암호와 확인 입력을 받아 HWP/HWPX 저장에 한 번만 사용한다. */
 export function showHwpSavePasswordDialog(fileName: string): Promise<string | null> {
   return new HwpSavePasswordDialog(fileName).showAsync();
+}
+
+/** 보안 > 문서 암호 변경 및 해제. `null` is a cancel. */
+export function askPasswordChange(): Promise<'new' | 'remove' | null> {
+  return new Promise((resolve) => {
+    let answer: 'new' | 'remove' | null = null;
+    let wanted: 'new' | 'remove' = 'new';
+    const choice = choiceField({
+      label: t('command.file.passwordChange.label'),
+      choices: [{ value: 'new', text: t('dialog.passwordChange.new') }, { value: 'remove', text: t('dialog.passwordChange.remove') }],
+      onChange: (value) => { wanted = value; },
+    });
+    choice.set('new');
+    openFormDialog({
+      title: t('command.file.passwordChange.label'),
+      parts: [choice.element, make('p', 'sp-note', t('dialog.passwordChange.note'))],
+      confirm: () => { answer = wanted; },
+      onClose: () => resolve(answer),
+    });
+  });
 }

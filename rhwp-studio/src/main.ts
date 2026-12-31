@@ -18,6 +18,8 @@ import { CanvasView } from '@/view/canvas-view';
 import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
+import { pagePanel } from '@/ui/page-panel';
+import { initSideRail } from '@/ui/side-rail';
 import { initOutlinePanel } from '@/ui/outline-panel';
 import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
@@ -40,12 +42,15 @@ import { handleDocumentSelectAllShortcut, isTextEditingTarget } from '@/command/
 import { confirmSaveBeforeReplacingDocument, fileCommands, flushDeferredPaginationBeforeExplicitOutput } from '@/command/commands/file';
 import { exportDocumentWithReportForFormat } from '@/command/save-document-format';
 import { editCommands } from '@/command/commands/edit';
-import { syncClipMenu, syncTextMarkMenu, syncToolboxMenu, viewCommands } from '@/command/commands/view';
+import { syncClipMenu, syncShowPictures, syncTextMarkMenu, syncToolboxMenu, syncWindowParts, viewCommands } from '@/command/commands/view';
 import { formatCommands } from '@/command/commands/format';
 import { insertCommands } from '@/command/commands/insert';
 import { tableCommands } from '@/command/commands/table';
 import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
+import { documentToolCommands } from '@/command/commands/document-tools';
+import { cellReference } from '@/command/block-calculation-plan';
+import { helpCommands } from '@/command/commands/help';
 import { installPwaFileHandling, type FileHandlingWindowLike } from '@/command/pwa-file-handling';
 import {
   isSupportedDocumentFileName,
@@ -59,6 +64,7 @@ import { CommandPalette } from '@/ui/command-palette';
 import { MODAL_DIALOG_CLOSED_EVENT } from '@/ui/dialog';
 import { showHmlImportWarning } from '@/ui/hml-import-warning';
 import { showToast } from '@/ui/toast';
+import { showCommandFailure } from '@/ui/failure-toast';
 import { addRecentDoc, listRecentDocs } from '@/recent/recent-store';
 import { showDropConfirmDialog } from '@/ui/drop-confirm-dialog';
 import { showHwpPasswordDialog } from '@/ui/hwp-password-dialog';
@@ -119,13 +125,17 @@ import type { EmbedRendererRuntimeRequestV1 } from '@/embed/rpc-router';
 import { enrichFontDecisionTrace } from '@/core/font-decision-trace';
 import { DocumentAgentController } from '@/document-agent/controller';
 import { initI18n, t } from '@/i18n/index.ts';
+import { LOCALE_QUERY_PARAM } from '@/i18n/resolve.ts';
+import { initLanguageMenu } from '@/ui/language-menu';
+import { setLanguageRestart } from '@/ui/language-setting';
+import { describeFailure, describeOpenFailure, openFailureReason, UserError } from '@/core/user-error';
+import { keepDocumentForRestart, takeDocumentOfRestart } from '@/recent/document-of-restart';
 import { SidePanelController, createDomSidePanelView } from '@/view/side-panel-host';
 import { deleteStoredAiKeys } from '@/core/stored-ai-keys';
 import { navigateToSearchHit } from '@/ui/find-dialog';
 import { DesktopHost, getDesktopTransport, isDesktopFormat, type DesktopState } from '@/desktop/desktop-host';
 
-// 언어팩 초기화 — 정적 마크업의 라벨을 결정된 로케일로 갱신한다. 카탈로그에 없는 키는
-// 원문(ko)으로 물러나므로 번역이 없는 상태에서도 화면은 도입 전과 같다.
+// The texts of the page change to the language of the user before anything else uses them.
 initI18n();
 
 const desktopTransport = getDesktopTransport(window);
@@ -165,6 +175,7 @@ initThemeSync((effective, mode) => {
 // 저장된 도구 상자(기본/서식) 보이기·숨기기 복원 — 문서 로드와 무관하고, WASM 초기화보다
 // 먼저 반영해야 숨긴 도구 모음이 잠깐 보였다 사라지지 않는다(모듈 스크립트라 DOM 은 이미 파싱됨).
 syncToolboxMenu();
+syncWindowParts();
 initToolbarFit(document.getElementById('toolbar'));
 
 /**
@@ -296,6 +307,7 @@ function getContext(): EditorContext {
     showControlCodes: wasm.getShowControlCodes(),
     showParagraphMarks: wasm.getShowParagraphMarks(),
     isDirty: documentState.isDirty(),
+    hasPassword: wasm.requiresPasswordForSave,
     sourceFormat: hasDoc ? (wasm.getSourceFormat() as 'hwp' | 'hwpx' | 'hml' | 'pdf') : undefined,
   };
 }
@@ -428,6 +440,8 @@ registry.registerAll(insertCommands);
 registry.registerAll(tableCommands);
 registry.registerAll(pageCommands);
 registry.registerAll(toolCommands);
+registry.registerAll(documentToolCommands);
+registry.registerAll(helpCommands);
 
 /**
  * embed 프로파일의 메뉴·도구막대 정리 — index.html은 그대로 두고 부트 시 런타임에
@@ -443,26 +457,27 @@ function pruneEmbedChrome(): void {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
   // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
-  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel']) document.getElementById(id)?.remove();
-  document.querySelectorAll('[data-cmd="view:outline"]').forEach((item) => item.remove());
-  const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
-  if (!dropdown) return;
-  dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
-  // 고아가 된 구분선 정리: 선행 항목이 없거나 구분선끼리 연속이면 제거하고,
-  // 말단에 남은 구분선도 제거한다.
-  dropdown.querySelectorAll('.md-sep').forEach((sep) => {
-    const prev = sep.previousElementSibling;
-    if (!prev || prev.classList.contains('md-sep')) sep.remove();
+  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'language-switch', 'language-menu', 'outline-panel', 'side-rail']) document.getElementById(id)?.remove();
+  document.querySelectorAll('[data-cmd="view:outline"], [data-sub="panels"]').forEach((item) => item.remove());
+  document.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
+  // A submenu and a menu without a command, and a line without an entry before or after it, go too.
+  for (const sub of [...document.querySelectorAll('#menu-bar .md-sub')].reverse()) if (!sub.querySelector('.md-item')) sub.remove();
+  for (const menu of document.querySelectorAll('#menu-bar .menu-item')) if (!menu.querySelector('.md-item')) menu.remove();
+  document.querySelectorAll('#menu-bar .md-sep').forEach((line) => {
+    if (!line.previousElementSibling || !line.nextElementSibling || line.previousElementSibling.classList.contains('md-sep')) line.remove();
   });
-  const last = dropdown.lastElementChild;
-  if (last?.classList.contains('md-sep')) last.remove();
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
 initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
+const markLanguage = initLanguageMenu(dispatcher);
 for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open', 'sb-outline']) {
   const button = document.getElementById(id);
   button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
   button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
+}
+if (sidePanels) {
+  sidePanels.register(pagePanel(commandServices, (command) => { dispatcher.dispatch(command); }));
+  initSideRail(document.getElementById('side-rail')!, sidePanels, eventBus, (command) => { dispatcher.dispatch(command); });
 }
 const documentName = initDocumentName({
   document: wasm,
@@ -516,7 +531,7 @@ function handleAutosaveStatus(status: AutosaveStatus): void {
     if (autosavePreviousMessage === null) {
       autosavePreviousMessage = message.textContent ?? '';
     }
-    message.textContent = '복구용 자동 저장 중...';
+    message.textContent = t('status.autosave.saving');
     return;
   }
 
@@ -525,12 +540,12 @@ function handleAutosaveStatus(status: AutosaveStatus): void {
   autosavePreviousMessage = null;
   let nextMessage: string;
   if (status.state === 'saved') {
-    nextMessage = `${status.encrypted ? '암호화 복구본 자동 저장' : '복구용 자동 저장'} 완료 (${formatBytes(status.byteLength)})`;
+    nextMessage = t(status.encrypted ? 'status.autosave.savedEncrypted' : 'status.autosave.saved', { p1: formatBytes(status.byteLength) });
   } else if (status.state === 'blocked') {
-    // 실패가 아니라 의도된 차단이므로 구분해서 알린다 (#5992).
-    nextMessage = '보호 문서는 복구용 자동 저장을 하지 않습니다';
+    // This is not a failure: the editor keeps no copy of a protected document.
+    nextMessage = t('status.autosave.blocked');
   } else {
-    nextMessage = '복구용 자동 저장 실패';
+    nextMessage = t('status.autosave.failed');
   }
   message.textContent = nextMessage;
   if (restoreTarget !== null && restoreTarget !== nextMessage) {
@@ -563,7 +578,7 @@ function waitForNextPaint(): Promise<void> {
   });
 }
 
-const supersededOpen = new Error('새 문서 열기가 시작되었습니다.');
+const supersededOpen = new Error('Another document opens.');
 const documentOpenSession = new DocumentOpenSession(supersededOpen);
 // 파싱된 문서와 편집 준비를 끝낸 문서는 다를 수 있다.
 let pendingInitialization: { generation: number; signal: AbortSignal } | null = null;
@@ -584,7 +599,7 @@ async function updateLoadProgress(percent: number, label: string, signal: AbortS
   signal.throwIfAborted();
   if (!status) return;
   const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
-  status.textContent = `파일 로딩 ${safePercent}% - ${label}`;
+  status.textContent = t('status.loading.progress', { p1: safePercent, p2: label });
   await waitForNextPaint();
   signal.throwIfAborted();
 }
@@ -620,13 +635,10 @@ async function initialize(): Promise<void> {
   try {
     extensionViewerSettings = await loadExtensionViewerSettings();
     if (extensionViewerSettings.disableExternalWebFonts) {
-      console.info('[main] 외부 웹폰트 사용 안 함 옵션이 켜져 있습니다.');
+      console.info('[main] The option to use no web fonts is on.');
     }
-    msg.textContent = extensionViewerSettings.disableExternalWebFonts
-      ? '로컬 폰트 준비 중...'
-      : '웹폰트 로딩 중...';
+    msg.textContent = t('status.starting');
     await loadWebFonts([], undefined, extensionViewerSettings);  // CSS @font-face 등록 + CRITICAL 폰트만 로드
-    msg.textContent = 'WASM 로딩 중...';
     await wasm.initialize();
     if (import.meta.env.DEV) {
       initRhwpDev(wasm);
@@ -682,7 +694,6 @@ async function initialize(): Promise<void> {
       canvaskitSurfaceRequest,
       renderProfile,
       async (mode, surface) => {
-        msg.textContent = 'CanvasKit 로딩 중...';
         const { CanvasKitLayerRenderer } = await import('@/view/canvaskit-renderer');
         return CanvasKitLayerRenderer.create(mode, surface, {
           requirePreparedFontFamilies: true,
@@ -754,7 +765,7 @@ async function initialize(): Promise<void> {
         },
       },
     );
-    msg.textContent = 'HWP 파일을 선택해주세요.';
+    msg.textContent = t('status.ready');
 
     const container = document.getElementById('scroll-container')!;
     canvasView = new CanvasView(
@@ -798,8 +809,8 @@ async function initialize(): Promise<void> {
         eventBus.emit('command-error', payload);
         if (payload.documentSessionId !== inputHandler?.getCommandErrorState()?.documentSessionId) return;
         showToast({ message: payload.recovery === 'succeeded'
-          ? '명령을 완료하지 못했습니다. 편집 상태를 복구했습니다.'
-          : '편집 상태를 확인할 수 없습니다. 문서를 다시 열어 주세요.' });
+          ? t('error.command.recovered')
+          : t('error.command.unknownState') });
       },
     });
     inputHandler.setEditMode(editMode);
@@ -854,6 +865,7 @@ async function initialize(): Promise<void> {
     inputHandler.setContextMenu(new ContextMenu(dispatcher, registry));
     const commandPalette = new CommandPalette(registry, dispatcher);
     inputHandler.setCommandPalette(commandPalette);
+    eventBus.on('open-command-search', () => commandPalette.open());
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,
@@ -874,6 +886,7 @@ async function initialize(): Promise<void> {
     new MenuBar(document.getElementById('menu-bar')!, eventBus, dispatcher, registry, {
       onMenuOpen: (menuName) => {
         if (menuName === 'file') void renderRecentSubmenu();
+        if (menuName === 'tool') markLanguage();
       },
     });
 
@@ -904,10 +917,10 @@ async function initialize(): Promise<void> {
     setupEventListeners();
     setupModalFocusRestore();
     setupGlobalShortcuts();
-    // 시작 진입점은 순서를 지켜야 한다 — ?url= 로드와 자동저장 복구가 문서를 열 기회를
-    // 먼저 갖고, 아무도 열지 않았을 때만 빈 문서를 연다.
+    // The order is important: the document of a restart, then the one of the address, then a recovered one. The editor
+    // makes an empty document only if no other opened.
     startupDocumentFlow = (async () => {
-      await loadFromUrlParam();
+      if (!await openDocumentOfRestart()) await loadFromUrlParam();
       // embed 프로파일: 자동저장 복구 다이얼로그의 드래프트 복원도 호스트가 감지할 수
       // 없는 문서 교체 경로이므로 띄우지 않는다 (드래프트 기록 자체는 유지).
       if (chromeMode !== 'embed') await offerAutosaveRecoveryIfIdle();
@@ -921,7 +934,7 @@ async function initialize(): Promise<void> {
           eventBus.emit('open-document-bytes', payload);
         },
         notifyUnsupportedFile(fileName) {
-          showLoadError(new Error(`지원하지 않는 파일 형식입니다: ${fileName}. HWP/HWPX/HML 파일만 지원합니다.`));
+          showLoadError(new UserError(`${fileName}: ${unsupportedDocumentMessage(fileName, wasm.hasPdfImportCapability())}`));
         },
         notifyError(error) {
           showLoadErrorUnlessCancelled(error);
@@ -956,8 +969,7 @@ async function initialize(): Promise<void> {
     rendererInitialized = true;
   } catch (error) {
     rendererInitializationError = error instanceof Error ? error.message : String(error);
-    msg.textContent = `WASM 초기화 실패: ${error}`;
-    console.error('[main] WASM 초기화 실패:', error);
+    msg.textContent = describeFailure(t('status.startFailed'), error);
   }
 }
 
@@ -1153,14 +1165,13 @@ function setupFileInput(): void {
         );
         if (!result.ok) {
           showToast({
-            message: `그림 삽입에 실패했습니다.\n${result.error ?? '삽입 위치 또는 이미지 정보를 확인할 수 없습니다.'}`,
+            message: describeFailure(t('error.picture.insert'), result.error),
             durationMs: 6000,
           });
         }
       } catch {
-        console.warn('[drop] 이미지 디코딩 실패:', file.name);
         showToast({
-          message: '그림을 삽입할 수 없습니다.\n브라우저가 이 이미지 파일을 읽지 못했습니다.',
+          message: `${t('error.picture.insert')}\n${t('error.picture.read')}`,
           durationMs: 6000,
         });
       } finally {
@@ -1262,6 +1273,28 @@ let lastAppliedLocalFontGeneration: string | null = null;
 function setupEventListeners(): void {
   sbPage().addEventListener('click', () => {
     dispatcher.dispatch('edit:goto');
+  });
+  sbSection().addEventListener('click', () => { dispatcher.dispatch('edit:goto'); });
+  document.getElementById('sb-mode')!.addEventListener('click', () => {
+    const keys = inputHandler as unknown as { insertMode: boolean } | null;
+    if (!keys) return;
+    keys.insertMode = !keys.insertMode;
+    eventBus.emit('insert-mode-changed', keys.insertMode);
+    inputHandler?.focus();
+  });
+  // Formulas name a cell, for example B3. Nested tables have no such names.
+  const sbCell = document.getElementById('sb-cell')!;
+  eventBus.on('cursor-style-changed', () => {
+    const pos = inputHandler?.getCursorPosition();
+    let name: string | null = null;
+    if (pos && !pos.isTextBox && pos.parentParaIndex !== undefined && pos.cellIndex !== undefined && (pos.cellPath?.length ?? 1) < 2) {
+      try {
+        const cell = wasm.getCellInfo(pos.sectionIndex, pos.parentParaIndex, pos.controlIndex!, pos.cellIndex);
+        name = cellReference(cell.row, cell.col);
+      } catch { /* The caret is in a text box or in a caption. */ }
+    }
+    sbCell.textContent = name ?? '';
+    sbCell.hidden = !name;
   });
   installCredits(document.getElementById('sb-credits')!, () => dispatcher.dispatch('file:about'));
 
@@ -1403,6 +1436,10 @@ function setupEventListeners(): void {
     eventBus.emit('document-view-changed');
   });
 
+  eventBus.on('command-failed', (failure) => {
+    const { label, error } = failure as { label: string; error: unknown };
+    showCommandFailure(label, error);
+  });
   eventBus.on('document-dirty-changed', () => {
     eventBus.emit('command-state-changed');
   });
@@ -1418,7 +1455,7 @@ function setupEventListeners(): void {
     const fi = info as { fieldId: number; fieldType: string; guideName?: string } | null;
     if (fi) {
       const label = fi.guideName || `#${fi.fieldId}`;
-      sbField.textContent = `[누름틀] ${label}`;
+      sbField.textContent = `[${t('dialog.fieldInsert.tab.text')}] ${label}`;
       sbField.style.display = '';
     } else {
       sbField.textContent = '';
@@ -1471,6 +1508,8 @@ function applySavedTextMarkSettings(): void {
   wasm.setShowControlCodes(view.showControlCodes);
   wasm.setShowParagraphMarks(view.showParagraphMarks);
   syncTextMarkMenu(view.showControlCodes, view.showParagraphMarks);
+  wasm.setShowPictures(true);
+  syncShowPictures(true);
   // #2204: 짤림보기(잘림 보기) 저장 설정 복원. clipView=켜짐 => clip 미적용(clipEnabled=false).
   const clipEnabled = !view.clipView;
   wasm.setClipEnabled(clipEnabled);
@@ -1508,12 +1547,12 @@ async function initializeDocument(
     ])];
     lastAppliedLocalFontGeneration = null;
     console.log('[initDoc] 1. 폰트 로딩 시작');
-    await updateLoadProgress(55, '폰트 준비 중...', signal, msg);
+    await updateLoadProgress(55, t('status.loading.fonts'), signal, msg);
     if (currentDocumentFonts.length) {
       await loadWebFonts(currentDocumentFonts, (loaded, total) => {
         if (signal.aborted || !msg) return;
         const fontPercent = total > 0 ? 55 + Math.round((loaded / total) * 20) : 65;
-        msg.textContent = `파일 로딩 ${fontPercent}% - 폰트 로딩 중... (${loaded}/${total})`;
+        msg.textContent = t('status.loading.progress', { p1: fontPercent, p2: `${t('status.loading.fonts')} (${loaded}/${total})` });
       }, extensionViewerSettings);
     }
     console.log('[initDoc] 2. 폰트 로딩 완료');
@@ -1522,15 +1561,15 @@ async function initializeDocument(
     await wasm.prepareFirstLayout(canvasView?.getRenderBackend() ?? 'canvas2d', () => !signal.aborted);
     const layoutMs = performance.now() - layoutStart;
     signal.throwIfAborted();
-    await updateLoadProgress(75, '문서 상태 적용 중...', signal, msg);
+    await updateLoadProgress(75, t('status.loading.view'), signal, msg);
     totalSections = docInfo.sectionCount ?? 1;
     sbSection().textContent = t('ui.sbSection.text', { p1: 1, p2: totalSections });
     applySavedTextMarkSettings();
     console.log('[initDoc] 3. inputHandler deactivate');
     inputHandler?.deactivate();
     console.log('[initDoc] 4. canvasView loadDocument');
-    await updateLoadProgress(82, '페이지 렌더 준비 중...', signal, msg);
-    if (!canvasView) throw new Error('문서 화면이 준비되지 않았습니다.');
+    await updateLoadProgress(82, t('status.loading.view'), signal, msg);
+    if (!canvasView) throw new Error('The view of the document is not ready.');
     const savedZoomFitMode = userSettings.getViewSettings().zoomFitMode;
     await canvasView?.loadDocument();
     signal.throwIfAborted();
@@ -1538,13 +1577,13 @@ async function initializeDocument(
     applySavedZoomFitMode(savedZoomFitMode);
     prepareCanvasKitLocalFonts(docInfo.fontsUsed);
     console.log('[initDoc] 5. toolbar setEnabled');
-    await updateLoadProgress(90, '도구 모음 준비 중...', signal, msg);
+    await updateLoadProgress(90, t('status.loading.view'), signal, msg);
     toolbar?.setEnabled(true);
     console.log('[initDoc] 6. toolbar initFontDropdown + initStyleDropdown');
     toolbar?.initFontDropdown(docInfo.fontsUsed);
     toolbar?.initStyleDropdown();
     console.log('[initDoc] 7. 사전 검증 및 로컬 글꼴 확인');
-    await updateLoadProgress(94, '문서 검증 및 글꼴 확인 중...', signal, msg);
+    await updateLoadProgress(94, t('status.loading.view'), signal, msg);
 
     // #177: HWPX 비표준 lineseg 감지 (진단 로그).
     // #2527: 자동 보정(reflowLinesegs)이 빈-lineseg 문서에서 글리프 좌표를 붕괴시켜
@@ -1566,7 +1605,7 @@ async function initializeDocument(
 
     // 로컬 글꼴 감지 결과가 뷰를 갱신한 뒤에 캐럿을 연결해야 입력 포커스가 재설정과 경합하지 않는다.
     console.log('[initDoc] 8. inputHandler activateWithCaretPosition');
-    await updateLoadProgress(96, '편집 상태 초기화 중...', signal, msg);
+    await updateLoadProgress(96, t('status.loading.view'), signal, msg);
     signal.throwIfAborted();
     inputHandler?.activateWithCaretPosition();
     // 최종 단계 뒤에는 비동기 작업이 없으므로 100% progress paint를 기다리지 않는다.
@@ -1606,38 +1645,38 @@ async function promptLocalFontsIfNeeded(displayName: string): Promise<void> {
  */
 class DocumentOpenCancelledError extends Error {
   constructor() {
-    super('문서 열기가 취소되었습니다.');
+    super(t('error.open.cancelled'));
     this.name = 'DocumentOpenCancelledError';
   }
 }
 
-const PASSWORD_REQUIRED_MESSAGE = '비밀번호가 필요한 암호 문서';
-const PASSWORD_REJECTED_MESSAGE = '비밀번호가 일치하지 않거나 암호화 데이터가 손상되었습니다';
+// The words of the engine
+const PASSWORD_REQUIRED = /비밀번호가 필요한 암호 문서/;
+const PASSWORD_REJECTED = /비밀번호가 일치하지 않거나 암호화 데이터가 손상되었습니다/;
 
 function isDocumentOpenCancelled(error: unknown): error is DocumentOpenCancelledError {
   return error === supersededOpen || error instanceof DocumentOpenCancelledError || (error as { code?: string })?.code === 'PDF_IMPORT_CANCELLED';
 }
 
 function isPasswordRequiredError(error: unknown): boolean {
-  return String(error).includes(PASSWORD_REQUIRED_MESSAGE);
+  return PASSWORD_REQUIRED.test(String(error));
 }
 
 function isPasswordRejectedError(error: unknown): boolean {
-  return String(error).includes(PASSWORD_REJECTED_MESSAGE);
+  return PASSWORD_REJECTED.test(String(error));
 }
 
 function passwordOpenFailure(error: unknown): Error {
   const message = String(error);
-  if (message.includes('지원하지 않는 암호화 방식')) {
-    return new Error('지원하지 않는 암호화 방식의 문서입니다. 지원되는 HWP3/HWP5 암호 문서만 열 수 있습니다.');
+  if (/지원하지 않는 암호화 방식/.test(message)) {
+    return new UserError(t('error.open.encryption'));
   }
   if (message.includes('DRM')) {
-    return new Error('DRM으로 보호된 문서는 지원하지 않습니다.');
+    return new UserError(t('error.open.drm'));
   }
-  // 입력값이 포함될 수 있는 원본 오류는 사용자 화면이나 콘솔에 전달하지 않는다. 현재
-  // 암호화 포맷은 오입력과 암호문 훼손을 암호학적으로 판별할 수 없으므로 안전한 일반
-  // 안내로 축약한다.
-  return new Error('암호화된 문서를 열 수 없습니다. 문서가 손상되었는지 확인하세요.');
+  // The original error can contain the password, so neither the user nor the console gets it. The format cannot tell a wrong
+  // password from a damaged file.
+  return new UserError(t('error.open.encrypted'));
 }
 
 /**
@@ -1675,7 +1714,7 @@ async function openPasswordProtectedDocument(
       // 없다. 두 경우만 재입력 상태로 안내하고, 지원하지 않는 암호화/DRM 등은 원래의
       // 명시적 거부 오류를 유지한다.
       if (isPasswordRejectedError(error)) {
-        retryMessage = '암호가 일치하지 않거나 문서가 손상되었습니다. 다시 입력하세요.';
+        retryMessage = t('error.open.passwordRetry');
         continue;
       }
       throw passwordOpenFailure(error);
@@ -1696,7 +1735,7 @@ async function loadDocumentForOpen(
   validateBeforeOpen?: () => Promise<void>,
 ): Promise<DocumentInfo> {
   if (pdfSource || isPdfInput(data, fileName)) {
-    if (!wasm.hasPdfImportCapability()) throw new Error('PDF_IMPORT_DISABLED: 이 빌드에서는 PDF 가져오기를 사용할 수 없습니다.');
+    if (!wasm.hasPdfImportCapability()) throw new UserError(t('error.open.pdfDisabled'));
     const generation = wasm.documentGeneration;
     let imported: DocumentInfo | undefined;
     await showPdfImportDialog(pdfSource ?? { byteLength: data.byteLength, read: async () => data },
@@ -1745,7 +1784,7 @@ function restoreViewAfterFailedOpen(): void {
 function showLoadErrorUnlessCancelled(error: unknown): void {
   if (error === supersededOpen) return;
   if (isDocumentOpenCancelled(error)) {
-    sbMessage().textContent = '문서 열기를 취소했습니다.';
+    sbMessage().textContent = t('error.open.cancelled');
     restoreViewAfterFailedOpen();
     return;
   }
@@ -1764,11 +1803,11 @@ async function loadFile(
     const startTime = performance.now();
     // 파일 읽기만 감싼다. loadBytes가 여는 PDF 선택 대화창까지 busy를 소유하지 않는다.
     const { pdf, data } = await withBusyCursor(document.documentElement, async () => {
-      await updateLoadProgress(0, '파일 읽는 중...', openSignal);
+      await updateLoadProgress(0, t('status.loading.file'), openSignal);
       const pdf = /\.pdf$/i.test(file.name)
         || isPdfInput(new Uint8Array(await file.slice(0, 1024).arrayBuffer()), file.name);
       const data = pdf ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
-      if (!pdf) await updateLoadProgress(15, '파일 읽기 완료', openSignal);
+      if (!pdf) await updateLoadProgress(15, t('status.loading.file'), openSignal);
       return { pdf, data };
     });
     await loadBytes(data, file.name, options.fileHandle ?? null, startTime, { dataReadProgressShown: true, signal,
@@ -1846,7 +1885,7 @@ async function loadBytes(
     if (pdf) {
       // 선택·재시도 대기는 처리 중이 아니다. 변환 진행은 취소 가능한 PDF 대화창이
       // 표시하며, 성공 뒤의 뷰 초기화부터 아래 busy 범위가 소유한다 (#8398).
-      sbMessage().textContent = 'PDF 가져오기';
+      sbMessage().textContent = t('dialog.options.pdfImportTitle.text');
       await options.validateBeforeOpen?.();
       signal.throwIfAborted();
       imported = await loadDocumentForOpen(data, fileName, signal, options.pdfSource, options.validateBeforeOpen);
@@ -1859,9 +1898,9 @@ async function loadBytes(
       if (!pdf) canvasView?.showBlankPage();
       if (!pdf) {
         if (!options.dataReadProgressShown) {
-          await updateLoadProgress(0, '문서 데이터 준비 중...', signal);
+          await updateLoadProgress(0, t('status.loading.file'), signal);
         }
-        await updateLoadProgress(25, '문서 파싱 및 쪽 계산 중...', signal);
+        await updateLoadProgress(25, t('status.loading.pages'), signal);
         await options.validateBeforeOpen?.();
       }
       signal.throwIfAborted();
@@ -1872,7 +1911,7 @@ async function loadBytes(
         wasm.runInBatch(() => {
           for (const {position, deleteCount, text} of edits) {
             const result = wasm.replaceText(position.sectionIndex, position.paragraphIndex, position.charOffset, deleteCount, text);
-            if (!result.ok) throw new Error('본문 편집을 전체 편집기에 반영할 수 없습니다.');
+            if (!result.ok) throw new Error('The changes of the text do not fit the document.');
           }
         });
         docInfo = wasm.getDocumentInfo();
@@ -1892,7 +1931,7 @@ async function loadBytes(
       // 칸 좌표를 그대로 들고 살아남았다(`cachedTableRef` 는 `{sec, ppi, ci}` 라 문서가
       // 바뀌어도 신선도 검사를 통과한다 — 3184241).
       eventBus.emit('document-swapped');
-      await updateLoadProgress(45, '자동 저장 준비 중...', signal);
+      await updateLoadProgress(45, t('status.loading.pages'), signal);
       forgetConvertedHmlSaveHandle(fileHandle);
       forgetConvertedPdfSaveHandle(fileHandle);
       // Imported PDF handles are retained for identity checks/recent files; resolveSaveTarget
@@ -1916,7 +1955,7 @@ async function loadBytes(
         { fileName: wasm.fileName, sourceFormat: wasm.getSourceFormat() },
         { discardPreviousDraft: true },
       );
-      await updateLoadProgress(50, '문서 초기화 중...', signal);
+      await updateLoadProgress(50, t('status.loading.pages'), signal);
       const elapsed = performance.now() - startTime;
       await initializeDocument(docInfo, fileName, signal, {
         openedText: (pages, layoutMs) => t('ui.sbMessage.filePagesTimed',
@@ -2002,7 +2041,7 @@ async function renderRecentSubmenu(): Promise<void> {
     }
     if (!recentSubmenuExpanded && recents.length > RECENT_SUBMENU_COLLAPSED_LIMIT) {
       frag.append(makeItem({
-        label: `최근 문서 더보기 (${recents.length - RECENT_SUBMENU_COLLAPSED_LIMIT}개)`,
+        label: t('menu.file.moreRecent', { p1: recents.length - RECENT_SUBMENU_COLLAPSED_LIMIT }),
         onClick: () => {
           recentSubmenuExpanded = true;
           void renderRecentSubmenu();
@@ -2012,7 +2051,7 @@ async function renderRecentSubmenu(): Promise<void> {
     const sep = document.createElement('div');
     sep.className = 'md-sep';
     frag.append(sep);
-    frag.append(makeItem({ label: '최근 문서 목록 지우기', cmd: 'file:clear-recent' }));
+    frag.append(makeItem({ label: t('command.file.clearRecent.registryLabel'), cmd: 'file:clear-recent' }));
   }
 
   panel.replaceChildren(frag);
@@ -2042,7 +2081,7 @@ async function offerAutosaveRecoveryIfIdle(): Promise<void> {
     if (viewportSession) return;
     if (choice.action === 'delete-all') {
       await clearAutosaveDrafts();
-      showToast({ message: '복구 후보를 삭제했습니다.', durationMs: 2200 });
+      showToast({ message: t('dialog.recovery.deleted'), durationMs: 2200 });
       return;
     }
 
@@ -2071,7 +2110,7 @@ async function restoreAutosaveDraft(draft: AutosaveDraft): Promise<void> {
       try {
         const unlocked = await RecoveryCipher.unlock(draft, password);
         data = unlocked.data; cipher = unlocked.cipher; break;
-      } catch { retryMessage = '암호가 다르거나 복구본이 변경되었습니다. 다시 확인하세요.'; }
+      } catch { retryMessage = t('dialog.recovery.passwordRetry'); }
       finally { password = ''; }
     }
   }
@@ -2079,7 +2118,7 @@ async function restoreAutosaveDraft(draft: AutosaveDraft): Promise<void> {
     await loadBytes(data, fileName, null, performance.now(), { standardEditor: true, skipRecent: true, recoveryCipher: cipher,
       validateBeforeOpen: async () => {
         if (wasm.documentGeneration !== generation) throw new DocumentOpenCancelledError();
-        if (!sameRecoveryDraft(draft, await getAutosaveDraft(draft.id))) throw new Error('RECOVERY_STALE: 복구본이 삭제되거나 변경되었습니다.');
+        if (!sameRecoveryDraft(draft, await getAutosaveDraft(draft.id))) throw new UserError(t('dialog.recovery.stale'));
         if (wasm.documentGeneration !== generation) throw new DocumentOpenCancelledError();
       },
     });
@@ -2088,7 +2127,7 @@ async function restoreAutosaveDraft(draft: AutosaveDraft): Promise<void> {
   await deleteAutosaveDraft(draft.id);
   documentState.markDirty('autosave-recovered');
   showToast({
-    message: `"${fileName}" 복구본을 열었습니다.\n원본 파일은 자동으로 덮어쓰지 않습니다.`,
+    message: t('dialog.recovery.opened', { p1: fileName }),
     durationMs: 5000,
   });
 }
@@ -2100,7 +2139,7 @@ async function createNewDocument(): Promise<void> {
   const msg = sbMessage();
   try {
     await withBusyCursor(document.documentElement, async () => {
-      msg.textContent = '새 문서 생성 중...';
+      msg.textContent = t('status.newDocument');
       const docInfo = wasm.createNewDocument();
       eventBus.emit('document-swapped');
       prepareCanvasRendererDocument(signal);
@@ -2110,15 +2149,14 @@ async function createNewDocument(): Promise<void> {
         { discardPreviousDraft: true },
       );
       // 빈 문서는 사용자 파일의 원본 글꼴이 없으므로 확인창 없이 바로 편집한다.
-      await initializeDocument(docInfo, t('ui.sbMessage.newDocPages', { p1: docInfo.pageCount }), signal, {
+      await initializeDocument(docInfo, t('ui.sbMessage.filePages', { p1: wasm.fileName, p2: docInfo.pageCount }), signal, {
         suppressLocalFontPrompt: true,
       });
       retireViewportSession();
     });
   } catch (error) {
     if (signal.aborted) return;
-    msg.textContent = `새 문서 생성 실패: ${error}`;
-    console.error('[main] 새 문서 생성 실패:', error);
+    msg.textContent = describeFailure(t('status.newDocumentFailed'), error);
   } finally {
     finishDocumentOpen(signal);
   }
@@ -2130,6 +2168,14 @@ async function createNewDocument(): Promise<void> {
  * 문서를 넘겨받는 진입점(?url=, 자동저장 복구, PWA launch queue)이 이미 문서를 열었으면
  * 건드리지 않는다. embed 프로파일은 호스트가 문서 교체를 통제하므로 제외한다.
  */
+async function openDocumentOfRestart(): Promise<boolean> {
+  const fileHandle = await takeDocumentOfRestart();
+  if (!fileHandle) return false;
+  // A file that is not there now has no message, because the user did not ask for it.
+  const file = await fileHandle.getFile().catch(() => null);
+  return file !== null && loadFile(file, { fileHandle });
+}
+
 async function openBlankDocumentIfIdle(): Promise<void> {
   if (chromeMode === 'embed') return;
   if (documentOpenSession.pending || viewportSession) return;
@@ -2145,6 +2191,23 @@ async function canReplaceCurrentDocument(skipUnsavedGuard?: boolean): Promise<bo
     // 닫히지 않고, 로컬 저장은 호스트 저장소에 반영되지 않은 채 dirty만 해제한다 —
     // 다이얼로그에서 로컬 저장 선택지를 막고, 버릴지/취소할지는 사용자가 고른다.
     allowLocalSave: chromeMode !== 'embed',
+  });
+}
+
+// A new language of the interface needs a restart. The user can save the document first, or keep it open. A desktop program
+// or a page around the editor controls the document itself, so the setting has no button there.
+if (!desktopTransport && chromeMode !== 'embed') {
+  setLanguageRestart(async () => {
+    if (!await canReplaceCurrentDocument()) return false;
+    await keepDocumentForRestart(wasm.currentFileHandle);
+    await autosaveManager.discardCurrentDraft('restart');
+    documentState.markClean('restart');
+    retireViewportSession();
+    const address = new URL(window.location.href);
+    address.searchParams.delete(LOCALE_QUERY_PARAM);
+    window.history.replaceState(null, '', address);
+    window.location.reload();
+    return true;
   });
 }
 
@@ -2171,18 +2234,14 @@ eventBus.on('open-document-bytes', async (payload) => {
   };
   try {
     if (!await canReplaceCurrentDocument(data.skipUnsavedGuard)) {
-      notifyDone(false, '문서 열기가 취소되었습니다.');
+      notifyDone(false, t('error.open.cancelled'));
       return;
     }
     await loadBytes(data.bytes, data.fileName, data.fileHandle);
     notifyDone(true);
   } catch (error) {
-    // #265: WASM 파서 에러 (예: HWP 3.0 미지원) 를 사용자에게 전파
     showLoadErrorUnlessCancelled(error);
-    const msg = isDocumentOpenCancelled(error)
-      ? '문서 열기가 취소되었습니다.'
-      : error instanceof Error ? error.message : String(error);
-    notifyDone(false, msg);
+    notifyDone(false, isDocumentOpenCancelled(error) ? t('error.open.cancelled') : openFailureReason(error) || t('error.open.failed'));
   }
 });
 
@@ -2209,7 +2268,7 @@ async function loadFromUrlParam(): Promise<void> {
   const msg = sbMessage();
 
   try {
-    msg.textContent = '파일 로딩 중...';
+    msg.textContent = t('status.loading.download');
     console.log(`[loadFromUrlParam] ${fileUrl}`);
 
     let response: Response;
@@ -2282,16 +2341,14 @@ async function isFileSchemeAccessAllowed(): Promise<boolean | null> {
  * 확장 컨텍스트의 chrome.tabs.create 로 연다.
  */
 function showFileUrlAccessGuidance(): void {
-  const errMsg = '로컬 파일을 열려면 확장 프로그램의 "파일 URL에 대한 액세스 허용"을 켜야 합니다.\n설정에서 권한을 허용한 뒤 파일을 다시 열어 주세요.';
-  const sb = sbMessage();
-  if (sb) sb.textContent = '파일 로드 실패: 파일 URL 액세스 권한이 필요합니다.';
-  console.error('[main] file:// 로드 실패 — 파일 URL 액세스 미허용 (#1131)');
+  const message = `${t('error.open.failed')}\n${t('error.open.fileUrl')}`;
+  sbMessage().textContent = message;
   showToast({
-    message: errMsg,
-    durationMs: 0, // 사용자가 읽고 직접 닫기
-    confirmLabel: '확인',
+    message,
+    durationMs: 0, // the user closes it
+    confirmLabel: t('dialog.dialog.confirmBtn.text'),
     action: {
-      label: '설정 열기',
+      label: t('error.open.settings'),
       onClick: () => {
         if (typeof chrome !== 'undefined' && chrome.tabs?.create && chrome.runtime?.id) {
           chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
@@ -2309,16 +2366,13 @@ function showFileUrlAccessGuidance(): void {
  * 병행 사용한다.
  */
 function showLoadError(error: unknown): void {
-  const raw = String(error).replace(/^Error:\s*/, '');
-  const errMsg = `파일 로드 실패: ${raw}`;
-  const sb = sbMessage();
-  if (sb) sb.textContent = errMsg;
-  console.error('[main] 파일 로드 실패:', error);
+  const message = describeOpenFailure(error);
+  sbMessage().textContent = message;
   restoreViewAfterFailedOpen();
   showToast({
-    message: errMsg,
-    durationMs: 0, // 에러는 자동 페이드 없음 — 사용자가 읽고 닫기
-    confirmLabel: '확인',
+    message,
+    durationMs: 0, // the user closes it
+    confirmLabel: t('dialog.dialog.confirmBtn.text'),
   });
 }
 
@@ -2355,7 +2409,7 @@ if (desktopTransport) {
         });
       } catch (error) {
         restoreViewAfterFailedOpen();
-        if (isDocumentOpenCancelled(error)) throw new Error('문서 열기가 취소되었습니다.');
+        if (isDocumentOpenCancelled(error)) throw new UserError(t('error.open.cancelled'));
         throw error;
       }
     },
@@ -2363,7 +2417,7 @@ if (desktopTransport) {
       flushDeferredPaginationBeforeExplicitOutput(commandServices, 'desktop-save');
       const artifact = exportDocumentWithReportForFormat(wasm, format);
       if (artifact.contentLoss && artifact.contentLoss.count > 0) {
-        throw new Error(`문서 요소 ${artifact.contentLoss.count}개를 저장 형식에 보존할 수 없습니다.`);
+        throw new UserError(t('error.open.notKept', { p1: artifact.contentLoss.count }));
       }
       return artifact.bytes;
     },
@@ -2384,8 +2438,8 @@ if (desktopTransport) {
       eventBus.emit('command-state-changed');
     },
     lock() {
-      if (documentOpenSession.pending) throw new Error('문서를 여는 중입니다.');
-      if (composing) throw new Error('글자 입력을 마친 뒤 파일 작업을 다시 시도해 주세요.');
+      if (documentOpenSession.pending) throw new UserError(t('desktop.opening'));
+      if (composing) throw new UserError(t('desktop.finishTyping'));
       const focus = document.activeElement;
       const wasInert = document.body.inert;
       const blockShortcuts = (event: KeyboardEvent) => {
@@ -2466,7 +2520,7 @@ installEmbedRuntime({
     async loadFile(data, fileName, skipUnsavedGuard, suppressDialogs) {
       await initPromise;
       if (!await canReplaceCurrentDocument(skipUnsavedGuard)) {
-        throw new Error('문서 열기가 취소되었습니다.');
+        throw new UserError(t('error.open.cancelled'));
       }
       await loadBytes(data, fileName, null, undefined, { suppressDialogs });
       return { pageCount: wasm.pageCount };

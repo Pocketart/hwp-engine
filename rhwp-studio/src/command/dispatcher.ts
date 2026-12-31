@@ -30,11 +30,15 @@ function isBlockedInFormMode(commandId: string, ctx: EditorContext): boolean {
 
 /** 통합 커맨드 디스패처: 메뉴/툴바/키보드 모든 입력의 단일 실행 경로 */
 export class CommandDispatcher {
-  constructor(
-    private registry: CommandRegistry,
-    private services: CommandServices,
-    private eventBus: EventBus,
-  ) {}
+  private registry: CommandRegistry;
+  private services: CommandServices;
+  private eventBus: EventBus;
+
+  constructor(registry: CommandRegistry, services: CommandServices, eventBus: EventBus) {
+    this.registry = registry;
+    this.services = services;
+    this.eventBus = eventBus;
+  }
 
   /**
    * 커맨드 실행.
@@ -72,7 +76,8 @@ export class CommandDispatcher {
       this.eventBus.emit('command-state-changed');
       return { ok: true };
     } catch (err) {
-      console.error(`[CommandDispatcher] 커맨드 실행 실패: ${commandId}`, err);
+      console.error(`[CommandDispatcher] The command failed: ${commandId}`, err);
+      this.eventBus.emit('command-failed', { label: def.label, error: err });
       return { ok: false, reason: 'threw', message: err instanceof Error ? err.message : String(err) };
     }
   }

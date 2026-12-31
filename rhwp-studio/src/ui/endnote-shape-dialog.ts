@@ -5,6 +5,7 @@ import { HWPUNIT_PER_MM } from '@/core/hwp-constants';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CommandServices } from '@/command/types';
 import { applyThroughRouter } from './dialog-apply';
+import { tabRow } from './tabs';
 
 import { t } from '../i18n/index.ts';
 type LineTypeChoice = {
@@ -69,39 +70,33 @@ function normalizeColor(value: string | undefined | null): string {
   return '#000000';
 }
 
-function normalizeEndnotePlacement(value: string | undefined | null): 'documentEnd' | 'sectionEnd' {
-  switch ((value || '').trim()) {
-    case 'sectionEnd':
-    case 'belowText':
-    case 'END_OF_SECTION':
-    case 'BELOW_TEXT':
-      return 'sectionEnd';
-    case 'documentEnd':
-    case 'eachColumn':
-    case 'rightColumn':
-    case 'END_OF_DOCUMENT':
-    case 'EACH_COLUMN':
-    case 'RIGHT_COLUMN':
-    default:
-      return 'documentEnd';
-  }
-}
+export type NoteKind = 'footnote' | 'endnote';
 
-function normalizeEndnoteNumbering(value: string | undefined | null): 'continue' | 'restartSection' {
-  switch ((value || '').trim()) {
-    case 'restartSection':
-    case 'restartPage':
-    case 'ON_SECTION':
-    case 'ON_PAGE':
-    case 'RESTART_SECTION':
-    case 'RESTART_PAGE':
-      return 'restartSection';
-    case 'continue':
-    case 'CONTINUOUS':
-    default:
-      return 'continue';
-  }
-}
+/** The ways to count the notes and their places. The first one is the usual one. */
+const NUMBERING: Record<NoteKind, readonly (readonly [string, string])[]> = {
+  footnote: [
+    ['continue', t('dialog.endnoteShape.radioRow.label')],
+    ['restartPage', t('dialog.footnoteShape.restartPage')],
+    ['restartSection', t('dialog.endnoteShape.radioRow.label.x2696bd')],
+  ],
+  endnote: [
+    ['continue', t('dialog.endnoteShape.radioRow.label')],
+    ['restartSection', t('dialog.endnoteShape.radioRow.label.x2696bd')],
+  ],
+};
+const PLACEMENT: Record<NoteKind, readonly (readonly [string, string])[]> = {
+  footnote: [
+    ['eachColumn', t('dialog.footnoteShape.eachColumn')],
+    ['mergedColumn', t('dialog.footnoteShape.mergedColumn')],
+    ['rightColumn', t('dialog.footnoteShape.rightColumn')],
+  ],
+  endnote: [
+    ['documentEnd', t('dialog.endnoteShape.radioRow.label.xbdca98')],
+    ['sectionEnd', t('dialog.endnoteShape.radioRow.label.xfe867d')],
+  ],
+};
+/** A document can have a value of the other kind of note. The number in the file is the same. */
+const SAME: Record<string, string> = { restartPage: 'restartSection', belowText: 'sectionEnd' };
 
 function hwpToMm(value: number): number {
   return Math.round(value / HWPUNIT_PER_MM * 10) / 10;
@@ -112,9 +107,9 @@ function mmToHwp(value: number, max = 300): number {
   return Math.round(Math.min(max, Math.max(0, value)) * HWPUNIT_PER_MM);
 }
 
-export class EndnoteShapeDialog extends ModalDialog {
-  private readonly radioNameSuffix = ++dialogInstanceSeq;
-  private settings!: EndnoteShapeSettings;
+/** One tab of the dialog: 각주 모양 or 미주 모양. */
+class NoteShapeForm {
+  readonly element = document.createElement('div');
   private numberFormatSelect!: HTMLSelectElement;
   private prefixInput!: HTMLInputElement;
   private suffixInput!: HTMLInputElement;
@@ -133,61 +128,35 @@ export class EndnoteShapeDialog extends ModalDialog {
   private marginTopInput!: HTMLInputElement;
   private noteSpacingInput!: HTMLInputElement;
   private marginBottomInput!: HTMLInputElement;
-  private numberingContinue!: HTMLInputElement;
-  private numberingRestart!: HTMLInputElement;
-  private placementDocument!: HTMLInputElement;
-  private placementSection!: HTMLInputElement;
-  private popupDismissPointerHandler: ((event: PointerEvent) => void) | null = null;
-  private popupDismissFocusHandler: ((event: FocusEvent) => void) | null = null;
+  private readonly before: Partial<EndnoteShapeSettings>;
+  private numbering: HTMLInputElement[] = [];
+  private placement: HTMLInputElement[] = [];
+  private numberSize: HTMLInputElement[] = [];
 
-  constructor(
-    private wasm: WasmBridge,
-    private eventBus: EventBus,
-    private sectionIdx: number,
-    private services?: CommandServices,
-  ) {
-    super(t('dialog.endnoteShape.mmToHwp.title'), 620);
-  }
-
-  show(): void {
-    this.settings = this.wasm.getEndnoteShape(this.sectionIdx);
-    super.show();
-    this.attachPopupDismissHandlers();
-    this.populate();
-  }
-
-  hide(): void {
-    this.detachPopupDismissHandlers();
-    this.closePopupMenus();
-    super.hide();
-  }
-
-  protected createBody(): HTMLElement {
-    const body = document.createElement('div');
-    body.style.cssText = 'padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:560px;';
-
-    const tabs = document.createElement('div');
-    tabs.className = 'dialog-tabs';
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.className = 'dialog-tab active';
-    tab.textContent = t('dialog.endnoteShape.tab.text');
-    tabs.appendChild(tab);
-
-    body.append(
-      tabs,
+  constructor(readonly kind: NoteKind, private readonly settings: EndnoteShapeSettings) {
+    this.element.className = 'note-shape';
+    this.element.append(
       this.numberGroup(),
       this.spacingGroup(),
-      this.numberingGroup(),
-      this.contentNumberGroup(),
-      this.placementGroup(),
+      this.choiceGroup(t('dialog.endnoteShape.group.label.xb48563'), NUMBERING[kind], this.numbering),
+      this.choiceGroup(t(kind === 'footnote' ? 'dialog.footnoteShape.numberSize' : 'dialog.endnoteShape.group.label.x867151'), [
+        ['false', t('dialog.endnoteShape.radioRow.label.xfaa1dd')], ['true', t('dialog.endnoteShape.radioRow.label.x595b92')],
+      ], this.numberSize),
+      this.choiceGroup(t(kind === 'footnote' ? 'dialog.footnoteShape.placement' : 'dialog.endnoteShape.group.label.xe50667'), PLACEMENT[kind], this.placement),
     );
-    return body;
+    this.populate();
+    this.before = this.read();
   }
 
-  protected onConfirm(): boolean {
-    const next: EndnoteShapeSettings = {
-      ...this.settings,
+  /** The settings with the new values, or null if the person changed nothing. A length that nobody touched is not rounded. */
+  changed(): EndnoteShapeSettings | null {
+    const now = this.read();
+    const changes = Object.entries(now).filter(([key, value]) => this.before[key as keyof EndnoteShapeSettings] !== value);
+    return changes.length ? { ...this.settings, ...Object.fromEntries(changes) } : null;
+  }
+
+  private read(): Partial<EndnoteShapeSettings> {
+    return {
       numberFormat: this.numberFormatSelect.value,
       prefixChar: this.prefixInput.value.slice(0, 1),
       suffixChar: this.suffixInput.value.slice(0, 1),
@@ -199,44 +168,16 @@ export class EndnoteShapeDialog extends ModalDialog {
       separatorMarginTop: mmToHwp(parseFloat(this.marginTopInput.value) || 0),
       noteSpacing: mmToHwp(parseFloat(this.noteSpacingInput.value) || 0),
       separatorMarginBottom: mmToHwp(parseFloat(this.marginBottomInput.value) || 0),
-      numbering: this.numberingRestart.checked ? 'restartSection' : 'continue',
-      placement: this.placementSection.checked ? 'sectionEnd' : 'documentEnd',
+      numbering: this.chosen(this.numbering),
+      placement: this.chosen(this.placement),
+      numberCodeSuperscript: this.chosen(this.numberSize) === 'true',
     };
-
-    // [Task #2370] 값이 하나도 안 바뀐 [확인]은 문서를 바꾸지 않는다. `next` 는
-    // `this.settings` 를 펼친 뒤 폼 값으로 덮어쓴 것이므로 `next` 의 모든 키를 대조하면
-    // 원래 설정 전체를 덮는다.
-    //
-    // 주의: 이 판정은 **`next` 가 읽는 폼 컨트롤까지만** 본다. 위 리터럴이 덮지 않는
-    // 설정은 스프레드 값이 그대로라 항상 "같음"으로 나온다. 현재 그런 컨트롤이 둘 있다 —
-    // `numberCodeSuperscript`·`printInlineAfterText`(`contentNumberGroup()` 이 라디오를
-    // 만들지만 이 파일 어디서도 읽지 않는 사전존재 죽은 UI). 지금은 무해하다(어느 쪽
-    // 경로로도 적용된 적이 없다). 다만 나중에 그 설정을 살릴 때 위 리터럴에 추가하지
-    // 않으면, 적용이 안 되는 데서 그치지 않고 **[확인] 자체가 통째로 생략된다.**
-    // 폼 컨트롤을 늘릴 때는 반드시 `next` 에도 함께 넣을 것.
-    const unchanged = (Object.keys(next) as (keyof EndnoteShapeSettings)[])
-      .every((k) => next[k] === this.settings[k]);
-
-    // [미주 모양 이관] snapshot 으로 라우팅(#2077 동형). services 미주입 시 직접 적용 fallback.
-    const apply = () => this.wasm.applyEndnoteShape(this.sectionIdx, next);
-    return applyThroughRouter({
-      services: this.services,
-      label: 'EndnoteShapeDialog',
-      operationType: 'endnoteShape',
-      // 무변경이면 뮤테이션도 기록도 생략(null) — phantom 엔트리·스냅샷 2슬롯 방지.
-      operation: (ih) => {
-        if (unchanged) return null;
-        apply();
-        return ih.getCursorPosition();
-      },
-      fallback: () => { apply(); this.eventBus.emit('document-changed'); },
-    });
   }
 
   private populate(): void {
     this.numberFormatSelect.value = this.settings.numberFormat || 'digit';
     this.prefixInput.value = this.settings.prefixChar || '';
-    this.suffixInput.value = this.settings.suffixChar || ')';
+    this.suffixInput.value = this.settings.suffixChar ?? ')';
     this.separatorCheck.checked = this.settings.separatorEnabled !== false;
     this.setLineTypeValue(this.settings.separatorLineType ?? 1);
     this.setLineWidthValue(this.settings.separatorLineWidth ?? 1);
@@ -248,8 +189,9 @@ export class EndnoteShapeDialog extends ModalDialog {
     this.marginTopInput.value = String(hwpToMm(this.settings.separatorMarginTop || 0));
     this.noteSpacingInput.value = String(hwpToMm(this.settings.noteSpacing || 0));
     this.marginBottomInput.value = String(hwpToMm(this.settings.separatorMarginBottom || 0));
-    this.setNumberingRadio(normalizeEndnoteNumbering(this.settings.numbering));
-    this.setPlacementRadio(normalizeEndnotePlacement(this.settings.placement));
+    this.choose(this.numbering, this.settings.numbering);
+    this.choose(this.placement, this.settings.placement);
+    this.choose(this.numberSize, String(this.settings.numberCodeSuperscript === true));
     this.updateSeparatorEnabled();
   }
 
@@ -312,47 +254,29 @@ export class EndnoteShapeDialog extends ModalDialog {
     this.marginBottomInput = this.numberInput(2, 0, 100, 0.5);
     group.append(
       this.row(this.label(t('dialog.endnoteShape.label.label.x18d59b')), this.withUnit(this.marginTopInput, 'mm')),
-      this.row(this.label(t('dialog.endnoteShape.label.label.xbe46f6')), this.withUnit(this.noteSpacingInput, 'mm')),
+      this.row(this.label(t(this.kind === 'footnote' ? 'dialog.footnoteShape.between' : 'dialog.endnoteShape.label.label.xbe46f6')), this.withUnit(this.noteSpacingInput, 'mm')),
       this.row(this.label(t('dialog.endnoteShape.label.label.x1aae4d')), this.withUnit(this.marginBottomInput, 'mm')),
     );
     return group;
   }
 
-  private numberingGroup(): HTMLElement {
-    const group = this.group(t('dialog.endnoteShape.group.label.xb48563'));
-    this.numberingContinue = this.radio(`endnote-numbering-${this.radioNameSuffix}`, 'continue');
-    this.numberingRestart = this.radio(`endnote-numbering-${this.radioNameSuffix}`, 'restartSection');
-    this.numberingContinue.checked = true;
-    this.numberingContinue.defaultChecked = true;
-    group.append(
-      this.radioRow(this.numberingContinue, t('dialog.endnoteShape.radioRow.label')),
-      this.radioRow(this.numberingRestart, t('dialog.endnoteShape.radioRow.label.x2696bd')),
-    );
+  private choiceGroup(title: string, choices: readonly (readonly [string, string])[], inputs: HTMLInputElement[]): HTMLElement {
+    const group = this.group(title);
+    const name = `note-choice-${++dialogInstanceSeq}`;
+    for (const [value, label] of choices) {
+      const input = this.radio(name, value);
+      inputs.push(input);
+      group.append(this.radioRow(input, label));
+    }
     return group;
   }
 
-  private contentNumberGroup(): HTMLElement {
-    const group = this.group(t('dialog.endnoteShape.group.label.x867151'));
-    const normal = this.radio(`endnote-content-number-${this.radioNameSuffix}`, 'normal');
-    const small = this.radio(`endnote-content-number-${this.radioNameSuffix}`, 'small');
-    normal.checked = true;
-    normal.defaultChecked = true;
-    small.disabled = true;
-    group.append(this.radioRow(normal, t('dialog.endnoteShape.radioRow.label.xfaa1dd')), this.radioRow(small, t('dialog.endnoteShape.radioRow.label.x595b92')));
-    return group;
+  private choose(inputs: HTMLInputElement[], value: string): void {
+    (inputs.find((one) => one.value === value) ?? inputs.find((one) => one.value === SAME[value]) ?? inputs[0]).checked = true;
   }
 
-  private placementGroup(): HTMLElement {
-    const group = this.group(t('dialog.endnoteShape.group.label.xe50667'));
-    this.placementDocument = this.radio(`endnote-placement-${this.radioNameSuffix}`, 'documentEnd');
-    this.placementSection = this.radio(`endnote-placement-${this.radioNameSuffix}`, 'sectionEnd');
-    this.placementDocument.checked = true;
-    this.placementDocument.defaultChecked = true;
-    group.append(
-      this.radioRow(this.placementDocument, t('dialog.endnoteShape.radioRow.label.xbdca98')),
-      this.radioRow(this.placementSection, t('dialog.endnoteShape.radioRow.label.xfe867d')),
-    );
-    return group;
+  private chosen(inputs: HTMLInputElement[]): string {
+    return (inputs.find((one) => one.checked) ?? inputs[0]).value;
   }
 
   private updateSeparatorEnabled(): void {
@@ -368,22 +292,6 @@ export class EndnoteShapeDialog extends ModalDialog {
       this.lineColorButton,
     ]) {
       el.disabled = !enabled;
-    }
-  }
-
-  private setNumberingRadio(numbering: 'continue' | 'restartSection'): void {
-    this.numberingContinue.checked = numbering === 'continue';
-    this.numberingRestart.checked = numbering === 'restartSection';
-    if (!this.numberingContinue.checked && !this.numberingRestart.checked) {
-      this.numberingContinue.checked = true;
-    }
-  }
-
-  private setPlacementRadio(placement: 'documentEnd' | 'sectionEnd'): void {
-    this.placementDocument.checked = placement === 'documentEnd';
-    this.placementSection.checked = placement === 'sectionEnd';
-    if (!this.placementDocument.checked && !this.placementSection.checked) {
-      this.placementDocument.checked = true;
     }
   }
 
@@ -760,37 +668,7 @@ export class EndnoteShapeDialog extends ModalDialog {
     menu.style.display = nextDisplay;
   }
 
-  private attachPopupDismissHandlers(): void {
-    if (this.popupDismissPointerHandler || this.popupDismissFocusHandler) return;
-    this.popupDismissPointerHandler = (event: PointerEvent) => {
-      if (this.isPopupTarget(event.target)) return;
-      this.closePopupMenus();
-    };
-    this.popupDismissFocusHandler = (event: FocusEvent) => {
-      if (this.isPopupTarget(event.target)) return;
-      this.closePopupMenus();
-    };
-    document.addEventListener('pointerdown', this.popupDismissPointerHandler, true);
-    document.addEventListener('focusin', this.popupDismissFocusHandler, true);
-  }
-
-  private detachPopupDismissHandlers(): void {
-    if (this.popupDismissPointerHandler) {
-      document.removeEventListener('pointerdown', this.popupDismissPointerHandler, true);
-      this.popupDismissPointerHandler = null;
-    }
-    if (this.popupDismissFocusHandler) {
-      document.removeEventListener('focusin', this.popupDismissFocusHandler, true);
-      this.popupDismissFocusHandler = null;
-    }
-  }
-
-  private isPopupTarget(target: EventTarget | null): boolean {
-    return target instanceof HTMLElement
-      && Boolean(target.closest('[data-endnote-popup-root="1"]'));
-  }
-
-  private closePopupMenus(): void {
+  closePopupMenus(): void {
     for (const menu of [this.lineTypeMenu, this.lineWidthMenu, this.lineColorMenu]) {
       if (menu) menu.style.display = 'none';
     }
@@ -826,5 +704,74 @@ export class EndnoteShapeDialog extends ModalDialog {
     label.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0;font-size:13px;';
     label.append(input, document.createTextNode(labelText));
     return label;
+  }
+}
+
+/** 입력 > 주석 > 각주/미주 모양: two tabs for the section of the caret. OK writes both as one step of undo. */
+export class NoteShapeDialog extends ModalDialog {
+  private forms: NoteShapeForm[] = [];
+
+  constructor(
+    private readonly wasm: WasmBridge,
+    private readonly eventBus: EventBus,
+    private readonly section: number,
+    private readonly first: NoteKind,
+    private readonly services?: CommandServices,
+  ) {
+    super(t('dialog.footnoteShape.title'), 620);
+  }
+
+  protected createBody(): HTMLElement {
+    this.forms = [
+      new NoteShapeForm('footnote', this.wasm.getFootnoteShape(this.section)),
+      new NoteShapeForm('endnote', this.wasm.getEndnoteShape(this.section)),
+    ];
+    const tabs = tabRow(this.forms.map((form) => ({
+      id: form.kind,
+      title: t(form.kind === 'footnote' ? 'dialog.footnoteShape.tab' : 'dialog.endnoteShape.tab.text'),
+      panel: form.element,
+    })), this.first, () => this.closePopupMenus());
+    const body = document.createElement('div');
+    body.append(tabs, ...this.forms.map((form) => form.element));
+    return body;
+  }
+
+  show(): void {
+    super.show();
+    document.addEventListener('pointerdown', this.dismissPopup, true);
+    document.addEventListener('focusin', this.dismissPopup, true);
+  }
+
+  hide(): void {
+    document.removeEventListener('pointerdown', this.dismissPopup, true);
+    document.removeEventListener('focusin', this.dismissPopup, true);
+    super.hide();
+  }
+
+  private readonly dismissPopup = (event: Event): void => {
+    if (!(event.target as Element | null)?.closest?.('[data-endnote-popup-root="1"]')) this.closePopupMenus();
+  };
+
+  private closePopupMenus(): void {
+    for (const form of this.forms) form.closePopupMenus();
+  }
+
+  protected onConfirm(): boolean {
+    const [footnote, endnote] = this.forms.map((form) => form.changed());
+    const apply = (): void => {
+      if (footnote) this.wasm.applyFootnoteShape(this.section, footnote);
+      if (endnote) this.wasm.applyEndnoteShape(this.section, endnote);
+    };
+    return applyThroughRouter({
+      services: this.services,
+      label: 'NoteShapeDialog',
+      operationType: 'noteShape',
+      operation: (ih) => {
+        if (!footnote && !endnote) return null;
+        apply();
+        return ih.getCursorPosition();
+      },
+      fallback: () => { apply(); this.eventBus.emit('document-changed'); },
+    });
   }
 }

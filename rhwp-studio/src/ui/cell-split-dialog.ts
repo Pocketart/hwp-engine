@@ -100,7 +100,7 @@ export class CellSplitDialog {
     rowLabel.htmlFor = 'csd-row-check';
     rowLabel.className = 'dialog-label';
     rowLabel.textContent = t('dialog.cellSplit.rowLabel.text');
-    rowLabel.style.textAlign = 'left';
+    rowLabel.style.textAlign = 'start';
     this.rowInput = document.createElement('input');
     this.rowInput.type = 'number';
     this.rowInput.className = 'dialog-input';
@@ -128,7 +128,7 @@ export class CellSplitDialog {
     colLabel.htmlFor = 'csd-col-check';
     colLabel.className = 'dialog-label';
     colLabel.textContent = t('dialog.cellSplit.colLabel.text');
-    colLabel.style.textAlign = 'left';
+    colLabel.style.textAlign = 'start';
     this.colInput = document.createElement('input');
     this.colInput.type = 'number';
     this.colInput.className = 'dialog-input';

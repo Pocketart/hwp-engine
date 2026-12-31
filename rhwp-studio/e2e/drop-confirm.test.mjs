@@ -56,7 +56,7 @@ runTest('드래그&드롭 확인 대화상자 경계', async ({ page }) => {
   await screenshot(page, 'drop-doc-no-dialog');
   // 더미 바이트라 로드는 실패한다 — 실패 알림(토스트)이 로딩 분기 진입의 흔적이다.
   const attempted = await page.evaluate(
-    () => document.body.textContent?.includes('파일 로드 실패') ?? false,
+    () => document.body.textContent?.includes('파일을 열지 못했습니다') ?? false,
   );
   assert(attempted, '문서 드롭이 곧바로 로딩을 시도해야 함');
 

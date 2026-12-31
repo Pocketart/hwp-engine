@@ -8,7 +8,7 @@ import { assertShowsText } from './support/i18n-text.ts';
 const source = (name: string) => readFileSync(new URL(`../src/ui/${name}`, import.meta.url), 'utf8');
 
 const TAB_DIALOGS: Record<string, string[]> = {
-  'picture-props-dialog.ts': ['기본', '여백/캡션', '선', '채우기', '글상자', '그림', '그림자', '반사', '네온', '열은 테두리'],
+  'picture-props-dialog.ts': ['기본', '여백/캡션', '선', '채우기', '글상자', '그림', '그림자', '반사', '네온', '옅은 테두리'],
   'equation-props-dialog.ts': ['기본', '여백/캡션', '수식'],
   'char-shape-dialog.ts': ['기본', '확장', '테두리/배경'],
   'para-shape-dialog.ts': ['기본', '확장', '탭 설정', '테두리/배경'],

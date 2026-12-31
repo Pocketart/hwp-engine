@@ -31,6 +31,7 @@ import type { DocumentPosition } from '@/core/types';
 import { showConfirm } from '@/ui/confirm-dialog';
 import { tryConfirmDeleteHyperlink } from './input-handler-hyperlink-delete';
 import type { NavigationKeyInput } from './navigation-keymap';
+import { t } from '../i18n/index.ts';
 
 /**
  * [#2548] WASM 삭제/조회 count 는 Rust `Paragraph::delete_text_at` 의 char(Unicode
@@ -115,8 +116,6 @@ function overwrittenTextAt(this: any, pos: DocumentPosition, text: string): stri
   }
 }
 
-const FOOTNOTE_DELETE_TITLE = '각주 삭제';
-const FOOTNOTE_DELETE_MESSAGE = '각주를 삭제하시겠습니까?';
 
 function tryConfirmRemoveClickHereAtBoundary(
   this: any,
@@ -186,7 +185,7 @@ function tryDeleteBodyFootnoteAtCursor(
     const paragraphIndex = hit.paragraphIndex ?? pos.paragraphIndex;
     const controlIndex = hit.controlIndex;
 
-    void showConfirm(FOOTNOTE_DELETE_TITLE, FOOTNOTE_DELETE_MESSAGE)
+    void showConfirm(t('dialog.footnoteDelete.title'), t('dialog.footnoteDelete.message'))
       .then((ok) => {
         if (!ok) {
           this.textarea?.focus();

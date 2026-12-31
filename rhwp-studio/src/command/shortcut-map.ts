@@ -91,6 +91,7 @@ export const defaultShortcuts: [ShortcutDef, string][] = [
   [{ key: 'enter', ctrl: true }, 'page:break'],
   [{ key: 'enter', ctrl: true, shift: true }, 'page:column-break'],
   [{ key: 'enter', ctrl: true, alt: true }, 'page:col-settings'],
+  [{ key: 'enter', alt: true, shift: true }, 'page:section-break'],
 
   // 줄간격
   [{ key: 'a', alt: true, shift: true }, 'format:line-spacing-decrease'],

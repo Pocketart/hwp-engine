@@ -121,7 +121,31 @@ export type EndnoteNumberFormat =
   | 'hangulDigit'
   | 'hanjaDigit';
 
-/** WASM getEndnoteShape() 반환 타입 — HWPUNIT 원본값 */
+/** A place in a paragraph. The path leads into a cell or a text box. The offset counts the characters of the text. */
+export interface TextPlace {
+  section: number;
+  para: number;
+  path?: string;
+  offset: number;
+}
+
+/** What a person can write about the document: Hancom's 문서 요약. */
+export interface DocumentSummary {
+  title: string;
+  subject: string;
+  author: string;
+  date: string;
+  keywords: string;
+  comments: string;
+  lastSavedBy: string;
+  createdAt: string;
+  lastSavedAt: string;
+}
+
+/** Where the pages of a section have their number: 0 is nowhere, 1 to 10 are the places of the engine. */
+export interface PageNumberPlace { position: number; format: number; dash: boolean }
+
+/** The look of the footnotes or of the endnotes of a section. The lengths are in HWPUNIT. */
 export interface EndnoteShapeSettings {
   ok?: boolean;
   numberFormat: EndnoteNumberFormat | string;
@@ -139,6 +163,8 @@ export interface EndnoteShapeSettings {
   separatorColor: string;
   numbering: 'continue' | 'restartSection' | 'restartPage' | string;
   placement: 'documentEnd' | 'sectionEnd' | string;
+  /** The number in the note is small and high. */
+  numberCodeSuperscript?: boolean;
 }
 
 export interface NoteEditInfo {

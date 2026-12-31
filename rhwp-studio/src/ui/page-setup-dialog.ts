@@ -5,45 +5,10 @@ import type { PageDef } from '@/core/types';
 import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
 import { applyThroughRouter } from './dialog-apply';
-import { pageBodyViolation } from '@/core/page-body-limits';
+import { hwpunitToMm, mmToHwpunit, PAPER_SIZES, paperOf } from '@/core/paper';
+import { planPageDef, sectionsOf, type PageScope } from '@/core/page-scope';
 
 import { t as i18nText } from '../i18n/index.ts';
-const HWPUNIT_PER_MM = 7200 / 25.4; // ≈283.46
-const PAPER_PRESET_TOLERANCE_HU = 3;
-
-function hwpunitToMm(hu: number): number {
-  return Math.round(hu * 25.4 / 7200 * 10) / 10; // 소수 1자리
-}
-
-function mmToHwpunit(mm: number): number {
-  return Math.round(mm * HWPUNIT_PER_MM);
-}
-
-function samePaperSize(a: number, b: number): boolean {
-  return Math.abs(a - b) <= PAPER_PRESET_TOLERANCE_HU;
-}
-
-function matchesPaperPreset(
-  width: number, height: number,
-  presetWidth: number, presetHeight: number,
-): boolean {
-  return (
-    samePaperSize(width, presetWidth) && samePaperSize(height, presetHeight)
-  ) || (
-    samePaperSize(width, presetHeight) && samePaperSize(height, presetWidth)
-  );
-}
-
-/** 용지 프리셋 (이름 → [폭, 길이] HWPUNIT) */
-const PAPER_PRESETS: [string, number, number][] = [
-  ['A4',     59528,  84188],
-  ['A3',     84188, 119055],
-  ['B4',     72850, 103040],
-  ['B5',     51502,  72850],
-  ['Letter', 62208,  80496],
-  ['Legal',  62208, 102816],
-];
-
 /** 용지 방향 SVG 아이콘 (세로/가로) */
 const ORIENT_ICONS: Record<string, string> = {
   portrait: `<svg xmlns="http://www.w3.org/2000/svg" class="orient-icon orient-icon-portrait" width="28" height="36" viewBox="0 0 28 36" aria-hidden="true" focusable="false"><rect x="1" y="1" width="26" height="34" rx="2" fill="#fff" stroke="#748bc9" stroke-width="1.5"/><line x1="6" y1="8" x2="22" y2="8" stroke="#aab" stroke-width="1.2"/><line x1="6" y1="12" x2="22" y2="12" stroke="#aab" stroke-width="1.2"/><line x1="6" y1="16" x2="18" y2="16" stroke="#aab" stroke-width="1.2"/></svg>`,
@@ -56,6 +21,9 @@ const BINDING_ICONS: Record<string, string> = {
   duplex: `<svg width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="13" height="30" rx="1.5" fill="#fff" stroke="#748bc9" stroke-width="1.2"/><rect x="18" y="1" width="13" height="30" rx="1.5" fill="#fff" stroke="#748bc9" stroke-width="1.2"/><line x1="14" y1="4" x2="14" y2="28" stroke="#335095" stroke-width="1.5" stroke-dasharray="2,2"/></svg>`,
   top: `<svg width="24" height="32" viewBox="0 0 24 32"><rect x="1" y="1" width="22" height="13" rx="1.5" fill="#fff" stroke="#748bc9" stroke-width="1.2"/><rect x="1" y="18" width="22" height="13" rx="1.5" fill="#fff" stroke="#748bc9" stroke-width="1.2"/><line x1="4" y1="15" x2="20" y2="15" stroke="#335095" stroke-width="1.5" stroke-dasharray="2,2"/></svg>`,
 };
+
+const MARGINS = ['marginLeft', 'marginRight', 'marginTop', 'marginBottom', 'marginHeader', 'marginFooter', 'marginGutter'] as const;
+type LengthField = 'width' | 'height' | (typeof MARGINS)[number];
 
 export class PageSetupDialog extends ModalDialog {
   private wasm: WasmBridge;
@@ -89,13 +57,13 @@ export class PageSetupDialog extends ModalDialog {
     const body = document.createElement('div');
 
     // ── 용지 종류 ──
-    const paperSection = this.createSection(i18nText('dialog.pageSetup.createSection.label'));
+    const paperSection = this.createSection(i18nText('ui.pagePanel.paper'));
     const paperRow = this.row();
 
     this.paperSelect = document.createElement('select');
     this.paperSelect.className = 'dialog-select';
     this.paperSelect.style.width = '100px';
-    for (const [name] of PAPER_PRESETS) {
+    for (const { name } of PAPER_SIZES) {
       const opt = document.createElement('option');
       opt.value = name;
       opt.textContent = name;
@@ -103,18 +71,18 @@ export class PageSetupDialog extends ModalDialog {
     }
     const customOpt = document.createElement('option');
     customOpt.value = 'custom';
-    customOpt.textContent = i18nText('dialog.pageSetup.customOpt.text');
+    customOpt.textContent = i18nText('ui.pagePanel.custom');
     this.paperSelect.appendChild(customOpt);
 
     this.paperSelect.addEventListener('change', () => this.onPaperChange());
     paperRow.appendChild(this.paperSelect);
 
     const dimRow = this.row();
-    dimRow.appendChild(this.label(i18nText('dialog.pageSetup.label.label')));
+    dimRow.appendChild(this.label(i18nText('ui.pagePanel.paper.width')));
     this.widthInput = this.numberInput();
     dimRow.appendChild(this.widthInput);
     dimRow.appendChild(this.unit('mm'));
-    dimRow.appendChild(this.label(i18nText('dialog.pageSetup.label.label.x8e03a1')));
+    dimRow.appendChild(this.label(i18nText('ui.pagePanel.paper.height')));
     this.heightInput = this.numberInput();
     dimRow.appendChild(this.heightInput);
     dimRow.appendChild(this.unit('mm'));
@@ -128,12 +96,12 @@ export class PageSetupDialog extends ModalDialog {
     sectionsRow.className = 'page-setup-sections';
 
     // 용지 방향
-    const orientSection = this.createSection(i18nText('dialog.pageSetup.createSection.label.x78ea53'));
+    const orientSection = this.createSection(i18nText('ui.pagePanel.direction'));
     const orientRow = document.createElement('div');
     orientRow.className = 'dialog-icon-radio-group';
     this.landscapeRadios = [
-      this.iconRadio('orient', '세로', 'false', ORIENT_ICONS.portrait, orientRow),
-      this.iconRadio('orient', '가로', 'true', ORIENT_ICONS.landscape, orientRow),
+      this.iconRadio('orient', i18nText('ui.pagePanel.direction.portrait'), 'false', ORIENT_ICONS.portrait, orientRow),
+      this.iconRadio('orient', i18nText('ui.pagePanel.direction.landscape'), 'true', ORIENT_ICONS.landscape, orientRow),
     ];
     for (const r of this.landscapeRadios) {
       r.addEventListener('change', () => this.onOrientChange());
@@ -141,13 +109,13 @@ export class PageSetupDialog extends ModalDialog {
     orientSection.appendChild(orientRow);
 
     // 제본
-    const bindSection = this.createSection(i18nText('dialog.pageSetup.createSection.label.x0a5a7c'));
+    const bindSection = this.createSection(i18nText('ui.pagePanel.binding'));
     const bindRow = document.createElement('div');
     bindRow.className = 'dialog-icon-radio-group';
     this.bindingRadios = [
-      this.iconRadio('binding', '한쪽', '0', BINDING_ICONS.single, bindRow),
-      this.iconRadio('binding', '맞쪽', '1', BINDING_ICONS.duplex, bindRow),
-      this.iconRadio('binding', '위로', '2', BINDING_ICONS.top, bindRow),
+      this.iconRadio('binding', i18nText('ui.pagePanel.binding.single'), '0', BINDING_ICONS.single, bindRow),
+      this.iconRadio('binding', i18nText('ui.pagePanel.binding.facing'), '1', BINDING_ICONS.duplex, bindRow),
+      this.iconRadio('binding', i18nText('ui.pagePanel.binding.top'), '2', BINDING_ICONS.top, bindRow),
     ];
     bindSection.appendChild(bindRow);
 
@@ -156,22 +124,15 @@ export class PageSetupDialog extends ModalDialog {
     body.appendChild(sectionsRow);
 
     // ── 용지 여백 ──
-    const marginSection = this.createSection(i18nText('dialog.pageSetup.createSection.label.xebb638'));
+    const marginSection = this.createSection(i18nText('ui.pagePanel.margins'));
     const marginGrid = document.createElement('div');
     marginGrid.className = 'margin-grid';
 
     this.marginInputs = {} as Record<string, HTMLInputElement>;
-    const fields: [string, string][] = [
-      ['marginTop', '위쪽'],
-      ['marginBottom', '아래쪽'],
-      ['marginLeft', '왼쪽'],
-      ['marginRight', '오른쪽'],
-      ['marginHeader', '머리말'],
-      ['marginFooter', '꼬리말'],
-      ['marginGutter', '제본'],
-    ];
+    const fields = (['marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHeader', 'marginFooter', 'marginGutter'] as const)
+      .map((name) => [name, i18nText(`ui.pagePanel.${name}`)] as const);
 
-    // 2열 배치: grid 직접 자식으로 배치 (label, input, unit × 2)
+    // Two columns. The label, the field and the unit are direct children of the grid.
     const pairs: [number, number | null][] = [[0, 1], [2, 3], [4, 5], [6, null]];
     for (const [a, b] of pairs) {
       marginGrid.appendChild(this.label(fields[a][1]));
@@ -190,11 +151,15 @@ export class PageSetupDialog extends ModalDialog {
 
     // ── 적용 범위 ──
     const scopeRow = this.row();
-    scopeRow.appendChild(this.label(i18nText('dialog.pageSetup.label.label.xb1824b')));
+    scopeRow.appendChild(this.label(i18nText('ui.pagePanel.scope')));
     this.scopeSelect = document.createElement('select');
     this.scopeSelect.className = 'dialog-select';
-    this.scopeSelect.style.width = '120px';
-    for (const [val, text] of [['all', i18nText('dialog.pageSetup.createBody.label')], ['new-section', i18nText('dialog.pageSetup.createBody.label.x3c151b')]] as const) {
+    this.scopeSelect.style.width = '160px';
+    const sections = this.wasm.getSectionCount();
+    const scopes: [PageScope, string][] = [['document', i18nText('ui.pagePanel.scope.document')]];
+    // A document with one section has one scope only.
+    if (sections > 1) scopes.unshift(['section', i18nText('ui.pagePanel.scope.section', { p1: this.sectionIdx + 1, p2: sections })]);
+    for (const [val, text] of scopes) {
       const opt = document.createElement('option');
       opt.value = val;
       opt.textContent = text;
@@ -208,46 +173,41 @@ export class PageSetupDialog extends ModalDialog {
   }
 
   protected onConfirm(): boolean {
-    // mm → HWPUNIT 변환
+    // Only a value that the user changed goes to the document. The other sections keep the rest of their values, and no
+    // length changes because the field shows one decimal.
+    const old = this.pageDef;
     const landscape = this.landscapeRadios[1].checked;
-    let w = mmToHwpunit(parseFloat(this.widthInput.value) || 0);
-    let h = mmToHwpunit(parseFloat(this.heightInput.value) || 0);
-
-    // landscape는 PageDef에서 원본(세로) 크기로 저장
-    if (landscape) { [w, h] = [h, w]; }
-
-    const newDef: PageDef = {
-      width: w,
-      height: h,
-      marginLeft: mmToHwpunit(parseFloat(this.marginInputs['marginLeft'].value) || 0),
-      marginRight: mmToHwpunit(parseFloat(this.marginInputs['marginRight'].value) || 0),
-      marginTop: mmToHwpunit(parseFloat(this.marginInputs['marginTop'].value) || 0),
-      marginBottom: mmToHwpunit(parseFloat(this.marginInputs['marginBottom'].value) || 0),
-      marginHeader: mmToHwpunit(parseFloat(this.marginInputs['marginHeader'].value) || 0),
-      marginFooter: mmToHwpunit(parseFloat(this.marginInputs['marginFooter'].value) || 0),
-      marginGutter: mmToHwpunit(parseFloat(this.marginInputs['marginGutter'].value) || 0),
-      landscape,
-      binding: parseInt(this.bindingRadios.find(r => r.checked)?.value ?? '0'),
+    const fields: Partial<PageDef> = { landscape, binding: parseInt(this.bindingRadios.find(r => r.checked)?.value ?? '0') };
+    const change = (key: LengthField, input: HTMLInputElement) => {
+      const mm = parseFloat(input.value) || 0;
+      if (mm !== hwpunitToMm(old[key])) fields[key] = mmToHwpunit(mm);
     };
+    // The document has the size of the upright paper.
+    change('width', landscape ? this.heightInput : this.widthInput);
+    change('height', landscape ? this.widthInput : this.heightInput);
+    for (const key of MARGINS) change(key, this.marginInputs[key]);
 
     // [#4973] 본문이 소멸하는 여백은 받지 않는다. 렌더러가 용지 5% 여백으로 폴백해
     // (Rust model/page.rs [Task #1583]) 화면은 멀쩡한데 저장값만 쓸 수 없게 되므로,
     // 눈금자 핀이 드래그를 가두는 것과 같은 한도를 입력 자리에서도 건다.
-    const violation = pageBodyViolation(newDef);
-    if (violation) {
-      alert(violation);
+    const plan = planPageDef(this.wasm, sectionsOf(this.wasm, this.sectionIdx, this.scopeSelect.value as PageScope), fields);
+    if (plan.refused) {
+      alert(plan.refused);
       return false;
     }
 
     // [편집 용지 이관] 쪽 정의 변경을 snapshot 으로 라우팅해 undo 가능(#2077 수식 속성 동형).
     // services 미주입 환경(구 호출부)에서만 직접 적용 fallback.
-    const apply = () => this.wasm.setPageDef(this.sectionIdx, newDef);
     return applyThroughRouter({
       services: this.services,
       label: 'PageSetupDialog',
       operationType: 'pageSetup',
-      operation: (ih) => { apply(); return ih.getCursorPosition(); },
-      fallback: () => { if (apply().ok) this.eventBus.emit('document-changed'); },
+      operation: (ih) => {
+        if (!plan.needed) return null;
+        plan.apply();
+        return ih.getCursorPosition();
+      },
+      fallback: () => { plan.apply(); this.eventBus.emit('document-changed'); },
     });
   }
 
@@ -259,10 +219,8 @@ export class PageSetupDialog extends ModalDialog {
     // landscape면 실제 표시 크기로 교환
     if (pd.landscape) { [w, h] = [h, w]; }
 
-    const matched = PAPER_PRESETS.find(([, pw, ph]) =>
-      matchesPaperPreset(pd.width, pd.height, pw, ph)
-    );
-    this.paperSelect.value = matched ? matched[0] : 'custom';
+    const matched = paperOf(pd);
+    this.paperSelect.value = matched?.name ?? 'custom';
     this.widthInput.value = hwpunitToMm(w).toFixed(1);
     this.heightInput.value = hwpunitToMm(h).toFixed(1);
     this.widthInput.disabled = !!matched;
@@ -289,10 +247,10 @@ export class PageSetupDialog extends ModalDialog {
 
   private onPaperChange(): void {
     const val = this.paperSelect.value;
-    const preset = PAPER_PRESETS.find(([name]) => name === val);
+    const preset = PAPER_SIZES.find(({ name }) => name === val);
     if (preset) {
       const landscape = this.landscapeRadios[1].checked;
-      const [w, h] = landscape ? [preset[2], preset[1]] : [preset[1], preset[2]];
+      const [w, h] = landscape ? [preset.height, preset.width] : [preset.width, preset.height];
       this.widthInput.value = hwpunitToMm(w).toFixed(1);
       this.heightInput.value = hwpunitToMm(h).toFixed(1);
       this.widthInput.disabled = true;

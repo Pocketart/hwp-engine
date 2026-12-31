@@ -136,68 +136,45 @@ test('title·aria-label·placeholder·value 속성을 바꾼다', () => {
   );
 });
 
-test('번역이 없으면 원문이 그대로 들어간다', () => {
-  withCatalogs({ 'menu.file.open': '열기' }, {}, () => {
+test('the English text replaces the Korean one if the language has no text', () => {
+  withCatalogs({ 'menu.file.open': '열기' }, { 'menu.file.open': 'Open' }, () => {
+    setLocale('ja');
     const el = fakeElement({ 'data-i18n': 'menu.file.open' }, [textNode('열기')]);
     applyI18nToElement(el as never);
-    assert.equal(el.textContent, '열기');
+    assert.equal(el.textContent, 'Open');
   });
 });
 
-// ── 실행 중에 바뀐 표시는 덮어쓰지 않는다 (이슈 #5852 검토 ①) ──────────────────────────
-// 정적 마크업의 원문은 '초기 문구' 일 뿐이다. 앱이 그 자리에 현재 상태(구역 2/3, 수정 모드)를
-// 써 넣은 뒤 로케일 적용이 다시 돌면, 원문을 번역한 초기 문구가 현재 상태를 지운다.
-// 그래서 **요소가 아직 원문을 보이고 있을 때만** 번역으로 바꾼다.
+// The program writes its state into elements that had a first text, for example the section and the mode.
 
-test('앱이 바꿔 둔 상태 표시는 그대로 둔다 — 구역: 2 / 3 이 Section: 1 / 1 로 돌아가면 안 된다', () => {
-  withCatalogs({ 'ui.sbSection.label': '구역: 1 / 1' }, { 'ui.sbSection.label': 'Section: 1 / 1' }, () => {
-    const el = fakeElement({ 'data-i18n': 'ui.sbSection.label' }, [textNode('구역: 2 / 3')]);
-    applyI18nToElement(el as never);
-    assert.equal(el.textContent, '구역: 2 / 3');
+test('a state that the program wrote stays when the texts are applied again', () => {
+  withCatalogs({}, { 'ui.sbSection.label': 'Section: 1 / 1', 'a.tooltip': 'Find', 'x.lines': 'Cut' }, () => {
+    const section = fakeElement({ 'data-i18n': 'ui.sbSection.label' }, [textNode('구역: 1 / 1')]);
+    const button = fakeElement({ 'data-i18n-title': 'a.tooltip', title: '찾기' });
+    const lines = fakeElement({ 'data-i18n-lines': 'x.lines' }, [textNode('오려'), elementNode('br'), textNode('두기')]);
+    for (const el of [section, button, lines]) applyI18nToElement(el as never);
+    assert.equal(section.textContent, 'Section: 1 / 1');
+    assert.equal(button.written['title'], 'Find');
+    assert.equal(lines.textContent, 'Cut');
+
+    section.childNodes[0].nodeValue = 'Section: 2 / 3';
+    button.written['title'] = 'Find: 3 matches';
+    lines.childNodes = [textNode('Paste')];
+    for (const el of [section, button, lines]) applyI18nToElement(el as never);
+    assert.equal(section.textContent, 'Section: 2 / 3');
+    assert.equal(button.written['title'], 'Find: 3 matches');
+    assert.equal(lines.textContent, 'Paste');
   });
 });
 
-test('수정 모드 표시가 초기 문구(삽입)의 번역으로 덮이지 않는다', () => {
-  withCatalogs({ 'ui.sbMode.label': '삽입' }, { 'ui.sbMode.label': 'Insert' }, () => {
-    const el = fakeElement({ 'data-i18n': 'ui.sbMode.label' }, [textNode('수정')]);
+test('the text of the catalog replaces another text in the markup', () => {
+  withCatalogs({ 'menu.file.save': '저장하기' }, {}, () => {
+    setLocale('ko');
+    const el = fakeElement({ 'data-i18n': 'menu.file.save' }, [textNode('\n      저장\n    ')]);
     applyI18nToElement(el as never);
-    assert.equal(el.textContent, '수정');
+    assert.equal(el.textContent, '저장하기');
   });
 });
-
-test('마크업 들여쓰기 공백이 있어도 원문이면 바꾼다', () => {
-  withCatalogs({ 'menu.file': '파일' }, { 'menu.file': 'File' }, () => {
-    const el = fakeElement({ 'data-i18n': 'menu.file' }, [textNode('\n      파일\n    ')]);
-    applyI18nToElement(el as never);
-    assert.equal(el.textContent, 'File');
-  });
-});
-
-test('두 번 적용해도 같다(멱등) — 이미 번역된 글자는 그대로 둔다', () => {
-  withCatalogs({ 'menu.file': '파일' }, { 'menu.file': 'File' }, () => {
-    const el = fakeElement({ 'data-i18n': 'menu.file' }, [textNode('파일')]);
-    applyI18nToElement(el as never);
-    applyI18nToElement(el as never);
-    assert.equal(el.textContent, 'File');
-  });
-});
-
-test('앱이 바꿔 둔 속성(title)은 그대로 둔다', () => {
-  withCatalogs({ 'a.tooltip': '찾기' }, { 'a.tooltip': 'Find' }, () => {
-    const el = fakeElement({ 'data-i18n-title': 'a.tooltip', title: '찾기 — 3건 일치' });
-    applyI18nToElement(el as never);
-    assert.equal(el.written['title'], undefined);
-  });
-});
-
-test('앱이 바꿔 둔 여러 줄 라벨도 그대로 둔다', () => {
-  withCatalogs({ 'x.lines': '오려\n두기' }, { 'x.lines': 'Cut' }, () => {
-    const el = fakeElement({ 'data-i18n-lines': 'x.lines' }, [textNode('붙여'), elementNode('br'), textNode('넣기')]);
-    applyI18nToElement(el as never);
-    assert.deepEqual(el.childNodes.map((n) => n.nodeValue ?? `<${n.tagName}>`), ['붙여', '<br>', '넣기']);
-  });
-});
-
 
 test('직계 텍스트 없이 아이콘만 있는 요소도 자식을 보존한다', () => {
   withCatalogs({ 'menu.file.open': '열기' }, { 'menu.file.open': 'Open' }, () => {

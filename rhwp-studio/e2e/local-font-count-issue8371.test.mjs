@@ -23,7 +23,7 @@ runTest('로컬 글꼴 수 재감지와 재열기', async ({ page }) => {
     window.__fontCountDialog = new window.__fontCountDialog.constructor();
     window.__fontCountDialog.show();
   });
-  await page.waitForFunction(() => document.querySelector('.opt-local-status')?.textContent?.includes('2개 face'));
+  await page.waitForFunction(() => document.querySelector('.opt-local-status')?.textContent?.includes('사용 가능한 글꼴 2개'));
   const reopened = await page.$eval('.opt-local-status', element => element.textContent);
-  assert(first.includes('2개 face') && reopened.includes('2개 face'), '재감지와 재열기의 face 수가 같다');
+  assert(first.includes('사용 가능한 글꼴 2개') && reopened.includes('사용 가능한 글꼴 2개'), '재감지와 재열기의 face 수가 같다');
 }, { skipLoadApp: true });

@@ -85,7 +85,7 @@
   white-space: nowrap;
 }
 
-.cp-item-shortcut { min-width: 40px; text-align: right; }
+.cp-item-shortcut { min-width: 40px; text-align: end; }
 
 .cp-empty {
   padding: 16px 14px;

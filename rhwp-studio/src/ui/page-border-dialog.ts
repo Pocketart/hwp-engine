@@ -3,6 +3,7 @@ import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
 import { applyThroughRouter } from './dialog-apply';
 import type { PageBorderFillSettings, BorderLineProps } from '@/core/types';
+import { PAGE_LINES, PAGE_PATTERNS } from './page-panel';
 import type { WasmBridge } from '@/core/wasm-bridge';
 
 import { t } from '../i18n/index.ts';
@@ -170,17 +171,18 @@ export class PageBorderDialog extends ModalDialog {
     controls.append(lineRow, colorRow, this.checkboxRow(this.immediateCheck), this.checkboxRow(this.borderNoneCheck));
 
     const previewWrap = document.createElement('div');
+    previewWrap.className = 'page-border-preview';
     previewWrap.style.cssText = 'display:grid;grid-template-columns:28px 142px 28px;grid-template-rows:26px 112px 26px;gap:4px;align-items:center;justify-items:center;';
     this.previewSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.previewSvg.setAttribute('viewBox', '0 0 142 112');
     this.previewSvg.style.cssText = `width:142px;height:112px;grid-column:2;grid-row:2;background:${DOC_PAPER_COLOR};`;
     previewWrap.append(
-      this.sideButton('위쪽', 'Top', '2', '1'),
-      this.sideButton('왼쪽', 'Left', '1', '2'),
+      this.sideButton(t('ui.pagePanel.sides.top'), 'Top', '2', '1'),
+      this.sideButton(t('ui.pagePanel.sides.left'), 'Left', '1', '2'),
       this.previewSvg,
-      this.sideButton('오른쪽', 'Right', '3', '2'),
-      this.sideButton('아래쪽', 'Bottom', '2', '3'),
-      this.sideButton('모두', 'All', '3', '3'),
+      this.sideButton(t('ui.pagePanel.sides.right'), 'Right', '3', '2'),
+      this.sideButton(t('ui.pagePanel.sides.bottom'), 'Bottom', '2', '3'),
+      this.sideButton(t('ui.pagePanel.sides.all'), 'All', '3', '3'),
     );
     borderGrid.append(controls, previewWrap);
     border.appendChild(borderGrid);
@@ -209,19 +211,10 @@ export class PageBorderDialog extends ModalDialog {
     this.bgPatternColorInput.style.cssText = 'width:74px;height:24px;';
     this.bgPatternSelect = document.createElement('select');
     this.bgPatternSelect.className = 'dialog-select';
-    // HWP 무늬 종류: -1=없음, 0~5 = ─ │ ＼ ／ ＋ × (#8978)
-    [
-      ['-1', '무늬 없음'],
-      ['0', '가로선'],
-      ['1', '세로선'],
-      ['2', '역슬래시'],
-      ['3', '슬래시'],
-      ['4', '십자'],
-      ['5', 'X자'],
-    ].forEach(([value, text]) => {
+    PAGE_PATTERNS.forEach(([value, name]) => {
       const option = document.createElement('option');
       option.value = value;
-      option.textContent = text;
+      option.textContent = t(`ui.pagePanel.pattern.${name}`);
       this.bgPatternSelect.appendChild(option);
     });
     const colorRow = this.row();
@@ -402,20 +395,10 @@ export class PageBorderDialog extends ModalDialog {
   private buildLineTypeSelect(): HTMLSelectElement {
     this.lineTypeSelect = document.createElement('select');
     this.lineTypeSelect.className = 'dialog-select';
-    [
-      ['0', '없음'],
-      ['1', '실선'],
-      ['2', '파선'],
-      ['3', '점선'],
-      ['4', '일점 쇄선'],
-      ['5', '이점 쇄선'],
-      ['6', '긴 파선'],
-      ['8', '이중선'],
-      ['12', '물결선'],
-    ].forEach(([value, text]) => {
+    PAGE_LINES.forEach(([value, name]) => {
       const option = document.createElement('option');
       option.value = value;
-      option.textContent = text;
+      option.textContent = t(`ui.pagePanel.line.${name}`);
       this.lineTypeSelect.appendChild(option);
     });
     this.lineTypeSelect.addEventListener('change', () => {

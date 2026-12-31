@@ -2,7 +2,10 @@ import type { CommandRegistry } from '@/command/registry';
 import type { CommandDispatcher } from '@/command/dispatcher';
 import { formatShortcutLabel } from '@/engine/navigation-keymap';
 
-import { t } from '../i18n/index.ts';
+import { COMMAND_ALIASES } from '@/command/aliases';
+
+import { hasCatalog, loadCatalog, t, textIn } from '../i18n/index.ts';
+import { placeAtStart } from './direction.ts';
 
 interface Row {
   id: string;
@@ -11,12 +14,29 @@ interface Row {
   /** The menu that has this command, for example "서식 › 정렬" */
   place: string;
   icon: string;
+  /** Its names in Korean, in English and in other programs, for the search only */
+  names: string;
+}
+
+/** The languages of the names, beside the language of the interface. */
+const NAME_LANGUAGES = ['ko', 'en'] as const;
+
+/** A person can leave out the spaces of a name: "찾아바꾸기" also finds "찾아 바꾸기". */
+const searchable = (text: string): string => text.toLowerCase().replace(/\s+/g, '');
+
+/** `file:new-doc` has its texts at `command.file.newDoc`. */
+function namesOf(id: string): string {
+  const [group, name] = id.split(':');
+  const key = `command.${group}.${name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}`;
+  const texts = NAME_LANGUAGES.flatMap((locale) => ['label', 'registryLabel', 'tooltip'].map((part) => textIn(locale, `${key}.${part}`)));
+  return searchable([...texts, COMMAND_ALIASES[id]].filter(Boolean).join('\n'));
 }
 
 /**
  * The search of all commands. The first button of the toolbar and Ctrl+/ open it.
  *
- * It finds a command by its name, its menu, its keys or its id, and shows where the command is in the menus.
+ * It finds a command by its name in Korean or English, by its name in Word and Google Docs, by its menu, its keys or
+ * its id. It shows where the command is in the menus.
  */
 export class CommandPalette {
   private overlay: HTMLDivElement | null = null;
@@ -47,7 +67,7 @@ export class CommandPalette {
     if (anchor) {
       const at = anchor.getBoundingClientRect();
       this.overlay.classList.add('at-button');
-      panel.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 488))}px`;
+      placeAtStart(panel, at, 480);
       panel.style.top = `${at.top - 6}px`;
     }
 
@@ -79,6 +99,7 @@ export class CommandPalette {
     this.overlay.append(panel);
     document.body.append(this.overlay);
     this.show(this.rows);
+    void this.addNames();
 
     this.input.addEventListener('input', () => this.show(this.find(this.input!.value)));
 
@@ -133,18 +154,32 @@ export class CommandPalette {
         keys: def.shortcutLabel ?? '',
         place: at?.place ?? '',
         icon: at?.icon ?? '',
+        names: namesOf(id),
       }));
   }
 
-  /** The commands with these letters in the name come before those with the letters in the menu, the keys or the id. */
+  /** At the start of the program only the texts of the current language load. The names in Korean and in English come here. */
+  private async addNames(): Promise<void> {
+    if (NAME_LANGUAGES.every(hasCatalog)) return;
+    await Promise.allSettled(NAME_LANGUAGES.map(loadCatalog));
+    if (!this.input) return;
+    for (const row of this.rows) row.names = namesOf(row.id);
+    if (this.input.value) this.show(this.find(this.input.value));
+  }
+
+  /** The command with this exact name comes first, then these letters in the name, in another name, and in the menu, the keys or the id. */
   private find(query: string): Row[] {
-    const wanted = query.trim().toLowerCase();
+    const wanted = searchable(query);
     if (!wanted) return this.rows;
-    const has = (text: string) => text.toLowerCase().includes(wanted);
-    const byName = this.rows.filter((row) => has(row.label));
-    const byRest = this.rows.filter((row) => !has(row.label)
-      && (has(row.place) || has(row.id) || (row.keys !== '' && (has(row.keys) || has(formatShortcutLabel(row.keys))))));
-    return [...byName, ...byRest];
+    const has = (text: string): boolean => searchable(text).includes(wanted);
+    const rank = (row: Row): number => {
+      if (searchable(row.label) === wanted) return 0;
+      if (has(row.label)) return 1;
+      if (row.names.includes(wanted)) return 2;
+      return [row.place, row.id, row.keys, formatShortcutLabel(row.keys)].some(has) ? 3 : 4;
+    };
+    return this.rows.map((row) => ({ row, at: rank(row) })).filter(({ at }) => at < 4)
+      .sort((left, right) => left.at - right.at).map(({ row }) => row);
   }
 
   private show(rows: Row[]): void {

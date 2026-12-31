@@ -142,3 +142,94 @@ fn a_letter_in_the_first_paragraph_keeps_the_order() {
     assert_same(&typed, &seen(&saved_as_hwp(&doc)), "saved as HWP");
     assert_same(&typed, &seen(&saved_as_hwpx(&doc)), "saved as HWPX");
 }
+
+/// Paragraph 2 has its line at the top of its table, and paragraph 5 has it below its table. A letter is below the
+/// table in both.
+#[test]
+fn a_letter_beside_a_table_keeps_the_height_of_the_table() {
+    let page = seen(&opened());
+    for para in 0..8 {
+        let mut doc = opened();
+        doc.insert_text_native(0, para, 0, "가").unwrap();
+        let typed = seen(&doc);
+        let what = format!("a letter in paragraph {para}");
+        assert_in_order(&typed, &what);
+        assert_same(&seen(&saved_as_hwp(&doc)), &typed, &format!("{what}, HWP"));
+        assert_same(
+            &seen(&saved_as_hwpx(&doc)),
+            &typed,
+            &format!("{what}, HWPX"),
+        );
+
+        // A second letter moves nothing.
+        doc.insert_text_native(0, para, 1, "나").unwrap();
+        let more = seen(&doc);
+        for (one, two) in typed.iter().zip(&more) {
+            assert_near(two.top, one.top, &format!("{what}, and a second one"));
+        }
+        assert_same(&seen(&saved_as_hwp(&doc)), &more, &format!("{what}, twice"));
+
+        doc.delete_text_native(0, para, 0, 2).unwrap();
+        assert_same(&seen(&doc), &page, &format!("undo of {what}"));
+        let what = format!("undo of {what}, saved");
+        assert_same(&seen(&saved_as_hwp(&doc)), &page, &what);
+    }
+}
+
+/// The saved positions after an edit are those that the file had, or lower by one line.
+#[test]
+fn undo_gives_the_saved_positions_back() {
+    let positions = |doc: &DocumentCore| -> Vec<i32> {
+        (doc.document().sections[0].paragraphs.iter())
+            .map(|para| para.line_segs[0].vertical_pos)
+            .collect()
+    };
+    let before = positions(&opened());
+    for para in [2, 5] {
+        let mut doc = opened();
+        doc.insert_text_native(0, para, 0, "가").unwrap();
+        assert!(positions(&doc)
+            .iter()
+            .zip(&before)
+            .all(|(now, old)| now >= old));
+        doc.delete_text_native(0, para, 0, 1).unwrap();
+        assert_eq!(positions(&doc), before, "paragraph {para}");
+    }
+}
+
+/// Hancom's program opened this document, got one letter at the start, and saved it. The first paragraph had no text,
+/// and its line was at the top of its table.
+#[test]
+fn a_letter_beside_a_table_has_the_saved_positions_of_hancoms_program() {
+    let name = "issue5699/37787_regulatory_impact.hwp";
+    let positions = |doc: &DocumentCore| -> Vec<i32> {
+        (doc.document().sections[0].paragraphs[..12].iter())
+            .map(|para| para.line_segs[0].vertical_pos)
+            .collect()
+    };
+    let file = format!("tests/fixtures/hancom_mac/{name}.typed.hwp");
+    let hancom = DocumentCore::from_bytes(&std::fs::read(file).unwrap()).unwrap();
+    let sample = std::fs::read(format!("samples/{name}")).unwrap();
+    let mut doc = DocumentCore::from_bytes(&sample).unwrap();
+    doc.insert_text_native(0, 0, 0, "X").unwrap();
+    assert_eq!(positions(&doc), positions(&hancom));
+}
+
+/// The table of this paragraph is 18.6 pixels below its first line, so the text stays above the table.
+#[test]
+fn a_line_above_its_table_stays_there() {
+    let path = "samples/issue5798/offcolumn_float_table_no_band.hwp";
+    let mut doc = DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap();
+    let page = seen(&doc);
+    let line = |page: &[Seen]| page.iter().find(|seen| seen.para == 4).unwrap().top;
+    doc.insert_text_native(0, 4, 0, "가").unwrap();
+    let typed = seen(&doc);
+    assert_near(line(&typed), line(&page), "the first line of paragraph 4");
+    assert_near(
+        line(&seen(&saved_as_hwp(&doc))),
+        line(&page),
+        "after a save",
+    );
+    doc.delete_text_native(0, 4, 0, 1).unwrap();
+    assert_same(&seen(&doc), &page, "undo");
+}

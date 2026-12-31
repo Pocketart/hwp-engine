@@ -251,6 +251,7 @@ fn hash_paragraph(paragraph: &Paragraph, h: &mut Fold) {
         cell_format_vpos_dirty: _,
         cell_vpos_reset: _,
         stored_flow_shifted: _,
+        blank_line_in_float: _,
         cell_lines_edited: _,
         created_table_cell: _,
         // The number is painted before the text and is not in a run.

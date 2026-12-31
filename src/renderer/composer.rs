@@ -19,6 +19,8 @@ use crate::renderer::layout_frame::LayoutFrame;
 pub use crate::renderer::layout_frame::ParagraphBox;
 
 mod caption_paragraph;
+mod float_host_line;
+pub(crate) use float_host_line::remember_blank_line;
 mod object_host_tail;
 pub(crate) use object_host_tail::{composed_object_tail, composed_tac_row};
 mod frame_geometry;

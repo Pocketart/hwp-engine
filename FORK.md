@@ -78,6 +78,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | If the first line of a page has a large saved position, a table was up to 277 pixels too low. After an edit, a save or an undo, it was at another place. The page is now that of Hancom's program. Example: `issue6190/center_align_first_line_indent.hwp` | Done | `227a571c08`: `a_typed_letter_leaves_the_other_lines_in_place.rs` | Yes |
 | The first paragraph had its saved position as an empty space above it. A letter in it then went below the next paragraphs | Done | `e99a80114b`: the same test file | Yes |
 | After a letter in the paragraph of a table, the saved positions had no place for the table. An undo did not give the first page again | Done | `4f2784c869`: the same test file, with a file that Hancom's program saved | Not checked |
+| A save as HWPX gave each paragraph a new number. A link in a table of contents and a cross reference then named no heading | Done | `adad2aeb2f`: `a_save_keeps_the_number_of_a_paragraph_that_a_link_names` | Not checked |
+| A save from HWP to HWPX or back lost the properties of a table of contents and the parameters of its links | Done | `d4e18dc46f`: `a_table_of_contents_keeps_its_properties_in_both_formats` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -184,6 +186,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | One command measures the speed, and it uses the saved times of rhwp and HWP. A full run: about 50 → 4 minutes. With the longest document only: 25 seconds | Done | `measure/run.mjs`, `measure/cases` | No |
 | The comparison of all pages with the PDFs of Hancom, for two builds: about 15 → 3 minutes, with the same results. It leaves out the names of fonts before it searches a page, and it keeps the result of each page that does not change | Done | `measure/layout.py` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
+| A table of contents from the headings, and lists of the tables, pictures and equations. An update keeps the place and the format | Done | `cb6869d06f`: `table_of_contents.rs` | Not checked |
 
 ## What this fork does not have
 

@@ -27,6 +27,7 @@ import { isSameNestedTablePath } from '@/engine/table-bbox-cache';
 import { putCaption } from '../caption-place';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CellPathEntry, DocumentPosition } from '@/core/types';
+import { showCommandFailure } from '@/ui/failure-toast';
 const inTable = (ctx: EditorContext) => ctx.inTable;
 const inTableOrCellSelection = (ctx: EditorContext) => ctx.inTable || ctx.inCellSelectionMode;
 const hasMultiCellSelection = (ctx: EditorContext) => ctx.hasMultiCellSelection;
@@ -47,7 +48,7 @@ function safeTableOp(fn: () => void, label: string): boolean {
     fn();
     return true;
   } catch (error) {
-    console.error(`[table] ${label} 실패:`, error);
+    showCommandFailure(label, error);
     return false;
   }
 }
@@ -117,8 +118,7 @@ function hasNonRectangularCellSelection(ih: ReturnType<CommandServices['getInput
 }
 
 function isTransposeTargetOverflowError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return message.includes('표 크기') && message.includes('초과');
+  return /표 크기.*초과/s.test(String(err));
 }
 
 function isCellInRange(cell: { row: number; col: number }, range: CellRange): boolean {
@@ -203,7 +203,7 @@ function blockCalcCommand(
             }
             return pos;
           },
-        }), '블록 계산');
+        }), t('command.table.blockFormula.label'));
       } catch (err) {
         console.warn(`[${id}] 블록 계산 실패:`, err);
       }
@@ -322,7 +322,7 @@ function applyTableInsertRowColumn(
       }
       return pos;
     },
-  }), '줄/칸 추가');
+  }), t('dialog.tableRowColumn.clampInsertCount.title'));
   restoreEditorFocus(ih);
 }
 
@@ -361,7 +361,7 @@ function applyTableDeleteRowColumn(
       }
       return { ...pos, charOffset: 0, ...corrected };
     },
-  }), '줄/칸 지우기');
+  }), t('dialog.tableRowColumn.onConfirm.title'));
   // 셀 선택 표시는 DOM 오버레이라 구조가 바뀌어도 스스로 사라지지 않는다.
   if (deleted) ih.exitCellSelectionMode();
   restoreEditorFocus(ih);
@@ -459,7 +459,7 @@ export const tableCommands: CommandDef[] = [
             }
             return pos;
           },
-        }), '표 만들기');
+        }), t('command.table.create.label'));
         // 대화상자 닫힘 후 편집 포커스 복원 — textarea 에 keydown 이 바인딩되어
         // 있어, 복원하지 않으면 직후 F5 등이 브라우저 기본동작으로 빠진다 (#1140)
         (ih2 as any).textarea?.focus();
@@ -661,7 +661,7 @@ export const tableCommands: CommandDef[] = [
             }
             return pos;
           },
-        }), '셀 나누기');
+        }), t('command.table.cellSplit.label'));
         if (isMultiCell) ih2.exitCellSelectionMode?.();
         // 대화상자 닫힘 후 편집 포커스 복원 (#1140 — 표 만들기와 동일 결함)
         (ih2 as any).textarea?.focus();
@@ -719,7 +719,7 @@ export const tableCommands: CommandDef[] = [
           }
           throw new Error('??? ?? ?? ? ????.');
         },
-      }), '셀 합치기');
+      }), t('command.table.cellMerge.label'));
       if (succeeded && merged) ih.exitCellSelectionMode();
     },
   },
@@ -746,7 +746,7 @@ export const tableCommands: CommandDef[] = [
           range.endRow,
           range.endCol,
         );
-      }, '행/열 바꿈 복사');
+      }, t('command.table.transposeCopy.label'));
       restoreEditorFocus(ih);
     },
   },
@@ -863,7 +863,7 @@ export const tableCommands: CommandDef[] = [
 
           return pasteAsNewTable(pos.sectionIndex, pos.paragraphIndex, pos.charOffset);
         },
-      }), '행/열 바꿈 붙여넣기');
+      }), t('command.table.transposePaste.label'));
       restoreEditorFocus(ih);
     },
   },
@@ -931,7 +931,7 @@ export const tableCommands: CommandDef[] = [
             };
           },
         });
-      }, '표 나누기');
+      }, t('command.table.split.registryLabel'));
     },
   },
   {
@@ -969,7 +969,7 @@ export const tableCommands: CommandDef[] = [
             return ih.getCursorPosition()!;
           },
         });
-      }, '표 붙이기');
+      }, t('command.table.attach.registryLabel'));
     },
   },
   {
@@ -995,7 +995,7 @@ export const tableCommands: CommandDef[] = [
             wasm.deleteTableControl(ref.sec, ref.ppi, ref.ci);
             return { sectionIndex: ref.sec, paragraphIndex: ref.ppi, charOffset: 0 };
           },
-        }), '표 지우기');
+        }), t('command.table.delete.registryLabel'));
         ih.exitTableObjectSelection?.();
         return;
       }
@@ -1013,7 +1013,7 @@ export const tableCommands: CommandDef[] = [
           wasm.deleteTableControl(pos.sectionIndex, pos.parentParaIndex!, pos.controlIndex!);
           return { sectionIndex: pos.sectionIndex, paragraphIndex: pos.parentParaIndex!, charOffset: 0 };
         },
-      }), '표 지우기');
+      }), t('command.table.delete.registryLabel'));
       if (deleted) ih.exitCellSelectionMode();
     },
   },

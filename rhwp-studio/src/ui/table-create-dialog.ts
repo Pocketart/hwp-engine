@@ -204,7 +204,7 @@ export class TableCreateDialog {
     footer.style.cssText =
       'padding:5px 8px;border-top:1px solid var(--ui-border-light);cursor:pointer;font-size:12px;color:var(--color-text);';
     const icon = document.createElement('span');
-    icon.style.marginRight = '4px';
+    icon.style.marginInlineEnd = '4px';
     icon.textContent = '\u229E';
     footer.appendChild(icon);
     footer.appendChild(document.createTextNode(i18nText('dialog.tableCreate.build.text')));

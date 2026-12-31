@@ -64,7 +64,7 @@ runTest('도구 상자 표시 상태 저장·복원', async ({ page }) => {
   const buttonExpanded = await page.evaluate(readToggleButton);
   assert(buttonExpanded.active === true && buttonExpanded.expanded === 'true'
       && buttonExpanded.label === '기본 도구 상자 접기'
-      && buttonExpanded.title === '기본 도구 상자 접기 (Ctrl+F1)',
+      && ['기본 도구 상자 접기 (Ctrl+F1)', '기본 도구 상자 접기 (⌥⌘T)'].includes(buttonExpanded.title),
     `TC2: 펼친 버튼 상태와 설명이 맞음 (${JSON.stringify(buttonExpanded)})`);
 
   // ── TC3: 우측 버튼도 기존 커맨드를 실행하고 설정에 저장한다 ─

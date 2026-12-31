@@ -51,7 +51,7 @@
 }
 
 .zoom-dialog-wheel-option {
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 
 .zoom-dialog-option input:disabled + span {
@@ -61,7 +61,7 @@
 
 .zoom-dialog-number {
   width: 68px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .zoom-dialog-number:disabled {
@@ -77,7 +77,8 @@
 }
 
 .zoom-dialog-custom-error {
-  margin: 2px 0 3px 22px;
+  margin-block: 2px 3px;
+  margin-inline: 22px 0;
   color: var(--ui-danger-strong);
   font-size: var(--font-size-sm);
   line-height: 1.35;

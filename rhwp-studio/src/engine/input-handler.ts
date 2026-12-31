@@ -74,6 +74,9 @@ import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { CellBlockLetterImeGuard } from '@/command/contextual-shortcut';
 import { ImeNavigationGuard } from './ime-navigation-guard';
 import { atOtherSelectedField, fieldInfoAt, selectedFieldAt, type F11Field } from './control-place';
+import { describeFailure } from '@/core/user-error';
+import { describePictureFile } from '@/core/picture-file';
+import { showFailure } from '@/ui/failure-toast';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DRAG_SCROLL_EDGE_PX = 48;
@@ -632,7 +635,7 @@ export class InputHandler {
       div.setAttribute('autocapitalize', 'off');
       div.setAttribute('spellcheck', 'false');
       div.setAttribute('inputmode', 'text');
-      div.setAttribute('aria-label', '문서 편집 입력');
+      div.setAttribute('aria-label', t('ui.documentInput.label'));
       inputHost.appendChild(div);
       // textarea 인터페이스 호환을 위한 프록시
       Object.defineProperty(div, 'value', {
@@ -648,7 +651,7 @@ export class InputHandler {
       this.textarea.setAttribute('autocorrect', 'off');
       this.textarea.setAttribute('autocapitalize', 'off');
       this.textarea.setAttribute('spellcheck', 'false');
-      this.textarea.setAttribute('aria-label', '문서 편집 입력');
+      this.textarea.setAttribute('aria-label', t('ui.documentInput.label'));
       inputHost.appendChild(this.textarea);
     }
 
@@ -1039,10 +1042,10 @@ export class InputHandler {
   ): { ok: boolean; error?: string } {
     const pagePoint = this.pagePointFromClientPoint(clientX, clientY);
     if (!pagePoint) {
-      return { ok: false, error: '그림을 넣을 문단을 찾지 못했습니다.' };
+      return { ok: false, error: t('error.picture.noParagraph') };
     }
     if (naturalWidth <= 0 || naturalHeight <= 0) {
-      return { ok: false, error: '이미지 크기를 확인할 수 없습니다.' };
+      return { ok: false, error: t('error.picture.size') };
     }
 
     let hit: DocumentPosition | null = null;
@@ -1052,11 +1055,10 @@ export class InputHandler {
       hit = null;
     }
     if (!hit) {
-      return { ok: false, error: '그림을 넣을 문단을 찾지 못했습니다.' };
+      return { ok: false, error: t('error.picture.noParagraph') };
     }
 
-    const desc =
-      `그림입니다.\r\n원본 그림의 이름: ${fileName}\r\n원본 그림의 크기: 가로 ${naturalWidth}pixel, 세로 ${naturalHeight}pixel`;
+    const desc = describePictureFile({ name: fileName, naturalWidth, naturalHeight });
 
     try {
       const picture = { data, ext, naturalWidth, naturalHeight, description: desc };
@@ -1069,8 +1071,7 @@ export class InputHandler {
       this.focusTextarea();
       return { ok: true };
     } catch (err) {
-      console.warn('[InputHandler] 드롭 그림 삽입 실패:', err);
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return { ok: false, error: describeFailure(t('error.picture.insert'), err) };
     }
   }
 
@@ -5496,7 +5497,7 @@ export class InputHandler {
       return false;
     }
 
-    void showConfirm('지우기', '[누름틀]을 지울까요?')
+    void showConfirm(t('dialog.cellBlockDelete.title'), t('dialog.fieldDelete.message'))
       .then((ok) => {
         if (ok) this.removeCurrentField(pos);
         this.focusTextarea();
@@ -6801,7 +6802,7 @@ export class InputHandler {
       case 'PushButton': {
         void executeFormButton({ owner: this, wasm: this.wasm, eventBus: this.eventBus,
           executePlan: plan => this.executeFormActionPlan(plan) }, formHit, pageIdx)
-          .catch(error => showToast({ message: String(error) }));
+          .catch(error => showFailure(t('error.action.failed', { p1: formHit.caption || formHit.name || '' }), error));
         break;
       }
       case 'ComboBox': {

@@ -4,7 +4,8 @@ import { formatShortcutLabel } from '@/engine/navigation-keymap';
 
 import { COMMAND_ALIASES } from '@/command/aliases';
 
-import { t, textIn } from '../i18n/index.ts';
+import { hasCatalog, loadCatalog, t, textIn } from '../i18n/index.ts';
+import { placeAtStart } from './direction.ts';
 
 interface Row {
   id: string;
@@ -17,6 +18,9 @@ interface Row {
   names: string;
 }
 
+/** The languages of the names, beside the language of the interface. */
+const NAME_LANGUAGES = ['ko', 'en'] as const;
+
 /** A person can leave out the spaces of a name: "찾아바꾸기" also finds "찾아 바꾸기". */
 const searchable = (text: string): string => text.toLowerCase().replace(/\s+/g, '');
 
@@ -24,7 +28,7 @@ const searchable = (text: string): string => text.toLowerCase().replace(/\s+/g, 
 function namesOf(id: string): string {
   const [group, name] = id.split(':');
   const key = `command.${group}.${name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}`;
-  const texts = (['ko', 'en'] as const).flatMap((locale) => ['label', 'registryLabel', 'tooltip'].map((part) => textIn(locale, `${key}.${part}`)));
+  const texts = NAME_LANGUAGES.flatMap((locale) => ['label', 'registryLabel', 'tooltip'].map((part) => textIn(locale, `${key}.${part}`)));
   return searchable([...texts, COMMAND_ALIASES[id]].filter(Boolean).join('\n'));
 }
 
@@ -63,7 +67,7 @@ export class CommandPalette {
     if (anchor) {
       const at = anchor.getBoundingClientRect();
       this.overlay.classList.add('at-button');
-      panel.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 488))}px`;
+      placeAtStart(panel, at, 480);
       panel.style.top = `${at.top - 6}px`;
     }
 
@@ -95,6 +99,7 @@ export class CommandPalette {
     this.overlay.append(panel);
     document.body.append(this.overlay);
     this.show(this.rows);
+    void this.addNames();
 
     this.input.addEventListener('input', () => this.show(this.find(this.input!.value)));
 
@@ -151,6 +156,15 @@ export class CommandPalette {
         icon: at?.icon ?? '',
         names: namesOf(id),
       }));
+  }
+
+  /** At the start of the program only the texts of the current language load. The names in Korean and in English come here. */
+  private async addNames(): Promise<void> {
+    if (NAME_LANGUAGES.every(hasCatalog)) return;
+    await Promise.allSettled(NAME_LANGUAGES.map(loadCatalog));
+    if (!this.input) return;
+    for (const row of this.rows) row.names = namesOf(row.id);
+    if (this.input.value) this.show(this.find(this.input.value));
   }
 
   /** The command with this exact name comes first, then these letters in the name, in another name, and in the menu, the keys or the id. */

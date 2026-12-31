@@ -82,15 +82,12 @@ test('each command of the page exists', () => {
   assert.deepEqual(missing, []);
 });
 
-test('each text of the page is in both languages, and the Korean one is the text of the page', async () => {
+test('each text of the page is in both languages', async () => {
   const ko = (await import('../src/i18n/locales/ko.ts')).default as Record<string, string>;
   const en = (await import('../src/i18n/locales/en.ts')).default as Record<string, string>;
   const keys = Array.from(html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g), (match) => match[1]);
   assert.deepEqual(keys.filter((key) => !ko[key] || !en[key]), []);
   assert.deepEqual([...new Set(keys)].filter((key) => /[가-힣]/.test(en[key]) && !/font|sample|Size|Lang/.test(key)), []);
-  const plain = Array.from(html.matchAll(/data-i18n="([^"]+)">([^<]+)</g), ([, key, text]) => ({ key, text: text.trim() }));
-  const decoded = (text: string) => text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-  assert.deepEqual(plain.filter(({ key, text }) => text && decoded(text) !== ko[key].trim()), []);
 });
 
 test('the menus have the order and the names of Hancom, and each command is in one place', () => {

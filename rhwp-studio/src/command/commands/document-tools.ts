@@ -5,10 +5,12 @@ import type { WasmBridge } from '@/core/wasm-bridge';
 import { CONTROL_CODE_KINDS } from '@/core/control-code-kinds';
 import { countText } from '@/core/document-counts';
 import { downloadBlob } from '@/core/download';
+import { dateOfCode } from '@/core/hwp-constants';
 import { openOverlapDialog, openRubyDialog, type OverlapChoice, type RubyChoice } from '@/ui/compose-dialogs';
 import { openDocumentInfoDialog } from '@/ui/document-info-dialog';
 import { openEraseCodesDialog } from '@/ui/erase-codes-dialog';
 import { openMemoShapeDialog } from '@/ui/memo-shape-dialog';
+import { showCommandFailure } from '@/ui/failure-toast';
 import { showToast } from '@/ui/toast';
 import { textRange } from '../text-place';
 import { insertHfField } from './page';
@@ -36,7 +38,8 @@ function change(services: CommandServices, actionId: string, operation: (wasm: W
       meta: { actionId, domain: 'field', refresh: 'full', dirtyScope: 'document' },
     });
   } catch (error) {
-    showToast({ message: error instanceof Error ? error.message : String(error) });
+    const label = documentToolCommands.find((command) => command.id === actionId)?.label ?? actionId;
+    showCommandFailure(label, error);
   }
 }
 
@@ -179,9 +182,7 @@ export const documentToolCommands: CommandDef[] = [
     label: t('command.insert.dateCode.label'),
     canExecute: inText,
     execute(services) {
-      // The code has this form of the date in its command.
-      const today = new Date();
-      typeText(services, 'insert:date-code', `${today.getFullYear()}년 ${today.getMonth() + 1}월 ${today.getDate()}일`, 'date');
+      typeText(services, 'insert:date-code', dateOfCode(new Date()), 'date');
     },
   },
   {

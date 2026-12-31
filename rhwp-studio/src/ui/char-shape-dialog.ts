@@ -326,7 +326,7 @@ export class CharShapeDialog {
     langFontRow.appendChild(this.langSelect);
 
     const fontLabel = this.label(i18nText('dialog.charShape.label.label.xd3c479'));
-    fontLabel.style.marginLeft = '12px';
+    fontLabel.style.marginInlineStart = '12px';
     langFontRow.appendChild(fontLabel);
     this.fontSelect = document.createElement('select');
     this.fontSelect.className = 'dialog-select';
@@ -346,7 +346,7 @@ export class CharShapeDialog {
 
     // 웹폰트 optgroup
     const webGroup = document.createElement('optgroup');
-    webGroup.label = '웹 글꼴';
+    webGroup.label = i18nText('dialog.font.webFonts');
     buildFontList().forEach(f => {
       const opt = document.createElement('option');
       opt.value = f;
@@ -359,7 +359,7 @@ export class CharShapeDialog {
     const localFonts = getLocalFonts().sort(compareFontNames);
     if (localFonts.length > 0) {
       const localGroup = document.createElement('optgroup');
-      localGroup.label = '로컬 글꼴';
+      localGroup.label = i18nText('dialog.options.localTitle.text');
       localFonts.forEach(f => {
         const opt = document.createElement('option');
         opt.value = f;
@@ -379,7 +379,7 @@ export class CharShapeDialog {
     row1.appendChild(this.langInputs['cs-relative-size']);
     row1.appendChild(this.unit('%'));
     const ratioLabel = this.label(i18nText('dialog.charShape.label.label.x6c4e71'));
-    ratioLabel.style.marginLeft = '16px';
+    ratioLabel.style.marginInlineStart = '16px';
     row1.appendChild(ratioLabel);
     this.langInputs['cs-ratio'] = this.numberInput(50, 200);
     this.langInputs['cs-ratio'].style.width = '50px';
@@ -395,7 +395,7 @@ export class CharShapeDialog {
     row2.appendChild(this.langInputs['cs-char-offset']);
     row2.appendChild(this.unit('%'));
     const spacingLabel = this.label(i18nText('dialog.charShape.label.label.x73fc3a'));
-    spacingLabel.style.marginLeft = '16px';
+    spacingLabel.style.marginInlineStart = '16px';
     row2.appendChild(spacingLabel);
     this.langInputs['cs-spacing'] = this.numberInput(-50, 50);
     this.langInputs['cs-spacing'].style.width = '50px';
@@ -439,7 +439,7 @@ export class CharShapeDialog {
     colorRow.appendChild(this.textColorInput);
 
     const shadeLabel = this.label(i18nText('dialog.charShape.label.label.xbde75a'));
-    shadeLabel.style.marginLeft = '16px';
+    shadeLabel.style.marginInlineStart = '16px';
     colorRow.appendChild(shadeLabel);
     this.shadeColorInput = document.createElement('input');
     this.shadeColorInput.type = 'color';
@@ -497,14 +497,14 @@ export class CharShapeDialog {
     xyRow.appendChild(this.shadowXInput);
     xyRow.appendChild(this.unit('%'));
     const yLabel = this.label(i18nText('dialog.charShape.label.label.x69fc1f'));
-    yLabel.style.marginLeft = '10px';
+    yLabel.style.marginInlineStart = '10px';
     xyRow.appendChild(yLabel);
     this.shadowYInput = this.numberInput(-100, 100);
     this.shadowYInput.style.width = '42px';
     xyRow.appendChild(this.shadowYInput);
     xyRow.appendChild(this.unit('%'));
     const scLabel = this.label(i18nText('dialog.charShape.label.label.xb7d4ad'));
-    scLabel.style.marginLeft = '10px';
+    scLabel.style.marginInlineStart = '10px';
     xyRow.appendChild(scLabel);
     this.shadowColorInput = document.createElement('input');
     this.shadowColorInput.type = 'color';
@@ -537,7 +537,7 @@ export class CharShapeDialog {
     ulRow.appendChild(this.ulPosSelect);
 
     const ulmLabel = this.label(i18nText('dialog.charShape.label.label.x86c14d'));
-    ulmLabel.style.marginLeft = '10px';
+    ulmLabel.style.marginInlineStart = '10px';
     ulRow.appendChild(ulmLabel);
     this.ulShapeSelect = document.createElement('select');
     this.ulShapeSelect.className = 'dialog-select';
@@ -559,7 +559,7 @@ export class CharShapeDialog {
     ulRow.appendChild(this.ulShapeSelect);
 
     const ulcLabel = this.label(i18nText('dialog.charShape.label.label.x458ae4'));
-    ulcLabel.style.marginLeft = '10px';
+    ulcLabel.style.marginInlineStart = '10px';
     ulRow.appendChild(ulcLabel);
     this.ulColorInput = document.createElement('input');
     this.ulColorInput.type = 'color';
@@ -583,7 +583,7 @@ export class CharShapeDialog {
     stRow.appendChild(this.strikeShapeSelect);
 
     const stcLabel = this.label(i18nText('dialog.charShape.label.label.xfc5711'));
-    stcLabel.style.marginLeft = '10px';
+    stcLabel.style.marginInlineStart = '10px';
     stRow.appendChild(stcLabel);
     this.strikeColorInput = document.createElement('input');
     this.strikeColorInput.type = 'color';
@@ -599,7 +599,12 @@ export class CharShapeDialog {
     this.outlineTypeSelect = document.createElement('select');
     this.outlineTypeSelect.className = 'dialog-select';
     this.outlineTypeSelect.style.width = '80px';
-    ['없음', '실선', '점선', '굵은 선', '파선', '일점쇄선', '이점쇄선'].forEach((lbl, i) => {
+    [
+      i18nText('dialog.charShape.buildExtendedPanel.label'), i18nText('option.diagonalLineTypeOptions.1'),
+      i18nText('option.diagonalLineTypeOptions.3'), i18nText('dialog.charShape.outline.thick'),
+      i18nText('option.diagonalLineTypeOptions.2'), i18nText('option.diagonalLineTypeOptions.4'),
+      i18nText('option.diagonalLineTypeOptions.5'),
+    ].forEach((lbl, i) => {
       const o = document.createElement('option');
       o.value = String(i); o.textContent = lbl;
       this.outlineTypeSelect.appendChild(o);
@@ -607,7 +612,7 @@ export class CharShapeDialog {
     etcRow1.appendChild(this.outlineTypeSelect);
 
     const emLabel = this.label(i18nText('dialog.charShape.label.label.xcc7f78'));
-    emLabel.style.marginLeft = '10px';
+    emLabel.style.marginInlineStart = '10px';
     etcRow1.appendChild(emLabel);
     this.emphasisSelect = document.createElement('select');
     this.emphasisSelect.className = 'dialog-select';
@@ -770,7 +775,7 @@ export class CharShapeDialog {
     this.faceColorPicker.type = 'color';
     this.faceColorPicker.value = '#ffffff';
     this.faceColorPicker.className = 'cs-color-btn';
-    this.faceColorPicker.style.marginLeft = '6px';
+    this.faceColorPicker.style.marginInlineStart = '6px';
     faceRow.appendChild(this.faceColorPicker);
     bgFs.appendChild(faceRow);
 
@@ -784,7 +789,7 @@ export class CharShapeDialog {
     patRow.appendChild(this.patColorInput);
 
     const patLabel = this.label(i18nText('dialog.charShape.label.label.xb8c7cc'));
-    patLabel.style.marginLeft = '10px';
+    patLabel.style.marginInlineStart = '10px';
     patRow.appendChild(patLabel);
     this.patShapeSelect = document.createElement('select');
     this.patShapeSelect.className = 'dialog-select';

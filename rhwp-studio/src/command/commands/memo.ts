@@ -5,8 +5,9 @@ import { hyperlinkRange } from '@/core/hyperlink';
 import { StudioCommandError } from '@/core/command-error';
 import { countMemoReplies, MemoEditError, memoRangeAtCaret, validateMemoEdit, type MemoActionRequest, type MemoEdit, type MemoComposeRequest } from '@/core/memo-editor';
 import { MemoDialog } from '@/ui/memo-dialog';
-import { showToast } from '@/ui/toast';
+import { showFailure } from '@/ui/failure-toast';
 import { t } from '../../i18n/index.ts';
+import { UserError } from '@/core/user-error';
 
 export const memoCommand: CommandDef = {
   id: 'insert:comment', label: t('command.insert.comment.label'), icon: 'icon-comment', opensDialog: true,
@@ -16,7 +17,7 @@ export const memoCommand: CommandDef = {
     const ih = services.getInputHandler();
     if (!ih || document.querySelector('[data-memo-dialog]')) return;
     try {
-      if (!ih.canEditHyperlink()) throw new Error(t('dialog.memo.invalidTarget'));
+      if (!ih.canEditHyperlink()) throw new UserError(t('dialog.memo.invalidTarget'));
       const wasm = services.wasm;
       if (params?.generation !== undefined && params.generation !== wasm.documentGeneration) return;
       const pointer = params?.position as DocumentPosition | undefined;
@@ -49,13 +50,13 @@ export const memoCommand: CommandDef = {
             if (wasm.documentGeneration !== generation || services.getInputHandler() !== ih
               || !services.getContext().isEditable || services.getContext().isFormMode || !ih.canEditHyperlink()
               || JSON.stringify(wasm.getMemos()) !== fingerprint) {
-              throw new Error(t('dialog.memo.changed'));
+              throw new UserError(t('dialog.memo.changed'));
             }
             const range = insertion?.range;
             if (edit.kind === 'insert') {
-              if (!range) throw new Error(t('dialog.memo.invalidTarget'));
+              if (!range) throw new UserError(t('dialog.memo.invalidTarget'));
               if (JSON.stringify(wasm.getHyperlinkContext(range.target)) !== insertion?.context) {
-                throw new Error(t('dialog.memo.changed'));
+                throw new UserError(t('dialog.memo.changed'));
               }
             }
             validateMemoEdit(edit, memos);
@@ -68,7 +69,7 @@ export const memoCommand: CommandDef = {
                 selectionBefore: before ? { ...before, blockPhase: null } : null,
                 operation: wasm => {
                   if (edit.kind === 'insert') {
-                    if (!range) throw new Error(t('dialog.memo.invalidTarget'));
+                    if (!range) throw new UserError(t('dialog.memo.invalidTarget'));
                     wasm.insertMemo(range.target, range.start, range.end, edit.author, edit.text);
                   } else if (edit.kind === 'reply') {
                     wasm.insertMemoReply(edit.id, edit.author, edit.text);
@@ -85,7 +86,7 @@ export const memoCommand: CommandDef = {
               if (error instanceof StudioCommandError && error.cause instanceof MemoEditError) throw error.cause;
               throw error;
             }
-            if (!applied) throw new Error(t('dialog.memo.failed'));
+            if (!applied) throw new UserError(t('dialog.memo.failed'));
             memos = wasm.getMemos(); fingerprint = JSON.stringify(memos);
             return memos;
           };
@@ -95,7 +96,7 @@ export const memoCommand: CommandDef = {
             void showConfirm(t('dialog.memo.delete'), count
               ? t('dialog.memo.deleteThreadConfirm', { p1: count }) : t('dialog.memo.deleteOneConfirm'))
               .then(ok => { if (ok) apply({ kind: 'remove', id: chosen.id, confirmedReplies: count }); })
-              .catch(error => showToast({ message: String(error) }));
+              .catch(error => showFailure(t('dialog.memo.failed'), error));
             return;
           }
           if (compose === 'insert' ? insertion !== null : (compose === 'update' || compose === 'reply') && chosen?.editable) {
@@ -126,7 +127,7 @@ export const memoCommand: CommandDef = {
             services.eventBus.emit('memo-compose', request);
             return;
           }
-          if (compose === 'insert') throw new Error(t('dialog.memo.invalidTarget'));
+          if (compose === 'insert') throw new UserError(t('dialog.memo.invalidTarget'));
           const dialog = new MemoDialog(memos, insertion !== null, memo => wasm.getMemoDisplayPage(memo), apply, {
             initialId: requestedId,
             goTo(memo) {
@@ -137,7 +138,7 @@ export const memoCommand: CommandDef = {
             },
           });
           dialog.afterClose = () => ih.focus(); dialog.show();
-        } catch (error) { showToast({ message: error instanceof Error ? error.message : String(error) }); }
+        } catch (error) { showFailure(t('dialog.memo.failed'), error); }
       };
       const action: MemoActionRequest = {
         kind: compose === 'insert' || compose === 'update' || compose === 'reply' || compose === 'remove' ? compose : 'view',
@@ -147,7 +148,7 @@ export const memoCommand: CommandDef = {
       };
       services.eventBus.emit('memo-before-action', action);
       if (!action.handled) action.run();
-    } catch (error) { showToast({ message: error instanceof Error ? error.message : String(error) }); }
+    } catch (error) { showFailure(t('dialog.memo.failed'), error); }
   },
 };
 

@@ -124,7 +124,7 @@ await runTest('PDF 가져오기 화면·키보드·한도·재시도 (#8411)', a
   assert.equal(await page.$$eval(`${expert} .dialog-pdf-import-actions button`, buttons => buttons.every(b => b.disabled)), true);
   assert.equal(await page.$eval(`${dialog} .dialog-footer .dialog-btn:not(.dialog-btn-primary)`, el => el.disabled), false);
   await page.waitForFunction(() => document.querySelector('.dialog-pdf-import .dialog-btn-primary')?.textContent === '다시 시도');
-  assert.match(await page.$eval(`${dialog} [role="alert"]`, el => el.textContent), /PDF_IMPORT_TIMEOUT/);
+  assert.match(await page.$eval(`${dialog} [role="alert"]`, el => el.textContent), /제한 시간이 지났습니다/);
   assert.equal(await page.$eval(`${dialog} select`, el => el.disabled), false);
   const errorVisible = await page.$eval(`${dialog} [role="alert"]`, el => {
     const r = el.getBoundingClientRect(); const b = el.closest('.dialog-body').getBoundingClientRect();

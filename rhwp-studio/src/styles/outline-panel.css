@@ -12,7 +12,9 @@
   flex: none;
   flex-direction: column;
   box-sizing: border-box;
-  width: 256px;
+  /* The names of the tabs are longer in some languages. */
+  width: min-content;
+  min-width: 256px;
   background: var(--outline-bg);
   color: var(--color-text);
   font-size: var(--font-size-md);
@@ -27,7 +29,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 10px 10px 6px 12px;
+  padding-block: 10px 6px;
+  padding-inline: 12px 10px;
 }
 
 .ol-head .tb-btn:not(:hover) { background: transparent; color: var(--color-text-secondary); }
@@ -69,12 +72,12 @@
   position: relative;
   display: flex;
   align-items: flex-start;
-  padding-left: calc(var(--level) * 14px);
+  padding-inline-start: calc(var(--level) * 14px);
 }
 
 .ol-fold {
   position: absolute;
-  left: calc(var(--level) * 14px);
+  inset-inline-start: calc(var(--level) * 14px);
   top: 4px;
   width: 20px;
   height: 20px;
@@ -106,14 +109,15 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 28px;
-  padding: 5px 8px 5px 22px;
+  padding-block: 5px;
+  padding-inline: 22px 8px;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
   line-height: 18px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -143,7 +147,7 @@
 /* The round button that brings the panel back. On a phone, the button of the status bar does it, because the page needs the room. */
 #outline-open {
   position: absolute;
-  left: 32px;
+  inset-inline-start: 32px;
   top: 32px;
   z-index: 5;
   display: flex;
@@ -176,10 +180,12 @@
 @media (max-width: 1099px) {
   #outline-panel {
     position: absolute;
-    inset: 0 auto 0 0;
+    inset-block: 0;
+    inset-inline: 0 auto;
     z-index: 30;
-    width: min(304px, 86vw);
-    border-right: 1px solid var(--ui-border-subtle);
+    min-width: min(304px, 86vw);
+    max-width: 86vw;
+    border-inline-end: 1px solid var(--ui-border-subtle);
     background: var(--color-surface);
     box-shadow: var(--shadow-dropdown);
   }

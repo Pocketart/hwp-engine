@@ -1,4 +1,5 @@
 //! The text in new documents, tables, text boxes, headers and footers is left-aligned. The way of Hancom's program is an option.
+use rhwp::diagnostics::perf_counters::{thread_styles_resolved, thread_tables_measured};
 use rhwp::document_core::DocumentCore;
 use rhwp::model::control::Control;
 use rhwp::model::paragraph::Paragraph;
@@ -131,4 +132,54 @@ fn the_way_of_hancoms_program_is_an_option() {
             .all(|alignment| *alignment == Alignment::Justify),
         "{found:?}"
     );
+}
+
+/// A new table can need a new paragraph shape. No other text has it, so the engine keeps its styles and measurements.
+#[test]
+fn a_new_table_resolves_no_styles_and_measures_no_table_again() {
+    for path in [
+        "samples/issue10455/cheonan-waste-plan-full-252p.hwp",
+        "samples/k-water-rfp-2024.hwp",
+    ] {
+        let mut doc = DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap();
+        let shapes = &doc.document().doc_info.para_shapes;
+        let paragraphs = &doc.document().sections[0].paragraphs;
+        let place = (paragraphs.len() / 2..paragraphs.len())
+            .find(|&index| {
+                let paragraph = &paragraphs[index];
+                paragraph.controls.is_empty()
+                    && paragraph.text.chars().count() > 12
+                    && shapes[usize::from(paragraph.para_shape_id)].alignment == Alignment::Justify
+            })
+            .unwrap();
+        // The first edits after the start measure the document one time.
+        doc.insert_text_native(0, place, 2, "a").unwrap();
+        let before = doc.save_snapshot_native();
+        doc.create_table_native(0, place, 2, 8, 4).unwrap();
+        doc.restore_snapshot_native(before).unwrap();
+        doc.page_count();
+
+        let shapes = doc.document().doc_info.para_shapes.len();
+        let work = (thread_styles_resolved(), thread_tables_measured());
+        doc.create_table_native(0, place, 2, 8, 4).unwrap();
+        doc.page_count();
+        let work = (
+            thread_styles_resolved() - work.0,
+            thread_tables_measured() - work.1,
+        );
+        assert_eq!(doc.document().doc_info.para_shapes.len(), shapes + 1);
+        assert_eq!(work, (0, 0), "{path}: styles and tables");
+
+        if doc.page_count() > 100 {
+            continue; // the other document is enough to compare the pages, and it is quicker
+        }
+        let pages = |doc: &DocumentCore| -> Vec<String> {
+            (0..doc.page_count())
+                .map(|page| doc.render_page_svg_native(page).unwrap())
+                .collect()
+        };
+        let quick = pages(&doc);
+        doc.set_dpi(96.0); // resolves all styles and measures all again
+        assert!(quick == pages(&doc), "{path}: other pages");
+    }
 }

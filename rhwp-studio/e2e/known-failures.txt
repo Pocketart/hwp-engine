@@ -5,8 +5,6 @@ issue-7593-dyad-display
 issue-536-boxed-pua-canvas2d
 # The CanvasKit renderer gives the page to Canvas2D, with and without the KoPub fonts and the fonts of Hancom's program:
 issue-7623-symbol-supplier
-# This one passes in some runs only:
-issue-7442-nested-table-pointer
 # The cause is not known:
 canvas-metric-recovery
 canvaskit-font-family-fallback-issue7445
@@ -16,4 +14,3 @@ issue-7333-line-selection
 overwrite-mode-issue7489
 table-picture-resize-1282
 textbox-picture-insert-1171
-textbox-picture-ops-1273

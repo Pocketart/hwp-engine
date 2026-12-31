@@ -25,7 +25,8 @@ impl DocumentCore {
             ..Default::default()
         };
         let shape = self.document.find_or_create_para_shape(base, &mods);
-        if self.document.doc_info.para_shapes.len() > shapes {
+        // No paragraph has the new shape yet, so all measurements of the document stay correct.
+        if self.document.doc_info.para_shapes.len() > shapes && !self.take_styles_of_format(&[]) {
             self.rebuild_resolved_styles();
         }
         shape

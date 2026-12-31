@@ -1,13 +1,14 @@
 /**
- * 오른쪽 도킹 패널 자리 — 플러그인이 화면을 얻는 유일한 통로.
+ * The place of the side panels. A plugin gets a part of the window only here.
  *
- * 패널은 `#editor-area` grid 의 셋째 열에 붙는다. 편집 영역(`#scroll-container`) 크기는
- * `ViewportManager` 의 `ResizeObserver` 가 이미 추종하므로 여기서 재배치를 부르지 않는다.
+ * A panel is in the column `panel` of the grid `#editor-area`. The `ResizeObserver` of `ViewportManager` follows the size
+ * of the document area (`#scroll-container`), so nothing here asks for a new layout.
  *
- * 상태(어느 패널이 열렸나·폭)는 `SidePanelController` 가, DOM 은 `SidePanelView` 가 맡는다.
- * 둘을 나눈 이유는 상태 계약을 DOM 없는 단위 테스트로 고정하기 위해서다.
+ * `SidePanelController` keeps the state: which panel is open, and its width. `SidePanelView` has the DOM. So the unit tests
+ * can read the state without a DOM.
  */
 import type { PluginSidePanelSpec } from '@/plugin/types';
+import { isRightToLeft } from '../ui/direction.ts';
 
 export const SIDE_PANEL_MIN_WIDTH = 260;
 export const SIDE_PANEL_MAX_WIDTH = 720;
@@ -144,8 +145,8 @@ export class SidePanelController implements SidePanelRegistry {
 }
 
 /**
- * `#side-panel-host` 위의 DOM 구현.
- * `restoreFocus` 는 포커스를 쥔 채 패널이 닫힐 때 부른다 — 숨은 요소에 포커스가 남으면 키 입력이 사라진다.
+ * The view in `#side-panel-host`.
+ * `restoreFocus` runs when a panel with the focus closes. If a hidden element keeps the focus, the keys do nothing.
  */
 export function createDomSidePanelView(
   root: HTMLElement,
@@ -191,14 +192,15 @@ export function createDomSidePanelView(
     }
   });
 
-  // 왼쪽 경계를 끌어 폭을 바꾼다. 패널이 오른쪽에 있으므로 왼쪽으로 끌수록 넓어진다.
+  // The edge at the side of the document changes the width. In Arabic and Urdu the panel is at the left, so its edge is at the right.
   resizer.addEventListener('pointerdown', (down) => {
     down.preventDefault();
     const startX = down.clientX;
     const startWidth = root.getBoundingClientRect().width;
+    const wider = isRightToLeft() ? 1 : -1;
     resizer.setPointerCapture(down.pointerId);
     const move = (event: PointerEvent) => {
-      root.style.width = `${clampPanelWidth(startWidth + startX - event.clientX)}px`;
+      root.style.width = `${clampPanelWidth(startWidth + wider * (event.clientX - startX))}px`;
     };
     const up = (event: PointerEvent) => {
       resizer.releasePointerCapture(event.pointerId);

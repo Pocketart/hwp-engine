@@ -476,7 +476,7 @@ export class CellBorderBgDialog extends ModalDialog {
 
     // 면색 + 무늬색 + 무늬모양
     const colorFields = document.createElement('div');
-    colorFields.style.marginLeft = '20px';
+    colorFields.style.marginInlineStart = '20px';
 
     const faceRow = this.row();
     faceRow.appendChild(this.label(i18nText('dialog.cellBorderBg.label.label.x596a8a')));
@@ -602,18 +602,18 @@ export class CellBorderBgDialog extends ModalDialog {
     const bsRow = this.row();
     bsRow.appendChild(this.label(i18nText('dialog.cellBorderBg.label.label.xa2ebd4')));
     bsRow.appendChild(this.createDiagonalButtonGroup('backSlash', [
-      ['CENTER', 0b010, '단순 역대각선'],
-      ['CENTER_BELOW', 0b011, '아래쪽 분기 역대각선'],
-      ['ALL', 0b111, '전체 분기 역대각선'],
+      ['CENTER', 0b010, i18nText('dialog.cellBorderBg.diagonal.simpleBack')],
+      ['CENTER_BELOW', 0b011, i18nText('dialog.cellBorderBg.diagonal.lowerBack')],
+      ['ALL', 0b111, i18nText('dialog.cellBorderBg.diagonal.allBack')],
     ]));
     dirSection.appendChild(bsRow);
 
     const fsRow = this.row();
     fsRow.appendChild(this.label(i18nText('dialog.cellBorderBg.label.label.xde6e59')));
     fsRow.appendChild(this.createDiagonalButtonGroup('slash', [
-      ['CENTER', 0b010, '단순 대각선'],
-      ['CENTER_BELOW', 0b011, '아래쪽 분기 대각선'],
-      ['ALL', 0b111, '전체 분기 대각선'],
+      ['CENTER', 0b010, i18nText('dialog.cellBorderBg.diagonal.simple')],
+      ['CENTER_BELOW', 0b011, i18nText('dialog.cellBorderBg.diagonal.lower')],
+      ['ALL', 0b111, i18nText('dialog.cellBorderBg.diagonal.all')],
     ]));
     dirSection.appendChild(fsRow);
 
@@ -646,7 +646,7 @@ export class CellBorderBgDialog extends ModalDialog {
   ): HTMLDivElement {
     const group = document.createElement('div');
     group.className = 'tcp-diag-button-grid';
-    const clearTitle = kind === 'slash' ? '대각선 해제' : '역대각선 해제';
+    const clearTitle = kind === 'slash' ? i18nText('dialog.cellBorderBg.diagonal.clear') : i18nText('dialog.cellBorderBg.diagonal.clearBack');
     const clearBtn = this.createIconButton(clearTitle, this.createEmptyDiagonalIcon());
     clearBtn.addEventListener('click', () => {
       if (kind === 'slash') {

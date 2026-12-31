@@ -27,6 +27,7 @@ const compilation = spawnSync(compiler, [
   'src/engine/input-edit-invalidation.ts',
   '--target', 'ES2022',
   '--module', 'commonjs',
+  '--rewriteRelativeImportExtensions',
   '--rootDir', '..',
   '--outDir', runtimeRoot,
   '--listEmittedFiles',

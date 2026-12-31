@@ -108,7 +108,7 @@ runTest('Menu bar', async ({ page }) => {
   await settle(page);
   const caret = await page.$eval('.caret', (one) => { const { x, y, height } = one.getBoundingClientRect(); return { x: x + 6, y: y + height / 2 }; });
   const inCell = await menuAt(caret.x, caret.y);
-  holds(inCell, '글자 모양...', '문단 모양...', '셀 합치기', '메모 넣기');
+  holds(inCell, '글자 모양...', '문단 모양...', '셀 합치기', '새 메모');
   assert(inCell.fits, 'a menu that is longer than the window scrolls');
   await page.keyboard.press('Escape');
   await page.setViewport({ width: 1280, height: 900 });
@@ -116,12 +116,14 @@ runTest('Menu bar', async ({ page }) => {
   await createNewDocument(page);
   await settle(page);
   const start = await page.$eval('.caret', (one) => { const { x, y, height } = one.getBoundingClientRect(); return { x: x + 6, y: y + height / 2 }; });
-  holds(await menuAt(start.x, start.y), '스타일...', '하이퍼링크...', '모두 선택', '메모 넣기');
+  holds(await menuAt(start.x, start.y), '스타일...', '하이퍼링크...', '모두 선택', '새 메모');
   await page.keyboard.press('Escape');
 
   setTestCase('Search');
   await settle(page);
   assert(await entry(page, 'help:search'), 'the menu of the help opens the search');
+  // The English names load when the search opens.
+  await page.waitForFunction(async () => (await import('/src/i18n/index.ts')).hasCatalog('en'));
   const first = async (text) => {
     await page.$eval('.cp-input', (input, value) => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }, text);
     return page.$eval('.cp-item .cp-item-label', (one) => one.textContent);

@@ -1,4 +1,5 @@
 /** The fields of the panels at the right. A field gives a new value at once, and `set` shows the value of the document. */
+import { readingKey } from './direction.ts';
 import { DropDown } from './drop-down.ts';
 import { fillPalette, TEXT_COLORS } from './color-palette.ts';
 import { t } from '../i18n/index.ts';
@@ -165,7 +166,7 @@ export function switchRow(label: string, switches: readonly { name: string; text
     button.type = 'button';
     button.title = text;
     button.setAttribute('aria-label', text);
-    const picture = icon ? make('span', `icon icon-${icon}`) : make('span', `sb-ga ${letter}`, '가');
+    const picture = icon ? make('span', `icon icon-${icon}`) : make('span', `sb-ga ${letter}`, t('ui.letterSample'));
     picture.setAttribute('aria-hidden', 'true');
     button.append(picture);
     button.addEventListener('click', () => onClick(name));
@@ -226,7 +227,8 @@ export function tabbed(id: string, pages: readonly { name: string; title: string
     onSelect(chosen);
   };
   tabs.addEventListener('keydown', (event) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const key = readingKey(event.key);
+    const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
     const next = entries[(entries.findIndex(({ tab }) => tab === document.activeElement) + step + entries.length) % entries.length];

@@ -1,3 +1,4 @@
+import { describeOpenFailure } from '../core/user-error.ts';
 import {
   canUseOpenFilePicker,
   documentFileInputAccept,
@@ -35,8 +36,8 @@ export async function openDocumentViaPicker(deps: OpenFilePickerDependencies): P
     try {
       handle = await pickOpenFileHandle(deps.windowLike, deps.pdfImportEnabled);
     } catch (error) {
-      // 교차 출처 서브프레임 등에서 showOpenFilePicker 자체가 거부되는 경우(SecurityError 등).
-      deps.warn('[file:open] File System Access API 실패, 폴백:', error);
+      // A frame of another origin, for example, cannot use showOpenFilePicker (SecurityError).
+      deps.warn('[file:open] The File System Access API failed. The file input opens in its place:', error);
       nativeOpenPickerAvailable = false;
     }
   }
@@ -62,8 +63,6 @@ export async function openDocumentViaPicker(deps: OpenFilePickerDependencies): P
       skipUnsavedGuard: true,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error('[file:open] 열기 실패:', message);
-    deps.alert(`파일 열기에 실패했습니다:\n${message}`);
+    deps.alert(describeOpenFailure(error));
   }
 }

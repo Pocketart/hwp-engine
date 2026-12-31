@@ -1,5 +1,5 @@
-/* The panels at the right: the rail that opens them (#side-rail, sr-), their frame (#side-panel-host, spl-), and the
-   fields in them (ui/panel-controls.ts, sp-). */
+/* The panels at the right, or at the left in Arabic and Urdu: the rail that opens them (#side-rail, sr-), their frame
+   (#side-panel-host, spl-), and the fields in them (ui/panel-controls.ts, sp-). */
 
 #side-rail {
   display: none;
@@ -22,7 +22,7 @@
 }
 
 #side-panel-host {
-  grid-column: 4;
+  grid-column: panel;
   grid-row: 1 / span 2;
   position: relative;
   display: flex;
@@ -231,7 +231,8 @@ textarea.sp-input { height: auto; padding-block: 6px; resize: vertical; line-hei
   #side-panel-host {
     position: absolute;
     grid-area: 1 / 1 / -1 / -1;
-    inset: 0 0 0 auto;
+    inset-block: 0;
+    inset-inline: auto 0;
     z-index: 30;
     max-width: 100%;
     box-shadow: var(--shadow-dropdown);

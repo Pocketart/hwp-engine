@@ -5,11 +5,12 @@
  */
 import type { CommandServices } from '@/command/types';
 import type { BookmarkInfo } from '@/core/types';
-import { selectedBlock } from '@/core/bookmark-place';
-import { hyperlinkTarget } from '@/core/hyperlink';
-import { enableDialogDrag } from './dialog-drag';
+import { selectedBlock } from '../core/bookmark-place.ts';
+import { hyperlinkTarget } from '../core/hyperlink.ts';
+import { enableDialogDrag } from './dialog-drag.ts';
 
 import { t } from '../i18n/index.ts';
+import { describeReason, UserError } from '../core/user-error.ts';
 type SortMode = 'name' | 'position';
 
 // [Task #2862] 책갈피 이름은 HWP5 CTRL_DATA 레코드에서 u16 길이 프리픽스로 직렬화된다
@@ -17,6 +18,11 @@ type SortMode = 'name' | 'position';
 // UTF-16 코드 유닛 65536개 이상이면 길이 프리픽스가 랩어라운드되어 저장 파일이 손상되므로
 // (#2851/#2854와 동일한 원인), 프런트엔드에서 여유를 둔 상한으로 미리 차단한다.
 export const MAX_BOOKMARK_NAME_LEN = 250;
+
+/** The engine gives one reason that helps the user: the name is not free. */
+export function describeBookmarkFailure(action: string, reason: string | undefined): string {
+  return describeReason(action, /같은 이름/.test(reason ?? '') ? new UserError(t('error.bookmark.duplicate')) : reason);
+}
 
 export class BookmarkDialog {
   private services: CommandServices;
@@ -277,7 +283,7 @@ export class BookmarkDialog {
     if (!ih) return;
     // 기존 선택 텍스트나 커서 주변 텍스트를 기본 이름으로 제안
     const count = this.bookmarks.length + 1;
-    this.nameInput.value = `책갈피${count}`;
+    this.nameInput.value = t('dialog.bookmark.suggestedName', { p1: count });
   }
 
   // ── 동작 ──
@@ -321,7 +327,7 @@ export class BookmarkDialog {
       this.hide();
     } else {
       this.statusLabel.style.color = '#c00';
-      this.statusLabel.textContent = errMsg ?? t('dialog.bookmark.statusLabel.text.x31f4ef');
+      this.statusLabel.textContent = describeBookmarkFailure(t('dialog.bookmark.statusLabel.text.x31f4ef'), errMsg);
     }
   }
 
@@ -377,7 +383,7 @@ export class BookmarkDialog {
   private doRename(): void {
     if (this.selectedIdx < 0 || this.selectedIdx >= this.bookmarks.length) return;
     const bm = this.bookmarks[this.selectedIdx];
-    const newName = prompt('새 책갈피 이름:', bm.name);
+    const newName = prompt(t('dialog.bookmark.newName'), bm.name);
     if (!newName || newName.trim() === '' || newName === bm.name) return;
     if (newName.trim().length > MAX_BOOKMARK_NAME_LEN) {
       alert(t('dialog.bookmark.doRename.message', { p1: MAX_BOOKMARK_NAME_LEN }));
@@ -403,7 +409,7 @@ export class BookmarkDialog {
       this.refreshList();
     } else {
       this.statusLabel.style.color = '#c00';
-      this.statusLabel.textContent = errMsg ?? t('dialog.bookmark.statusLabel.text.x3ec6b4');
+      this.statusLabel.textContent = describeBookmarkFailure(t('dialog.bookmark.statusLabel.text.x3ec6b4'), errMsg);
     }
   }
 }

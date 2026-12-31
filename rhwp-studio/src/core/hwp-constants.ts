@@ -313,3 +313,8 @@ export const CLICKHERE_DEFAULT = '이곳을 마우스로 누르고 내용을 입
 /** 스타일 사본 접미사 */
 export const STYLE_COPY_SUFFIX_KO = ' 사본';
 export const STYLE_COPY_SUFFIX_EN = ' Copy';
+
+/** The text of a code for the date. The code has this form of the date in its command, also in a document in another language. */
+export function dateOfCode(day: Date): string {
+  return `${day.getFullYear()}년 ${day.getMonth() + 1}월 ${day.getDate()}일`;
+}

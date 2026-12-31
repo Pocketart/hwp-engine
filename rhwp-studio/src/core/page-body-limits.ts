@@ -1,4 +1,5 @@
 import type { PageDef } from '@/core/types';
+import { t } from '../i18n/core.ts';
 
 /**
  * 쪽 설정이 본문을 남겨 두는지 판정한다.
@@ -32,21 +33,13 @@ export function pageBodySize(def: PageDef): { width: number; height: number } {
   };
 }
 
-/**
- * 본문이 최소 크기만큼 남지 않으면 사람이 읽을 수 있는 이유를, 남으면 null 을 돌려준다.
- */
+/** The reason for the user if the margins leave less than the smallest text area, or null. */
 export function pageBodyViolation(def: PageDef): string | null {
   const min = MIN_BODY_MM * HWPUNIT_PER_MM;
   const body = pageBodySize(def);
-  const mm = (hwpunit: number) => (hwpunit / HWPUNIT_PER_MM).toFixed(1);
+  const sizes = (hwpunit: number) => ({ p1: (hwpunit / HWPUNIT_PER_MM).toFixed(1), p2: MIN_BODY_MM });
 
-  if (body.width < min) {
-    return `좌우 여백이 너무 커서 본문이 남지 않습니다 (본문 너비 ${mm(body.width)}mm, `
-      + `최소 ${MIN_BODY_MM}mm). 왼쪽·오른쪽·제본 여백을 줄여주세요.`;
-  }
-  if (body.height < min) {
-    return `위아래 여백이 너무 커서 본문이 남지 않습니다 (본문 높이 ${mm(body.height)}mm, `
-      + `최소 ${MIN_BODY_MM}mm). 위쪽·아래쪽·머리말·꼬리말 여백을 줄여주세요.`;
-  }
+  if (body.width < min) return t('error.pageBody.width', sizes(body.width));
+  if (body.height < min) return t('error.pageBody.height', sizes(body.height));
   return null;
 }

@@ -3,7 +3,7 @@ const DESCRIPTOR_MISMATCH = 'Canvas metric descriptor changed; prepare font metr
 
 export function isCanvasMetricDescriptorMismatch(error: unknown): boolean {
   const message = error instanceof Error ? error.message : error;
-  return message === DESCRIPTOR_MISMATCH || message === `렌더링 오류: ${DESCRIPTOR_MISMATCH}`;
+  return typeof message === 'string' && message.replace(/^렌더링 오류: /, '') === DESCRIPTOR_MISMATCH;
 }
 
 interface RecoveryAttempt {

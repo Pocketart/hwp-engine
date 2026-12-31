@@ -14,6 +14,7 @@ import {
 import { normalizeWindowParts, type WindowPart } from '../view/window-parts.ts';
 import { normalizeZoomFitMode, type ZoomFitMode } from '../view/zoom-fit.ts';
 import { normalizePdfImportLayout, type PdfImportLayout } from './pdf-import-layout.ts';
+import { t } from '../i18n/core.ts';
 
 /** 대표 글꼴 세트 (7개 언어별 글꼴) */
 export interface FontSet {
@@ -129,8 +130,8 @@ export const LANG = {
   USER: 6,
 } as const;
 
-/** 언어 인덱스 → 한국어 라벨 */
-export const LANG_LABELS = ['한글', '영문', '한자', '일어', '외국어', '기호', '사용자'] as const;
+/** The names of the seven groups of characters that can each have a font. Their order is that of the file. */
+export const fontLanguageLabels = (): string[] => LANG_KEYS.map((_, index) => t(`ui.fontLang.option.${index}`));
 
 /** 언어 인덱스 → FontSet 키 매핑 */
 const LANG_KEYS: (keyof Omit<FontSet, 'name'>)[] = [

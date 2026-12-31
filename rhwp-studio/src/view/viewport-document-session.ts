@@ -6,6 +6,7 @@ import { t } from '../i18n/index';
 import { showUnsavedChangesDialog } from '../ui/unsaved-changes-dialog';
 import type { ViewportPosition, ViewportReplacement } from '../core/viewport-document-protocol';
 import { ViewportDocumentView } from './viewport-document-view';
+import { describeReason } from '../core/user-error';
 
 interface SessionOptions {
   signal: AbortSignal;
@@ -76,7 +77,7 @@ export async function openViewportDocument(
   }
   const reportError = (reason: unknown) => {
     if (!active || (reason instanceof DOMException && reason.name === 'AbortError')) return;
-    error.textContent = reason instanceof Error ? reason.message : String(reason);
+    error.textContent = describeReason(t('error.view.failed'), reason);
   };
   let storedFonts: ReturnType<typeof loadStoredLocalFonts> | undefined;
   const view = new ViewportDocumentView({

@@ -8,6 +8,7 @@ import type { CharProperties, ParaProperties } from '@/core/types';
 import type { PluginSidePanelSpec } from '@/plugin/types';
 import { getLocalFonts } from '@/core/local-fonts';
 import { styleKey } from '../command/hancom-keys.ts';
+import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
 import { compareFontNames } from '../core/font-name-order.ts';
 import { paragraphLengthFromPt } from '../core/paragraph-spacing.ts';
 import { livePanel } from './live-panel.ts';
@@ -46,7 +47,7 @@ export function textPanel(services: CommandServices, dispatch: (command: string)
     const slot = (): number | null => (script.select.value === 'all' ? null : Number(script.select.value));
     const script = selectField({
       label: t('ui.textPanel.script'),
-      choices: SCRIPTS.map((value, index) => [value, t(`dialog.charShape.${SCRIPT_NAMES[index]}`)] as const),
+      choices: SCRIPTS.map((value, index) => [value, t(index === 0 ? 'ui.fontLang.option.all' : `dialog.charShape.${SCRIPT_NAMES[index]}`)] as const),
       onChange: () => show(),
     });
     const font = selectField<string>({
@@ -113,6 +114,7 @@ export function textPanel(services: CommandServices, dispatch: (command: string)
   const paragraphTab = () => {
     const align = switchRow(t('ui.textPanel.align'), ALIGNMENTS.map(([name, key]) => ({ name, text: t(`dialog.paraShape.label${key}`), icon: `align-${name}` })),
       (name) => dispatch(`format:align-${name}`));
+    align.element.classList.add('sp-align');
     const length = (key: 'marginLeft' | 'marginRight' | 'spacingBefore' | 'spacingAfter') => numberField({
       label: t(`ui.textPanel.${key}`), unit: 'pt', max: 999, step: 1, onChange: (pt) => setParagraph({ [key]: paragraphLengthFromPt(pt) }),
     });
@@ -196,7 +198,7 @@ export function textPanel(services: CommandServices, dispatch: (command: string)
             const button = make('button', 'sp-row');
             button.type = 'button';
             button.dataset.style = String(style.id);
-            button.append(make('span', 'sp-row-name', style.name), make('kbd', 'sp-row-key', styleKey(index + 1)));
+            button.append(make('span', 'sp-row-name', style.name), make('kbd', 'sp-row-key', formatShortcutLabel(styleKey(index + 1))));
             button.addEventListener('click', () => services.getInputHandler()?.applyStyle(style.id));
             row.append(button);
             return row;

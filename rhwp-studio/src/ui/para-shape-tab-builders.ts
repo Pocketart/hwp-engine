@@ -534,7 +534,7 @@ export function buildBorderTab(
   bgFillPicker.type = 'color';
   bgFillPicker.value = '#ffffff';
   bgFillPicker.className = 'cs-color-btn';
-  bgFillPicker.style.marginLeft = '6px';
+  bgFillPicker.style.marginInlineStart = '6px';
   faceRow.appendChild(bgFillPicker);
   bgFs.appendChild(faceRow);
 
@@ -548,7 +548,7 @@ export function buildBorderTab(
   patRow.appendChild(bgPatColorInput);
 
   const patLabel = label(i18nText('dialog.paraShapeTabBuilders.label.label.xb8c7cc'));
-  patLabel.style.marginLeft = '10px';
+  patLabel.style.marginInlineStart = '10px';
   patRow.appendChild(patLabel);
   const bgPatShapeSelect = document.createElement('select');
   bgPatShapeSelect.className = 'dialog-select';

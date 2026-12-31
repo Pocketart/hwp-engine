@@ -22,7 +22,7 @@
       <h1 class="visually-hidden" data-i18n="ui.studioHeader.srLabel">rocket-hwp 문서 편집기</h1>
     <!-- The top bar: the document, the menus, and what belongs to the window -->
     <div id="app-bar">
-      <button type="button" id="app-icon" data-cmd="file:about" title="제품 정보" data-i18n-title="command.file.about.label"><img src="/icons/icon.svg" alt="" width="34" height="34" /></button>
+      <button type="button" id="app-icon" data-cmd="file:about" title="로켓문서 정보" data-i18n-title="command.file.about.label"><img src="/icons/icon.svg" alt="" width="34" height="34" /></button>
       <div id="document-bar" hidden>
         <label id="document-name" title="이름 바꾸기" data-i18n-title="ui.documentName.tooltip"><input id="document-name-input" type="text" size="1" aria-label="문서 이름" autocomplete="off" spellcheck="false" data-i18n-aria-label="ui.documentName.ariaLabel" /></label>
         <span id="document-save-state" role="status"><span class="icon icon-saved" aria-hidden="true"></span><span id="document-save-text"></span></span>
@@ -41,8 +41,8 @@
             <div class="md-sub">
               <span class="md-label" data-i18n="menu.file.download">다른 형식으로 저장</span><span class="md-arrow">▶</span>
               <div class="md-sub-panel">
-                <div class="md-item disabled" data-cmd="file:save-as-hwp"><span class="md-label" data-i18n="command.file.saveAsHwp.label">HWP 형식으로 저장...</span></div>
-                <div class="md-item disabled" data-cmd="file:save-as-hwpx"><span class="md-label" data-i18n="command.file.saveAsHwpx.label">HWPX 형식으로 저장...</span></div>
+                <div class="md-item disabled" data-cmd="file:save-as-hwp"><span class="md-label" data-i18n="command.file.saveAsHwp.label">HWP 형식으로 저장하기...</span></div>
+                <div class="md-item disabled" data-cmd="file:save-as-hwpx"><span class="md-label" data-i18n="command.file.saveAsHwpx.label">HWPX 형식으로 저장하기...</span></div>
                 <div class="md-item disabled" data-cmd="file:export-html"><span class="md-label" data-i18n="command.file.exportHtml.label">HTML로 내보내기</span></div>
                 <div class="md-item disabled" data-cmd="file:export-doc" title="Word가 열 수 있는 HTML 기반 .doc 문서로 내보냅니다." data-i18n-title="command.file.exportDoc.tooltip"><span class="md-label" data-i18n="command.file.exportDoc.label">Word 문서(.doc)로 내보내기</span></div>
                 <div class="md-item disabled" data-cmd="file:export-text"><span class="md-label" data-i18n="command.file.exportText.label">텍스트 문서 (*.txt)</span></div>
@@ -59,7 +59,7 @@
             <div class="md-sub" data-recent>
               <span class="md-label" data-i18n="menu.file.label.x625d99">최근 사용 문서</span><span class="md-arrow">▶</span>
               <div class="md-sub-panel" id="recent-docs-panel">
-                <div class="md-item disabled"><span class="md-label" data-i18n="menu.file.label.x46b91c">(최근 문서 없음)</span></div>
+                <div class="md-item disabled"><span class="md-label" data-i18n="menu.file.label.x46b91c">(최근 사용 문서 없음)</span></div>
               </div>
             </div>
           </div>
@@ -78,7 +78,7 @@
             <div class="md-item disabled" data-cmd="edit:paste-match"><span class="md-icon icon-paste-match"></span><span class="md-label" data-i18n="command.edit.pasteMatch.label">붙여넣고 스타일 적용</span></div>
             <div class="md-item" data-cmd="edit:paste-plain"><span class="md-icon icon-paste"></span><span class="md-label" data-i18n="command.edit.pastePlain.label">서식 없이 붙이기</span></div>
             <div class="md-item disabled" data-cmd="edit:format-copy"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatCopy.label">모양 복사</span></div>
-            <div class="md-item disabled" data-cmd="edit:format-paste"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatPaste.label">모양 붙여넣기</span></div>
+            <div class="md-item disabled" data-cmd="edit:format-paste"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatPaste.label">모양 붙이기</span></div>
             <div class="md-sep"></div>
             <div class="md-item disabled" data-cmd="edit:delete"><span class="md-icon icon-delete"></span><span class="md-label" data-i18n="command.edit.delete.label">지우기</span></div>
             <div class="md-item disabled" data-cmd="edit:erase-codes"><span class="md-label" data-i18n="command.edit.eraseCodes.label">조판 부호 지우기...</span></div>
@@ -179,7 +179,7 @@
             <div class="md-sub">
               <span class="md-label" data-i18n="menu.view.theme">테마</span><span class="md-arrow">▶</span>
               <div class="md-sub-panel">
-                <div class="md-item" role="menuitemradio" data-cmd="view:theme-system" data-theme-mode-choice="system"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.themeSystem.themeModeChoiceSystem.label">시스템 설정</span></div>
+                <div class="md-item" role="menuitemradio" data-cmd="view:theme-system" data-theme-mode-choice="system"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.themeSystem.themeModeChoiceSystem.label">시스템 설정 사용</span></div>
                 <div class="md-item" role="menuitemradio" data-cmd="view:theme-light" data-theme-mode-choice="light"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.themeLight.themeModeChoiceLight.label">밝게</span></div>
                 <div class="md-item" role="menuitemradio" data-cmd="view:theme-dark" data-theme-mode-choice="dark"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.themeDark.themeModeChoiceDark.label">어둡게</span></div>
               </div>
@@ -322,8 +322,8 @@
             <div class="md-sub">
               <span class="md-icon icon-line-spacing"></span><span class="md-label" data-i18n="menu.format.lineSpacing">줄 간격</span><span class="md-arrow">▶</span>
               <div class="md-sub-panel">
-                <div class="md-item" data-cmd="format:line-spacing-increase"><span class="md-label" data-i18n="command.format.lineSpacingIncrease.label">줄 간격 늘림</span></div>
-                <div class="md-item" data-cmd="format:line-spacing-decrease"><span class="md-label" data-i18n="command.format.lineSpacingDecrease.label">줄 간격 줄임</span></div>
+                <div class="md-item" data-cmd="format:line-spacing-increase"><span class="md-label" data-i18n="command.format.lineSpacingIncrease.label">줄 간격 넓게</span></div>
+                <div class="md-item" data-cmd="format:line-spacing-decrease"><span class="md-label" data-i18n="command.format.lineSpacingDecrease.label">줄 간격 좁게</span></div>
               </div>
             </div>
             <div class="md-item" data-cmd="format:clear"><span class="md-icon icon-clear-format"></span><span class="md-label" data-i18n="command.format.clear.label">글자 서식 지우기</span></div>
@@ -334,8 +334,8 @@
                 <div class="md-item" data-cmd="insert:picture-crop"><span class="md-icon icon-crop"></span><span class="md-label" data-i18n="command.insert.pictureCrop.label">자르기</span></div>
                 <div class="md-item" data-cmd="insert:picture-crop-reset"><span class="md-icon icon-crop-reset"></span><span class="md-label" data-i18n="command.insert.pictureCropReset.label">자르기 초기화</span></div>
                 <div class="md-sep"></div>
-                <div class="md-item" data-cmd="insert:rotate-cw"><span class="md-icon icon-rotate-cw"></span><span class="md-label" data-i18n="command.insert.rotateCw.label">오른쪽 90° 회전</span></div>
-                <div class="md-item" data-cmd="insert:rotate-ccw"><span class="md-icon icon-rotate-ccw"></span><span class="md-label" data-i18n="command.insert.rotateCcw.label">왼쪽 90° 회전</span></div>
+                <div class="md-item" data-cmd="insert:rotate-cw"><span class="md-icon icon-rotate-cw"></span><span class="md-label" data-i18n="command.insert.rotateCw.label">오른쪽으로 90도 회전</span></div>
+                <div class="md-item" data-cmd="insert:rotate-ccw"><span class="md-icon icon-rotate-ccw"></span><span class="md-label" data-i18n="command.insert.rotateCcw.label">왼쪽으로 90도 회전</span></div>
                 <div class="md-item" data-cmd="insert:flip-horz"><span class="md-icon icon-flip-horz"></span><span class="md-label" data-i18n="command.insert.flipHorz.label">좌우 대칭</span></div>
                 <div class="md-item" data-cmd="insert:flip-vert"><span class="md-icon icon-flip-vert"></span><span class="md-label" data-i18n="command.insert.flipVert.label">상하 대칭</span></div>
                 <div class="md-sep"></div>
@@ -361,9 +361,9 @@
                 <div class="md-item" data-cmd="page:headerfooter-prev"><span class="md-label" data-i18n="command.page.headerfooterPrev.registryLabel">이전 머리말/꼬리말</span></div>
                 <div class="md-item" data-cmd="page:headerfooter-next"><span class="md-label" data-i18n="command.page.headerfooterNext.registryLabel">다음 머리말/꼬리말</span></div>
                 <div class="md-sep"></div>
-                <div class="md-item" data-cmd="page:insert-field-pagenum"><span class="md-icon icon-page-number"></span><span class="md-label" data-i18n="command.page.insertFieldPagenum.registryLabel">쪽 번호 삽입</span></div>
-                <div class="md-item" data-cmd="page:insert-field-totalpage"><span class="md-icon icon-page-count"></span><span class="md-label" data-i18n="command.page.insertFieldTotalpage.registryLabel">총 쪽수 삽입</span></div>
-                <div class="md-item" data-cmd="page:insert-field-filename"><span class="md-icon icon-file"></span><span class="md-label" data-i18n="command.page.insertFieldFilename.registryLabel">파일 이름 삽입</span></div>
+                <div class="md-item" data-cmd="page:insert-field-pagenum"><span class="md-icon icon-page-number"></span><span class="md-label" data-i18n="command.page.insertFieldPagenum.registryLabel">쪽 번호 넣기</span></div>
+                <div class="md-item" data-cmd="page:insert-field-totalpage"><span class="md-icon icon-page-count"></span><span class="md-label" data-i18n="command.page.insertFieldTotalpage.registryLabel">전체 쪽수 넣기</span></div>
+                <div class="md-item" data-cmd="page:insert-field-filename"><span class="md-icon icon-file"></span><span class="md-label" data-i18n="command.page.insertFieldFilename.registryLabel">파일 이름 넣기</span></div>
                 <div class="md-sep"></div>
                 <div class="md-item" data-cmd="page:headerfooter-delete"><span class="md-icon icon-delete"></span><span class="md-label" data-i18n="command.page.headerfooterDelete.registryLabel">머리말/꼬리말 지우기</span></div>
                 <div class="md-item" data-cmd="page:headerfooter-close"><span class="md-icon icon-close"></span><span class="md-label" data-i18n="command.page.headerfooterClose.registryLabel">머리말/꼬리말 닫기</span></div>
@@ -413,6 +413,8 @@
                 <div class="md-item" role="menuitemradio" data-cmd="view:skin-oldschool" data-theme-skin-choice="oldschool"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.skinOldschool.themeSkinChoiceOldschool.label">올드스쿨</span></div>
               </div>
             </div>
+            <!-- ui/language-menu.ts adds the languages here and to #language-list. -->
+            <div class="md-sub" id="language-menu"><span class="md-icon icon-globe"></span><span class="md-label" data-i18n="command.tool.language.label">언어 (Language)</span><span class="md-arrow">▶</span><div class="md-sub-panel"></div></div>
             <div class="md-item" data-cmd="tool:options"><span class="md-icon icon-obj-props"></span><span class="md-label" data-i18n="command.tool.options.label">환경 설정...</span></div>
           </div>
         </div>
@@ -446,7 +448,7 @@
               <span class="md-label" data-i18n="menu.table.transpose">표 뒤집기</span><span class="md-arrow">▶</span>
               <div class="md-sub-panel">
                 <div class="md-item disabled" data-cmd="table:transpose-copy"><span class="md-label" data-i18n="command.table.transposeCopy.label">행/열 바꿈 복사</span></div>
-                <div class="md-item disabled" data-cmd="table:transpose-paste"><span class="md-label" data-i18n="command.table.transposePaste.label">행/열 바꿈 붙여넣기</span></div>
+                <div class="md-item disabled" data-cmd="table:transpose-paste"><span class="md-label" data-i18n="command.table.transposePaste.label">행/열 바꿈 붙이기</span></div>
               </div>
             </div>
             <div class="md-sep"></div>
@@ -488,7 +490,7 @@
             <div class="md-item disabled" data-cmd="help:search"><span class="md-icon icon-find"></span><span class="md-label" data-i18n="command.help.search.label">명령 찾기...</span></div>
             <div class="md-item disabled" data-cmd="help:shortcuts"><span class="md-label" data-i18n="command.help.shortcuts.label">단축키...</span></div>
             <div class="md-sep"></div>
-            <div class="md-item" data-cmd="file:about"><span class="md-icon icon-help"></span><span class="md-label" data-i18n="command.file.about.label">제품 정보</span></div>
+            <div class="md-item" data-cmd="file:about"><span class="md-icon icon-help"></span><span class="md-label" data-i18n="command.file.about.label">로켓문서 정보</span></div>
           </div>
         </div>
       </div>
@@ -499,6 +501,10 @@
           <button type="button" role="radio" data-cmd="view:theme-light" data-theme-mode-choice="light" title="밝은 화면" data-i18n-title="ui.themeSwitch.light.tooltip"><span class="icon icon-theme-light" aria-hidden="true"></span></button>
           <button type="button" role="radio" data-cmd="view:theme-dark" data-theme-mode-choice="dark" title="어두운 화면" data-i18n-title="ui.themeSwitch.dark.tooltip"><span class="icon icon-theme-dark" aria-hidden="true"></span></button>
         </div>
+        <span id="language-switch" class="drop-down">
+          <button type="button" id="language-button" aria-haspopup="menu" aria-expanded="false" aria-controls="language-list" aria-label="언어 (Language)" title="언어 (Language)" data-i18n-aria-label="command.tool.language.label" data-i18n-title="command.tool.language.label"><span class="icon icon-globe" aria-hidden="true"></span></button>
+          <div id="language-list" class="dd-panel" role="menu" aria-label="언어 (Language)" data-i18n-aria-label="command.tool.language.label"></div>
+        </span>
         <button type="button" id="app-save" class="app-button" data-cmd="file:save" title="저장 (Ctrl+S)" data-i18n-title="ui.appSave.tooltip"><span class="icon icon-save" aria-hidden="true"></span><span data-i18n="ui.appSave.label">저장</span></button>
         <button type="button" id="toolbox-basic-toggle" class="menu-command menu-toolbox-toggle active" data-cmd="view:toolbox-basic" aria-controls="icon-toolbar" aria-expanded="true" aria-label="기본 도구 상자 접기" title="기본 도구 상자 접기 (Ctrl+F1)" data-i18n-aria-label="command.view.toolboxBasic.ariaLabel" data-i18n-title="command.view.toolboxBasic.tooltip"></button>
       </div>
@@ -595,7 +601,7 @@
           <button type="button" id="btn-size-up" class="tb-btn" title="크기 크게" data-i18n-title="ui.btnSizeUp.tooltip"><span class="icon icon-plus" aria-hidden="true"></span></button>
         </div>
         <div class="tb-group">
-          <button type="button" id="btn-bold" class="tb-btn" data-cmd="format:bold" title="굵게 (Ctrl+B)" data-i18n-title="ui.btnBold.tooltip" aria-pressed="false"><span class="icon icon-bold" aria-hidden="true"></span></button>
+          <button type="button" id="btn-bold" class="tb-btn" data-cmd="format:bold" title="진하게 (Ctrl+B)" data-i18n-title="ui.btnBold.tooltip" aria-pressed="false"><span class="icon icon-bold" aria-hidden="true"></span></button>
           <button type="button" id="btn-italic" class="tb-btn" data-cmd="format:italic" title="기울임 (Ctrl+I)" data-i18n-title="ui.btnItalic.tooltip" aria-pressed="false"><span class="icon icon-italic" aria-hidden="true"></span></button>
           <button type="button" id="btn-underline" class="tb-btn" data-cmd="format:underline" title="밑줄 (Ctrl+U)" data-i18n-title="ui.btnUnderline.tooltip" aria-pressed="false"><span class="icon icon-underline" aria-hidden="true"></span></button>
           <span id="text-color-dropdown" class="drop-down">
@@ -678,8 +684,8 @@
         <div class="tb-group tb-rotate-group" role="group" aria-label="그림 도구" data-i18n-aria-label="ui.contextTools.picture" hidden>
           <button type="button" class="tb-btn tb-picture-only" data-cmd="insert:picture-crop" title="그림 자르기 (Enter: 적용, Esc: 취소)" data-i18n-title="command.insert.pictureCrop.tooltip" aria-pressed="false"><span class="icon icon-crop" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn tb-picture-only" data-cmd="insert:picture-crop-reset" title="잘라 낸 부분을 되돌려 전체 그림 보이기" data-i18n-title="command.insert.pictureCropReset.tooltip"><span class="icon icon-crop-reset" aria-hidden="true"></span></button>
-          <button type="button" class="tb-btn" data-cmd="insert:rotate-ccw" title="왼쪽 90° 회전" data-i18n-title="command.insert.rotateCcw.tooltip"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
-          <button type="button" class="tb-btn" data-cmd="insert:rotate-cw" title="오른쪽 90° 회전" data-i18n-title="command.insert.rotateCw.tooltip"><span class="icon icon-rotate-cw" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:rotate-ccw" title="왼쪽으로 90도 회전" data-i18n-title="command.insert.rotateCcw.tooltip"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:rotate-cw" title="오른쪽으로 90도 회전" data-i18n-title="command.insert.rotateCw.tooltip"><span class="icon icon-rotate-cw" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="insert:flip-horz" title="좌우 대칭" data-i18n-title="command.insert.flipHorz.tooltip"><span class="icon icon-flip-horz" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="insert:flip-vert" title="상하 대칭" data-i18n-title="command.insert.flipVert.tooltip"><span class="icon icon-flip-vert" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="format:object-properties" title="개체 속성 (P)" data-i18n-title="command.format.objectProperties.tooltip"><span class="icon icon-obj-props" aria-hidden="true"></span></button>
@@ -689,9 +695,9 @@
           <span id="hf-edit-status-live" class="visually-hidden" aria-live="polite"></span>
           <button type="button" class="tb-btn" data-cmd="page:headerfooter-prev" title="이전 머리말/꼬리말" data-i18n-title="ui.contextTools.previous"><span class="icon icon-chevron-left" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="page:headerfooter-next" title="다음 머리말/꼬리말" data-i18n-title="ui.contextTools.next"><span class="icon icon-chevron-right" aria-hidden="true"></span></button>
-          <button type="button" class="tb-btn" data-cmd="page:insert-field-pagenum" title="쪽 번호 삽입" data-i18n-title="command.page.insertFieldPagenum.tooltip"><span class="icon icon-page-number" aria-hidden="true"></span></button>
-          <button type="button" class="tb-btn" data-cmd="page:insert-field-totalpage" title="총 쪽수 삽입" data-i18n-title="command.page.insertFieldTotalpage.tooltip"><span class="icon icon-page-count" aria-hidden="true"></span></button>
-          <button type="button" class="tb-btn" data-cmd="page:insert-field-filename" title="파일 이름 삽입" data-i18n-title="command.page.insertFieldFilename.tooltip"><span class="icon icon-file" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:insert-field-pagenum" title="쪽 번호 넣기" data-i18n-title="command.page.insertFieldPagenum.tooltip"><span class="icon icon-page-number" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:insert-field-totalpage" title="전체 쪽수 넣기" data-i18n-title="command.page.insertFieldTotalpage.tooltip"><span class="icon icon-page-count" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:insert-field-filename" title="파일 이름 넣기" data-i18n-title="command.page.insertFieldFilename.tooltip"><span class="icon icon-file" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn tb-hf-delete" data-cmd="page:headerfooter-delete" title="머리말/꼬리말 지우기" data-i18n-title="ui.contextTools.delete"><span class="icon icon-delete" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="page:headerfooter-close" title="닫기 (Shift+Esc)" data-i18n-title="ui.contextTools.close"><span class="icon icon-close" aria-hidden="true"></span></button>
         </div>
@@ -706,8 +712,8 @@
           <span class="drop-down">
             <button type="button" id="btn-tb-table" class="tb-btn tb-with-arrow" aria-haspopup="true" aria-expanded="false" aria-controls="tb-table-panel" title="표 도구" data-i18n-title="ui.contextTools.table"><span class="icon icon-table-tools" aria-hidden="true"></span><span class="tb-arrow" aria-hidden="true"></span></button>
             <div id="tb-table-panel" class="dd-panel" role="menu" aria-label="표 도구" data-i18n-aria-label="ui.contextTools.table">
-              <button type="button" class="dd-item" data-cmd="table:insert-row-above" data-closes role="menuitem"><span class="icon icon-row-above" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertRowAbove.registryLabel">위쪽에 줄 추가하기</span></button>
-              <button type="button" class="dd-item" data-cmd="table:insert-row-below" data-closes role="menuitem"><span class="icon icon-row-add" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertRowBelow.registryLabel">아래쪽에 줄 추가하기</span></button>
+              <button type="button" class="dd-item" data-cmd="table:insert-row-above" data-closes role="menuitem"><span class="icon icon-row-above" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertRowAbove.registryLabel">위에 줄 추가하기</span></button>
+              <button type="button" class="dd-item" data-cmd="table:insert-row-below" data-closes role="menuitem"><span class="icon icon-row-add" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertRowBelow.registryLabel">아래에 줄 추가하기</span></button>
               <button type="button" class="dd-item" data-cmd="table:insert-col-left" data-closes role="menuitem"><span class="icon icon-col-left" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertColLeft.registryLabel">왼쪽에 칸 추가하기</span></button>
               <button type="button" class="dd-item" data-cmd="table:insert-col-right" data-closes role="menuitem"><span class="icon icon-col-add" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertColRight.registryLabel">오른쪽에 칸 추가하기</span></button>
               <div class="dd-sep" role="separator"></div>
@@ -721,7 +727,7 @@
               <button type="button" class="dd-item" data-cmd="table:cell-props" data-closes role="menuitem"><span class="icon icon-obj-props" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.cellProps.label">표/셀 속성...</span><span class="dd-keys">P</span></button>
             </div>
           </span>
-          <button type="button" class="tb-btn tb-wide" data-cmd="table:insert-row-below" title="아래쪽에 줄 추가하기" data-i18n-title="command.table.insertRowBelow.registryLabel"><span class="icon icon-row-add" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:insert-row-below" title="아래에 줄 추가하기" data-i18n-title="command.table.insertRowBelow.registryLabel"><span class="icon icon-row-add" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn tb-wide" data-cmd="table:insert-col-right" title="오른쪽에 칸 추가하기" data-i18n-title="command.table.insertColRight.registryLabel"><span class="icon icon-col-add" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn tb-wide" data-cmd="table:delete-row" title="줄 지우기" data-i18n-title="command.table.deleteRow.registryLabel"><span class="icon icon-row-delete" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn tb-wide" data-cmd="table:delete-col" title="칸 지우기" data-i18n-title="command.table.deleteCol.registryLabel"><span class="icon icon-col-delete" aria-hidden="true"></span></button>
@@ -738,9 +744,9 @@
             <button type="button" id="btn-strike" class="tb-btn" data-cmd="format:strikethrough" aria-pressed="false" title="취소선" data-i18n-title="ui.btnStrike.tooltip"><span class="icon icon-strike" aria-hidden="true"></span></button>
             <button type="button" class="tb-btn" data-cmd="format:superscript" title="위 첨자" data-i18n-title="ui.charfxMenu.label.x29b381" data-format="superscript" aria-pressed="false"><span class="icon icon-superscript" aria-hidden="true"></span></button>
             <button type="button" class="tb-btn" data-cmd="format:subscript" title="아래 첨자" data-i18n-title="ui.charfxMenu.label.x6f4624" data-format="subscript" aria-pressed="false"><span class="icon icon-subscript" aria-hidden="true"></span></button>
-            <button type="button" class="tb-btn" data-cmd="format:outline" data-format="outline" aria-pressed="false" title="외곽선" data-i18n-title="ui.charfxMenu.label.x5d725b"><span class="sb-ga sb-outline" aria-hidden="true">가</span></button>
-            <button type="button" class="tb-btn" data-cmd="format:emboss" data-format="emboss" aria-pressed="false" title="양각" data-i18n-title="ui.charfxMenu.label.xfe6257"><span class="sb-ga sb-emboss" aria-hidden="true">가</span></button>
-            <button type="button" class="tb-btn" data-cmd="format:engrave" data-format="engrave" aria-pressed="false" title="음각" data-i18n-title="ui.charfxMenu.label.xa4c413"><span class="sb-ga sb-engrave" aria-hidden="true">가</span></button>
+            <button type="button" class="tb-btn" data-cmd="format:outline" data-format="outline" aria-pressed="false" title="외곽선" data-i18n-title="ui.charfxMenu.label.x5d725b"><span class="sb-ga sb-outline" aria-hidden="true" data-i18n="ui.letterSample">가</span></button>
+            <button type="button" class="tb-btn" data-cmd="format:emboss" data-format="emboss" aria-pressed="false" title="양각" data-i18n-title="ui.charfxMenu.label.xfe6257"><span class="sb-ga sb-emboss" aria-hidden="true" data-i18n="ui.letterSample">가</span></button>
+            <button type="button" class="tb-btn" data-cmd="format:engrave" data-format="engrave" aria-pressed="false" title="음각" data-i18n-title="ui.charfxMenu.label.xa4c413"><span class="sb-ga sb-engrave" aria-hidden="true" data-i18n="ui.letterSample">가</span></button>
           </div>
           <div class="tb-more-list">
             <button type="button" class="dd-item" data-cmd="format:char-shape" data-closes><span class="icon icon-char-shape" aria-hidden="true"></span><span class="dd-label" data-i18n="command.format.charShape.label">글자 모양...</span></button>
@@ -789,7 +795,7 @@
         <div id="ruler-corner"></div>
         <canvas id="h-ruler"></canvas>
         <canvas id="v-ruler"></canvas>
-        <div id="scroll-container" role="region" aria-label="문서 페이지" tabindex="0" data-i18n-aria-label="ui.scrollContainer.ariaLabel">
+        <div id="scroll-container" role="region" aria-label="문서 쪽" tabindex="0" data-i18n-aria-label="ui.scrollContainer.ariaLabel">
           <div id="scroll-content"></div>
         </div>
         <aside id="side-panel-host" hidden></aside>

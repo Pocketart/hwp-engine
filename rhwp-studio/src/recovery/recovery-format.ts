@@ -1,7 +1,8 @@
+import { getLocale, t } from '../i18n/index.ts';
 import type { AutosaveDraft } from './autosave-store.ts';
 
 function baseNameWithoutKnownExtension(fileName: string): string {
-  const trimmed = fileName.trim() || '문서.hwp';
+  const trimmed = fileName.trim() || t('file.name.document');
   const dot = trimmed.lastIndexOf('.');
   if (dot <= 0) return trimmed;
 
@@ -13,18 +14,17 @@ function baseNameWithoutKnownExtension(fileName: string): string {
 }
 
 export function recoveryFileName(fileName: string): string {
-  const base = baseNameWithoutKnownExtension(fileName);
-  // autosave draft는 exportHwp() 결과이므로 모든 출처의 복구본은 HWP로 생성한다.
-  return `${base} 복구본.hwp`;
+  // Each recovery copy is an HWP file, also the copy of an HWPX or HML document.
+  return `${t('file.name.recovered', { p1: baseNameWithoutKnownExtension(fileName) })}.hwp`;
 }
 
 export function formatDraftSavedAt(timestamp: number): string {
-  if (!Number.isFinite(timestamp) || timestamp <= 0) return '저장 시각 알 수 없음';
-  return new Date(timestamp).toLocaleString('ko-KR');
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return t('dialog.recovery.unknownTime');
+  return new Date(timestamp).toLocaleString(getLocale());
 }
 
 export function formatDraftSize(byteLength: number): string {
-  if (!Number.isFinite(byteLength) || byteLength < 0) return '크기 알 수 없음';
+  if (!Number.isFinite(byteLength) || byteLength < 0) return t('dialog.recovery.unknownSize');
   if (byteLength < 1024) return `${byteLength} B`;
   const kb = byteLength / 1024;
   if (kb < 1024) return `${kb.toFixed(1)} KB`;
@@ -33,6 +33,9 @@ export function formatDraftSize(byteLength: number): string {
 
 export function describeDraft(draft: AutosaveDraft): string {
   const format = draft.sourceFormat.toUpperCase();
-  const suffix = ['hwpx', 'hml'].includes(draft.sourceFormat.toLowerCase()) ? ' → HWP 복구본' : '';
-  return `${draft.protection ? '암호화된 복구본 · ' : ''}${formatDraftSavedAt(draft.savedAt)} · ${formatDraftSize(draft.byteLength)} · ${format}${suffix}`;
+  const suffix = ['hwpx', 'hml'].includes(draft.sourceFormat.toLowerCase()) ? ` → ${t('dialog.recovery.asHwp')}` : '';
+  return [
+    ...(draft.protection ? [t('dialog.recovery.encrypted')] : []),
+    formatDraftSavedAt(draft.savedAt), formatDraftSize(draft.byteLength), `${format}${suffix}`,
+  ].join(' · ');
 }

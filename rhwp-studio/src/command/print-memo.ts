@@ -31,7 +31,7 @@ export function createPrintMemoOptions(doc: Document): {
     const input = doc.createElement('input');
     input.type = 'checkbox';
     input.name = name;
-    label.append(input, ' ' + t('dialog.memo.' + key));
+    label.append(input, ' ' + t(`dialog.memo.${key}`));
     fieldset.append(label);
     return input;
   };

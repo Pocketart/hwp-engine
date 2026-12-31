@@ -10,6 +10,7 @@ import type { EventBus } from '@/core/event-bus';
 import { headingAt, lastPlace, outlineRows, readOutline, type Heading, type OutlineSource } from '../view/document-outline.ts';
 import { bookmarksTab, pagesTab, type BookmarksHost, type NavigationTab, type PagesHost } from './navigation-tabs.ts';
 import { t } from '../i18n/index.ts';
+import { readingKey } from './direction.ts';
 
 const STORAGE_KEY = 'rhwp-outline';
 /** The same width is in theme-init.js and outline-panel.css. */
@@ -235,7 +236,8 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
       return;
     }
     const at = tabButtons.indexOf(event.target as HTMLElement);
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const key = readingKey(event.key);
+    const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
     if (at >= 0 && step !== 0) {
       event.preventDefault();
       const next = tabButtons[(at + step + tabButtons.length) % tabButtons.length];
@@ -249,8 +251,8 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
     const from = items.indexOf(line.querySelector('.ol-item')!);
     const to = { ArrowDown: from + 1, ArrowUp: from - 1, Home: 0, End: items.length - 1 }[event.key];
     if (to !== undefined) items[Math.max(0, Math.min(items.length - 1, to))].focus();
-    else if (event.key === 'ArrowRight') fold(line, true);
-    else if (event.key === 'ArrowLeft') fold(line, false);
+    else if (readingKey(event.key) === 'ArrowRight') fold(line, true);
+    else if (readingKey(event.key) === 'ArrowLeft') fold(line, false);
     else return;
     event.preventDefault();
   });

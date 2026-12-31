@@ -1,3 +1,4 @@
+import './support/korean-system.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -89,7 +90,7 @@ test('HF 편집 상태는 종류·타겟·대표 페이지를 함께 전달한�
     applyTo: 1,
     previewPage: 7,
   });
-  assert.equal(headerFooterApplyToLabel(0), '양쪽');
+  assert.equal(headerFooterApplyToLabel(0), '양 쪽');
   assert.equal(headerFooterApplyToLabel(1), '짝수 쪽');
   assert.equal(headerFooterApplyToLabel(2), '홀수 쪽');
 });

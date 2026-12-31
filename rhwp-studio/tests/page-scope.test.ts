@@ -1,6 +1,7 @@
 /** The page setup of one section or of all sections (core/page-scope.ts), and the names of papers (core/paper.ts). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../src/i18n/index.ts';
 import { planPageBorder, planPageDef, sectionsOf, type PageSetupTarget } from '../src/core/page-scope.ts';
 import { hwpunitToMm, mmToHwpunit, PAPER_SIZES, paperOf } from '../src/core/paper.ts';
 import type { PageBorderFillSettings, PageDef } from '../src/core/types.ts';

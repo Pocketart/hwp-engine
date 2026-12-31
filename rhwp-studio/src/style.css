@@ -34,6 +34,7 @@
 @import './styles/responsive.css';
 @import './styles/theme-flat.css';
 @import './styles/theme-oldschool.css';
+@import './styles/direction.css';
 
 /* ── 브리지 창 제어 (chrome-v1) ──────────────────────────────
    표시만 끈다. 커맨드 레지스트리와 단축키는 그대로 살아 있어 외부 JS 제어가 계속 동작한다. */
@@ -53,7 +54,7 @@
 :root[data-window-hidden~="rulerHorizontal"] :is(#h-ruler, #ruler-corner) { display: none; }
 :root[data-window-hidden~="rulerVertical"] :is(#v-ruler, #ruler-corner) { display: none; }
 :root[data-window-hidden~="rulerHorizontal"] #editor-area { grid-template-rows: 0 minmax(0, 1fr); }
-:root[data-window-hidden~="rulerVertical"] #editor-area { grid-template-columns: 0 minmax(0, 1fr) auto auto; }
+:root[data-window-hidden~="rulerVertical"] #editor-area { --ruler-column: 0; }
 
 /* ── 처리 중 대기 커서 ────────────────────────────────────
    큰 문서 로딩처럼 빈 화면이 오래 보이는 동안 "일하는 중"을 커서로 알린다.

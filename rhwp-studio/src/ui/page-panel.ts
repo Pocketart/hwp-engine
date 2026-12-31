@@ -24,8 +24,9 @@ const MARGIN_SETS: Record<string, readonly number[]> = {
 };
 const SIDES = ['Left', 'Right', 'Top', 'Bottom'] as const;
 type Side = (typeof SIDES)[number];
-/** The number of a line in the document, and its name. */
-const PATTERNS = ['none', 'horizontal', 'vertical', 'backslash', 'slash', 'cross', 'diagonalCross'] as const;
+/** The number of a line in the document, and its name. The dialog of the page border has the same choices. */
+export const PAGE_LINES = LINE_KINDS;
+export const PAGE_PATTERNS = [['-1', 'none'], ['0', 'horizontal'], ['1', 'vertical'], ['2', 'backslash'], ['3', 'slash'], ['4', 'cross'], ['5', 'diagonalCross']] as const;
 const MAX_SPACING_MM = 25;
 
 export const PAGE_PANEL_ID = 'page';
@@ -135,9 +136,9 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
       none: t('ui.pagePanel.fill.none'),
       onChange: (value) => setBorder(value ? { fillType: 'solid', fillColor: value } : { fillType: 'none', patternType: -1 }),
     });
-    const pattern = selectField({
+    const pattern = selectField<string>({
       label: t('ui.pagePanel.fill.pattern'),
-      choices: PATTERNS.map((name, index) => [String(index - 1), t(`ui.pagePanel.pattern.${name}`)] as const),
+      choices: PAGE_PATTERNS.map(([value, name]) => [value, t(`ui.pagePanel.pattern.${name}`)] as const),
       // A pattern is on a color. Without a color it is on white.
       onChange: (value) => setBorder({ patternType: Number(value), ...(border?.fillType === 'solid' ? {} : { fillType: 'solid', fillColor: '#ffffff' }) }),
     });
@@ -186,7 +187,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
     };
     const kind = selectField<string>({
       label: t('ui.pagePanel.line.kind'),
-      choices: LINE_KINDS.map(([value, name]) => [value, t(`ui.pagePanel.line.${name}`)] as const),
+      choices: PAGE_LINES.map(([value, name]) => [value, t(`ui.pagePanel.line.${name}`)] as const),
       onChange: (value) => setLine({ type: Number(value) }),
     });
     const thickness = selectField({

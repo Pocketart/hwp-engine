@@ -75,7 +75,7 @@ test('파일 메뉴는 별도 PDF 진입점과 브라우저의 남은 단계를 
 });
 
 test('PDF 경로는 안내·진행 모달을 닫은 뒤 native 인쇄창을 호출한다', () => {
-  assert.match(pdfDialogSource, /PDF_PRINT_GUIDANCE/);
+  assert.match(pdfDialogSource, /pdfPrintGuidance\(\)/);
   assertShowsText(pdfDialogSource, '인쇄 창 열기');
   assertShowsText(pdfDialogSource, '다음부터 이 안내를 표시하지 않기');
   assert.match(pdfDialogSource, /printProgressText\('pdf'/);
@@ -90,7 +90,8 @@ test('PDF 경로는 안내·진행 모달을 닫은 뒤 native 인쇄창을 호�
 });
 
 test('인쇄 전용 문서는 same-origin 미리보기 loading surface를 제공한다', () => {
-  assert.match(printHtml, /인쇄 미리보기를 준비하고 있습니다/);
+  assert.match(printHtml, /<span id="print-loading-message"><\/span>/, 'The editor writes the text, in its language');
+  assert.doesNotMatch(printHtml, /[가-힣]/);
   assert.match(commandSource, /appendPrintPreviewBar/);
   assert.match(codeOnly(commandSource), /id = 'print-btn'/);
   assert.match(codeOnly(commandSource), /id = 'close-btn'/);

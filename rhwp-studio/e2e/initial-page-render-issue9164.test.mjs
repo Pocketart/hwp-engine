@@ -151,7 +151,7 @@ await runTest('최초 페이지 렌더링과 글꼴 준비 경합 (#9164)', asyn
   await open(page, 'case-retained.hwp', a, 'held');
   await page.waitForFunction(() => window.openProbe.entered);
   await open(page, 'case-invalid.hwp', Buffer.from('invalid synthetic document'));
-  await page.waitForFunction(() => document.querySelector('#sb-message').textContent.includes('UNSUPPORTED_FILE_FORMAT'));
+  await page.waitForFunction(() => document.querySelector('#sb-message').textContent.includes('HWP, HWPX, HML 문서가 아닙니다'));
   const failureStatus = await page.$eval('#sb-message', e => e.textContent);
   await page.evaluate(() => window.openProbe.release());
   await page.waitForFunction(() => window.openProbe.obsoleteFinished
@@ -183,6 +183,6 @@ await runTest('최초 페이지 렌더링과 글꼴 준비 경합 (#9164)', asyn
     window.__canvasView.pageRenderer.renderPage = () => { throw Error('합성 paint 실패'); };
   });
   await open(page, 'case-no-paint.hwp', a);
-  await page.waitForFunction(() => document.querySelector('#sb-message').textContent.includes('첫 화면의 페이지를 그리지 못했습니다.'));
+  await page.waitForFunction(() => document.querySelector('#sb-message').textContent.includes('첫 쪽을 그리지 못했습니다.'));
   assert.equal(await page.evaluate(() => window.openProbe.results.some(r => r.name === 'case-no-paint.hwp')), false);
 }, { skipLoadApp: true });

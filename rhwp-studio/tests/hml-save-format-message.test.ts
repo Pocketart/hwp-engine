@@ -1,3 +1,4 @@
+import './support/korean-system.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -20,6 +21,6 @@ test('HML 저장 차단 안내는 blocker path와 HWP/HWPX 대안을 표시한�
 
 test('exporter가 없으면 HML 저장을 권하지 않고 capability 진단을 표시한다', () => {
   const message = buildHmlSaveFormatMessage({ hmlSavable: true, saveBlockers: [] }, false);
-  assert.match(message, /WASM/);
+  assert.match(message, /HML 저장을 지원하지 않습니다/);
   assert.doesNotMatch(message, /의미를 보존해 저장할 수 있지만/);
 });

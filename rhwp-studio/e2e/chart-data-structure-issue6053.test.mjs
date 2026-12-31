@@ -144,7 +144,7 @@ runTest('#6053 차트 구조 편집 — 우클릭 행 추가·undo·무흔적·E
   if (barMenu.length !== 6) throw new Error(`메뉴 항목이 6종이 아니다 — ${barMenu.length}`);
   await screenshot(page, '6053-2-context-menu');
 
-  await clickMenuItem(page, '아래에 행 추가');
+  await clickMenuItem(page, '아래에 행 추가하기');
   const gridRows = await page.evaluate(() =>
     document.querySelectorAll('.chart-data-grid tbody tr').length);
   if (gridRows !== before.rows + 1) throw new Error(`그리드 행이 안 늘었다 — ${gridRows}`);

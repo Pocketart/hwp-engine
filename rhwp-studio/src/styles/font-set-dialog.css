@@ -105,7 +105,7 @@
 
 .fs-info-value {
   color: var(--color-text);
-  text-align: right;
+  text-align: end;
 }
 
 /* 대표 글꼴 편집 대화상자 (fse-) */
@@ -125,7 +125,7 @@
   width: 90px;
   flex-shrink: 0;
   font-size: var(--font-size-md);
-  text-align: right;
+  text-align: end;
 }
 
 .fse-name-input {

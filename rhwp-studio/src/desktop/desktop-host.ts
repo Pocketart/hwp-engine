@@ -1,4 +1,7 @@
 /** Versioned Studio transport shared by native shells. Binary messages use bounded base64 chunks. */
+import { describeReason, UserError } from '../core/user-error.ts';
+import { t } from '../i18n/index.ts';
+
 const VERSION = 1;
 const CHUNK_BYTES = 768 * 1024;
 const MAX_DOCUMENT_BYTES = 128 * 1024 * 1024;
@@ -70,7 +73,7 @@ function isInteger(value: unknown): value is number {
 }
 
 function readInteger(value: unknown, maximum: number, label: string): number {
-  if (!isInteger(value) || value > maximum) throw new Error(`잘못된 ${label} 값입니다.`);
+  if (!isInteger(value) || value > maximum) throw new Error(`Invalid value: ${label}`);
   return value;
 }
 
@@ -78,14 +81,14 @@ function readFileName(value: unknown): string {
   if (
     typeof value !== 'string' || value.trim().length === 0 || value.length > 255
     || /[\\/\u0000-\u001f]/u.test(value)
-  ) throw new Error('잘못된 문서 이름입니다.');
+  ) throw new Error('Invalid file name');
   return value;
 }
 
 function readRevision(params: Record<string, unknown>): DesktopRevision {
   return {
-    documentEpoch: readInteger(params.documentEpoch, Number.MAX_SAFE_INTEGER, '문서 세대'),
-    changeSeq: readInteger(params.changeSeq, Number.MAX_SAFE_INTEGER, '문서 변경'),
+    documentEpoch: readInteger(params.documentEpoch, Number.MAX_SAFE_INTEGER, 'documentEpoch'),
+    changeSeq: readInteger(params.changeSeq, Number.MAX_SAFE_INTEGER, 'changeSeq'),
   };
 }
 
@@ -103,7 +106,7 @@ function encodeBase64(bytes: Uint8Array): string {
 
 function decodeBase64(value: unknown): string {
   if (typeof value !== 'string' || value.length > 4 * Math.ceil(CHUNK_BYTES / 3) || value.length % 4 !== 0) {
-    throw new Error('잘못된 문서 데이터 조각입니다.');
+    throw new Error('Invalid chunk of the document');
   }
   return atob(value);
 }
@@ -122,6 +125,13 @@ export function openDesktopWebLink(window: Window, url: string): boolean {
   if (!getDesktopTransport(window)) return false;
   window.open(url, '_blank', 'noopener');
   return true;
+}
+
+/** The sentence that the desktop program shows if a request does not work. */
+function failureOf(method: string): string {
+  if (method.startsWith('load.')) return t('error.open.failed');
+  if (method.startsWith('export') || method === 'saved') return t('error.save.failed');
+  return t('desktop.failed');
 }
 
 export class DesktopHost implements DesktopFileCommands {
@@ -192,20 +202,20 @@ export class DesktopHost implements DesktopFileCommands {
       const result = await this.handle(message.method, message.params);
       this.transport.postMessage({ version: VERSION, kind: 'response', id, ok: true, result });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = describeReason(failureOf(message.method), error);
       this.transport.postMessage({ version: VERSION, kind: 'response', id, ok: false, error: detail });
     }
   }
 
   private assertRevision(revision: DesktopRevision): void {
     if (!sameRevision(this.editor.state(), revision)) {
-      throw new Error('파일 작업 중 문서가 변경되었습니다. 다시 시도해 주세요.');
+      throw new UserError(t('desktop.changed'));
     }
   }
 
   private assertIdle(): void {
     if (this.pendingLoad || this.pendingExport || this.committing) {
-      throw new Error('다른 파일 작업이 진행 중입니다.');
+      throw new UserError(t('desktop.busy'));
     }
   }
 
@@ -222,8 +232,8 @@ export class DesktopHost implements DesktopFileCommands {
       ? this.editor.state() : readRevision(params);
     this.assertRevision(revision);
     const fileName = readFileName(params.fileName);
-    const byteLength = readInteger(params.byteLength, MAX_DOCUMENT_BYTES, '문서 크기');
-    if (byteLength === 0) throw new Error('빈 파일은 열 수 없습니다.');
+    const byteLength = readInteger(params.byteLength, MAX_DOCUMENT_BYTES, 'byteLength');
+    if (byteLength === 0) throw new UserError(t('error.open.empty'));
     const bytes = new Uint8Array(byteLength);
     this.pendingLoad = { bytes, fileName, offset: 0, revision, unlock: this.editor.lock() };
     return {};
@@ -231,10 +241,10 @@ export class DesktopHost implements DesktopFileCommands {
 
   private loadChunk(params: Record<string, unknown>): object {
     const load = this.pendingLoad;
-    if (!load || params.offset !== load.offset) throw new Error('문서 데이터 조각의 순서가 잘못되었습니다.');
+    if (!load || params.offset !== load.offset) throw new Error('The chunks of the document are not in order');
     const binary = decodeBase64(params.bytes);
     if (binary.length === 0 || binary.length > CHUNK_BYTES || binary.length > load.bytes.length - load.offset) {
-      throw new Error('문서 데이터 조각의 크기가 잘못되었습니다.');
+      throw new Error('The size of a chunk is not correct');
     }
     for (let i = 0; i < binary.length; i++) load.bytes[load.offset + i] = binary.charCodeAt(i);
     load.offset += binary.length;
@@ -243,7 +253,7 @@ export class DesktopHost implements DesktopFileCommands {
 
   private async commitLoad(): Promise<DesktopState> {
     const load = this.pendingLoad;
-    if (!load || load.offset !== load.bytes.length) throw new Error('문서 데이터가 모두 도착하지 않았습니다.');
+    if (!load || load.offset !== load.bytes.length) throw new Error('A part of the document is missing');
     this.assertRevision(load.revision);
     this.pendingLoad = undefined;
     this.committing = true;
@@ -259,13 +269,13 @@ export class DesktopHost implements DesktopFileCommands {
 
   private exportDocument(format: unknown): DesktopRevision & { byteLength: number; format: DesktopFormat } {
     this.assertIdle();
-    if (!isDesktopFormat(format)) throw new Error('지원하지 않는 문서 저장 형식입니다.');
-    if (!this.editor.state().canNativeSave) throw new Error('스튜디오 파일 메뉴에서 이 문서를 저장해 주세요.');
+    if (!isDesktopFormat(format)) throw new Error('Unknown format');
+    if (!this.editor.state().canNativeSave) throw new UserError(t('desktop.saveFromMenu'));
     const unlock = this.editor.lock();
     try {
       const bytes = this.editor.export(format);
       if (bytes.length === 0 || bytes.length > MAX_DOCUMENT_BYTES) {
-        throw new Error('내보낸 문서 크기가 지원 범위를 벗어났습니다.');
+        throw new UserError(t('error.save.exportedSize'));
       }
       const { documentEpoch, changeSeq } = this.editor.state();
       const revision = { documentEpoch, changeSeq };
@@ -279,10 +289,10 @@ export class DesktopHost implements DesktopFileCommands {
 
   private exportChunk(params: Record<string, unknown>): { bytes: string } {
     const exported = this.pendingExport;
-    if (!exported) throw new Error('내보낼 문서가 없습니다.');
-    const offset = readInteger(params.offset, exported.bytes.length, '데이터 시작 위치');
-    const count = readInteger(params.count, CHUNK_BYTES, '데이터 조각 크기');
-    if (count === 0 || offset + count > exported.bytes.length) throw new Error('문서 데이터 범위가 잘못되었습니다.');
+    if (!exported) throw new Error('There is no document to export');
+    const offset = readInteger(params.offset, exported.bytes.length, 'offset');
+    const count = readInteger(params.count, CHUNK_BYTES, 'count');
+    if (count === 0 || offset + count > exported.bytes.length) throw new Error('The range is outside the document');
     this.assertRevision(exported.revision);
     return { bytes: encodeBase64(exported.bytes.subarray(offset, offset + count)) };
   }
@@ -290,7 +300,7 @@ export class DesktopHost implements DesktopFileCommands {
   private async finishSave(params: Record<string, unknown>): Promise<DesktopState> {
     const exported = this.pendingExport;
     const revision = readRevision(params);
-    if (!exported || !sameRevision(exported.revision, revision)) throw new Error('저장할 문서가 바뀌었습니다.');
+    if (!exported || !sameRevision(exported.revision, revision)) throw new UserError(t('desktop.changed'));
     this.assertRevision(revision);
     const fileName = readFileName(params.fileName);
     this.pendingExport = undefined;
@@ -336,12 +346,12 @@ export class DesktopHost implements DesktopFileCommands {
       case 'theme': {
         const { theme } = params;
         if (theme !== 'light' && theme !== 'dark' && theme !== 'highContrast') {
-          throw new Error('지원하지 않는 화면 테마입니다.');
+          throw new Error('Unknown theme');
         }
         this.editor.theme(theme);
         return {};
       }
-      default: throw new Error('지원하지 않는 데스크톱 요청입니다.');
+      default: throw new Error(`Unknown request: ${method}`);
     }
   }
 }

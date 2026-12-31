@@ -33,19 +33,20 @@
   align-items: center;
   gap: 1px;
   /* The line between two groups is a part of the group. Its width thus goes with the group. */
-  padding: 0 4px 0 5px;
+  padding-block: 0;
+  padding-inline: 5px 4px;
 }
 
 .tb-group::before {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   width: 1px;
   height: 18px;
   background: var(--ui-toolbar-line);
   content: '';
 }
 
-#icon-toolbar > .tb-group:first-child { padding-left: 0; }
+#icon-toolbar > .tb-group:first-child { padding-inline-start: 0; }
 #icon-toolbar > .tb-group:first-child::before,
 :root[data-toolbox-basic='hidden'] #style-bar > .tb-group:first-child::before,
 #tb-moved > .tb-group::before { display: none; }
@@ -89,7 +90,7 @@
 .tb-btn[aria-disabled='true']:hover { background: transparent; }
 
 .tb-value { gap: 2px; min-width: 58px; padding: 0 4px; font-variant-numeric: tabular-nums; }
-.tb-with-arrow { gap: 1px; min-width: 42px; padding: 0 3px 0 5px; }
+.tb-with-arrow { gap: 1px; min-width: 42px; padding-block: 0; padding-inline: 5px 3px; }
 
 .tb-only-arrow { min-width: 18px; }
 .tb-split { display: inline-flex; flex: none; border-radius: var(--radius-md); }
@@ -108,7 +109,7 @@
 #tb-search { color: var(--color-text); }
 #tb-search .tb-text { display: none; }
 @media (min-width: 1560px) {
-  #tb-search { gap: 6px; padding: 0 12px 0 8px; border-radius: var(--radius-pill); background: var(--color-surface); }
+  #tb-search { gap: 6px; padding-block: 0; padding-inline: 8px 12px; border-radius: var(--radius-pill); background: var(--color-surface); }
   #tb-search:hover { background: var(--ui-toolbar-hover); }
   #tb-search .tb-text { display: inline; }
 }
@@ -117,7 +118,7 @@
 #context-tools:has(> .tb-group:not([hidden])) {
   flex: 0 1 auto;
   min-width: 0;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   overflow: auto hidden;
   scrollbar-width: none;
   border-radius: var(--radius-md);
@@ -181,7 +182,8 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 30px;
-  padding: 0 12px 0 8px;
+  padding-block: 0;
+  padding-inline: 8px 12px;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -205,11 +207,16 @@
 #tb-zoom-panel { min-width: 168px; }
 #tb-table-panel { min-width: 212px; }
 /* An item without an icon starts where the texts of the others start. */
-#tb-zoom-panel .dd-item:not(:has(.icon)) { padding-left: 36px; }
+#tb-zoom-panel .dd-item:not(:has(.icon)) { padding-inline-start: 36px; }
+
+/* ui/language-menu.ts: only the current choice shows its mark. */
+#language-list { min-width: 200px; }
+#language-list .dd-item:not(.active) > .icon { visibility: hidden; }
 
 /* The last button is always at the right end. Its panel has the groups without a place in the row, and the rare tools. */
-#tb-more { margin-left: auto; }
+#tb-more { margin-inline-start: auto; }
 #tb-more-panel { width: min(376px, calc(100vw - 16px)); padding: 8px; }
+html:not([lang='ko']) #tb-more-panel { width: min(416px, calc(100vw - 16px)); }
 
 #tb-moved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #tb-moved > .tb-group { padding: 2px; border-radius: var(--radius-lg); background: var(--ui-toolbar); }

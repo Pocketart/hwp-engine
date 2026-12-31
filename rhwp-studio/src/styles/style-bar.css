@@ -16,7 +16,8 @@
   box-sizing: border-box;
   height: var(--control-height);
   margin: 0;
-  padding: 0 18px 0 8px;
+  padding-block: 0;
+  padding-inline: 8px 18px;
   overflow: hidden;
   appearance: none;
   border: 0;
@@ -37,7 +38,7 @@
 
 .sb-field::after {
   position: absolute;
-  right: 6px;
+  inset-inline-end: 6px;
   width: 12px;
   height: 12px;
   background: var(--color-text-secondary);
@@ -48,15 +49,15 @@
 }
 
 #style-name { width: 90px; }
-#font-lang { width: 58px; }
-#font-name { width: 116px; }
+#font-lang { width: 60px; }
+#font-name { width: 114px; }
 /* "Font Set" and "Japanese" need more room than the Korean words. */
-html[lang='en'] #font-lang { width: 76px; }
-html[lang='en'] #font-name { width: 107px; }
+html:not([lang='ko']) #font-lang { width: 80px; }
+html:not([lang='ko']) #font-name { width: 103px; }
 
 /* Line spacing: the icon is a part of the field. */
-.sb-field-icon > .icon { position: absolute; left: 6px; color: var(--color-text-secondary); pointer-events: none; }
-.sb-ls-select { width: 92px; padding-left: 30px; font-variant-numeric: tabular-nums; }
+.sb-field-icon > .icon { position: absolute; inset-inline-start: 6px; color: var(--color-text-secondary); pointer-events: none; }
+.sb-ls-select { width: 92px; padding-inline-start: 30px; font-variant-numeric: tabular-nums; }
 input.sb-ls-select { background: var(--color-surface); cursor: text; }
 
 .sb-size {
@@ -101,7 +102,7 @@ input.sb-ls-select { background: var(--color-surface); cursor: text; }
 .tb-color > #highlight-bar { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text) 22%, transparent); }
 
 .sb-palette { width: 216px; padding: 8px; }
-.sb-palette > input[type='color'] { position: absolute; top: 40px; left: 60%; width: 0; height: 0; padding: 0; border: 0; opacity: 0; }
+.sb-palette > input[type='color'] { position: absolute; top: 40px; inset-inline-start: 60%; width: 0; height: 0; padding: 0; border: 0; opacity: 0; }
 .sb-palette-actions { display: flex; gap: 6px; margin-bottom: 8px; }
 .sb-palette-action {
   flex: 1;
@@ -217,7 +218,7 @@ input.sb-ls-select { background: var(--color-surface); cursor: text; }
   flex-direction: column;
   gap: 1px;
   padding: 5px 4px;
-  border-right: 1px solid var(--ui-border);
+  border-inline-end: 1px solid var(--ui-border);
   background: var(--ui-surface-muted);
 }
 
@@ -230,7 +231,7 @@ input.sb-ls-select { background: var(--color-surface); cursor: text; }
   color: var(--color-text-secondary);
   cursor: pointer;
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 
 .font-picker-category:hover { background: var(--ui-hover); color: var(--color-text); }
@@ -271,7 +272,7 @@ input.sb-ls-select { background: var(--color-surface); cursor: text; }
   color: var(--color-text);
   cursor: pointer;
   font-size: var(--font-size-base);
-  text-align: left;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

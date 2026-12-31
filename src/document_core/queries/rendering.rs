@@ -5330,8 +5330,8 @@ impl DocumentCore {
         }
         for para_idx in changed {
             self.recompose_paragraph(section_idx, para_idx);
+            self.mark_section_dirty_in_object(section_idx, para_idx);
         }
-        self.mark_section_dirty(section_idx);
     }
 
     /// The end of [`Self::recompose_paragraph`]. `moves` comes from

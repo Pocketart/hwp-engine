@@ -1,5 +1,6 @@
 /** The tabs 쪽 and 책갈피 of the panel at the left. The tab 개요 is in outline-panel.ts. */
 import type { BookmarkInfo, PageInfo } from '@/core/types';
+import { readingKey } from './direction.ts';
 import { make } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
@@ -110,7 +111,7 @@ export function pagesTab(root: HTMLElement, host: PagesHost): NavigationTab {
     if (item) host.goToPage(Number(item.dataset.page));
   });
   list.addEventListener('keydown', (event) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[event.key];
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[readingKey(event.key)];
     const at = [...list.children].indexOf((event.target as Element).closest('li')!);
     const to = event.key === 'Home' ? 0 : event.key === 'End' ? list.children.length - 1 : step && at + step;
     if (to === undefined) return;

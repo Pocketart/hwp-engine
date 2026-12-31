@@ -12,6 +12,9 @@ import { checkField, choiceField, colorField, grid, lengthField, make, numberFie
 import { t } from '../i18n/index.ts';
 
 const PRESET_ICONS: Record<ColumnPreset, string> = { one: 'columns-1', two: 'columns-2', three: 'columns-3', left: 'columns-left', right: 'columns-right' };
+const PRESET_NAMES = {
+  one: 'command.page.col1.label', two: 'command.page.col2.label', three: 'command.page.col3.label', left: 'command.page.colLeft.label', right: 'command.page.colRight.label',
+} as const;
 /** Hancom's program offers these lines between columns. */
 const LINE_KINDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
 /** The line that a person gets first */
@@ -40,7 +43,7 @@ export class ColumnSettingsDialog extends ModalDialog {
 
     const preset = choiceField<ColumnPreset>({
       label: t('dialog.columnSettings.presets'),
-      choices: COLUMN_PRESETS.map((value) => ({ value, text: t(`dialog.columnSettings.preset.${value}`), icon: PRESET_ICONS[value] })),
+      choices: COLUMN_PRESETS.map((value) => ({ value, text: t(PRESET_NAMES[value]), icon: PRESET_ICONS[value] })),
       onChange: (value) => change(presetColumns(value, this.layout.bodyWidth)),
     });
     const count = numberField({

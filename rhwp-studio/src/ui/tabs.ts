@@ -1,3 +1,5 @@
+import { readingKey } from './direction.ts';
+
 export interface TabPart {
   id: string;
   title: string;
@@ -33,7 +35,8 @@ export function tabRow(parts: readonly TabPart[], first: string, onShow: () => v
   buttons.forEach((button, index) => {
     button.addEventListener('click', () => show(index));
     button.addEventListener('keydown', (event) => {
-      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      const key = readingKey(event.key);
+      const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
       event.preventDefault();
       const next = (index + step + buttons.length) % buttons.length;

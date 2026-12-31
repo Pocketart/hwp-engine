@@ -18,6 +18,7 @@ import {
 } from '@/ui/field-edit-dialog';
 import { hasFieldInsertParams, parseFieldInsertParams } from '@/command/field-insert-params';
 import { showShapePicker } from '@/ui/shape-picker';
+import { showFailure } from '@/ui/failure-toast';
 import { showToast } from '@/ui/toast';
 import type { ShapeType } from '@/ui/shape-picker';
 import type { CellPathLike } from '@/core/types';
@@ -842,9 +843,7 @@ async function insertPictureFile(ih: InputHandler, file: File): Promise<void> {
     ih.enterImagePlacementMode(picture.data, picture.ext, picture.naturalWidth, picture.naturalHeight, picture.name);
     showToast({ message: t('command.insert.execute.message'), durationMs: 3500 });
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    console.warn('[insert:image]', err);
-    showToast({ message: t('command.insert.execute.message.x56c45a', { p1: reason }), durationMs: 6000 });
+    showFailure(t('error.picture.insert'), err);
   }
 }
 
@@ -863,9 +862,7 @@ async function replacePicture(
       });
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn('[insert:picture-replace]', err);
-    showToast({ message: t('command.insert.execute.message.x56c45a', { p1: message }), durationMs: 6000 });
+    showFailure(t('error.picture.insert'), err);
   }
 }
 

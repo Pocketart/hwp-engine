@@ -70,9 +70,9 @@
 .stb-cell-selection {
   min-width: 0;
   max-width: 250px;
-  margin-left: 10px;
-  padding-left: 10px;
-  border-left: 1px solid var(--ui-border-light);
+  margin-inline-start: 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--ui-border-light);
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--color-text-secondary);
@@ -88,7 +88,7 @@
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   flex-wrap: nowrap;
 }
 
@@ -107,7 +107,7 @@
 
 .stb-credits-card {
   position: absolute;
-  right: 10px;
+  inset-inline-end: 10px;
   bottom: calc(100% + 6px);
   z-index: 1000;
   max-width: calc(100vw - 24px);
@@ -223,7 +223,7 @@
   left: 50%;
   top: calc((100% - var(--stb-zoom-thumb-size)) / 2);
   height: var(--stb-zoom-thumb-size);
-  border-left: 1px solid var(--color-text-secondary);
+  border-inline-start: 1px solid var(--color-text-secondary);
   transform: translateX(-0.5px);
   pointer-events: none;
 }
@@ -259,7 +259,7 @@
   width: 36px;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 }
 
@@ -268,7 +268,7 @@
   flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-left: 12px;
+  margin-inline-start: 12px;
   color: var(--accent-primary);
 }
 

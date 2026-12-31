@@ -91,6 +91,33 @@ node scripts/writing.mjs                               # the documents, see WRIT
 
 This repository has no server that runs the checks. The person or agent who pushes must run them.
 
+## Texts of the editor
+
+The interface has 17 languages. `rhwp-studio/src/i18n/locales` has one file for each language. The editor loads only the file of the
+language in use. The English file decides the keys, and English shows where a language has no text.
+
+1. Add the key to `en.ts` and `ko.ts`. In the code, `t('key')` gives the text. In `index.html`, `data-i18n="key"` does this.
+2. Print the missing texts of a language, translate them, and add them:
+
+   ```bash
+   cd rhwp-studio
+   npm run texts                      # the missing and the faulty texts of each language
+   node texts.mjs ja > new.json       # the missing texts of one language, in English
+   node texts.mjs ja new.json         # adds the translated texts to the language
+   ```
+
+- Use the words of Word and Google Docs in the language. For a feature that only Hancom has, translate the English text.
+- Start a command or a title with one capital letter: `Select all`, not `Select All`. German keeps the capital letters of its nouns.
+- Delete a text that the code does not use. `tests/i18n-keys.test.ts` finds it.
+- Keep the names in braces, for example `{p1}`, and the space at the start and the end. The last command refuses other texts.
+- The unit tests refuse a Korean text in the code outside the language files. `tests/korean-texts-in-code.test.ts` has the exceptions.
+- If an action does not work, use `showFailure()` or `describeFailure()`. They tell the user which action failed, and write the text
+  of the engine to the console. Throw a `UserError` only for a text that helps the user.
+- The browser tests have a Korean system. For another language, use `{ languages: ['ja-JP'] }`. A unit test that reads Korean texts
+  imports `support/korean-system.ts` first.
+- Arabic and Urdu go from right to left. In CSS, use `margin-inline-start` instead of `margin-left`. `src/styles/direction.css`
+  has the exceptions.
+
 ## Measure
 
 [measure](../measure) has the scripts. Stop other work on the computer first, because it changes the times.

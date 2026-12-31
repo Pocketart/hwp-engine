@@ -100,7 +100,7 @@ impl LayoutEngine {
         {
             return None;
         }
-        let rows = table.get_raw_row_heights();
+        let rows = self.indexed_raw_row_heights(table);
         let source_rows = rows.get(first_row..boundary_row)?;
         if source_rows
             .iter()

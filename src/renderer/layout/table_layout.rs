@@ -3061,9 +3061,7 @@ impl LayoutEngine {
             }
             if prefix > declared {
                 return self
-                    .render_normalization
-                    .borrow()
-                    .stored_opening_row_frame(table)
+                    .indexed_stored_opening_row_frame(table)
                     .map(|frame| frame.end_row)
                     .or_else(|| self.stored_measured_object_frame_row_count(table));
             }
@@ -6359,11 +6357,7 @@ impl LayoutEngine {
                 .render_normalization
                 .borrow()
                 .table_text_reflowed(table))
-        .then(|| {
-            self.render_normalization
-                .borrow()
-                .stored_opening_row_frame(table)
-        })
+        .then(|| self.indexed_stored_opening_row_frame(table))
         .flatten();
         if !self.profile.get().session_edited()
             && (self.profile.get().hwpx_stored_layout()
@@ -33042,9 +33036,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 .indexed_stored_plain_object_row_frame_heights(table)
                 .and_then(|rows| rows.get(row).copied())
                 .or_else(|| {
-                    self.render_normalization
-                        .borrow()
-                        .stored_opening_row_frame(table)
+                    self.indexed_stored_opening_row_frame(table)
                         .and_then(|frame| frame.row_heights.get(row).copied())
                 })
             {

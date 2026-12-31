@@ -34,6 +34,7 @@ pub(crate) fn stored_plain_opening_row_frame(
     table: &Table,
     cell_hosted: bool,
 ) -> Option<StoredOpeningRowFrame> {
+    crate::diagnostics::perf_counters::record_opening_row_frame();
     let count = usize::from(table.row_count);
     if count < 2
         || table.common.treat_as_char

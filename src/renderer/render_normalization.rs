@@ -865,8 +865,18 @@ impl RenderNormalizationOverlay {
             .is_some_and(|cells| cells.contains(&(cell.row, cell.col)))
     }
 
-    /// 물리 행을 덮는 셀만 그 행의 저장 프레임을 무효화할 수 있다.
+    /// Only a cell that covers the row can make its saved frame invalid.
     pub(crate) fn row_frame_reflowed(&self, table: &Table, row: usize) -> bool {
+        // Most tables have no changed cell. Then no cell needs a look, also in a table with thousands of rows.
+        let key = table as *const Table as usize;
+        if !self.rebased_table_frames_by_pointer.contains(&key)
+            && self.rendered_cell_frame_changes.get(&key).map_or_else(
+                || !self.table_text_reflowed(table),
+                |cells| cells.is_empty(),
+            )
+        {
+            return false;
+        }
         table.cells.iter().any(|cell| {
             usize::from(cell.row) <= row
                 && row < usize::from(cell.row) + usize::from(cell.row_span)
@@ -908,13 +918,17 @@ impl RenderNormalizationOverlay {
         &self,
         table: &Table,
     ) -> Option<super::float_placement::StoredOpeningRowFrame> {
-        if self.table_text_reflowed(table) || self.nested_table_has_reflowed_host(table) {
-            return None;
-        }
-        super::float_placement::stored_plain_opening_row_frame(
-            table,
-            self.cell_hosted_tables_by_pointer
-                .contains(&(table as *const Table as usize)),
+        let cell_hosted = self.opening_row_frame_host(table)?;
+        super::float_placement::stored_plain_opening_row_frame(table, cell_hosted)
+    }
+
+    /// `None`: an edit made the saved opening frame invalid. Else: is the table in a cell?
+    pub(crate) fn opening_row_frame_host(&self, table: &Table) -> Option<bool> {
+        (!self.table_text_reflowed(table) && !self.nested_table_has_reflowed_host(table)).then(
+            || {
+                self.cell_hosted_tables_by_pointer
+                    .contains(&(table as *const Table as usize))
+            },
         )
     }
 }

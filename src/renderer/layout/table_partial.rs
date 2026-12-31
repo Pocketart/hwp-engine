@@ -9168,7 +9168,7 @@ cell_y + pad_top + match cell.vertical_align {
                 && !(!is_block_split
                     && end_row == fold_row + 1
                     && end_row_height_override.is_some_and(|height| {
-                        table.get_raw_row_heights().get(fold_row).is_some_and(|&declared| {
+                        self.indexed_raw_row_heights(table).get(fold_row).is_some_and(|&declared| {
                             declared <= i32::MAX as u32
                                 && height <= hwpunit_to_px(declared as i32, self.dpi) + 0.5
                         }) && self.row_cut_consumes_all_ordinary_units(

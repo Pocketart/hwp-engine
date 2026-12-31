@@ -26,9 +26,7 @@
 때만 기준 문서가 필요하다. PR #4093 의 확인용 자료를 한자리에 모으려고
 두 입력은 피델리티 미달로 #7445 보존 자산에 둔다.
 원문을 `samples/`에 다시 넣기 전에 독립 PDF와 전체 시각 검증을 다시 수행해야 한다.
-`samples/` 아래는 overflow-cell 원장의 전수 대상이므로
-fixture 를 바꾸면 `tests/overflow_cell_baseline.rs` 게이트를 함께 돌린다
-(`mydocs/manual/pr_review/local_validation.md` 4.3.1).
+The test `page_limits_of_all_samples` reads all documents in `samples`. Run it after a change of the fixture.
 """
 
 from __future__ import annotations

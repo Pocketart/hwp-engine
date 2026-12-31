@@ -47,9 +47,8 @@
 //!   task1725/text_footnote_tail_overpagination 15 → 17 · hwpx 16 → 18  Equation 우측 +604.1px
 //! ```
 //!
-//! 3-11월 계열 6종은 이 워크트리의 기존 건수가 committed baseline 보다 낮다(환경에 따라
-//! 조판이 갈리는 문서 — `off_canvas_baseline.rs` 의 #6325 주석). 그 행은 실측 delta(+1)를
-//! **committed 값에 더해** 적었고, 나머지 9행은 실측값 그대로다.
+//! The six documents of the series "3-11월" had fewer cases here than their limits, because their layout is not the same
+//! on each computer. Their limits became larger by the measured difference of 1. The other nine are the measured numbers.
 
 #![cfg(not(target_arch = "wasm32"))]
 

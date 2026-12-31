@@ -7,12 +7,7 @@
     "testAttributeWeight": 4096,
     "maximumIntegrationTargets": 48
   },
-  "nextestPriorities": [
-    {
-      "case": "overflow_cell_baseline",
-      "priority": 100
-    }
-  ],
+  "nextestPriorities": [],
   "sourceRoots": [
     {
       "path": "tests",
@@ -247,14 +242,6 @@
     {
       "target": "issue_4179_cursor_rect_text_host_para_pages",
       "path": "tests/issue_4179_cursor_rect_text_host_para_pages.rs",
-      "manual": true,
-      "reasons": [
-        "manual_isolation"
-      ]
-    },
-    {
-      "target": "overflow_cell_baseline",
-      "path": "tests/overflow_cell_baseline.rs",
       "manual": true,
       "reasons": [
         "manual_isolation"

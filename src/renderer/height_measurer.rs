@@ -3943,6 +3943,7 @@ impl HeightMeasurer {
                 }
                 let line = hwpunit_to_px(para_max_lh, self.dpi);
                 let mut occupied = 0.0f64;
+                let mut counted = 0.0f64;
                 let excess: f64 = p
                     .controls
                     .iter()
@@ -3973,6 +3974,8 @@ impl HeightMeasurer {
                             + hwpunit_to_px(nested.outer_margin_bottom as i32, self.dpi);
                         let needed = mt.total_height.max(declared) + om;
                         occupied = occupied.max(needed);
+                        let grown = mt.total_height - line;
+                        counted += if grown > 0.5 { grown } else { 0.0 };
                         Ok((needed > line + 0.5).then_some(needed - line))
                     })
                     .try_fold(0.0_f64, |sum, value| -> Result<f64, S::Error> {
@@ -3981,6 +3984,13 @@ impl HeightMeasurer {
                 if excess <= 0.0 {
                     return Ok(0.0);
                 }
+                // `unabsorbed_nested_tables_height` already has the growth over a line that no
+                // program saved. Without this, the table counts twice.
+                let excess = if crate::renderer::para_has_no_stored_line_segs(p) {
+                    (excess - counted).max(0.0)
+                } else {
+                    excess
+                };
                 // 낡은 host 줄의 저장 줄간격은 생성기 값이다(표 선언 높이의 비율). 한/글은
                 // 그 줄을 다시 조판하므로 줄 뒤 간격도 저장 줄 없는 host 와 같은 글자 크기
                 // 기준 값으로 바꾼다. `text_height` 가 칸의 마지막 문단이 아닌 줄에만 저장

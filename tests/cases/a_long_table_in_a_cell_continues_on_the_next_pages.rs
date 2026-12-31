@@ -103,7 +103,7 @@ fn each_document_of_the_folder_shows_each_line() {
     let mut names: Vec<String> = std::fs::read_dir("samples/long-nested-tables")
         .unwrap()
         .map(|file| file.unwrap().path().to_str().unwrap().to_owned())
-        .filter(|name| name.contains(".hwp"))
+        .filter(|name| name.contains(".hwp") && !name.contains("low-declared-height"))
         .collect();
     names.sort();
     let wrong: Vec<String> = (names.iter())
@@ -267,4 +267,14 @@ fn text_at_the_top_of_a_cell_keeps_its_place_over_the_end_of_the_cell() {
     let tree = doc.build_page_render_tree(14).unwrap();
     let y = place(&tree.root, tree.root.bbox.height).expect("the last line is cut");
     assert!((y - 1432.7).abs() < 1.0, "{y}");
+}
+
+/// The saved line has the height that the table declares, and the text needs more. The growth of
+/// the table was counted twice, so the centered text went below the paper.
+#[test]
+fn a_nested_table_with_a_low_declared_height_counts_one_time() {
+    let name = "samples/long-nested-tables/low-declared-height-87.hwp";
+    let pages = pages(&open(name));
+    let lines: Vec<usize> = (1..=30).chain(81..=87).collect();
+    assert_eq!(pages, [lines]);
 }

@@ -750,6 +750,7 @@ impl DocumentCore {
         // width_criterion=Absolute(4), height_criterion=Absolute(2)
         // 새 표의 기본 번호 종류는 TABLE이다. 캡션의 존재가 번호 범주를 정하지 않는다.
         let flags: u32 = (2 << 3) | (3 << 8) | (4 << 15) | (2 << 18) | (1 << 21) | (2 << 26);
+        let repeat_header = options.repeat_header.unwrap_or(true);
         let outer_margin: i16 = 283; // ~1mm
         let mut raw_ctrl_data = vec![0u8; 38];
         raw_ctrl_data[common_obj_offsets::FLAGS].copy_from_slice(&flags.to_le_bytes());
@@ -780,13 +781,9 @@ impl DocumentCore {
             zones: Vec::new(),
             cells,
             cell_grid: Vec::new(),
-            page_break: if options.repeat_header.is_some() {
-                // HWPX CELL은 저장소 공통 IR의 RowBreak에 대응한다.
-                TablePageBreak::RowBreak
-            } else {
-                TablePageBreak::None
-            },
-            repeat_header: options.repeat_header.unwrap_or(false),
+            // As in Hancom's program: a long table continues on the next page. If not, its last rows are on no page.
+            page_break: TablePageBreak::RowBreak,
+            repeat_header,
             caption: None,
             common: crate::model::shape::CommonObjAttr {
                 attr: flags,
@@ -814,10 +811,8 @@ impl DocumentCore {
             outer_margin_bottom: 283,
             raw_ctrl_data,
             raw_ctrl_seal: None,
-            raw_table_record_attr: options.repeat_header.map_or(0x00000006, |repeat| {
-                // 새 표도 HWP5 저장기의 raw TABLE 레코드 우선 계약을 지킨다.
-                2 | (u32::from(repeat) << 2) // HWPX CELL (HWP5 RowBreak) + repeatHeader
-            }),
+            // The record of HWP has the same two values.
+            raw_table_record_attr: 2 | (u32::from(repeat_header) << 2),
             // [#3570] 한컴은 TABLE 레코드를 zone 개수까지만 쓴다 — 여분 2바이트 없음.
             raw_table_record_extra: Vec::new(),
             layout_page_break_cache: Default::default(),

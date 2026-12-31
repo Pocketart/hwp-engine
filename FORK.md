@@ -84,9 +84,11 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A change of one picture in an opened document moved other text, because the engine did not use the saved positions of the page after it. A cell also lost its own height. Now a change of the look moves nothing, and a new size moves the rest of the page by no more than the change | Done | `picture_settings_keep_places.rs` | Yes |
 | A larger picture in the text of a cell covered the text around it | Done | `picture_settings_keep_places.rs` | Yes |
 | Pictures behind the text and in front of it were painted in the order of the text, not in the order that the file stores | Done | `picture_order_and_replace.rs` | Yes |
+| If a new table was longer than a page, its last rows were on no page. A new table continues on the next page now | Done | `new_table_page_break.rs` | Yes |
 | A picture with the wrap "square" moves no text if its place is on the paper and not at its paragraph | Known | | No |
 | A picture that left the text with the wrap "top and bottom" covered a line of its paragraph | Done | `picture_between_lines.rs` | Yes |
 | In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
+| A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |

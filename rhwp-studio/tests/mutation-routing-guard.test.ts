@@ -259,7 +259,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/ui/new-number-dialog.ts': 2, // +1 [#9747]: 셀 새 번호 insertNewNumberByPath — 본문과 같은 applyThroughRouter snapshot 안 (undo 기록됨)
   'src/ui/numbering-dialog.ts': 1,
   'src/ui/page-border-dialog.ts': 1,
-  'src/ui/page-setup-dialog.ts': 1,
   'src/ui/picture-props-dialog.ts': 5,
   'src/ui/section-settings-dialog.ts': 2,
   'src/ui/style-dialog.ts': 2, // +1: [#3387] 삭제를 snapshot 으로 라우팅하며 services 미주입 fallback 분기 추가(원장은 표면 수만 세므로 라우팅해도 줄지 않는다)

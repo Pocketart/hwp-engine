@@ -1082,8 +1082,6 @@ const catalog = {
   "dialog.pageBorder.radio.label.xf7473b": "모두",
   "dialog.pageBorder.radio.label.xf8c0bd": "홀수 쪽",
   "dialog.pageBorder.smallPlainButton.label": "구성...",
-  "dialog.pageSetup.createBody.label": "문서 전체",
-  "dialog.pageSetup.createBody.label.x3c151b": "새 구역으로",
   "dialog.pageSetup.createSection.label": "용지 종류",
   "dialog.pageSetup.createSection.label.x0a5a7c": "제본",
   "dialog.pageSetup.createSection.label.x78ea53": "용지 방향",

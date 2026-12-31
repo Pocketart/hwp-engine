@@ -33,7 +33,7 @@ runTest('초기 테마 bootstrap', async ({ page }) => {
       colorScheme: root.style.colorScheme,
       colorSchemeMeta: document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') || '',
       themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') || '',
-      menuBarBg: getComputedStyle(document.getElementById('menu-bar')).backgroundColor,
+      topBarBg: getComputedStyle(document.getElementById('app-bar')).backgroundColor,
     };
   });
 
@@ -41,6 +41,6 @@ runTest('초기 테마 bootstrap', async ({ page }) => {
   assert(bootstrapped.effective === 'dark', 'TC1: DOMContentLoaded 시점에 effective theme도 dark다');
   assert(bootstrapped.colorScheme === 'dark only', 'TC1: DOMContentLoaded 시점에 root color-scheme이 dark only다');
   assert(bootstrapped.colorSchemeMeta === 'only dark', 'TC1: DOMContentLoaded 시점에 meta color-scheme이 only dark다');
-  assert(bootstrapped.themeColor === '#2b3037', 'TC1: DOMContentLoaded 시점에 theme-color가 dark token이다');
-  assert(bootstrapped.menuBarBg === 'rgb(43, 48, 55)', 'TC1: 초기 paint 대상 menu-bar가 dark token으로 계산된다');
+  assert(bootstrapped.themeColor === '#181818', 'TC1: DOMContentLoaded 시점에 theme-color가 dark token이다');
+  assert(bootstrapped.topBarBg === 'rgb(24, 24, 24)', 'TC1: the first paint of the top bar has the dark token');
 }, { skipLoadApp: true });

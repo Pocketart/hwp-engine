@@ -156,26 +156,26 @@ ${pageSizeRules}
     gap: 10px;
     min-height: 48px;
     padding: 8px 16px;
-    background: #1e293b;
-    color: #f8fafc;
-    box-shadow: 0 2px 8px rgba(15,23,42,0.28);
+    background: #181818;
+    color: #e8e8e8;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.28);
     font: 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
   .print-preview-bar button {
     min-width: 72px;
     height: 32px;
     padding: 0 14px;
-    border: 1px solid #64748b;
+    border: 1px solid #5c5c5c;
     border-radius: 5px;
-    background: #475569;
+    background: #303030;
     color: #fff;
     cursor: pointer;
     font: inherit;
   }
-  .print-preview-bar button:hover { background: #64748b; }
-  .print-preview-bar button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-  .print-preview-bar .print-preview-primary { background: #2563eb; border-color: #60a5fa; }
-  .print-preview-bar .print-preview-primary:hover { background: #1d4ed8; }
+  .print-preview-bar button:hover { background: #3a3a3a; }
+  .print-preview-bar button:focus-visible { outline: 2px solid #ff9a57; outline-offset: 2px; }
+  .print-preview-bar .print-preview-primary { background: #c2410c; border-color: #d9530b; }
+  .print-preview-bar .print-preview-primary:hover { background: #d9530b; }
   .print-preview-bar details {
     position: relative;
   }
@@ -184,8 +184,8 @@ ${pageSizeRules}
     position: absolute;
     inset-inline-start: 0;
     top: 100%;
-    background: #253349;
-    border: 1px solid #708099;
+    background: #262626;
+    border: 1px solid #5c5c5c;
     border-radius: 4px;
     padding: 6px;
     white-space: nowrap;
@@ -197,7 +197,7 @@ ${pageSizeRules}
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #e2e8f0;
+    color: #dddddd;
   }
 }
 @media print { .print-preview-bar { display: none !important; } }

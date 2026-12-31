@@ -54,7 +54,7 @@
 }
 
 .chart-data-input:focus {
-  border-color: var(--ui-menu-open-border);
+  border-color: var(--focus-ring);
   outline: none;
 }
 
@@ -70,7 +70,7 @@
 
 /* [#6053] 이번 편집으로 생긴 칸 — 저장 전에 눈으로 구분된다. */
 .chart-data-input.chart-data-new {
-  border-color: var(--ui-menu-open-border);
+  border-color: var(--focus-ring);
   background: var(--ui-surface-raised);
 }
 

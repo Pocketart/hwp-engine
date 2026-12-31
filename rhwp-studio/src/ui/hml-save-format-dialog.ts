@@ -54,8 +54,6 @@ class HmlSaveFormatDialog extends ModalDialog {
       const primaryButton = this.dialog.querySelector('.dialog-btn-primary') as HTMLButtonElement | null;
       const cancelButton = footer?.querySelector('.dialog-btn:not(.dialog-btn-primary)') as HTMLButtonElement | null;
 
-      primaryButton?.classList.add('hml-save-format-primary');
-
       const addFormatButton = (label: string, choice: HmlSaveFormatChoice, disabled = false): void => {
         const button = document.createElement('button');
         button.type = 'button';

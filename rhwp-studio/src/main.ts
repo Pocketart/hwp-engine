@@ -17,15 +17,13 @@ import { assertRemoteDocumentBytes } from '@/core/document-signature';
 import { CanvasView } from '@/view/canvas-view';
 import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
-import { initIconToolbarScroller } from '@/ui/icon-toolbar-scroller';
-import { initStyleToolbarOverflow } from '@/ui/style-toolbar-overflow';
-import {
-  closeToolbarSplitMenus,
-  moveToolbarSplitFocus,
-  setToolbarSplitOpen,
-  toolbarSplitItems,
-} from '@/ui/toolbar-split-menu';
+import { initToolbarFit } from '@/ui/toolbar-fit';
+import { initOutlinePanel } from '@/ui/outline-panel';
+import { initContextTools } from '@/ui/context-tools';
+import { initToolbarCommands } from '@/ui/toolbar-commands';
 import { MenuBar } from '@/ui/menu-bar';
+import { initThemeSwitch } from '@/ui/theme-switch';
+import { initDocumentName } from '@/ui/document-name';
 import { loadWebFonts, resolveCanvasKitFontPlan } from '@/core/font-loader';
 import { withCanvasKitSurfaceBlockers } from '@/core/canvaskit-document-preflight';
 import { loadExtensionViewerSettings, type ExtensionViewerSettings } from '@/core/extension-settings';
@@ -73,7 +71,6 @@ import {
 import { initRhwpDev } from '@/core/rhwp-dev';
 import { DocumentDirtyState } from '@/core/document-dirty-state';
 import { initThemeSync, setThemeMode, getThemeMode, getEffectiveTheme } from '@/core/theme';
-import { maybeShowSkinOnboarding } from '@/ui/skin-onboarding-dialog';
 import { analyzeDocumentFonts } from '@/core/document-font-status';
 import { clearDeclaredLocalPrograms } from '@/core/declared-font-environment';
 import { showLocalFontsModalIfNeeded } from '@/ui/local-fonts-modal';
@@ -97,10 +94,6 @@ import { TableObjectRenderer } from '@/engine/table-object-renderer';
 import { TableResizeRenderer } from '@/engine/table-resize-renderer';
 import { Ruler } from '@/view/ruler';
 import { detectPlatformKind } from '@/engine/navigation-keymap';
-import {
-  headerFooterApplyToLabel,
-  parseHeaderFooterModeChanged,
-} from '@/engine/header-footer-mode';
 import {
   percentToZoomSliderPosition,
   zoomPercentShortcutTitle,
@@ -171,8 +164,7 @@ initThemeSync((effective, mode) => {
 // 저장된 도구 상자(기본/서식) 보이기·숨기기 복원 — 문서 로드와 무관하고, WASM 초기화보다
 // 먼저 반영해야 숨긴 도구 모음이 잠깐 보였다 사라지지 않는다(모듈 스크립트라 DOM 은 이미 파싱됨).
 syncToolboxMenu();
-const iconToolbarScroller = initIconToolbarScroller(document.getElementById('icon-toolbar'));
-initStyleToolbarOverflow(document.getElementById('style-bar'));
+initToolbarFit(document.getElementById('toolbar'));
 
 /**
  * 호스트 저장 완료 통지 (#2660).
@@ -290,6 +282,8 @@ function getContext(): EditorContext {
     hasTableTransposeClipboard: wasm.hasTableTransposeClipboard(),
     inTableObjectSelection: inputHandler?.isInTableObjectSelection() ?? false,
     inPictureObjectSelection: inputHandler?.isInPictureObjectSelection() ?? false,
+    inHeaderFooter: (inputHandler as any)?.cursor?.isInHeaderFooter() ?? false,
+    inNote: (inputHandler as any)?.cursor?.isInFootnote() ?? false,
     inField: inputHandler?.isInField() ?? false,
     isEditable: !isFormMode || canEditFormField,
     editMode,
@@ -458,6 +452,9 @@ function pruneEmbedChrome(): void {
   for (const id of [...EMBED_HIDDEN_FILE_COMMAND_IDS, ...EMBED_HIDDEN_EDIT_COMMAND_IDS]) {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
+  // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
+  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel']) document.getElementById(id)?.remove();
+  document.querySelectorAll('[data-cmd="view:outline"]').forEach((item) => item.remove());
   const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
   if (!dropdown) return;
   dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
@@ -471,6 +468,22 @@ function pruneEmbedChrome(): void {
   if (last?.classList.contains('md-sep')) last.remove();
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
+initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
+for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open', 'sb-outline']) {
+  const button = document.getElementById(id);
+  button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
+  button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
+}
+const documentName = initDocumentName({
+  document: wasm,
+  isDirty: () => documentState.isDirty(),
+  markDirty: () => documentState.markDirty('renamed'),
+  onRenamed: () => commandServices.refreshDocumentStatus(),
+  leave: () => inputHandler?.focus(),
+});
+const showDocumentTitle = wasm.onFileNameChanged;
+wasm.onFileNameChanged = (name) => { showDocumentTitle?.(name); documentName?.update(); };
+eventBus.on('document-dirty-changed', () => documentName?.update());
 
 if (chromeMode === 'embed') {
   // 문서 로드 전에는 InputHandler가 없어 shortcut-map 경로가 저장·인쇄 단축키를
@@ -843,13 +856,14 @@ async function initialize(): Promise<void> {
       );
     };
 
-    toolbar = new Toolbar(document.getElementById('style-bar')!, wasm, eventBus, dispatcher);
+    toolbar = new Toolbar(document.getElementById('toolbar')!, wasm, eventBus, dispatcher);
     toolbar.setEnabled(false);
 
     // InputHandler에 커맨드 디스패처 및 컨텍스트 메뉴 주입
     inputHandler.setDispatcher(dispatcher);
     inputHandler.setContextMenu(new ContextMenu(dispatcher, registry));
-    inputHandler.setCommandPalette(new CommandPalette(registry, dispatcher));
+    const commandPalette = new CommandPalette(registry, dispatcher);
+    inputHandler.setCommandPalette(commandPalette);
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,
@@ -873,82 +887,25 @@ async function initialize(): Promise<void> {
       },
     });
 
-    // 툴바 내 data-cmd 버튼 클릭 → 커맨드 디스패치
-    document.querySelectorAll('.tb-btn[data-cmd]').forEach(btn => {
-      btn.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        const cmd = (btn as HTMLElement).dataset.cmd;
-        if (cmd) dispatcher.dispatch(cmd, { anchorEl: btn as HTMLElement });
-      });
-      btn.addEventListener('click', (event) => {
-        if ((event as MouseEvent).detail !== 0) return;
-        const cmd = (btn as HTMLElement).dataset.cmd;
-        if (cmd) dispatcher.dispatch(cmd, { anchorEl: btn as HTMLElement });
-      });
+    initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor));
+    initContextTools(document.getElementById('context-tools'), {
+      eventBus,
+      dispatcher,
+      inTable: () => {
+        const place = inputHandler?.getCursorPosition();
+        return (inputHandler?.isInTable() && !place?.isTextBox) || (inputHandler?.isInTableObjectSelection() ?? false);
+      },
+      canCrop: () => !inputHandler?.isMultiPictureSelection() && inputHandler?.getSelectedPictureRef()?.type === 'image',
     });
-
-    document.querySelectorAll('.tb-split').forEach(split => {
-      const arrow = split.querySelector<HTMLButtonElement>('.tb-split-arrow');
-      const menu = split.querySelector<HTMLElement>('.tb-split-menu');
-      if (arrow) {
-        arrow.setAttribute('aria-haspopup', 'menu');
-        arrow.setAttribute('aria-expanded', 'false');
-        arrow.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          closeToolbarSplitMenus(document, split);
-          const open = !split.classList.contains('open');
-          setToolbarSplitOpen(split, open, {
-            focus: open && (e as MouseEvent).detail === 0 ? 'first' : undefined,
-          });
-        });
-        arrow.addEventListener('keydown', (event) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-          event.preventDefault();
-          closeToolbarSplitMenus(document, split);
-          setToolbarSplitOpen(split, true, {
-            focus: event.key === 'ArrowDown' ? 'first' : 'last',
-          });
-        });
-      }
-      split.querySelectorAll('.tb-split-item[data-cmd]').forEach(item => {
-        item.addEventListener('click', (e) => {
-          e.preventDefault();
-          setToolbarSplitOpen(split, false, { returnFocus: (e as MouseEvent).detail === 0 });
-          const cmd = (item as HTMLElement).dataset.cmd;
-          if (cmd) dispatcher.dispatch(cmd, { anchorEl: item as HTMLElement });
-        });
-      });
-      menu?.addEventListener('keydown', (event) => {
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          setToolbarSplitOpen(split, false, { returnFocus: true });
-        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          moveToolbarSplitFocus(split, target, event.key === 'ArrowDown' ? 1 : -1);
-        } else if (event.key === 'Home' || event.key === 'End') {
-          event.preventDefault();
-          const items = toolbarSplitItems(split);
-          (event.key === 'Home' ? items[0] : items.at(-1))?.focus({ preventScroll: true });
-        }
-      });
-    });
-    // 외부 클릭 시 스플릿 메뉴 닫기
-    document.addEventListener('mousedown', () => {
-      closeToolbarSplitMenus(document);
-    });
-
-    // #780: 도구 모음/서식 도구 모음 영역 mousedown 시 focus 이동 방지
-    // — 편집 영역의 텍스트 선택(cursor.anchor)이 보존되어야 서식 적용이 동작함
-    for (const id of ['icon-toolbar', 'style-bar']) {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('mousedown', (e) => {
-        if ((e.target as HTMLElement).tagName !== 'INPUT' && (e.target as HTMLElement).tagName !== 'SELECT') {
-          e.preventDefault();
-        }
+    if (chromeMode !== 'embed') {
+      initOutlinePanel({
+        eventBus,
+        source: () => (wasm.pageCount > 0 ? wasm : null),
+        caret: () => inputHandler?.getCursorPosition() ?? null,
+        pageOf: (section, paragraph) => wasm.getPageOfPosition(section, paragraph).page ?? null,
+        pageNumber: (page) => wasm.getPageInfo(page).pageNumber || page + 1,
+        jump: goToHeading,
+        focusText: () => inputHandler?.focus(),
       });
     }
 
@@ -1231,6 +1188,16 @@ function setupFileInput(): void {
   });
 }
 
+/** Puts the caret at a heading, and the heading at the top of the window. */
+function goToHeading({ section, paragraph }: { section: number; paragraph: number }): void {
+  if (!inputHandler) return;
+  navigateToSearchHit(inputHandler, { found: true, sec: section, para: paragraph, charOffset: 0, length: 0 });
+  const container = document.getElementById('scroll-container')!;
+  const caret = container.querySelector('.caret');
+  if (caret) container.scrollTop += caret.getBoundingClientRect().top - container.getBoundingClientRect().top - 48;
+  inputHandler.focus();
+}
+
 function setupZoomControls(): void {
   if (!canvasView) return;
   const vm = canvasView.getViewportManager();
@@ -1337,6 +1304,7 @@ function setupEventListeners(): void {
   eventBus.on('zoom-level-display', (zoom) => {
     const percent = Math.round((zoom as number) * 100);
     sbZoomVal().textContent = `${percent}%`;
+    document.getElementById('tb-zoom-value')!.textContent = `${percent}%`;
     const range = document.getElementById('sb-zoom-range') as HTMLInputElement | null;
     if (range) {
       range.value = String(percentToZoomSliderPosition(percent));
@@ -1468,95 +1436,12 @@ function setupEventListeners(): void {
     }
   });
 
-  // 개체 선택 시 회전/대칭 버튼 그룹 표시/숨김
-  const rotateGroup = document.querySelector('.tb-rotate-group') as HTMLElement | null;
-  let noteToolbarActive = false;
-  let headerFooterToolbarActive = false;
-  let pictureObjectSelected = false;
-  const syncRotateGroup = (): void => {
-    if (rotateGroup) {
-      rotateGroup.hidden = !pictureObjectSelected || noteToolbarActive || headerFooterToolbarActive;
-    }
-  };
-  if (rotateGroup) {
-    const pictureButtons = rotateGroup.querySelectorAll<HTMLElement>('.tb-picture-only');
-    eventBus.on('picture-object-selection-changed', (selected) => {
-      pictureObjectSelected = selected as boolean;
-      // Only one picture can get a crop. Shapes and charts can only turn.
-      const isPicture = !!selected && !inputHandler?.isMultiPictureSelection()
-        && inputHandler?.getSelectedPictureRef()?.type === 'image';
-      for (const button of pictureButtons) button.hidden = !isPicture;
-      syncRotateGroup();
-    });
-  }
-  eventBus.on('picture-crop-mode-changed', (active) => {
-    const button = document.querySelector('.tb-btn[data-cmd="insert:picture-crop"]');
-    button?.setAttribute('aria-pressed', String(active));
-  });
   // What the keys do in a drag of a handle or in a crop.
   const objectHint = document.getElementById('sb-object-hint');
   eventBus.on('object-hint-changed', (text) => {
     if (!objectHint) return;
     objectHint.textContent = (text as string | null) ?? '';
     objectHint.hidden = !text;
-  });
-
-  // 머리말/꼬리말 편집 모드 시 도구상자 전환 + 본문 dimming
-  const hfGroup = document.querySelector('.tb-headerfooter-group') as HTMLElement | null;
-  const hfLabel = hfGroup?.querySelector('.tb-hf-label') as HTMLElement | null;
-  const noteGroup = document.querySelector('.tb-note-group') as HTMLElement | null;
-  const defaultTbGroups = document.querySelectorAll('#icon-toolbar .tb-scroll-track > .tb-group:not(.tb-headerfooter-group):not(.tb-note-group):not(.tb-rotate-group), #icon-toolbar .tb-scroll-track > .tb-sep');
-  const scrollContainer = document.getElementById('scroll-container');
-  const styleBar = document.getElementById('style-bar');
-
-  const hfLiveStatus = document.getElementById('hf-edit-status-live');
-  eventBus.on('headerFooterModeChanged', (payload) => {
-    const state = parseHeaderFooterModeChanged(payload);
-    const isActive = state !== 'none';
-    headerFooterToolbarActive = isActive;
-    iconToolbarScroller?.resetToStart();
-    // 도구상자 전환
-    if (hfGroup) {
-      hfGroup.hidden = !isActive;
-    }
-    if (hfLabel) {
-      const kind = state === 'none' ? '' : state.mode === 'header' ? t('ui.tbHfLabel.header') : t('ui.tbHfLabel.footer');
-      const target = state === 'none' ? '' : headerFooterApplyToLabel(state.applyTo);
-      hfLabel.textContent = state === 'none' ? '' : t('ui.tbHfLabel.editing', { p1: kind, p2: target });
-      hfLabel.dataset.mode = state === 'none' ? '' : state.mode;
-      hfLabel.dataset.applyTo = state === 'none' ? '' : String(state.applyTo);
-      if (hfLiveStatus) {
-        hfLiveStatus.textContent = state === 'none'
-          ? t('ui.hfLiveStatus.ended')
-          : t('ui.hfLiveStatus.editing', { p1: kind, p2: target, p3: state.sectionIdx + 1 });
-      }
-    }
-    defaultTbGroups.forEach((el) => {
-      (el as HTMLElement).hidden = isActive;
-    });
-    syncRotateGroup();
-    // 서식 도구 모음은 머리말/꼬리말 편집 시에도 유지 (문단/글자 모양 설정 필요)
-    // 본문 dimming
-    if (scrollContainer) {
-      if (isActive) {
-        scrollContainer.classList.add('hf-editing');
-      } else {
-        scrollContainer.classList.remove('hf-editing');
-      }
-    }
-  });
-
-  eventBus.on('footnoteModeChanged', (active) => {
-    const isActive = active as boolean;
-    noteToolbarActive = isActive;
-    iconToolbarScroller?.resetToStart();
-    if (noteGroup) {
-      noteGroup.hidden = !isActive;
-    }
-    defaultTbGroups.forEach((el) => {
-      (el as HTMLElement).hidden = isActive;
-    });
-    syncRotateGroup();
   });
 }
 
@@ -2556,13 +2441,8 @@ if (desktopTransport) {
   });
 }
 
-// 첫 실행이면 스킨 선택을 안내한다 (초기화 성공 후, 임베드 모드 제외).
-// initialize() 는 실패해도 내부에서 삼키고 resolve 하므로, 렌더러가 실제로
-// 준비된 경우에만 띄운다 — 실패 화면 위에 안내가 겹치고 1회성 플래그가
-// 소모되는 것을 막는다.
 void initPromise.then(() => {
   if (!rendererInitialized) return;
-  if (!desktopTransport) maybeShowSkinOnboarding();
   // 내장 AI 도우미. 최상위 창의 studio 에서만 자동으로 올린다 — iframe 으로 넣은 studio 는
   // 호스트가 고른 플러그인만 가진다(`plugins.load('ai-assistant')` 로 직접 올릴 수는 있다).
   // 실패해도 편집기는 그대로 쓸 수 있어야 하므로 로그만 남긴다.

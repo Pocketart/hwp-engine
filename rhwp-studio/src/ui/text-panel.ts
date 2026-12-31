@@ -8,6 +8,7 @@ import type { CharProperties, ParaProperties } from '@/core/types';
 import type { PluginSidePanelSpec } from '@/plugin/types';
 import { getLocalFonts } from '@/core/local-fonts';
 import { styleKey } from '../command/hancom-keys.ts';
+import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
 import { compareFontNames } from '../core/font-name-order.ts';
 import { paragraphLengthFromPt } from '../core/paragraph-spacing.ts';
 import { livePanel } from './live-panel.ts';
@@ -196,7 +197,7 @@ export function textPanel(services: CommandServices, dispatch: (command: string)
             const button = make('button', 'sp-row');
             button.type = 'button';
             button.dataset.style = String(style.id);
-            button.append(make('span', 'sp-row-name', style.name), make('kbd', 'sp-row-key', styleKey(index + 1)));
+            button.append(make('span', 'sp-row-name', style.name), make('kbd', 'sp-row-key', formatShortcutLabel(styleKey(index + 1))));
             button.addEventListener('click', () => services.getInputHandler()?.applyStyle(style.id));
             row.append(button);
             return row;

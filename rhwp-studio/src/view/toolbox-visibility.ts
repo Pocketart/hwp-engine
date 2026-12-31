@@ -1,15 +1,13 @@
 /**
- * 도구 상자(보기 > 도구 상자 > 기본/서식) 표시 상태를 DOM 에 반영한다.
+ * Shows or hides the two rows of the toolbox (View > Toolbox > Basic / Format).
  *
- * 저장·복원은 `userSettings` 의 `view.toolbarBasic` / `view.toolbarFormat` 가 맡고,
- * 이 모듈은 "설정값 → 루트 표시 상태 + 메뉴 체크 표시" 한 방향만 책임진다.
- *
- * 숨김을 인라인 style 이 아니라 루트 data 속성으로 표현하는 이유는 첫 페인트다 —
- * 같은 속성을 `public/theme-init.js` 가 번들보다 먼저 찍어 숨긴 도구 모음이
- * 잠깐 보였다 사라지는 깜빡임을 없앤다. 규칙은 `src/style.css` 에 있다.
- * DOM 은 인자로 받아 전역 `document` 없이 검증할 수 있게 둔다.
+ * `userSettings` keeps the choice in `view.toolbarBasic` and `view.toolbarFormat`. This module only writes it into the page:
+ * an attribute of the root element and the marks in the menu. `public/theme-init.js` writes the same attribute before the
+ * program loads, so that a hidden row never appears for a moment. The rules are in `src/style.css`.
+ * The document is an argument, so that a test can use its own.
  */
 
+import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
 import { t } from '../i18n/index.ts';
 
 /** 도구 상자 표시 상태 (기본/서식) */
@@ -78,7 +76,7 @@ export function applyToolboxVisibility(dom: ToolboxDom, visibility: ToolboxVisib
           : t('ui.toolbox.expandLabel', { p1: t(target.nameKey) });
         item.setAttribute('aria-expanded', String(visible));
         item.setAttribute('aria-label', label);
-        item.setAttribute('title', target.shortcut ? `${label} (${target.shortcut})` : label);
+        item.setAttribute('title', target.shortcut ? `${label} (${formatShortcutLabel(target.shortcut)})` : label);
       } else {
         item.setAttribute('aria-checked', String(visible));
       }

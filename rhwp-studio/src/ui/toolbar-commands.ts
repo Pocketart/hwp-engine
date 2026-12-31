@@ -44,8 +44,8 @@ export function initToolbarCommands(
     moveWithArrows(toolbar, event, { next: ['ArrowRight'], previous: ['ArrowLeft'] });
   });
 
-  // "Bold (Ctrl+B)" is "Bold (⌘B)" on a Mac, as in the menus.
-  for (const element of toolbar.querySelectorAll<HTMLElement>('[title*="("]')) {
+  // "Bold (Ctrl+B)" is "Bold (⌘B)" on a Mac, as in the menus. The top bar has such buttons too.
+  for (const element of document.querySelectorAll<HTMLElement>('[data-i18n-title][title*="("]')) {
     element.title = element.title.replace(/\(([^)]+)\)$/, (_, keys: string) => `(${formatShortcutLabel(keys)})`);
   }
 

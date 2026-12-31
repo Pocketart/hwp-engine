@@ -10,6 +10,7 @@ import {
   applyToolboxVisibility,
   type ToolboxDom,
 } from '../src/view/toolbox-visibility.ts';
+import { formatShortcutLabel } from '../src/engine/navigation-keymap.ts';
 
 const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -85,7 +86,7 @@ test('도구 상자 설정은 루트 표시 상태와 메뉴 체크 상태를 �
   );
   assert.deepEqual(
     [button.active, button.ariaChecked, button.ariaExpanded, button.ariaLabel, button.title],
-    [false, null, 'false', '기본 도구 상자 펴기', '기본 도구 상자 펴기 (Ctrl+F1)'],
+    [false, null, 'false', '기본 도구 상자 펴기', `기본 도구 상자 펴기 (${formatShortcutLabel('Ctrl+F1')})`],
   );
 
   applyToolboxVisibility(dom, { basic: true, format: false });
@@ -100,7 +101,7 @@ test('도구 상자 설정은 루트 표시 상태와 메뉴 체크 상태를 �
   );
   assert.deepEqual(
     [button.active, button.ariaChecked, button.ariaExpanded, button.ariaLabel, button.title],
-    [true, null, 'true', '기본 도구 상자 접기', '기본 도구 상자 접기 (Ctrl+F1)'],
+    [true, null, 'true', '기본 도구 상자 접기', `기본 도구 상자 접기 (${formatShortcutLabel('Ctrl+F1')})`],
   );
 });
 

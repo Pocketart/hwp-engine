@@ -87,6 +87,6 @@ export function zoomPercentShortcutTitle(
     const formatted = formatShortcutLabel(shortcut, platform).replace(/-$/, '−');
     return `${t(`ui.zoom.${action}`)} (${formatted})`;
   }
-  const formatted = shortcut === 'Ctrl++' ? 'Ctrl + +' : 'Ctrl + -';
+  const formatted = `${t('key.Ctrl')} + ${shortcut === 'Ctrl++' ? '+' : '-'}`;
   return `${t(`ui.zoom.${action}`)} (${formatted})`;
 }

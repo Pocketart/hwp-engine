@@ -175,6 +175,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
 | The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |
 | One command measures the speed, and it uses the saved times of rhwp and HWP. A full run: about 50 → 4 minutes. With the longest document only: 25 seconds | Done | `measure/run.mjs`, `measure/cases` | No |
+| The comparison of all pages with the PDFs of Hancom, for two builds: about 15 → 3 minutes, with the same results. It leaves out the names of fonts before it searches a page, and it keeps the result of each page that does not change | Done | `measure/layout.py` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
 
 ## What this fork does not have

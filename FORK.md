@@ -71,6 +71,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A format in a batch turned the rules for the saved layout off. The same format alone did not | Done | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
 | A format that moved lines gave other pages on the screen than in the saved file, and other pages than the same format in a batch. After larger letters, 3 of 186 sample documents have another number of pages when the saved file is opened again. In rhwp, 18 do | Done | `a4d280304e`: `a_typed_letter_keeps_the_pages_of_the_saved_file.rs`, `a_batch_does_not_repeat_work_for_each_edit.rs` | No |
 | After a letter in a cell, the rows of another table could have a wrong height | Done | `06a40cf393`: `a_letter_gives_the_other_tables_their_new_lines.rs` | Not checked |
+| A table over the text can continue on the next page. The screen did not show a letter or a format in this part before the next layout | Done | `4c111a3621`: `the_rest_of_a_table_over_the_text_shows_an_edit.rs` | No |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -149,7 +150,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
 | A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
 | A letter in a paragraph with an object or a page break makes the pages of the section again, also if no line moves. 252 pages: 24 ms, and about 6 ms in other paragraphs, with the paint | Known | | | No |
-| A format of letters in a cell lays out the section again, also if no letter moves. An underline, 252 pages: 18 ms, and 0.3 ms in plain text | Known | | | Not checked |
+| An underline, a strikethrough, a highlight or a color in a table cell keeps all pages. An object or a table in the same paragraph stays | Done | An underline, 252 pages: 19.7 → 0.3 ms. A color: 19.6 → 0.2 ms | `72c257532f` `922ccdf1be`: `a_format_in_a_cell_that_only_paints_keeps_the_pages.rs` | Not checked |
 | The saved lines of some documents do not start again on each page. There, an edit that moves lines still normalizes all paragraphs. A Return, 82 pages: about 15 ms | Known | | | Not checked |
 
 ## Additions

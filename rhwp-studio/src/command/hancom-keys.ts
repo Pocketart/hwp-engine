@@ -77,6 +77,10 @@ export function styleNumber(e: KeyInput, platform: PlatformKind = detectPlatform
   return digit === undefined ? null : Number(digit) || 10;
 }
 
+/** The key of a style, as a text. `place` counts from 1. */
+export const styleKey = (place: number, platform: PlatformKind = detectPlatformKind()): string =>
+  (place > 10 ? '' : `${platform === 'mac' ? '⌃' : 'Ctrl+Alt+'}${place % 10}`);
+
 /** The keys of the first ten styles, as a text for the list of keys. */
 export const styleKeys = (platform: PlatformKind = detectPlatformKind()): string => (platform === 'mac' ? '⌃1 – ⌃0' : 'Ctrl+Alt+1 – 0');
 

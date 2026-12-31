@@ -504,13 +504,16 @@ export const viewCommands: CommandDef[] = [
       services.eventBus.emit('outline-toggle');
     },
   } satisfies CommandDef,
-  {
-    id: 'view:panel-page',
-    label: t('command.view.panelPage.label'),
-    execute(services) {
-      services.eventBus.emit('side-panel-toggle', 'page');
-    },
-  } satisfies CommandDef,
+  ...([['pages', 'panelPages'], ['bookmarks', 'panelBookmarks']] as const).map(([tab, key]): CommandDef => ({
+    id: `view:panel-${tab}`,
+    label: t(`command.view.${key}.label`),
+    execute: (services) => services.eventBus.emit('outline-toggle', tab),
+  })),
+  ...([['text', 'ui.panels.text'], ['object', 'ui.panels.object'], ['page', 'command.view.panelPage.label'], ['find', 'ui.panels.find'], ['review', 'ui.panels.review']] as const).map(([panel, key]): CommandDef => ({
+    id: `view:panel-${panel}`,
+    label: t(key),
+    execute: (services) => services.eventBus.emit('side-panel-toggle', panel),
+  })),
   {
     id: 'view:toolbox-basic',
     label: t('command.view.toolboxBasic.label'),

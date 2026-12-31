@@ -1289,7 +1289,6 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .form-dialog-part { display: none; flex-direction: column; gap: 12px; }
 .form-dialog-part.active { display: flex; }
 .form-dialog > .dialog-tabs { margin: -16px -20px 0; }
-.form-dialog textarea.sp-input { height: auto; padding-block: 6px; resize: vertical; line-height: 1.5; }
 .form-dialog p { margin: 0; }
 .form-dialog-error:empty { display: none; }
 .form-dialog-error { color: var(--color-danger, #b91c1c); font-size: var(--font-size-sm); }

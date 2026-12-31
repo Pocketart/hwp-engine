@@ -1,5 +1,5 @@
 /**
- * The panel at the left with the headings of the document (index.html #outline-panel).
+ * The panel at the left with the headings, the pages and the bookmarks of the document (index.html #outline-panel).
  *
  * In a wide window it is beside the document, and the browser remembers if it is open. In a small window it is over the
  * document, starts closed, and goes away after a choice. `data-outline` of the root element opens it (theme-init.js).
@@ -8,6 +8,7 @@
  */
 import type { EventBus } from '@/core/event-bus';
 import { headingAt, lastPlace, outlineRows, readOutline, type Heading, type OutlineSource } from '../view/document-outline.ts';
+import { bookmarksTab, pagesTab, type BookmarksHost, type NavigationTab, type PagesHost } from './navigation-tabs.ts';
 import { t } from '../i18n/index.ts';
 
 const STORAGE_KEY = 'rhwp-outline';
@@ -26,7 +27,11 @@ export interface OutlinePanelHost {
   pageNumber(page: number): number;
   jump(heading: Heading): void;
   focusText(): void;
+  pages: PagesHost;
+  bookmarks: BookmarksHost;
 }
+
+type TabName = 'headings' | 'pages' | 'bookmarks';
 
 export function initOutlinePanel(host: OutlinePanelHost): void {
   const root = document.documentElement;
@@ -46,6 +51,26 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
   let stale = true;
 
   const isOpen = (): boolean => root.dataset.outline === 'open';
+  let tab: TabName = 'headings';
+  const tabButtons = [...panel.querySelectorAll<HTMLElement>('.ol-tab')];
+  const others: Partial<Record<TabName, NavigationTab>> = {
+    pages: pagesTab(document.getElementById('ol-pages')!, host.pages),
+    bookmarks: bookmarksTab(document.getElementById('ol-bookmarks')!, host.bookmarks),
+  };
+  const headingsShown = (): boolean => isOpen() && tab === 'headings';
+
+  const select = (chosen: TabName): void => {
+    others[tab]?.close();
+    tab = chosen;
+    for (const element of tabButtons) {
+      const on = element.dataset.tab === tab;
+      element.setAttribute('aria-selected', String(on));
+      element.tabIndex = on ? 0 : -1;
+      document.getElementById(`ol-${element.dataset.tab}`)!.hidden = !on;
+    }
+    if (!isOpen()) return;
+    if (tab === 'headings') { if (stale) read(); else mark(); } else others[tab]!.open();
+  };
 
   const show = (open: boolean): void => {
     root.dataset.outline = open ? 'open' : 'closed';
@@ -53,15 +78,19 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
       element.classList.toggle('active', open);
       element.setAttribute(element.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-expanded', String(open));
     }
-    if (open && stale) read();
+    if (open) select(tab);
+    else others[tab]?.close();
   };
 
   const saved = (): boolean => {
     try { return localStorage.getItem(STORAGE_KEY) !== 'closed'; } catch { return true; }
   };
 
-  const toggle = (): void => {
-    const open = !isOpen();
+  /** Without a tab, the panel opens or closes. With one, it closes only if this tab is on the screen. */
+  const toggle = (chosen?: TabName): void => {
+    const open = !isOpen() || (chosen !== undefined && chosen !== tab);
+    if (chosen) select(chosen);
+    if (open && isOpen()) return;
     if (wide.matches) {
       try { localStorage.setItem(STORAGE_KEY, open ? 'open' : 'closed'); } catch { /* The panel works without it. */ }
     }
@@ -90,7 +119,7 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
   const later = (pause: number): void => {
     stale = true;
     window.clearTimeout(timer);
-    if (isOpen()) timer = window.setTimeout(read, pause);
+    if (headingsShown()) timer = window.setTimeout(read, pause);
   };
 
   const button = (className: string, label: string): HTMLButtonElement => {
@@ -148,7 +177,7 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
 
   /** Shows which heading the reader is at: that of the caret, or that of the page if the caret is not on it. */
   const mark = (): void => {
-    if (!isOpen() || headings.length === 0) return;
+    if (!headingsShown() || headings.length === 0) return;
     const caret = host.caret();
     let at = -1;
     if (caret) {
@@ -170,7 +199,7 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
   };
 
   const markSoon = (): void => {
-    if (frame === 0 && isOpen()) frame = requestAnimationFrame(() => { frame = 0; mark(); });
+    if (frame === 0 && headingsShown()) frame = requestAnimationFrame(() => { frame = 0; mark(); });
   };
 
   const fold = (line: HTMLElement, open: boolean): void => {
@@ -184,7 +213,10 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
   panel.addEventListener('click', (event) => {
     const target = event.target as Element;
     if (target.closest('[data-cmd="view:outline"]')) toggle();
-    const line = target.closest<HTMLElement>('.ol-row');
+    const chosen = target.closest<HTMLElement>('.ol-tab')?.dataset.tab;
+    if (chosen) select(chosen as TabName);
+    if (!wide.matches && target.closest('.ol-page-button, #ol-bookmarks .ol-item')) show(false);
+    const line = target.closest<HTMLElement>('#outline-list > .ol-row');
     if (!line) return;
     if (target.closest('.ol-fold')) {
       fold(line, target.closest('.ol-fold')!.getAttribute('aria-expanded') !== 'true');
@@ -202,11 +234,20 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
       host.focusText();
       return;
     }
-    const line = (event.target as Element).closest<HTMLElement>('.ol-row');
+    const at = tabButtons.indexOf(event.target as HTMLElement);
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (at >= 0 && step !== 0) {
+      event.preventDefault();
+      const next = tabButtons[(at + step + tabButtons.length) % tabButtons.length];
+      select(next.dataset.tab as TabName);
+      next.focus();
+      return;
+    }
+    const line = (event.target as Element).closest<HTMLElement>('#outline-list > .ol-row');
     if (!line || event.altKey || event.ctrlKey || event.metaKey) return;
     const items = [...list.querySelectorAll<HTMLElement>('.ol-item')];
-    const at = items.indexOf(line.querySelector('.ol-item')!);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
+    const from = items.indexOf(line.querySelector('.ol-item')!);
+    const to = { ArrowDown: from + 1, ArrowUp: from - 1, Home: 0, End: items.length - 1 }[event.key];
     if (to !== undefined) items[Math.max(0, Math.min(items.length - 1, to))].focus();
     else if (event.key === 'ArrowRight') fold(line, true);
     else if (event.key === 'ArrowLeft') fold(line, false);
@@ -219,12 +260,13 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
     if (!panel.contains(target) && !target.closest('[data-cmd="view:outline"]')) show(false);
   }, true);
 
-  host.eventBus.on('outline-toggle', toggle);
-  for (const name of ['document-changed', 'history-jumped']) host.eventBus.on(name, () => later(PAUSE_MS));
-  host.eventBus.on('document-swapped', () => { choice.clear(); later(50); });
-  host.eventBus.on('document-view-loaded', () => later(50));
+  const changed = (pause: number): void => { later(pause); others.pages!.changed(); others.bookmarks!.changed(); };
+  host.eventBus.on('outline-toggle', (chosen) => toggle(chosen as TabName | undefined));
+  for (const name of ['document-changed', 'history-jumped']) host.eventBus.on(name, () => changed(PAUSE_MS));
+  host.eventBus.on('document-swapped', () => { choice.clear(); changed(50); });
+  host.eventBus.on('document-view-loaded', () => changed(50));
   host.eventBus.on('cursor-rect-updated', markSoon);
-  host.eventBus.on('current-page-changed', (now) => { page = now as number; markSoon(); });
+  host.eventBus.on('current-page-changed', (now) => { page = now as number; markSoon(); others.pages!.page(page); });
   wide.addEventListener('change', () => show(wide.matches && saved()));
   show(wide.matches && saved());
 }

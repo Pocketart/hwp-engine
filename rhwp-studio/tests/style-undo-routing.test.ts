@@ -29,18 +29,19 @@ function slice(s: string, from: string, to: string): string {
 // 라우팅 여부는 뮤테이션 표면 원장이 아니라 파일별 가드가 담당한다(#2369 공통 규약).
 
 test('스타일 삭제는 snapshot 으로 기록된다', () => {
-  const dialog = source('src/ui/style-dialog.ts');
-  const handleDelete = slice(dialog, 'private handleDelete', '\n  /**');
+  // The dialog and the panel at the right use the same function.
+  const remove = slice(source('src/ui/style-actions.ts'), 'export function deleteStyle', '\n}\n');
+  for (const file of ['src/ui/style-dialog.ts', 'src/ui/text-panel.ts']) {
+    assert.doesNotMatch(source(file), /wasm\.deleteStyle\(/, `${file} has no other way to delete a style`);
+  }
 
   assert.match(
-    handleDelete,
+    remove,
     /executeOperation\(\{\s*kind: 'snapshot',\s*operationType: 'deleteStyle'/,
     '삭제는 편집 라우터의 snapshot 으로 기록',
   );
   // 의미상 실패를 그대로 기록하면 before==after 무변 엔트리가 스냅샷 예산만 먹는다.
-  assert.match(handleDelete, /if \(!wasm\.deleteStyle\(deletedId\)\)/, '실패 시 throw 로 무변 엔트리 차단');
-  // services 미주입 경로는 종전 동작을 유지한다(#2077 동형).
-  assert.match(handleDelete, /this\.eventBus\.emit\('document-changed'\)/, '미주입 fallback 유지');
+  assert.match(remove, /if \(!wasm\.deleteStyle\(style\.id\)\) throw/, '실패 시 throw 로 무변 엔트리 차단');
 });
 
 test('스타일 다이얼로그는 모달 중 도달 불가한 history-jumped 를 구독하지 않는다', () => {
@@ -160,7 +161,9 @@ test('스타일 다이얼로그 생성 지점이 services 를 넘긴다', () => 
   const cmd = slice(format, "id: 'format:style-dialog'", "id: 'format:object-properties'");
 
   assert.match(cmd, /new StyleDialog\(services\.wasm, services\.eventBus, services\)/, 'StyleDialog');
-  assert.match(cmd, /new StyleEditDialog\([\s\S]*?'edit'[\s\S]*?, services\)/, 'StyleEditDialog(edit)');
-  assert.match(cmd, /new StyleEditDialog\(services\.wasm, services\.eventBus, 'add', undefined, baseInfo, services\)/,
-    'StyleEditDialog(add)');
+  const actions = source('src/ui/style-actions.ts');
+  assert.match(cmd, /editStyle\(services, /, 'the dialog of the list opens that of a style');
+  assert.match(cmd, /addStyle\(services, /);
+  assert.match(actions, /new StyleEditDialog\([\s\S]*?'edit'[\s\S]*?, services\)/, 'StyleEditDialog(edit)');
+  assert.match(actions, /new StyleEditDialog\(services\.wasm, services\.eventBus, 'add', undefined, start, services\)/, 'StyleEditDialog(add)');
 });

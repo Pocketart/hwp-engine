@@ -18,6 +18,8 @@ import { CanvasView } from '@/view/canvas-view';
 import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
+import { pagePanel } from '@/ui/page-panel';
+import { initSideRail } from '@/ui/side-rail';
 import { initOutlinePanel } from '@/ui/outline-panel';
 import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
@@ -40,12 +42,15 @@ import { handleDocumentSelectAllShortcut, isTextEditingTarget } from '@/command/
 import { confirmSaveBeforeReplacingDocument, fileCommands, flushDeferredPaginationBeforeExplicitOutput } from '@/command/commands/file';
 import { exportDocumentWithReportForFormat } from '@/command/save-document-format';
 import { editCommands } from '@/command/commands/edit';
-import { syncClipMenu, syncTextMarkMenu, syncToolboxMenu, viewCommands } from '@/command/commands/view';
+import { syncClipMenu, syncShowPictures, syncTextMarkMenu, syncToolboxMenu, syncWindowParts, viewCommands } from '@/command/commands/view';
 import { formatCommands } from '@/command/commands/format';
 import { insertCommands } from '@/command/commands/insert';
 import { tableCommands } from '@/command/commands/table';
 import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
+import { documentToolCommands } from '@/command/commands/document-tools';
+import { cellReference } from '@/command/block-calculation-plan';
+import { helpCommands } from '@/command/commands/help';
 import { installPwaFileHandling, type FileHandlingWindowLike } from '@/command/pwa-file-handling';
 import {
   isSupportedDocumentFileName,
@@ -59,7 +64,7 @@ import { CommandPalette } from '@/ui/command-palette';
 import { MODAL_DIALOG_CLOSED_EVENT } from '@/ui/dialog';
 import { showHmlImportWarning } from '@/ui/hml-import-warning';
 import { showToast } from '@/ui/toast';
-import { showFailure } from '@/ui/failure-toast';
+import { showCommandFailure } from '@/ui/failure-toast';
 import { addRecentDoc, listRecentDocs } from '@/recent/recent-store';
 import { showDropConfirmDialog } from '@/ui/drop-confirm-dialog';
 import { showHwpPasswordDialog } from '@/ui/hwp-password-dialog';
@@ -170,6 +175,7 @@ initThemeSync((effective, mode) => {
 // 저장된 도구 상자(기본/서식) 보이기·숨기기 복원 — 문서 로드와 무관하고, WASM 초기화보다
 // 먼저 반영해야 숨긴 도구 모음이 잠깐 보였다 사라지지 않는다(모듈 스크립트라 DOM 은 이미 파싱됨).
 syncToolboxMenu();
+syncWindowParts();
 initToolbarFit(document.getElementById('toolbar'));
 
 /**
@@ -301,6 +307,7 @@ function getContext(): EditorContext {
     showControlCodes: wasm.getShowControlCodes(),
     showParagraphMarks: wasm.getShowParagraphMarks(),
     isDirty: documentState.isDirty(),
+    hasPassword: wasm.requiresPasswordForSave,
     sourceFormat: hasDoc ? (wasm.getSourceFormat() as 'hwp' | 'hwpx' | 'hml' | 'pdf') : undefined,
   };
 }
@@ -433,6 +440,8 @@ registry.registerAll(insertCommands);
 registry.registerAll(tableCommands);
 registry.registerAll(pageCommands);
 registry.registerAll(toolCommands);
+registry.registerAll(documentToolCommands);
+registry.registerAll(helpCommands);
 
 /**
  * embed 프로파일의 메뉴·도구막대 정리 — index.html은 그대로 두고 부트 시 런타임에
@@ -448,19 +457,15 @@ function pruneEmbedChrome(): void {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
   // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
-  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'language-switch', 'language-menu', 'outline-panel']) document.getElementById(id)?.remove();
-  document.querySelectorAll('[data-cmd="view:outline"]').forEach((item) => item.remove());
-  const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
-  if (!dropdown) return;
-  dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
-  // 고아가 된 구분선 정리: 선행 항목이 없거나 구분선끼리 연속이면 제거하고,
-  // 말단에 남은 구분선도 제거한다.
-  dropdown.querySelectorAll('.md-sep').forEach((sep) => {
-    const prev = sep.previousElementSibling;
-    if (!prev || prev.classList.contains('md-sep')) sep.remove();
+  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'language-switch', 'language-menu', 'outline-panel', 'side-rail']) document.getElementById(id)?.remove();
+  document.querySelectorAll('[data-cmd="view:outline"], [data-sub="panels"]').forEach((item) => item.remove());
+  document.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
+  // A submenu and a menu without a command, and a line without an entry before or after it, go too.
+  for (const sub of [...document.querySelectorAll('#menu-bar .md-sub')].reverse()) if (!sub.querySelector('.md-item')) sub.remove();
+  for (const menu of document.querySelectorAll('#menu-bar .menu-item')) if (!menu.querySelector('.md-item')) menu.remove();
+  document.querySelectorAll('#menu-bar .md-sep').forEach((line) => {
+    if (!line.previousElementSibling || !line.nextElementSibling || line.previousElementSibling.classList.contains('md-sep')) line.remove();
   });
-  const last = dropdown.lastElementChild;
-  if (last?.classList.contains('md-sep')) last.remove();
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
 initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
@@ -469,6 +474,10 @@ for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open'
   const button = document.getElementById(id);
   button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
   button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
+}
+if (sidePanels) {
+  sidePanels.register(pagePanel(commandServices, (command) => { dispatcher.dispatch(command); }));
+  initSideRail(document.getElementById('side-rail')!, sidePanels, eventBus, (command) => { dispatcher.dispatch(command); });
 }
 const documentName = initDocumentName({
   document: wasm,
@@ -856,6 +865,7 @@ async function initialize(): Promise<void> {
     inputHandler.setContextMenu(new ContextMenu(dispatcher, registry));
     const commandPalette = new CommandPalette(registry, dispatcher);
     inputHandler.setCommandPalette(commandPalette);
+    eventBus.on('open-command-search', () => commandPalette.open());
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,
@@ -1264,6 +1274,28 @@ function setupEventListeners(): void {
   sbPage().addEventListener('click', () => {
     dispatcher.dispatch('edit:goto');
   });
+  sbSection().addEventListener('click', () => { dispatcher.dispatch('edit:goto'); });
+  document.getElementById('sb-mode')!.addEventListener('click', () => {
+    const keys = inputHandler as unknown as { insertMode: boolean } | null;
+    if (!keys) return;
+    keys.insertMode = !keys.insertMode;
+    eventBus.emit('insert-mode-changed', keys.insertMode);
+    inputHandler?.focus();
+  });
+  // Formulas name a cell, for example B3. Nested tables have no such names.
+  const sbCell = document.getElementById('sb-cell')!;
+  eventBus.on('cursor-style-changed', () => {
+    const pos = inputHandler?.getCursorPosition();
+    let name: string | null = null;
+    if (pos && !pos.isTextBox && pos.parentParaIndex !== undefined && pos.cellIndex !== undefined && (pos.cellPath?.length ?? 1) < 2) {
+      try {
+        const cell = wasm.getCellInfo(pos.sectionIndex, pos.parentParaIndex, pos.controlIndex!, pos.cellIndex);
+        name = cellReference(cell.row, cell.col);
+      } catch { /* The caret is in a text box or in a caption. */ }
+    }
+    sbCell.textContent = name ?? '';
+    sbCell.hidden = !name;
+  });
   installCredits(document.getElementById('sb-credits')!, () => dispatcher.dispatch('file:about'));
 
   eventBus.on('current-page-changed', (page, _total) => {
@@ -1406,7 +1438,7 @@ function setupEventListeners(): void {
 
   eventBus.on('command-failed', (failure) => {
     const { label, error } = failure as { label: string; error: unknown };
-    showFailure(t('error.action.failed', { p1: label }), error);
+    showCommandFailure(label, error);
   });
   eventBus.on('document-dirty-changed', () => {
     eventBus.emit('command-state-changed');
@@ -1476,6 +1508,8 @@ function applySavedTextMarkSettings(): void {
   wasm.setShowControlCodes(view.showControlCodes);
   wasm.setShowParagraphMarks(view.showParagraphMarks);
   syncTextMarkMenu(view.showControlCodes, view.showParagraphMarks);
+  wasm.setShowPictures(true);
+  syncShowPictures(true);
   // #2204: 짤림보기(잘림 보기) 저장 설정 복원. clipView=켜짐 => clip 미적용(clipEnabled=false).
   const clipEnabled = !view.clipView;
   wasm.setClipEnabled(clipEnabled);

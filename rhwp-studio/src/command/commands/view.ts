@@ -18,6 +18,7 @@ import {
 import type { PageArrangement } from '../../view/page-arrangement';
 import { CENTER_ZOOM_ANCHOR } from '../../view/zoom-anchor';
 import { applyToolboxVisibility } from '../../view/toolbox-visibility';
+import { WINDOW_PART_COMMANDS, applyWindowParts, toggledWindowPart, type WindowPart } from '../../view/window-parts';
 import { ZoomDialog } from '../../ui/zoom-dialog';
 import {
   resolveZoomDialogFitMode,
@@ -139,6 +140,30 @@ export function syncToolboxMenu(): void {
   const view = userSettings.getViewSettings();
   applyToolboxVisibility(document, { basic: view.toolbarBasic, format: view.toolbarFormat });
 }
+
+let picturesShow = true;
+/** 보기 > 표시/숨기기 > 그림. A new document starts with its pictures. */
+export function syncShowPictures(on: boolean): void {
+  picturesShow = on;
+  for (const item of document.querySelectorAll('[data-cmd="view:show-pictures"]')) {
+    item.classList.toggle('active', on);
+    item.setAttribute('aria-checked', String(on));
+  }
+}
+
+/** The setting of 보기 > 문서 창 in the window and in the menu. */
+export function syncWindowParts(): void {
+  applyWindowParts(userSettings.getViewSettings().hiddenWindowParts);
+}
+
+const windowPart = (part: WindowPart, label: string): CommandDef => ({
+  id: WINDOW_PART_COMMANDS[part],
+  label,
+  execute() {
+    userSettings.setHiddenWindowParts(toggledWindowPart(userSettings.getViewSettings().hiddenWindowParts, part));
+    syncWindowParts();
+  },
+});
 
 function refreshCaretAfterViewChange(services: Parameters<CommandDef['execute']>[0]): void {
   const inputHandler = services.getInputHandler() as any;
@@ -382,6 +407,29 @@ export const viewCommands: CommandDef[] = [
     },
   },
   {
+    // It is a view of this window. The document and the print keep the pictures.
+    id: 'view:show-pictures',
+    label: t('command.view.showPictures.label'),
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      const next = !picturesShow;
+      services.wasm.setShowPictures(next);
+      syncShowPictures(next);
+      services.eventBus.emit('document-view-changed');
+    },
+  },
+  windowPart('statusBar', t('command.view.statusBar.label')),
+  windowPart('rulerHorizontal', t('command.view.rulerHorizontal.label')),
+  windowPart('rulerVertical', t('command.view.rulerVertical.label')),
+  {
+    id: 'view:full-screen',
+    label: t('command.view.fullScreen.label'),
+    execute() {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.documentElement.requestFullscreen?.();
+    },
+  },
+  {
     id: 'view:toggle-clip',
     label: t('command.view.toggleClip.label'),
     canExecute: (ctx) => ctx.hasDocument,
@@ -454,6 +502,13 @@ export const viewCommands: CommandDef[] = [
     label: t('ui.outline.title'),
     execute(services) {
       services.eventBus.emit('outline-toggle');
+    },
+  } satisfies CommandDef,
+  {
+    id: 'view:panel-page',
+    label: t('command.view.panelPage.label'),
+    execute(services) {
+      services.eventBus.emit('side-panel-toggle', 'page');
     },
   } satisfies CommandDef,
   {

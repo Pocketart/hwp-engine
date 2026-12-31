@@ -1,6 +1,10 @@
 /* The menus of the top bar (ui/menu-bar.ts). ui/menu-position.ts gives each open menu its place. */
+/* If a window is too narrow for all titles, the row moves sideways. An open menu has its own place in the window. */
 #menu-bar {
   min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   font-size: var(--font-size-md);
 }
 
@@ -116,7 +120,6 @@
 .md-arrow {
   width: 14px;
   height: 14px;
-  margin-block: 0;
   margin-inline: auto -6px;
   overflow: hidden;
   background: currentColor;
@@ -129,4 +132,8 @@
   .menu-list { height: 38px; }
   .menu-title { line-height: 36px; }
   .md-item, .md-sub { min-height: 40px; }
+}
+
+@media (max-width: 479px) {
+  .menu-title { padding-inline: 6px; }
 }

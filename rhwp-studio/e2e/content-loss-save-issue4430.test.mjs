@@ -426,6 +426,12 @@ async function clickFileCommand(page, command) {
   requireCondition(item !== null, `${command} menu item exists`);
   const disabled = await item.evaluate((element) => element.classList.contains('disabled'));
   requireCondition(!disabled, `${command} menu item is enabled`);
+  // The other formats are in a submenu.
+  const submenu = await item.evaluateHandle((element) => element.closest('.md-sub'));
+  if (submenu.asElement()) {
+    await submenu.asElement().click();
+    await page.waitForFunction((element) => element.offsetParent !== null, {}, item);
+  }
   await item.click();
   await item.dispose();
 }

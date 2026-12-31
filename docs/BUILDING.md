@@ -106,6 +106,8 @@ language in use. The English file decides the keys, and English shows where a la
    ```
 
 - Use the words of Word and Google Docs in the language. For a feature that only Hancom has, translate the English text.
+- Start a command or a title with one capital letter: `Select all`, not `Select All`. German keeps the capital letters of its nouns.
+- Delete a text that the code does not use. `tests/i18n-keys.test.ts` finds it.
 - Keep the names in braces, for example `{p1}`, and the space at the start and the end. The last command refuses other texts.
 - The unit tests refuse a Korean text in the code outside the language files. `tests/korean-texts-in-code.test.ts` has the exceptions.
 - If an action does not work, use `showFailure()` or `describeFailure()`. They tell the user which action failed, and write the text

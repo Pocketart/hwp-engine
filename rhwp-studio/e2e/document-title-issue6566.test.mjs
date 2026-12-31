@@ -11,7 +11,12 @@ async function expectTitle(page, expected) {
 async function fileCommand(page, command) {
   await page.click('#menu-bar .menu-item[data-menu="file"] .menu-title');
   await page.waitForSelector('#menu-bar .menu-item[data-menu="file"].open');
-  await page.click(`.md-item[data-cmd="${command}"]`);
+  const entry = `#menu-bar .md-item[data-cmd="${command}"]`;
+  // The other formats are in a submenu.
+  const submenu = await page.evaluateHandle(selector => document.querySelector(selector).closest('.md-sub'), entry);
+  if (submenu.asElement()) await submenu.asElement().click();
+  await page.waitForSelector(entry, { visible: true });
+  await page.click(entry);
 }
 
 runTest('문서 파일명과 창 제목 (#6566)', async ({ page }) => {

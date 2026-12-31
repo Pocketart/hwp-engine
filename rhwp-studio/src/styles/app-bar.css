@@ -147,6 +147,11 @@
 }
 .menu-toolbox-toggle.active::before { transform: rotate(180deg); }
 
+/* Ten menus with long words, as in Russian, need the whole width. */
+@media (max-width: 1099px) {
+  #app-bar { grid-template-areas: 'icon name actions' 'icon menu menu'; }
+}
+
 @media (max-width: 767px) {
   #app-bar {
     grid-template-areas: 'icon name actions' 'menu menu menu';

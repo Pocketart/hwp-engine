@@ -16,13 +16,12 @@ const EXCEPTIONS: [reason: string, files: string[]][] = [
     'src/core/font-loader.ts', 'src/core/generated/font-rule-projections/**', 'src/core/local-fonts.ts', 'src/core/text-symbol-font.ts',
     'src/core/user-settings.ts', 'src/ui/font-set-edit-dialog.ts', 'src/ui/toolbar.ts', 'src/view/canvaskit-renderer.ts',
   ]],
+  ['other names of the commands, for the search only', ['src/command/aliases.ts']],
+  ['the kinds of control codes, by the names that the engine takes', ['src/core/control-code-kinds.ts']],
   ['content of a document', [
-    'src/compare/diff-text.ts', 'src/core/hwp-constants.ts', 'src/core/numbering-defaults.ts', 'src/core/paper-defaults.ts',
+    'src/compare/diff-text.ts', 'src/core/document-counts.ts', 'src/core/hwp-constants.ts', 'src/core/numbering-defaults.ts', 'src/core/paper-defaults.ts',
     'src/core/picture-file.ts', 'src/engine/input-handler.ts', 'src/engine/input-handler-keyboard.ts',
-    'src/engine/plain-text-clipboard.ts', 'src/ui/numbering-dialog.ts',
-  ]],
-  ['dialogs that get their texts with their new form', [
-    'src/core/page-body-limits.ts', 'src/ui/page-border-dialog.ts', 'src/ui/page-setup-dialog.ts',
+    'src/engine/plain-text-clipboard.ts', 'src/ui/numbering-dialog.ts', 'src/ui/page-number-dialog.ts',
   ]],
   ['tools for developers, and the functions of the control of Hancom', [
     'src/core/rhwp-dev.ts', 'src/core/subsecond-runtime.ts', 'src/dev/**', 'src/hwpctl/**', 'src/plugin/dev-probe-plugin.ts',

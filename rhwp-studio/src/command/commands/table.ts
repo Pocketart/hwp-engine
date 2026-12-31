@@ -18,13 +18,15 @@ import {
   type TableDeleteRowColumnMode,
   type TableInsertRowColumnMode,
 } from '@/ui/table-row-column-dialog';
+import { showToast } from '@/ui/toast';
 import { t } from '../../i18n/index.ts';
 import { clampedCellAfterDelete } from '@/engine/table-cell-clamp';
 import { positionInParentCell, withCellPathTarget } from '@/engine/cell-block-format';
 import { isSameNestedTablePath } from '@/engine/table-bbox-cache';
+import { putCaption } from '../caption-place';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CellPathEntry, DocumentPosition } from '@/core/types';
-import { showFailure } from '@/ui/failure-toast';
+import { showCommandFailure } from '@/ui/failure-toast';
 const inTable = (ctx: EditorContext) => ctx.inTable;
 const inTableOrCellSelection = (ctx: EditorContext) => ctx.inTable || ctx.inCellSelectionMode;
 const hasMultiCellSelection = (ctx: EditorContext) => ctx.hasMultiCellSelection;
@@ -45,7 +47,7 @@ function safeTableOp(fn: () => void, label: string): boolean {
     fn();
     return true;
   } catch (error) {
-    showFailure(t('error.action.failed', { p1: label }), error);
+    showCommandFailure(label, error);
     return false;
   }
 }
@@ -199,6 +201,33 @@ function blockCalcCommand(
       } catch (err) {
         console.warn(`[${id}] 블록 계산 실패:`, err);
       }
+    },
+  };
+}
+
+/** 표 > 쉬운 계산식: the numbers at the left of the cell or above it. The cell of the caret gets the result. */
+function easyFormulaCommand(id: string, label: string, formula: string): CommandDef {
+  return {
+    id,
+    label,
+    canExecute: inTable,
+    execute(services) {
+      const ih = services.getInputHandler();
+      const pos = ih?.getCursorPosition();
+      if (!ih || pos?.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined || isNestedPath(pos.cellPath)) return;
+      const { sectionIndex: sec, parentParaIndex: para, controlIndex: control } = pos;
+      const calculate = (wasm: CommandServices['wasm'], write: boolean): boolean => {
+        const cell = wasm.getCellInfo(sec, para, control, pos.cellIndex!);
+        return JSON.parse(wasm.evaluateTableFormula(sec, para, control, cell.row, cell.col, formula, write)).ok;
+      };
+      let ready = false;
+      try { ready = calculate(services.wasm, false); } catch { /* There is no number. */ }
+      if (!ready) { showToast({ message: t('toast.formulaNeedsNumbers') }); return; }
+      ih.executeOperation({
+        kind: 'snapshot',
+        operationType: 'tableEasyFormula',
+        operation: (wasm) => (calculate(wasm, true) ? { ...pos, cellParaIndex: 0, charOffset: 0, cellPath: undefined } : null),
+      });
     },
   };
 }
@@ -993,48 +1022,7 @@ export const tableCommands: CommandDef[] = [
     id: 'table:caption-toggle',
     label: t('command.table.captionToggle.registryLabel'),
     canExecute: (ctx) => ctx.inTable || ctx.inTableObjectSelection,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      // 표 참조 획득 (표 객체 선택 또는 셀 내부)
-      let sec: number, ppi: number, ci: number;
-      const ref = ih.getSelectedTableRef();
-      if (ref) {
-        if (isNestedPath(ref.cellPath)) return;
-        sec = ref.sec; ppi = ref.ppi; ci = ref.ci;
-      } else {
-        const pos = ih.getCursorPosition();
-        if (pos.parentParaIndex === undefined || pos.controlIndex === undefined) return;
-        if (isNestedPath(pos.cellPath)) return;
-        sec = pos.sectionIndex; ppi = pos.parentParaIndex; ci = pos.controlIndex;
-      }
-      // 현재 캡션 상태 조회
-      let props: any;
-      try { props = services.wasm.getTableProperties(sec, ppi, ci); } catch { return; }
-      if (!props) return;
-      let charOffset = 0;
-      if (!props.hasCaption) {
-        safeTableOp(() => ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'toggleTableCaption',
-          operation: (wasm) => {
-            const result: any = wasm.setTableProperties(sec, ppi, ci, { hasCaption: true });
-            charOffset = result?.captionCharOffset ?? 3;
-            return { sectionIndex: sec, paragraphIndex: ppi, charOffset: 0 };
-          },
-        }), t('command.table.captionToggle.registryLabel'));
-      } else {
-        try {
-          const len = services.wasm.getCellParagraphLength(sec, ppi, ci, 65534, 0);
-          charOffset = len;
-        } catch { charOffset = 0; }
-      }
-      // 표 내부 편집 모드 종료 후 캡션 편집 진입
-      if (ref) {
-        ih.exitTableObjectSelection();
-      }
-      ih.enterTableCaptionEditing(sec, ppi, ci, charOffset);
-    },
+    execute: (services) => putCaption(services),
   },
   {
     id: 'table:cell-height-equal',
@@ -1052,6 +1040,7 @@ export const tableCommands: CommandDef[] = [
   },
   {
     id: 'table:formula',
+    opensDialog: true,
     label: t('command.table.formula.registryLabel'),
     shortcutLabel: 'Ctrl+M,F',
     canExecute: inTable,
@@ -1059,6 +1048,7 @@ export const tableCommands: CommandDef[] = [
   },
   {
     id: 'table:block-formula',
+    opensDialog: true,
     label: t('command.table.blockFormula.label'),
     canExecute: inTable,
     execute(services) { openFormulaDialog(services); },
@@ -1066,6 +1056,12 @@ export const tableCommands: CommandDef[] = [
   blockCalcCommand('table:block-sum', t('command.table.blockSum.label'), 'SUM', 'Ctrl+Shift+S'),
   blockCalcCommand('table:block-avg', t('command.table.blockAvg.label'), 'AVERAGE', 'Ctrl+Shift+A'),
   blockCalcCommand('table:block-product', t('command.table.blockProduct.label'), 'PRODUCT', 'Ctrl+Shift+P'),
+  easyFormulaCommand('table:row-sum', t('command.table.rowSum.label'), '=SUM(LEFT)'),
+  easyFormulaCommand('table:column-sum', t('command.table.columnSum.label'), '=SUM(ABOVE)'),
+  easyFormulaCommand('table:row-average', t('command.table.rowAverage.label'), '=AVERAGE(LEFT)'),
+  easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)'),
+  easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)'),
+  easyFormulaCommand('table:column-product', t('command.table.columnProduct.label'), '=PRODUCT(ABOVE)'),
   {
     id: 'table:thousand-sep',
     label: t('command.table.thousandSep.label'),

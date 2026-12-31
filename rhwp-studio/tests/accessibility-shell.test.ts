@@ -53,7 +53,7 @@ test('문서 렌더링 이미지와 스크롤 영역은 보조 기술 및 키보
 
   assert.match(
     html,
-    /<div id="scroll-container" role="region" aria-label="문서 페이지" tabindex="0"[^>]*>/,
+    /<div id="scroll-container" role="region" aria-label="문서 쪽" tabindex="0"[^>]*>/,
   );
   assert.match(codeOnly(pageRenderer), /const element = new Image\(\);\s*element\.alt = '';/);
 });

@@ -52,6 +52,11 @@ export function t(key: string, params?: MessageParams): string {
   return text === undefined ? key : formatMessage(text, params);
 }
 
+/** The text of a key in one language, for example for a search under two names. */
+export function textIn(locale: Locale, key: string): string | undefined {
+  return catalogs.get(locale)?.[key];
+}
+
 /** Tells whether the catalog of a language has a text of its own for a key. */
 export function hasTranslation(key: string, locale: Locale = currentLocale): boolean {
   return catalogs.get(locale)?.[key] !== undefined;

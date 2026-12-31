@@ -31,3 +31,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `stretched-rows-254` | The declared height of the table is more than its text needs, so the first row is painted higher. |
 | `stretched-last-row-93` | The same for the last row, which went over the line below the table. |
 | `nested-table-at-page-end-56` | The first row starts with a nested table that is higher than the rest of the page. |
+| `merged-rows-at-page-end-354` | The same for rows of a merged cell in the middle of the table. |

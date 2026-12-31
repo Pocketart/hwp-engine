@@ -243,6 +243,25 @@ impl LayoutEngine {
             .reduce(f64::max)
     }
 
+    /// The fragment gives the last row a part of its height, and `cell` ends in this row. A row that
+    /// has only merged cells has no cut, so the height alone divides these cells.
+    pub(crate) fn ending_span_is_cut_by_height(
+        &self,
+        table: &crate::model::table::Table,
+        cell: &crate::model::table::Cell,
+        end_row: usize,
+        end_row_height_override: Option<f64>,
+    ) -> bool {
+        usize::from(cell.row) < end_row
+            && usize::from(cell.row) + usize::from(cell.row_span) == end_row
+            && end_row_height_override.is_some()
+            && (self.cell_uses_plain_reflow_units(cell, table)
+                || !table
+                    .cells
+                    .iter()
+                    .any(|own| usize::from(own.row) + 1 == end_row && own.row_span == 1))
+    }
+
     /// RowBreak/CellBreak의 경계 rowspan 셀이 소유하는 유닛 범위.
     /// 높이 예약과 실제 셀 배치가 시작 컷 및 native 저장 문단 owner를 함께 사용한다.
     #[allow(clippy::too_many_arguments)]
@@ -277,25 +296,23 @@ impl LayoutEngine {
                 start_row_height_override,
                 straddle_page_bands,
             );
-        let straddles_end = crate::renderer::layout::table_partial::cell_crosses_fragment_end(
-            cell, end_row, end_cut,
-        ) || (cell_row < end_row
-            && cell_row + usize::from(cell.row_span) == end_row
-            && end_row_height_override.is_some()
-            && self.cell_uses_plain_reflow_units(cell, table))
-            || self
-                .stored_ending_span_closes_at_line(
-                    table,
-                    cell,
-                    start_row,
-                    start_cut,
-                    start_row_height_override,
-                    end_row,
-                    end_row_height_override,
-                    cell_height,
-                    styles,
-                )
-                .is_some();
+        let straddles_end =
+            crate::renderer::layout::table_partial::cell_crosses_fragment_end(
+                cell, end_row, end_cut,
+            ) || self.ending_span_is_cut_by_height(table, cell, end_row, end_row_height_override)
+                || self
+                    .stored_ending_span_closes_at_line(
+                        table,
+                        cell,
+                        start_row,
+                        start_cut,
+                        start_row_height_override,
+                        end_row,
+                        end_row_height_override,
+                        cell_height,
+                        styles,
+                    )
+                    .is_some();
         // 원본에서 인증한 재시작 소유와 실제 수용 상자·이전 소비 컷을 공유한다.
         let stored_opening_owner = self
             .stored_span_opening_frame(table, cell_row)

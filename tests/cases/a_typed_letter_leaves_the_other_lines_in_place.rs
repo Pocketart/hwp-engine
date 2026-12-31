@@ -127,3 +127,18 @@ fn a_table_does_not_cover_the_text_before_it() {
         }
     }
 }
+
+/// The saved position of the first line is not a space above it. With this space, the first two paragraphs are below
+/// paragraph 4.
+#[test]
+fn a_letter_in_the_first_paragraph_keeps_the_order() {
+    let mut doc = opened();
+    let page = seen(&doc);
+    doc.insert_text_native(0, 0, 0, "가").unwrap();
+    let typed = seen(&doc);
+    assert_near(top(&typed, 0, "가"), 132.3, "the letter");
+    assert_same(&typed[1..], &page, "a letter in paragraph 0");
+    assert_in_order(&typed, "a letter in paragraph 0");
+    assert_same(&typed, &seen(&saved_as_hwp(&doc)), "saved as HWP");
+    assert_same(&typed, &seen(&saved_as_hwpx(&doc)), "saved as HWPX");
+}

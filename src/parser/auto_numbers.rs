@@ -260,6 +260,14 @@ fn assign_auto_numbers_in_controls(
                     object_number,
                 );
             }
+            Control::Equation(equation) => {
+                assign_caption_auto_numbers(
+                    &mut equation.caption,
+                    counters,
+                    counter_index,
+                    object_number,
+                );
+            }
             Control::Shape(shape) => {
                 use crate::model::shape::ShapeObject;
 

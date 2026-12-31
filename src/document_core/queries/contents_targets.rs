@@ -36,6 +36,8 @@ pub struct ContentsTarget {
     pub marker: String,
     /// The text of the heading, or of the caption with its number. For an object without a caption, its name and number.
     pub text: String,
+    /// The number of an object. An object without a category has none.
+    pub number: Option<u16>,
     /// The spaces after the text. Hancom's program writes them into a line too. An object without a caption has one.
     pub(crate) spaces: String,
     /// A line can link to it. Hancom's program makes no link to a heading without an outline level.
@@ -208,7 +210,16 @@ impl DocumentCore {
     ///
     /// Headings come from the text and from table cells, not from text boxes, headers or notes.
     pub(crate) fn contents_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
+        let mut found = self.collect_targets(filter);
         let pages = self.shown_pages();
+        for target in &mut found {
+            target.page = self.shown_page_of(&pages, &target.place, target.control);
+        }
+        found
+    }
+
+    /// The targets of [`Self::contents_targets`] without their pages.
+    pub(crate) fn collect_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
         let mut walk = Walk {
             document: &self.document,
             filter,
@@ -225,11 +236,7 @@ impl DocumentCore {
             };
             walk.list(&content.paragraphs, &first, true);
         }
-        let mut found = walk.found;
-        for target in &mut found {
-            target.page = self.shown_page_of(&pages, &target.place, target.control);
-        }
-        found
+        walk.found
     }
 }
 
@@ -291,6 +298,7 @@ impl Walk<'_> {
             style: paragraph.style_id,
             marker: marker.trim().to_string(),
             text,
+            number: None,
             spaces,
             linked: outline.is_some(),
             place: place.clone(),
@@ -373,6 +381,7 @@ impl Walk<'_> {
             style: 0,
             marker: String::new(),
             text,
+            number: number.filter(|_| object_category(control) != Some(ObjectNumberingType::None)),
             spaces,
             linked: true,
             place: place.clone(),

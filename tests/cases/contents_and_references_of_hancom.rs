@@ -3,6 +3,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 use rhwp::document_core::ContentsOptions;
 use rhwp::model::control::Control;
+use rhwp::model::cross_reference::ReferenceKind;
 use rhwp::model::paragraph::{CharShapeRef, Paragraph};
 use rhwp::wasm_api::HwpDocument;
 
@@ -261,4 +262,54 @@ fn new_numbers_are_large_enough_for_hancom() {
     doc.create_table_of_contents_native(0, list - 1, 0, &options)
         .unwrap();
     assert!(numbers(&doc).iter().all(|number| *number > 8));
+}
+
+/// Hancom's own references: to each kind of target, with each value that its dialog offers.
+#[test]
+fn an_update_of_the_references_of_hancom_changes_nothing() {
+    for path in [HWPX, HWP] {
+        let mut doc = open(path);
+        let before = doc.cross_references_native();
+        assert_eq!(before.len(), 26);
+        for reference in &before {
+            assert!(
+                reference.found && reference.content.is_some(),
+                "{reference:?}"
+            );
+        }
+        let report = doc.update_cross_references_native().unwrap();
+        assert_eq!((report.total, report.changed), (26, 0), "{path}");
+        assert!(report.unresolved.is_empty(), "{:?}", report.unresolved);
+        assert_eq!(doc.cross_references_native(), before, "{path}");
+    }
+}
+
+/// A note has no text to show, and Hancom's program offers no position for an endnote.
+#[test]
+fn a_target_offers_the_values_of_the_dialog_of_hancom() {
+    let doc = open(HWPX);
+    let targets = doc.reference_targets_native();
+    let show = |kind: ReferenceKind| -> Vec<(String, String, usize)> {
+        let own = targets.iter().filter(|target| target.kind == kind);
+        own.map(|t| (t.number.clone(), t.text.clone(), t.contents.len()))
+            .collect()
+    };
+    let row = |number: &str, text: &str, contents| (number.to_string(), text.to_string(), contents);
+    assert_eq!(
+        show(ReferenceKind::Table),
+        [row("1", "표 1 분기별 결과", 4), row("2", "표 2", 4)]
+    );
+    assert_eq!(
+        show(ReferenceKind::Picture),
+        [row("1", "그림 1 시험에 쓴 그림", 4), row("2", "그림 2", 4)]
+    );
+    assert_eq!(
+        show(ReferenceKind::Equation),
+        [
+            row("1", "수식 1 넓이를 구하는 식", 4),
+            row("2", "수식 2", 4)
+        ]
+    );
+    assert_eq!(show(ReferenceKind::Footnote)[0].2, 3);
+    assert_eq!(show(ReferenceKind::Endnote)[0].2, 2);
 }

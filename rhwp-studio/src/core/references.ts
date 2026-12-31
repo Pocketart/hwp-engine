@@ -23,6 +23,8 @@ export interface ReferenceTarget {
   text: string;
   /** The number that the page shows. 0 if it is not known. */
   page: number;
+  /** What a reference to this can show. A footnote has no text, and an endnote has only its page and its number. */
+  contents: ReferenceContent[];
 }
 
 /** A cross reference in the document. */

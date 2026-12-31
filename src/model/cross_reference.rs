@@ -31,7 +31,7 @@ const KINDS: [(ReferenceKind, &str); 7] = [
     (ReferenceKind::Bookmark, "TARGET_BOOKMARK"),
 ];
 
-/// What a reference shows. The order is the number in the command.
+/// What a reference shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ReferenceContent {
@@ -43,11 +43,29 @@ pub enum ReferenceContent {
     Position,
 }
 
-const CONTENTS: [(ReferenceContent, &str); 4] = [
-    (ReferenceContent::Page, "OBJECT_TYPE_PAGE"),
-    (ReferenceContent::Number, "OBJECT_TYPE_NUMBER"),
-    (ReferenceContent::Text, "OBJECT_TYPE_CONTENTS"),
-    (ReferenceContent::Position, "OBJECT_TYPE_UPDOWNPOS"),
+impl ReferenceKind {
+    /// What a reference to this can show. The order is the number in the command. A note has no text to show, so the
+    /// position of a footnote has the number that is the text of other targets.
+    pub fn contents(self) -> &'static [ReferenceContent] {
+        use ReferenceContent::{Number, Page, Position, Text};
+        match self {
+            Self::Footnote => &[Page, Number, Position],
+            Self::Endnote => &[Page, Number],
+            _ => &[Page, Number, Text, Position],
+        }
+    }
+
+    fn number_of(self, content: ReferenceContent) -> Option<usize> {
+        self.contents().iter().position(|own| *own == content)
+    }
+}
+
+/// The names in HWPX for the numbers in the command.
+const CONTENT_NAMES: [&str; 4] = [
+    "OBJECT_TYPE_PAGE",
+    "OBJECT_TYPE_NUMBER",
+    "OBJECT_TYPE_CONTENTS",
+    "OBJECT_TYPE_UPDOWNPOS",
 ];
 
 const OPEN: [&str; 3] = [
@@ -100,7 +118,7 @@ impl ReferenceCommand {
             .map(|part| part.parse::<usize>());
         let mut next = || numbers.next()?.ok();
         let kind = KINDS.get(next()?)?.0;
-        let content = CONTENTS.get(next()?)?.0;
+        let content = *kind.contents().get(next()?)?;
         let link = next()? != 0;
         let open = u8::try_from(next()?).ok()?;
         let question = question_mark(&command[..end])?;
@@ -126,11 +144,7 @@ impl ReferenceCommand {
             "{};{};{};{};{};",
             self.path(),
             number(KINDS.iter().position(|(kind, _)| *kind == self.kind)),
-            number(
-                CONTENTS
-                    .iter()
-                    .position(|(content, _)| *content == self.content)
-            ),
+            number(self.kind.number_of(self.content)),
             u8::from(self.link),
             self.open
         )
@@ -204,10 +218,7 @@ pub fn parameters_of(field: &Field) -> Option<ParameterList> {
     };
     let link = if command.link { "true" } else { "false" };
     let kind = KINDS.iter().find(|(kind, _)| *kind == command.kind)?.1;
-    let content = CONTENTS
-        .iter()
-        .find(|(content, _)| *content == command.content)?
-        .1;
+    let content = CONTENT_NAMES.get(command.kind.number_of(command.content)?)?;
     let end = address_end(&field.command)?;
     Some(ParameterList {
         name: Some(String::new()),
@@ -252,6 +263,7 @@ mod tests {
         for command in [
             "?#56578352;5;0;0;0;",
             "?#1153878366;4;1;0;0;",
+            "?#1288245423;3;2;0;0;",
             "? 공통적용사항 등;6;0;1;0;",
             "?1. 조사 개요;6;0;0;0;",
             "?가\\:나\\;다;6;1;1;0;",
@@ -261,7 +273,17 @@ mod tests {
         }
         let reference = ReferenceCommand::parse("?가\\:나\\;다;6;1;1;0;").unwrap();
         assert_eq!(reference.key, ReferenceKey::Bookmark("가:나;다".into()));
-        for other in ["", "?#1", "?#x;0;0;0;0;", "?#1;9;0;0;0;", "#1;0;0;0;0;"] {
+        let above = ReferenceCommand::parse("?#1288245423;3;2;0;0;").unwrap();
+        assert_eq!(above.content, ReferenceContent::Position);
+        for other in [
+            "",
+            "?#1",
+            "?#x;0;0;0;0;",
+            "?#1;9;0;0;0;",
+            "?#1;3;3;0;0;",
+            "?#1;4;2;0;0;",
+            "#1;0;0;0;0;",
+        ] {
             assert_eq!(ReferenceCommand::parse(other), None, "{other}");
         }
     }

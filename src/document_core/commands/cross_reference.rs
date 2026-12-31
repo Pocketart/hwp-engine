@@ -40,6 +40,8 @@ pub struct ReferenceTarget {
     pub text: String,
     /// The number that the page shows. 0 if it is not known.
     pub page: u32,
+    /// What a reference to this can show.
+    pub contents: &'static [ReferenceContent],
 }
 
 /// The target of a new reference: the values from [`ReferenceTarget`].
@@ -173,7 +175,7 @@ struct Reference {
 }
 
 impl DocumentCore {
-    /// Everything that a new reference can name. An object must have a caption, as in a list of tables.
+    /// Everything that a new reference can name. The objects are those of a list of tables, also without a caption.
     pub fn reference_targets_native(&self) -> Vec<ReferenceTarget> {
         let filter = HeadingFilter {
             outline_levels: OUTLINE_LEVELS,
@@ -212,6 +214,7 @@ impl DocumentCore {
                     Control::Endnote(note) => note_text(&note.paragraphs),
                     _ => found.text.unwrap_or_default(),
                 },
+                contents: kind.contents(),
             });
         });
         targets
@@ -230,6 +233,7 @@ impl DocumentCore {
                 .contents_paragraph(&target.place)
                 .and_then(|paragraph| caption_of(paragraph.controls.get(control)?))
                 .and_then(caption_number)
+                .or(target.number.map(|number| number.to_string()))
                 .unwrap_or_default(),
         };
         ReferenceTarget {
@@ -244,6 +248,7 @@ impl DocumentCore {
             number,
             text: target.text,
             page: target.page,
+            contents: kind.contents(),
         }
     }
 
@@ -301,6 +306,9 @@ impl DocumentCore {
         .any(|(start, end)| start < (index, offset) && (index, offset) < end);
         if inside {
             return Ok(ReferenceInserted::refused("insideField"));
+        }
+        if !new.target.kind.contents().contains(&new.content) {
+            return Ok(ReferenceInserted::refused("noContent"));
         }
         let Some(key) = self.reference_key(&new.target)? else {
             return Ok(ReferenceInserted::refused("noTarget"));
@@ -532,6 +540,24 @@ impl DocumentCore {
                 found.entry(key).or_insert_with(|| describe(visit, order));
             }
         });
+        // An object without a caption has its number from its position in the document.
+        let bare: Vec<&mut Found> = found
+            .iter_mut()
+            .filter(|(key, found)| matches!(key, Wanted::Object(_)) && found.number.is_none())
+            .map(|(_, found)| found)
+            .collect();
+        if !bare.is_empty() {
+            let objects = self.collect_targets(&HeadingFilter::default());
+            for found in bare {
+                let same = |target: &&ContentsTarget| {
+                    target.place == found.place && target.control == found.control
+                };
+                if let Some(target) = objects.iter().find(same) {
+                    found.number = target.number.map(|number| number.to_string());
+                    found.text.get_or_insert_with(|| target.text.clone());
+                }
+            }
+        }
         found
     }
 
@@ -800,8 +826,11 @@ fn describe(visit: &PlaceVisit, order: usize) -> Found {
                     .find(|range| range.control_idx == index);
                 found.number = Some(name);
                 found.offset = range.map(|range| range.start_char_idx).or_else(position);
-                // Only a bookmark for a block has text.
-                found.text = range.map(|r| characters(paragraph, r.start_char_idx, r.end_char_idx));
+                // Only a bookmark for a block has text. For another one, Hancom's program shows the name.
+                found.text = range
+                    .map(|r| characters(paragraph, r.start_char_idx, r.end_char_idx))
+                    .filter(|text| !text.is_empty())
+                    .or_else(|| found.number.clone());
             }
             None => {
                 let caption = caption_of(control);

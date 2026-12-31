@@ -32740,6 +32740,14 @@ content_cell_y + pad_top + match cell.vertical_align {
                 }
             }
         }
+        self.give_merged_cells_their_rows(
+            table,
+            &mut row_heights,
+            resolved_row_heights,
+            (start_row, end_row),
+            (start_cut, end_cut),
+            styles,
+        );
         if let Some(limit) = end_row_height_override {
             if let Some(last) = end_row.checked_sub(1).filter(|r| *r < row_count) {
                 row_heights[last] = limit.max(0.0);

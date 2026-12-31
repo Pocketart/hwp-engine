@@ -683,6 +683,38 @@ impl LayoutEngine {
         }
     }
 
+    /// The height of a whole row comes from its own cells. If a merged cell ends in this row and all
+    /// its rows are in this part, the row can be too low for the text of the merged cell. It gets the
+    /// missing height, but not more than the measured height, which the page division counts.
+    pub(crate) fn give_merged_cells_their_rows(
+        &self,
+        table: &Table,
+        rows: &mut [f64],
+        measured: &[f64],
+        (first, end): (usize, usize),
+        (start_cut, end_cut): (&[usize], &[usize]),
+        styles: &ResolvedStyleSet,
+    ) {
+        let first = first + usize::from(!start_cut.is_empty());
+        let end = end
+            .saturating_sub(usize::from(!end_cut.is_empty()))
+            .min(rows.len());
+        let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
+        for cell in table.cells.iter().filter(|cell| cell.row_span > 1) {
+            let top = usize::from(cell.row);
+            let stop = top + usize::from(cell.row_span);
+            if top < first || stop > end {
+                continue;
+            }
+            let have = rows[top..stop].iter().sum::<f64>() + spacing * (stop - top - 1) as f64;
+            let missing = self.cell_cut_visible_height(cell, table, styles, 0, usize::MAX) - have;
+            let last = stop - 1;
+            if missing > 0.5 {
+                rows[last] += missing.min((measured[last] - rows[last]).max(0.0));
+            }
+        }
+    }
+
     /// 이어받은 병합 셀의 미소비 내용은 자기 행 범위에서 공간을 예약한다.
     /// 블록에 속하더라도 셀 바깥의 행 높이는 그 셀의 가시 상자가 될 수 없다.
     pub(crate) fn reserve_block_continuation_span_heights(

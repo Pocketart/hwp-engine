@@ -56,7 +56,7 @@ The same edits in milliseconds, also in Hancom's own program:
 </picture>
 
 A letter takes less than half the time that HWP needs, in plain text and in a table. A new row takes a quarter, and a new table a twelfth.
-A new paragraph and bold letters take 10 ms, and 14 to 16 ms in HWP. HWP is still faster in one giant table. That is the next target.
+A new paragraph and bold letters take 10 ms, and 14 to 16 ms in HWP. HWP is still faster in one giant table, and for the undo of a large paste.
 
 The time of a letter depends on its place. The median of the pages of this plan is 15 ms in rhwp and 5.6 ms here.
 

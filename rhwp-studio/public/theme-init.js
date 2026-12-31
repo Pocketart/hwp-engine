@@ -47,4 +47,14 @@
   }
   root.dataset.toolboxBasic = toolbarBasic ? 'shown' : 'hidden';
   root.dataset.toolboxFormat = toolbarFormat ? 'shown' : 'hidden';
+
+  // The outline panel has its place from the first paint, so that the page does not move. src/ui/outline-panel.ts has the
+  // same key and the same width. An embedded editor has no panel.
+  if (!/[?&]chrome=embed(&|$)/.test(location.search)) {
+    let outline = window.matchMedia('(min-width: 1100px)').matches;
+    try {
+      if (localStorage.getItem('rhwp-outline') === 'closed') outline = false;
+    } catch { /* The panel opens. */ }
+    root.dataset.outline = outline ? 'open' : 'closed';
+  }
 })();

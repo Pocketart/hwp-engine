@@ -1,0 +1,171 @@
+/* The headings of the document at the left (ui/outline-panel.ts). `data-outline` of the root element opens it. */
+#workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#outline-panel {
+  display: none;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 256px;
+  background: var(--doc-workspace);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  user-select: none;
+}
+
+:root[data-outline='open'] #outline-panel { display: flex; }
+
+.ol-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 6px 20px;
+}
+
+.ol-head .tb-btn:not(:hover) { background: transparent; color: var(--color-text-secondary); }
+.ol-head h2 { margin: 0; font-size: var(--font-size-md); font-weight: 600; }
+
+#outline-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.ol-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding-left: calc(var(--level) * 14px);
+}
+
+.ol-fold {
+  position: absolute;
+  left: calc(var(--level) * 14px);
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.ol-fold::before {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 4px;
+  background: currentColor;
+  mask: url('../icons/chevron-right.svg') center / contain no-repeat;
+  content: '';
+}
+
+.ol-fold[aria-expanded='true']::before { rotate: 90deg; }
+.ol-fold:hover { background: var(--ui-toolbar-hover); color: var(--color-text); }
+
+.ol-item {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 8px 5px 22px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ol-row[style*='--level: 0'] .ol-item { color: var(--color-text); }
+.ol-item:hover { background: var(--ui-toolbar-hover); color: var(--color-text); }
+.ol-row .ol-item[aria-current='true'] { background: var(--ui-selected); color: var(--accent-strong); font-weight: 600; }
+.ol-item:focus-visible,
+.ol-fold:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.ol-text {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ol-page { flex: none; color: var(--color-text-muted); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; font-weight: 400; }
+
+#outline-note { flex: none; margin: 0; padding: 8px 20px 12px; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; word-break: keep-all; }
+#outline-note:empty { display: none; }
+#outline-note.ol-empty { padding-top: 0; color: var(--color-text-secondary); font-size: var(--font-size-base); }
+
+/* The round button that brings the panel back. On a phone, the button of the status bar does it, because the page needs the room. */
+#outline-open {
+  position: absolute;
+  left: 32px;
+  top: 32px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-dropdown);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+#outline-open:hover { color: var(--accent-strong); }
+#outline-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+:root[data-outline='open'] #outline-open,
+:root:not([data-outline]) #outline-open { display: none; }
+
+#sb-outline { display: none; }
+
+@media (max-width: 767px) {
+  #outline-open { display: none; }
+  :root[data-outline] #sb-outline { display: inline-flex; }
+}
+
+/* In a small window the panel is over the document. */
+@media (max-width: 1099px) {
+  #outline-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(304px, 86vw);
+    border-right: 1px solid var(--ui-border-subtle);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-dropdown);
+  }
+  .ol-item { min-height: 36px; padding-top: 9px; padding-bottom: 9px; }
+  .ol-fold { top: 8px; }
+}
+
+@media print {
+  #outline-panel,
+  #outline-open { display: none !important; }
+}

@@ -450,6 +450,13 @@ export const viewCommands: CommandDef[] = [
     },
   },
   {
+    id: 'view:outline',
+    label: t('ui.outline.title'),
+    execute(services) {
+      services.eventBus.emit('outline-toggle');
+    },
+  } satisfies CommandDef,
+  {
     id: 'view:toolbox-basic',
     label: t('command.view.toolboxBasic.label'),
     shortcutLabel: 'Ctrl+F1',

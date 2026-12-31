@@ -122,7 +122,7 @@ test('상단 바 우측 버튼은 기본 도구 상자 커맨드와 접근성 �
     html,
     /<button[^>]*id="toolbox-basic-toggle"[^>]*class="menu-command menu-toolbox-toggle active"[^>]*data-cmd="view:toolbox-basic"[^>]*aria-controls="icon-toolbar"[^>]*aria-expanded="true"/,
   );
-  assert.match(main, /\['app-icon', 'app-save', 'toolbox-basic-toggle'\][\s\S]{0,300}?dispatcher\.dispatch\(button\.dataset\.cmd!/);
+  assert.match(main, /\['app-icon', 'app-save', 'toolbox-basic-toggle'[^\]]*\][\s\S]{0,300}?dispatcher\.dispatch\(button\.dataset\.cmd!/);
   assert.match(commands, /id: 'view:toolbox-basic',[\s\S]*?shortcutLabel: 'Ctrl\+F1'/);
   assert.match(main, /GLOBAL_VIEW_SHORTCUTS[\s\S]*?'view:toolbox-basic'/);
 });

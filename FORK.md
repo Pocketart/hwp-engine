@@ -69,7 +69,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A table that a batch changed kept its old height if the same batch added or removed a paragraph after it | Done | `ebd093ab9f`: `a_batch_measures_a_changed_table_again.rs` | Not checked |
 | A table in a text line kept the old height of its line if the same batch also added or deleted another table | Done | `fd7ca9e0fb`: `a_new_or_deleted_object_keeps_the_other_tables.rs` | Not checked |
 | A format in a batch turned the rules for the saved layout off. The same format alone did not | Done | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
-| A format that moved lines gave other pages on the screen than in the saved file, and other pages than the same format in a batch. After larger letters, 18 of 186 sample documents had another number of pages when the saved file was opened again. Now there are 3 | Done | `a4d280304e`: `a_typed_letter_keeps_the_pages_of_the_saved_file.rs`, `a_batch_does_not_repeat_work_for_each_edit.rs` | No |
+| A format that moved lines gave other pages on the screen than in the saved file, and other pages than the same format in a batch. After larger letters, 3 of 186 sample documents have another number of pages when the saved file is opened again. In rhwp, 18 do | Done | `a4d280304e`: `a_typed_letter_keeps_the_pages_of_the_saved_file.rs`, `a_batch_does_not_repeat_work_for_each_edit.rs` | No |
 | After a letter in a cell, the rows of another table could have a wrong height | Done | `06a40cf393`: `a_letter_gives_the_other_tables_their_new_lines.rs` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |

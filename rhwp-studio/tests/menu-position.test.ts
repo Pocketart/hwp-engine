@@ -33,6 +33,9 @@ test('from right to left, a menu and a submenu open at the other side', () => {
   assert.equal(menuPlace(box(20, 40, 40, 26), { width: 240, height: 300 }, view, 'below', true).left, 8);
   assert.equal(menuPlace(box(700, 200, 240, 30), { width: 190, height: 100 }, view, 'beside', true).left, 514);
   assert.equal(menuPlace(box(20, 200, 240, 30), { width: 190, height: 100 }, view, 'beside', true).left, 256);
+  // As the box of an element, this one has no fields of its own.
+  const element = Object.create(box(900, 40, 40, 26)) as ReturnType<typeof box>;
+  assert.deepEqual(menuPlace(element, { width: 240, height: 900 }, view, 'below', true), { left: 700, top: 70, maxHeight: 622 });
 });
 
 test('from right to left, the left arrow key goes to the next control', () => {

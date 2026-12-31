@@ -18,7 +18,9 @@ export function menuPlace(
   rightToLeft = false,
 ): Place {
   if (rightToLeft) {
-    const mirrored = { ...anchor, left: view.width - anchor.right, right: view.width - anchor.left };
+    // The box of an element has no fields of its own, so a spread is empty.
+    const { left, right, top, bottom } = anchor;
+    const mirrored = { left: view.width - right, right: view.width - left, top, bottom };
     const place = menuPlace(mirrored, menu, view, side);
     return { ...place, left: view.width - place.left - menu.width };
   }

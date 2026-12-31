@@ -121,6 +121,7 @@ runTest('Paste choices', async ({ page }) => {
   setTestCase('Columns');
   await page.evaluate(() => window.__documentState?.markClean('test'));
   await createNewDocument(page);
+  await page.setViewport({ width: 1600, height: 900 });
   const columns = async (index) => {
     await page.click('#columns-dropdown > button');
     await page.click(`#tb-columns-panel [role="menuitemradio"]:nth-of-type(${index})`);

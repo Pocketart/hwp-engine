@@ -796,7 +796,10 @@ impl TypesetEngine {
                     let atomic_band_h = layout_engine
                         .reflow_cellbreak_row_host_band_height(table, r, styles)
                         .unwrap_or_else(|| cut_row_h.get(r).copied().unwrap_or(0.0));
-                    let row_needs_whole_band = r == cursor_row && atomic_band_h > avail_for_rows;
+                    // The band has only the text beside nested tables. A row that is higher than a
+                    // page with these tables fits on no page either.
+                    let row_needs_whole_band = r == cursor_row
+                        && (atomic_band_h > avail_for_rows || oversized_row_has_units);
                     !(crate::renderer::typeset::none_table_is_atomic_here(table)
                         || crate::renderer::typeset::cell_unit_row_is_atomic_here(table))
                         || table_storage_declares_splits

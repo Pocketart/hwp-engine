@@ -506,6 +506,7 @@ impl DocumentCore {
         let mut body: Vec<(usize, usize)> = Vec::new();
         let mut nested: Vec<(usize, usize, Vec<Step>)> = Vec::new();
         let mut notes: Vec<usize> = Vec::new();
+        let mut new_numbers = Vec::new();
         let mut sections: Vec<usize> = Vec::new();
         let mut merges: Vec<usize> = Vec::new();
         let mut masters: Vec<usize> = Vec::new();
@@ -567,6 +568,9 @@ impl DocumentCore {
                         Erase::Control(ci) => {
                             if let Control::Footnote(_) | Control::Endnote(_) = para.controls[ci] {
                                 notes.push(code.section);
+                            }
+                            if let Control::NewNumber(new) = &para.controls[ci] {
+                                new_numbers.push((code.section, new.number_type));
                             }
                             let removed = para.remove_control(ci);
                             para.invalidate_layout_inputs();
@@ -649,6 +653,9 @@ impl DocumentCore {
             self.renumber_footnotes_in_section(section);
             self.refresh_endnote_numbers(section);
             self.refresh_footnote_numbers(section);
+        }
+        for (section, kind) in new_numbers {
+            self.renumber_after_new_number(section, kind);
         }
         masters.sort_unstable();
         masters.dedup();

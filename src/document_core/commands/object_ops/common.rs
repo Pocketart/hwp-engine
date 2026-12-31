@@ -2,7 +2,7 @@
 
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
-use crate::model::control::Control;
+use crate::model::control::{AutoNumberType, Control};
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::ShapeObject;
 
@@ -716,7 +716,14 @@ impl crate::document_core::DocumentCore {
         char_offset: usize,
         start_num: u16,
     ) -> Result<String, crate::error::HwpError> {
-        self.insert_new_number_at(section_idx, para_idx, char_offset, start_num, None)
+        self.insert_new_number_at(
+            section_idx,
+            para_idx,
+            char_offset,
+            start_num,
+            None,
+            AutoNumberType::Page,
+        )
     }
 
     /// `control_idx` is the place in `controls`. Without it, the new control goes after all
@@ -728,9 +735,10 @@ impl crate::document_core::DocumentCore {
         char_offset: usize,
         start_num: u16,
         control_idx: Option<usize>,
+        number_type: AutoNumberType,
     ) -> Result<String, crate::error::HwpError> {
         use crate::error::HwpError;
-        use crate::model::control::{AutoNumberType, Control, NewNumber};
+        use crate::model::control::{Control, NewNumber};
 
         if section_idx >= self.document.sections.len() {
             return Err(HwpError::RenderError(format!(
@@ -746,7 +754,7 @@ impl crate::document_core::DocumentCore {
         }
 
         let new_number = NewNumber {
-            number_type: AutoNumberType::Page,
+            number_type,
             number: start_num,
         };
 
@@ -779,7 +787,7 @@ impl crate::document_core::DocumentCore {
         self.shift_active_field_for_control_insert(section_idx, para_idx, insert_idx);
 
         self.reflow_paragraph(section_idx, para_idx);
-        self.recompose_section(section_idx);
+        self.recompose_paragraphs(section_idx, [para_idx]);
         self.paginate_if_needed();
         self.invalidate_page_tree_cache();
 
@@ -806,8 +814,27 @@ impl crate::document_core::DocumentCore {
         char_offset: usize,
         start_num: u16,
     ) -> Result<String, crate::error::HwpError> {
+        self.insert_new_number_in_cell_at(
+            section_idx,
+            parent_para_idx,
+            path,
+            char_offset,
+            start_num,
+            AutoNumberType::Page,
+        )
+    }
+
+    pub(super) fn insert_new_number_in_cell_at(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        char_offset: usize,
+        start_num: u16,
+        number_type: AutoNumberType,
+    ) -> Result<String, crate::error::HwpError> {
         use crate::error::HwpError;
-        use crate::model::control::{AutoNumberType, Control, NewNumber};
+        use crate::model::control::{Control, NewNumber};
 
         let (Some(&(outer_ctrl, _, _)), Some(&(_, _, inner_para))) = (path.first(), path.last())
         else {
@@ -824,7 +851,7 @@ impl crate::document_core::DocumentCore {
         para.controls.insert(
             insert_idx,
             Control::NewNumber(NewNumber {
-                number_type: AutoNumberType::Page,
+                number_type,
                 number: start_num,
             }),
         );

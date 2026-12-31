@@ -3681,6 +3681,37 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
+    /// Restarts the numbers of one kind at the caret: `page`, `picture`, `table`, `equation`, `footnote` or
+    /// `endnote`. `path_json` is the way to a paragraph in a table or a text box, and `[]` for the body.
+    #[wasm_bindgen(js_name = insertNewNumberOfKind)]
+    pub fn insert_new_number_of_kind(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        path_json: &str,
+        caret_offset: u32,
+        start_num: u32,
+        kind: &str,
+    ) -> Result<String, JsValue> {
+        let start_num = u16::try_from(start_num)
+            .ok()
+            .filter(|number| *number > 0)
+            .ok_or_else(|| JsValue::from_str("start_num must be 1~65535"))?;
+        let path = match path_json {
+            "[]" => Vec::new(),
+            path => DocumentCore::parse_cell_path(path)?,
+        };
+        self.insert_new_number_of_kind_native(
+            section_idx as usize,
+            para_idx as usize,
+            &path,
+            caret_offset as usize,
+            start_num,
+            kind,
+        )
+        .map_err(|e| e.into())
+    }
+
     /// 다단 설정 변경
     /// column_type: 0=일반, 1=배분, 2=평행
     /// same_width: 0=다른 너비, 1=같은 너비

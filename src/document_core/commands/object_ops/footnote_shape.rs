@@ -168,11 +168,18 @@ fn apply_props(shape: &mut FootnoteShape, props: FootnoteShapeProps) -> Result<(
     Ok(())
 }
 
-/// 문단들의 각주를 문서 순서(본문 → 표 셀·중첩 표 → 글상자)로 돈다.
-fn for_each_footnote(paragraphs: &mut [Paragraph], f: &mut dyn FnMut(&mut Footnote)) {
+/// What changes the number of the next footnote.
+enum NumberStep<'a> {
+    Note(&'a mut Footnote),
+    /// The next footnote has this number.
+    Restart(u16),
+}
+
+/// The footnotes and their new numbers in the order of the document: body, cells and tables in them, text boxes.
+fn for_each_footnote(paragraphs: &mut [Paragraph], f: &mut dyn FnMut(NumberStep)) {
     fn for_each_shape_footnote(
         shape: &mut crate::model::shape::ShapeObject,
-        f: &mut dyn FnMut(&mut Footnote),
+        f: &mut dyn FnMut(NumberStep),
     ) {
         if let crate::model::shape::ShapeObject::Group(group) = shape {
             for child in &mut group.children {
@@ -189,7 +196,10 @@ fn for_each_footnote(paragraphs: &mut [Paragraph], f: &mut dyn FnMut(&mut Footno
     for para in paragraphs {
         for control in &mut para.controls {
             match control {
-                Control::Footnote(note) => f(note),
+                Control::Footnote(note) => f(NumberStep::Note(note)),
+                Control::NewNumber(new) if new.number_type == AutoNumberType::Footnote => {
+                    f(NumberStep::Restart(new.number.max(1)))
+                }
                 Control::Table(table) => {
                     for cell in &mut table.cells {
                         for_each_footnote(&mut cell.paragraphs, f);
@@ -199,6 +209,16 @@ fn for_each_footnote(paragraphs: &mut [Paragraph], f: &mut dyn FnMut(&mut Footno
                 _ => {}
             }
         }
+    }
+}
+
+/// The paragraph of the body that has this footnote, or that has the table or the text box with it.
+fn body_paragraph(source: &FootnoteSource) -> usize {
+    match source {
+        FootnoteSource::Body { para_index, .. }
+        | FootnoteSource::TableCell { para_index, .. }
+        | FootnoteSource::NestedTableCell { para_index, .. }
+        | FootnoteSource::ShapeTextBox { para_index, .. } => *para_index,
     }
 }
 
@@ -460,8 +480,11 @@ impl DocumentCore {
             .rev()
             .find_map(|section| {
                 let mut last = None;
-                for_each_footnote(&mut section.paragraphs, &mut |note| {
-                    last = Some(note.number)
+                for_each_footnote(&mut section.paragraphs, &mut |step| {
+                    last = Some(match step {
+                        NumberStep::Note(note) => note.number,
+                        NumberStep::Restart(number) => number - 1,
+                    })
                 });
                 last
             })
@@ -479,31 +502,48 @@ impl DocumentCore {
                 // 쪽 배정 뒤 다시 센다. 지금은 모양만 맞춘다.
                 FootnoteNumbering::RestartPage => 0,
             };
-            let mut changed = false;
-            for_each_footnote(&mut section.paragraphs, &mut |note| {
-                let number = (next > 0).then_some(next);
-                changed |= sync_footnote(note, &shape, number);
-                if next > 0 {
-                    next = next.saturating_add(1);
+            let mut changed = Vec::new();
+            for (para_idx, para) in section.paragraphs.iter_mut().enumerate() {
+                let mut para_changed = false;
+                for_each_footnote(std::slice::from_mut(para), &mut |step| {
+                    let note = match step {
+                        NumberStep::Note(note) => note,
+                        NumberStep::Restart(number) => {
+                            if next > 0 {
+                                next = number;
+                                carry = number - 1;
+                            }
+                            return;
+                        }
+                    };
+                    let number = (next > 0).then_some(next);
+                    para_changed |= sync_footnote(note, &shape, number);
+                    if next > 0 {
+                        next = next.saturating_add(1);
+                    }
+                    carry = note.number;
+                });
+                if para_changed {
+                    changed.push(para_idx);
                 }
-                carry = note.number;
-            });
+            }
             if shape.numbering == FootnoteNumbering::RestartPage {
                 per_page.push(index);
             }
-            if changed {
+            if !changed.is_empty() {
                 section.raw_stream = None;
-                self.recompose_section(index);
+                self.recompose_paragraphs(index, changed);
             }
         }
         self.paginate_if_needed();
         if !self.batch_mode {
             for index in per_page {
                 for _ in 0..3 {
-                    if !self.number_footnotes_per_page(index) {
+                    let changed = self.number_footnotes_per_page(index);
+                    if changed.is_empty() {
                         break;
                     }
-                    self.recompose_section(index);
+                    self.recompose_paragraphs(index, changed);
                     self.paginate();
                 }
             }
@@ -511,10 +551,14 @@ impl DocumentCore {
         self.invalidate_page_tree_cache();
     }
 
-    /// 쪽마다 각주를 1부터 센다. 번호가 바뀐 각주가 있으면 true.
-    fn number_footnotes_per_page(&mut self, section_idx: usize) -> bool {
+    /// Counts the footnotes of each page from 1. Returns the paragraphs of the body with a changed footnote.
+    fn number_footnotes_per_page(
+        &mut self,
+        section_idx: usize,
+    ) -> std::collections::BTreeSet<usize> {
+        let mut changed = std::collections::BTreeSet::new();
         let Some(pagination) = self.pagination.get(section_idx) else {
-            return false;
+            return changed;
         };
         let mut numbers = Vec::new();
         for page in &pagination.pages {
@@ -530,13 +574,13 @@ impl DocumentCore {
         }
         let section = &mut self.document.sections[section_idx];
         let shape = section.section_def.footnote_shape.clone();
-        let mut changed = false;
         for (source, number) in numbers {
-            if let Some(note) = footnote_at(&mut section.paragraphs, &source) {
-                changed |= sync_footnote(note, &shape, Some(number));
+            let note = footnote_at(&mut section.paragraphs, &source);
+            if note.is_some_and(|note| sync_footnote(note, &shape, Some(number))) {
+                changed.insert(body_paragraph(&source));
             }
         }
-        if changed {
+        if !changed.is_empty() {
             section.raw_stream = None;
         }
         changed

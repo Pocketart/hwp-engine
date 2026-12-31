@@ -2,6 +2,7 @@ import type { EventBus } from '@/core/event-bus';
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { CommandRegistry } from '@/command/registry';
 import { syncMenuShortcutLabels } from './menu-shortcut-labels';
+import { readingKey } from './direction';
 import { placeMenu } from './menu-position';
 
 /** MenuBar 옵션 */
@@ -110,6 +111,7 @@ export class MenuBar {
     titleOf(menu).setAttribute('aria-expanded', 'true');
     this.updateMenuStates(menu);
     this.options.onMenuOpen?.(menu.dataset.menu ?? '', menu);
+    titleOf(menu).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     placeMenu(menu.querySelector<HTMLElement>('.menu-dropdown')!, titleOf(menu), 'below');
   }
 
@@ -181,7 +183,7 @@ export class MenuBar {
       return;
     }
     if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (this.handleKey(event.key)) {
+    if (this.handleKey(readingKey(event.key))) {
       event.preventDefault();
       event.stopPropagation();
     }

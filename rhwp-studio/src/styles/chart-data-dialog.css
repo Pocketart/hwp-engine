@@ -20,7 +20,7 @@
 .chart-data-grid td {
   border: 1px solid var(--ui-border-subtle);
   padding: 2px 4px;
-  text-align: left;
+  text-align: start;
 }
 
 .chart-data-grid thead th {
@@ -50,7 +50,7 @@
   font: inherit;
   color: var(--ui-text);
   background: var(--ui-surface);
-  text-align: right;
+  text-align: end;
 }
 
 .chart-data-input:focus {
@@ -65,7 +65,7 @@
 
 /* [#6053] 계열명·카테고리 라벨은 수치가 아니라 텍스트다. */
 .chart-data-input.chart-data-text {
-  text-align: left;
+  text-align: start;
 }
 
 /* [#6053] 이번 편집으로 생긴 칸 — 저장 전에 눈으로 구분된다. */

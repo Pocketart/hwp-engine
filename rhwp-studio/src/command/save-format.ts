@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 export type SaveFormat = 'hml' | 'hwp' | 'hwpx';
 
 export interface FilePickerType {
@@ -16,7 +17,7 @@ export const SAVE_FORMAT_DETAILS: Record<SaveFormat, SaveFormatDetails> = {
     extension: '.hml',
     mimeType: 'application/xml',
     pickerType: {
-      description: 'HML 문서',
+      description: t('file.type.document', { p1: 'HML' }),
       accept: { 'application/xml': ['.hml'] },
     },
   },
@@ -24,7 +25,7 @@ export const SAVE_FORMAT_DETAILS: Record<SaveFormat, SaveFormatDetails> = {
     extension: '.hwp',
     mimeType: 'application/x-hwp',
     pickerType: {
-      description: 'HWP 문서',
+      description: t('file.type.document', { p1: 'HWP' }),
       accept: { 'application/x-hwp': ['.hwp'] },
     },
   },
@@ -32,7 +33,7 @@ export const SAVE_FORMAT_DETAILS: Record<SaveFormat, SaveFormatDetails> = {
     extension: '.hwpx',
     mimeType: 'application/hwp+zip',
     pickerType: {
-      description: 'HWPX 문서',
+      description: t('file.type.document', { p1: 'HWPX' }),
       accept: { 'application/hwp+zip': ['.hwpx'] },
     },
   },

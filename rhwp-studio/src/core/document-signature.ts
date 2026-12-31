@@ -4,6 +4,9 @@
 // 미리보기 HTML 페이지인지를 매직 우선으로 가린다. 서버가 Content-Type 을 부정확하게
 // 보내도(예: HWP3 본문에 text/html 404 헤더 — 조달청 pps.go.kr) 본문 매직이 우선한다.
 
+import { t } from '../i18n/index.ts';
+import { UserError } from './user-error.ts';
+
 export type DocumentByteKind = 'hwp' | 'zip' | 'hml' | 'html' | 'xml' | 'unknown';
 
 // HWP5 OLE 복합 파일(CFB) 매직.
@@ -112,12 +115,12 @@ export function assertRemoteDocumentBytes(bytes: Uint8Array, contentType?: strin
   if (kind === 'hwp' || kind === 'zip' || kind === 'hml') return;
 
   if (kind === 'html') {
-    throw new Error('실제 HWP/HWPX/HML 파일이 아닙니다. 파일 미리보기/오류 페이지가 반환되었습니다.');
+    throw new UserError(t('error.open.webPage'));
   }
 
   if (kind === 'xml') {
-    throw new Error('HML 문서가 아닌 일반 XML 파일입니다.');
+    throw new UserError(t('error.open.xml'));
   }
 
-  throw new Error('실제 HWP/HWPX/HML 파일이 아닙니다. 파일 시그니처를 확인할 수 없습니다.');
+  throw new UserError(t('error.open.format'));
 }

@@ -313,7 +313,7 @@ export class ParaShapeDialog {
     const mlRow = row();
     const mlLabel = label(i18nText('dialog.paraShape.label.label'));
     mlLabel.style.minWidth = '62px';
-    mlLabel.style.textAlign = 'right';
+    mlLabel.style.textAlign = 'end';
     mlRow.appendChild(mlLabel);
     this.marginLeftInput = numberInput(0, 999, 0.1);
     this.marginLeftInput.style.width = '60px';
@@ -324,7 +324,7 @@ export class ParaShapeDialog {
     const mrRow = row();
     const mrLabel = label(i18nText('dialog.paraShape.label.label.x90513b'));
     mrLabel.style.minWidth = '62px';
-    mrLabel.style.textAlign = 'right';
+    mrLabel.style.textAlign = 'end';
     mrRow.appendChild(mrLabel);
     this.marginRightInput = numberInput(0, 999, 0.1);
     this.marginRightInput.style.width = '60px';
@@ -410,7 +410,7 @@ export class ParaShapeDialog {
     lsRow.appendChild(this.lineSpacingTypeSelect);
     this.lineSpacingInput = numberInput(0, 9999, 1);
     this.lineSpacingInput.style.width = '55px';
-    this.lineSpacingInput.style.marginLeft = '6px';
+    this.lineSpacingInput.style.marginInlineStart = '6px';
     lsRow.appendChild(this.lineSpacingInput);
     this.lineSpacingUnitLabel = unit('%');
     lsRow.appendChild(this.lineSpacingUnitLabel);
@@ -423,7 +423,7 @@ export class ParaShapeDialog {
     paraSpRow.appendChild(this.spacingBeforeInput);
     paraSpRow.appendChild(unit('pt'));
     const afterLabel = label(i18nText('dialog.paraShape.label.label.x241c37'));
-    afterLabel.style.marginLeft = '12px';
+    afterLabel.style.marginInlineStart = '12px';
     paraSpRow.appendChild(afterLabel);
     this.spacingAfterInput = numberInput(0, 999, 0.1);
     this.spacingAfterInput.style.width = '55px';
@@ -495,7 +495,7 @@ export class ParaShapeDialog {
       // 개요 문단 옆에 수준 드롭다운 배치
       if (val === 'Outline') {
         const span = document.createElement('span');
-        span.style.marginLeft = '12px';
+        span.style.marginInlineStart = '12px';
         span.appendChild(document.createTextNode(i18nText('dialog.paraShape.buildExtendedPanel.text')));
         span.appendChild(this.paraLevelSelect);
         row.appendChild(span);
@@ -544,7 +544,7 @@ export class ParaShapeDialog {
     const vaLabel = document.createElement('label');
     vaLabel.className = 'dialog-label';
     vaLabel.textContent = i18nText('dialog.paraShape.vaLabel.text');
-    vaLabel.style.marginRight = '8px';
+    vaLabel.style.marginInlineEnd = '8px';
     this.verticalAlignSelect = document.createElement('select');
     this.verticalAlignSelect.className = 'dialog-select';
     this.verticalAlignSelect.style.width = '100px';

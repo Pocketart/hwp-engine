@@ -1,16 +1,29 @@
 /** Places a menu beside the control that opened it, and keeps it inside the window. */
+import { isRightToLeft } from './direction.ts';
+
 export interface Box { left: number; top: number; right: number; bottom: number }
 export interface Place { left: number; top: number; maxHeight: number }
 
 const EDGE = 8;
 
-/** `below`: a menu under its title. `beside`: a submenu at the right of its item, or at the left if it does not fit there. */
+/**
+ * `below`: a menu under its title. `beside`: a submenu at the right of its item, or at the left if it does not fit there.
+ * In an interface from right to left, the two sides change.
+ */
 export function menuPlace(
   anchor: Box,
   menu: { width: number; height: number },
   view: { width: number; height: number },
   side: 'below' | 'beside',
+  rightToLeft = false,
 ): Place {
+  if (rightToLeft) {
+    // The box of an element has no fields of its own, so a spread is empty.
+    const { left, right, top, bottom } = anchor;
+    const mirrored = { left: view.width - right, right: view.width - left, top, bottom };
+    const place = menuPlace(mirrored, menu, view, side);
+    return { ...place, left: view.width - place.left - menu.width };
+  }
   const lastLeft = Math.max(EDGE, view.width - menu.width - EDGE);
   if (side === 'below') {
     const top = anchor.bottom + 4;
@@ -34,6 +47,7 @@ export function placeMenu(menu: HTMLElement, anchor: Element, side: 'below' | 'b
     { width: menu.offsetWidth, height: menu.offsetHeight },
     { width: window.innerWidth, height: window.innerHeight },
     side,
+    isRightToLeft(),
   );
   menu.style.left = `${place.left}px`;
   menu.style.top = `${place.top}px`;

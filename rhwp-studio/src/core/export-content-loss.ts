@@ -1,4 +1,4 @@
-import { t } from '../i18n/index.ts';
+import { t } from '../i18n/core.ts';
 
 export const CONTENT_LOSS_SCHEMA_VERSION = 1 as const;
 

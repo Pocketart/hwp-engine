@@ -51,7 +51,7 @@ runTest('Outline panel', async ({ page }) => {
   await wait(page);
   let now = await read(page);
   assert(now.open && now.count === 0 && now.note.length > 20, 'a wide window shows the panel, and it says how headings appear');
-  assert(now.right <= now.area[0] + 0.5 && now.area[1] === 1440 && now.overflow <= 0, 'the document is beside the panel');
+  assert(now.right <= now.area[0] + 0.5 && now.area[1] === 1440 - 44 && now.overflow <= 0, 'the document is between the panel and the rail at the right');
 
   const count = async () => page.evaluate(() => window.__outlineReads ?? 0);
   await page.evaluate(() => {

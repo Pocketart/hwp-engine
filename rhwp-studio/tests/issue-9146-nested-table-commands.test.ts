@@ -96,6 +96,7 @@ function makeMockServices(options: {
       ci: pos.controlIndex!,
       cellPath: pos.cellPath,
     }),
+    getSelectedPictureRef: () => null,
     getSelectedTableRef: () => options.selectedTableRef ?? null,
     isInTableObjectSelection: () => Boolean(options.selectedTableRef),
     exitCellSelectionMode: () => {},

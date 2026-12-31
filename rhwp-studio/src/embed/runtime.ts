@@ -159,8 +159,8 @@ function rejectConnect(port: MessagePort, attempt: { version: number; sessionId:
         ? 'UNSUPPORTED_CAPABILITY'
         : 'UNSUPPORTED_VERSION',
       message: attempt.version === EMBED_PROTOCOL_VERSION
-        ? '필수 embed capability를 지원하지 않습니다.'
-        : `지원하지 않는 embed protocol version: ${attempt.version}`,
+        ? 'A required embed capability is not supported.'
+        : `This embed protocol version is not supported: ${attempt.version}`,
       supportedVersions: [EMBED_PROTOCOL_VERSION],
     },
   });

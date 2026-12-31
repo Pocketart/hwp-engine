@@ -1,6 +1,7 @@
 import { ModalDialog } from '@/ui/dialog';
 import type { AutosaveDraft } from './autosave-store.ts';
 import { describeDraft } from './recovery-format.ts';
+import { t } from '../i18n/index.ts';
 
 export type AutosaveRecoveryChoice =
   | { action: 'restore'; draftId: string }
@@ -12,7 +13,7 @@ class AutosaveRecoveryDialog extends ModalDialog {
   private selectedDraftId: string;
 
   constructor(private readonly drafts: AutosaveDraft[]) {
-    super('문서 복구', 520);
+    super(t('dialog.recovery.title'), 520);
     this.selectedDraftId = drafts[0]?.id ?? '';
   }
 
@@ -24,13 +25,13 @@ class AutosaveRecoveryDialog extends ModalDialog {
 
     const lead = document.createElement('p');
     lead.style.margin = '0 0 12px';
-    lead.textContent = '저장되지 않은 문서 복구본이 있습니다. 복구할 문서를 선택하세요.';
+    lead.textContent = t('dialog.recovery.lead');
     body.appendChild(lead);
 
     const note = document.createElement('p');
     note.style.margin = '0 0 14px';
     note.style.color = 'var(--text-muted, #8b95a1)';
-    note.textContent = '복구해도 원본 파일을 자동으로 덮어쓰지 않습니다. 저장하려면 복구 후 직접 저장하세요.';
+    note.textContent = t('dialog.recovery.note');
     body.appendChild(note);
 
     const list = document.createElement('div');
@@ -62,14 +63,9 @@ class AutosaveRecoveryDialog extends ModalDialog {
       text.classList.add('recovery-draft-copy');
       const title = document.createElement('div');
       title.classList.add('recovery-draft-title');
-      const displayName = draft.fileName || (() => {
-        switch (draft.sourceFormat?.toLowerCase()) {
-          case 'hml': return '문서.hml';
-          case 'hwpx': return '문서.hwpx';
-          default: return '문서.hwp';
-        }
-      })();
-      title.textContent = displayName;
+      const format = draft.sourceFormat?.toLowerCase();
+      title.textContent = draft.fileName
+        || `${t('file.name.document')}.${format === 'hml' || format === 'hwpx' ? format : 'hwp'}`;
       title.style.fontWeight = '600';
       const meta = document.createElement('div');
       meta.textContent = describeDraft(draft);
@@ -111,14 +107,14 @@ class AutosaveRecoveryDialog extends ModalDialog {
       const restoreBtn = this.dialog.querySelector('.dialog-btn-primary') as HTMLButtonElement | null;
       const cancelBtn = footer?.querySelector('.dialog-btn:not(.dialog-btn-primary)') as HTMLButtonElement | null;
 
-      if (restoreBtn) restoreBtn.textContent = '복구';
-      if (cancelBtn) cancelBtn.textContent = '나중에';
+      if (restoreBtn) restoreBtn.textContent = t('dialog.recovery.restore');
+      if (cancelBtn) cancelBtn.textContent = t('dialog.recovery.later');
 
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'dialog-btn';
-      deleteBtn.textContent = '삭제';
-      deleteBtn.title = '복구 후보를 모두 삭제합니다.';
+      deleteBtn.textContent = t('dialog.recovery.deleteAll');
+      deleteBtn.title = t('dialog.recovery.deleteAllTooltip');
       deleteBtn.addEventListener('click', () => {
         this.resolve({ action: 'delete-all' });
         super.hide();

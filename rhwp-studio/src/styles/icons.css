@@ -23,8 +23,17 @@
 .icon-align-left { mask-image: url('../icons/align-left.svg'); }
 .icon-align-right { mask-image: url('../icons/align-right.svg'); }
 .icon-align-split { mask-image: url('../icons/align-split.svg'); }
+.icon-binding-facing { mask-image: url('../icons/binding-facing.svg'); }
+.icon-binding-single { mask-image: url('../icons/binding-single.svg'); }
+.icon-binding-top { mask-image: url('../icons/binding-top.svg'); }
 .icon-bold { mask-image: url('../icons/bold.svg'); }
 .icon-bookmark { mask-image: url('../icons/bookmark.svg'); }
+.icon-border-all { mask-image: url('../icons/border-all.svg'); }
+.icon-border-bottom { mask-image: url('../icons/border-bottom.svg'); }
+.icon-border-left { mask-image: url('../icons/border-left.svg'); }
+.icon-border-none { mask-image: url('../icons/border-none.svg'); }
+.icon-border-right { mask-image: url('../icons/border-right.svg'); }
+.icon-border-top { mask-image: url('../icons/border-top.svg'); }
 .icon-bullets { mask-image: url('../icons/bullets.svg'); }
 .icon-cell-border { mask-image: url('../icons/cell-border.svg'); }
 .icon-cell-merge { mask-image: url('../icons/cell-merge.svg'); }
@@ -57,6 +66,7 @@
 .icon-footer { mask-image: url('../icons/footer.svg'); }
 .icon-footnote { mask-image: url('../icons/footnote.svg'); }
 .icon-format-copy { mask-image: url('../icons/format-copy.svg'); }
+.icon-globe { mask-image: url('../icons/globe.svg'); }
 .icon-grid { mask-image: url('../icons/grid.svg'); }
 .icon-header { mask-image: url('../icons/header.svg'); }
 .icon-help { mask-image: url('../icons/help.svg'); }
@@ -76,7 +86,9 @@
 .icon-open { mask-image: url('../icons/open.svg'); }
 .icon-outline { mask-image: url('../icons/outline.svg'); }
 .icon-page-count { mask-image: url('../icons/page-count.svg'); }
+.icon-page-landscape { mask-image: url('../icons/page-landscape.svg'); }
 .icon-page-number { mask-image: url('../icons/page-number.svg'); }
+.icon-page-portrait { mask-image: url('../icons/page-portrait.svg'); }
 .icon-page-setup { mask-image: url('../icons/page-setup.svg'); }
 .icon-para-mark { mask-image: url('../icons/para-mark.svg'); }
 .icon-para-shape { mask-image: url('../icons/para-shape.svg'); }

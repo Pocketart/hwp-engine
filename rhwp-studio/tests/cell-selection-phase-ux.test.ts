@@ -1,8 +1,10 @@
+import './support/korean-system.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cellSelectionPhaseLabel } from '../src/engine/cell-selection-phase.ts';
 
 const studioRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (relativePath: string) => readFileSync(path.join(studioRoot, relativePath), 'utf8');
@@ -30,16 +32,14 @@ test('F5 1·2단계는 포커스 셀 중앙에 서로 다른 단계 마커를 �
 
 test('F5 3단계는 마커 없이 표 전체 선택 상태를 전달한다', () => {
   const renderer = read('src/engine/cell-selection-renderer.ts');
-  const phase = read('src/engine/cell-selection-phase.ts');
 
   assert.match(renderer, /phase === 1 \|\| phase === 2/);
-  assert.match(phase, /case 3:[\s\S]*return '표 전체 선택'/);
+  assert.equal(cellSelectionPhaseLabel(3), '표 전체 선택');
 });
 
 test('F5 단계 이름은 기존 상태 메시지와 분리된 live status로 표시한다', () => {
   const html = read('index.html');
   const main = read('src/main.ts');
-  const phase = read('src/engine/cell-selection-phase.ts');
   const statusStyles = read('src/styles/status-bar.css');
 
   assert.match(
@@ -49,8 +49,8 @@ test('F5 단계 이름은 기존 상태 메시지와 분리된 live status로 �
   assert.match(main, /eventBus\.on\('cell-selection-phase-changed'/);
   assert.match(main, /cellSelectionPhaseLabel/);
   assert.match(main, /selectionStatus\.hidden = phase === null/);
-  assert.match(phase, /case 1:[\s\S]*return '셀 선택 · 방향키로 이동'/);
-  assert.match(phase, /case 2:[\s\S]*return '셀 범위 선택 · 방향키로 확장'/);
+  assert.equal(cellSelectionPhaseLabel(1), '셀 선택 · 방향키로 이동');
+  assert.equal(cellSelectionPhaseLabel(2), '셀 범위 선택 · 방향키로 확장');
   assert.match(statusStyles, /\.stb-cell-selection\s*\{/);
   assert.match(statusStyles, /\.stb-cell-selection\[hidden\]\s*\{/);
   assert.match(html, /id="sb-message" class="stb-message"/, '기존 일시 메시지 채널을 보존해야 한다');

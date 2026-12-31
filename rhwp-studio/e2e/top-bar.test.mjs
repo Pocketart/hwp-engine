@@ -68,10 +68,10 @@ runTest('Top bar', async ({ page }) => {
   assert((await menus(page)).active === 'file', 'F10 goes to the first menu');
   await press(page, 'ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter');
   let menu = await menus(page);
-  assert(menu.open === 'view' && menu.active === 'view:zoom-in' && menu.expanded === 1, `Enter opens a menu: ${JSON.stringify(menu)}`);
-  await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight');
+  assert(menu.open === 'view' && menu.active === 'submenu' && menu.expanded === 1, `Enter opens a menu: ${JSON.stringify(menu)}`);
+  await press(page, 'ArrowRight');
   menu = await menus(page);
-  assert(menu.panels === 2 && menu.active === 'view:zoom-fit-page', `the right arrow opens a submenu: ${JSON.stringify(menu)}`);
+  assert(menu.panels === 2 && menu.active === 'view:zoom-in', `the right arrow opens a submenu: ${JSON.stringify(menu)}`);
   await press(page, 'ArrowLeft', 'ArrowRight', 'Escape');
   menu = await menus(page);
   assert(menu.panels === 1 && menu.active === 'submenu', `Escape closes the submenu first: ${JSON.stringify(menu)}`);
@@ -86,7 +86,7 @@ runTest('Top bar', async ({ page }) => {
   assert((await menus(page)).active === 'TEXTAREA', 'the mouse opens a menu, and the text keeps the focus');
   await press(page, 'ArrowDown', 'ArrowUp');
   menu = await menus(page);
-  assert(menu.active === 'edit:document-history', `the arrow keys go round in the open menu: ${JSON.stringify(menu)}`);
+  assert(menu.active === 'submenu', `the arrow keys go round in the open menu: ${JSON.stringify(menu)}`);
   await press(page, 'Escape');
   assert(await text(page) === 'abc' && (await menus(page)).active === 'TEXTAREA', 'the text did not change');
 
@@ -104,7 +104,7 @@ runTest('Top bar', async ({ page }) => {
         nameFree: name.width >= 48 && name.right <= actions.left,
       };
     });
-    assert(layout.rows === 1 && layout.titles === 8, `${width}: eight menus in one row: ${JSON.stringify(layout)}`);
+    assert(layout.rows === 1 && layout.titles === 10, `${width}: ten menus in one row: ${JSON.stringify(layout)}`);
     assert(layout.inWindow && layout.nameFree, `${width}: the name and the buttons do not touch: ${JSON.stringify(layout)}`);
     for (const id of ['view', 'page']) {
       await page.evaluate((name) => document.querySelector(`[data-menu="${name}"] .menu-title`).scrollIntoView({ inline: 'center' }), id);

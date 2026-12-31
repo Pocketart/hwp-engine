@@ -17,6 +17,7 @@ import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns
 import type { CharShapeRun } from './types';
 import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
+import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
 import { memoAnchorMatchesTarget, type MemoAnchor } from './memo';
 import { MemoEditError, requireMemoSuccess, memoTargetPath, type MemoInfo } from './memo-editor';
@@ -25,11 +26,12 @@ import { inspectFontSymbols } from './wasm-font-symbol-coverage';
 import { hasPdfImportCapability } from './pdf-import-capability';
 import { createDocumentForBytes } from './pdf-import-layout';
 import { userSettings } from './user-settings';
+import { pageHideOf, type PageHide } from './page-hide';
 import type { CropCuts, PictureCropValues } from '../engine/picture-crop.ts';
 import type { ObjectPropsRef } from '../engine/object-props';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import type { DocumentInfo, PageInfo, PageDef, SectionDef, PageBorderFillSettings, EndnoteShapeSettings, NoteEditInfo, CursorRect, HitTestResult, BodyFootnoteMarkerHit, FootnoteAtCursorResult, DeleteFootnoteResult, LineInfo, TableDimensions, CellInfo, CellBbox, CellProperties, TableProperties, DocumentPosition, MoveVerticalResult, SelectionRect, CharProperties, ParaProperties, CellPathEntry, CellPathLike, NavContextEntry, FieldInfoResult, BookmarkInfo, ControlPlace, NearestControl, LayerRenderProfile, PageLayerTree, CanvasKitDocumentPreflight } from './types';
+import type { DocumentInfo, PageInfo, PageDef, SectionDef, PageBorderFillSettings, EndnoteShapeSettings, NoteEditInfo, PageNumberPlace, TextPlace, DocumentSummary, CursorRect, HitTestResult, BodyFootnoteMarkerHit, FootnoteAtCursorResult, DeleteFootnoteResult, LineInfo, TableDimensions, CellInfo, CellBbox, CellProperties, TableProperties, DocumentPosition, MoveVerticalResult, SelectionRect, CharProperties, ParaProperties, CellPathEntry, CellPathLike, NavContextEntry, FieldInfoResult, BookmarkInfo, ControlPlace, NearestControl, LayerRenderProfile, PageLayerTree, CanvasKitDocumentPreflight } from './types';
 import { parseCanvasKitDocumentPreflight } from './canvaskit-document-preflight';
 import { LayerResourceStore } from './layer-resource-store';
 import { readScreenPageChanges, type ScreenPageChanges } from './screen-page-changes';
@@ -284,6 +286,9 @@ interface DocumentFontEnvironmentApi {
   buildFontEnvironmentFromAvailablePrograms(snapshot: string): string;
   setFontEnvironment(environment?: string): boolean;
 }
+
+/** The name of a document that has no file. The document keeps it until the user saves. */
+const newDocumentName = (): string => `${t('ui.newDocument.name')}.hwp`;
 
 export class WasmBridge {
   private openDoc: HwpDocument | null = null;
@@ -818,8 +823,10 @@ export class WasmBridge {
       this.doc = HwpDocument.createEmpty();
     }
     const info: DocumentInfo = JSON.parse(this.doc.createBlankDocument());
+    // The blank document of the engine has the name and the time of the person who made it.
+    this.setDocumentSummary(newDocumentSummary(new Date()));
     this.ensureParagraphStableIds();
-    this._fileName = '새 문서.hwp';
+    this._fileName = newDocumentName();
     this._currentFileHandle = null;
     this.setRecoveryCipher(null);
     this._pdfImport = null;
@@ -901,7 +908,7 @@ export class WasmBridge {
 
 
   get isNewDocument(): boolean {
-    return this._fileName === '새 문서.hwp';
+    return this._fileName === newDocumentName();
   }
 
   /**
@@ -1704,7 +1711,7 @@ export class WasmBridge {
       + ':' + digits(Math.abs(offset) % 60);
     // 로드 경로와 편집기의 문서명은 유지하고 인쇄 바닥글에는 파일명만 넘긴다.
     const leaf = this.fileName.split(/[/\\]/).pop()?.replace(/\p{Cc}/gu, '') ?? '';
-    const fileName = leaf.trim() ? Array.from(leaf).slice(0, 255).join('') : '문서.hwp';
+    const fileName = leaf.trim() ? Array.from(leaf).slice(0, 255).join('') : `${t('file.name.document')}.hwp`;
     doc.setPrintJobContext(JSON.stringify({ fileName, printedAt: local + zone }));
     try {
       return operation();
@@ -3500,6 +3507,16 @@ export class WasmBridge {
     return JSON.parse((this.doc as any).getEndnoteShape(sec));
   }
 
+  getFootnoteShape(sec: number): EndnoteShapeSettings {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getFootnoteShape(sec));
+  }
+
+  applyFootnoteShape(sec: number, settings: EndnoteShapeSettings): { ok: boolean } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.applyFootnoteShape(sec, JSON.stringify(settings)));
+  }
+
   applyEndnoteShape(sec: number, settings: EndnoteShapeSettings): { ok: boolean } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse((this.doc as any).applyEndnoteShape(sec, JSON.stringify(settings)));
@@ -3866,7 +3883,7 @@ export class WasmBridge {
   pasteHwpJson(sec: number, para: number, charOffset: number, json: string): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     const fn = (this.doc as any).pasteHwpJson;
-    if (typeof fn !== 'function') return '{"ok":false,"error":"pasteHwpJson 미지원"}';
+    if (typeof fn !== 'function') return '{"ok":false,"error":"pasteHwpJson is not supported"}';
     return fn.call(this.doc, sec, para, charOffset, json);
   }
 
@@ -4648,9 +4665,112 @@ export class WasmBridge {
     return JSON.parse(this.doc.getHeaderFooterList(currentSectionIdx, currentIsHeader, currentApplyTo));
   }
 
-  toggleHideHeaderFooter(pageIndex: number, isHeader: boolean): { hidden: boolean } {
+  /** A place in the text for the functions below. A path leads into a cell or a text box. */
+  private composeAt(name: 'insertRuby' | 'insertCharOverlap', at: TextPlace, value: object): void {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    return JSON.parse(this.doc.toggleHideHeaderFooter(pageIndex, isHeader));
+    const json = JSON.stringify(value);
+    if (at.path) this.doc[`${name}ByPath`](at.section, at.para, at.path, at.offset, json);
+    else this.doc[name](at.section, at.para, at.offset, json);
+  }
+
+  /** Small text above or below a word: Hancom's 덧말. The offset counts the characters of the text. */
+  insertRuby(at: TextPlace, value: { mainText: string; rubyText: string; below: boolean; styleId: number | null }): void {
+    this.composeAt('insertRuby', at, value);
+  }
+
+  /** Characters in a circle or a box: Hancom's 글자 겹치기. */
+  insertCharOverlap(at: TextPlace, value: { text: string; shape: number; innerSize: number; overlap: boolean }): void {
+    this.composeAt('insertCharOverlap', at, value);
+  }
+
+  /** The number of this page or the count of all pages, as a code that stays correct. Only in the body text. */
+  insertPageCode(sec: number, para: number, offset: number, kind: 'current' | 'total'): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    let root = para;
+    for (let i = 0; i < sec; i++) root += this.doc.getParagraphCount(i);
+    // The engine takes a place in the stream of the file, where a control has eight units. Find the first one of the character.
+    const charAt = (pos: number): number => JSON.parse(this.doc!.getCharIndexAtStreamPos(0, root, pos)).charIndex;
+    let low = 0;
+    let high = 1;
+    while (charAt(high) < offset) {
+      if (high > 1 << 24) throw new Error('캐럿 위치를 찾을 수 없습니다');
+      high *= 2;
+    }
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (charAt(middle) < offset) low = middle + 1;
+      else high = middle;
+    }
+    const result = JSON.parse(this.doc.insertAutoNumberAtCursor(0, root, low, kind));
+    if (!result.ok) throw new Error(result.reason ?? '번호를 넣을 수 없습니다');
+  }
+
+  getDocumentSummary(): DocumentSummary {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getDocumentSummary());
+  }
+
+  setDocumentSummary(changes: Partial<DocumentSummary>): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setDocumentSummary(JSON.stringify(changes));
+  }
+
+  getObjectCount(): { tables: number; pictures: number; textBoxes: number } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getObjectCount());
+  }
+
+  /** All text of the document. A paragraph ends with CR LF. */
+  getDocumentText(): string {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getTextFileUnicode());
+  }
+
+  /** The places of control codes. The kinds have the names of Hancom's list. */
+  getControlCodes(kinds: readonly string[]): { kind: string }[] {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getControlCodes(JSON.stringify(kinds)));
+  }
+
+  /** Removes all control codes of these kinds. Returns their number. */
+  eraseControlCodes(kinds: readonly string[]): number {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.eraseControlCodes(JSON.stringify(kinds), 'null')).count;
+  }
+
+  /** Shows the pictures, or a grey box at the place of each picture. The document stays the same. */
+  setShowPictures(on: boolean): void {
+    this.doc?.setShowPictures(on);
+  }
+
+  /** A new section starts at the caret, on a new page. It has the page setup of the section before it. */
+  splitSection(sec: number, para: number, charOffset: number): { section: number; para: number; charOffset: number } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.splitSection(sec, para, charOffset));
+  }
+
+  getPageNumberPosition(sec: number): PageNumberPlace | null {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    const now = JSON.parse(this.doc.getPageNumberPosition(sec));
+    return now.exists ? { position: now.position, format: now.format, dash: now.dash } : null;
+  }
+
+  setPageNumberPosition(sec: number, place: PageNumberPlace): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setPageNumberPosition(sec, place.position, place.format, place.dash);
+  }
+
+  /** What this page hides. The number of the page counts from 0 in the whole document. */
+  getPageHide(page: number): PageHide {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return pageHideOf(JSON.parse(this.doc.getPageHidesOnPage(page)).hides);
+  }
+
+  /** The control goes to the paragraph `para`, or to a cell of its table. A page that hides nothing keeps no control. */
+  setPageHideOnPage(page: number, para: number, cellPathJson: string, charOffset: number, hide: PageHide): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setPageHideOnPage(page, para, cellPathJson, charOffset, hide.hideHeader, hide.hideFooter,
+      hide.hideMasterPage, hide.hideBorder, hide.hideFill, hide.hidePageNum);
   }
 
   navigateHeaderFooterByPage(currentPage: number, isHeader: boolean, direction: number): { ok: boolean; pageIndex?: number; sectionIdx?: number; isHeader?: boolean; applyTo?: number } {
@@ -5040,7 +5160,7 @@ export class WasmBridge {
   }
 
   addBookmark(sec: number, para: number, charOffset: number, name: string, atCaret = false): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = atCaret && this.hasBodyInlineCaretSlots(sec, para)
         ? this.doc.addBookmarkLogical(sec, para, charOffset, name)
@@ -5050,7 +5170,7 @@ export class WasmBridge {
   }
 
   deleteBookmark(sec: number, para: number, ctrlIdx: number): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = (this.doc as any).deleteBookmark(sec, para, ctrlIdx);
       return typeof json === 'string' ? JSON.parse(json) : json;
@@ -5058,7 +5178,7 @@ export class WasmBridge {
   }
 
   renameBookmark(sec: number, para: number, ctrlIdx: number, newName: string): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = (this.doc as any).renameBookmark(sec, para, ctrlIdx, newName);
       return typeof json === 'string' ? JSON.parse(json) : json;

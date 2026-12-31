@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.ts';
+import { UserError } from './user-error.ts';
 import type { MemoAnchor } from './memo';
 import type { HyperlinkTarget } from './hyperlink';
 
@@ -22,7 +23,7 @@ export interface MemoComposeRequest {
   submit: (author: string, text: string) => void;
 }
 
-export class MemoEditError extends Error {}
+export class MemoEditError extends UserError {}
 
 /** SDK timestamps are absolute; show the memo time in the user's timezone. */
 export function formatMemoDate(value: string | null): string {
@@ -99,14 +100,14 @@ export function countMemoReplies(id: number, memos: readonly MemoInfo[]): number
 }
 
 export function validateMemoEdit(edit: MemoEdit, memos: readonly MemoInfo[]): void {
-  if (edit.kind !== 'remove' && !edit.text.trim()) throw new Error(t('dialog.memo.blank'));
+  if (edit.kind !== 'remove' && !edit.text.trim()) throw new UserError(t('dialog.memo.blank'));
   if (edit.kind === 'insert') return;
   const existing = memos.find(m => m.id === edit.id);
-  if (!existing) throw new Error(t('dialog.memo.missing'));
-  if (!existing.editable) throw new Error(t('dialog.memo.readOnly'));
-  if (edit.kind === 'reply' && existing.parentId !== null) throw new Error(t('dialog.memo.invalidTarget'));
+  if (!existing) throw new UserError(t('dialog.memo.missing'));
+  if (!existing.editable) throw new UserError(t('dialog.memo.readOnly'));
+  if (edit.kind === 'reply' && existing.parentId !== null) throw new UserError(t('dialog.memo.invalidTarget'));
   if (edit.kind === 'remove' && countMemoReplies(edit.id, memos) !== (edit.confirmedReplies ?? 0)) {
-    throw new Error(t(edit.confirmedReplies === undefined ? 'dialog.memo.hasReplies' : 'dialog.memo.changed'));
+    throw new UserError(t(edit.confirmedReplies === undefined ? 'dialog.memo.hasReplies' : 'dialog.memo.changed'));
   }
 }
 

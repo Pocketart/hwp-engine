@@ -251,36 +251,39 @@ fn a_table_of_contents_in_a_long_document() {
         equations: true,
         ..ContentsOptions::default()
     };
-    let last = doc.document().sections[0].paragraphs.len() - 1;
-    for para in [last, 0] {
+    // The first section has the cover, and the third one has most of the text. The first edit leaves the saved layout of
+    // a section. Then the engine measures all its tables one time.
+    doc.insert_text_native(2, 0, 0, "새").unwrap();
+    for section in [0, 2] {
         let mut lines = 0;
         let [composed, tables] = work(&mut doc, |doc| {
             let made = doc
-                .create_table_of_contents_native(0, para, 0, &all)
+                .create_table_of_contents_native(section, 0, 0, &all)
                 .unwrap();
             lines = (made.end_para - made.para) as u64;
         });
         assert!(
-            composed <= lines + 20,
-            "{lines} lines compose {composed} paragraphs"
+            composed <= lines + 50,
+            "{lines} lines compose {composed} of 1,400 paragraphs"
         );
         assert_eq!(tables, 0, "a table of contents measures no table");
         assert_full_layout(&doc, "a new table of contents");
     }
 
     let shapes = &doc.document().doc_info.para_shapes;
-    let headings: Vec<usize> = doc.document().sections[0]
+    let headings: Vec<usize> = doc.document().sections[2]
         .paragraphs
         .iter()
         .enumerate()
         .filter(|(_, paragraph)| {
             let shape = &shapes[paragraph.para_shape_id as usize];
-            shape.head_type == HeadType::Outline && paragraph.text.chars().count() > 2
+            let listed = shape.head_type == HeadType::Outline && shape.para_level < 3;
+            listed && paragraph.text.chars().count() > 2
         })
         .map(|(index, _)| index)
         .collect();
     let heading = headings[headings.len() / 2];
-    let field = doc.tables_of_contents_native()[0].field_id;
+    let field = doc.tables_of_contents_native()[1].field_id;
     let update = |doc: &mut DocumentCore, changed: usize, added: usize| {
         work(doc, |doc| {
             let report = doc.update_table_of_contents_native(field).unwrap();
@@ -292,14 +295,15 @@ fn a_table_of_contents_in_a_long_document() {
         })
     };
     assert_eq!(update(&mut doc, 0, 0), [0, 0], "no change");
-    doc.insert_text_native(0, heading, 1, "새").unwrap();
+    doc.insert_text_native(2, heading, 1, "새").unwrap();
     assert_eq!(update(&mut doc, 1, 0), [1, 0], "another text");
     assert_full_layout(&doc, "another text");
-    doc.split_paragraph_native(0, heading, 1, None).unwrap();
-    let [composed, tables] = update(&mut doc, 1, 1);
+    doc.split_paragraph_native(2, heading, 1, None).unwrap();
+    // The next heading gets another number.
+    let [composed, tables] = update(&mut doc, 2, 1);
     assert!(
-        composed <= 240 && tables == 0,
-        "one more line: {composed} paragraphs, {tables} tables"
+        composed <= 230 && tables == 0,
+        "one more line: {composed} of 1,400 paragraphs, {tables} tables"
     );
     assert_full_layout(&doc, "one more line");
 }

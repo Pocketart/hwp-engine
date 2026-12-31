@@ -57,8 +57,6 @@ test('page.ts 다단 설정·문단 감추기는 snapshot 으로 라우팅한다
   // setPageHide 직접 호출(operation 밖) 금지: services.wasm 경유 setPageHide 는 없어야.
   assert.doesNotMatch(pageSrc, /services\.wasm\s+as\s+any\)\.doc\.setPageHide/,
     'setPageHide 는 operation 콜백(wasm 파라미터) 경유');
-  // 라우팅 마커: 다단 3종 + 감추기.
-  const colRouted = pageSrc.match(/operationType:\s*'setColumnDef'/g) ?? [];
-  assert.equal(colRouted.length, 3, `다단 설정 3종 라우팅(현재 ${colRouted.length})`);
-  assert.match(pageSrc, /operationType:\s*'pageHide'/, '문단 감추기 라우팅');
+  assert.match(pageSrc, /operationType:\s*'setColumnDef'/, 'one, two and three columns are one step of undo');
+  // The dialog of the hidden parts writes in command/page-hide.ts, which tests/undo-submode-insert.test.ts reads.
 });

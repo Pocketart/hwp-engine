@@ -43,7 +43,7 @@ test('숨겨진 편집 입력과 글자색 입력은 접근 가능한 이름을 
   const inputHandler = source('src/engine/input-handler.ts');
 
   assert.match(html, /id="text-color-picker"[^>]*aria-label="글자 색 선택"/);
-  assert.match(inputHandler, /setAttribute\('aria-label', '문서 편집 입력'\)/);
+  assert.match(inputHandler, /setAttribute\('aria-label', t\('ui\.documentInput\.label'\)\)/);
   assert.match(inputHandler, /this\.container\.closest\('main'\)/);
 });
 
@@ -53,7 +53,7 @@ test('문서 렌더링 이미지와 스크롤 영역은 보조 기술 및 키보
 
   assert.match(
     html,
-    /<div id="scroll-container" role="region" aria-label="문서 페이지" tabindex="0"[^>]*>/,
+    /<div id="scroll-container" role="region" aria-label="문서 쪽" tabindex="0"[^>]*>/,
   );
   assert.match(codeOnly(pageRenderer), /const element = new Image\(\);\s*element\.alt = '';/);
 });

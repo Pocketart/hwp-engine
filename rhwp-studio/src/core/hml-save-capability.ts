@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.ts';
+
 export interface HmlSavabilityMetadata {
   hmlSavable?: unknown;
   saveBlockers?: unknown;
@@ -103,13 +105,13 @@ export function resolveHmlSaveCapability(
 ): HmlSaveCapability {
   const saveState = normalizeHmlSaveState(metadata);
   if (!saveState) {
-    return { hmlEnabled: false, diagnostic: 'HML 저장 정보를 확인할 수 없습니다.' };
+    return { hmlEnabled: false, diagnostic: t('dialog.hml.unknown') };
   }
   if (!saveState.hmlSavable) {
-    return { hmlEnabled: false, diagnostic: '보존할 수 없는 요소가 있어 HML 저장이 차단되었습니다.' };
+    return { hmlEnabled: false, diagnostic: t('dialog.hml.blocked') };
   }
   if (!exporterAvailable) {
-    return { hmlEnabled: false, diagnostic: '현재 WASM 빌드는 HML 저장을 지원하지 않습니다.' };
+    return { hmlEnabled: false, diagnostic: t('dialog.hml.unsupported') };
   }
   return { hmlEnabled: true, diagnostic: null };
 }

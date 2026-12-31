@@ -253,3 +253,9 @@ body {
   white-space: nowrap;
   border: 0;
 }
+
+/* The page contains Korean texts. `public/locale-init.js` sets this attribute for the other languages, and `src/i18n/dom.ts`
+   removes it with the texts of the language in place. */
+html[data-texts='waiting'] :is([data-i18n], [data-i18n-lines]) {
+  visibility: hidden;
+}

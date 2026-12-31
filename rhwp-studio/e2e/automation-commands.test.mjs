@@ -3,7 +3,7 @@
  *
  * 검증 항목:
  * 1. 커맨드 질의(listCommands) — 레지스트리 전체
- * 2. 메뉴 모델(getMenuModel) — DOM 파생, 최상위 8개
+ * 2. 메뉴 모델(getMenuModel) — DOM 파생, 최상위 10개
  * 3. 드리프트 가드 — 마크업의 data-cmd 가 전부 레지스트리에 있음
  * 4. 실행(execute) — 판정 반환, 문서에 실제 반영
  * 5. 게이트 동일성 — 미등록·비활성이 사유와 함께 거절
@@ -52,7 +52,7 @@ runTest('자동화 표면', async ({ page }) => {
       hasSubmenu: model.some(m => m.items.some(i => Array.isArray(i.submenu) && i.submenu.length > 0)),
     };
   });
-  assert(menu.topLevel.length === 8, `TC2: 최상위 메뉴 8개 (${menu.topLevel.join(',')})`);
+  assert(menu.topLevel.length === 10, `TC2: 최상위 메뉴 10개 (${menu.topLevel.join(',')})`);
   assert(menu.fileItemCount > 0, `TC2: 파일 메뉴 항목 파싱 (${menu.fileItemCount}개)`);
   assert(menu.hasSubmenu, 'TC2: 서브메뉴 파싱');
 

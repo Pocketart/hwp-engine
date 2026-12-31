@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.ts';
+
 export type CellSelectionPhase = 1 | 2 | 3;
 
 export type CellSelectionPoint = {
@@ -9,10 +11,10 @@ export type CellSelectionPoint = {
 export function cellSelectionPhaseLabel(phase: CellSelectionPhase): string {
   switch (phase) {
     case 1:
-      return '셀 선택 · 방향키로 이동';
+      return t('status.cellSelection.one');
     case 2:
-      return '셀 범위 선택 · 방향키로 확장';
+      return t('status.cellSelection.range');
     case 3:
-      return '표 전체 선택';
+      return t('status.cellSelection.table');
   }
 }

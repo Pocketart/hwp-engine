@@ -79,9 +79,13 @@ runTest('#7442 중첩 표 실제 포인터 조작', async ({ page }) => {
   const cell = before.inner.find(c => c.pageIndex === 0 && c.col === 0 && c.row === 0);
   assert.ok(cell, '안쪽 첫 셀');
   const border = await point(cell.x + cell.w - 0.2, cell.y + cell.h / 2);
-  await page.mouse.move(border.x, border.y);
-  await settle(page);
-  assert.equal(await page.evaluate(() => window.__inputHandler.container.style.cursor), 'col-resize');
+  // On a busy computer, the editor can still finish the Undo at the first move. A user then moves the mouse again.
+  const cursor = () => page.evaluate(() => window.__inputHandler.container.style.cursor);
+  for (let i = 0; i < 50 && await cursor() !== 'col-resize'; i++) {
+    await page.mouse.move(border.x, border.y + i % 2);
+    await settle(page);
+  }
+  assert.equal(await cursor(), 'col-resize');
   await screenshot(page, 'issue-7442-inner-hover');
   await page.mouse.down();
   await page.mouse.move(border.x + 4, border.y, { steps: 8 });

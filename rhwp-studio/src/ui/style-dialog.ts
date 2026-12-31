@@ -47,6 +47,9 @@ const LS_TYPE_LABELS: Record<string, string> = {
   Percent: '%', Fixed: 'pt', SpaceOnly: 'pt', Minimum: 'pt',
 };
 
+const SPACE = '&nbsp;&nbsp;&nbsp;';
+const labelled = (label: string, value: string): string => t('format.labelValue', { p1: t(label), p2: value });
+
 export class StyleDialog extends ModalDialog {
   private styleList!: HTMLDivElement;
   private infoPanel!: HTMLDivElement;
@@ -239,10 +242,10 @@ export class StyleDialog extends ModalDialog {
     const nextStyleName = nextStyle?.name ?? style?.name ?? '';
 
     return [
-      `왼쪽 여백: ${ml} pt&nbsp;&nbsp;&nbsp;첫 줄: ${firstLine}`,
-      `오른쪽 여백: ${mr} pt&nbsp;&nbsp;&nbsp;정렬 방식: ${align}`,
-      `줄 간격: ${lsStr}`,
-      `다음 스타일: ${nextStyleName}`,
+      `${labelled('dialog.style.info.marginLeft', `${ml} pt`)}${SPACE}${labelled('dialog.paraShape.createFieldset.label.x89510d', firstLine)}`,
+      `${labelled('dialog.style.info.marginRight', `${mr} pt`)}${SPACE}${labelled('dialog.paraShape.createFieldset.label', align ?? '')}`,
+      labelled('command.format.lineSpacing.registryLabel', lsStr),
+      labelled('dialog.style.info.nextStyle', nextStyleName),
     ].join('<br>');
   }
 
@@ -252,9 +255,9 @@ export class StyleDialog extends ModalDialog {
     const ratio = cp.ratios?.[0] ?? 100;
     const spacing = cp.spacings?.[0] ?? 0;
     return [
-      `글꼴: ${font}`,
-      `크기: ${size} pt`,
-      `장평: ${ratio}%&nbsp;&nbsp;자간: ${spacing}%`,
+      labelled('ui.fontName.tooltip', font),
+      labelled('dialog.equationProps.row.label.x76905b', `${size} pt`),
+      `${labelled('dialog.style.info.charWidth', `${ratio}%`)}${SPACE}${labelled('dialog.style.info.charSpacing', `${spacing}%`)}`,
     ].join('<br>');
   }
 

@@ -36,17 +36,21 @@
   // 속성·기본값은 src/view/toolbox-visibility.ts, 규칙은 src/style.css 와 함께 갱신한다.
   let toolbarBasic = true;
   let toolbarFormat = true;
+  let hidden = [];
   try {
     const settings = JSON.parse(localStorage.getItem('rhwp-settings') || '{}');
     const view = (settings && settings.view) || {};
     if (view.toolbarBasic === false) toolbarBasic = false;
     if (view.toolbarFormat === false) toolbarFormat = false;
+    // The names are in src/view/window-parts.ts, the rules in src/style.css.
+    if (Array.isArray(view.hiddenWindowParts)) hidden = view.hiddenWindowParts;
   } catch {
     toolbarBasic = true;
     toolbarFormat = true;
   }
   root.dataset.toolboxBasic = toolbarBasic ? 'shown' : 'hidden';
   root.dataset.toolboxFormat = toolbarFormat ? 'shown' : 'hidden';
+  root.dataset.windowHidden = hidden.join(' ');
 
   // The outline panel has its place from the first paint, so that the page does not move. src/ui/outline-panel.ts has the
   // same key and the same width. An embedded editor has no panel.

@@ -39,6 +39,8 @@ pub(crate) fn print_help() {
     println!("옵션:");
     println!("  -h, --help      도움말 표시");
     println!("  -V, --version   버전 표시");
+    println!();
+    println!("{}", rhwp::HANCOM_NOTICE);
 }
 
 /// 기존 긴 도움말에서 해당 절만 모은 **보조 설명**.

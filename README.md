@@ -285,4 +285,4 @@ If you copy this software or a large part of it, keep both copyright lines and t
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) lists the other software and the fonts in this repository.
 
 This fork is not the original, and it has no connection with Hancom. "Hancom", "Hangul", "HWP" and "HWPX" are names of Hancom
-Inc.
+Inc. The engine follows the format documents that Hancom publishes: "본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다."

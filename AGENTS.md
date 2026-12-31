@@ -53,6 +53,8 @@ without the standard format. `cargo fmt --all` repairs it.
   [docs/BUILDING.md](docs/BUILDING.md#release) says. Ntocc loads them.
 - Never remove the copyright line of Edward Kim from a `LICENSE`, or the thanks to rhwp from the README. The licence
   requires the first one.
+- Never remove or change the sentence `HANCOM_NOTICE`. Hancom requires it in the user interface, the manual, the help and the
+  source. It can be small and quiet.
 - Never rewrite the history of `main`, and never force-push.
 - Do not discard work that is not committed. Another person or agent can have work in the same folder.
 - A commit message is one plain sentence that says what changed. Do not name an issue of rhwp in it.

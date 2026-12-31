@@ -16,12 +16,13 @@ fn stdout(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// The lines with Korean text. The names of two fonts are correct.
+/// The lines with Korean text. The names of two fonts are correct, and Hancom requires one sentence in Korean.
 fn korean_lines(text: &str) -> Vec<String> {
     text.lines()
         .filter(|line| {
             line.replace("HY견명조", "")
                 .replace("함초롬바탕", "")
+                .replace(rhwp::HANCOM_NOTICE, "")
                 .chars()
                 .any(|letter| ('가'..='힣').contains(&letter))
         })

@@ -86,7 +86,8 @@ fn help(output: &mut impl std::io::Write) -> std::io::Result<()> {
     for (name, _) in COMMANDS {
         writeln!(output, "  {name}")?;
     }
-    writeln!(output, "\n명령별 사용법: rhwp-q <명령> --help")
+    writeln!(output, "\n명령별 사용법: rhwp-q <명령> --help")?;
+    writeln!(output, "\n{}", rhwp::HANCOM_NOTICE)
 }
 
 fn output_code(result: std::io::Result<()>) -> i32 {

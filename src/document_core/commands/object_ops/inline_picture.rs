@@ -195,6 +195,11 @@ impl DocumentCore {
         let para = self.paragraph_of_text(section_idx, para_idx, cell_path)?;
         let (offset, control_idx) = Self::control_insert_point_at_caret(para, caret)?;
         let flow_end = crate::renderer::composer::paragraph_flow_end(para);
+        let after = if cell_path.is_empty() {
+            self.saved_lines_after(section_idx, para_idx)
+        } else {
+            Default::default()
+        };
         let section = &mut self.document.sections[section_idx];
         section.raw_stream = None;
         let para = if cell_path.is_empty() {
@@ -238,8 +243,8 @@ impl DocumentCore {
         } else {
             self.shift_active_field_for_control_insert(section_idx, para_idx, control_idx);
             self.reflow_body_inline_object_change(section_idx, para_idx, flow_end);
-            self.mark_section_dirty(section_idx);
-            self.recompose_section(section_idx);
+            self.compose_paragraph_of_object(section_idx, para_idx);
+            self.compose_moved_paragraphs(section_idx, para_idx, &after);
         }
         self.paginate_if_needed();
         self.invalidate_page_tree_cache();

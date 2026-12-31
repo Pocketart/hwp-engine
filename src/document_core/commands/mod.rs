@@ -10,6 +10,7 @@ mod bullet_create;
 mod cell_background_image;
 mod cell_edit_pages;
 mod clipboard;
+mod clipboard_text;
 mod clone_identity;
 // 덧말·글자 겹침 넣기와 고치기.
 mod compose_controls;

@@ -38,3 +38,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `high-declared-height-60` | Only the declared height of the table goes below the page. The line below the table was lost. |
 | `row-on-three-pages-297` | One row starts before a page and ends after it. |
 | `row-of-nested-tables-213` | A row with short text beside nested tables that are higher than a page. |
+| `stretched-whole-table-49` | A table fits on the page with the height of its text, but not with its declared height. |

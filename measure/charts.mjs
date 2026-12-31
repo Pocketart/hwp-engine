@@ -4,74 +4,108 @@
 //   node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5 --out measure/results/speed.json
 //   node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/batch.json
 //   node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/program.json
+//   node measure/formats.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/formats.json
 //   node measure/charts.mjs            # writes docs/charts/*.svg, one for a light page and one for a dark page
+//
+// Each result has two charts: the times in ms, and NAME-faster with "2.8x faster" for each step. The owner wants both, in the
+// style of a product launch: few words, large numbers, one bright color for this fork.
+//
 //   node measure/charts.mjs --check    # stops with an error if a chart does not show the saved results
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { FORMATS } from './formats.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FOLDER = 'docs/charts'
+/** This fork has the colors of the brand. The other programs are gray, so the eye goes to the result. */
 export const LOOK = {
-  light: { ink: '#191919', quiet: '#666666', grid: '#e7e7e7', axis: '#c2c2c2', series: ['#257de0', '#f47230', '#00b894'] },
-  dark: { ink: '#efefef', quiet: '#9c9c9c', grid: '#303030', axis: '#474747', series: ['#338ced', '#e76624', '#00a888'] },
+  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#cdcdd2' } },
+  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', others: { rhwp: '#6e6e73', 'HWP for Mac': '#3f3f44' } },
 }
-// The color belongs to the program, so it is the same in each chart.
-const PROGRAMS = ['rhwp', 'rocket-hwp', 'HWP for Mac']
-const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'
+const FIRE = ['#ff3b2f', '#ff7a1a', '#ffb52e']
+const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'
+const [WIDTH, EDGE, LEFT] = [960, 52, 314]
 
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
-const number = (value) => (value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
+const number = (value) => (value < 0.095 ? value.toFixed(2) : value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-/** A round end of the axis, and its steps. */
-function axis(most) {
-  const power = 10 ** Math.floor(Math.log10(most / 4))
-  const step = [1, 2, 2.5, 5, 10].map((x) => x * power).find((x) => x * 4 >= most * 0.96)
-  return { step, end: Math.ceil((most * 0.999) / step) * step }
+const words = (x, y, content, size, fill, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${escape(content)}</text>`
+/** A bar with round ends. Also the shortest one can be seen. */
+const pill = (y, long, high, fill) => `<rect x="${LEFT}" y="${y}" width="${Math.max(long, high).toFixed(1)}" height="${high}" rx="${high / 2}" fill="${fill}"/>`
+
+/** A card with a large headline, a line below it, and small notes at the end. `parts` start at the height 0. */
+function card({ headline, below, notes, spoken }, parts, high, look) {
+  const top = 156
+  const height = top + high + notes.length * 20 + 40
+  const text = [words(EDGE, 82, headline, 42, look.ink, 'font-weight="700" letter-spacing="-1"'), words(EDGE, 116, below, 20, look.quiet, 'font-weight="500"')]
+  const end = notes.map((note, i) => words(EDGE, top + high + 24 + i * 20, note, 13.5, look.quiet))
+  const stops = FIRE.map((color, i) => `<stop offset="${i / (FIRE.length - 1)}" stop-color="${color}"/>`).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" role="img" font-family='${FONT}'>
+<title>${escape(`${headline} ${below}`)}</title>
+<desc>${escape(spoken)}</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="${LEFT}" x2="${WIDTH - EDGE - 150}" y1="0" y2="0">${stops}</linearGradient></defs>
+<rect width="${WIDTH}" height="${height}" rx="28" fill="${look.card}"/>
+${text.join('\n')}
+<g transform="translate(0 ${top})">
+${parts.join('\n')}
+</g>
+${end.join('\n')}
+</svg>
+`
 }
 
-/** Horizontal bars. `rows` is a list of { name, values }, with one value for each program. No value means that the case failed. */
+/** The times. `rows` is a list of { name, values }, with one value for each program. No value means that the case failed. */
 export function bars({ title, note, unit, programs, rows }, look) {
-  const left = 206
-  const right = 74
-  const width = 840
-  const bar = 14
-  const row = programs.length * (bar + 2) + 16
-  const top = 92
-  const height = top + rows.length * row + 34
-  const { step, end } = axis(Math.max(...rows.flatMap((one) => one.values.filter((x) => x !== undefined))))
-  const x = (value) => left + (value / end) * (width - left - right)
-  const text = (at, y, content, more = '') => `<text x="${at.toFixed(1)}" y="${y.toFixed(1)}" ${more}>${escape(content)}</text>`
-  const parts = [text(0, 20, title, `fill="${look.ink}" font-size="17" font-weight="600"`), text(0, 41, note, `fill="${look.quiet}"`)]
-  let at = 0
+  const [bar, gap, between] = [20, 5, 26]
+  const row = programs.length * (bar + gap) + between
+  const most = Math.max(...rows.flatMap((one) => one.values.filter((x) => x !== undefined)))
+  const fill = (name) => look.others[name] ?? 'url(#fire)'
+  const parts = []
+  let at = LEFT
   for (const name of programs) {
-    parts.push(`<rect x="${at}" y="57" width="12" height="12" rx="3" fill="${look.series[PROGRAMS.indexOf(name)]}"/>`)
-    parts.push(text(at + 18, 67.5, name, `fill="${look.ink}"`))
-    at += 18 + name.length * 7.4 + 22
-  }
-  const bottom = top + rows.length * row
-  for (let value = 0; value <= end + step / 2; value += step) {
-    parts.push(`<line x1="${x(value).toFixed(1)}" x2="${x(value).toFixed(1)}" y1="${top - 4}" y2="${bottom}" stroke="${value ? look.grid : look.axis}"/>`)
-    const tick = Number(value.toPrecision(6)).toLocaleString('en-US')
-    parts.push(text(x(value), bottom + 18, value ? tick : `0 ${unit}`, `fill="${look.quiet}" text-anchor="middle"`))
+    parts.push(`<rect x="${at}" y="0" width="26" height="14" rx="7" fill="${fill(name)}"/>`, words(at + 35, 12.5, name, 16, look.ink, 'font-weight="600"'))
+    at += 35 + name.length * 9 + 30
   }
   for (const [r, one] of rows.entries()) {
-    const y = top + r * row + 8
-    parts.push(text(left - 12, y + (row - 16) / 2 + 3.5, one.name, `fill="${look.ink}" text-anchor="end"`))
+    const y = 44 + r * row
+    parts.push(words(EDGE, y + (row - between - gap) / 2 + 6.5, one.name, 19, look.ink, 'font-weight="600"'))
     for (const [p, value] of one.values.entries()) {
-      const from = y + p * (bar + 2)
+      const from = y + p * (bar + gap)
       if (value === undefined) {
-        parts.push(text(left + 6, from + bar - 3, 'failed', `fill="${look.quiet}" font-size="12" font-style="italic"`))
+        parts.push(words(LEFT, from + 15.5, 'failed', 16, look.quiet))
         continue
       }
-      const long = Math.max(x(value) - left, 1.5)
-      const round = Math.min(4, long / 2)
-      parts.push(`<path d="M${left} ${from}h${(long - round).toFixed(1)}a${round} ${round} 0 0 1 ${round} ${round}v${bar - 2 * round}a${round} ${round} 0 0 1 -${round} ${round}h-${(long - round).toFixed(1)}z" fill="${look.series[PROGRAMS.indexOf(programs[p])]}"/>`)
-      parts.push(text(left + long + 6, from + bar - 3, number(value), `fill="${look.ink}" font-size="12"`))
+      const long = (value / most) * (WIDTH - EDGE - LEFT - 96)
+      const ours = !look.others[programs[p]]
+      parts.push(pill(from, long, bar, fill(programs[p])))
+      parts.push(words(LEFT + Math.max(long, bar) + 11, from + 16, number(value), 17, ours ? look.ink : look.quiet, `font-weight="${ours ? 700 : 500}"`))
     }
   }
   const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined ? 'failed' : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" font-family='${FONT}' font-size="13">\n<title>${escape(title)}</title>\n<desc>${escape(spoken)}</desc>\n${parts.join('\n')}\n</svg>\n`
+  return card({ headline: `${title}.`, below: 'Milliseconds. Shorter is better.', notes: note, spoken }, parts, 44 + rows.length * row - 14, look)
+}
+
+/** The same results as "2.8x faster", the largest first. */
+export function faster({ title, what = title, where, programs, rows }, look) {
+  const [from, to] = ['rhwp', 'rocket-hwp'].map((name) => programs.indexOf(name))
+  const all = rows.filter((one) => one.values[from] !== undefined && one.values[to] !== undefined)
+    .map((one) => ({ name: one.name, times: one.values[from] / one.values[to] })).sort((a, b) => b.times - a.times)
+  const [row, bar] = [52, 28]
+  const most = Math.max(all[0].times, 1)
+  // One very long bar makes the others too small to see. Then the bars use a logarithm, and a note says it.
+  const scaled = all.some((one, i) => i && all[i - 1].times > 20 && all[i - 1].times > 5 * one.times)
+  const long = (times) => (scaled ? Math.log1p(times) / Math.log1p(most) : times / most) * (WIDTH - EDGE - LEFT - 178)
+  const say = (times) => `${times === 1 ? 1 : times < 100 ? number(times) : Number(times.toPrecision(2)).toLocaleString('en-US')}x`
+  // A difference of less than 5 % can be chance.
+  const word = (times) => (times >= 1.05 ? 'faster' : times > 0.95 ? 'the same' : 'slower')
+  const line = (y, name, times, fill, ink, after) => [words(EDGE, y + 20.5, name, 19, ink, 'font-weight="600"'), pill(y, long(times), bar, fill),
+    `<text x="${(LEFT + Math.max(long(times), bar) + 14).toFixed(1)}" y="${y + 23}" font-size="26" font-weight="700" letter-spacing="-0.5" fill="${ink}">${say(times)}<tspan font-size="17" font-weight="500" letter-spacing="0" fill="${look.quiet}"> ${after}</tspan></text>`]
+  const parts = all.flatMap(({ name, times }, r) => line(r * row, name, times, 'url(#fire)', look.ink, word(times)))
+  parts.push(...line(all.length * row, 'rhwp', 1, look.others.rhwp, look.quiet, ''))
+  const spoken = `${all.map((one) => `${one.name}: ${say(one.times)} ${word(one.times)}`).join('. ')}. rhwp is 1x`
+  return card({ headline: `Up to ${say(all[0].times)} faster.`, below: `${what}. Compared with rhwp.`, notes: [where, ...(scaled ? ['The bars are not to scale, so that you can see all of them. The numbers are the measured ones.'] : [])], spoken },
+    parts, (all.length + 1) * row - 8, look)
 }
 
 const read = (name) => {
@@ -80,21 +114,22 @@ const read = (name) => {
 }
 
 /** The charts for the results that are there. */
-export function charts(speed, batch, program) {
+export function charts(speed, batch, program, formats) {
   const all = {}
   const programs = (data) => data.packages.map((one) => one.name)
   const page = (count) => `${count} pages`
+  const both = (where) => ({ note: [where], where })
   if (speed) {
     const names = { open: 'Open the document', text: 'Letter, shown', textAll: 'Letter, all pages', table: 'Letter in a long table',
       nested: 'Letter in a nested table', row: 'New table row' }
     for (const [d, one] of speed.documents.entries()) {
       const rows = Object.entries(names).map(([key, name]) => ({ name, values: speed.times[d].map((of) => of[key] && median(of[key])) }))
-      all[`speed-${one.name}`] = { title: `${one.title}, ${page(one.spots.pages)}`, note: 'In a browser. Median time in ms, a shorter bar is better.',
+      all[`speed-${one.name}`] = { title: `${one.title}, ${page(one.spots.pages)}`, note: ['Medians, measured in a browser.'], where: 'Medians, measured in a browser.',
         unit: 'ms', programs: programs(speed), rows: rows.filter((x) => x.values.some((v) => v !== undefined)) }
     }
   }
   if (batch) {
-    const where = batch.browserMode ? 'In a browser' : 'In Node.js'
+    const where = batch.browserMode ? 'in a browser' : 'in Node.js'
     const take = (d, find) => batch.results[d].map((rounds) => {
       const values = rounds.map(find)
       return values.includes(undefined) ? undefined : median(values)
@@ -106,16 +141,24 @@ export function charts(speed, batch, program) {
         const names = { letter: 'Type a letter', split: 'New paragraph', bold: 'Bold letters', table: 'Make a table', cell: 'Letter in that table',
           row: 'Add a row', dropTable: 'Delete the table', picture: 'Put in a picture', paste: 'Paste three pages', dropPages: 'Delete three pages' }
         all[`people-${one.name}`] = { title: `${people} people edit one document of ${page(first.pages)}`,
-          note: `${one.title}. ${where}, all pages are correct after each step. Median in ms, shorter is better.`, unit: 'ms', programs: programs(batch),
+          ...both(`${one.title}. Medians, measured ${where}. All pages are correct after each step.`), unit: 'ms', programs: programs(batch),
           rows: Object.entries(names).map(([key, name]) => ({ name, values: take(d, (x) => x.mixed?.[people]?.steps?.[key]?.median) })) }
       }
-      const kinds = { word: 'a word in text', cell: 'a word in a cell', bold: 'bold letters' }
+      const kinds = { word: 'a word in text', cell: 'a word in a cell', bold: 'bold letters', format: 'formats' }
       // One count only, because the longest batch makes the bars of the short ones too small. The tables have all counts.
       const rows = Object.keys(first.agent).filter((key) => key.endsWith(' 1000')).map((key) =>
         ({ name: `1,000 × ${kinds[key.split(' ')[0]]}`, values: take(d, (x) => x.agent[key]?.batch) }))
       if (rows.length) all[`agent-${one.name}`] = { title: `An agent edits a document of ${page(first.pages)}`,
-        note: `${one.title}. ${where}, all edits in one batch. Median time for the full batch in ms, shorter is better.`, unit: 'ms', programs: programs(batch), rows }
+        ...both(`${one.title}. Medians, measured ${where}. All edits are in one batch, and the time is for the full batch.`), unit: 'ms', programs: programs(batch), rows }
     }
+  }
+  if (formats) {
+    // Only the longest document. The tables have the others.
+    const count = (d) => formats.results[d][0][0].pages
+    const d = [...formats.documents.keys()].sort((a, b) => count(b) - count(a))[0]
+    all.formats = { title: `14 formats in a document of ${page(count(d))}`,
+      ...both(`${formats.documents[d].title}, three letters in plain text. Medians, measured in Node.js. All pages are correct after each format.`), unit: 'ms',
+      programs: programs(formats), rows: Object.keys(FORMATS).map((name) => ({ name, values: formats.results[d].map((rounds) => median(rounds.map((x) => x.text[name]))) })) }
   }
   if (program) {
     const hancom = read('hancom-mac.json').documents
@@ -124,10 +167,14 @@ export function charts(speed, batch, program) {
     for (const [d, one] of program.documents.entries()) {
       const { place } = program.results[d][0][0]
       const value = (list) => (list.includes(undefined) ? undefined : median(list))
-      all[`program-${one.name}`] = { title: `${one.title}, ${page(place.of)}: rhwp, this fork and HWP for Mac`,
-        note: 'The engines: in a browser, all pages correct. HWP: processor time of the full program. In ms, shorter is better.', unit: 'ms',
+      all[`program-${one.name}`] = { title: `${one.title}, ${page(place.of)}`,
+        note: ['rhwp and rocket-hwp: medians, measured in a browser. All pages are correct after each edit.', 'HWP for Mac: the processor time of the full program, so only large differences mean something.'], unit: 'ms',
+        where: 'Medians, measured in a browser. All pages are correct after each edit.',
         programs: [...programs(program), 'HWP for Mac'],
-        rows: Object.entries(names).map(([key, name]) => ({ name, values: [...program.results[d].map((rounds) => value(rounds.map((x) => x[key]))), median(hancom[one.file][key])] })) }
+        rows: Object.entries(names).map(([key, name]) => ({ name, values: [...program.results[d].map((rounds) => value(rounds.map((x) => x[key]))), median(hancom[one.file][key])] })),
+        // These take much longer than an edit, so they would hide the edits in the chart of the times.
+        long: Object.entries({ open: 'Open the document', save: 'Save as HWP', hwpx: 'Save as HWPX', draw: 'Draw all pages' })
+          .map(([key, name]) => ({ name, values: program.results[d].map((rounds) => value(rounds.map((x) => x[key]))) })) }
     }
   }
   return all
@@ -137,10 +184,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes('--check')
   let wrong = 0
   const made = new Set()
-  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json')))) {
-    for (const [mode, look] of Object.entries(LOOK)) {
-      const file = path.join(FOLDER, `${name}-${mode}.svg`)
-      const svg = bars(chart, look)
+  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json'), read('formats.json')))) {
+    const kinds = { [name]: (look) => bars(chart, look), [`${name}-faster`]: (look) => faster({ ...chart, rows: [...chart.rows, ...(chart.long ?? [])] }, look) }
+    for (const [kind, draw] of Object.entries(kinds)) for (const [mode, look] of Object.entries(LOOK)) {
+      const file = path.join(FOLDER, `${kind}-${mode}.svg`)
+      const svg = draw(look)
       made.add(path.basename(file))
       const full = path.join(ROOT, file)
       if (check) {

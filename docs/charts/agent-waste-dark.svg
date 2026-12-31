@@ -1,33 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="270" viewBox="0 0 840 270" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
-<title>An agent edits a document of 252 pages</title>
-<desc>1,000 × a word in text: rhwp 142 ms, rocket-hwp 136 ms. 1,000 × a word in a cell: rhwp 1,132 ms, rocket-hwp 224 ms. 1,000 × bold letters: rhwp 1,325 ms, rocket-hwp 209 ms</desc>
-<text x="0.0" y="20.0" fill="#efefef" font-size="17" font-weight="600">An agent edits a document of 252 pages</text>
-<text x="0.0" y="41.0" fill="#9c9c9c">Waste plan. In Node.js, all edits in one batch. Median time for the full batch in ms, shorter is better.</text>
-<rect x="0" y="57" width="12" height="12" rx="3" fill="#338ced"/>
-<text x="18.0" y="67.5" fill="#efefef">rhwp</text>
-<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#e76624"/>
-<text x="87.6" y="67.5" fill="#efefef">rocket-hwp</text>
-<line x1="206.0" x2="206.0" y1="88" y2="236" stroke="#474747"/>
-<text x="206.0" y="254.0" fill="#9c9c9c" text-anchor="middle">0 ms</text>
-<line x1="392.7" x2="392.7" y1="88" y2="236" stroke="#303030"/>
-<text x="392.7" y="254.0" fill="#9c9c9c" text-anchor="middle">500</text>
-<line x1="579.3" x2="579.3" y1="88" y2="236" stroke="#303030"/>
-<text x="579.3" y="254.0" fill="#9c9c9c" text-anchor="middle">1,000</text>
-<line x1="766.0" x2="766.0" y1="88" y2="236" stroke="#303030"/>
-<text x="766.0" y="254.0" fill="#9c9c9c" text-anchor="middle">1,500</text>
-<text x="194.0" y="119.5" fill="#efefef" text-anchor="end">1,000 × a word in text</text>
-<path d="M206 100h49.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-49.1z" fill="#338ced"/>
-<text x="265.1" y="111.0" fill="#efefef" font-size="12">142</text>
-<path d="M206 116h46.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-46.7z" fill="#e76624"/>
-<text x="262.7" y="127.0" fill="#efefef" font-size="12">136</text>
-<text x="194.0" y="167.5" fill="#efefef" text-anchor="end">1,000 × a word in a cell</text>
-<path d="M206 148h418.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-418.7z" fill="#338ced"/>
-<text x="634.7" y="159.0" fill="#efefef" font-size="12">1,132</text>
-<path d="M206 164h79.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-79.6z" fill="#e76624"/>
-<text x="295.6" y="175.0" fill="#efefef" font-size="12">224</text>
-<text x="194.0" y="215.5" fill="#efefef" text-anchor="end">1,000 × bold letters</text>
-<path d="M206 196h490.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-490.8z" fill="#338ced"/>
-<text x="706.8" y="207.0" fill="#efefef" font-size="12">1,325</text>
-<path d="M206 212h74.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-74.1z" fill="#e76624"/>
-<text x="290.1" y="223.0" fill="#efefef" font-size="12">209</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="550" viewBox="0 0 960 550" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>An agent edits a document of 252 pages. Milliseconds. Shorter is better.</title>
+<desc>1,000 × a word in text: rhwp 143 ms, rocket-hwp 97 ms. 1,000 × a word in a cell: rhwp 1,142 ms, rocket-hwp 201 ms. 1,000 × bold letters: rhwp 1,349 ms, rocket-hwp 132 ms. 1,000 × formats: rhwp 2,155 ms, rocket-hwp 179 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="550" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">An agent edits a document of 252 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#6e6e73"/>
+<text x="349.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rocket-hwp</text>
+<text x="52.0" y="73.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × a word in text</text>
+<rect x="314" y="44" width="33.1" height="20" rx="10" fill="#6e6e73"/>
+<text x="358.1" y="60.0" font-size="17" fill="#98989d" font-weight="500">143</text>
+<rect x="314" y="69" width="22.3" height="20" rx="10" fill="url(#fire)"/>
+<text x="347.3" y="85.0" font-size="17" fill="#f5f5f7" font-weight="700">97</text>
+<text x="52.0" y="149.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × a word in a cell</text>
+<rect x="314" y="120" width="263.8" height="20" rx="10" fill="#6e6e73"/>
+<text x="588.8" y="136.0" font-size="17" fill="#98989d" font-weight="500">1,142</text>
+<rect x="314" y="145" width="46.5" height="20" rx="10" fill="url(#fire)"/>
+<text x="371.5" y="161.0" font-size="17" fill="#f5f5f7" font-weight="700">201</text>
+<text x="52.0" y="225.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × bold letters</text>
+<rect x="314" y="196" width="311.7" height="20" rx="10" fill="#6e6e73"/>
+<text x="636.7" y="212.0" font-size="17" fill="#98989d" font-weight="500">1,349</text>
+<rect x="314" y="221" width="30.6" height="20" rx="10" fill="url(#fire)"/>
+<text x="355.6" y="237.0" font-size="17" fill="#f5f5f7" font-weight="700">132</text>
+<text x="52.0" y="301.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × formats</text>
+<rect x="314" y="272" width="498.0" height="20" rx="10" fill="#6e6e73"/>
+<text x="823.0" y="288.0" font-size="17" fill="#98989d" font-weight="500">2,155</text>
+<rect x="314" y="297" width="41.3" height="20" rx="10" fill="url(#fire)"/>
+<text x="366.3" y="313.0" font-size="17" fill="#f5f5f7" font-weight="700">179</text>
+</g>
+<text x="52.0" y="514.0" font-size="13.5" fill="#98989d" >Waste plan. Medians, measured in Node.js. All edits are in one batch, and the time is for the full batch.</text>
 </svg>

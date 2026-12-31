@@ -7,6 +7,54 @@ use crate::renderer::typeset::{
     stored_vpos_top_collision, ColumnBreakType, ColumnType, Control, MeasuredTable, Paragraph,
     ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+/// This page has only the text that did not fit on the page before. In the file, that text and the text of the page
+/// before are on one saved page, and an edit made that page too long. Then the next saved page does not start a page.
+fn rest_of_a_saved_page(
+    items: &[crate::renderer::pagination::PageItem],
+    paragraphs: &[Paragraph],
+    next: usize,
+    page_height: i32,
+) -> bool {
+    use crate::renderer::pagination::PageItem;
+    let Some(first) = items.first().and_then(page_item_para_index) else {
+        return false;
+    };
+    if first == 0
+        || first >= next
+        || !items.iter().all(|item| {
+            matches!(
+                item,
+                PageItem::FullParagraph { .. } | PageItem::PartialParagraph { .. }
+            )
+        })
+    {
+        return false;
+    }
+    let start = |index: usize| {
+        paragraphs[index]
+            .line_segs
+            .first()
+            .map(|line| line.vertical_pos)
+    };
+    // The start of the saved page.
+    let mut top = next - 1;
+    while top > 0
+        && paragraphs[top].column_type == ColumnBreakType::None
+        && start(top - 1)
+            .zip(start(top))
+            .is_some_and(|(before, after)| before <= after)
+    {
+        top -= 1;
+    }
+    let lines = &paragraphs[next - 1].line_segs;
+    top < first
+        && start(top).is_some_and(|top| top < page_height / 20)
+        && lines.last().is_some_and(|line| {
+            let end = line.vertical_pos.saturating_add(line.line_height);
+            end > page_height && end < page_height.saturating_add(page_height / 2)
+        })
+}
+
 impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn apply_stored_paragraph_boundary(
@@ -410,6 +458,12 @@ impl TypesetEngine {
                         (cv == 0
                             && pv > 5000
                             && !stored_ladder_misses_content
+                            && !rest_of_a_saved_page(
+                                &st.current_items,
+                                paragraphs,
+                                para_idx,
+                                crate::renderer::px_to_hwpunit(st.layout.body_area.height, self.dpi),
+                            )
                             && !hwp3_content_vpos_zero_reset
                             && !para_is_page_bottom_fixed_table_anchor(para)
                             // [#6535 잔여] 쪽-앵커 블록의 vpos=0 은 절대배치 산물이지

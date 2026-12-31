@@ -152,13 +152,18 @@ pub(crate) fn advances(chars: &[char], style: &TextStyle) -> Option<Vec<Option<f
         Err(never) => match never {},
     }
 }
+/// Whether the width of `ch` can depend on the letters beside it.
+pub(crate) fn has_context(ch: char) -> bool {
+    matches!(ch as u32, 0x0600..=0x08ff)
+}
+
 pub(crate) fn advances_with_storage<S: crate::storage::Storage>(
     chars: &[char],
     style: &TextStyle,
     storage: &S,
 ) -> Result<Option<Vec<Option<f64>>>, S::Error> {
     crate::storage::with_optional(|failure| {
-        if !chars.iter().any(|ch| matches!(*ch as u32, 0x0600..=0x08ff)) {
+        if !chars.iter().any(|&ch| has_context(ch)) {
             return None;
         }
         let source = source(style)?;

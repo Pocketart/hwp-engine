@@ -1,0 +1,199 @@
+//! A new, changed or deleted table or picture gives work only for its own paragraph and for paragraphs that move.
+//! The other tables of a long document keep their measurements. The oracle for the pages is a full layout.
+#![cfg(not(target_arch = "wasm32"))]
+
+use random_edits::{full, is_same, page};
+use rhwp::diagnostics::perf_counters::{
+    thread_body_paragraphs_composed, thread_tables_measured, WorkCounters,
+};
+use rhwp::model::control::Control;
+use rhwp::DocumentCore;
+
+#[path = "../../measure/random_edits.rs"]
+#[allow(dead_code)]
+mod random_edits;
+
+const REPORT: &str = "samples/76076_regulatory_analysis.hwp";
+
+fn open(path: &str) -> DocumentCore {
+    DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// The body paragraphs that this edit composed, and the tables that it measured.
+fn work(doc: &mut DocumentCore, edit: impl FnOnce(&mut DocumentCore)) -> [u64; 2] {
+    let now = || [thread_body_paragraphs_composed(), thread_tables_measured()];
+    let before = now();
+    edit(doc);
+    let after = now();
+    [after[0] - before[0], after[1] - before[1]]
+}
+
+fn assert_full_layout(doc: &DocumentCore, what: &str) {
+    let all = full(doc);
+    assert_eq!(doc.page_count(), all.page_count(), "{what}");
+    for number in 0..doc.page_count() {
+        assert!(
+            is_same(&page(doc, number), &page(&all, number)),
+            "{what}: page {number}"
+        );
+    }
+}
+
+/// Body paragraphs with text and without objects, from the end to the start. Thus an edit does not move the next place.
+fn plain(doc: &DocumentCore, count: usize) -> Vec<(usize, usize)> {
+    let sections = doc.document().sections.iter().enumerate();
+    let mut all: Vec<_> = sections
+        .flat_map(|(s, section)| {
+            let paragraphs = section.paragraphs.iter().enumerate();
+            let good = paragraphs
+                .filter(|(_, para)| para.controls.is_empty() && para.text.chars().count() > 4);
+            good.map(move |(p, _)| (s, p))
+        })
+        .collect();
+    if all.is_empty() {
+        all.push((0, 0));
+    }
+    let places = (0..count).map(|n| all[(2 * n + 1) * all.len() / (2 * count)]);
+    let mut places: Vec<_> = places.collect();
+    places.dedup();
+    places.reverse();
+    places
+}
+
+fn first(doc: &DocumentCore, (s, p): (usize, usize), of: fn(&Control) -> bool) -> (usize, usize) {
+    let paragraphs = &doc.document().sections[s].paragraphs;
+    (p..paragraphs.len())
+        .find_map(|p| Some((p, paragraphs[p].controls.iter().position(of)?)))
+        .unwrap()
+}
+
+fn is_table(control: &Control) -> bool {
+    matches!(control, Control::Table(_))
+}
+
+fn is_picture(control: &Control) -> bool {
+    matches!(control, Control::Picture(_))
+}
+
+fn insert_picture(doc: &mut DocumentCore, (s, p): (usize, usize)) {
+    let picture = std::fs::read("samples/images/san-serif.jpg").unwrap();
+    doc.insert_picture_native(
+        s,
+        p,
+        2,
+        &[],
+        &picture,
+        14_000,
+        9_000,
+        700,
+        450,
+        "jpg",
+        "",
+        None,
+        None,
+    )
+    .unwrap();
+}
+
+#[test]
+fn one_edit_in_a_long_document() {
+    let mut doc = open("samples/issue10455/cheonan-waste-plan-full-252p.hwp");
+    let places = plain(&doc, 3);
+    // The first new object leaves the saved layout of its section. Then the engine measures all tables one time.
+    doc.create_table_native(places[0].0, places[0].1, 2, 1, 1)
+        .unwrap();
+    let place @ (s, p) = places[1];
+
+    let [composed, tables] = work(&mut doc, |doc| {
+        doc.create_table_native(s, p, 2, 8, 4).unwrap();
+    });
+    assert!(composed <= 20, "a new table composes {composed} paragraphs");
+    assert!(tables <= 2, "a new table measures {tables} tables");
+
+    let (host, control) = first(&doc, place, is_table);
+    let new_row = work(&mut doc, |doc| {
+        doc.insert_table_row_native(s, host, control, 0, true)
+            .unwrap();
+    });
+    assert!(new_row[0] == 1 && new_row[1] <= 3, "a new row: {new_row:?}");
+    let deleted = work(&mut doc, |doc| {
+        doc.delete_table_control_native(s, host, control).unwrap();
+    });
+    assert_eq!(deleted, [1, 0], "a deleted table");
+
+    let added = work(&mut doc, |doc| insert_picture(doc, place));
+    assert_eq!(added, [1, 0], "a new picture");
+    let (host, control) = first(&doc, place, is_picture);
+    let deleted = work(&mut doc, |doc| {
+        doc.delete_picture_control_native(s, host, control).unwrap();
+    });
+    assert_eq!(deleted, [1, 0], "a deleted picture");
+}
+
+#[test]
+fn a_batch_of_many_people_makes_the_pages_one_time() {
+    let mut doc = open(REPORT);
+    let places = plain(&doc, 20);
+    let before = (WorkCounters::current(), thread_tables_measured());
+    doc.begin_batch_native().unwrap();
+    for (person, &place) in places.iter().enumerate() {
+        let (s, p) = place;
+        match person % 6 {
+            0 => {
+                doc.create_table_native(s, p, 2, 8, 4).unwrap();
+            }
+            1 => {
+                let (host, control) = first(&doc, place, is_table);
+                doc.insert_table_row_native(s, host, control, 0, true)
+                    .unwrap();
+            }
+            2 => insert_picture(&mut doc, place),
+            3 => {
+                doc.insert_text_native(s, p, 2, "가나다").unwrap();
+            }
+            4 => {
+                let (host, control) = first(&doc, place, is_picture);
+                doc.delete_picture_control_native(s, host, control).unwrap();
+            }
+            _ => {
+                let (host, control) = first(&doc, place, is_table);
+                doc.delete_table_control_native(s, host, control).unwrap();
+            }
+        }
+    }
+    let laid_out = WorkCounters::current().since(before.0).typeset_paragraphs;
+    assert_eq!(laid_out, 0, "the edits of a batch make no pages");
+    // The new rows measure their own table. No other table is measured.
+    let tables = thread_tables_measured() - before.1;
+    assert!(tables <= 12, "the edits of a batch measure {tables} tables");
+    doc.end_batch_native().unwrap();
+    assert_full_layout(&doc, REPORT);
+}
+
+#[test]
+fn a_new_table_in_different_documents() {
+    for path in [
+        REPORT,
+        "samples/issue8080/overlay_table_beside_title.hwp",
+        "samples/issue10142/donghae_collection_deferral_notice.hwp",
+        "samples/issue8435/156618114-logo-textbox-offset.hwpx",
+        "samples/cellzone-merged-end-fill.hwpx",
+    ] {
+        let mut doc = open(path);
+        let places = plain(&doc, 3);
+        for (s, p) in places {
+            let length = doc.document().sections[s].paragraphs[p]
+                .text
+                .chars()
+                .count();
+            doc.create_table_native(s, p, length.min(2), 3, 2).unwrap();
+            assert_full_layout(&doc, &format!("{path}: a new table near paragraph {p}"));
+            let (host, control) = first(&doc, (s, p), is_table);
+            doc.insert_table_row_native(s, host, control, 0, true)
+                .unwrap();
+            assert_full_layout(&doc, &format!("{path}: a new row near paragraph {p}"));
+            doc.delete_table_control_native(s, host, control).unwrap();
+            assert_full_layout(&doc, &format!("{path}: a deleted table near paragraph {p}"));
+        }
+    }
+}

@@ -4,6 +4,9 @@ This is a fork of [rhwp](https://github.com/edwardkim/rhwp), an engine for HWP a
 Its aims are security, speed, pages that look the same as in Hancom's program, and easy work for people and agents.
 It does not take new versions of rhwp.
 
+It is for very long proposals and reports with complex tables and a lot of formatting, and for many agents that edit them at the same time.
+If you must choose between two tasks, take the one that helps these documents more. Measure with long documents, not only with short ones.
+
 ## Start here
 
 1. [README.md](README.md): what the engine does, and how it compares with rhwp.

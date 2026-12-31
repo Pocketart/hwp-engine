@@ -50,12 +50,20 @@ for (const pos of soon.positions) {
       () => full.wasm.insertTextInCellByPath(0, parent, path, 1, long), 1 + long.length]),
   ];
   let flowChanges = 0;
+  let keptPages = 0;
   for (const [edit, sameEdit, offset] of steps) {
     const effects = edit();
     sameEdit();
     caret = offset;
-    assert.equal(effects.documentPaginationPending, true, 'the page layout waits');
-    assert.equal(effects.needsIdleFlush, true);
+    assert.equal(effects.paginationCompleted, !effects.documentPaginationPending);
+    if (effects.documentPaginationPending) {
+      assert.equal(effects.needsIdleFlush, true, 'the page layout waits');
+    } else {
+      // A letter that keeps the lines keeps the pages, so nothing waits.
+      keptPages++;
+      assert.equal(effects.flowChanged, false);
+      assertSamePages(pagesOf(soon.wasm), pagesOf(full.wasm), 'the pages without a flush');
+    }
     if (effects.flowChanged) {
       flowChanges++;
     } else {
@@ -66,6 +74,7 @@ for (const pos of soon.positions) {
     assertSamePages(pagesOf(soon.wasm), pagesOf(full.wasm), 'the pages after the flush');
   }
   assert.ok(flowChanges > 0);
+  assert.ok(keptPages > 0);
 }
 
 // Undo and redo of commands, without a flush between them. A saved file has the letter.
@@ -73,7 +82,8 @@ const history = new CommandHistory();
 const [pos] = soon.positions;
 const before = pagesOf(soon.wasm);
 history.execute(new InsertTextCommand(at(pos, 0), 'z'), soon.wasm);
-assert.equal(history.consumeLastExecutionEffects().documentPaginationPending, true);
+const first = history.consumeLastExecutionEffects();
+assert.equal(first.paginationCompleted, !first.documentPaginationPending);
 assert.deepEqual(soon.wasm.doc.exportHwpx(), (() => {
   full.wasm.insertTextInCellByPath(0, pos.parentParaIndex, JSON.stringify(pos.cellPath), 0, 'z');
   return full.wasm.doc.exportHwpx();

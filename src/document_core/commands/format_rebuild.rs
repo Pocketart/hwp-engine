@@ -4,57 +4,52 @@
 //! the same, the measurements of the tables and lines stay correct, and only the formatted
 //! paragraph needs a new line composition. A comparison of the styles proves this each time.
 
-use super::table_compose::SavedLines;
 use crate::document_core::DocumentCore;
 use crate::model::style::HeadType;
-use crate::renderer::style_resolver::ResolvedStyleSet;
-use std::sync::Arc;
 
-/// What `rebuild_formatted_paragraph` needs from before the format.
-#[derive(Default)]
-pub(super) struct BeforeFormat {
-    lines: SavedLines,
-    /// The section has the bytes of its file, thus the format is its first edit.
+/// What a format of one body paragraph changes around it.
+pub(super) struct FormatChange {
+    /// The section had the bytes of its file, thus the format is its first edit.
     saved_body: bool,
+    /// The later paragraphs that moved. It comes from `recalculate_section_vpos`.
+    pub(super) moved: Vec<usize>,
 }
 
 impl DocumentCore {
-    /// Call this before the format changes the paragraph or `raw_stream`.
-    pub(super) fn lines_before_format(&self, section: usize, para: usize) -> BeforeFormat {
-        if self.batch_mode {
-            // The end of the batch lays out the section, without a comparison.
-            return BeforeFormat::default();
-        }
-        BeforeFormat {
-            lines: self.saved_lines_after(section, para),
+    /// Call this before the format changes `raw_stream`.
+    pub(super) fn before_format(&self, section: usize) -> FormatChange {
+        FormatChange {
             saved_body: (self.document.sections.get(section))
                 .is_some_and(|section| section.raw_stream.is_some()),
+            moved: Vec::new(),
         }
     }
 
     /// Makes the pages correct after a format of one body paragraph, outside of a batch.
     ///
     /// `shapes` has the paragraph shapes before and after the format. It is empty for a format
-    /// of letters. `resolved` has the styles of the document as it is now, if the caller has
-    /// them.
+    /// of letters.
     pub(super) fn rebuild_formatted_paragraph(
         &mut self,
         section: usize,
         para: usize,
         shapes: &[u16],
-        before: &BeforeFormat,
-        resolved: Option<Arc<ResolvedStyleSet>>,
+        change: &FormatChange,
     ) {
-        if !self.take_styles_of_format(shapes, resolved) {
+        if !self.take_styles_of_format(shapes) {
             self.rebuild_section(section);
             return;
         }
         self.flush_cell_format_vpos();
-        if self.repaint_formatted_paragraph(section, para, before.saved_body) {
+        if self.repaint_formatted_paragraph(section, para, change.saved_body) {
             return;
         }
-        self.recompose_formatted_paragraph(section, para);
-        self.compose_moved_paragraphs(section, para, &before.lines);
+        // The composition can read the position of a line.
+        for &moved in &change.moved {
+            self.compose_edited_paragraph(section, moved);
+            self.mark_paragraph_dirty(section, moved);
+        }
+        self.recompose_formatted_paragraph(section, para, !change.moved.is_empty());
         self.paginate();
     }
 
@@ -67,32 +62,44 @@ impl DocumentCore {
         control: usize,
         shapes: &[u16],
     ) {
-        if self.batch_mode {
+        // Other sections can show the same header.
+        if self.is_header_footer_control(section, para, control) {
             self.rebuild_section_deferred_in_batch(section, Some(shapes));
             return;
         }
-        // Other sections can show the same header.
-        if self.is_header_footer_control(section, para, control)
-            || !self.take_styles_of_format(shapes, None)
-        {
+        if self.batch_mode {
+            self.refresh_styles_in_batch(Some(shapes));
+            self.invalidate_page_tree_cache();
+            self.mark_section_dirty_in_object(section, para);
+            self.mark_paragraph_dirty(section, para);
+            return;
+        }
+        if !self.take_styles_of_format(shapes) {
             self.rebuild_section(section);
             return;
         }
         self.flush_cell_format_vpos();
-        self.recompose_formatted_paragraph(section, para);
+        self.recompose_formatted_paragraph(section, para, false);
         self.paginate();
     }
 
-    /// `recompose_paragraph` for a format. It handles each call as an edit of text, and an edit of
-    /// a paragraph with an object turns the rules for the saved layout off. A format that only
-    /// paints must keep them.
-    pub(super) fn recompose_formatted_paragraph(&mut self, section: usize, para: usize) {
+    /// `recompose_paragraph` for a format. `moves`: the text after the paragraph moves.
+    ///
+    /// The rules for the saved layout stay or go as after an edit of text. The saved document opens with these rules
+    /// again, and the pages on the screen must be the same as its pages. A format that only paints always keeps them.
+    pub(super) fn recompose_formatted_paragraph(
+        &mut self,
+        section: usize,
+        para: usize,
+        moves: bool,
+    ) {
         let only_paints = self.paint_only_section == Some(section);
         let saved = (self.document.sections.get(section))
             .and_then(|section| section.raw_provenance.as_ref())
             .map(|seal| seal.positions_kept)
             .filter(|_| only_paints);
-        self.recompose_paragraph(section, para);
+        let moves = self.compose_edited_paragraph(section, para) || moves;
+        self.mark_composed_paragraph_dirty(section, para, moves);
         let seal = (self.document.sections.get_mut(section))
             .and_then(|section| section.raw_provenance.as_mut());
         if let (Some(saved), Some(seal)) = (saved, seal) {
@@ -102,31 +109,19 @@ impl DocumentCore {
 
     /// Takes the new styles and keeps the measurements. False: the format can change something
     /// outside of its paragraph, and the caller must do the full work.
-    fn take_styles_of_format(
-        &mut self,
-        shapes: &[u16],
-        resolved: Option<Arc<ResolvedStyleSet>>,
-    ) -> bool {
+    pub(crate) fn take_styles_of_format(&mut self, shapes: &[u16]) -> bool {
         // A layout for a viewport composes its paragraphs again when it comes to them.
-        if self.viewport_layout.is_some() || self.format_changes_numbers(shapes) {
+        if self.viewport_layout.is_some()
+            || self.format_changes_numbers(shapes)
+            || !self.metrics_are_current()
+        {
             return false;
         }
-        let mut styles = resolved
-            .and_then(|styles| Arc::try_unwrap(styles).ok())
-            .unwrap_or_else(|| self.resolve_render_styles());
-        if !self.metrics_are_current() {
-            return false;
-        }
-        styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
-        if !styles.extends(&self.styles) {
-            return false;
-        }
-        self.take_styles_with_measures(styles);
-        true
+        self.take_styles_that_only_add()
     }
 
     /// The number of a paragraph depends on the paragraphs before it.
-    fn format_changes_numbers(&self, shapes: &[u16]) -> bool {
+    pub(super) fn format_changes_numbers(&self, shapes: &[u16]) -> bool {
         shapes.iter().any(|&id| {
             self.document
                 .doc_info

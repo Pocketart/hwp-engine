@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1008" viewBox="0 0 960 1008" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 980x faster. 14 formats in a document of 252 pages. Compared with rhwp.</title>
+<desc>Highlight: 980x faster. Color of the text: 980x faster. Strikethrough: 950x faster. Underline: 870x faster. Smaller letters: 9.9x faster. A new font: 9.9x faster. Bold: 9.7x faster. Superscript: 9.7x faster. Italic: 9.7x faster. A font of the document: 9.6x faster. Larger letters: 9.5x faster. Narrow letters: 9.3x faster. Plain letters again: 9.3x faster. More space between letters: 9.1x faster. rhwp is 1x</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="1008" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 980x faster.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">14 formats in a document of 252 pages. Compared with rhwp.</text>
+<g transform="translate(0 156)">
+<text x="52.0" y="20.5" font-size="19" fill="#f5f5f7" font-weight="600">Highlight</text>
+<rect x="314" y="0" width="416.0" height="28" rx="14" fill="url(#fire)"/>
+<text x="744.0" y="23" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">980x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="72.5" font-size="19" fill="#f5f5f7" font-weight="600">Color of the text</text>
+<rect x="314" y="52" width="415.6" height="28" rx="14" fill="url(#fire)"/>
+<text x="743.6" y="75" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">980x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="124.5" font-size="19" fill="#f5f5f7" font-weight="600">Strikethrough</text>
+<rect x="314" y="104" width="413.7" height="28" rx="14" fill="url(#fire)"/>
+<text x="741.7" y="127" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">950x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="176.5" font-size="19" fill="#f5f5f7" font-weight="600">Underline</text>
+<rect x="314" y="156" width="408.6" height="28" rx="14" fill="url(#fire)"/>
+<text x="736.6" y="179" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">870x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="228.5" font-size="19" fill="#f5f5f7" font-weight="600">Smaller letters</text>
+<rect x="314" y="208" width="144.3" height="28" rx="14" fill="url(#fire)"/>
+<text x="472.3" y="231" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="280.5" font-size="19" fill="#f5f5f7" font-weight="600">A new font</text>
+<rect x="314" y="260" width="144.0" height="28" rx="14" fill="url(#fire)"/>
+<text x="472.0" y="283" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="332.5" font-size="19" fill="#f5f5f7" font-weight="600">Bold</text>
+<rect x="314" y="312" width="143.3" height="28" rx="14" fill="url(#fire)"/>
+<text x="471.3" y="335" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="384.5" font-size="19" fill="#f5f5f7" font-weight="600">Superscript</text>
+<rect x="314" y="364" width="143.3" height="28" rx="14" fill="url(#fire)"/>
+<text x="471.3" y="387" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="436.5" font-size="19" fill="#f5f5f7" font-weight="600">Italic</text>
+<rect x="314" y="416" width="143.2" height="28" rx="14" fill="url(#fire)"/>
+<text x="471.2" y="439" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="488.5" font-size="19" fill="#f5f5f7" font-weight="600">A font of the document</text>
+<rect x="314" y="468" width="142.7" height="28" rx="14" fill="url(#fire)"/>
+<text x="470.7" y="491" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="540.5" font-size="19" fill="#f5f5f7" font-weight="600">Larger letters</text>
+<rect x="314" y="520" width="142.1" height="28" rx="14" fill="url(#fire)"/>
+<text x="470.1" y="543" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="592.5" font-size="19" fill="#f5f5f7" font-weight="600">Narrow letters</text>
+<rect x="314" y="572" width="140.9" height="28" rx="14" fill="url(#fire)"/>
+<text x="468.9" y="595" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="644.5" font-size="19" fill="#f5f5f7" font-weight="600">Plain letters again</text>
+<rect x="314" y="624" width="140.8" height="28" rx="14" fill="url(#fire)"/>
+<text x="468.8" y="647" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="696.5" font-size="19" fill="#f5f5f7" font-weight="600">More space between letters</text>
+<rect x="314" y="676" width="139.8" height="28" rx="14" fill="url(#fire)"/>
+<text x="467.8" y="699" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="748.5" font-size="19" fill="#98989d" font-weight="600">rhwp</text>
+<rect x="314" y="728" width="41.8" height="28" rx="14" fill="#6e6e73"/>
+<text x="369.8" y="751" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>
+</g>
+<text x="52.0" y="952.0" font-size="13.5" fill="#98989d" >Waste plan, three letters in plain text. Medians, measured in Node.js. All pages are correct after each format.</text>
+<text x="52.0" y="972.0" font-size="13.5" fill="#98989d" >The bars are not to scale, so that you can see all of them. The numbers are the measured ones.</text>
+</svg>

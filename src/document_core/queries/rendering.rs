@@ -5295,31 +5295,27 @@ impl DocumentCore {
         }
     }
 
-    /// 단일 문단만 재조판한다.
+    /// Compose one paragraph again. The section needs new pages after it.
     pub(crate) fn recompose_paragraph(&mut self, section_idx: usize, para_idx: usize) {
-        self.invalidate_page_tree_cache();
         let moves = self.compose_edited_paragraph(section_idx, para_idx);
+        self.mark_composed_paragraph_dirty(section_idx, para_idx, moves);
+    }
+
+    /// The end of [`Self::recompose_paragraph`]. `moves` comes from
+    /// [`Self::compose_edited_paragraph`].
+    pub(crate) fn mark_composed_paragraph_dirty(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        moves: bool,
+    ) {
+        self.invalidate_page_tree_cache();
         self.mark_section_dirty_here(section_idx, para_idx..=para_idx, moves);
         self.mark_paragraph_dirty(section_idx, para_idx);
     }
 
-    pub(crate) fn recompose_body_paragraph_on_page(
-        &mut self,
-        section_idx: usize,
-        para_idx: usize,
-        page: u32,
-        kept: Option<PageBeforeEdit>,
-    ) -> Option<FocusedPageTreePatch> {
-        let moves = self.compose_edited_paragraph(section_idx, para_idx);
-        self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
-        self.mark_paragraph_dirty(section_idx, para_idx);
-        self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx, moves);
-        self.invalidate_page_tree_cache_page(page);
-        self.keep_page_after_edit(page, section_idx, para_idx, kept?)
-    }
-
     /// Returns true if the paragraph can have a new height.
-    fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) -> bool {
+    pub(crate) fn compose_edited_paragraph(&mut self, section_idx: usize, para_idx: usize) -> bool {
         if self.viewport_layout.is_some() && para_idx >= self.composed[section_idx].len() {
             // The edited source will be composed when this paragraph is reached.
             return true;
@@ -5341,7 +5337,7 @@ impl DocumentCore {
         lines(&old) != lines(&self.composed[section_idx][para_idx])
     }
 
-    /// composed 벡터에 새 문단 항목을 삽입한다 (문단 분할/붙여넣기 후).
+    /// Call this after an edit added this paragraph.
     pub(crate) fn insert_composed_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
         if self.viewport_layout.is_some() && para_idx > self.composed[section_idx].len() {
@@ -5358,22 +5354,18 @@ impl DocumentCore {
         let composed = compose_paragraph_with_horizontal_shaping(para, &self.styles);
         self.composed[section_idx].insert(para_idx, composed);
         self.mark_section_dirty_here(section_idx, para_idx.saturating_sub(1)..=para_idx, true);
-        // measured_sections: 인덱스 조정으로 기존 측정값 재사용 (전체 재측정 회피)
+        // The measurements of the other paragraphs stay.
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_insert(para_idx);
         }
-        // dirty_paragraphs: 삽입된 문단과 분할 원본만 dirty 표시
-        if section_idx < self.dirty_paragraphs.len() {
+        // Without a list, an edit before this one asks for the measurements of all paragraphs.
+        if let Some(Some(bits)) = self.dirty_paragraphs.get_mut(section_idx) {
             let para_count = self.document.sections[section_idx].paragraphs.len();
-            let bits =
-                self.dirty_paragraphs[section_idx].get_or_insert_with(|| vec![false; para_count]);
-            // 기존 비트맵에 삽입 위치 추가 (후속 인덱스 shift)
             if para_idx <= bits.len() {
                 bits.insert(para_idx, true);
             }
-            // 비트맵 길이를 문단 수에 맞춤
             bits.resize(para_count, false);
-            // 분할 원본 문단도 dirty
+            // The paragraph before can be the first half of a split one.
             if para_idx > 0 {
                 bits[para_idx - 1] = true;
             }
@@ -5385,7 +5377,7 @@ impl DocumentCore {
         self.para_offset[section_idx] += 1;
     }
 
-    /// composed 벡터에서 문단 항목을 제거한다 (문단 병합/삭제 후).
+    /// Call this after an edit removed this paragraph.
     pub(crate) fn remove_composed_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.invalidate_page_tree_cache();
         if para_idx < self.composed[section_idx].len() {
@@ -5393,20 +5385,17 @@ impl DocumentCore {
         }
         let joined = para_idx.saturating_sub(1);
         self.mark_section_dirty_here(section_idx, joined..=joined, true);
-        // measured_sections: 인덱스 조정으로 기존 측정값 재사용
+        // The measurements of the other paragraphs stay.
         if section_idx < self.measured_sections.len() {
             self.measured_sections[section_idx].shift_for_remove(para_idx);
         }
-        // dirty_paragraphs: 병합 대상 문단만 dirty 표시
-        if section_idx < self.dirty_paragraphs.len() {
+        if let Some(Some(bits)) = self.dirty_paragraphs.get_mut(section_idx) {
             let para_count = self.document.sections[section_idx].paragraphs.len();
-            let bits =
-                self.dirty_paragraphs[section_idx].get_or_insert_with(|| vec![false; para_count]);
             if para_idx < bits.len() {
                 bits.remove(para_idx);
             }
             bits.resize(para_count, false);
-            // 병합 결과 문단 dirty
+            // The joined paragraph.
             if para_idx < bits.len() {
                 bits[para_idx] = true;
             }
@@ -5419,6 +5408,53 @@ impl DocumentCore {
             self.para_offset.push(0);
         }
         self.para_offset[section_idx] -= 1;
+    }
+
+    /// Call this after an undo put the paragraphs `new` in the place of the paragraphs `old`.
+    pub(crate) fn replace_composed_paragraphs(
+        &mut self,
+        section_idx: usize,
+        old: std::ops::Range<usize>,
+        new: std::ops::Range<usize>,
+    ) {
+        let section = &self.document.sections[section_idx];
+        let _tabs =
+            (self.styles).section_tab_scope(section.section_def.default_tab_spacing, self.dpi);
+        let composed = (section.paragraphs[new.clone()].iter())
+            .map(|para| compose_paragraph_with_horizontal_shaping(para, &self.styles));
+        self.composed[section_idx].splice(old.clone(), composed);
+        // The measurements of the other paragraphs stay.
+        // A table at the same place stays not lower than it was in the opened file.
+        if let Some(measured) = self.measured_sections.get_mut(section_idx) {
+            if old.len() != new.len() {
+                measured.replace_paragraphs(old.clone(), new.len());
+            }
+        }
+        // Without a list, an edit before this one asks for the measurements of all paragraphs.
+        if let Some(Some(bits)) = self.dirty_paragraphs.get_mut(section_idx) {
+            let end = old.end.min(bits.len());
+            let start = old.start.min(end);
+            bits.splice(start..end, std::iter::repeat_n(true, new.len()));
+            // The rows of a table on two saved pages depend on the paragraph after the table.
+            if let Some(before) = start.checked_sub(1) {
+                bits[before] = true;
+            }
+        }
+    }
+
+    /// For an undo that says which paragraphs it changed. The section already has the mark of the
+    /// snapshot that tells if its saved layout is valid.
+    pub(crate) fn mark_restored_section(&mut self, section_idx: usize, other_rules: bool) {
+        let mut known = self.render_normalization.edits.take(section_idx);
+        self.dirty_sections[section_idx] = true;
+        self.invalidate_render_normalization_section(section_idx);
+        if other_rules {
+            known = super::section_edits::Known {
+                measure_all: true,
+                ..Default::default()
+            };
+        }
+        self.render_normalization.edits.restore(section_idx, known);
     }
 
     pub(crate) fn table_text_reflowed_path_exists(
@@ -5521,6 +5557,9 @@ impl DocumentCore {
     ) -> super::super::table_reflow_owners::TableReflowSnapshot {
         let mut paths = super::super::table_reflow_owners::TableReflowSnapshot::new();
         let owners = &self.render_normalization.text_reflowed_tables;
+        if owners.is_empty() {
+            return paths;
+        }
         for (section_index, section) in self.document.sections.iter().enumerate() {
             for (paragraph_index, paragraph) in section.paragraphs.iter().enumerate() {
                 for (control_index, control) in paragraph.controls.iter().enumerate() {
@@ -5618,7 +5657,7 @@ impl DocumentCore {
         self.invalidate_page_tree_cache();
         self.overflow_links_cache.borrow_mut().clear();
         self.paginate();
-        self.sync_loaded_frame_text_balance();
+        self.forget_loaded_frame_text_balance();
     }
 
     /// Batch 모드가 아닐 때만 paginate를 실행한다.
@@ -5949,9 +5988,18 @@ impl DocumentCore {
         self.pending_pagination_job.take().is_some()
     }
 
-    /// 저장/인쇄/명시 flush용 동기 barrier. resumable job을 끝까지 drain하고,
-    /// 시작 불가 또는 stale이면 기존 full pagination으로 복구한다.
+    /// Complete all pages now, for a save, a print or a question about pages. This ends a job that
+    /// makes the pages in steps. If no such job is possible, it makes all pages again. If no edit
+    /// needs new pages, there is no work.
     pub fn flush_deferred_pagination(&mut self) -> DeferredPaginationStepResult {
+        if self.pages_are_current() {
+            return DeferredPaginationStepResult {
+                state: DeferredPaginationJobState::Complete,
+                revision: self.deferred_pagination_revision,
+                fragments_processed: 0,
+                page_count: self.page_count(),
+            };
+        }
         if self.pending_pagination_job.is_none() {
             let begin = self.begin_deferred_pagination(usize::MAX);
             if begin.state != DeferredPaginationJobState::Pending {
@@ -5976,6 +6024,16 @@ impl DocumentCore {
                 page_count: self.page_count(),
             }
         }
+    }
+
+    /// No edit after the last layout needs new pages.
+    pub(crate) fn pages_are_current(&self) -> bool {
+        self.pending_pagination_job.is_none()
+            && self.deferred_pagination_descriptor.is_none()
+            && self.viewport_layout.is_none()
+            && self.pagination.len() == self.document.sections.len()
+            && self.dirty_sections.len() == self.document.sections.len()
+            && !self.dirty_sections.contains(&true)
     }
 
     pub(crate) fn paginate_if_needed(&mut self) {
@@ -6063,9 +6121,6 @@ impl DocumentCore {
         if self.dirty_sections.iter().all(|&dirty| dirty) {
             crate::diagnostics::browser_width_counters::record_full_layout();
         }
-        let all_new = self.measured_tables.is_empty() && self.dirty_sections.iter().all(|&d| d);
-        self.edit_styles
-            .pages_get(self.effective_layout_profile(), all_new);
         let sec_count = self.document.sections.len().max(1);
         let empty_breaks: Vec<std::collections::HashSet<usize>> = {
             let mut out = storage.vec(sec_count)?;
@@ -6453,16 +6508,20 @@ impl DocumentCore {
             let profile = self.section_layout_profile(idx);
             measurer.set_session_edited(profile.session_edited());
             measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
+            let (kept_measures, edited) = (
+                &self.render_normalization.kept_measures,
+                profile.session_edited(),
+            );
             let kept_measures = if keeps_pages {
-                self.render_normalization.kept_measures.same_pass(idx)
+                kept_measures.same_pass(idx, edited)
             } else {
-                self.render_normalization.kept_measures.begin_pass(idx)
+                kept_measures.begin_pass(idx, edited)
             };
             // A viewport measures a section in parts and keeps those itself.
+            let measures_all = self.measured_sections[idx].fallback_paragraphs.is_empty()
+                || self.paragraphs_to_measure(idx).is_none();
             if viewport.is_none() {
-                if self.measured_sections[idx].fallback_paragraphs.is_empty()
-                    || self.paragraphs_to_measure(idx).is_none()
-                {
+                if measures_all {
                     kept_measures.measures_all_tables();
                 }
                 measurer.keep_measures_in(&kept_measures);
@@ -7149,6 +7208,11 @@ impl DocumentCore {
             known.saved_rules = !section.layout_edited();
             known.measure_all = false;
             if !keeps_pages {
+                // A layout from the top that measures all has nothing from the layout before it.
+                let all_new = measures_all && known.change.is_none() && viewport.is_none();
+                if all_new || known.profile_of_pages != Some(profile) {
+                    known.profile_of_pages = all_new.then_some(profile);
+                }
                 known.change =
                     (viewport.is_none()).then_some(super::section_edits::Change::NOTHING);
             }
@@ -7349,7 +7413,7 @@ impl DocumentCore {
         let additional = sec_count.saturating_sub(previous.len());
         storage.reserve(&mut previous, additional)?;
         previous.resize_with(sec_count, || None);
-        let mut out = storage.vec(sec_count)?;
+        let mut out: Vec<Option<super::super::RenderNormalizedSection>> = storage.vec(sec_count)?;
         let document_profile = profile;
         // Each section is tried with a window around the edit first, and then as a whole.
         for (idx, whole) in (0..sec_count).flat_map(|idx| [(idx, false), (idx, true)]) {
@@ -7747,6 +7811,15 @@ impl DocumentCore {
                 }
             }
             if no_copy && window.as_ref().is_none_or(|window| !window.has_copy) {
+                if let (Some(copy), Some(dirty)) =
+                    (&previous[idx], self.dirty_paragraphs.get_mut(idx))
+                {
+                    super::copy_window::mark_other_tables(
+                        dirty,
+                        &copy.paragraphs,
+                        &section.paragraphs,
+                    );
+                }
                 self.render_normalization.edits.keep_facts(
                     idx,
                     window.as_ref(),
@@ -7935,6 +8008,14 @@ impl DocumentCore {
                 );
                 storage.push(&mut out, Some(copy))?;
                 continue;
+            }
+            if let Some(dirty) = self.dirty_paragraphs.get_mut(idx) {
+                let before = previous[idx].as_ref().map(|copy| &copy.paragraphs[..]);
+                super::copy_window::mark_other_tables(
+                    dirty,
+                    before.unwrap_or(&section.paragraphs),
+                    &np,
+                );
             }
             self.render_normalization
                 .edits
@@ -9909,11 +9990,14 @@ impl DocumentCore {
                 .map(|page| page.layout.body_area.height)
         });
         let first = heights.next();
-        self.layout_engine.draw_with_kept_measures(
-            heights
-                .all(|height| Some(height) == first)
-                .then_some((&self.render_normalization.kept_measures, sec_idx)),
-        );
+        let same_height = heights.all(|height| Some(height) == first);
+        let edited = self.section_layout_profile(sec_idx).session_edited();
+        self.layout_engine
+            .draw_with_kept_measures(same_height.then_some((
+                &self.render_normalization.kept_measures,
+                sec_idx,
+                edited,
+            )));
         let sec_page_offset: usize = self
             .pagination
             .iter()

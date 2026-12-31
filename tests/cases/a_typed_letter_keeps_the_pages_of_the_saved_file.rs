@@ -123,6 +123,21 @@ fn a_letter_beside_a_picture_in_the_text_keeps_the_pages() {
     assert_same_pages(path, "a letter beside a picture", &doc, &again);
 }
 
+/// The format moves the lines of the paragraphs after it, and one of them has an object.
+#[test]
+fn a_format_that_moves_lines_gives_the_pages_of_the_saved_file() {
+    let path = "samples/exam_kor.hwp";
+    for format in [r#"{"fontSize":700}"#, r#"{"fontSize":2000}"#] {
+        let mut doc = open(path);
+        for (section, para) in [(0, 60), (2, 55)] {
+            doc.apply_char_format_native(section, para, 4, 7, format)
+                .unwrap();
+        }
+        let file = open_again(&mut doc);
+        assert_same_pages(path, format, &doc, &file);
+    }
+}
+
 /// The first letter in a cell turns the rules for the saved layout off. The heights that the engine
 /// measured with these rules were still in use for the other tables of the section.
 #[test]

@@ -79,28 +79,34 @@ fn issue_3315_image_key_survives_text_edits() {
 }
 
 #[test]
-fn issue_3315_image_key_changes_after_snapshot_restore() {
+fn issue_3315_image_key_survives_a_restore_with_the_same_images() {
+    let mut doc = open_sample();
+    let before = image_keys(&doc);
+    let id = doc.save_snapshot_native();
+    doc.insert_text_native(0, 0, 0, "a").expect("insert text");
+    doc.restore_snapshot_native(id).expect("restore snapshot");
+    assert_eq!(before, image_keys(&doc));
+}
+
+/// After a restore, the same number can mean a different image. Thus the reader must not use its old one.
+#[test]
+fn issue_3315_image_key_changes_after_a_restore_with_other_images() {
     let mut doc = open_sample();
     let before = image_keys(&doc);
 
     let id = doc.save_snapshot_native();
+    insert_tiger(&mut doc);
     doc.restore_snapshot_native(id).expect("restore snapshot");
     let after = image_keys(&doc);
 
-    assert_eq!(before.len(), after.len(), "그림 개수는 그대로여야 한다");
-    assert_ne!(
-        before, after,
-        "스냅샷 복원은 같은 bin_data_id 가 다른 그림을 가리키게 만들 수 있으므로 \
-         키가 갱신돼야 한다"
-    );
+    assert_eq!(before.len(), after.len());
+    assert_ne!(before, after);
 }
 
-#[test]
-fn issue_3315_distinct_images_get_distinct_keys() {
+fn insert_tiger(doc: &mut rhwp::wasm_api::HwpDocument) {
     let repo_root = env!("CARGO_MANIFEST_DIR");
     let jpeg = std::fs::read(std::path::Path::new(repo_root).join("samples/images/tiger01.jpg"))
         .expect("read tiger01.jpg");
-    let mut doc = open_sample();
     doc.insert_picture_native(
         0,
         0,
@@ -117,6 +123,12 @@ fn issue_3315_distinct_images_get_distinct_keys() {
         None,
     )
     .expect("insert picture");
+}
+
+#[test]
+fn issue_3315_distinct_images_get_distinct_keys() {
+    let mut doc = open_sample();
+    insert_tiger(&mut doc);
 
     let keys = image_keys(&doc);
     let unique: std::collections::BTreeSet<&String> = keys.iter().collect();

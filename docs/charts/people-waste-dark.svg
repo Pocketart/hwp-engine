@@ -1,70 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="606" viewBox="0 0 840 606" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
-<title>20 people edit one document of 252 pages</title>
-<desc>Type a letter: rhwp 47 ms, rocket-hwp 18 ms. New paragraph: rhwp 47 ms, rocket-hwp 17 ms. Bold letters: rhwp 177 ms, rocket-hwp 18 ms. Make a table: rhwp 181 ms, rocket-hwp 157 ms. Letter in that table: rhwp 49 ms, rocket-hwp 19 ms. Add a row: rhwp 181 ms, rocket-hwp 41 ms. Delete the table: rhwp 180 ms, rocket-hwp 54 ms. Put in a picture: rhwp 49 ms, rocket-hwp 23 ms. Paste three pages: rhwp 63 ms, rocket-hwp 23 ms. Delete three pages: rhwp 59 ms, rocket-hwp 21 ms</desc>
-<text x="0.0" y="20.0" fill="#efefef" font-size="17" font-weight="600">20 people edit one document of 252 pages</text>
-<text x="0.0" y="41.0" fill="#9c9c9c">Waste plan. In Node.js, all pages are correct after each step. Median in ms, shorter is better.</text>
-<rect x="0" y="57" width="12" height="12" rx="3" fill="#338ced"/>
-<text x="18.0" y="67.5" fill="#efefef">rhwp</text>
-<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#e76624"/>
-<text x="87.6" y="67.5" fill="#efefef">rocket-hwp</text>
-<line x1="206.0" x2="206.0" y1="88" y2="572" stroke="#474747"/>
-<text x="206.0" y="590.0" fill="#9c9c9c" text-anchor="middle">0 ms</text>
-<line x1="346.0" x2="346.0" y1="88" y2="572" stroke="#303030"/>
-<text x="346.0" y="590.0" fill="#9c9c9c" text-anchor="middle">50</text>
-<line x1="486.0" x2="486.0" y1="88" y2="572" stroke="#303030"/>
-<text x="486.0" y="590.0" fill="#9c9c9c" text-anchor="middle">100</text>
-<line x1="626.0" x2="626.0" y1="88" y2="572" stroke="#303030"/>
-<text x="626.0" y="590.0" fill="#9c9c9c" text-anchor="middle">150</text>
-<line x1="766.0" x2="766.0" y1="88" y2="572" stroke="#303030"/>
-<text x="766.0" y="590.0" fill="#9c9c9c" text-anchor="middle">200</text>
-<text x="194.0" y="119.5" fill="#efefef" text-anchor="end">Type a letter</text>
-<path d="M206 100h128.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-128.9z" fill="#338ced"/>
-<text x="344.9" y="111.0" fill="#efefef" font-size="12">47</text>
-<path d="M206 116h45.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-45.6z" fill="#e76624"/>
-<text x="261.6" y="127.0" fill="#efefef" font-size="12">18</text>
-<text x="194.0" y="167.5" fill="#efefef" text-anchor="end">New paragraph</text>
-<path d="M206 148h127.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-127.3z" fill="#338ced"/>
-<text x="343.3" y="159.0" fill="#efefef" font-size="12">47</text>
-<path d="M206 164h43.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-43.2z" fill="#e76624"/>
-<text x="259.2" y="175.0" fill="#efefef" font-size="12">17</text>
-<text x="194.0" y="215.5" fill="#efefef" text-anchor="end">Bold letters</text>
-<path d="M206 196h492.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-492.2z" fill="#338ced"/>
-<text x="708.2" y="207.0" fill="#efefef" font-size="12">177</text>
-<path d="M206 212h45.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-45.9z" fill="#e76624"/>
-<text x="261.9" y="223.0" fill="#efefef" font-size="12">18</text>
-<text x="194.0" y="263.5" fill="#efefef" text-anchor="end">Make a table</text>
-<path d="M206 244h502.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-502.6z" fill="#338ced"/>
-<text x="718.6" y="255.0" fill="#efefef" font-size="12">181</text>
-<path d="M206 260h436.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-436.1z" fill="#e76624"/>
-<text x="652.1" y="271.0" fill="#efefef" font-size="12">157</text>
-<text x="194.0" y="311.5" fill="#efefef" text-anchor="end">Letter in that table</text>
-<path d="M206 292h133.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-133.0z" fill="#338ced"/>
-<text x="349.0" y="303.0" fill="#efefef" font-size="12">49</text>
-<path d="M206 308h48.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-48.1z" fill="#e76624"/>
-<text x="264.1" y="319.0" fill="#efefef" font-size="12">19</text>
-<text x="194.0" y="359.5" fill="#efefef" text-anchor="end">Add a row</text>
-<path d="M206 340h503.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-503.9z" fill="#338ced"/>
-<text x="719.9" y="351.0" fill="#efefef" font-size="12">181</text>
-<path d="M206 356h109.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-109.4z" fill="#e76624"/>
-<text x="325.4" y="367.0" fill="#efefef" font-size="12">41</text>
-<text x="194.0" y="407.5" fill="#efefef" text-anchor="end">Delete the table</text>
-<path d="M206 388h500.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-500.9z" fill="#338ced"/>
-<text x="716.9" y="399.0" fill="#efefef" font-size="12">180</text>
-<path d="M206 404h148.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-148.0z" fill="#e76624"/>
-<text x="364.0" y="415.0" fill="#efefef" font-size="12">54</text>
-<text x="194.0" y="455.5" fill="#efefef" text-anchor="end">Put in a picture</text>
-<path d="M206 436h132.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-132.1z" fill="#338ced"/>
-<text x="348.1" y="447.0" fill="#efefef" font-size="12">49</text>
-<path d="M206 452h59.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-59.0z" fill="#e76624"/>
-<text x="275.0" y="463.0" fill="#efefef" font-size="12">23</text>
-<text x="194.0" y="503.5" fill="#efefef" text-anchor="end">Paste three pages</text>
-<path d="M206 484h171.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-171.0z" fill="#338ced"/>
-<text x="387.0" y="495.0" fill="#efefef" font-size="12">63</text>
-<path d="M206 500h61.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-61.0z" fill="#e76624"/>
-<text x="277.0" y="511.0" fill="#efefef" font-size="12">23</text>
-<text x="194.0" y="551.5" fill="#efefef" text-anchor="end">Delete three pages</text>
-<path d="M206 532h159.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-159.9z" fill="#338ced"/>
-<text x="375.9" y="543.0" fill="#efefef" font-size="12">59</text>
-<path d="M206 548h55.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-55.1z" fill="#e76624"/>
-<text x="271.1" y="559.0" fill="#efefef" font-size="12">21</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1006" viewBox="0 0 960 1006" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>20 people edit one document of 252 pages. Milliseconds. Shorter is better.</title>
+<desc>Type a letter: rhwp 48 ms, rocket-hwp 0.03 ms. New paragraph: rhwp 47 ms, rocket-hwp 19 ms. Bold letters: rhwp 180 ms, rocket-hwp 19 ms. Make a table: rhwp 182 ms, rocket-hwp 18 ms. Letter in that table: rhwp 49 ms, rocket-hwp 9.8 ms. Add a row: rhwp 186 ms, rocket-hwp 18 ms. Delete the table: rhwp 183 ms, rocket-hwp 17 ms. Put in a picture: rhwp 49 ms, rocket-hwp 17 ms. Paste three pages: rhwp 64 ms, rocket-hwp 21 ms. Delete three pages: rhwp 59 ms, rocket-hwp 21 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="1006" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">20 people edit one document of 252 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#6e6e73"/>
+<text x="349.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rocket-hwp</text>
+<text x="52.0" y="73.0" font-size="19" fill="#f5f5f7" font-weight="600">Type a letter</text>
+<rect x="314" y="44" width="129.9" height="20" rx="10" fill="#6e6e73"/>
+<text x="454.9" y="60.0" font-size="17" fill="#98989d" font-weight="500">48</text>
+<rect x="314" y="69" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="85.0" font-size="17" fill="#f5f5f7" font-weight="700">0.03</text>
+<text x="52.0" y="149.0" font-size="19" fill="#f5f5f7" font-weight="600">New paragraph</text>
+<rect x="314" y="120" width="126.8" height="20" rx="10" fill="#6e6e73"/>
+<text x="451.8" y="136.0" font-size="17" fill="#98989d" font-weight="500">47</text>
+<rect x="314" y="145" width="50.8" height="20" rx="10" fill="url(#fire)"/>
+<text x="375.8" y="161.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="225.0" font-size="19" fill="#f5f5f7" font-weight="600">Bold letters</text>
+<rect x="314" y="196" width="483.1" height="20" rx="10" fill="#6e6e73"/>
+<text x="808.1" y="212.0" font-size="17" fill="#98989d" font-weight="500">180</text>
+<rect x="314" y="221" width="49.6" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.6" y="237.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="301.0" font-size="19" fill="#f5f5f7" font-weight="600">Make a table</text>
+<rect x="314" y="272" width="489.1" height="20" rx="10" fill="#6e6e73"/>
+<text x="814.1" y="288.0" font-size="17" fill="#98989d" font-weight="500">182</text>
+<rect x="314" y="297" width="49.6" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.6" y="313.0" font-size="17" fill="#f5f5f7" font-weight="700">18</text>
+<text x="52.0" y="377.0" font-size="19" fill="#f5f5f7" font-weight="600">Letter in that table</text>
+<rect x="314" y="348" width="132.0" height="20" rx="10" fill="#6e6e73"/>
+<text x="457.0" y="364.0" font-size="17" fill="#98989d" font-weight="500">49</text>
+<rect x="314" y="373" width="26.1" height="20" rx="10" fill="url(#fire)"/>
+<text x="351.1" y="389.0" font-size="17" fill="#f5f5f7" font-weight="700">9.8</text>
+<text x="52.0" y="453.0" font-size="19" fill="#f5f5f7" font-weight="600">Add a row</text>
+<rect x="314" y="424" width="498.0" height="20" rx="10" fill="#6e6e73"/>
+<text x="823.0" y="440.0" font-size="17" fill="#98989d" font-weight="500">186</text>
+<rect x="314" y="449" width="47.7" height="20" rx="10" fill="url(#fire)"/>
+<text x="372.7" y="465.0" font-size="17" fill="#f5f5f7" font-weight="700">18</text>
+<text x="52.0" y="529.0" font-size="19" fill="#f5f5f7" font-weight="600">Delete the table</text>
+<rect x="314" y="500" width="489.9" height="20" rx="10" fill="#6e6e73"/>
+<text x="814.9" y="516.0" font-size="17" fill="#98989d" font-weight="500">183</text>
+<rect x="314" y="525" width="45.8" height="20" rx="10" fill="url(#fire)"/>
+<text x="370.8" y="541.0" font-size="17" fill="#f5f5f7" font-weight="700">17</text>
+<text x="52.0" y="605.0" font-size="19" fill="#f5f5f7" font-weight="600">Put in a picture</text>
+<rect x="314" y="576" width="130.5" height="20" rx="10" fill="#6e6e73"/>
+<text x="455.5" y="592.0" font-size="17" fill="#98989d" font-weight="500">49</text>
+<rect x="314" y="601" width="46.2" height="20" rx="10" fill="url(#fire)"/>
+<text x="371.2" y="617.0" font-size="17" fill="#f5f5f7" font-weight="700">17</text>
+<text x="52.0" y="681.0" font-size="19" fill="#f5f5f7" font-weight="600">Paste three pages</text>
+<rect x="314" y="652" width="171.0" height="20" rx="10" fill="#6e6e73"/>
+<text x="496.0" y="668.0" font-size="17" fill="#98989d" font-weight="500">64</text>
+<rect x="314" y="677" width="56.2" height="20" rx="10" fill="url(#fire)"/>
+<text x="381.2" y="693.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="52.0" y="757.0" font-size="19" fill="#f5f5f7" font-weight="600">Delete three pages</text>
+<rect x="314" y="728" width="157.9" height="20" rx="10" fill="#6e6e73"/>
+<text x="482.9" y="744.0" font-size="17" fill="#98989d" font-weight="500">59</text>
+<rect x="314" y="753" width="55.9" height="20" rx="10" fill="url(#fire)"/>
+<text x="380.9" y="769.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+</g>
+<text x="52.0" y="970.0" font-size="13.5" fill="#98989d" >Waste plan. Medians, measured in Node.js. All pages are correct after each step.</text>
 </svg>

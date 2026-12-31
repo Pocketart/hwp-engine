@@ -1,15 +1,15 @@
-//! 한컴이 문서를 열면서 수식의 정렬 방식을 결정하는 경계를 보존한다.
+//! Hancom's program selects the alignment of equations one time, when it opens a document.
 
 use crate::model::control::{Control, Equation};
 use crate::model::document::Document;
 use crate::model::identity::walk::{walk, walk_ref, Node, RefNode};
 
-/// 본문이 없는 MATRIX가 문서에 있으면 EQALIGN은 행별 원점을 소비한다.
-/// 동일한 6쪽 저장본에서 마지막 수식만 MATRIX, MATRIX{}, 정상 MATRIX,
-/// PILE, EQALIGN으로 바꾸어 한컴 Print를 비교했다. 앞쪽 동일 수식의
-/// 두 행이 원점을 공유한 것은 MATRIX의 본문이 비었거나 빠진 경우다.
-/// 다른 문서는 &의 공통 열 정렬을 유지한다.
-pub(crate) fn prepare(document: &mut Document) {
+/// If a document contains a MATRIX without a body, each row of an EQALIGN starts at its own place.
+/// In all other documents, the `&` signs of the rows are below each other. This comes from prints
+/// of Hancom's program: one document of 6 pages with five different last equations.
+///
+/// Returns the sections with an equation that looks different now.
+pub(crate) fn prepare(document: &mut Document) -> Vec<usize> {
     let mut has_incomplete_matrix = false;
     let mut uses_alignment = false;
     for section in &document.sections {
@@ -36,26 +36,34 @@ pub(crate) fn prepare(document: &mut Document) {
             walk_ref(&master.paragraphs, &crate::storage::Unbounded, &mut collect).unwrap();
         }
     }
+    let mut sections = Vec::new();
     if !uses_alignment {
-        return;
+        return sections;
     }
-    for section in &mut document.sections {
+    for (index, section) in document.sections.iter_mut().enumerate() {
+        let mut changed = false;
         let mut apply = |node: &mut Node<'_>| {
             if let Node::Control(Control::Equation(equation)) = node {
-                equation.align_equation_rows_independently = has_incomplete_matrix
+                let independent = has_incomplete_matrix
                     && is_current_equation(equation)
                     && super::document_script::contains_command_candidate(
                         &equation.script,
                         b"EQALIGN",
                     );
+                changed |= equation.align_equation_rows_independently != independent;
+                equation.align_equation_rows_independently = independent;
             }
             Ok(())
         };
-        walk(&mut section.paragraphs, &mut apply).expect("수식 배치 표시만 갱신한다");
+        walk(&mut section.paragraphs, &mut apply).expect("the function changes no node");
         for master in &mut section.section_def.master_pages {
-            walk(&mut master.paragraphs, &mut apply).expect("수식 배치 표시만 갱신한다");
+            walk(&mut master.paragraphs, &mut apply).expect("the function changes no node");
+        }
+        if changed {
+            sections.push(index);
         }
     }
+    sections
 }
 
 fn is_current_equation(equation: &Equation) -> bool {

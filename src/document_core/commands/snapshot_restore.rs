@@ -3,11 +3,16 @@
 //! The caller does not tell what is different. A comparison of the snapshot with the document
 //! finds it, because a wrong answer gives wrong pages.
 
+use crate::document_core::shared_snapshot::{Like, SharedDocument, SharedParagraph};
 use crate::document_core::table_reflow_owners::TableReflowSnapshot;
 use crate::document_core::DocumentCore;
-use crate::model::document::{DocInfo, Document, Section};
+use crate::model::control::Control;
+use crate::model::document::{DocInfo, Document};
+use crate::model::identity::walk::{walk_ref, RefNode};
+use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::same::Same;
 use crate::renderer::equation;
+use std::ops::Range;
 
 /// True if one table is the start of the other. A number that is in both tables then means the
 /// same. An edit adds its new entries at the end.
@@ -16,39 +21,40 @@ fn one_starts_with_other<T: Same>(a: &[T], b: &[T]) -> bool {
     a[..length].same(&b[..length])
 }
 
-/// True if the two documents are different only in ways that `changed_sections` or the resolved
-/// styles tell. A document is taken apart without `..`, so that a new field needs a decision.
-fn same_outside_of_text(a: &Document, b: &Document) -> bool {
+/// True if the document is different from the snapshot only in ways that `SectionChange` or the
+/// resolved styles tell. A document is taken apart without `..`, so that a new field needs a decision.
+fn same_outside_of_text(target: &SharedDocument, now: &Document) -> bool {
     let Document {
         header,
         doc_properties,
-        doc_info,
+        doc_info: _,
         sections: _,
         preview: _,
-        bin_data_content,
+        bin_data_content: _,
         extra_streams,
         hwpx_aux_entries,
         is_hwp3_variant,
         is_hwpx_variant,
         provenance,
         memo_parents,
-    } = a;
+    } = &*target.rest;
     let mut properties = doc_properties.clone();
     // Each edit changes the saved caret, and pages do not show it.
-    properties.raw_data.clone_from(&b.doc_properties.raw_data);
-    properties.caret_list_id = b.doc_properties.caret_list_id;
-    properties.caret_para_id = b.doc_properties.caret_para_id;
-    properties.caret_char_pos = b.doc_properties.caret_char_pos;
-    header.same(&b.header)
-        && properties.same(&b.doc_properties)
-        && same_info_outside_of_added_styles(doc_info, &b.doc_info)
-        && bin_data_content.same(&b.bin_data_content)
-        && extra_streams.same(&b.extra_streams)
-        && hwpx_aux_entries.same(&b.hwpx_aux_entries)
-        && is_hwp3_variant.same(&b.is_hwp3_variant)
-        && is_hwpx_variant.same(&b.is_hwpx_variant)
-        && provenance.same(&b.provenance)
-        && memo_parents.same(&b.memo_parents)
+    properties.raw_data.clone_from(&now.doc_properties.raw_data);
+    properties.caret_list_id = now.doc_properties.caret_list_id;
+    properties.caret_para_id = now.doc_properties.caret_para_id;
+    properties.caret_char_pos = now.doc_properties.caret_char_pos;
+    header.same(&now.header)
+        && properties.same(&now.doc_properties)
+        && same_info_outside_of_added_styles(&target.doc_info, &now.doc_info)
+        && target.bin_data.len() == now.bin_data_content.len()
+        && (target.bin_data.iter().zip(&now.bin_data_content)).all(|(then, now)| then.same(now))
+        && extra_streams.same(&now.extra_streams)
+        && hwpx_aux_entries.same(&now.hwpx_aux_entries)
+        && is_hwp3_variant.same(&now.is_hwp3_variant)
+        && is_hwpx_variant.same(&now.is_hwpx_variant)
+        && provenance.same(&now.provenance)
+        && memo_parents.same(&now.memo_parents)
 }
 
 fn same_info_outside_of_added_styles(a: &DocInfo, b: &DocInfo) -> bool {
@@ -96,72 +102,202 @@ fn same_info_outside_of_added_styles(a: &DocInfo, b: &DocInfo) -> bool {
         && hwpml_version.same(&b.hwpml_version)
 }
 
-/// The sections with other paragraphs, or `None` if the sections themselves are different.
-fn changed_sections(a: &Document, b: &Document) -> Option<Vec<usize>> {
-    if a.sections.len() != b.sections.len() {
-        return None;
-    }
-    let mut changed = Vec::new();
-    for (index, (a, b)) in a.sections.iter().zip(&b.sections).enumerate() {
-        let Section {
-            section_def,
-            paragraphs,
-            trailing_lists,
-            raw_stream: _,
-            raw_provenance: _,
-        } = a;
-        if !section_def.same(&b.section_def) || !trailing_lists.same(&b.trailing_lists) {
-            return None;
+/// The paragraphs of one section that are different in a snapshot.
+struct SectionChange {
+    section: usize,
+    /// Places in the document, and the places of the snapshot whose paragraphs go there. They are
+    /// in order and do not touch.
+    replaced: Vec<(Range<usize>, Range<usize>)>,
+    /// Places in the document and in the snapshot of paragraphs with only other line positions.
+    moved: Vec<(usize, usize)>,
+    /// The composition of these paragraphs of the snapshot also changes.
+    other_lines: Vec<usize>,
+    /// Make all of the section again.
+    whole: bool,
+}
+
+impl SectionChange {
+    /// If both have the same number of paragraphs, each place is compared. If not, the paragraphs
+    /// between the equal start and the equal end are different.
+    fn find(section: usize, now: &[Paragraph], then: &[SharedParagraph]) -> Self {
+        let mut replaced: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+        let (mut moved, mut other_lines) = (Vec::new(), Vec::new());
+        let mut same = |a: usize, b: usize| {
+            let like = then[b].compare(&now[a]);
+            if like == Like::Moved {
+                moved.push((a, b));
+                if !same_composition(&now[a].line_segs, then[b].lines()) {
+                    other_lines.push(b);
+                }
+            }
+            like != Like::Other
+        };
+        if now.len() == then.len() {
+            for index in 0..now.len() {
+                if same(index, index) {
+                    continue;
+                }
+                match replaced.last_mut() {
+                    Some((a, b)) if a.end == index => (a.end, b.end) = (index + 1, index + 1),
+                    _ => replaced.push((index..index + 1, index..index + 1)),
+                }
+            }
+        } else {
+            let common = now.len().min(then.len());
+            let start = (0..common).find(|&index| !same(index, index));
+            let start = start.unwrap_or(common);
+            let end = (0..common - start)
+                .find(|&index| !same(now.len() - 1 - index, then.len() - 1 - index));
+            let end = end.unwrap_or(common - start);
+            replaced.push((start..now.len() - end, start..then.len() - end));
         }
-        // A section with another edit mark has other layout rules.
-        if a.layout_edited() != b.layout_edited() || !paragraphs.same(&b.paragraphs) {
-            changed.push(index);
+        Self {
+            section,
+            replaced,
+            moved,
+            other_lines,
+            whole: false,
         }
     }
-    Some(changed)
+
+    fn is_empty(&self) -> bool {
+        self.replaced.is_empty() && self.moved.is_empty()
+    }
+
+    /// The snapshot replaces the paragraph that is at this place after the undo.
+    fn replaces(&self, paragraph: usize) -> bool {
+        (self.replaced.iter()).any(|(_, then)| then.contains(&paragraph))
+    }
+
+    fn write_into(&self, paragraphs: &mut Vec<Paragraph>, then: &[SharedParagraph]) {
+        for &(place, from) in &self.moved {
+            then[from].write_flow(&mut paragraphs[place]);
+        }
+        for (place, from) in self.replaced.iter().rev() {
+            let new = then[from.clone()].iter().map(SharedParagraph::to_paragraph);
+            paragraphs.splice(place.clone(), new);
+        }
+    }
+}
+
+/// The composition compares the positions of the lines with each other and with zero.
+fn same_composition(a: &[LineSeg], b: &[LineSeg]) -> bool {
+    let shift =
+        |(a, b): (&LineSeg, &LineSeg)| i64::from(a.vertical_pos) - i64::from(b.vertical_pos);
+    let first = a.first().zip(b.first()).map(shift);
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(a, b)| {
+            let moved = LineSeg {
+                vertical_pos: b.vertical_pos,
+                ..a.clone()
+            };
+            moved.same(b)
+                && Some(shift((a, b))) == first
+                && a.vertical_pos.signum() == b.vertical_pos.signum()
+        })
+}
+
+fn has_equation(paragraphs: &[Paragraph]) -> bool {
+    let mut found = false;
+    let Ok(()) = walk_ref(paragraphs, &crate::storage::Unbounded, |node| {
+        found |= matches!(node, RefNode::Control(Control::Equation(_)));
+        Ok(())
+    });
+    found
 }
 
 impl DocumentCore {
-    /// Puts `target` in the place of the document, and makes again the sections that are
-    /// different. Gives `target` back if this needs the full work.
-    pub(super) fn restore_changed_sections(
+    /// Makes the document equal to the snapshot, and makes again only the paragraphs that are
+    /// different. False: this needs the full work. The document can then have parts of both.
+    pub(super) fn restore_changed_paragraphs(
         &mut self,
-        mut target: Document,
+        target: &SharedDocument,
         reflowed: &TableReflowSnapshot,
-    ) -> Result<(), Document> {
-        let profile = self.effective_layout_profile();
+    ) -> bool {
+        let sections = &self.document.sections;
         if self.viewport_layout.is_some()
             || !self.can_restore_text_sections(&[])
-            || !self.edit_styles.all_pages_have(&profile)
+            || target.sections.len() != sections.len()
+            || !(target.sections.iter().zip(sections)).all(|(then, now)| {
+                then.rest.section_def.same(&now.section_def)
+                    && then.rest.trailing_lists.same(&now.trailing_lists)
+            })
+            || !same_outside_of_text(target, &self.document)
         {
-            return Err(target);
+            return false;
         }
-        equation::document_alignment::prepare(&mut target);
-        equation::declared_frame::set_generation(&mut target, self.hangul2024_compat);
-        if !same_outside_of_text(&self.document, &target) {
-            return Err(target);
+        let mut changes: Vec<SectionChange> = (sections.iter().zip(&target.sections).enumerate())
+            .map(|(index, (now, then))| {
+                SectionChange::find(index, &now.paragraphs, &then.paragraphs)
+            })
+            .collect();
+        let mut equations = false;
+        for (change, section) in changes.iter_mut().zip(&mut self.document.sections) {
+            let paragraphs = &mut section.paragraphs;
+            change.whole = self.composed[change.section].len() != paragraphs.len();
+            equations |=
+                (change.replaced.iter()).any(|(now, _)| has_equation(&paragraphs[now.clone()]));
+            change.write_into(paragraphs, &target.sections[change.section].paragraphs);
+            equations |=
+                (change.replaced.iter()).any(|(_, then)| has_equation(&paragraphs[then.clone()]));
         }
-        let Some(mut changed) = changed_sections(&self.document, &target) else {
-            return Err(target);
-        };
+        target.write_without_paragraphs(&mut self.document);
+        if equations {
+            // One equation can change how the others in the document look.
+            let looks = equation::document_alignment::prepare(&mut self.document);
+            let frames = equation::declared_frame::set_generation(
+                &mut self.document,
+                self.hangul2024_compat,
+            );
+            for section in looks.into_iter().chain(frames) {
+                changes[section].whole = true;
+            }
+        }
+        if !self.take_added_or_removed_styles() {
+            return false;
+        }
         let reflowed_now = self.text_reflowed_table_paths_for_snapshot();
         for (a, b) in [(&reflowed_now, reflowed), (reflowed, &reflowed_now)] {
-            changed.extend(
-                a.iter()
-                    .filter(|(path, shift)| b.get(path) != Some(shift))
-                    .map(|(path, _)| path.section_index),
-            );
-        }
-        changed.sort_unstable();
-        changed.dedup();
-
-        let current = std::mem::replace(&mut self.document, target);
-        if self.effective_layout_profile() != profile || !self.take_added_or_removed_styles() {
-            return Err(std::mem::replace(&mut self.document, current));
+            for path in
+                (a.iter()).filter_map(|(path, shift)| (b.get(path) != Some(shift)).then_some(path))
+            {
+                let change = &mut changes[path.section_index];
+                change.whole |= !change.replaces(path.parent_paragraph_index);
+            }
         }
         self.restore_text_reflowed_tables_from_snapshot(reflowed);
-        self.rebuild_restored_text_sections(&changed);
-        Ok(())
+
+        self.pending_cell_format_vpos = false;
+        for change in &changes {
+            self.compose_restored_section(change);
+        }
+        self.invalidate_page_tree_cache();
+        self.overflow_links_cache.borrow_mut().clear();
+        self.restores_snapshot = true;
+        self.paginate();
+        self.restores_snapshot = false;
+        self.forget_loaded_frame_text_balance();
+        true
+    }
+
+    fn compose_restored_section(&mut self, change: &SectionChange) {
+        let section = change.section;
+        if change.whole {
+            self.recompose_restored_section(section);
+            return;
+        }
+        let other_rules = !self.pages_have_profile_of_section(section);
+        if change.is_empty() && !other_rules {
+            return;
+        }
+        for (now, then) in change.replaced.iter().rev() {
+            self.replace_composed_paragraphs(section, now.clone(), then.clone());
+        }
+        for &paragraph in &change.other_lines {
+            self.compose_edited_paragraph(section, paragraph);
+            self.mark_paragraph_dirty(section, paragraph);
+        }
+        self.mark_restored_section(section, other_rules);
     }
 
     /// `recompose_section` for a section from a snapshot. This is not an edit: the section already
@@ -183,15 +319,22 @@ impl DocumentCore {
     /// Takes the styles of the document as it is now. False: a style number that was in use has
     /// another meaning.
     fn take_added_or_removed_styles(&mut self) -> bool {
-        let mut styles = self.resolve_render_styles();
         if !self.metrics_are_current() {
             return false;
         }
-        styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
-        if !styles.extends(&self.styles) && !self.styles.extends(&styles) {
-            return false;
+        let kept = self.edit_styles();
+        let (more, less) = (
+            kept.extends_tables_of(&self.styles),
+            self.styles.extends_tables_of(&kept),
+        );
+        if !(more && less) {
+            let mut styles = kept.unshared();
+            styles.supplemental_metrics = self.styles.supplemental_metrics.clone();
+            if !more && !less {
+                return false;
+            }
+            self.take_styles_with_measures(styles);
         }
-        self.take_styles_with_measures(styles);
         true
     }
 }

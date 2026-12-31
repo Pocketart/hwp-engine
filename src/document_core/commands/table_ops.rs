@@ -4545,7 +4545,8 @@ impl DocumentCore {
                 section_idx
             )));
         }
-        let removed_table_key = {
+        let after = self.saved_lines_after(section_idx, parent_para_idx);
+        let (removed_table_key, is_object) = {
             let section = &mut self.document.sections[section_idx];
             if parent_para_idx >= section.paragraphs.len() {
                 return Err(HwpError::RenderError(format!(
@@ -4576,8 +4577,12 @@ impl DocumentCore {
 
             section.raw_stream = None;
             match removed {
-                Control::Table(table) => Some(super::super::TableTextReflowKey::from_table(&table)),
-                _ => None,
+                Control::Table(table) => (
+                    Some(super::super::TableTextReflowKey::from_table(&table)),
+                    true,
+                ),
+                Control::Picture(_) | Control::Shape(_) | Control::Equation(_) => (None, true),
+                _ => (None, false),
             }
         };
         if let Some(key) = removed_table_key {
@@ -4599,7 +4604,13 @@ impl DocumentCore {
             self.dpi,
             doc_hwp3_layout,
         );
-        self.recompose_section(section_idx);
+        if is_object {
+            self.compose_paragraph_of_object(section_idx, parent_para_idx);
+            self.compose_moved_paragraphs(section_idx, parent_para_idx, &after);
+        } else {
+            // The columns, a header or a number can change other paragraphs.
+            self.recompose_section(section_idx);
+        }
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableColumnDeleted {

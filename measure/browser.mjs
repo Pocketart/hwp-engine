@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
-export const show = (ms) => (ms < 10 ? ms.toFixed(1) : Math.round(ms).toLocaleString('en-US'))
+export const show = (ms) => (ms < 0.095 ? ms.toFixed(2) : ms < 10 ? ms.toFixed(1) : Math.round(ms).toLocaleString('en-US'))
 export const load = () => os.loadavg()[0].toFixed(0)
 /** What the saved results tell about the computer. */
 export const computer = () => ({ processor: os.cpus()[0].model, threads: os.cpus().length, memory: `${Math.round(os.totalmem() / 2 ** 30)} GB`,

@@ -13,9 +13,10 @@ impl DocumentCore {
     /// swaps body paragraphs, use `recompose_section`.
     pub(super) fn recompose_table_paragraph(&mut self, section_idx: usize, para_idx: usize) {
         self.recompose_paragraph(section_idx, para_idx);
-        // The table can move all that comes after it.
-        if let Some(dirty) = self.dirty_paragraphs.get_mut(section_idx) {
-            *dirty = None;
+        self.mark_section_dirty_in_object(section_idx, para_idx);
+        // The command already gave the table its height. A comparison with the height before would change it again.
+        if let Some(measured) = self.measured_sections.get_mut(section_idx) {
+            measured.forget_tables_of(para_idx);
         }
     }
 
@@ -30,6 +31,62 @@ impl DocumentCore {
             .iter()
             .map(|para| (para.line_segs.clone(), para.stored_flow_shifted))
             .collect()
+    }
+
+    /// The end of a command that added, changed or removed an object of the body paragraph `para_idx`, or in a cell of
+    /// it. Not for a paragraph that starts new columns, and not for a command that adds a paragraph.
+    pub(super) fn compose_paragraph_of_object(&mut self, section_idx: usize, para_idx: usize) {
+        let paragraphs = self.document.sections[section_idx].paragraphs.len();
+        // Someone can put paragraphs directly into the document. They do not have a composition yet.
+        let all_composed = self.composed.get(section_idx).map(Vec::len) == Some(paragraphs);
+        if all_composed {
+            self.recompose_paragraph(section_idx, para_idx);
+        } else {
+            self.recompose_section(section_idx);
+        }
+        self.mark_section_dirty_in_object(section_idx, para_idx);
+    }
+
+    /// The end of a command that changed the body paragraph `para_idx` and added paragraphs after it.
+    ///
+    /// `after` comes from `saved_lines_after`, before the command. `shapes` has the paragraph shapes of the new
+    /// paragraphs. Only the changed, the new and the moved paragraphs get a new composition.
+    pub(super) fn lay_out_changed_paragraphs(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        after: &SavedLines,
+        shapes: &[u16],
+    ) {
+        let moved = self.document.sections[section_idx].paragraphs.len() - after.len();
+        let keeps_styles = if self.batch_mode {
+            self.refresh_styles_in_batch(Some(shapes));
+            true
+        } else {
+            self.take_styles_of_format(shapes)
+        };
+        let all_composed =
+            self.composed.get(section_idx).map(Vec::len) == Some(para_idx + 1 + after.len());
+        if all_composed {
+            for added in para_idx + 1..moved {
+                self.insert_composed_paragraph(section_idx, added);
+            }
+        }
+        if self.batch_mode && !all_composed {
+            self.recompose_section(section_idx);
+            return;
+        }
+        if !keeps_styles || !all_composed {
+            self.rebuild_section(section_idx);
+            return;
+        }
+        self.recompose_paragraph(section_idx, para_idx);
+        self.compose_moved_paragraphs(section_idx, moved - 1, after);
+        self.mark_section_dirty_in_object(section_idx, para_idx);
+        if !self.batch_mode {
+            self.flush_cell_format_vpos();
+            self.paginate();
+        }
     }
 
     /// Composes each paragraph after `para_idx` with other saved lines again, because the

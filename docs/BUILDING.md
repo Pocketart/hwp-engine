@@ -102,6 +102,25 @@ make tables and pictures, delete them, and paste three pages. It runs in Node.js
 node measure/batch.mjs rhwp=OLD/pkg fork=pkg --rounds 3
 ```
 
+**Formats of letters**: 14 formats, such as bold, italic, underline, highlight, size and font, in plain text and in a table cell.
+It runs in Node.js:
+
+```bash
+node measure/formats.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+```
+
+**One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
+It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line
+for each edit. To prove that a change keeps the pages, compare the lines of two builds. `undo` does an undo and a redo after
+each random edit, and prints those with other pages:
+
+```bash
+cargo run --profile release-test --example edits -- time 5 samples/issue10455/cheonan-waste-plan-full-252p.hwp
+cargo run --profile release-test --example edits -- check 4 12 samples --pages 12 > new.txt
+cargo run --profile release-test --example edits -- show 3 7 samples/exam_kor.hwp
+cargo run --profile release-test --example edits -- undo 2 12 samples --pages 12
+```
+
 **HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`
 has the results. This command does the same edits with the engine, in Chromium, and shows the times side by side:
 
@@ -109,8 +128,9 @@ has the results. This command does the same edits with the engine, in Chromium, 
 node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3
 ```
 
-**Charts** for README.md. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
-`batch.json` and `program.json` in the same folder. Then make the
+**Charts** for README.md and docs/BENCHMARKS.md. Each result has two: the times in ms, and `NAME-faster` with bars such as "2.8x faster". A page
+that shows new results has both. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
+`batch.json`, `program.json` and `formats.json` in the same folder. Then make the
 charts and the tables of README.md and docs/BENCHMARKS.md. Never change them by hand. `--check` finds one that does not show the saved results:
 
 ```bash

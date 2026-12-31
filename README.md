@@ -2,22 +2,61 @@
 
 # rocket-hwp
 
-**The high-performance fork of [rhwp](https://github.com/edwardkim/rhwp)**, in Korean `로켓문서`. An engine for HWP and
-HWPX, the document formats of Hancom. It opens, lays out, edits and saves documents, as a Rust library, in the browser and on
-the command line. It is for people and programs that need fast editing, and pages that look the same as in Hancom's program.
+**A solo-maintained fork of [rhwp](https://github.com/edwardkim/rhwp), built for speed in very long, complex HWP and HWPX documents.** Its Korean
+name is `로켓문서`.
+
+It opens, lays out, edits and saves the documents of Hancom's program: as a Rust library, in the browser and on the command line.
+
+## Why this fork exists
+
+This fork came out of frustration with very long government R&D proposals and reports, full of complex tables and formatting. rhwp opens and
+edits such files without Hancom's program, but in the long ones each edit was slow.
+
+Work with AI agents needs even more speed. Several agents edit one document at the same time, and one batch can have thousands of edits. The
+engine must be fast after each edit, not only when it opens a file.
+
+So these are the rules here:
+
+- **The 252-page plan comes before the one-page letter.** Speed is measured on long documents with difficult tables.
+- **Never lose text.** A line in a wrong place is better than a line on no page.
+- **No number, no speedup.** Each faster step has a measurement, and its pages are compared with the pages before.
+- **Agents are users.** A batch of 1,000 edits and 20 people in one document are normal cases, with their own benchmarks.
+- **No new versions of rhwp.** This fork goes its own way.
+
+## How it is developed
+
+rocket-hwp is a solo project. The work is shared: use it, copy it and change it, as the [licence](LICENSE) permits. The direction is not shared. One
+maintainer decides what goes in, so that the code stays consistent. **External pull requests are not accepted.**
+
+These are welcome as an [issue](https://github.com/Pocketart/rocket-hwp/issues):
+
+- **Bug reports**, with the smallest document that shows the fault.
+- **Compatibility problems**: a document that looks different in Hancom's program.
+- **Benchmark results** from other computers and other documents.
+- **Use cases**: what you build with it, and what is too slow.
+
+Issues are public, so do not attach a private document. For your own changes, make a fork.
+
+See also [what is not supported yet](#many-edits-and-several-people) and [what is known to be wrong](#what-is-known-to-be-wrong).
 
 ## Speed
 
-Common edits in the middle of a plan with 252 pages, in rhwp, in this fork and in Hancom's own program:
+Common edits in the middle of a plan with 252 pages:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/program-waste-faster-dark.svg">
+  <img src="docs/charts/program-waste-faster-light.svg" alt="How many times faster than rhwp this fork is for common edits in a plan with 252 pages" width="100%">
+</picture>
+
+The same edits in milliseconds, also in Hancom's own program:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/program-waste-dark.svg">
   <img src="docs/charts/program-waste-light.svg" alt="Times of common edits in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
 </picture>
 
-This fork needs about half the time of rhwp for a letter, a new paragraph and a paste, and about one seventh for bold letters. In this long
-plan, HWP is still more than two times faster for letters and new paragraphs. This is the next target. This fork opens the plan in 315 ms, rhwp in 400 ms and HWP in
-1,080 ms.
+A letter now takes 6.1 ms: 8 times faster than rhwp, and faster than HWP. HWP is still faster for new paragraphs and bold letters. These are the
+next targets.
 
 The engines ran in a browser, and all pages are correct after each edit. For HWP it is the processor time of the full program, so compare
 only large differences.
@@ -27,17 +66,17 @@ Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" 
 <!-- table speed -->
 | ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
 | --- | ---: | ---: | ---: |
-| Open the document | 81 → **56** | 168 → **117** | 329 → **242** |
-| Open it and show page 1 | 141 → **110** | 184 → **133** | 337 → **250** |
-| A letter in plain text, visible | 17 → **16** | 1.2 → **1.0** | 6.4 → 6.4 |
-| A letter in plain text, with all pages | 28 → **18** | 48 → **20** | 50 → **26** |
-| A letter in a long table, visible | 23 → 22 | 7.6 → **7.1** | 9.9 → 9.5 |
-| A letter in a long table, with all pages | 27 → **25** | 59 → **23** | 54 → **26** |
-| A letter in a table in a table, visible | 53 → **46** | 52 → **8.7** | – |
-| A letter in a table in a table, with all pages | 53 → **49** | 53 → **23** | – |
-| A new row in a table | 18 → **10** | 150 → **30** | 178 → **47** |
-| Paint a page | 11 → 11 | 0.6 → 0.6 | 3.6 → 3.5 |
-| Paint one line of a page | 3.9 → 3.8 | 0.1 → 0.1 | 2.4 → 2.4 |
+| Open the document | 80 → **48** | 168 → **88** | 327 → **208** |
+| Open it and show page 1 | 139 → **101** | 184 → **105** | 336 → **215** |
+| A letter in plain text, visible | 17 → **16** | 1.2 → **1.0** | 6.2 → 6.4 |
+| A letter in plain text, with all pages | 27 → **18** | 47 → **19** | 50 → **6.4** |
+| A letter in a long table, visible | 22 → 21 | 7.7 → **6.3** | 9.8 → **8.4** |
+| A letter in a long table, with all pages | 27 → **21** | 59 → **6.3** | 54 → **25** |
+| A letter in a table in a table, visible | 52 → **44** | 52 → **3.9** | – |
+| A letter in a table in a table, with all pages | 53 → **46** | 52 → **3.9** | – |
+| A new row in a table | 17 → **8.6** | 149 → **23** | 176 → **25** |
+| Paint a page | 11 → 11 | 0.6 → **0.5** | 3.3 → 3.4 |
+| Paint one line of a page | 3.8 → 3.7 | 0.1 → 0.1 | 2.2 → 2.3 |
 <!-- end -->
 
 ### Many edits, and several people
@@ -56,19 +95,24 @@ Twenty people edit the same document in turns. They type, make tables and pictur
   <img src="docs/charts/people-waste-light.svg" alt="Times of each step when 20 people edit a plan with 252 pages: rhwp and rocket-hwp" width="100%">
 </picture>
 
-A letter takes 18 ms with all pages correct, and 47 ms in rhwp. All 1,000 bold edits of the agent take 209 ms, and 1,325 ms in rhwp.
-Words in plain text are not much faster in a batch: 142 → 136 ms. A new table is the slowest step: 181 → 157 ms.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/people-waste-faster-dark.svg">
+  <img src="docs/charts/people-waste-faster-light.svg" alt="How many times faster than rhwp this fork is when 20 people edit a plan with 252 pages" width="100%">
+</picture>
+
+The full work of these 20 people takes 4.3 seconds, and 37 seconds in rhwp. In one batch it takes 0.18 seconds, and 4.8 seconds in rhwp. Words in
+plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms if it adds no line, and about 20 ms if it adds one.
 
 **These parts fail or are not supported.** They are targets for later work, not promises:
 
 - **Failed: the number of pages after a save.** After many edits, a file can have another number of pages when it is opened again. After 1,000 words in
-  table cells, the waste plan has 285 pages before and 259 after. rhwp has the same fault.
-- **Failed: the same pages from a batch and from single edits.** In the Korean exam, 3 of 23 pages are different.
+  plain text, the waste plan has 276 pages before and 288 after. rhwp has 313 and 314, and HWP has 277.
+- **Failed: the same pages from a batch and from single edits.** In the Korean exam, 3 of 23 pages are different after words in table cells.
 - **Not supported:** a batch with a wrong edit is not taken back as a whole. The edits before the wrong one stay.
 - **Not supported:** undo for one person. A saved state restores the full document, so it also removes the later work of others.
 - **Not supported:** two different edits of the same place are not merged. The program around the engine must put them in an order.
 
-All values are medians, measured on 30 December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `7123cacfe`.
+All values are medians, measured on 31 December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `69396ef40`.
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md) has all documents, all numbers and the test conditions.
 
 ## Layout
@@ -215,7 +259,7 @@ The licence is [MIT](LICENSE), the same as the licence of rhwp.
 | Part | Authors |
 | --- | --- |
 | [rhwp](https://github.com/edwardkim/rhwp), the original engine and editor | Edward Kim and the [contributors of rhwp](https://github.com/edwardkim/rhwp/graphs/contributors) |
-| The changes of rocket-hwp, listed in [FORK.md](FORK.md) | Shaun "Hoseong" Cheon ([Pocketart](https://github.com/Pocketart)) and the contributors of this repository |
+| The changes of rocket-hwp, listed in [FORK.md](FORK.md) | Shaun "Hoseong" Cheon ([Pocketart](https://github.com/Pocketart)) |
 
 Most of the code comes from rhwp. Thank you for this work, and for making it free for everybody. If you do not need the changes
 of this fork, use rhwp. It also has browser extensions and apps.

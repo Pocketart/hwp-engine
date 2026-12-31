@@ -103,6 +103,17 @@ impl Hasher for Fold {
     }
 }
 
+/// Makes a [`Fold`] for a map with small keys.
+#[derive(Clone, Default)]
+pub(crate) struct FoldBuilder;
+
+impl BuildHasher for FoldBuilder {
+    type Hasher = Fold;
+    fn build_hasher(&self) -> Fold {
+        Fold::new()
+    }
+}
+
 struct DebugHasher<'a, H>(&'a mut H);
 
 impl<H: Hasher> Write for DebugHasher<'_, H> {
@@ -165,9 +176,12 @@ pub(crate) fn hash_line(line: &ComposedLine, hasher: &mut Fold) {
 /// More lines than any page can show; a document of 100 pages has some 4,000.
 const MAX_WIDTHS: usize = 1 << 16;
 
-/// Widths of lines that were already measured with one set of styles, which owns them.
+/// Widths of lines and letters that were already measured with one set of styles, which owns them.
 #[derive(Default)]
-pub(crate) struct LineWidths(Mutex<HashMap<u64, f64>>);
+pub(crate) struct LineWidths {
+    lines: Mutex<HashMap<u64, f64>>,
+    pub(crate) letters: crate::renderer::composer::supplemental_clusters::LetterStyles,
+}
 
 impl LineWidths {
     pub(crate) fn key(line: &ComposedLine, section_tab_key: u64) -> u64 {
@@ -178,11 +192,11 @@ impl LineWidths {
     }
 
     pub(crate) fn get(&self, key: u64) -> Option<f64> {
-        lock(&self.0).get(&key).copied()
+        lock(&self.lines).get(&key).copied()
     }
 
     pub(crate) fn insert(&self, key: u64, width: f64) {
-        let mut widths = lock(&self.0);
+        let mut widths = lock(&self.lines);
         if widths.len() >= MAX_WIDTHS {
             widths.clear();
         }
@@ -190,7 +204,8 @@ impl LineWidths {
     }
 
     pub(crate) fn forget(&self) {
-        lock(&self.0).clear();
+        lock(&self.lines).clear();
+        self.letters.forget();
     }
 }
 

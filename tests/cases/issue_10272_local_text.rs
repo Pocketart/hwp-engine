@@ -43,6 +43,8 @@ fn compare_insert(core: DocumentCore, start: NativeTextPosition, text: &str, loc
             .unwrap();
     }
 
+    // Without its measurements, the document makes all pages again.
+    baseline.clear_render_caches();
     let before = WorkCounters::current();
     if let Some(cell) = start.cell_path.first() {
         // The fixture has no inline controls, so scalar and cell-caret ranges coincide.

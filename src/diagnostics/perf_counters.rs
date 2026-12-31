@@ -37,6 +37,7 @@ thread_local! {
     static THREAD_SNAPSHOT_PARAGRAPHS_COPIED: Cell<u64> = const { Cell::new(0) };
     static THREAD_BODY_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
     static THREAD_STYLES_RESOLVED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_LETTERS_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLE_PARTS_EXAMINED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_LINES_REPLACED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_BUILDS: Cell<u64> = const { Cell::new(0) };
@@ -277,6 +278,15 @@ pub fn thread_styles_resolved() -> u64 {
 
 pub(crate) fn record_styles_resolved() {
     THREAD_STYLES_RESOLVED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Letters that this thread measured to break lines. A letter with a known width is not counted.
+pub fn thread_letters_measured() -> u64 {
+    THREAD_LETTERS_MEASURED.with(Cell::get)
+}
+
+pub(crate) fn record_letter_measured() {
+    THREAD_LETTERS_MEASURED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Parts of split tables that this thread examined to find the page of a cell position.

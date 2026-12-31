@@ -1,62 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="510" viewBox="0 0 840 510" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
-<title>Korean exam, 20 pages: rhwp, this fork and HWP for Mac</title>
-<desc>Type a letter: rhwp 27 ms, rocket-hwp 18 ms, HWP for Mac 10 ms. New paragraph: rhwp 26 ms, rocket-hwp 17 ms, HWP for Mac 13 ms. Undo the new paragraph: rhwp 27 ms, rocket-hwp 17 ms, HWP for Mac 19 ms. Bold letters: rhwp 43 ms, rocket-hwp 18 ms, HWP for Mac 14 ms. Paste about two pages: rhwp 39 ms, rocket-hwp 28 ms, HWP for Mac 30 ms. Undo the paste: rhwp 60 ms, rocket-hwp 32 ms, HWP for Mac 23 ms</desc>
-<text x="0.0" y="20.0" fill="#191919" font-size="17" font-weight="600">Korean exam, 20 pages: rhwp, this fork and HWP for Mac</text>
-<text x="0.0" y="41.0" fill="#666666">The engines: in a browser, all pages correct. HWP: processor time of the full program. In ms, shorter is better.</text>
-<rect x="0" y="57" width="12" height="12" rx="3" fill="#257de0"/>
-<text x="18.0" y="67.5" fill="#191919">rhwp</text>
-<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#f47230"/>
-<text x="87.6" y="67.5" fill="#191919">rocket-hwp</text>
-<rect x="183.6" y="57" width="12" height="12" rx="3" fill="#00b894"/>
-<text x="201.6" y="67.5" fill="#191919">HWP for Mac</text>
-<line x1="206.0" x2="206.0" y1="88" y2="476" stroke="#c2c2c2"/>
-<text x="206.0" y="494.0" fill="#666666" text-anchor="middle">0 ms</text>
-<line x1="392.7" x2="392.7" y1="88" y2="476" stroke="#e7e7e7"/>
-<text x="392.7" y="494.0" fill="#666666" text-anchor="middle">20</text>
-<line x1="579.3" x2="579.3" y1="88" y2="476" stroke="#e7e7e7"/>
-<text x="579.3" y="494.0" fill="#666666" text-anchor="middle">40</text>
-<line x1="766.0" x2="766.0" y1="88" y2="476" stroke="#e7e7e7"/>
-<text x="766.0" y="494.0" fill="#666666" text-anchor="middle">60</text>
-<text x="194.0" y="127.5" fill="#191919" text-anchor="end">Type a letter</text>
-<path d="M206 100h248.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-248.9z" fill="#257de0"/>
-<text x="464.9" y="111.0" fill="#191919" font-size="12">27</text>
-<path d="M206 116h162.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-162.1z" fill="#f47230"/>
-<text x="378.1" y="127.0" fill="#191919" font-size="12">18</text>
-<path d="M206 132h91.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-91.4z" fill="#00b894"/>
-<text x="307.4" y="143.0" fill="#191919" font-size="12">10</text>
-<text x="194.0" y="191.5" fill="#191919" text-anchor="end">New paragraph</text>
-<path d="M206 164h242.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-242.4z" fill="#257de0"/>
-<text x="458.4" y="175.0" fill="#191919" font-size="12">26</text>
-<path d="M206 180h156.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-156.5z" fill="#f47230"/>
-<text x="372.5" y="191.0" fill="#191919" font-size="12">17</text>
-<path d="M206 196h120.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-120.4z" fill="#00b894"/>
-<text x="336.4" y="207.0" fill="#191919" font-size="12">13</text>
-<text x="194.0" y="255.5" fill="#191919" text-anchor="end">Undo the new paragraph</text>
-<path d="M206 228h244.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-244.3z" fill="#257de0"/>
-<text x="460.3" y="239.0" fill="#191919" font-size="12">27</text>
-<path d="M206 244h156.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-156.5z" fill="#f47230"/>
-<text x="372.5" y="255.0" fill="#191919" font-size="12">17</text>
-<path d="M206 260h173.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-173.3z" fill="#00b894"/>
-<text x="389.3" y="271.0" fill="#191919" font-size="12">19</text>
-<text x="194.0" y="319.5" fill="#191919" text-anchor="end">Bold letters</text>
-<path d="M206 292h392.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-392.7z" fill="#257de0"/>
-<text x="608.7" y="303.0" fill="#191919" font-size="12">43</text>
-<path d="M206 308h163.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-163.1z" fill="#f47230"/>
-<text x="379.1" y="319.0" fill="#191919" font-size="12">18</text>
-<path d="M206 324h126.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-126.7z" fill="#00b894"/>
-<text x="342.7" y="335.0" fill="#191919" font-size="12">14</text>
-<text x="194.0" y="383.5" fill="#191919" text-anchor="end">Paste about two pages</text>
-<path d="M206 356h356.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-356.3z" fill="#257de0"/>
-<text x="572.3" y="367.0" fill="#191919" font-size="12">39</text>
-<path d="M206 372h261.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-261.1z" fill="#f47230"/>
-<text x="477.1" y="383.0" fill="#191919" font-size="12">28</text>
-<path d="M206 388h276.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-276.0z" fill="#00b894"/>
-<text x="492.0" y="399.0" fill="#191919" font-size="12">30</text>
-<text x="194.0" y="447.5" fill="#191919" text-anchor="end">Undo the paste</text>
-<path d="M206 420h555.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-555.1z" fill="#257de0"/>
-<text x="771.1" y="431.0" fill="#191919" font-size="12">60</text>
-<path d="M206 436h297.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-297.5z" fill="#f47230"/>
-<text x="513.5" y="447.0" fill="#191919" font-size="12">32</text>
-<path d="M206 452h210.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-210.1z" fill="#00b894"/>
-<text x="426.1" y="463.0" fill="#191919" font-size="12">23</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="872" viewBox="0 0 960 872" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Korean exam, 20 pages. Milliseconds. Shorter is better.</title>
+<desc>Type a letter: rhwp 27 ms, rocket-hwp 17 ms, HWP for Mac 10 ms. New paragraph: rhwp 26 ms, rocket-hwp 16 ms, HWP for Mac 13 ms. Undo the new paragraph: rhwp 26 ms, rocket-hwp 17 ms, HWP for Mac 19 ms. Bold letters: rhwp 42 ms, rocket-hwp 17 ms, HWP for Mac 14 ms. Paste about two pages: rhwp 39 ms, rocket-hwp 21 ms, HWP for Mac 30 ms. Undo the paste: rhwp 60 ms, rocket-hwp 17 ms, HWP for Mac 23 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="872" rx="28" fill="#f5f5f7"/>
+<text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Korean exam, 20 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#a1a1a6"/>
+<text x="349.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rocket-hwp</text>
+<rect x="570" y="0" width="26" height="14" rx="7" fill="#cdcdd2"/>
+<text x="605.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">HWP for Mac</text>
+<text x="52.0" y="85.5" font-size="19" fill="#1d1d1f" font-weight="600">Type a letter</text>
+<rect x="314" y="44" width="225.6" height="20" rx="10" fill="#a1a1a6"/>
+<text x="550.6" y="60.0" font-size="17" fill="#6e6e73" font-weight="500">27</text>
+<rect x="314" y="69" width="144.6" height="20" rx="10" fill="url(#fire)"/>
+<text x="469.6" y="85.0" font-size="17" fill="#1d1d1f" font-weight="700">17</text>
+<rect x="314" y="94" width="85.4" height="20" rx="10" fill="#cdcdd2"/>
+<text x="410.4" y="110.0" font-size="17" fill="#6e6e73" font-weight="500">10</text>
+<text x="52.0" y="186.5" font-size="19" fill="#1d1d1f" font-weight="600">New paragraph</text>
+<rect x="314" y="145" width="220.6" height="20" rx="10" fill="#a1a1a6"/>
+<text x="545.6" y="161.0" font-size="17" fill="#6e6e73" font-weight="500">26</text>
+<rect x="314" y="170" width="137.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="462.0" y="186.0" font-size="17" fill="#1d1d1f" font-weight="700">16</text>
+<rect x="314" y="195" width="111.4" height="20" rx="10" fill="#cdcdd2"/>
+<text x="436.4" y="211.0" font-size="17" fill="#6e6e73" font-weight="500">13</text>
+<text x="52.0" y="287.5" font-size="19" fill="#1d1d1f" font-weight="600">Undo the new paragraph</text>
+<rect x="314" y="246" width="219.8" height="20" rx="10" fill="#a1a1a6"/>
+<text x="544.8" y="262.0" font-size="17" fill="#6e6e73" font-weight="500">26</text>
+<rect x="314" y="271" width="141.2" height="20" rx="10" fill="url(#fire)"/>
+<text x="466.2" y="287.0" font-size="17" fill="#1d1d1f" font-weight="700">17</text>
+<rect x="314" y="296" width="158.8" height="20" rx="10" fill="#cdcdd2"/>
+<text x="483.8" y="312.0" font-size="17" fill="#6e6e73" font-weight="500">19</text>
+<text x="52.0" y="388.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold letters</text>
+<rect x="314" y="347" width="353.4" height="20" rx="10" fill="#a1a1a6"/>
+<text x="678.4" y="363.0" font-size="17" fill="#6e6e73" font-weight="500">42</text>
+<rect x="314" y="372" width="140.4" height="20" rx="10" fill="url(#fire)"/>
+<text x="465.4" y="388.0" font-size="17" fill="#1d1d1f" font-weight="700">17</text>
+<rect x="314" y="397" width="117.0" height="20" rx="10" fill="#cdcdd2"/>
+<text x="442.0" y="413.0" font-size="17" fill="#6e6e73" font-weight="500">14</text>
+<text x="52.0" y="489.5" font-size="19" fill="#1d1d1f" font-weight="600">Paste about two pages</text>
+<rect x="314" y="448" width="322.5" height="20" rx="10" fill="#a1a1a6"/>
+<text x="647.5" y="464.0" font-size="17" fill="#6e6e73" font-weight="500">39</text>
+<rect x="314" y="473" width="178.8" height="20" rx="10" fill="url(#fire)"/>
+<text x="503.8" y="489.0" font-size="17" fill="#1d1d1f" font-weight="700">21</text>
+<rect x="314" y="498" width="250.7" height="20" rx="10" fill="#cdcdd2"/>
+<text x="575.7" y="514.0" font-size="17" fill="#6e6e73" font-weight="500">30</text>
+<text x="52.0" y="590.5" font-size="19" fill="#1d1d1f" font-weight="600">Undo the paste</text>
+<rect x="314" y="549" width="498.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="823.0" y="565.0" font-size="17" fill="#6e6e73" font-weight="500">60</text>
+<rect x="314" y="574" width="143.7" height="20" rx="10" fill="url(#fire)"/>
+<text x="468.7" y="590.0" font-size="17" fill="#1d1d1f" font-weight="700">17</text>
+<rect x="314" y="599" width="191.7" height="20" rx="10" fill="#cdcdd2"/>
+<text x="516.7" y="615.0" font-size="17" fill="#6e6e73" font-weight="500">23</text>
+</g>
+<text x="52.0" y="816.0" font-size="13.5" fill="#6e6e73" >rhwp and rocket-hwp: medians, measured in a browser. All pages are correct after each edit.</text>
+<text x="52.0" y="836.0" font-size="13.5" fill="#6e6e73" >HWP for Mac: the processor time of the full program, so only large differences mean something.</text>
 </svg>

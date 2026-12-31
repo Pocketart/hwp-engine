@@ -35,6 +35,7 @@ use crate::model::document::Section;
 use crate::model::page::ColumnDef;
 use crate::model::paragraph::Paragraph;
 use crate::model::provenance::LayoutCompatibilityProfile;
+use crate::model::same::Same;
 use crate::renderer::composer::ComposedParagraph;
 use std::ops::Range;
 use std::sync::Arc;
@@ -299,6 +300,29 @@ impl CopyWindow {
         (results.into_iter())
             .skip(self.kept.start - self.given.start)
             .take(self.kept.len())
+    }
+}
+
+/// An edit in one paragraph can add or remove the copy of its section. The tables of other
+/// paragraphs then have other lines, and the next layout must measure them. `before` and `after`
+/// are the paragraphs that the layouts read.
+pub(crate) fn mark_other_tables(
+    dirty: &mut Option<Vec<bool>>,
+    before: &[Paragraph],
+    after: &[Paragraph],
+) {
+    for (index, (dirty, paragraph)) in dirty.iter_mut().flatten().zip(after).enumerate() {
+        let has_table = |control: &Control| matches!(control, Control::Table(_));
+        if *dirty || !paragraph.controls.iter().any(has_table) {
+            continue;
+        }
+        // An edit can also add or remove paragraphs before this one.
+        let from_end = (index + before.len()).checked_sub(after.len());
+        let same = |place: usize| {
+            let before = before.get(place);
+            before.is_some_and(|before| before.controls.same(&paragraph.controls))
+        };
+        *dirty = !same(index) && !from_end.is_some_and(same);
     }
 }
 

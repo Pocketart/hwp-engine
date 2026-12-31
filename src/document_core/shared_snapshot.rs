@@ -13,23 +13,32 @@ use std::sync::Arc;
 
 pub(super) struct SharedDocument {
     /// The document without the parts that the other fields have.
-    rest: Arc<Document>,
+    pub(super) rest: Arc<Document>,
     /// Without its original bytes.
-    doc_info: Arc<DocInfo>,
+    pub(super) doc_info: Arc<DocInfo>,
     doc_info_bytes: Option<Arc<Vec<u8>>>,
-    bin_data: Vec<Arc<BinDataContent>>,
-    sections: Vec<SharedSection>,
+    pub(super) bin_data: Vec<Arc<BinDataContent>>,
+    pub(super) sections: Vec<SharedSection>,
 }
 
-struct SharedSection {
+pub(super) struct SharedSection {
     /// Without paragraphs and original bytes.
-    rest: Arc<Section>,
+    pub(super) rest: Arc<Section>,
     bytes: Option<Arc<Vec<u8>>>,
-    paragraphs: Vec<SharedParagraph>,
+    pub(super) paragraphs: Vec<SharedParagraph>,
+}
+
+/// How a paragraph of a snapshot compares with one of the document.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Like {
+    Same,
+    /// Only the line positions are different.
+    Moved,
+    Other,
 }
 
 #[derive(Clone)]
-struct SharedParagraph {
+pub(super) struct SharedParagraph {
     /// Without the fields of `Flow`.
     content: Arc<Paragraph>,
     flow: Arc<Flow>,
@@ -162,6 +171,70 @@ impl SharedDocument {
     pub(super) fn section_count(&self) -> usize {
         self.sections.len()
     }
+
+    /// Writes all into `document` that is different, but not the paragraphs.
+    pub(super) fn write_without_paragraphs(&self, document: &mut Document) {
+        fn write<T: Same + Clone>(new: &T, place: &mut T) {
+            if !place.same(new) {
+                place.clone_from(new);
+            }
+        }
+        fn write_bytes(new: &Option<Arc<Vec<u8>>>, place: &mut Option<Vec<u8>>) {
+            if place.as_ref() != new.as_deref() {
+                *place = owned_bytes(new);
+            }
+        }
+        let Document {
+            header,
+            doc_properties,
+            doc_info,
+            sections,
+            preview,
+            bin_data_content,
+            extra_streams,
+            hwpx_aux_entries,
+            is_hwp3_variant,
+            is_hwpx_variant,
+            provenance,
+            memo_parents,
+        } = document;
+        let rest = &self.rest;
+        write(&rest.header, header);
+        write(&rest.doc_properties, doc_properties);
+        write(&rest.preview, preview);
+        write(&rest.extra_streams, extra_streams);
+        write(&rest.hwpx_aux_entries, hwpx_aux_entries);
+        write(&rest.is_hwp3_variant, is_hwp3_variant);
+        write(&rest.is_hwpx_variant, is_hwpx_variant);
+        write(&rest.provenance, provenance);
+        write(&rest.memo_parents, memo_parents);
+        if !doc_info.same_without_bytes(&self.doc_info) {
+            let bytes = doc_info.raw_stream.take();
+            doc_info.clone_from(&self.doc_info);
+            doc_info.raw_stream = bytes;
+        }
+        write_bytes(&self.doc_info_bytes, &mut doc_info.raw_stream);
+        let shared = self.bin_data.iter().map(|data| &**data);
+        if bin_data_content.len() != self.bin_data.len()
+            || !(bin_data_content.iter().zip(shared.clone())).all(|(now, new)| now.same(new))
+        {
+            *bin_data_content = shared.cloned().collect();
+        }
+        debug_assert_eq!(sections.len(), self.sections.len());
+        for (section, new) in sections.iter_mut().zip(&self.sections) {
+            let Section {
+                section_def,
+                paragraphs: _,
+                trailing_lists,
+                raw_stream,
+                raw_provenance,
+            } = section;
+            write(&new.rest.section_def, section_def);
+            write(&new.rest.trailing_lists, trailing_lists);
+            write(&new.rest.raw_provenance, raw_provenance);
+            write_bytes(&new.bytes, raw_stream);
+        }
+    }
 }
 
 impl SharedSection {
@@ -255,15 +328,8 @@ fn share_paragraphs(now: &[Paragraph], before: &[SharedParagraph]) -> Vec<Shared
 
 impl Flow {
     fn shared(paragraph: &Paragraph, before: Option<&Arc<Self>>) -> Arc<Self> {
-        if let Some(before) = before {
-            if before.lines.same(&paragraph.line_segs)
-                && before
-                    .source_positions
-                    .same(&paragraph.source_line_seg_vertical_pos)
-                && before.shifted == paragraph.stored_flow_shifted
-            {
-                return Arc::clone(before);
-            }
+        if let Some(before) = before.filter(|before| before.is_flow_of(paragraph)) {
+            return Arc::clone(before);
         }
         Arc::new(Self {
             lines: paragraph.line_segs.clone(),
@@ -271,16 +337,41 @@ impl Flow {
             shifted: paragraph.stored_flow_shifted,
         })
     }
+
+    fn is_flow_of(&self, paragraph: &Paragraph) -> bool {
+        self.lines.same(&paragraph.line_segs)
+            && (self.source_positions).same(&paragraph.source_line_seg_vertical_pos)
+            && self.shifted == paragraph.stored_flow_shifted
+    }
 }
 
 impl SharedParagraph {
-    fn to_paragraph(&self) -> Paragraph {
+    pub(super) fn compare(&self, now: &Paragraph) -> Like {
+        if !self.content.same_content(now) {
+            Like::Other
+        } else if self.flow.is_flow_of(now) {
+            Like::Same
+        } else {
+            Like::Moved
+        }
+    }
+
+    pub(super) fn lines(&self) -> &[LineSeg] {
+        &self.flow.lines
+    }
+
+    pub(super) fn to_paragraph(&self) -> Paragraph {
         let mut paragraph = (*self.content).clone();
+        self.write_flow(&mut paragraph);
+        paragraph
+    }
+
+    /// Writes the line positions into a paragraph with the same content.
+    pub(super) fn write_flow(&self, paragraph: &mut Paragraph) {
         paragraph.line_segs.clone_from(&self.flow.lines);
         paragraph
             .source_line_seg_vertical_pos
             .clone_from(&self.flow.source_positions);
         paragraph.stored_flow_shifted = self.flow.shifted;
-        paragraph
     }
 }

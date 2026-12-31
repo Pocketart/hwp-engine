@@ -1325,28 +1325,32 @@ impl TypesetState {
         para_idx: usize,
         spacing_after: f64,
     ) {
-        let data = &mut *self.data;
-        for (&(owner, _), placement) in &data.paragraph_float_placements {
-            if owner == para_idx
-                && matches!(
-                    placement.flow,
-                    crate::renderer::float_placement::ParagraphFloatFlow::ComputedEmptyHost { .. }
-                )
-            {
-                data.current_height = placement.paragraph_end(data.current_height, spacing_after);
-            }
-            if owner == para_idx
-                && matches!(
-                    placement.flow,
-                    crate::renderer::float_placement::ParagraphFloatFlow::NextLine
-                        | crate::renderer::float_placement::ParagraphFloatFlow::CoanchoredTable
-                        | crate::renderer::float_placement::ParagraphFloatFlow::SplitHost { .. }
-                        | crate::renderer::float_placement::ParagraphFloatFlow::EmptyHost
-                )
-            {
-                data.current_height = placement.paragraph_end(data.current_height, spacing_after);
-                data.ladder_band_floor = data.ladder_band_floor.max(data.current_height);
-            }
+        use crate::renderer::float_placement::ParagraphFloatFlow;
+        // The placements have no order. Thus the lowest end of them closes the paragraph.
+        let lowest_end = |this: &Self, closes: fn(&ParagraphFloatFlow) -> bool| {
+            (this.data.paragraph_float_placements.iter())
+                .filter(|((owner, _), placement)| *owner == para_idx && closes(&placement.flow))
+                .map(|(_, placement)| {
+                    placement.paragraph_end(this.data.current_height, spacing_after)
+                })
+                .reduce(f64::max)
+        };
+        if let Some(end) = lowest_end(self, |flow| {
+            matches!(flow, ParagraphFloatFlow::ComputedEmptyHost { .. })
+        }) {
+            self.data.current_height = end;
+        }
+        if let Some(end) = lowest_end(self, |flow| {
+            matches!(
+                flow,
+                ParagraphFloatFlow::NextLine
+                    | ParagraphFloatFlow::CoanchoredTable
+                    | ParagraphFloatFlow::SplitHost { .. }
+                    | ParagraphFloatFlow::EmptyHost
+            )
+        }) {
+            self.data.current_height = end;
+            self.data.ladder_band_floor = self.data.ladder_band_floor.max(end);
         }
     }
 }

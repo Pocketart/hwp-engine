@@ -1,50 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="414" viewBox="0 0 840 414" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
-<title>Analysis with long tables, 82 pages</title>
-<desc>Open the document: rhwp 168 ms, rocket-hwp 117 ms. Letter, shown: rhwp 1.2 ms, rocket-hwp 1.0 ms. Letter, all pages: rhwp 48 ms, rocket-hwp 20 ms. Letter in a long table: rhwp 7.6 ms, rocket-hwp 7.1 ms. Letter in a nested table: rhwp 52 ms, rocket-hwp 8.7 ms. New table row: rhwp 150 ms, rocket-hwp 30 ms</desc>
-<text x="0.0" y="20.0" fill="#191919" font-size="17" font-weight="600">Analysis with long tables, 82 pages</text>
-<text x="0.0" y="41.0" fill="#666666">In a browser. Median time in ms, a shorter bar is better.</text>
-<rect x="0" y="57" width="12" height="12" rx="3" fill="#257de0"/>
-<text x="18.0" y="67.5" fill="#191919">rhwp</text>
-<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#f47230"/>
-<text x="87.6" y="67.5" fill="#191919">rocket-hwp</text>
-<line x1="206.0" x2="206.0" y1="88" y2="380" stroke="#c2c2c2"/>
-<text x="206.0" y="398.0" fill="#666666" text-anchor="middle">0 ms</text>
-<line x1="346.0" x2="346.0" y1="88" y2="380" stroke="#e7e7e7"/>
-<text x="346.0" y="398.0" fill="#666666" text-anchor="middle">50</text>
-<line x1="486.0" x2="486.0" y1="88" y2="380" stroke="#e7e7e7"/>
-<text x="486.0" y="398.0" fill="#666666" text-anchor="middle">100</text>
-<line x1="626.0" x2="626.0" y1="88" y2="380" stroke="#e7e7e7"/>
-<text x="626.0" y="398.0" fill="#666666" text-anchor="middle">150</text>
-<line x1="766.0" x2="766.0" y1="88" y2="380" stroke="#e7e7e7"/>
-<text x="766.0" y="398.0" fill="#666666" text-anchor="middle">200</text>
-<text x="194.0" y="119.5" fill="#191919" text-anchor="end">Open the document</text>
-<path d="M206 100h465.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-465.0z" fill="#257de0"/>
-<text x="681.0" y="111.0" fill="#191919" font-size="12">168</text>
-<path d="M206 116h323.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-323.6z" fill="#f47230"/>
-<text x="539.6" y="127.0" fill="#191919" font-size="12">117</text>
-<text x="194.0" y="167.5" fill="#191919" text-anchor="end">Letter, shown</text>
-<path d="M206 148h1.7a1.6799999989569159 1.6799999989569159 0 0 1 1.6799999989569159 1.6799999989569159v10.640000002086168a1.6799999989569159 1.6799999989569159 0 0 1 -1.6799999989569159 1.6799999989569159h-1.7z" fill="#257de0"/>
-<text x="215.4" y="159.0" fill="#191919" font-size="12">1.2</text>
-<path d="M206 164h1.4a1.4000000000000057 1.4000000000000057 0 0 1 1.4000000000000057 1.4000000000000057v11.199999999999989a1.4000000000000057 1.4000000000000057 0 0 1 -1.4000000000000057 1.4000000000000057h-1.4z" fill="#f47230"/>
-<text x="214.8" y="175.0" fill="#191919" font-size="12">1.0</text>
-<text x="194.0" y="215.5" fill="#191919" text-anchor="end">Letter, all pages</text>
-<path d="M206 196h129.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-129.0z" fill="#257de0"/>
-<text x="345.0" y="207.0" fill="#191919" font-size="12">48</text>
-<path d="M206 212h51.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-51.4z" fill="#f47230"/>
-<text x="267.4" y="223.0" fill="#191919" font-size="12">20</text>
-<text x="194.0" y="263.5" fill="#191919" text-anchor="end">Letter in a long table</text>
-<path d="M206 244h17.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-17.3z" fill="#257de0"/>
-<text x="233.3" y="255.0" fill="#191919" font-size="12">7.6</text>
-<path d="M206 260h15.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-15.9z" fill="#f47230"/>
-<text x="231.9" y="271.0" fill="#191919" font-size="12">7.1</text>
-<text x="194.0" y="311.5" fill="#191919" text-anchor="end">Letter in a nested table</text>
-<path d="M206 292h142.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-142.4z" fill="#257de0"/>
-<text x="358.4" y="303.0" fill="#191919" font-size="12">52</text>
-<path d="M206 308h20.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-20.4z" fill="#f47230"/>
-<text x="236.4" y="319.0" fill="#191919" font-size="12">8.7</text>
-<text x="194.0" y="359.5" fill="#191919" text-anchor="end">New table row</text>
-<path d="M206 340h415.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-415.7z" fill="#257de0"/>
-<text x="631.7" y="351.0" fill="#191919" font-size="12">150</text>
-<path d="M206 356h78.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-78.9z" fill="#f47230"/>
-<text x="294.9" y="367.0" fill="#191919" font-size="12">30</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="702" viewBox="0 0 960 702" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Analysis with long tables, 82 pages. Milliseconds. Shorter is better.</title>
+<desc>Open the document: rhwp 168 ms, rocket-hwp 88 ms. Letter, shown: rhwp 1.2 ms, rocket-hwp 1.0 ms. Letter, all pages: rhwp 47 ms, rocket-hwp 19 ms. Letter in a long table: rhwp 7.7 ms, rocket-hwp 6.3 ms. Letter in a nested table: rhwp 52 ms, rocket-hwp 3.9 ms. New table row: rhwp 149 ms, rocket-hwp 23 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="702" rx="28" fill="#f5f5f7"/>
+<text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Analysis with long tables, 82 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#a1a1a6"/>
+<text x="349.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rocket-hwp</text>
+<text x="52.0" y="73.0" font-size="19" fill="#1d1d1f" font-weight="600">Open the document</text>
+<rect x="314" y="44" width="498.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="823.0" y="60.0" font-size="17" fill="#6e6e73" font-weight="500">168</text>
+<rect x="314" y="69" width="262.8" height="20" rx="10" fill="url(#fire)"/>
+<text x="587.8" y="85.0" font-size="17" fill="#1d1d1f" font-weight="700">88</text>
+<text x="52.0" y="149.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter, shown</text>
+<rect x="314" y="120" width="20.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="345.0" y="136.0" font-size="17" fill="#6e6e73" font-weight="500">1.2</text>
+<rect x="314" y="145" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="161.0" font-size="17" fill="#1d1d1f" font-weight="700">1.0</text>
+<text x="52.0" y="225.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter, all pages</text>
+<rect x="314" y="196" width="140.9" height="20" rx="10" fill="#a1a1a6"/>
+<text x="465.9" y="212.0" font-size="17" fill="#6e6e73" font-weight="500">47</text>
+<rect x="314" y="221" width="55.3" height="20" rx="10" fill="url(#fire)"/>
+<text x="380.3" y="237.0" font-size="17" fill="#1d1d1f" font-weight="700">19</text>
+<text x="52.0" y="301.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter in a long table</text>
+<rect x="314" y="272" width="22.9" height="20" rx="10" fill="#a1a1a6"/>
+<text x="347.9" y="288.0" font-size="17" fill="#6e6e73" font-weight="500">7.7</text>
+<rect x="314" y="297" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="313.0" font-size="17" fill="#1d1d1f" font-weight="700">6.3</text>
+<text x="52.0" y="377.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter in a nested table</text>
+<rect x="314" y="348" width="154.9" height="20" rx="10" fill="#a1a1a6"/>
+<text x="479.9" y="364.0" font-size="17" fill="#6e6e73" font-weight="500">52</text>
+<rect x="314" y="373" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="389.0" font-size="17" fill="#1d1d1f" font-weight="700">3.9</text>
+<text x="52.0" y="453.0" font-size="19" fill="#1d1d1f" font-weight="600">New table row</text>
+<rect x="314" y="424" width="444.2" height="20" rx="10" fill="#a1a1a6"/>
+<text x="769.2" y="440.0" font-size="17" fill="#6e6e73" font-weight="500">149</text>
+<rect x="314" y="449" width="67.2" height="20" rx="10" fill="url(#fire)"/>
+<text x="392.2" y="465.0" font-size="17" fill="#1d1d1f" font-weight="700">23</text>
+</g>
+<text x="52.0" y="666.0" font-size="13.5" fill="#6e6e73" >Medians, measured in a browser.</text>
 </svg>

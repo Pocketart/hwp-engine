@@ -29,7 +29,7 @@
   const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
   if (colorSchemeMeta) colorSchemeMeta.setAttribute('content', scheme);
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeColorMeta) themeColorMeta.setAttribute('content', effective === 'dark' ? '#16181f' : '#f7f8fb');
+  if (themeColorMeta) themeColorMeta.setAttribute('content', effective === 'dark' ? '#181818' : '#f7f8fb');
 
   // 도구 상자(기본/서식) 숨김도 같은 시점에 찍는다 — 숨기기로 저장해 두면 첫 페인트부터
   // 숨긴 상태로 그려져 도구 모음이 잠깐 보였다 사라지지 않는다.

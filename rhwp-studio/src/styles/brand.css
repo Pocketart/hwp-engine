@@ -22,7 +22,7 @@
 
 :root[data-theme-effective="dark"] {
   --ui-selected: #4b2c1d;
-  --ui-menu-open: #323744;
+  --ui-menu-open: #323232;
   --ui-menu-open-border: transparent;
   --ui-accent-bg: #3d271c;
   --ui-accent-bg-light: #472d20;

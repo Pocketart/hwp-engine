@@ -98,7 +98,7 @@ runTest('Chrome Auto Dark Mode 대응', async ({ page }) => {
   assert(dark.effective === 'dark', 'TC3: effective theme도 dark다');
   assert(dark.colorScheme === 'dark only', 'TC3: root color-scheme이 dark only다');
   assert(dark.colorSchemeMeta === 'only dark', 'TC3: meta color-scheme이 only dark다');
-  assert(dark.themeColor === '#16181f', 'TC3: theme-color는 dark token이다');
+  assert(dark.themeColor === '#181818', 'TC3: theme-color는 dark token이다');
 
   const darkMenuPixel = await sampleElementPixel(page, '#menu-bar');
   assert(

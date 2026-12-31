@@ -60,8 +60,8 @@ export function showToast(options: ToastOptions): void {
   const duration = options.durationMs ?? DEFAULT_DURATION_MS;
 
   const toast = document.createElement('div');
-  toast.style.background = '#1e293b';
-  toast.style.color = '#f1f5f9';
+  toast.style.background = 'var(--ui-toast-bg)';
+  toast.style.color = '#f2f2f2';
   toast.style.padding = '12px 14px';
   toast.style.borderRadius = 'var(--radius-lg)';
   toast.style.boxShadow = 'var(--shadow-dropdown)';
@@ -91,7 +91,7 @@ export function showToast(options: ToastOptions): void {
     actionBtn.type = 'button';
     actionBtn.textContent = options.action.label;
     actionBtn.style.background = 'transparent';
-    actionBtn.style.color = '#60a5fa';
+    actionBtn.style.color = '#ffb27d';
     actionBtn.style.border = 'none';
     actionBtn.style.cursor = 'pointer';
     actionBtn.style.padding = '0';
@@ -111,7 +111,7 @@ export function showToast(options: ToastOptions): void {
     const confirmBtn = document.createElement('button');
     confirmBtn.type = 'button';
     confirmBtn.textContent = options.confirmLabel;
-    confirmBtn.style.background = '#2563eb';
+    confirmBtn.style.background = 'var(--accent-primary)';
     confirmBtn.style.color = '#ffffff';
     confirmBtn.style.border = 'none';
     confirmBtn.style.borderRadius = '4px';
@@ -127,7 +127,7 @@ export function showToast(options: ToastOptions): void {
     closeBtn.setAttribute('aria-label', t('dialog.toast.ensureContainer.label'));
     closeBtn.textContent = '×';
     closeBtn.style.background = 'transparent';
-    closeBtn.style.color = '#94a3b8';
+    closeBtn.style.color = '#b0b0b0';
     closeBtn.style.border = 'none';
     closeBtn.style.cursor = 'pointer';
     closeBtn.style.padding = '0';

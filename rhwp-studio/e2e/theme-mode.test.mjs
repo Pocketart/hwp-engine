@@ -109,7 +109,7 @@ runTest('보기 테마', async ({ page }) => {
   assert(dark.colorSchemeMeta === 'only dark', 'TC2: color-scheme meta도 only dark로 반영된다');
   assert(dark.activeModes.length === 1 && dark.activeModes[0] === 'dark', 'TC2: 어둡게 메뉴만 active다');
   assert(dark.storedMode === 'dark', 'TC2: localStorage에 dark가 저장된다');
-  assert(dark.themeColor === '#16181f', 'TC2: 브라우저 theme-color가 dark token으로 갱신된다');
+  assert(dark.themeColor === '#181818', 'TC2: 브라우저 theme-color가 dark token으로 갱신된다');
   assert(dark.canvasBg === 'rgb(255, 255, 255)', 'TC2: dark에서도 편집 용지는 흰색이다');
   assert(dark.bodyBg !== dark.canvasBg, 'TC2: 앱 chrome 배경과 편집 용지 색이 분리된다');
   assert(dark.hRulerAvg !== null, 'TC2: 눈금자 캔버스 샘플을 읽을 수 있다');

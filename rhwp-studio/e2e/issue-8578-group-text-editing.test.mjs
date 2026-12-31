@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { runTest, loadApp } from './helpers.mjs';
+import { COMMAND_KEY, runTest, loadApp } from './helpers.mjs';
 
 const output = new URL('../../output/issue8578-browser/', import.meta.url);
 mkdirSync(output, {recursive:true});
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 async function shortcut(page,key) {
-  await page.keyboard.down('Control');
-  try { await page.keyboard.press(key); } finally { await page.keyboard.up('Control'); }
+  await page.keyboard.down(COMMAND_KEY);
+  try { await page.keyboard.press(key); } finally { await page.keyboard.up(COMMAND_KEY); }
 }
 const position = page => page.evaluate(() => window.__inputHandler.cursor.getPosition());
 const read = (page,index,para=0) => page.evaluate(({index,para}) =>

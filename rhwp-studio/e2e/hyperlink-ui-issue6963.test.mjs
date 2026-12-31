@@ -12,7 +12,7 @@ await runTest('#6963 hyperlink editor UI', async ({ page }) => {
   await page.waitForSelector('#hyperlink-text');
   assert.equal(await page.$eval('.dialog-btn-primary', el => el.textContent), '넣기');
   assert.equal(await page.$eval('.dialog-btn-primary', el => el.disabled), true);
-  assert.equal(await page.$$eval('[role="tab"]', tabs => tabs.map(t => t.textContent).join(',')), '연결 대상');
+  assert.equal(await page.$$eval('.modal-overlay [role="tab"]', tabs => tabs.map(t => t.textContent).join(',')), '연결 대상');
   assert.equal(await page.$eval('#hyperlink-preview', el => el.disabled), true);
   await page.type('#hyperlink-text', '한컴 링크 테스트');
   await page.type('#hyperlink-uri', 'https://example.com/한글?q=1#부분');

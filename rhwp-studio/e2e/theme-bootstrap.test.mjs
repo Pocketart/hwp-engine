@@ -41,6 +41,6 @@ runTest('초기 테마 bootstrap', async ({ page }) => {
   assert(bootstrapped.effective === 'dark', 'TC1: DOMContentLoaded 시점에 effective theme도 dark다');
   assert(bootstrapped.colorScheme === 'dark only', 'TC1: DOMContentLoaded 시점에 root color-scheme이 dark only다');
   assert(bootstrapped.colorSchemeMeta === 'only dark', 'TC1: DOMContentLoaded 시점에 meta color-scheme이 only dark다');
-  assert(bootstrapped.themeColor === '#2b3037', 'TC1: DOMContentLoaded 시점에 theme-color가 dark token이다');
-  assert(bootstrapped.menuBarBg === 'rgb(43, 48, 55)', 'TC1: 초기 paint 대상 menu-bar가 dark token으로 계산된다');
+  assert(bootstrapped.themeColor === '#16181f', 'TC1: DOMContentLoaded 시점에 theme-color가 dark token이다');
+  assert(bootstrapped.menuBarBg === 'rgb(22, 24, 31)', 'TC1: 초기 paint 대상 menu-bar가 dark token으로 계산된다');
 }, { skipLoadApp: true });

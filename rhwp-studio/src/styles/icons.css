@@ -1,0 +1,20 @@
+/* The icons of the editor. Each one is a drawing of lines in src/icons, 20 x 20 with lines of 1.5. All are our own work.
+ *
+ * A mask shows the drawing in the color of the text, so an icon needs no second version for the dark theme:
+ *   <span class="icon icon-undo" aria-hidden="true"></span>
+ * To add one, write the SVG file and one line below. */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* One rule for each file of src/icons. */
+.icon-theme-dark { mask-image: url('../icons/theme-dark.svg'); }
+.icon-theme-light { mask-image: url('../icons/theme-light.svg'); }
+.icon-theme-system { mask-image: url('../icons/theme-system.svg'); }

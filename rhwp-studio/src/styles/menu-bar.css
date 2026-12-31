@@ -9,7 +9,7 @@
   background: var(--color-bg-light);
   border-bottom: 1px solid var(--ui-border-light);
   flex-shrink: 0;
-  height: 28px;
+  height: 36px;
   font-size: var(--font-size-md);
 }
 
@@ -26,7 +26,7 @@
   justify-content: center;
   width: 24px;
   height: 22px;
-  margin-left: auto;
+  margin-left: 4px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -60,7 +60,7 @@
 
 .menu-title {
   display: inline-block;
-  padding: 4px 14px;
+  padding: 4px 10px;
   cursor: pointer;
   color: var(--color-text);
   line-height: 20px;

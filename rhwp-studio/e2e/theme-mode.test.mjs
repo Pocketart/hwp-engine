@@ -17,7 +17,7 @@ async function getThemeState(page) {
     const root = document.documentElement;
     const canvas = document.querySelector('#scroll-content canvas');
     const hRuler = document.getElementById('h-ruler');
-    const activeModes = Array.from(document.querySelectorAll('[data-theme-mode-choice].active'))
+    const activeModes = Array.from(document.querySelectorAll('.md-item[data-theme-mode-choice].active'))
       .map((element) => element.dataset.themeModeChoice)
       .filter(Boolean);
     const stored = JSON.parse(localStorage.getItem('rhwp-settings') || 'null');
@@ -109,7 +109,7 @@ runTest('보기 테마', async ({ page }) => {
   assert(dark.colorSchemeMeta === 'only dark', 'TC2: color-scheme meta도 only dark로 반영된다');
   assert(dark.activeModes.length === 1 && dark.activeModes[0] === 'dark', 'TC2: 어둡게 메뉴만 active다');
   assert(dark.storedMode === 'dark', 'TC2: localStorage에 dark가 저장된다');
-  assert(dark.themeColor === '#2b3037', 'TC2: 브라우저 theme-color가 dark token으로 갱신된다');
+  assert(dark.themeColor === '#16181f', 'TC2: 브라우저 theme-color가 dark token으로 갱신된다');
   assert(dark.canvasBg === 'rgb(255, 255, 255)', 'TC2: dark에서도 편집 용지는 흰색이다');
   assert(dark.bodyBg !== dark.canvasBg, 'TC2: 앱 chrome 배경과 편집 용지 색이 분리된다');
   assert(dark.hRulerAvg !== null, 'TC2: 눈금자 캔버스 샘플을 읽을 수 있다');
@@ -137,6 +137,6 @@ runTest('보기 테마', async ({ page }) => {
   assert(light.colorSchemeMeta === 'only light', 'TC4: color-scheme meta도 only light로 반영된다');
   assert(light.activeModes.length === 1 && light.activeModes[0] === 'light', 'TC4: 밝게 메뉴만 active다');
   assert(light.storedMode === 'light', 'TC4: localStorage에 light가 저장된다');
-  assert(light.themeColor === '#f5f5f5', 'TC4: 브라우저 theme-color가 light token으로 갱신된다');
+  assert(light.themeColor === '#f7f8fb', 'TC4: 브라우저 theme-color가 light token으로 갱신된다');
   assert(light.canvasBg === 'rgb(255, 255, 255)', 'TC4: light에서도 편집 용지는 흰색이다');
 }, { skipLoadApp: true });

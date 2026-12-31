@@ -314,7 +314,7 @@ async function run() {
       checkRulers(tc, await page.evaluate(readRulerLayout));
       check(tc, result.pageCount >= 1, `페이지 수: ${result.pageCount}`);
       check(tc, result.menuBarVisible, '메뉴바 표시');
-      check(tc, result.menuBarHeight === 28, `마우스 메뉴바 28px 한 줄 높이 (h=${result.menuBarHeight})`);
+      check(tc, result.menuBarHeight === 36, `마우스 메뉴바 36px 한 줄 높이 (h=${result.menuBarHeight})`);
       check(tc, result.menuRows === 1, `전체 메뉴 한 줄 유지 (rows=${result.menuRows})`);
       check(tc, result.allMenuTitlesVisible, '파일–도구 전체 메뉴 표시');
       check(tc, result.toolboxToggleInViewport, '기본 도구 상자 토글이 viewport 안에 표시');
@@ -820,7 +820,7 @@ async function run() {
           noOverflow: (menuBar?.scrollWidth ?? 0) <= (menuBar?.clientWidth ?? 0),
         };
       });
-      check(tc, result.height === 28, `마우스 메뉴 높이 28px (h=${result.height})`);
+      check(tc, result.height === 36, `마우스 메뉴 높이 36px (h=${result.height})`);
       check(tc, result.rows === 1, `파일–도구 한 줄 유지 (rows=${result.rows})`);
       check(tc, result.allVisible, '파일–도구 전체 메뉴 표시');
       check(tc, result.toggleVisible, '기본 도구 상자 토글 표시');

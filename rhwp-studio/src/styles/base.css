@@ -1,33 +1,31 @@
 /* ─── 디자인 토큰 ───────────────────────────────────── */
 :root {
-  /* 앱 UI semantic token */
-  --ui-bg: #f0f0f0;
-  --ui-bg-light: #f5f5f5;
+  /* The surfaces of the interface. brand.css has the accent colors. */
+  --ui-bg: #f7f8fb;
+  --ui-bg-light: #f7f8fb;
   --ui-surface: #ffffff;
-  --ui-surface-raised: #fafafa;
-  --ui-surface-muted: #e8e8e8;
-  --ui-border: #c0c0c0;
-  --ui-border-light: #d0d0d0;
-  --ui-border-subtle: #d8d8d8;
-  --ui-border-strong: #b4b4b4;
-  --ui-text: #333333;
-  --ui-text-secondary: #555555;
-  --ui-text-muted: #666666;
-  --ui-text-hint: #888888;
-  --ui-text-disabled: #aaaaaa;
-  --ui-text-placeholder: #999999;
+  --ui-surface-raised: #f7f8fb;
+  --ui-surface-muted: #eef0f6;
+  --ui-border: #d3d8e3;
+  --ui-border-light: #d9dde7;
+  --ui-border-subtle: #e4e7ef;
+  --ui-border-strong: #b9c0cf;
+  --ui-text: #1f2430;
+  --ui-text-secondary: #444b5b;
+  --ui-text-muted: #5f6779;
+  --ui-text-hint: #737b8d;
+  --ui-text-disabled: #a4abba;
+  --ui-text-placeholder: #8a92a3;
   --ui-text-on-accent: #ffffff;
   --ui-on-accent-overlay: rgba(255, 255, 255, 0.3);
-  --ui-hover: #e0e0e0;
-  --ui-hover-strong: #dfe4ec;
-  --ui-active: #c8c8c8;
-  --ui-selected: #e8f0fe;
-  --ui-menu-open: #3e62bb;
-  --ui-menu-open-border: #4c73d5;
-  --ui-toolbar-bg-start: #fafafa;
-  --ui-toolbar-bg-end: #f0f0f0;
-  --ui-accent-bg: #e7eaf4;
-  --ui-accent-bg-light: #f0f3fa;
+  --ui-hover: #e9ecf4;
+  --ui-hover-strong: #e1e5ef;
+  --ui-active: #d5dae7;
+  --ui-toolbar: #edf0f7;
+  --ui-toolbar-hover: #dfe4ef;
+  --ui-toolbar-line: #cdd3e0;
+  --ui-toolbar-bg-start: #edf0f7;
+  --ui-toolbar-bg-end: #edf0f7;
   --ui-note-bg: #f5f6fa;
   --ui-note-border: #d0d4e2;
   --ui-note-text: #444444;
@@ -36,23 +34,20 @@
   --ui-warning-bg: #fffbea;
   --ui-warning-border: #f0d060;
   --ui-warning-text: #7a6200;
-  --ui-link: #2563eb;
   --ui-danger: #c44;
   --ui-danger-strong: #dc3545;
   --ui-danger-soft: rgba(220, 53, 69, 0.2);
-  --ui-focus-soft: rgba(74, 144, 217, 0.2);
 
   /* 문서 영역 token: 앱 테마와 문서 렌더를 분리한다. */
-  --doc-workspace: #e0e0e0;
+  --doc-workspace: #f0f2f7;
   --doc-paper: #ffffff;
   --doc-memo-ink: #496f40;
   --doc-memo-guide: #52794a;
   --doc-memo-mark: color-mix(in srgb, var(--doc-memo-ink) 16%, transparent);
   --doc-memo-mark-active: color-mix(in srgb, var(--doc-memo-ink) 30%, transparent);
-  --doc-shadow: rgba(0, 0, 0, 0.2);
+  --doc-shadow: rgba(27, 36, 86, 0.12);
 
   /* 포커스/선택/핸들 */
-  --focus-ring: #4a90d9;
   --selection-fill: #b8d7ff;
   --caret-color: #111111;
   --resize-handle: #3f78d8;
@@ -64,18 +59,12 @@
   --table-selection-marker-range: #ef754b;
 
   /* 눈금자 */
-  --ruler-bg: #d0d0d0;
+  --ruler-bg: #e4e7ef;
   --ruler-body: #ffffff;
-  --ruler-tick: #555555;
-  --ruler-text: #333333;
-  --ruler-marker: #4080c0;
+  --ruler-tick: #9aa2b3;
+  --ruler-text: #5f6779;
 
   /* 브랜드/강조 */
-  --accent-primary: #6182d6;
-  --accent-strong: #335095;
-  --accent-light: #4a90d9;
-  --accent-hover: #a0b0d8;
-  --accent-subtle: #748bc9;
 
   /* 기존 CSS 호환 alias */
   --color-primary: var(--accent-primary);
@@ -109,14 +98,14 @@
   --color-selected-bg: var(--ui-selected);
   --color-focus-border: var(--focus-ring);
 
-  --shadow-dropdown: 2px 2px 8px rgba(0, 0, 0, 0.15);
-  --shadow-dialog: 4px 4px 12px rgba(0, 0, 0, 0.2);
-  --shadow-light: 2px 2px 6px rgba(0, 0, 0, 0.12);
+  --shadow-dropdown: 0 1px 2px rgba(20, 26, 60, 0.12), 0 8px 24px rgba(20, 26, 60, 0.14);
+  --shadow-dialog: 0 2px 6px rgba(20, 26, 60, 0.12), 0 18px 48px rgba(20, 26, 60, 0.22);
+  --shadow-light: 0 1px 2px rgba(20, 26, 60, 0.12), 0 4px 12px rgba(20, 26, 60, 0.10);
 
-  --overlay-bg: rgba(0, 0, 0, 0.2);
+  --overlay-bg: rgba(20, 26, 60, 0.28);
 
   /* 타이포그래피 */
-  --font-family-ui: -apple-system, BlinkMacSystemFont, '맑은 고딕', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  --font-family-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', '맑은 고딕', 'Malgun Gothic', sans-serif;
   --font-family-mono: 'Consolas', 'Courier New', monospace;
   --font-size-xs: 10px;
   --font-size-sm: 11px;
@@ -137,9 +126,15 @@
   --space-12: 24px;
 
   /* 모서리 */
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
+  /* One height for all controls of the top bar and the toolbar. */
+  --control-height: 30px;
+  --icon-size: 18px;
 
   /* 컨트롤 크기 */
   --control-height-sm: 22px;
@@ -154,33 +149,31 @@
 }
 
 :root[data-theme-effective="dark"] {
-  --ui-bg: #25292f;
-  --ui-bg-light: #2b3037;
-  --ui-surface: #2f343c;
-  --ui-surface-raised: #363c45;
-  --ui-surface-muted: #252a31;
-  --ui-border: #4d5561;
-  --ui-border-light: #596270;
-  --ui-border-subtle: #454d58;
-  --ui-border-strong: #687384;
-  --ui-text: #eef1f5;
-  --ui-text-secondary: #d5dbe3;
-  --ui-text-muted: #b6c0cc;
-  --ui-text-hint: #97a2b1;
-  --ui-text-disabled: #737d8b;
-  --ui-text-placeholder: #8a94a3;
+  --ui-bg: #16181f;
+  --ui-bg-light: #16181f;
+  --ui-surface: #22252e;
+  --ui-surface-raised: #282c36;
+  --ui-surface-muted: #1b1e26;
+  --ui-border: #3f4553;
+  --ui-border-light: #3a404d;
+  --ui-border-subtle: #303541;
+  --ui-border-strong: #596174;
+  --ui-text: #e8eaf1;
+  --ui-text-secondary: #c9cedb;
+  --ui-text-muted: #a5acbc;
+  --ui-text-hint: #8d95a7;
+  --ui-text-disabled: #646b7b;
+  --ui-text-placeholder: #7c8496;
   --ui-text-on-accent: #ffffff;
   --ui-on-accent-overlay: rgba(255, 255, 255, 0.24);
-  --ui-hover: #3b424d;
-  --ui-hover-strong: #424b58;
-  --ui-active: #4b5564;
-  --ui-selected: #244b75;
-  --ui-menu-open: #4f78d7;
-  --ui-menu-open-border: #6f96ec;
-  --ui-toolbar-bg-start: #343a43;
-  --ui-toolbar-bg-end: #2b3037;
-  --ui-accent-bg: #263b61;
-  --ui-accent-bg-light: #2d446f;
+  --ui-hover: #2e323e;
+  --ui-hover-strong: #343946;
+  --ui-active: #404656;
+  --ui-toolbar: #22252e;
+  --ui-toolbar-hover: #323744;
+  --ui-toolbar-line: #434a59;
+  --ui-toolbar-bg-start: #22252e;
+  --ui-toolbar-bg-end: #22252e;
   --ui-note-bg: #2d3440;
   --ui-note-border: #465065;
   --ui-note-text: #d8dee7;
@@ -190,17 +183,14 @@
   --ui-warning-bg: #433b1d;
   --ui-warning-border: #7b6b23;
   --ui-warning-text: #f0dfa0;
-  --ui-link: #8bb8ff;
   --ui-danger: #ff8c8c;
   --ui-danger-strong: #ff7373;
   --ui-danger-soft: rgba(255, 115, 115, 0.22);
-  --ui-focus-soft: rgba(139, 184, 255, 0.24);
 
-  --doc-workspace: #1f2329;
+  --doc-workspace: #101218;
   --doc-paper: #ffffff;
   --doc-shadow: rgba(0, 0, 0, 0.5);
 
-  --focus-ring: #8bb8ff;
   --selection-fill: #315f91;
   --caret-color: #111111;
   --resize-handle: #8bb8ff;
@@ -211,22 +201,16 @@
   --table-selection-marker-single: #aeb4bd;
   --table-selection-marker-range: #ff8a65;
 
-  --ruler-bg: #2d333b;
-  --ruler-body: var(--ui-surface-raised);
-  --ruler-tick: #c2cad6;
-  --ruler-text: #e3e7ed;
-  --ruler-marker: #8bb8ff;
+  --ruler-bg: #1b1e26;
+  --ruler-body: #2e323e;
+  --ruler-tick: #7c8496;
+  --ruler-text: #a5acbc;
 
-  --accent-primary: #7fa8ff;
-  --accent-strong: #a9c3ff;
-  --accent-light: #8bb8ff;
-  --accent-hover: #5f78a8;
-  --accent-subtle: #6f8ed6;
 
-  --shadow-dropdown: 2px 2px 12px rgba(0, 0, 0, 0.45);
-  --shadow-dialog: 4px 4px 16px rgba(0, 0, 0, 0.55);
-  --shadow-light: 2px 2px 8px rgba(0, 0, 0, 0.32);
-  --overlay-bg: rgba(0, 0, 0, 0.45);
+  --shadow-dropdown: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 2px 6px rgba(0, 0, 0, 0.5), 0 20px 52px rgba(0, 0, 0, 0.6);
+  --shadow-light: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
+  --overlay-bg: rgba(6, 8, 14, 0.6);
 }
 
 /* ─── 리셋 ──────────────────────────────────────────── */
@@ -241,6 +225,7 @@ body {
   font-size: var(--font-size-base);
   color: var(--color-text);
   background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
   height: 100vh;
 }

@@ -113,9 +113,8 @@ test('도구 상자 메뉴 항목은 체크 상태를 가진 활성 항목이다
   }
 });
 
-test('메뉴바 우측 버튼은 기본 도구 상자 커맨드와 접근성 상태를 공유한다', () => {
+test('상단 바 우측 버튼은 기본 도구 상자 커맨드와 접근성 상태를 공유한다', () => {
   const html = source('index.html');
-  const menuBar = source('src/ui/menu-bar.ts');
   const commands = source('src/command/commands/view.ts');
   const main = source('src/main.ts');
 
@@ -123,10 +122,7 @@ test('메뉴바 우측 버튼은 기본 도구 상자 커맨드와 접근성 상
     html,
     /<button[^>]*id="toolbox-basic-toggle"[^>]*class="menu-command menu-toolbox-toggle active"[^>]*data-cmd="view:toolbox-basic"[^>]*aria-controls="icon-toolbar"[^>]*aria-expanded="true"/,
   );
-  assert.match(
-    menuBar,
-    /closest\(\s*'\.md-item\[data-cmd\], \.menu-command\[data-cmd\]'\s*,?\s*\)/,
-  );
+  assert.match(main, /\['app-icon', 'app-save', 'toolbox-basic-toggle'\][\s\S]{0,300}?dispatcher\.dispatch\(button\.dataset\.cmd!/);
   assert.match(commands, /id: 'view:toolbox-basic',[\s\S]*?shortcutLabel: 'Ctrl\+F1'/);
   assert.match(main, /GLOBAL_VIEW_SHORTCUTS[\s\S]*?'view:toolbox-basic'/);
 });

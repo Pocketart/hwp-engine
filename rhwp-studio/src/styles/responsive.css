@@ -117,65 +117,20 @@
     display: flex;
     align-items: center;
   }
-
-  /* ── 드롭다운 메뉴: 터치 대응 ── */
-  .md-panel {
-    min-width: 200px;
-  }
-  .md-item {
-    min-height: var(--touch-target-min);
-    padding: 8px 16px 8px 32px;
-    font-size: var(--font-size-md);
-  }
 }
 
-/*
- * 데스크톱 브라우저의 실사용 최소 너비보다 작은 embedded/mobile viewport에서는
- * 14px 메뉴 title padding을 줄이지 않고 메뉴 행 자체만 가로 이동시킨다.
- * toggle은 항상 오른쪽에 남기고, 열린 메뉴는 scroll clip 밖(viewport)에 표시한다.
- */
+/* The titles of the menus do not become smaller. In a narrow window, the row moves sideways. */
 @media (max-width: 479px) {
-  #menu-bar {
-    max-width: 100%;
+  .menu-list {
     overflow-x: auto;
-    overflow-y: hidden;
     scrollbar-width: none;
-  }
-
-  #menu-bar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .menu-toolbox-toggle {
-    position: sticky;
-    right: 0;
-    z-index: 2;
-    background: var(--color-bg-light);
-  }
-
-  .menu-item.open > .menu-dropdown {
-    position: fixed;
-    top: 28px;
-    left: 8px;
-  }
-}
-
-/* 터치 화면은 클릭 범위만 키우고 모든 메뉴를 같은 한 줄에 유지한다. */
-@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
-  #menu-bar {
-    height: 40px;
-    padding: 0 4px;
-  }
-
-  .menu-item.open > .menu-dropdown {
-    top: 40px;
   }
 }
 
 /* ─── 터치 디바이스 공통 (pointer: coarse) ────────────── */
 @media (pointer: coarse) {
   /* 모든 클릭 가능 요소의 최소 터치 타겟 */
-  .tb-btn, .stb-icon-btn, .md-item, .menu-title {
+  .tb-btn, .stb-icon-btn {
     min-height: 36px;
   }
   .dialog-btn, .dialog-close {
@@ -194,14 +149,14 @@
 /* ─── 가상 키보드 대응 ───────────────────────────────── */
 @media (max-height: 500px) and (max-width: 767px) {
   /* 키보드가 올라온 상태: 도구 영역 최소화 */
-  #menu-bar { display: none; }
+  #app-bar { display: none; }
   #style-bar { display: none; }
   #status-bar { display: none; }
 }
 
 /* ─── 인쇄 ──────────────────────────────────────────── */
 @media print {
-  #menu-bar, #icon-toolbar, #style-bar, #status-bar,
+  #app-bar, #icon-toolbar, #style-bar, #status-bar,
   #ruler-corner, #h-ruler, #v-ruler {
     display: none !important;
   }

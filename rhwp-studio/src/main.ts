@@ -27,6 +27,7 @@ import {
 } from '@/ui/toolbar-split-menu';
 import { MenuBar } from '@/ui/menu-bar';
 import { initThemeSwitch } from '@/ui/theme-switch';
+import { initDocumentName } from '@/ui/document-name';
 import { loadWebFonts, resolveCanvasKitFontPlan } from '@/core/font-loader';
 import { withCanvasKitSurfaceBlockers } from '@/core/canvaskit-document-preflight';
 import { loadExtensionViewerSettings, type ExtensionViewerSettings } from '@/core/extension-settings';
@@ -290,6 +291,8 @@ function getContext(): EditorContext {
     hasTableTransposeClipboard: wasm.hasTableTransposeClipboard(),
     inTableObjectSelection: inputHandler?.isInTableObjectSelection() ?? false,
     inPictureObjectSelection: inputHandler?.isInPictureObjectSelection() ?? false,
+    inHeaderFooter: (inputHandler as any)?.cursor?.isInHeaderFooter() ?? false,
+    inNote: (inputHandler as any)?.cursor?.isInFootnote() ?? false,
     inField: inputHandler?.isInField() ?? false,
     isEditable: !isFormMode || canEditFormField,
     editMode,
@@ -458,8 +461,8 @@ function pruneEmbedChrome(): void {
   for (const id of [...EMBED_HIDDEN_FILE_COMMAND_IDS, ...EMBED_HIDDEN_EDIT_COMMAND_IDS]) {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
-  // The host decides the look of the frame. The menu View > Theme keeps the commands.
-  document.getElementById('theme-switch')?.remove();
+  // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
+  for (const id of ['app-icon', 'document-bar', 'theme-switch']) document.getElementById(id)?.remove();
   const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
   if (!dropdown) return;
   dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
@@ -474,6 +477,21 @@ function pruneEmbedChrome(): void {
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
 initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
+for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle']) {
+  const button = document.getElementById(id);
+  button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
+  button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
+}
+const documentName = initDocumentName({
+  document: wasm,
+  isDirty: () => documentState.isDirty(),
+  markDirty: () => documentState.markDirty('renamed'),
+  onRenamed: () => commandServices.refreshDocumentStatus(),
+  leave: () => inputHandler?.focus(),
+});
+const showDocumentTitle = wasm.onFileNameChanged;
+wasm.onFileNameChanged = (name) => { showDocumentTitle?.(name); documentName?.update(); };
+eventBus.on('document-dirty-changed', () => documentName?.update());
 
 if (chromeMode === 'embed') {
   // 문서 로드 전에는 InputHandler가 없어 shortcut-map 경로가 저장·인쇄 단축키를

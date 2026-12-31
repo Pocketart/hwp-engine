@@ -1,0 +1,160 @@
+/* The top bar: the document name above the menus, and the controls of the window at the right. */
+#app-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icon name actions' 'icon menu actions';
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 12px 6px;
+  background: var(--color-bg-light);
+}
+
+#app-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  cursor: pointer;
+}
+
+#app-icon:hover { background: var(--ui-hover); }
+#app-icon img { display: block; border-radius: 9px; }
+
+#document-bar {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+}
+
+#document-bar[hidden] { display: none; }
+
+/* The frame repeats the text of the field, so that the field is as wide as its text. */
+#document-name {
+  display: inline-grid;
+  min-width: 48px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 16px;
+  line-height: 22px;
+  cursor: text;
+}
+
+#document-name::after {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  padding: 0 7px;
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  white-space: pre;
+}
+
+#document-name-input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0 7px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+#document-name:hover { border-color: var(--ui-border); }
+#document-name:focus-within { border-color: var(--focus-ring); background: var(--ui-surface); }
+
+#document-save-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-text-muted);
+  font-size: var(--font-size-base);
+  white-space: nowrap;
+}
+
+#document-save-state .icon { width: 15px; height: 15px; }
+#document-save-state[data-state='unsaved'] { color: var(--accent-strong); }
+
+#menu-bar { grid-area: menu; }
+
+#app-bar-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ui-toolbar);
+  color: var(--ui-text);
+  font: 600 var(--font-size-md) / 1 var(--font-family-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-button:hover { background: var(--ui-toolbar-hover); }
+.app-button.primary { background: var(--ui-primary); color: #fff; }
+.app-button.primary:hover { background: var(--ui-primary-hover); }
+
+#app-icon:focus-visible,
+.app-button:focus-visible,
+.menu-toolbox-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+/* Folds the tools away. */
+.menu-toolbox-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+}
+
+.menu-toolbox-toggle:hover { background: var(--ui-hover); color: var(--ui-text); }
+.menu-toolbox-toggle::before {
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  content: '';
+  mask: url('../icons/chevron-down.svg') center / contain no-repeat;
+}
+.menu-toolbox-toggle.active::before { transform: rotate(180deg); }
+
+@media (max-width: 767px) {
+  #app-bar {
+    grid-template-areas: 'icon name actions' 'menu menu menu';
+    column-gap: 6px;
+    padding: 6px 8px 2px;
+  }
+  #app-icon { width: 34px; height: 34px; }
+  #app-icon img { width: 28px; height: 28px; }
+  #document-save-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #app-bar-actions { gap: 4px; }
+  #app-save { width: 34px; padding: 0; justify-content: center; }
+  #app-save span:not(.icon) { display: none; }
+}
+
+@media (pointer: coarse) {
+  #app-save, .menu-toolbox-toggle { min-width: 36px; height: 36px; }
+}

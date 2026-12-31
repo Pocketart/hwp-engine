@@ -1,5 +1,5 @@
 /**
- * 우상단 슬라이드 토스트 알림 (#196).
+ * Messages in the lower left corner. There they cover neither the menus nor the tools.
  *
  * - 슬라이드 인 + 자동 페이드 (기본 8초)
  * - 사용자 닫기 버튼 (×)
@@ -39,8 +39,8 @@ function ensureContainer(): HTMLElement {
   container = document.createElement('div');
   container.id = CONTAINER_ID;
   container.style.position = 'fixed';
-  container.style.top = '16px';
-  container.style.right = '16px';
+  container.style.bottom = '44px'; // above the status bar
+  container.style.left = '16px';
   container.style.zIndex = '21000';  // 모달 (10000~20000) 보다 위
   container.style.display = 'flex';
   container.style.flexDirection = 'column';
@@ -63,15 +63,15 @@ export function showToast(options: ToastOptions): void {
   toast.style.background = '#1e293b';
   toast.style.color = '#f1f5f9';
   toast.style.padding = '12px 14px';
-  toast.style.borderRadius = '6px';
-  toast.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.2)';
-  toast.style.font = '13px/1.5 sans-serif';
-  toast.style.maxWidth = '400px';
+  toast.style.borderRadius = 'var(--radius-lg)';
+  toast.style.boxShadow = 'var(--shadow-dropdown)';
+  toast.style.font = '13px/1.5 var(--font-family-ui)';
+  toast.style.maxWidth = 'min(400px, calc(100vw - 32px))';
   toast.style.minWidth = '280px';
   toast.style.display = 'flex';
   toast.style.alignItems = 'flex-start';
   toast.style.gap = '12px';
-  toast.style.transform = 'translateX(120%)';
+  toast.style.transform = 'translateY(16px)';
   toast.style.transition = `transform ${SLIDE_DURATION_MS}ms ease-out, opacity ${FADE_DURATION_MS}ms ease-out`;
   toast.style.opacity = '1';
   toast.style.pointerEvents = 'auto';
@@ -142,7 +142,7 @@ export function showToast(options: ToastOptions): void {
 
   // 슬라이드 인 (다음 프레임에서 transform 변경)
   requestAnimationFrame(() => {
-    toast.style.transform = 'translateX(0)';
+    toast.style.transform = 'translateY(0)';
   });
 
   let removed = false;
@@ -153,7 +153,7 @@ export function showToast(options: ToastOptions): void {
     removed = true;
     if (timer) clearTimeout(timer);
     toast.style.opacity = '0';
-    toast.style.transform = 'translateX(120%)';
+    toast.style.transform = 'translateY(16px)';
     setTimeout(() => {
       toast.remove();
     }, FADE_DURATION_MS);

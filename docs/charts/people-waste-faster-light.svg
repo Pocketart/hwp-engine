@@ -1,45 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="800" viewBox="0 0 960 800" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>Up to 1,700x faster. 20 people edit one document of 252 pages. Compared with rhwp.</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="812" viewBox="0 0 960 812" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 1,700x faster. 20 people edit one document of 252 pages. Compared with rhwp, on a logarithmic scale.</title>
 <desc>Type a letter: 1,700x faster. Delete the table: 11x faster. Add a row: 10x faster. Make a table: 9.9x faster. Bold letters: 9.7x faster. Letter in that table: 5.0x faster. Paste three pages: 3.0x faster. Put in a picture: 2.8x faster. Delete three pages: 2.8x faster. New paragraph: 2.5x faster. rhwp is 1x</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
-<rect width="960" height="800" rx="28" fill="#f5f5f7"/>
+<rect width="960" height="812" rx="28" fill="#f5f5f7"/>
 <text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Up to 1,700x faster.</text>
-<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">20 people edit one document of 252 pages. Compared with rhwp.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">20 people edit one document of 252 pages. Compared with rhwp, on a logarithmic scale.</text>
 <g transform="translate(0 156)">
-<text x="52.0" y="20.5" font-size="19" fill="#1d1d1f" font-weight="600">Type a letter</text>
-<rect x="314" y="0" width="416.0" height="28" rx="14" fill="url(#fire)"/>
-<text x="744.0" y="23" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1,700x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="72.5" font-size="19" fill="#1d1d1f" font-weight="600">Delete the table</text>
-<rect x="314" y="52" width="137.1" height="28" rx="14" fill="url(#fire)"/>
-<text x="465.1" y="75" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">11x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="124.5" font-size="19" fill="#1d1d1f" font-weight="600">Add a row</text>
-<rect x="314" y="104" width="135.9" height="28" rx="14" fill="url(#fire)"/>
-<text x="463.9" y="127" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="176.5" font-size="19" fill="#1d1d1f" font-weight="600">Make a table</text>
-<rect x="314" y="156" width="133.0" height="28" rx="14" fill="url(#fire)"/>
-<text x="461.0" y="179" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">9.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="228.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold letters</text>
-<rect x="314" y="208" width="132.3" height="28" rx="14" fill="url(#fire)"/>
-<text x="460.3" y="231" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="280.5" font-size="19" fill="#1d1d1f" font-weight="600">Letter in that table</text>
-<rect x="314" y="260" width="100.3" height="28" rx="14" fill="url(#fire)"/>
-<text x="428.3" y="283" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="332.5" font-size="19" fill="#1d1d1f" font-weight="600">Paste three pages</text>
-<rect x="314" y="312" width="77.9" height="28" rx="14" fill="url(#fire)"/>
-<text x="405.9" y="335" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">3.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="384.5" font-size="19" fill="#1d1d1f" font-weight="600">Put in a picture</text>
-<rect x="314" y="364" width="74.8" height="28" rx="14" fill="url(#fire)"/>
-<text x="402.8" y="387" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="436.5" font-size="19" fill="#1d1d1f" font-weight="600">Delete three pages</text>
-<rect x="314" y="416" width="74.8" height="28" rx="14" fill="url(#fire)"/>
-<text x="402.8" y="439" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="488.5" font-size="19" fill="#1d1d1f" font-weight="600">New paragraph</text>
-<rect x="314" y="468" width="69.8" height="28" rx="14" fill="url(#fire)"/>
-<text x="397.8" y="491" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="540.5" font-size="19" fill="#6e6e73" font-weight="600">rhwp</text>
-<rect x="314" y="520" width="38.6" height="28" rx="14" fill="#a1a1a6"/>
-<text x="366.6" y="543" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
+<line x1="314.0" x2="314.0" y1="20" y2="590" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="314.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">1x</text>
+<line x1="448.5" x2="448.5" y1="20" y2="590" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="448.5" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">10x</text>
+<line x1="583.0" x2="583.0" y1="20" y2="590" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="583.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">100x</text>
+<line x1="717.5" x2="717.5" y1="20" y2="590" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="717.5" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">1,000x</text>
+<text x="52.0" y="52.5" font-size="19" fill="#1d1d1f" font-weight="600">Type a letter</text>
+<path d="M314 32h421.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="763.8" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1,700x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="763.8" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1,700x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="104.5" font-size="19" fill="#1d1d1f" font-weight="600">Delete the table</text>
+<path d="M314 84h124.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="466.4" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">11x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="466.4" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">11x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="156.5" font-size="19" fill="#1d1d1f" font-weight="600">Add a row</text>
+<path d="M314 136h123.1a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="465.1" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="465.1" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="208.5" font-size="19" fill="#1d1d1f" font-weight="600">Make a table</text>
+<path d="M314 188h119.7a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="461.7" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">9.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="461.7" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">9.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="260.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold letters</text>
+<path d="M314 240h118.9a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="460.9" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="460.9" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="312.5" font-size="19" fill="#1d1d1f" font-weight="600">Letter in that table</text>
+<path d="M314 292h80.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="422.6" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="422.6" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="364.5" font-size="19" fill="#1d1d1f" font-weight="600">Paste three pages</text>
+<path d="M314 344h51.0a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="393.0" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">3.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="393.0" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">3.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="416.5" font-size="19" fill="#1d1d1f" font-weight="600">Put in a picture</text>
+<path d="M314 396h46.7a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="388.7" y="419" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="388.7" y="419" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="468.5" font-size="19" fill="#1d1d1f" font-weight="600">Delete three pages</text>
+<path d="M314 448h46.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="388.6" y="471" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="388.6" y="471" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="520.5" font-size="19" fill="#1d1d1f" font-weight="600">New paragraph</text>
+<path d="M314 500h39.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="381.4" y="523" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="381.4" y="523" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="572.5" font-size="19" fill="#6e6e73" font-weight="600">rhwp</text>
+<path d="M314 552h0.0a3.0 14 0 0 1 0 28H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="328.0" y="575" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
+<text x="328.0" y="575" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
 </g>
-<text x="52.0" y="744.0" font-size="13.5" fill="#6e6e73" >Waste plan. Medians, measured in Node.js. All pages are correct after each step.</text>
-<text x="52.0" y="764.0" font-size="13.5" fill="#6e6e73" >The bars are not to scale, so that you can see all of them. The numbers are the measured ones.</text>
+<text x="52.0" y="776.0" font-size="13.5" fill="#6e6e73" >Waste plan. Medians, measured in Node.js. All pages are correct after each step.</text>
 </svg>

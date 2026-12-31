@@ -147,7 +147,7 @@ await runTest('최초 페이지 렌더링과 글꼴 준비 경합 (#9164)', asyn
     loaded: window.openProbe.loaded.get(window.__wasm.documentGeneration),
   }));
   assert.deepEqual(afterRelease, { document: 'case-current.hwpx', loaded: 1, hash: reference.hash });
-  assert.match(await page.$eval('#sb-message', e => e.textContent), /^case-current\.hwpx/);
+  assert.match(await page.$eval('#sb-message', e => e.textContent), /^(case-current\.hwpx.*)?$/, 'the message of the new document, until it goes away');
   await open(page, 'case-retained.hwp', a, 'held');
   await page.waitForFunction(() => window.openProbe.entered);
   await open(page, 'case-invalid.hwp', Buffer.from('invalid synthetic document'));
@@ -157,7 +157,7 @@ await runTest('최초 페이지 렌더링과 글꼴 준비 경합 (#9164)', asyn
   await page.waitForFunction(() => window.openProbe.obsoleteFinished
     && !document.documentElement.classList.contains('rhwp-busy')
     && window.openProbe.loaded.has(window.__wasm.documentGeneration));
-  assert.equal(await page.$eval('#sb-message', e => e.textContent), failureStatus);
+  assert.ok([failureStatus, ''].includes(await page.$eval('#sb-message', e => e.textContent)), 'the message of the fault, until it goes away');
   assert.equal(await page.evaluate(() => window.__wasm.fileName), 'case-retained.hwp');
   assert.equal(await page.evaluate(() => window.openProbe.firstPage().hash), normal.hash);
   assert.equal(await page.evaluate(() => window.__inputHandler.isActive()), true, '복원한 문서의 편집 상태');
@@ -177,7 +177,7 @@ await runTest('최초 페이지 렌더링과 글꼴 준비 경합 (#9164)', asyn
   await page.evaluate(() => { window.openProbe.releaseOriginal(); window.openProbe.release(); });
   await page.waitForFunction(() => !document.documentElement.classList.contains('rhwp-busy'));
   assert.equal(await page.evaluate(() => window.__wasm.fileName), 'case-third.hwpx');
-  assert.match(await page.$eval('#sb-message', e => e.textContent), /^case-third\.hwpx/);
+  assert.match(await page.$eval('#sb-message', e => e.textContent), /^(case-third\.hwpx.*)?$/);
   // 복구할 수 없는 paint 실패는 성공으로 보고되지 않아야 한다.
   await page.evaluate(() => {
     window.__canvasView.pageRenderer.renderPage = () => { throw Error('합성 paint 실패'); };

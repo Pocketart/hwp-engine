@@ -70,6 +70,7 @@ import { ContextMenu } from '@/ui/context-menu';
 import { CommandPalette } from '@/ui/command-palette';
 import { MODAL_DIALOG_CLOSED_EVENT } from '@/ui/dialog';
 import { showHmlImportWarning } from '@/ui/hml-import-warning';
+import { showStatusMessage } from '@/ui/status-message';
 import { showToast } from '@/ui/toast';
 import { addRecentDoc, listRecentDocs } from '@/recent/recent-store';
 import { showDropConfirmDialog } from '@/ui/drop-confirm-dialog';
@@ -321,7 +322,7 @@ function setEditMode(mode: EditorEditMode): void {
   document.querySelectorAll('[data-cmd="view:form-mode"]').forEach(el => {
     el.classList.toggle('active', mode === 'form');
   });
-  sbMessage().textContent = mode === 'form' ? t('ui.sbMessage.formMode') : t('ui.sbMessage.editMode');
+  showStatusMessage(mode === 'form' ? t('ui.sbMessage.formMode') : t('ui.sbMessage.editMode'));
   eventBus.emit('edit-mode-changed', mode);
   eventBus.emit('command-state-changed');
 }
@@ -336,7 +337,7 @@ const commandServices: CommandServices = {
   getViewportManager: () => canvasView?.getViewportManager() ?? null,
   gotoPage: (globalPage) => canvasView?.gotoPage(globalPage) ?? false,
   refreshDocumentStatus: () => {
-    sbMessage().textContent = t('ui.sbMessage.filePages', { p1: wasm.fileName, p2: wasm.pageCount });
+    showStatusMessage(t('ui.sbMessage.saved', { p1: wasm.fileName }));
   },
   setEditMode,
 };
@@ -489,7 +490,6 @@ const documentName = initDocumentName({
   document: wasm,
   isDirty: () => documentState.isDirty(),
   markDirty: () => documentState.markDirty('renamed'),
-  onRenamed: () => commandServices.refreshDocumentStatus(),
   leave: () => inputHandler?.focus(),
 });
 const showDocumentTitle = wasm.onFileNameChanged;
@@ -512,8 +512,6 @@ const sbMessage = () => document.getElementById('sb-message')!;
 const sbPage = () => document.getElementById('sb-page')!;
 const sbSection = () => document.getElementById('sb-section')!;
 const sbZoomVal = () => document.getElementById('sb-zoom-val')!;
-let autosaveStatusRestoreTimer: ReturnType<typeof setTimeout> | null = null;
-let autosavePreviousMessage: string | null = null;
 
 function autosaveScheduleFromUserSettings(): AutosaveScheduleSettings {
   const settings = userSettings.getAutosaveSettings();
@@ -526,41 +524,12 @@ function autosaveScheduleFromUserSettings(): AutosaveScheduleSettings {
 }
 
 function handleAutosaveStatus(status: AutosaveStatus): void {
-  const message = document.getElementById('sb-message');
-  if (!message) return;
-  if (autosaveStatusRestoreTimer) {
-    clearTimeout(autosaveStatusRestoreTimer);
-    autosaveStatusRestoreTimer = null;
-  }
-
-  if (status.state === 'saving') {
-    if (autosavePreviousMessage === null) {
-      autosavePreviousMessage = message.textContent ?? '';
-    }
-    message.textContent = '복구용 자동 저장 중...';
-    return;
-  }
-
-  const restoreTarget = autosavePreviousMessage
-    ?? (status.state === 'blocked' ? message.textContent ?? '' : null);
-  autosavePreviousMessage = null;
-  let nextMessage: string;
-  if (status.state === 'saved') {
-    nextMessage = `${status.encrypted ? '암호화 복구본 자동 저장' : '복구용 자동 저장'} 완료 (${formatBytes(status.byteLength)})`;
-  } else if (status.state === 'blocked') {
-    // 실패가 아니라 의도된 차단이므로 구분해서 알린다 (#5992).
-    nextMessage = '보호 문서는 복구용 자동 저장을 하지 않습니다';
+  if (status.state === 'saving') showStatusMessage('복구용 자동 저장 중...', { stays: true });
+  else if (status.state === 'saved') {
+    showStatusMessage(`${status.encrypted ? '암호화 복구본 자동 저장' : '복구용 자동 저장'} 완료 (${formatBytes(status.byteLength)})`);
   } else {
-    nextMessage = '복구용 자동 저장 실패';
-  }
-  message.textContent = nextMessage;
-  if (restoreTarget !== null && restoreTarget !== nextMessage) {
-    autosaveStatusRestoreTimer = setTimeout(() => {
-      if (message.textContent === nextMessage) {
-        message.textContent = restoreTarget;
-      }
-      autosaveStatusRestoreTimer = null;
-    }, status.state === 'saved' ? 1_600 : 4_000);
+    // 실패가 아니라 의도된 차단이므로 구분해서 알린다 (#5992).
+    showStatusMessage(status.state === 'blocked' ? '보호 문서는 복구용 자동 저장을 하지 않습니다' : '복구용 자동 저장 실패');
   }
 }
 
@@ -1635,7 +1604,7 @@ async function initializeDocument(
     signal.throwIfAborted();
     inputHandler?.activateWithCaretPosition();
     // 최종 단계 뒤에는 비동기 작업이 없으므로 100% progress paint를 기다리지 않는다.
-    if (msg) msg.textContent = options.openedText?.(wasm.pageCount, layoutMs) ?? displayName;
+    if (msg) showStatusMessage(options.openedText?.(wasm.pageCount, layoutMs) ?? '');
     pendingInitialization = null;
     console.log('[initDoc] 9. 완료');
 
@@ -1810,7 +1779,7 @@ function restoreViewAfterFailedOpen(): void {
 function showLoadErrorUnlessCancelled(error: unknown): void {
   if (error === supersededOpen) return;
   if (isDocumentOpenCancelled(error)) {
-    sbMessage().textContent = '문서 열기를 취소했습니다.';
+    showStatusMessage('문서 열기를 취소했습니다.');
     restoreViewAfterFailedOpen();
     return;
   }
@@ -2175,14 +2144,14 @@ async function createNewDocument(): Promise<void> {
         { discardPreviousDraft: true },
       );
       // 빈 문서는 사용자 파일의 원본 글꼴이 없으므로 확인창 없이 바로 편집한다.
-      await initializeDocument(docInfo, t('ui.sbMessage.newDocPages', { p1: docInfo.pageCount }), signal, {
+      await initializeDocument(docInfo, wasm.fileName, signal, {
         suppressLocalFontPrompt: true,
       });
       retireViewportSession();
     });
   } catch (error) {
     if (signal.aborted) return;
-    msg.textContent = `새 문서 생성 실패: ${error}`;
+    showStatusMessage(`새 문서 생성 실패: ${error}`);
     console.error('[main] 새 문서 생성 실패:', error);
   } finally {
     finishDocumentOpen(signal);
@@ -2348,8 +2317,7 @@ async function isFileSchemeAccessAllowed(): Promise<boolean | null> {
  */
 function showFileUrlAccessGuidance(): void {
   const errMsg = '로컬 파일을 열려면 확장 프로그램의 "파일 URL에 대한 액세스 허용"을 켜야 합니다.\n설정에서 권한을 허용한 뒤 파일을 다시 열어 주세요.';
-  const sb = sbMessage();
-  if (sb) sb.textContent = '파일 로드 실패: 파일 URL 액세스 권한이 필요합니다.';
+  showStatusMessage('파일 로드 실패: 파일 URL 액세스 권한이 필요합니다.');
   console.error('[main] file:// 로드 실패 — 파일 URL 액세스 미허용 (#1131)');
   showToast({
     message: errMsg,
@@ -2376,8 +2344,7 @@ function showFileUrlAccessGuidance(): void {
 function showLoadError(error: unknown): void {
   const raw = String(error).replace(/^Error:\s*/, '');
   const errMsg = `파일 로드 실패: ${raw}`;
-  const sb = sbMessage();
-  if (sb) sb.textContent = errMsg;
+  showStatusMessage(errMsg);
   console.error('[main] 파일 로드 실패:', error);
   restoreViewAfterFailedOpen();
   showToast({

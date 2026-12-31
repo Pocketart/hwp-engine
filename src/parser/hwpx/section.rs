@@ -5845,6 +5845,10 @@ fn parse_field_begin_attrs(e: &quick_xml::events::BytesStart) -> Field {
     if matches!(f.field_type, FieldType::ClickHere) {
         f.extra_properties = 0x09;
     }
+    // `Prop` is the byte that HWP has after the properties of a field, as two files of one document show.
+    if let Some(value) = f.parameters.property() {
+        f.extra_properties = value;
+    }
     // command 가 비어있으면 fieldBegin 의 name 사용 (CTRL_DATA name 으로도 활용)
     if f.command.is_empty() {
         if let Some(name) = field_name.as_ref() {

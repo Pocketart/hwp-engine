@@ -199,6 +199,8 @@ The model is a plain word processor in the browser. The names, the menus and the
 | After a change of the size or of the alignment, the caret stayed at its old place on the page | Done | `e2e/panels.test.mjs` | No |
 | The status bar showed the name of the file and the first number of pages all the time. It shows only short messages now, such as the progress of a file, a save or a fault, and each one goes away after 5 seconds | Done | `e2e/status-message.test.mjs` | No |
 | Pasted content can keep its format, take the format of its place, or be text only. A small button at its end, the paste button of the toolbar and `골라 붙이기` offer the three choices. The toolbar also has a button for one, two or three columns | Done | `e2e/paste-choices.test.mjs` | No |
+| A bookmark on selected text (`블록 책갈피`) from the dialog, also in cells and notes | Done | `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs`, `tests/bookmark-place.test.ts` | Only in the engine |
+| `날짜/시간 코드` and the name of the file as codes. Hancom's program writes such a text again when it changes | Done | `date_and_file_name_codes.rs`, `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs` | No |
 
 ## Additions
 

@@ -4079,8 +4079,13 @@ fn generated_field_parameters(field: &Field) -> Option<String> {
             shape = xml_escape(shape),
         ));
     }
+    let property = match field.extra_properties {
+        0 => String::new(),
+        value => format!(r#"<hp:integerParam name="Prop">{value}</hp:integerParam>"#),
+    };
     Some(format!(
-        r#"<hp:parameters cnt="1" name=""><hp:stringParam name="Command">{}</hp:stringParam></hp:parameters>"#,
+        r#"<hp:parameters cnt="{}" name="">{property}<hp:stringParam name="Command">{}</hp:stringParam></hp:parameters>"#,
+        1 + usize::from(!property.is_empty()),
         xml_escape(&field.command),
     ))
 }

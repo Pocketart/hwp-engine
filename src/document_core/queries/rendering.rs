@@ -5316,6 +5316,24 @@ impl DocumentCore {
         self.mark_composed_paragraph_dirty(section_idx, para_idx, moves);
     }
 
+    /// For a command that changed only these paragraphs of the body, or objects in them. The other paragraphs keep
+    /// their composition, and the section gets new pages.
+    pub(crate) fn recompose_paragraphs(
+        &mut self,
+        section_idx: usize,
+        changed: impl IntoIterator<Item = usize>,
+    ) {
+        let paragraphs = self.document.sections[section_idx].paragraphs.len();
+        if self.composed.get(section_idx).map(Vec::len) != Some(paragraphs) {
+            self.recompose_section(section_idx);
+            return;
+        }
+        for para_idx in changed {
+            self.recompose_paragraph(section_idx, para_idx);
+        }
+        self.mark_section_dirty(section_idx);
+    }
+
     /// The end of [`Self::recompose_paragraph`]. `moves` comes from
     /// [`Self::compose_edited_paragraph`].
     pub(crate) fn mark_composed_paragraph_dirty(

@@ -12653,6 +12653,26 @@ impl HwpDocument {
             .map_err(|e| e.into())
     }
 
+    /// Makes the text from `start` to `end` of the paragraph a code for the date (`date`) or for the name of
+    /// the file (`fileName`).
+    #[wasm_bindgen(js_name = addCodeField)]
+    pub fn add_code_field(
+        &mut self,
+        place_json: &str,
+        start: u32,
+        end: u32,
+        kind: &str,
+    ) -> Result<String, JsValue> {
+        self.core
+            .add_code_field_native(
+                &crate::document_core::queries::parse_bookmark_place(place_json)?,
+                start as usize,
+                end as usize,
+                kind,
+            )
+            .map_err(|e| e.into())
+    }
+
     /// 주소 문단의 보통·블록 책갈피 이름을 바꾼다.
     #[wasm_bindgen(js_name = renameBookmarkAt)]
     pub fn rename_bookmark_at(

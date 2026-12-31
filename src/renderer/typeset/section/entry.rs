@@ -288,13 +288,14 @@ impl TypesetEngine {
                 // 단에서 마지막 단의 단나누기는 같은 페이지 새 밴드를 만들지 않는다 (기존 동작).
                 // [Task #866] shortcut.hwp 3쪽 "<편집 화면 분할에서>" pi=94 회귀 수정.
                 let is_last_column = st.current_column + 1 >= st.col_count;
+                // The same is true for parallel columns: a word and its text are beside each other.
                 if is_last_column
                     && st.col_count > 1
-                    && st.current_zone_column_type == ColumnType::Distribute
+                    && st.current_zone_column_type != ColumnType::Normal
                 {
                     self.start_new_column_band(st, para_idx, paragraphs);
                 } else {
-                    st.advance_column_or_new_page_with_storage(storage)?;
+                    st.start_next_column_with_storage(storage)?;
                 }
             }
         }

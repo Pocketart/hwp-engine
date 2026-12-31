@@ -12,6 +12,7 @@ mod cell_edit_pages;
 mod clipboard;
 mod clipboard_text;
 mod clone_identity;
+mod column_layout;
 // 덧말·글자 겹침 넣기와 고치기.
 mod compose_controls;
 pub use compose_controls::ComposeHost;

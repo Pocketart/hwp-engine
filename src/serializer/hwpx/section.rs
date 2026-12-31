@@ -4104,8 +4104,9 @@ where
     S::Error: std::fmt::Display,
 {
     let col_type = match cd.column_type {
-        ColumnType::Distribute => "BalancedNewspaper",
-        ColumnType::Parallel => "Parallel",
+        // Hancom's program reads other names, such as those of HML, as `NEWSPAPER`.
+        ColumnType::Distribute => "BALANCED_NEWSPAPER",
+        ColumnType::Parallel => "PARALLEL",
         ColumnType::Normal => "NEWSPAPER",
     };
     let layout = match cd.direction {
@@ -4172,12 +4173,16 @@ where
 /// `parse_hwpx_line_type` 역매핑 (colLine type).
 fn col_line_type_str(t: u8) -> &'static str {
     match t {
-        2 => "DASH",
-        3 => "DOT",
+        2 => "DOT",
+        3 => "DASH",
         4 => "DASH_DOT",
         5 => "DASH_DOT_DOT",
         6 => "LONG_DASH",
         7 => "CIRCLE",
+        8 => "DOUBLE_SLIM",
+        9 => "SLIM_THICK",
+        10 => "THICK_SLIM",
+        11 => "SLIM_THICK_SLIM",
         _ => "SOLID",
     }
 }

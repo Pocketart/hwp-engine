@@ -1,4 +1,5 @@
 //! 구역 columns 책임. 기존 조건과 호출 순서를 보존한다.
+use crate::model::paragraph::LineSeg;
 use crate::renderer::typeset::{
     column_def_design_spacing_px, hwpunit_to_px, paper_overlay_object_bottom_abs_px,
     ColumnBreakType, Control, PageDef, PageItem, PageLayoutInfo, Paragraph, ResolvedStyleSet,
@@ -454,6 +455,11 @@ impl TypesetEngine {
                 });
                 if let Some(pi) = last_para_idx {
                     if let Some(seg) = paragraphs.get(pi).and_then(|p| p.line_segs.last()) {
+                        // The places of the lines that this engine made do not start at the top of the band.
+                        if seg.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0 {
+                            band_height_px = band_height_px.max(cc.used_height);
+                            continue;
+                        }
                         let v = hwpunit_to_px(
                             seg.vertical_pos
                                 .saturating_add(seg.line_height)

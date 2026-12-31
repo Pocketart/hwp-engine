@@ -2,7 +2,9 @@
 
 use super::metrics::FormattedParagraph;
 use super::placement::ParagraphFragment;
-use crate::model::paragraph::Paragraph;
+use crate::model::paragraph::{LineSeg, Paragraph};
+use crate::renderer::column_widths::ColumnWidths;
+use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::pagination::PageItem;
 
 /// 첫 줄도 수용하지 못한 단을 떠나면 참조 번호와 본문은 새 단의 폭을 함께 쓴다.
@@ -31,6 +33,79 @@ pub(super) fn refold_unplaced_note_host<S: crate::storage::Storage>(
         storage,
     )?;
     Ok(formatted.computed_paragraph.is_some().then_some(formatted))
+}
+
+/// A paragraph with the lines of the columns in which it is.
+pub(in crate::renderer::typeset) struct Folded {
+    pub para: Paragraph,
+    pub composed: ComposedParagraph,
+}
+
+/// If this layout folds the lines of the section, and one of these lines has the width of another column.
+pub(super) fn has_line_of_other_column(
+    para: &Paragraph,
+    lines: std::ops::Range<usize>,
+    width: f64,
+    engine: &super::super::TypesetEngine,
+    styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+) -> bool {
+    (engine.column_widths.as_ref()).is_some_and(|widths| {
+        (widths.first_wrong_line(para, lines, width, styles, engine.dpi)).is_some()
+    })
+}
+
+/// The paragraph with the lines from `start` on at the width of this column. `None`: all lines before `end` have the
+/// width of their column, or the section has no columns of different widths.
+#[allow(clippy::too_many_arguments)]
+pub(in crate::renderer::typeset) fn fold_for_column<S: crate::storage::Storage>(
+    para: &Paragraph,
+    start: usize,
+    end: usize,
+    width: f64,
+    engine: &super::super::TypesetEngine,
+    styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    storage: &S,
+) -> Result<Option<Folded>, S::Error> {
+    if !has_line_of_other_column(para, start..end, width, engine, styles) {
+        return Ok(None);
+    }
+    let mut para = storage.clone_paragraph(para)?;
+    if !ColumnWidths::fold(&mut para, start, width, styles, engine.dpi) {
+        return Ok(None);
+    }
+    let composed = crate::renderer::composer::compose_paragraph_in_context_with_storage(
+        &para, styles, storage,
+    )?;
+    Ok(Some(Folded { para, composed }))
+}
+
+/// A paragraph that starts in the next column has the lines of that column. The lines of Hancom's program are
+/// final, but this engine folded its own lines at the width of the column that the paragraph leaves.
+pub(super) fn format_in_next_column<S: crate::storage::Storage>(
+    para: &Paragraph,
+    engine: &super::super::TypesetEngine,
+    styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    width: f64,
+    storage: &S,
+) -> Result<Option<FormattedParagraph>, S::Error> {
+    let note_host = refold_unplaced_note_host(para, engine, styles, width, storage)?;
+    let hancoms_line = |line: &LineSeg| line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0;
+    if note_host.is_some() || para.line_segs.iter().any(hancoms_line) {
+        return Ok(note_host);
+    }
+    let composed = crate::renderer::composer::compose_paragraph_in_context_with_storage(
+        para, styles, storage,
+    )?;
+    engine
+        .format_paragraph_with_known_square_band_with_storage(
+            para,
+            Some(&composed),
+            styles,
+            Some(width),
+            false,
+            storage,
+        )
+        .map(Some)
 }
 
 pub(super) fn detect_breaks(

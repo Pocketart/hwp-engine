@@ -5994,6 +5994,9 @@ impl DocumentCore {
         // 높이가 바뀐 글자처럼 취급 표의 저장 줄을 맞췄으면 그 줄로 다시 나눈다.
         if self.sync_tac_host_rows(&tac_host_rows) {
             self.paginate();
+        } else {
+            self.prepare_columns(&[section_index]);
+            self.fit_columns(section_index);
         }
         let completed_page_count = self.pagination[section_index].pages.len() as u32;
         DeferredPaginationStepResult {
@@ -6094,9 +6097,14 @@ impl DocumentCore {
             }
             return;
         }
+        let to_fit = self.sections_to_fit();
+        self.prepare_columns(&to_fit);
         match self.paginate_with_storage(&crate::storage::Unbounded) {
             Ok(v) => v,
             Err(never) => match never {},
+        }
+        for section in to_fit {
+            self.fit_columns(section);
         }
     }
 
@@ -6121,6 +6129,7 @@ impl DocumentCore {
                 .iter()
                 .enumerate()
                 .any(|(i, &dirty)| dirty && i != section)
+            || !self.sections_to_fit().is_empty()
         {
             self.paginate_if_needed();
             return;
@@ -6754,12 +6763,16 @@ impl DocumentCore {
                 } else {
                     EndnoteDeferral::None
                 };
+                let balanced_page = self.balanced_pages.get(&idx).copied();
+                let column_widths = self.column_widths.get(&idx).cloned();
                 let make_engine = || {
                     TypesetEngine::new_with_render_normalization(
                         self.dpi,
                         std::sync::Arc::clone(&self.render_normalization.overlay),
                     )
                     .with_section_column_spacing_hu(i32::from(section.section_def.column_spacing))
+                    .with_balanced_page(balanced_page)
+                    .with_column_widths(column_widths.clone())
                     .with_kept_measures(kept_measures.clone())
                 };
                 let input = crate::renderer::typeset::SectionLayoutInput {

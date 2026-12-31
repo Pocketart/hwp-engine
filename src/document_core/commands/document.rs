@@ -582,6 +582,8 @@ impl DocumentCore {
             print_bmp_full_color: false,
             print_job_context: None,
             measured_tables: Vec::new(),
+            balanced_pages: Default::default(),
+            column_widths: Default::default(),
             new_text_alignment: Some(crate::model::style::Alignment::Left),
             paint_only_section: None,
             restores_snapshot: false,
@@ -650,6 +652,8 @@ impl DocumentCore {
             doc.viewport_layout = Some(crate::document_core::ViewportLayout::default());
             doc.composed.resize_with(sec_count, Vec::new);
         } else {
+            let to_fit = doc.sections_to_fit();
+            doc.prepare_columns(&to_fit);
             NativeOpenTimings::measure(
                 |t| &mut t.recompose,
                 || doc.try_recompose_all_with_horizontal_shaping(storage),
@@ -662,6 +666,9 @@ impl DocumentCore {
                 || doc.paginate_with_storage(storage),
             )
             .map_err(|error| HwpError::InvalidFile(format!("PDF 오류: PDF pagination: {error}")))?;
+            for section in to_fit {
+                doc.fit_columns(section);
+            }
         }
 
         // [#4488/#4495] 로드 픽스업(손상 lineseg 제거·빈 문단 reflow·안내문 제거)과

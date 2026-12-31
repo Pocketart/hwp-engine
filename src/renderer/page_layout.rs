@@ -135,7 +135,7 @@ impl PageLayoutInfo {
                 && page_number != 0
                 && page_number.is_multiple_of(2))
         {
-            column_areas.reverse();
+            turn_columns(&mut column_areas);
         }
 
         let pagination_tolerance_px =
@@ -236,7 +236,7 @@ impl PageLayoutInfo {
                 && page_number.is_multiple_of(2));
         let reversed = self.column_areas[0].x > self.column_areas[self.column_areas.len() - 1].x;
         if reverse != reversed {
-            self.column_areas.reverse();
+            turn_columns(&mut self.column_areas);
         }
     }
 
@@ -273,6 +273,21 @@ impl PageLayoutInfo {
             width: self.body_area.width,
             height: h,
         };
+    }
+}
+
+/// Puts the first column at the other side. As in Hancom's program, each column keeps its width and the gap after it.
+fn turn_columns(areas: &mut [LayoutRect]) {
+    let edges = |areas: &[LayoutRect]| {
+        areas
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(left, right), area| {
+                (left.min(area.x), right.max(area.x + area.width))
+            })
+    };
+    let (left, right) = edges(areas);
+    for area in areas {
+        area.x = left + right - area.x - area.width;
     }
 }
 

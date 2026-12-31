@@ -420,6 +420,8 @@ pub(in crate::renderer::typeset) struct StateView {
     /// process_multicolumn_break 에서 새 ColumnDef 매칭 시 갱신.
     /// Distribute 다단의 짧은 컬럼 vpos-reset 검출 임계값 완화에 사용.
     pub(in crate::renderer::typeset) current_zone_column_type: ColumnType,
+    /// This page (from 0) has columns of this height (px), except for its last column.
+    pub(in crate::renderer::typeset) balanced_page: Option<(usize, f64)>,
     /// [Task #853] 현재 zone 의 "디자인 spacing"(px) — 1단 ColumnDef 의 `간격` 값.
     /// 한컴은 1단 ColumnDef 의 `간격`(가로 단 간격이지만 1단이라 무의미)을 zone 진입
     /// 세로 간격으로 쓴다(shortcut.hwp 1쪽 헤더 띠 = 10mm). zone 전환 시

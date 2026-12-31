@@ -2039,14 +2039,14 @@ mod tests {
             cd.column_count = 2;
             cd.same_width = true;
             cd.spacing = 1134;
-            cd.separator_type = 2; // DASH
+            cd.separator_type = 2; // DOT
             cd.separator_width = 1; // 0.12 mm
             para.controls
                 .push(crate::model::control::Control::ColumnDef(cd));
         }
         let xml = serialize(&t);
         assert!(
-            xml.contains(r##"<hp:colLine type="DASH" width="0.12 mm" color="#000000"/>"##),
+            xml.contains(r##"<hp:colLine type="DOT" width="0.12 mm" color="#000000"/>"##),
             "separator 있는 ColumnDef 는 hp:colLine 을 방출해야 함: {}",
             xml
         );

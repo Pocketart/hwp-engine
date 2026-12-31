@@ -1519,6 +1519,7 @@ impl TypesetState {
         storage: &S,
     ) -> Result<(), S::Error> {
         let _: () = if self.data.current_column + 1 < self.data.col_count
+            && self.data.current_zone_column_type != crate::model::page::ColumnType::Parallel
             && self.data.deferred_column_shapes.is_empty()
         {
             self.flush_column_with_storage(storage)?;

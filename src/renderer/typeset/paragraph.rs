@@ -10,7 +10,7 @@
 //! 하위 Query는 원본 IR이나 페이지 상태를 변경하지 않으며, 확정 조각 적용은 state가 맡는다.
 
 pub(super) mod boundary;
-mod columns;
+pub(super) mod columns;
 mod content;
 pub(super) use content::initialize_first_paragraph_origin;
 pub(super) mod context;
@@ -265,23 +265,59 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
     // 줄 단위 분할 루프
     let mut cursor_line = st.take_prefilled_line_prefix(para_idx);
     let mut on_entry_page = true;
+    // The paragraph with the lines of its columns.
+    let mut folded_para: Option<Paragraph> = None;
+    let mut wrong_before = None;
     let _: () = while cursor_line < line_count {
+        // The columns of a balanced page are not as high as those of the page before it.
+        let base_available = match engine.balanced_page {
+            Some(_) => st.base_available_height(),
+            None => base_available,
+        };
         let width = st.inline_flow_column().width;
-        if cursor_line == 0 && width != formatted_width {
-            destination_format =
-                columns::refold_unplaced_note_host(para, engine, styles, width, storage)?;
+        // The first line that goes into a column must have its width. The scan says which lines follow it, and then
+        // `wrong_before` is the end of them if one has the width of another column.
+        let scanned = wrong_before.take();
+        let end = scanned.unwrap_or(cursor_line + 1);
+        let folded = columns::fold_for_column(
+            folded_para.as_ref().unwrap_or(para),
+            cursor_line,
+            end,
+            width,
+            engine,
+            styles,
+            storage,
+        )?;
+        if folded.is_some() || (cursor_line == 0 && width != formatted_width) {
+            destination_format = match folded {
+                Some(folded) => {
+                    let composed = Some(&folded.composed);
+                    let para = folded_para.insert(folded.para);
+                    let width = Some(width);
+                    let format = engine.format_paragraph_with_known_square_band_with_storage(
+                        para, composed, styles, width, false, storage,
+                    )?;
+                    Some(format)
+                }
+                None if engine.column_widths.is_some() => {
+                    let para = folded_para.as_ref().unwrap_or(para);
+                    columns::format_in_next_column(para, engine, styles, width, storage)?
+                }
+                None => columns::refold_unplaced_note_host(para, engine, styles, width, storage)?,
+            };
             let destination = destination_format.as_ref();
             line_count = destination.map_or(entry_line_count, FormattedParagraph::line_count);
             flow::collect_own_line_notes(
                 st,
                 engine,
                 para_idx,
-                para,
+                folded_para.as_ref().unwrap_or(para),
                 destination.unwrap_or(fmt),
                 styles,
             );
             formatted_width = width;
         }
+        let para = folded_para.as_ref().unwrap_or(para);
         let fmt = destination_format.as_ref().unwrap_or(fmt);
         let confirmed = spacing::confirmed_format(st, para_idx, fmt, paragraphs);
         let fmt = confirmed.as_ref().unwrap_or(fmt);
@@ -491,6 +527,12 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
             end_line,
             cumulative,
         } = boundary;
+        if scanned.is_none()
+            && columns::has_line_of_other_column(para, cursor_line..end_line, width, engine, styles)
+        {
+            wrong_before = Some(end_line);
+            continue;
+        }
         // 본문 항목이 아직 없는 쪽을 앞 쪽에서 이어받은 각주가 채웠고, 그 각주만 없으면
         // 이 조각이 들어갈 자리라면 본문은 다음 쪽에서 시작한다(한/글 2020 Print #9014 2쪽).
         // 쪽마다 이어받은 각주 줄이 한 줄 이상 소비되므로 이월은 끝난다.

@@ -198,9 +198,11 @@ impl SectionLayoutCheckpoint {
         {
             return None;
         }
+        let mut state = self.state.restore(shared, self.shared)?;
+        state.balance_page(engine.balanced_page);
         Some(SectionLayoutCursor {
             table_slice: None,
-            state: self.state.restore(shared, self.shared)?,
+            state,
             next_paragraph: self.next_paragraph,
             stop_before: usize::MAX,
             placed_through: self.placed_through,
@@ -501,6 +503,7 @@ impl TypesetEngine {
             footnote_between_notes_margin,
             column_def.column_type,
         );
+        st.balance_page(self.balanced_page);
         st.configure_footnote_placement(footnote_shape.placement);
         st.initialize_source(
             hide_empty_line,

@@ -11,3 +11,9 @@ pub(crate) fn crosses_physical_frame(paragraph: &Paragraph) -> bool {
             || pair[1].vertical_pos < pair[0].vertical_pos
     })
 }
+
+/// `fit_lines_to_columns` folded this paragraph for two columns or more. Each part has the width of its column, so
+/// the frame of one column cannot fold it again.
+pub(crate) fn has_lines_of_next_column(paragraph: &Paragraph) -> bool {
+    (paragraph.line_segs.iter().skip(1)).any(|line| line.is_first_line_of_column())
+}

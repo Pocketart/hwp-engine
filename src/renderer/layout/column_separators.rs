@@ -1,6 +1,7 @@
 //! 본문과 바탕쪽의 단 구분선에 같은 영역 계산·선 스타일을 적용한다.
 
-use super::border_rendering::border_width_to_px;
+use super::border_geometry::strands;
+use super::border_rendering::{border_line_type_from_code, border_width_to_px};
 use crate::model::header_footer::MasterPage;
 use crate::model::page::ColumnDef;
 use crate::renderer::page_layout::{calculate_column_areas, LayoutRect, PageLayoutInfo};
@@ -48,28 +49,32 @@ pub(super) fn separator_lines(layout: &PageLayoutInfo, y_start: f64, y_end: f64)
         5 => StrokeDash::DashDotDot,
         _ => StrokeDash::Solid,
     };
+    let lines = strands(border_line_type_from_code(layout.separator_type), width)
+        .unwrap_or_else(|| vec![(0.0, width)]);
     layout
         .column_areas
         .windows(2)
-        .map(|pair| {
+        .flat_map(|pair| {
             let (left, right) = if pair[0].x <= pair[1].x {
                 (&pair[0], &pair[1])
             } else {
                 (&pair[1], &pair[0])
             };
-            let x = (left.x + left.width + right.x) / 2.0;
-            LineNode::new(
-                x,
-                y_start,
-                x,
-                y_end,
-                LineStyle {
-                    color: layout.separator_color,
-                    width,
-                    dash,
-                    ..Default::default()
-                },
-            )
+            let centre = (left.x + left.width + right.x) / 2.0;
+            lines.iter().map(move |(offset, width)| {
+                LineNode::new(
+                    centre + offset,
+                    y_start,
+                    centre + offset,
+                    y_end,
+                    LineStyle {
+                        color: layout.separator_color,
+                        width: *width,
+                        dash,
+                        ..Default::default()
+                    },
+                )
+            })
         })
         .collect()
 }

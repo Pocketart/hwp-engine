@@ -201,6 +201,9 @@ The model is a plain word processor in the browser. The names, the menus and the
 | Pasted content can keep its format, take the format of its place, or be text only. A small button at its end, the paste button of the toolbar and `골라 붙이기` offer the three choices. The toolbar also has a button for one, two or three columns | Done | `e2e/paste-choices.test.mjs` | No |
 | A bookmark on selected text (`블록 책갈피`) from the dialog, also in cells and notes | Done | `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs`, `tests/bookmark-place.test.ts` | Only in the engine |
 | `날짜/시간 코드` and the name of the file as codes. Hancom's program writes such a text again when it changes | Done | `date_and_file_name_codes.rs`, `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs` | No |
+| Columns of different widths, as in `단 설정` of Hancom's program: `왼쪽` and `오른쪽` with one click, and a dialog for the widths, the gaps, the direction, the kind and the line. Each line of the text has the width of its column, also after an edit. Columns from the right, on facing pages, `배분 단` and `평행 단` are where Hancom's program puts them | Done | `columns_of_different_widths.rs`, `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs` | Only columns of one width. The other kinds were in wrong places |
+| HWPX had the names of `배분 단` and `평행 단` from another format. Hancom's program read them as usual columns, and this engine read the columns of Hancom's files as usual ones | Done | `the_records_are_those_of_hancom.rs` | Both kinds are lost |
+| The line between two columns has the 11 kinds of Hancom's program, also in HWPX | Done | `the_records_are_those_of_hancom.rs` | A line of two or three strokes was one stroke |
 
 ## Additions
 

@@ -21,11 +21,12 @@
   max-height: calc(100dvh - 24px);
   overflow: hidden;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-primary-subtle);
+  border: 1px solid var(--ui-border-light);
+  border-radius: var(--radius-card);
   box-sizing: border-box;
   font-size: var(--font-size-base);
   color: var(--color-text);
-  box-shadow: var(--shadow-dropdown);
+  box-shadow: var(--shadow-dialog);
 }
 
 /* 제목과 조작은 고정하고, 남은 높이에서 본문이 스크롤한다. */
@@ -42,10 +43,10 @@
 
 .dialog-title {
   margin: 0;
-  padding: 6px 12px;
-  background: var(--color-accent-bg);
-  font-weight: bold;
-  font-size: var(--font-size-base);
+  padding-block: 10px 6px;
+  padding-inline: 16px 10px;
+  font-weight: 600;
+  font-size: var(--font-size-lg);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -54,20 +55,21 @@
 
 .dialog-close {
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   border: none;
+  border-radius: var(--radius-md);
   background: none;
-  cursor: pointer;
-  font-size: var(--font-size-lg);
+  font-size: 18px;
   color: var(--color-text-muted);
-  line-height: 16px;
+  line-height: 22px;
   text-align: center;
   padding: 0;
   cursor: pointer;
 }
 
 .dialog-close:hover {
+  background: var(--ui-hover-strong);
   color: var(--color-text);
 }
 
@@ -302,9 +304,9 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 
 .dialog-btn {
   min-width: 64px;
-  height: 26px;
-  border: 1px solid var(--color-border-dark);
-  border-radius: var(--radius-sm);
+  height: 28px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
   color-scheme: inherit;
@@ -314,27 +316,17 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 }
 
 .dialog-btn:hover {
-  background: var(--color-accent-bg);
-  border-color: var(--color-primary-subtle);
+  background: var(--ui-hover);
 }
 
 .dialog-btn-primary {
-  background: var(--color-primary);
+  background: var(--ui-primary);
   color: var(--ui-text-on-accent);
-  border-color: var(--accent-light);
+  border-color: var(--ui-primary);
 }
 
 .dialog-btn-primary:hover {
-  background: var(--accent-light);
-}
-
-.dialog-btn-primary.hml-save-format-primary {
-  background: #2563eb;
-  border-color: #1d4ed8;
-}
-
-.dialog-btn-primary.hml-save-format-primary:hover {
-  background: #1d4ed8;
+  background: var(--ui-primary-hover);
 }
 
 /* 브라우저 인쇄 기반 PDF 저장 안내/진행 */

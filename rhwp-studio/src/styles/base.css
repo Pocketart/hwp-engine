@@ -24,6 +24,7 @@
   --ui-toolbar: #edf0f7;
   --ui-toolbar-hover: #dfe4ef;
   --ui-toolbar-line: #cdd3e0;
+  --ui-toast-bg: #262b38;
   --ui-note-bg: #f5f6fa;
   --ui-note-border: #d0d4e2;
   --ui-note-text: #444444;
@@ -147,33 +148,35 @@
   /* mobile: ~767px, tablet: 768~1023px, desktop: 1024px~ */
 }
 
+/* The greys of the dark theme have no tint, and they are near black. tests/dark-theme.test.ts measures the contrast. */
 :root[data-theme-effective="dark"] {
-  --ui-bg: #16181f;
-  --ui-bg-light: #16181f;
-  --ui-surface: #22252e;
-  --ui-surface-raised: #282c36;
-  --ui-surface-muted: #1b1e26;
-  --ui-border: #3f4553;
-  --ui-border-light: #3a404d;
-  --ui-border-subtle: #303541;
-  --ui-border-strong: #596174;
-  --ui-text: #e8eaf1;
-  --ui-text-secondary: #c9cedb;
-  --ui-text-muted: #a5acbc;
-  --ui-text-hint: #8d95a7;
-  --ui-text-disabled: #646b7b;
-  --ui-text-placeholder: #7c8496;
+  --ui-bg: #181818;
+  --ui-bg-light: #181818;
+  --ui-surface: #1c1c1c;
+  --ui-surface-raised: #262626;
+  --ui-surface-muted: #151515;
+  --ui-border: #3a3a3a;
+  --ui-border-light: #333333;
+  --ui-border-subtle: #2b2b2b;
+  --ui-border-strong: #5c5c5c;
+  --ui-text: #e8e8e8;
+  --ui-text-secondary: #cacaca;
+  --ui-text-muted: #a3a3a3;
+  --ui-text-hint: #919191;
+  --ui-text-disabled: #666666;
+  --ui-text-placeholder: #8a8a8a;
   --ui-text-on-accent: #ffffff;
   --ui-on-accent-overlay: rgba(255, 255, 255, 0.24);
-  --ui-hover: #2e323e;
-  --ui-hover-strong: #343946;
-  --ui-active: #404656;
-  --ui-toolbar: #22252e;
-  --ui-toolbar-hover: #323744;
-  --ui-toolbar-line: #434a59;
-  --ui-note-bg: #2d3440;
-  --ui-note-border: #465065;
-  --ui-note-text: #d8dee7;
+  --ui-hover: #292929;
+  --ui-hover-strong: #303030;
+  --ui-active: #3a3a3a;
+  --ui-toolbar: #222222;
+  --ui-toolbar-hover: #323232;
+  --ui-toolbar-line: #3d3d3d;
+  --ui-toast-bg: #2b2b2b;
+  --ui-note-bg: #262626;
+  --ui-note-border: #424242;
+  --ui-note-text: #dcdcdc;
   --ui-memo-bg: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-guide) 6%);
   --ui-memo-active: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-guide) 16%);
   --doc-memo-guide: #709967;
@@ -184,30 +187,29 @@
   --ui-danger-strong: #ff7373;
   --ui-danger-soft: rgba(255, 115, 115, 0.22);
 
-  --doc-workspace: #101218;
+  --doc-workspace: #101010;
   --doc-paper: #ffffff;
   --doc-shadow: rgba(0, 0, 0, 0.5);
-  --doc-page-line: #101218;
+  --doc-page-line: #101010;
 
   --selection-fill: #315f91;
   --caret-color: #111111;
   --resize-handle: #8bb8ff;
   --table-selection-fill: rgba(139, 184, 255, 0.28);
   --table-selection-stroke: #8bb8ff;
-  --table-selection-marker-single: #aeb4bd;
+  --table-selection-marker-single: #b4b4b4;
   --table-selection-marker-range: #ff8a65;
 
-  --ruler-bg: #1c1f28;
-  --ruler-body: #343946;
-  --ruler-tick: #7c8496;
-  --ruler-line: #262a35;
-  --ruler-text: #a5acbc;
-
+  --ruler-bg: #191919;
+  --ruler-body: #303030;
+  --ruler-tick: #808080;
+  --ruler-line: #262626;
+  --ruler-text: #a3a3a3;
 
   --shadow-dropdown: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 2px 6px rgba(0, 0, 0, 0.5), 0 20px 52px rgba(0, 0, 0, 0.6);
   --shadow-light: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
-  --overlay-bg: rgba(6, 8, 14, 0.6);
+  --overlay-bg: rgba(0, 0, 0, 0.6);
 }
 
 /* ─── 리셋 ──────────────────────────────────────────── */
@@ -222,6 +224,7 @@ body {
   font-size: var(--font-size-base);
   color: var(--color-text);
   background: var(--color-bg);
+  accent-color: var(--accent-primary);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   height: 100vh;

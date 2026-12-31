@@ -186,6 +186,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | One toolbar in place of two rows, from the search of the menus to "clear format". It has the style, the script, the font, the size and the line spacing in percent. What does not fit goes into the panel "More tools". New: indent, clear format, a palette for the letters and any line spacing | Done | `e2e/toolbar.test.mjs`, `tests/toolbar-layout.test.ts`, `e2e/responsive.test.mjs` | Two rows with buttons to scroll |
 | A panel at the left with the headings of the document. Most real documents have no outline styles. For them, the panel finds signs such as "제1장", "Ⅰ.", "□" and numbers in small tables: 229 headings of 252 pages in 11 ms. It reads the document only after a pause in the edits | Done | `e2e/outline-panel.test.mjs`, `tests/document-outline.test.ts` | No |
 | The tools of a table show only while the caret is in a table, and no other tool moves. The rulers, the border of the page and the status bar are quiet. A ruler shows only the page, and its numbers stand between the lines | Done | `e2e/context-tools.test.mjs`, `tests/context-tools.test.ts`, `tests/ruler-label-geometry.test.ts` | No table tools. Dark lines around the rulers |
+| The dark theme is near black, and its greys have no tint. Each text has the contrast of WCAG AA on each surface. The dialogs have the same quiet frame as the panels, without a colored title | Done | `tests/dark-theme.test.ts` | No |
 
 ## Additions
 

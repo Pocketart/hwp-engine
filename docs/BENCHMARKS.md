@@ -19,6 +19,8 @@ For the changes that made this fork faster, see [FORK.md](../FORK.md#speed).
 | Browser | Google Chrome 159.0.8154.113, without a window |
 
 - The two versions of the engine take turns, so a slower moment of the computer reaches both.
+- All charts have a logarithmic scale with labels: the same distance is always the same factor. In "2.8x faster", the scale starts at rhwp (1x). The
+  bars of the times make large differences look smaller than they are, so read the numbers beside them.
 - Programs of the desktop stayed open. No build and no test ran.
 - [docs/BUILDING.md](BUILDING.md#measure) has the commands. `measure/results` has all single results. A script writes the
   tables and charts of this page from them.

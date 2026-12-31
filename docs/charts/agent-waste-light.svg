@@ -1,35 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="550" viewBox="0 0 960 550" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>An agent edits a document of 252 pages. Milliseconds. Shorter is better.</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="582" viewBox="0 0 960 582" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>An agent edits a document of 252 pages. Milliseconds on a logarithmic scale. Shorter is better.</title>
 <desc>1,000 × a word in text: rhwp 143 ms, rocket-hwp 97 ms. 1,000 × a word in a cell: rhwp 1,142 ms, rocket-hwp 201 ms. 1,000 × bold letters: rhwp 1,349 ms, rocket-hwp 132 ms. 1,000 × formats: rhwp 2,155 ms, rocket-hwp 179 ms</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
-<rect width="960" height="550" rx="28" fill="#f5f5f7"/>
+<rect width="960" height="582" rx="28" fill="#f5f5f7"/>
 <text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">An agent edits a document of 252 pages.</text>
-<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Milliseconds. Shorter is better.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Milliseconds on a logarithmic scale. Shorter is better.</text>
 <g transform="translate(0 156)">
 <rect x="314" y="0" width="26" height="14" rx="7" fill="#a1a1a6"/>
 <text x="349.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rhwp</text>
 <rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
 <text x="450.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rocket-hwp</text>
-<text x="52.0" y="73.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × a word in text</text>
-<rect x="314" y="44" width="33.1" height="20" rx="10" fill="#a1a1a6"/>
-<text x="358.1" y="60.0" font-size="17" fill="#6e6e73" font-weight="500">143</text>
-<rect x="314" y="69" width="22.3" height="20" rx="10" fill="url(#fire)"/>
-<text x="347.3" y="85.0" font-size="17" fill="#1d1d1f" font-weight="700">97</text>
-<text x="52.0" y="149.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × a word in a cell</text>
-<rect x="314" y="120" width="263.8" height="20" rx="10" fill="#a1a1a6"/>
-<text x="588.8" y="136.0" font-size="17" fill="#6e6e73" font-weight="500">1,142</text>
-<rect x="314" y="145" width="46.5" height="20" rx="10" fill="url(#fire)"/>
-<text x="371.5" y="161.0" font-size="17" fill="#1d1d1f" font-weight="700">201</text>
-<text x="52.0" y="225.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × bold letters</text>
-<rect x="314" y="196" width="311.7" height="20" rx="10" fill="#a1a1a6"/>
-<text x="636.7" y="212.0" font-size="17" fill="#6e6e73" font-weight="500">1,349</text>
-<rect x="314" y="221" width="30.6" height="20" rx="10" fill="url(#fire)"/>
-<text x="355.6" y="237.0" font-size="17" fill="#1d1d1f" font-weight="700">132</text>
-<text x="52.0" y="301.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × formats</text>
-<rect x="314" y="272" width="498.0" height="20" rx="10" fill="#a1a1a6"/>
-<text x="823.0" y="288.0" font-size="17" fill="#6e6e73" font-weight="500">2,155</text>
-<rect x="314" y="297" width="41.3" height="20" rx="10" fill="url(#fire)"/>
-<text x="366.3" y="313.0" font-size="17" fill="#1d1d1f" font-weight="700">179</text>
+<line x1="314.0" x2="314.0" y1="62" y2="364" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="314.0" y="54.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">10 ms</text>
+<line x1="503.0" x2="503.0" y1="62" y2="364" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="503.0" y="54.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">100 ms</text>
+<line x1="691.9" x2="691.9" y1="62" y2="364" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="691.9" y="54.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">1,000 ms</text>
+<text x="52.0" y="105.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × a word in text</text>
+<path d="M314 76h208.6a10.0 10 0 0 1 0 20H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="543.6" y="92.0" font-size="17" fill="#6e6e73" font-weight="500">143</text>
+<text x="543.6" y="92.0" font-size="17" fill="#6e6e73" font-weight="500">143</text>
+<path d="M314 101h176.2a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="511.2" y="117.0" font-size="17" fill="#1d1d1f" font-weight="700">97</text>
+<text x="511.2" y="117.0" font-size="17" fill="#1d1d1f" font-weight="700">97</text>
+<text x="52.0" y="181.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × a word in a cell</text>
+<path d="M314 152h378.8a10.0 10 0 0 1 0 20H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="713.8" y="168.0" font-size="17" fill="#6e6e73" font-weight="500">1,142</text>
+<text x="713.8" y="168.0" font-size="17" fill="#6e6e73" font-weight="500">1,142</text>
+<path d="M314 177h236.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="571.4" y="193.0" font-size="17" fill="#1d1d1f" font-weight="700">201</text>
+<text x="571.4" y="193.0" font-size="17" fill="#1d1d1f" font-weight="700">201</text>
+<text x="52.0" y="257.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × bold letters</text>
+<path d="M314 228h392.5a10.0 10 0 0 1 0 20H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="727.5" y="244.0" font-size="17" fill="#6e6e73" font-weight="500">1,349</text>
+<text x="727.5" y="244.0" font-size="17" fill="#6e6e73" font-weight="500">1,349</text>
+<path d="M314 253h202.0a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="537.0" y="269.0" font-size="17" fill="#1d1d1f" font-weight="700">132</text>
+<text x="537.0" y="269.0" font-size="17" fill="#1d1d1f" font-weight="700">132</text>
+<text x="52.0" y="333.0" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × formats</text>
+<path d="M314 304h430.9a10.0 10 0 0 1 0 20H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="765.9" y="320.0" font-size="17" fill="#6e6e73" font-weight="500">2,155</text>
+<text x="765.9" y="320.0" font-size="17" fill="#6e6e73" font-weight="500">2,155</text>
+<path d="M314 329h226.6a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="561.6" y="345.0" font-size="17" fill="#1d1d1f" font-weight="700">179</text>
+<text x="561.6" y="345.0" font-size="17" fill="#1d1d1f" font-weight="700">179</text>
 </g>
-<text x="52.0" y="514.0" font-size="13.5" fill="#6e6e73" >Waste plan. Medians, measured in Node.js. All edits are in one batch, and the time is for the full batch.</text>
+<text x="52.0" y="546.0" font-size="13.5" fill="#6e6e73" >Waste plan. Medians, measured in Node.js. All edits are in one batch, and the time is for the full batch.</text>
 </svg>

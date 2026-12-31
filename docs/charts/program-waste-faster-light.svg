@@ -1,56 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="988" viewBox="0 0 960 988" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>Up to 8.6x faster. Waste plan, 252 pages. Compared with rhwp.</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1020" viewBox="0 0 960 1020" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 8.6x faster. Waste plan, 252 pages. Compared with rhwp, on a logarithmic scale.</title>
 <desc>Letter in a table: 8.6x faster. New table row: 8.6x faster. New table: 8.5x faster. Bold in a table: 8.0x faster. Bold letters: 7.7x faster. Save as HWPX: 2.9x faster. Undo the paste: 2.8x faster. Undo the new paragraph: 2.3x faster. New paragraph: 2.3x faster. Type a letter: 2.1x faster. Open the document: 1.4x faster. Draw all pages: 1.3x faster. Paste about two pages: 1.2x faster. Save as HWP: 1.2x faster. rhwp is 1x</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
-<rect width="960" height="988" rx="28" fill="#f5f5f7"/>
+<rect width="960" height="1020" rx="28" fill="#f5f5f7"/>
 <text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Up to 8.6x faster.</text>
-<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Waste plan, 252 pages. Compared with rhwp.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Waste plan, 252 pages. Compared with rhwp, on a logarithmic scale.</text>
 <g transform="translate(0 156)">
-<text x="52.0" y="20.5" font-size="19" fill="#1d1d1f" font-weight="600">Letter in a table</text>
-<rect x="314" y="0" width="416.0" height="28" rx="14" fill="url(#fire)"/>
-<text x="744.0" y="23" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="72.5" font-size="19" fill="#1d1d1f" font-weight="600">New table row</text>
-<rect x="314" y="52" width="414.2" height="28" rx="14" fill="url(#fire)"/>
-<text x="742.2" y="75" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="124.5" font-size="19" fill="#1d1d1f" font-weight="600">New table</text>
-<rect x="314" y="104" width="406.8" height="28" rx="14" fill="url(#fire)"/>
-<text x="734.8" y="127" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="176.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold in a table</text>
-<rect x="314" y="156" width="385.4" height="28" rx="14" fill="url(#fire)"/>
-<text x="713.4" y="179" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="228.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold letters</text>
-<rect x="314" y="208" width="368.6" height="28" rx="14" fill="url(#fire)"/>
-<text x="696.6" y="231" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">7.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="280.5" font-size="19" fill="#1d1d1f" font-weight="600">Save as HWPX</text>
-<rect x="314" y="260" width="138.6" height="28" rx="14" fill="url(#fire)"/>
-<text x="466.6" y="283" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="332.5" font-size="19" fill="#1d1d1f" font-weight="600">Undo the paste</text>
-<rect x="314" y="312" width="135.9" height="28" rx="14" fill="url(#fire)"/>
-<text x="463.9" y="335" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="384.5" font-size="19" fill="#1d1d1f" font-weight="600">Undo the new paragraph</text>
-<rect x="314" y="364" width="111.5" height="28" rx="14" fill="url(#fire)"/>
-<text x="439.5" y="387" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="436.5" font-size="19" fill="#1d1d1f" font-weight="600">New paragraph</text>
-<rect x="314" y="416" width="111.4" height="28" rx="14" fill="url(#fire)"/>
-<text x="439.4" y="439" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="488.5" font-size="19" fill="#1d1d1f" font-weight="600">Type a letter</text>
-<rect x="314" y="468" width="101.5" height="28" rx="14" fill="url(#fire)"/>
-<text x="429.5" y="491" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="540.5" font-size="19" fill="#1d1d1f" font-weight="600">Open the document</text>
-<rect x="314" y="520" width="68.0" height="28" rx="14" fill="url(#fire)"/>
-<text x="396.0" y="543" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.4x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="592.5" font-size="19" fill="#1d1d1f" font-weight="600">Draw all pages</text>
-<rect x="314" y="572" width="64.7" height="28" rx="14" fill="url(#fire)"/>
-<text x="392.7" y="595" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="644.5" font-size="19" fill="#1d1d1f" font-weight="600">Paste about two pages</text>
-<rect x="314" y="624" width="57.9" height="28" rx="14" fill="url(#fire)"/>
-<text x="385.9" y="647" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="696.5" font-size="19" fill="#1d1d1f" font-weight="600">Save as HWP</text>
-<rect x="314" y="676" width="57.0" height="28" rx="14" fill="url(#fire)"/>
-<text x="385.0" y="699" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="52.0" y="748.5" font-size="19" fill="#6e6e73" font-weight="600">rhwp</text>
-<rect x="314" y="728" width="48.1" height="28" rx="14" fill="#a1a1a6"/>
-<text x="376.1" y="751" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
+<line x1="314.0" x2="314.0" y1="20" y2="798" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="314.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">1x</text>
+<line x1="447.7" x2="447.7" y1="20" y2="798" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="447.7" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">2x</text>
+<line x1="624.3" x2="624.3" y1="20" y2="798" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="624.3" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">5x</text>
+<line x1="758.0" x2="758.0" y1="20" y2="798" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="758.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">10x</text>
+<text x="52.0" y="52.5" font-size="19" fill="#1d1d1f" font-weight="600">Letter in a table</text>
+<path d="M314 32h401.9a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="743.9" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="743.9" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="104.5" font-size="19" fill="#1d1d1f" font-weight="600">New table row</text>
+<path d="M314 84h401.1a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="743.1" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="743.1" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="156.5" font-size="19" fill="#1d1d1f" font-weight="600">New table</text>
+<path d="M314 136h397.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="739.6" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="739.6" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="208.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold in a table</text>
+<path d="M314 188h387.2a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="729.2" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="729.2" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">8.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="260.5" font-size="19" fill="#1d1d1f" font-weight="600">Bold letters</text>
+<path d="M314 240h378.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="720.6" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">7.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="720.6" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">7.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="312.5" font-size="19" fill="#1d1d1f" font-weight="600">Save as HWPX</text>
+<path d="M314 292h190.0a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="532.0" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="532.0" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="364.5" font-size="19" fill="#1d1d1f" font-weight="600">Undo the paste</text>
+<path d="M314 344h186.2a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="528.2" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="528.2" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="416.5" font-size="19" fill="#1d1d1f" font-weight="600">Undo the new paragraph</text>
+<path d="M314 396h148.0a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="490.0" y="419" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="490.0" y="419" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="468.5" font-size="19" fill="#1d1d1f" font-weight="600">New paragraph</text>
+<path d="M314 448h147.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="489.8" y="471" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="489.8" y="471" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="520.5" font-size="19" fill="#1d1d1f" font-weight="600">Type a letter</text>
+<path d="M314 500h129.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="471.8" y="523" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="471.8" y="523" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="572.5" font-size="19" fill="#1d1d1f" font-weight="600">Open the document</text>
+<path d="M314 552h52.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="394.6" y="575" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.4x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="394.6" y="575" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.4x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="624.5" font-size="19" fill="#1d1d1f" font-weight="600">Draw all pages</text>
+<path d="M314 604h43.2a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="385.2" y="627" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="385.2" y="627" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="676.5" font-size="19" fill="#1d1d1f" font-weight="600">Paste about two pages</text>
+<path d="M314 656h21.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="363.8" y="679" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="363.8" y="679" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="728.5" font-size="19" fill="#1d1d1f" font-weight="600">Save as HWP</text>
+<path d="M314 708h18.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="360.6" y="731" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="360.6" y="731" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="52.0" y="780.5" font-size="19" fill="#6e6e73" font-weight="600">rhwp</text>
+<path d="M314 760h0.0a3.0 14 0 0 1 0 28H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="328.0" y="783" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
+<text x="328.0" y="783" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
 </g>
-<text x="52.0" y="952.0" font-size="13.5" fill="#6e6e73" >Medians, measured in a browser. All pages are correct after each edit.</text>
+<text x="52.0" y="984.0" font-size="13.5" fill="#6e6e73" >Medians, measured in a browser. All pages are correct after each edit.</text>
 </svg>

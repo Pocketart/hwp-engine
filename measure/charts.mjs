@@ -10,6 +10,9 @@
 // Each result has two charts: the times in ms, and NAME-faster with "2.8x faster" for each step. The owner wants both, in the
 // style of a product launch: few words, large numbers, one bright color for this fork.
 //
+// All charts have one rule for the length of a bar: a logarithmic scale with labels, so the same distance is always the same factor. The
+// scale of NAME-faster starts at 1x, which is rhwp. The scale of the times starts at a power of ten below the shortest time.
+//
 //   node measure/charts.mjs --check    # stops with an error if a chart does not show the saved results
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,8 +23,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FOLDER = 'docs/charts'
 /** This fork has the colors of the brand. The other programs are gray, so the eye goes to the result. */
 export const LOOK = {
-  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#cdcdd2' } },
-  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', others: { rhwp: '#6e6e73', 'HWP for Mac': '#3f3f44' } },
+  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', line: '#dcdce1', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#cdcdd2' } },
+  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', line: '#2c2c2e', others: { rhwp: '#6e6e73', 'HWP for Mac': '#3f3f44' } },
 }
 const FIRE = ['#ff3b2f', '#ff7a1a', '#ffb52e']
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'
@@ -31,9 +34,34 @@ const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
 const number = (value) => (value < 0.095 ? value.toFixed(2) : value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const words = (x, y, content, size, fill, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${escape(content)}</text>`
+/** A text on the color of the card, so that a line of the scale does not cross it. The first copy is only this background. */
+const clear = (text, look) => [text.replace('<text ', `<text aria-hidden="true" stroke="${look.card}" stroke-width="8" stroke-linejoin="round" `), text]
 const without = (value) => (value === undefined ? 'failed' : 'not measured')
-/** A bar with round ends. Also the shortest one can be seen. */
-const pill = (y, long, high, fill) => `<rect x="${LEFT}" y="${y}" width="${Math.max(long, high).toFixed(1)}" height="${high}" rx="${high / 2}" fill="${fill}"/>`
+/** A bar that starts straight at the first line of the scale. It has a round end, and it is never invisible. */
+const strip = (y, long, high, fill) => {
+  const x = Math.max(long, 3)
+  const round = Math.min(high / 2, x)
+  return `<path d="M${LEFT} ${y}h${(x - round).toFixed(1)}a${round.toFixed(1)} ${high / 2} 0 0 1 0 ${high}H${LEFT}z" fill="${fill}"/>`
+}
+
+/** 1, 2, 5, 10, 20, 50 and so on: the first one that is not below `value`. */
+const above = (value) => {
+  const ten = 10 ** Math.floor(Math.log10(value))
+  return [1, 2, 5, 10].map((x) => x * ten).find((x) => x >= value * 0.9999)
+}
+
+/** A logarithmic scale from `start` to the end of the longest bar. `long` gives the length of a bar, and `lines` draws the labels and lines. */
+function scale(start, most, wide) {
+  const end = above(most)
+  const long = (value) => (Math.max(0, Math.log(value / start)) / Math.log(end / start)) * wide
+  const marks = []
+  for (let ten = start; ten <= end * 1.0001; ten *= 10) marks.push(...(end / start > 100 ? [1] : [1, 2, 5]).map((x) => x * ten).filter((x) => x <= end * 1.0001))
+  const lines = (y, high, say, look) => marks.flatMap((mark) => {
+    const x = (LEFT + long(mark)).toFixed(1)
+    return [`<line x1="${x}" x2="${x}" y1="${y}" y2="${y + high}" stroke="${look.line}" stroke-width="1.5"/>`, words(Number(x), y - 8, say(mark), 14, look.quiet, 'text-anchor="middle" font-weight="500"')]
+  })
+  return { long, lines }
+}
 
 /** A card with a large headline, a line below it, and small notes at the end. `parts` start at the height 0. */
 function card({ headline, below, notes, spoken }, parts, high, look) {
@@ -60,7 +88,10 @@ ${end.join('\n')}
 export function bars({ title, note, unit, programs, rows }, look) {
   const [bar, gap, between] = [20, 5, 26]
   const row = programs.length * (bar + gap) + between
-  const most = Math.max(...rows.flatMap((one) => one.values.filter((x) => x !== undefined)))
+  const known = rows.flatMap((one) => one.values.filter((x) => typeof x === 'number'))
+  const ten = 10 ** Math.floor(Math.log10(Math.min(...known)))
+  // The shortest time is at least 1.5 times the start, so that its bar has a length.
+  const { long, lines } = scale(Math.min(...known) < 1.5 * ten ? ten / 10 : ten, Math.max(...known), WIDTH - EDGE - LEFT - 84)
   const fill = (name) => look.others[name] ?? 'url(#fire)'
   const parts = []
   let at = LEFT
@@ -68,23 +99,24 @@ export function bars({ title, note, unit, programs, rows }, look) {
     parts.push(`<rect x="${at}" y="0" width="26" height="14" rx="7" fill="${fill(name)}"/>`, words(at + 35, 12.5, name, 16, look.ink, 'font-weight="600"'))
     at += 35 + name.length * 9 + 30
   }
+  const first = 76
+  parts.push(...lines(first - 14, rows.length * row - 2, (value) => `${Number(value.toPrecision(1)).toLocaleString('en-US')} ${unit}`, look))
   for (const [r, one] of rows.entries()) {
-    const y = 44 + r * row
+    const y = first + r * row
     parts.push(words(EDGE, y + (row - between - gap) / 2 + 6.5, one.name, 19, look.ink, 'font-weight="600"'))
     for (const [p, value] of one.values.entries()) {
       const from = y + p * (bar + gap)
       if (value === undefined || value === null) {
-        parts.push(words(LEFT, from + 15.5, without(value), 16, look.quiet))
+        parts.push(...clear(words(LEFT + 11, from + 15.5, without(value), 16, look.quiet), look))
         continue
       }
-      const long = (value / most) * (WIDTH - EDGE - LEFT - 96)
       const ours = !look.others[programs[p]]
-      parts.push(pill(from, long, bar, fill(programs[p])))
-      parts.push(words(LEFT + Math.max(long, bar) + 11, from + 16, number(value), 17, ours ? look.ink : look.quiet, `font-weight="${ours ? 700 : 500}"`))
+      parts.push(strip(from, long(value), bar, fill(programs[p])))
+      parts.push(...clear(words(LEFT + long(value) + 11, from + 16, number(value), 17, ours ? look.ink : look.quiet, `font-weight="${ours ? 700 : 500}"`), look))
     }
   }
   const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined || v === null ? without(v) : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
-  return card({ headline: `${title}.`, below: 'Milliseconds. Shorter is better.', notes: note, spoken }, parts, 44 + rows.length * row - 14, look)
+  return card({ headline: `${title}.`, below: 'Milliseconds on a logarithmic scale. Shorter is better.', notes: note, spoken }, parts, first + rows.length * row - 14, look)
 }
 
 /** The same results as "2.8x faster", the largest first. */
@@ -93,20 +125,19 @@ export function faster({ title, what = title, where, programs, rows }, look) {
   const all = rows.filter((one) => one.values[from] !== undefined && one.values[to] !== undefined)
     .map((one) => ({ name: one.name, times: one.values[from] / one.values[to] })).sort((a, b) => b.times - a.times)
   const [row, bar] = [52, 28]
-  const most = Math.max(all[0].times, 1)
-  // One very long bar makes the others too small to see. Then the bars use a logarithm, and a note says it.
-  const scaled = all.some((one, i) => i && all[i - 1].times > 20 && all[i - 1].times > 5 * one.times)
-  const long = (times) => (scaled ? Math.log1p(times) / Math.log1p(most) : times / most) * (WIDTH - EDGE - LEFT - 178)
+  const { long, lines } = scale(1, Math.max(all[0].times, 2), WIDTH - EDGE - LEFT - 150)
   const say = (times) => `${times === 1 ? 1 : times < 100 ? number(times) : Number(times.toPrecision(2)).toLocaleString('en-US')}x`
   // A difference of less than 5 % can be chance.
   const word = (times) => (times >= 1.05 ? 'faster' : times > 0.95 ? 'the same' : 'slower')
-  const line = (y, name, times, fill, ink, after) => [words(EDGE, y + 20.5, name, 19, ink, 'font-weight="600"'), pill(y, long(times), bar, fill),
-    `<text x="${(LEFT + Math.max(long(times), bar) + 14).toFixed(1)}" y="${y + 23}" font-size="26" font-weight="700" letter-spacing="-0.5" fill="${ink}">${say(times)}<tspan font-size="17" font-weight="500" letter-spacing="0" fill="${look.quiet}"> ${after}</tspan></text>`]
-  const parts = all.flatMap(({ name, times }, r) => line(r * row, name, times, 'url(#fire)', look.ink, word(times)))
-  parts.push(...line(all.length * row, 'rhwp', 1, look.others.rhwp, look.quiet, ''))
+  const line = (y, name, times, fill, ink, after) => [words(EDGE, y + 20.5, name, 19, ink, 'font-weight="600"'), strip(y, long(times), bar, fill),
+    ...clear(`<text x="${(LEFT + long(times) + 14).toFixed(1)}" y="${y + 23}" font-size="26" font-weight="700" letter-spacing="-0.5" fill="${ink}">${say(times)}<tspan font-size="17" font-weight="500" letter-spacing="0" fill="${look.quiet}"> ${after}</tspan></text>`, look)]
+  const first = 32
+  const parts = lines(first - 12, (all.length + 1) * row - 2, (times) => `${times.toLocaleString('en-US')}x`, look)
+  parts.push(...all.flatMap(({ name, times }, r) => line(first + r * row, name, times, 'url(#fire)', look.ink, word(times))))
+  parts.push(...line(first + all.length * row, 'rhwp', 1, look.others.rhwp, look.quiet, ''))
   const spoken = `${all.map((one) => `${one.name}: ${say(one.times)} ${word(one.times)}`).join('. ')}. rhwp is 1x`
-  return card({ headline: `Up to ${say(all[0].times)} faster.`, below: `${what}. Compared with rhwp.`, notes: [where, ...(scaled ? ['The bars are not to scale, so that you can see all of them. The numbers are the measured ones.'] : [])], spoken },
-    parts, (all.length + 1) * row - 8, look)
+  return card({ headline: `Up to ${say(all[0].times)} faster.`, below: `${what}. Compared with rhwp, on a logarithmic scale.`, notes: [where], spoken },
+    parts, first + (all.length + 1) * row - 8, look)
 }
 
 const read = (name) => {

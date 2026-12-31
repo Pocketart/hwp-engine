@@ -4787,9 +4787,19 @@ export class InputHandler {
     }
   }
 
+  /** The new document does not have the header, the footer or the footnote that the user edited. */
+  private leaveSubmodesOfLastDocument(): void {
+    if (this.cursor.isInHeaderFooter()) {
+      this.cursor.exitHeaderFooterMode();
+      emitHeaderFooterModeChanged(this.eventBus, this.cursor);
+    }
+    if (this.cursor.isInFootnote()) this.exitFootnoteModeForBodyNavigation();
+  }
+
   /** 문서 로딩 후 저장된 캐럿 위치에 캐럿을 배치한다 */
   activateWithCaretPosition(): void {
     try {
+      this.leaveSubmodesOfLastDocument();
       const savedPos = this.wasm.getCaretPosition();
       if (savedPos) {
         this.cursor.moveTo(savedPos);

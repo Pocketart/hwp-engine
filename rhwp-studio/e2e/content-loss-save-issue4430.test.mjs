@@ -769,7 +769,7 @@ await runTest('Issue #4430 content-loss artifact reaches explicit Studio saves',
     assertReportedCallWithoutArtifact(snapshot, 'hwpx');
     assert(snapshot.blobInfo === null, 'export failure produces no persistable Blob');
     assert(snapshot.alerts.length === 1
-      && snapshot.alerts[0].includes('issue4430 deterministic exporter failure'),
+      && snapshot.alerts[0] === '파일을 저장하지 못했습니다.',
     'export failure uses the normal save-error alert exactly once');
     assertNoNotice(snapshot, 'export failure after a reported success');
     assert(snapshot.dirty === true, 'failed export leaves the document dirty');
@@ -998,7 +998,7 @@ await runTest('Issue #4430 content-loss artifact reaches explicit Studio saves',
     'throwing download revokes its object URL exactly once after anchor failure');
   assertReportedArtifact(snapshot, 'hwpx', { comparePersistedBlob: true });
   assert(snapshot.alerts.length === 1
-    && snapshot.alerts[0].includes('issue4430 deterministic anchor failure'),
+    && snapshot.alerts[0] === '파일을 저장하지 못했습니다.',
   'anchor failure uses the normal save-error alert exactly once');
   assertNoNotice(snapshot, 'anchor failure after a real reported export');
   assert(snapshot.dirty === true, 'anchor failure leaves the document dirty');

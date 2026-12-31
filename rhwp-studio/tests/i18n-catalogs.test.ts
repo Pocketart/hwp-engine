@@ -48,6 +48,15 @@ test('no text has a word that only a developer knows', async () => {
   }
 });
 
+test('the Indonesian and Turkish menus have one capital letter, as the English menus', async () => {
+  const names = /^(Word|Hancom|Latin|Hangul|Esc|Shift|Ctrl|Cmd|Mac|Language)$/;
+  for (const language of ['id', 'tr']) {
+    const wrong = Object.entries(await readCatalog(language) as Catalog).filter(([key, text]) => /^(command|menu)\..*label$/i.test(key)
+      && text.split(/ [-–—] /).some((part) => (part.match(/(?<=\p{L}[^.]*)(?<!\p{L})\p{Lu}\p{Ll}+/gu) ?? []).some((word) => !names.test(word))));
+    assert.deepEqual(wrong, [], language);
+  }
+});
+
 test('a catalog imports nothing, because the main file waits for it', () => {
   for (const language of languages as string[]) {
     const source = readFileSync(join(import.meta.dirname, '..', 'src', 'i18n', 'locales', `${language}.ts`), 'utf8');

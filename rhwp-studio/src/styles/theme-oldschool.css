@@ -34,8 +34,11 @@
   --accent-subtle: #3a3a90;
   --focus-ring: #000080;
   --doc-workspace: #808080;
+  --doc-page-line: #404040;
+  --outline-bg: #d4d0c8;
   --doc-shadow: rgba(0, 0, 0, 0.5);
   --ruler-bg: #c0c0c0;
+  --ruler-line: #606060;
   --ruler-tick: #404040;
   --ruler-text: #202020;
   --ruler-marker: #000080;

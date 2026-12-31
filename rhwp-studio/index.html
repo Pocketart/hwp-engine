@@ -642,7 +642,7 @@
         </div>
       </div>
 
-      <!-- The tools of one context: a picture, a header or footer, or a note. main.ts shows one group at a time. -->
+      <!-- The tools of one context: a note, a header or footer, a picture, or a table. ui/context-tools.ts shows one group. -->
       <div id="context-tools">
         <div class="tb-group tb-rotate-group" role="group" aria-label="그림 도구" data-i18n-aria-label="ui.contextTools.picture" hidden>
           <button type="button" class="tb-btn tb-picture-only" data-cmd="insert:picture-crop" title="그림 자르기 (Enter: 적용, Esc: 취소)" data-i18n-title="command.insert.pictureCrop.tooltip" aria-pressed="false"><span class="icon icon-crop" aria-hidden="true"></span></button>
@@ -670,6 +670,32 @@
           <button type="button" class="tb-btn" data-cmd="insert:endnote" title="미주" data-i18n-title="command.insert.endnote.tooltip.x25a949"><span class="icon icon-endnote" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="insert:endnote-shape" title="각주/미주 모양" data-i18n-title="command.insert.endnoteShape.tooltip"><span class="icon icon-obj-props" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn tb-note-close" data-cmd="insert:note-close" title="본문으로 돌아가기 (Shift+Esc)" data-i18n-title="ui.contextTools.close"><span class="icon icon-close" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group tb-table-group" role="group" aria-label="표 도구" data-i18n-aria-label="ui.contextTools.table" hidden>
+          <span class="drop-down">
+            <button type="button" id="btn-tb-table" class="tb-btn tb-with-arrow" aria-haspopup="true" aria-expanded="false" aria-controls="tb-table-panel" title="표 도구" data-i18n-title="ui.contextTools.table"><span class="icon icon-table-tools" aria-hidden="true"></span><span class="tb-arrow" aria-hidden="true"></span></button>
+            <div id="tb-table-panel" class="dd-panel" role="menu" aria-label="표 도구" data-i18n-aria-label="ui.contextTools.table">
+              <button type="button" class="dd-item" data-cmd="table:insert-row-above" data-closes role="menuitem"><span class="icon icon-row-above" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertRowAbove.registryLabel">위쪽에 줄 추가하기</span></button>
+              <button type="button" class="dd-item" data-cmd="table:insert-row-below" data-closes role="menuitem"><span class="icon icon-row-add" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertRowBelow.registryLabel">아래쪽에 줄 추가하기</span></button>
+              <button type="button" class="dd-item" data-cmd="table:insert-col-left" data-closes role="menuitem"><span class="icon icon-col-left" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertColLeft.registryLabel">왼쪽에 칸 추가하기</span></button>
+              <button type="button" class="dd-item" data-cmd="table:insert-col-right" data-closes role="menuitem"><span class="icon icon-col-add" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.insertColRight.registryLabel">오른쪽에 칸 추가하기</span></button>
+              <div class="dd-sep" role="separator"></div>
+              <button type="button" class="dd-item" data-cmd="table:delete-row" data-closes role="menuitem"><span class="icon icon-row-delete" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.deleteRow.registryLabel">줄 지우기</span></button>
+              <button type="button" class="dd-item" data-cmd="table:delete-col" data-closes role="menuitem"><span class="icon icon-col-delete" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.deleteCol.registryLabel">칸 지우기</span></button>
+              <div class="dd-sep" role="separator"></div>
+              <button type="button" class="dd-item" data-cmd="table:cell-merge" data-closes role="menuitem"><span class="icon icon-cell-merge" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.cellMerge.label">셀 합치기</span><span class="dd-keys">M</span></button>
+              <button type="button" class="dd-item" data-cmd="table:cell-split" data-closes role="menuitem"><span class="icon icon-cell-split" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.cellSplit.label">셀 나누기</span><span class="dd-keys">S</span></button>
+              <div class="dd-sep" role="separator"></div>
+              <button type="button" class="dd-item" data-cmd="table:border-each" data-closes role="menuitem"><span class="icon icon-cell-border" aria-hidden="true"></span><span class="dd-label" data-i18n="menu.table.label">셀 테두리/배경</span></button>
+              <button type="button" class="dd-item" data-cmd="table:cell-props" data-closes role="menuitem"><span class="icon icon-obj-props" aria-hidden="true"></span><span class="dd-label" data-i18n="command.table.cellProps.label">표/셀 속성</span><span class="dd-keys">P</span></button>
+            </div>
+          </span>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:insert-row-below" title="아래쪽에 줄 추가하기" data-i18n-title="command.table.insertRowBelow.registryLabel"><span class="icon icon-row-add" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:insert-col-right" title="오른쪽에 칸 추가하기" data-i18n-title="command.table.insertColRight.registryLabel"><span class="icon icon-col-add" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:delete-row" title="줄 지우기" data-i18n-title="command.table.deleteRow.registryLabel"><span class="icon icon-row-delete" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:delete-col" title="칸 지우기" data-i18n-title="command.table.deleteCol.registryLabel"><span class="icon icon-col-delete" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:cell-merge" title="셀 합치기" data-i18n-title="command.table.cellMerge.label"><span class="icon icon-cell-merge" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-wide" data-cmd="table:cell-split" title="셀 나누기" data-i18n-title="command.table.cellSplit.label"><span class="icon icon-cell-split" aria-hidden="true"></span></button>
         </div>
       </div>
 

@@ -44,6 +44,8 @@
   --doc-memo-mark: color-mix(in srgb, var(--doc-memo-ink) 16%, transparent);
   --doc-memo-mark-active: color-mix(in srgb, var(--doc-memo-ink) 30%, transparent);
   --doc-shadow: rgba(27, 36, 86, 0.12);
+  --doc-page-line: #d9deea;
+  --outline-bg: var(--doc-workspace);
 
   /* 포커스/선택/핸들 */
   --selection-fill: #b8d7ff;
@@ -55,9 +57,10 @@
   --table-selection-marker-range: #ef754b;
 
   /* 눈금자 */
-  --ruler-bg: #e4e7ef;
+  --ruler-bg: #e0e4ed;
   --ruler-body: #ffffff;
   --ruler-tick: #9aa2b3;
+  --ruler-line: #dde2ec;
   --ruler-text: #5f6779;
 
   /* 브랜드/강조 */
@@ -184,6 +187,7 @@
   --doc-workspace: #101218;
   --doc-paper: #ffffff;
   --doc-shadow: rgba(0, 0, 0, 0.5);
+  --doc-page-line: #101218;
 
   --selection-fill: #315f91;
   --caret-color: #111111;
@@ -193,9 +197,10 @@
   --table-selection-marker-single: #aeb4bd;
   --table-selection-marker-range: #ff8a65;
 
-  --ruler-bg: #1b1e26;
-  --ruler-body: #2e323e;
+  --ruler-bg: #1c1f28;
+  --ruler-body: #343946;
   --ruler-tick: #7c8496;
+  --ruler-line: #262a35;
   --ruler-text: #a5acbc;
 
 

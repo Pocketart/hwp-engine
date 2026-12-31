@@ -19,6 +19,7 @@ import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
 import { initOutlinePanel } from '@/ui/outline-panel';
+import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
 import { MenuBar } from '@/ui/menu-bar';
 import { initThemeSwitch } from '@/ui/theme-switch';
@@ -93,10 +94,6 @@ import { TableObjectRenderer } from '@/engine/table-object-renderer';
 import { TableResizeRenderer } from '@/engine/table-resize-renderer';
 import { Ruler } from '@/view/ruler';
 import { detectPlatformKind } from '@/engine/navigation-keymap';
-import {
-  headerFooterApplyToLabel,
-  parseHeaderFooterModeChanged,
-} from '@/engine/header-footer-mode';
 import {
   percentToZoomSliderPosition,
   zoomPercentShortcutTitle,
@@ -891,6 +888,15 @@ async function initialize(): Promise<void> {
     });
 
     initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor));
+    initContextTools(document.getElementById('context-tools'), {
+      eventBus,
+      dispatcher,
+      inTable: () => {
+        const place = inputHandler?.getCursorPosition();
+        return (inputHandler?.isInTable() && !place?.isTextBox) || (inputHandler?.isInTableObjectSelection() ?? false);
+      },
+      canCrop: () => !inputHandler?.isMultiPictureSelection() && inputHandler?.getSelectedPictureRef()?.type === 'image',
+    });
     if (chromeMode !== 'embed') {
       initOutlinePanel({
         eventBus,
@@ -1430,84 +1436,12 @@ function setupEventListeners(): void {
     }
   });
 
-  // 개체 선택 시 회전/대칭 버튼 그룹 표시/숨김
-  const rotateGroup = document.querySelector('.tb-rotate-group') as HTMLElement | null;
-  let noteToolbarActive = false;
-  let headerFooterToolbarActive = false;
-  let pictureObjectSelected = false;
-  const syncRotateGroup = (): void => {
-    if (rotateGroup) {
-      rotateGroup.hidden = !pictureObjectSelected || noteToolbarActive || headerFooterToolbarActive;
-    }
-  };
-  if (rotateGroup) {
-    const pictureButtons = rotateGroup.querySelectorAll<HTMLElement>('.tb-picture-only');
-    eventBus.on('picture-object-selection-changed', (selected) => {
-      pictureObjectSelected = selected as boolean;
-      // Only one picture can get a crop. Shapes and charts can only turn.
-      const isPicture = !!selected && !inputHandler?.isMultiPictureSelection()
-        && inputHandler?.getSelectedPictureRef()?.type === 'image';
-      for (const button of pictureButtons) button.hidden = !isPicture;
-      syncRotateGroup();
-    });
-  }
-  eventBus.on('picture-crop-mode-changed', (active) => {
-    const button = document.querySelector('.tb-btn[data-cmd="insert:picture-crop"]');
-    button?.setAttribute('aria-pressed', String(active));
-  });
   // What the keys do in a drag of a handle or in a crop.
   const objectHint = document.getElementById('sb-object-hint');
   eventBus.on('object-hint-changed', (text) => {
     if (!objectHint) return;
     objectHint.textContent = (text as string | null) ?? '';
     objectHint.hidden = !text;
-  });
-
-  // 머리말/꼬리말 편집 모드 시 도구상자 전환 + 본문 dimming
-  const hfGroup = document.querySelector('.tb-headerfooter-group') as HTMLElement | null;
-  const hfLabel = hfGroup?.querySelector('.tb-hf-label') as HTMLElement | null;
-  const noteGroup = document.querySelector('.tb-note-group') as HTMLElement | null;
-  const scrollContainer = document.getElementById('scroll-container');
-
-  const hfLiveStatus = document.getElementById('hf-edit-status-live');
-  eventBus.on('headerFooterModeChanged', (payload) => {
-    const state = parseHeaderFooterModeChanged(payload);
-    const isActive = state !== 'none';
-    headerFooterToolbarActive = isActive;
-    // 도구상자 전환
-    if (hfGroup) {
-      hfGroup.hidden = !isActive;
-    }
-    if (hfLabel) {
-      const kind = state === 'none' ? '' : state.mode === 'header' ? t('ui.tbHfLabel.header') : t('ui.tbHfLabel.footer');
-      const target = state === 'none' ? '' : headerFooterApplyToLabel(state.applyTo);
-      hfLabel.textContent = state === 'none' ? '' : t('ui.tbHfLabel.editing', { p1: kind, p2: target });
-      hfLabel.dataset.mode = state === 'none' ? '' : state.mode;
-      hfLabel.dataset.applyTo = state === 'none' ? '' : String(state.applyTo);
-      if (hfLiveStatus) {
-        hfLiveStatus.textContent = state === 'none'
-          ? t('ui.hfLiveStatus.ended')
-          : t('ui.hfLiveStatus.editing', { p1: kind, p2: target, p3: state.sectionIdx + 1 });
-      }
-    }
-    syncRotateGroup();
-    // 본문 dimming
-    if (scrollContainer) {
-      if (isActive) {
-        scrollContainer.classList.add('hf-editing');
-      } else {
-        scrollContainer.classList.remove('hf-editing');
-      }
-    }
-  });
-
-  eventBus.on('footnoteModeChanged', (active) => {
-    const isActive = active as boolean;
-    noteToolbarActive = isActive;
-    if (noteGroup) {
-      noteGroup.hidden = !isActive;
-    }
-    syncRotateGroup();
   });
 }
 

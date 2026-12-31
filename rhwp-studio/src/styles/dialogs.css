@@ -1290,7 +1290,6 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .form-dialog-part { display: none; flex-direction: column; gap: 12px; }
 .form-dialog-part.active { display: flex; }
 .form-dialog > .dialog-tabs { margin: -16px -20px 0; }
-.form-dialog textarea.sp-input { height: auto; padding-block: 6px; resize: vertical; line-height: 1.5; }
 .form-dialog p { margin: 0; }
 .form-dialog-error:empty { display: none; }
 .form-dialog-error { color: var(--color-danger, #b91c1c); font-size: var(--font-size-sm); }
@@ -1309,3 +1308,18 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .glyph-choice { display: grid; grid-template-columns: repeat(7, 1fr); }
 .glyph-choice .sp-option { min-height: 34px; font-size: 16px; }
 .glyph-choice .sp-option:first-child { font-size: var(--font-size-sm); }
+
+/* The list of keys (ui/shortcuts-dialog.ts). */
+.shortcuts-list { height: min(56vh, 520px); overflow-y: auto; margin-inline-end: -8px; padding-inline-end: 8px; }
+.shortcuts-list dl { margin: 6px 0 18px; }
+.shortcuts-list dl > div { display: flex; gap: 16px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--ui-border-subtle); }
+.shortcuts-list [hidden] { display: none; }
+.shortcuts-list dd { display: flex; flex: none; gap: 4px; margin: 0; }
+.shortcuts-list kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--ui-border-light);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted, transparent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}

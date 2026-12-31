@@ -10,7 +10,7 @@
  *
  * 실행: node e2e/run-with-vite.mjs -- node e2e/overwrite-mode-issue7489.test.mjs --mode=headless
  */
-import { runTest, createNewDocument, assert } from './helpers.mjs';
+import { COMMAND_KEY, runTest, createNewDocument, assert } from './helpers.mjs';
 
 const sleep = (page, ms) => page.evaluate((t) => new Promise((r) => setTimeout(r, t)), ms);
 
@@ -22,9 +22,9 @@ await runTest('#7489 수정 모드 scalar 오프셋과 IME 조각 수명', async
     depth: window.__inputHandler.history.undoStack.length,
   }));
   const ctrl = async (key) => {
-    await page.keyboard.down('Control');
+    await page.keyboard.down(COMMAND_KEY);
     await page.keyboard.press(key);
-    await page.keyboard.up('Control');
+    await page.keyboard.up(COMMAND_KEY);
     await sleep(page, 300);
   };
   const compose = async (...updates) => {

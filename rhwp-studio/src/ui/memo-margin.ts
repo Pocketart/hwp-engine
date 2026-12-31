@@ -70,9 +70,13 @@ export class MemoMargin {
     const title = document.createElement('h2');
     title.className = 'spl-title';
     title.textContent = t('dialog.memo.margin');
-    const close = action('×', () => this.setVisible(false), 'spl-close memo-margin-close');
+    const close = action('', () => this.setVisible(false), 'tb-btn spl-close memo-margin-close');
     close.title = t('dialog.memo.hideMargin');
     close.setAttribute('aria-label', close.title);
+    const cross = document.createElement('span');
+    cross.className = 'icon icon-close';
+    cross.setAttribute('aria-hidden', 'true');
+    close.append(cross);
     header.append(title, close);
     this.panel.className = 'memo-margin';
     this.panel.setAttribute('aria-label', title.textContent);

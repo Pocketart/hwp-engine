@@ -17,7 +17,6 @@ export interface DocumentNameHost {
   document: NamedDocument;
   isDirty(): boolean;
   markDirty(): void;
-  onRenamed(): void;
   /** Returns to the text. */
   leave(): void;
 }
@@ -73,7 +72,6 @@ export function initDocumentName(host: DocumentNameHost): { update(): void } | n
       file.fileName = next;
       file.currentFileHandle = null;
       host.markDirty();
-      host.onRenamed();
     }
     show(splitFileName(file.fileName).base);
   };

@@ -319,6 +319,9 @@ runTest('다이얼로그 다크 테마 색상 정책', async ({ page }) => {
   assert(isVisibleLightText(para.activeAlignColor), 'TC5: 문단 모양 정렬 버튼 active 기호는 dark에서 읽힌다');
   await closeTopDialog(page);
 
+  // In a window of 1280 px the lists are in the panel "More tools".
+  await page.setViewport({ width: 1440, height: 900 });
+  await delay(150);
   await openBulletPopup(page);
   const bullet = await getBulletPopupStyles(page);
   assert(isDarkSurface(bullet.popupBg), 'TC6: 글머리표 popup 배경은 dark UI surface다');

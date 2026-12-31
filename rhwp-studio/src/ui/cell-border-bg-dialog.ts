@@ -144,6 +144,7 @@ export class CellBorderBgDialog extends ModalDialog {
     applyMode: 'each' | 'asOne' = 'each',
     selectionRange: CellRange | null = null,
     services?: CommandServices,
+    private readonly firstTab: 'border' | 'background' = 'border',
   ) {
     super(i18nText('dialog.cellBorderBg.diagonalPreviewWidthPx.title'), 460);
     this.wasm = wasm;
@@ -210,7 +211,7 @@ export class CellBorderBgDialog extends ModalDialog {
 
     body.appendChild(tabBar);
     body.appendChild(panelContainer);
-    this.switchTab(0);
+    this.switchTab(tabDefs.findIndex(({ id }) => id === this.firstTab));
 
     return body;
   }

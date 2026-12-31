@@ -69,8 +69,6 @@ test('두 다이얼로그 진입점 모두 CommandServices를 전달한다', () 
     'format:object-properties 진입점에서 services 전달 필요',
   );
   const borderDialogCalls = table.match(/new CellBorderBgDialog\([\s\S]*?\);/g) ?? [];
-  assert.equal(borderDialogCalls.length, 2, 'CellBorderBgDialog 진입점 2곳');
-  for (const call of borderDialogCalls) {
-    assert.match(call, /services,\s*\);$/, '셀 테두리/배경 진입점에서 services 전달 필요');
-  }
+  assert.equal(borderDialogCalls.length, 1, 'one helper makes the dialog for all four commands');
+  assert.match(borderDialogCalls[0], /\bservices, tab\)/, 'the dialog needs the services to record its change');
 });

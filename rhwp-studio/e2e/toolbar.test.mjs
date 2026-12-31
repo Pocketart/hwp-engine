@@ -3,7 +3,7 @@
  */
 import { runTest, loadApp, createNewDocument, clickEditArea, typeText, assert, screenshot, setTestCase } from './helpers.mjs';
 
-const WIDTHS = [1920, 1440, 1400, 1280, 1100, 1024, 1023, 962, 820, 768, 767, 600, 480, 479, 460, 390, 375, 320];
+const WIDTHS = [1920, 1512, 1440, 1400, 1280, 1100, 1024, 1023, 962, 820, 768, 767, 600, 480, 479, 460, 390, 375, 320];
 
 /** What the toolbar shows now. The names of the tools make each fault easy to find. */
 function readToolbar() {
@@ -66,7 +66,7 @@ async function checkWidths(page, language) {
     assert(now.more === first.more && now.row.at(-1) === 'btn-tb-more', `${at}: "More tools" is at the right end`);
     const order = first.row.filter((tool) => now.row.includes(tool));
     assert(JSON.stringify(order) === JSON.stringify(now.row), `${at}: the order is the same`);
-    if (width === 1440) assert(now.moved.length === 0, `${at}: all tools are in the row (${now.moved})`);
+    if (width >= 1440) assert(now.moved.join() === (width === 1440 ? 'btn-columns' : ''), `${at}: all tools are in the row, but not the columns in a window of 1440 px (${now.moved})`);
     if (width === 390) for (const tool of ['tb-search', 'edit:undo', 'btn-bold', 'btn-text-color', 'btn-highlight']) assert(now.row.includes(tool), `${at}: ${tool} stays in the row`);
   }
 }
@@ -99,7 +99,7 @@ runTest('Toolbar', async ({ page }) => {
   await page.click('#btn-tb-more');
   await page.click('#tb-bullet');
   assert(fits(await panel(page, 'bullet-popup')) && (await panel(page, 'tb-more-panel')).open, 'a list can open from the panel');
-  await resize(page, 1440);
+  await resize(page, 1920);
   assert((await read(page)).moved.length === 0, 'all tools come back when the window is wide');
 
   setTestCase('The tools of a context');
@@ -227,7 +227,7 @@ runTest('Toolbar', async ({ page }) => {
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const found = [];
-        for (const [selector, least] of [['#btn-bold', 3], ['#tb-search', 3], ['#style-name', 4.5], ['#font-size', 4.5], ['#btn-tb-zoom', 4.5], ['.tb-hf-label', 4.5], ['#context-tools .tb-group:not([hidden]) .tb-btn', 3], ['#tb-more-panel .dd-item', 4.5]]) {
+        for (const [selector, least] of [['#btn-bold', 3], ['#tb-search', 3], ['#style-name', 4.5], ['#font-size', 4.5], ['#btn-tb-zoom', 4.5], ['.tb-hf-label', 4.5], ['#context-tools .tb-group:not([hidden]) .tb-btn', 3], ['#tb-more-panel > .tb-more-list .dd-item', 4.5]]) {
           const element = document.querySelector(selector);
           if (element.getClientRects().length === 0) { found.push(`${selector} is hidden`); continue; }
           const [text, back] = [paint(element, getComputedStyle(element).color), paint(element)];

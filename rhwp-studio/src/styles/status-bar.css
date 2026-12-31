@@ -23,6 +23,10 @@
   flex-wrap: nowrap;
 }
 
+/* The name of the cell or of the field. The button of the mode before it takes 6 pixels back. */
+#sb-cell,
+#sb-field { margin-inline-start: 22px; }
+
 /* The page number and the section open "Go to". The mode changes with a click. */
 .stb-page-button {
   margin-inline: -6px;

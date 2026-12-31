@@ -77,7 +77,8 @@ test('완전히 같은 단축키 슬롯은 서로 다른 커맨드에 중복 배
   }
 
   const conflicts = [...owners.entries()]
-    .filter(([, commands]) => commands.size > 1)
+    // In a table, Ctrl+Enter adds a row. In the text, it breaks the page. The first command that can run gets the key.
+    .filter(([, commands]) => commands.size > 1 && [...commands].sort().join() !== 'page:break,table:insert-row-below')
     .map(([signature, commands]) => ({ signature, commands: [...commands].sort() }));
   assert.deepEqual(conflicts, []);
 });
@@ -96,8 +97,7 @@ test('표 줄/칸 추가·지우기 단축키는 대화상자 명령으로 매�
   assert.equal(command({ key: 'enter', altKey: true }, 'other'), 'table:insert-row-col');
   assert.equal(command({ key: 'Insert', altKey: true }, 'mac'), null);
   assert.equal(command({ key: 'Help', altKey: true }, 'mac'), null);
-  assert.equal(command({ key: 'Insert', altKey: true }, 'other'), null);
-  assert.equal(command({ key: 'insert', altKey: true }, 'other'), null);
+  assert.equal(command({ key: 'Insert', altKey: true }, 'other'), 'table:insert-row-col');
   assert.equal(command({ key: 'Help', altKey: true }, 'other'), null);
   assert.equal(command({ key: 'Process', code: 'Insert', altKey: true }, 'other'), null);
   assert.equal(command({ key: 'Process', code: 'Help', altKey: true }, 'other'), null);
@@ -124,5 +124,5 @@ test('Command+Z는 macOS에서도 되돌리기로 매핑한다', () => {
 test('기본 도구 상자 접기/펴기는 한컴 호환 Ctrl/Command+F1로 매핑한다', () => {
   assert.equal(command({ key: 'F1', ctrlKey: true }), 'view:toolbox-basic');
   assert.equal(command({ key: 'f1', metaKey: true }, 'mac'), 'view:toolbox-basic');
-  assert.equal(command({ key: 'F1' }), null);
+  assert.equal(command({ key: 'F1' }), 'help:shortcuts');
 });

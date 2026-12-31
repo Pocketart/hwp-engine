@@ -66,6 +66,7 @@ import { openDocumentViaPicker } from '../file-open-picker';
 import { composePrintMemos, createPrintMemoOptions, type PrintMemoOptions } from '@/command/print-memo';
 import { PdfPrintDialog } from '@/ui/pdf-print-dialog';
 import { userSettings } from '@/core/user-settings';
+import { showStatusMessage } from '@/ui/status-message';
 import { showToast } from '@/ui/toast';
 import { addRecentDoc, clearRecentDocs, listRecentDocs, removeRecentDoc } from '@/recent/recent-store';
 import { openRecentEntry } from '@/recent/recent-open';
@@ -692,7 +693,6 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
 
   const wasm = services.wasm;
   const statusEl = document.getElementById('sb-message');
-  const originalStatus = statusEl?.textContent || '';
   let dialog: PdfPrintDialog | null = null;
   let surface: PrintSurface | null = null;
   let restoreStatus = true;
@@ -749,7 +749,7 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
   } catch (err) {
     restoreStatus = false;
     const message = describeFailure(t('error.print.pdf'), err);
-    if (statusEl) statusEl.textContent = message;
+    showStatusMessage(message);
     if (dialogVisible && dialog) dialog.showError(message);
     else showToast({ message, durationMs: 5000 });
   } finally {
@@ -758,7 +758,7 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
     }
     surface?.dispose();
     printJobActive = false;
-    if (restoreStatus && statusEl) statusEl.textContent = originalStatus;
+    if (restoreStatus && statusEl) statusEl.textContent = '';
   }
 }
 
@@ -767,7 +767,6 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
 
   const wasm = services.wasm;
   const statusEl = document.getElementById('sb-message');
-  const originalStatus = statusEl?.textContent || '';
   let surface: PrintPreviewSurface | null = null;
   let keepPreviewOpen = false;
   let restoreStatus = true;
@@ -806,7 +805,7 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
   } catch (err) {
     restoreStatus = false;
     const message = describeFailure(t('error.print.preview'), err);
-    if (statusEl) statusEl.textContent = message;
+    showStatusMessage(message);
     if (err instanceof PrintPreviewBlockedError) {
       alert(t('command.file.runPrintPreview.message'));
     } else {
@@ -815,7 +814,7 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
   } finally {
     if (!keepPreviewOpen) surface?.close();
     printJobActive = false;
-    if (restoreStatus && statusEl) statusEl.textContent = originalStatus;
+    if (restoreStatus && statusEl) statusEl.textContent = '';
   }
 }
 

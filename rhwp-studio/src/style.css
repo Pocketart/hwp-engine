@@ -49,6 +49,13 @@
 :root[data-toolbox-format="hidden"] #style-bar { display: none; }
 :root[data-toolbox-basic="hidden"][data-toolbox-format="hidden"] #toolbar { display: none; }
 
+/* 보기 > 문서 창. The names are in view/window-parts.ts. */
+:root[data-window-hidden~="statusBar"] #status-bar { display: none; }
+:root[data-window-hidden~="rulerHorizontal"] :is(#h-ruler, #ruler-corner) { display: none; }
+:root[data-window-hidden~="rulerVertical"] :is(#v-ruler, #ruler-corner) { display: none; }
+:root[data-window-hidden~="rulerHorizontal"] #editor-area { grid-template-rows: 0 minmax(0, 1fr); }
+:root[data-window-hidden~="rulerVertical"] #editor-area { grid-template-columns: 0 minmax(0, 1fr) auto auto; }
+
 /* ── 처리 중 대기 커서 ────────────────────────────────────
    큰 문서 로딩처럼 빈 화면이 오래 보이는 동안 "일하는 중"을 커서로 알린다.
    편집 영역이 인라인 style 로 커서를 바꾸므로 !important 로 덮는다.

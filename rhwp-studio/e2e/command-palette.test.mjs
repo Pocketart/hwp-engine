@@ -91,11 +91,11 @@ runTest('/커맨드 팔레트', async ({ page }) => {
   assert(ctrlItems >= 1, `TC4: "ctrl" 검색 결과 있음 (${ctrlItems}개)`);
 
   // ── TC5: Enter로 커맨드 실행 ────────────────────────────
-  // 검색어를 "조판"으로 변경
+  // The exact name comes first: "조판 부호" is before "조판 부호 지우기", which opens a dialog.
   await page.evaluate(() => {
     const inp = document.querySelector('.cp-input');
     if (inp) {
-      inp.value = '조판';
+      inp.value = '조판 부호';
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
@@ -106,6 +106,8 @@ runTest('/커맨드 팔레트', async ({ page }) => {
     return Array.from(items).some(el => el.textContent?.includes('조판'));
   });
   assert(ctrlMarkVisible, 'TC5: "조판" 항목 검색됨');
+  const first = await page.evaluate(() => document.querySelector('.cp-item-label')?.textContent);
+  assert(first === '조판 부호', `TC5: the exact name is the first one (${first})`);
 
   await page.keyboard.press('Enter');
   await page.evaluate(() => new Promise(r => setTimeout(r, 300)));

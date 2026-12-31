@@ -51,6 +51,8 @@ export interface EditorContext {
   showParagraphMarks: boolean;
   /** 저장되지 않은 문서 변경사항이 있는가? */
   isDirty: boolean;
+  /** The document has a password. */
+  hasPassword?: boolean;
   /** 원본 파일 형식 — 저장 시 출처 포맷 유지(HWPX→HWPX, HWP→HWP). 다른 포맷 저장은 별도 메뉴(#1613). */
   sourceFormat?: 'hwp' | 'hwpx' | 'hml' | 'pdf';
 }

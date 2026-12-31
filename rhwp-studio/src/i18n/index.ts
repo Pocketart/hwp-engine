@@ -14,7 +14,7 @@ import { applyI18nToDom } from './dom.ts';
 import { DEFAULT_LOCALE, type Locale } from './languages.ts';
 import { collectBrowserSources, resolveLocale } from './resolve.ts';
 
-export { formatMessage, getLocale, hasTranslation, t, type Catalog, type MessageParams } from './core.ts';
+export { formatMessage, getLocale, hasCatalog, hasTranslation, t, textIn, type Catalog, type MessageParams } from './core.ts';
 export { applyI18nToDom, applyI18nToElement } from './dom.ts';
 export { DEFAULT_LOCALE, directionOf, LANGUAGES, matchLocale, type Language, type Locale } from './languages.ts';
 

@@ -4,9 +4,15 @@ import { PageSetupDialog } from '@/ui/page-setup-dialog';
 import { PageBorderDialog } from '@/ui/page-border-dialog';
 import { SectionSettingsDialog } from '@/ui/section-settings-dialog';
 import { ColumnSettingsDialog } from '@/ui/column-settings-dialog';
+import { openHeaderFooterDialog } from '@/ui/header-footer-dialog';
+import { openPageHideDialog } from '@/ui/page-hide-dialog';
+import { openPageNumberDialog } from '@/ui/page-number-dialog';
 import { NewNumberDialog } from '@/ui/new-number-dialog';
 import { InsertFieldInHeaderFooterCommand, cellParagraphPosition, cellPathForEdit } from '@/engine/command';
 import { emitHeaderFooterModeChanged } from '@/engine/header-footer-mode';
+
+import { toggledPageHide } from '@/core/page-hide';
+import { caretRect, changePageHide } from '../page-hide';
 
 import { t } from '../../i18n/index.ts';
 function stub(id: string, label: string, icon?: string, shortcut?: string): CommandDef {
@@ -83,7 +89,8 @@ function enterHeaderFooterEditing(
 }
 
 /** 머리말/꼬리말 편집 중 필드 마커를 삽입하는 공통 함수 */
-function insertHfField(
+/** Puts the page number (1), the number of pages (2) or the name of the file (3) into a header or a footer. */
+export function insertHfField(
   services: Parameters<CommandDef['execute']>[0],
   fieldType: number,
 ): void {
@@ -376,51 +383,16 @@ export const pageCommands: CommandDef[] = [
     label: t('command.page.hideHeaderfooter.registryLabel'),
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const cursor = (ih as any).cursor;
-      if (!cursor || !cursor.isInHeaderFooter()) return;
-      const isHeader = cursor.headerFooterMode === 'header';
-      const pageIndex = cursor.rect?.pageIndex ?? 0;
-      // [Task #3207] 감추기는 히스토리에 기록하지 않는다 — toggle_hide_header_footer_native 는
-      // 세션 집합(hidden_header_footer)과 렌더 캐시만 바꾸고 document 는 건드리지 않는데
-      // (레포 가드가 Exempt::SessionState/직렬화 비대상으로 분류), 스냅샷은 document 만 담고
-      // 복원도 세션 집합을 되돌리지 않는다. 라우팅하면 되돌아가는 것 없이 redo 스택이 버려지고
-      // 스냅샷 예산만 소모돼 사용자의 진짜 undo 이력이 축출된다.
-      try {
-        const result = services.wasm.toggleHideHeaderFooter(pageIndex, isHeader);
-        console.log(`[page] ${isHeader ? '머리말' : '꼬리말'} 쪽 ${pageIndex} 감추기: ${result.hidden}`);
-      } catch (e) {
-        console.warn('[page] 감추기 토글 실패:', e);
-      }
-      (ih as any).afterEdit?.();
-      (ih as any).updateCaret?.();
+      const mode = (services.getInputHandler() as any)?.cursor?.headerFooterMode;
+      if (mode !== 'header' && mode !== 'footer') return;
+      changePageHide(services, (now) => toggledPageHide(now, [mode === 'header' ? 'hideHeader' : 'hideFooter']));
     },
   },
   {
     id: 'page:hide-current',
     label: t('command.page.hideCurrent.label'),
     canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const cursor = (ih as any).cursor;
-      if (!cursor) return;
-      const pageIndex = cursor.rect?.pageIndex ?? 0;
-      // [Task #3207] 감추기는 세션 상태라 히스토리에 기록하지 않는다(위 page:hide-headerfooter
-      // 주석 참조). 스냅샷이 담는 내용이 없어 원자화도 실효가 없으므로 종전 호출을 유지하고,
-      // dirty 마킹 경로인 emit 도 그대로 둔다.
-      try {
-        const headerResult = services.wasm.toggleHideHeaderFooter(pageIndex, true);
-        const footerResult = services.wasm.toggleHideHeaderFooter(pageIndex, false);
-        if (headerResult.hidden !== footerResult.hidden) {
-          services.wasm.toggleHideHeaderFooter(pageIndex, false);
-        }
-        services.eventBus.emit('document-changed');
-      } catch (err) {
-        console.warn('[page:hide-current] 현재 쪽 감추기 실패:', err);
-      }
-    },
+    execute: (services) => changePageHide(services, (now) => toggledPageHide(now, ['hideHeader', 'hideFooter'])),
   },
   // ─── 머리말/꼬리말 필드 삽입 ────────────────────
   {
@@ -440,6 +412,16 @@ export const pageCommands: CommandDef[] = [
     label: t('command.page.insertFieldFilename.registryLabel'),
     canExecute: inHeaderFooter,
     execute(services) { insertHfField(services, 3); },
+  },
+  {
+    id: 'page:header-footer',
+    opensDialog: true,
+    label: t('command.page.headerFooter.registryLabel'),
+    icon: 'icon-header',
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      openHeaderFooterDialog(({ isHeader, applyTo, templateId }) => applyHfTemplate(services, isHeader, applyTo, templateId));
+    },
   },
   // ─── 머리말/꼬리말 마당 (템플릿) ─────────────────────
   {
@@ -485,35 +467,58 @@ export const pageCommands: CommandDef[] = [
     },
   },
   {
-    id: 'page:hide',
-    label: t('command.page.hide.registryLabel'),
-    shortcutLabel: 'Ctrl+M,S',
-    canExecute: (ctx) => ctx.hasDocument,
+    id: 'page:section-break',
+    label: t('command.page.sectionBreak.label'),
+    shortcutLabel: 'Alt+Shift+Enter',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.inTable && !ctx.inHeaderFooter && !ctx.inNote,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
       const pos = ih.getPosition();
-      try {
-        // 현재 문단의 감추기 상태 조회(읽기) 후 토글값 결정.
-        const cur = JSON.parse((services.wasm as any).doc.getPageHide(pos.sectionIndex, pos.paragraphIndex));
-        // exists → 제거(false), 없음 → 쪽 번호 감추기 적용(true). 나머지 5플래그는 양쪽 모두 false.
-        const applyPageNumHide = !cur.exists;
-        // [page-hide 이관] 문단 감추기 변경을 snapshot 으로 라우팅(기존 emit-only → undo 불가였음).
+      ih.executeOperation({
+        kind: 'snapshot',
+        operationType: 'sectionBreak',
+        operation: (wasm) => {
+          const start = wasm.splitSection(pos.sectionIndex, pos.paragraphIndex, pos.charOffset);
+          return { sectionIndex: start.section, paragraphIndex: start.para, charOffset: start.charOffset };
+        },
+        meta: { actionId: 'page:section-break', domain: 'page', refresh: 'full', dirtyScope: 'document' },
+      });
+    },
+  },
+  {
+    id: 'page:page-number',
+    opensDialog: true,
+    label: t('command.page.pageNumber.label'),
+    icon: 'icon-page-number',
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      const ih = services.getInputHandler();
+      if (!ih) return;
+      const pos = ih.getCursorPosition();
+      const now = services.wasm.getPageNumberPosition(pos.sectionIndex);
+      openPageNumberDialog(now && { ...now }, (next) => {
+        if (now ? now.position === next.position && now.format === next.format && now.dash === next.dash : next.position === 0) return;
         ih.executeOperation({
           kind: 'snapshot',
-          operationType: 'pageHide',
+          operationType: 'pageNumber',
           operation: (wasm) => {
-            (wasm as any).doc.setPageHide(
-              pos.sectionIndex, pos.paragraphIndex,
-              false, false, false, false, false, applyPageNumHide,
-            );
+            wasm.setPageNumberPosition(pos.sectionIndex, next);
             return pos;
           },
-          meta: { actionId: 'page:hide', domain: 'page', refresh: 'full', dirtyScope: 'document' },
+          meta: { actionId: 'page:page-number', domain: 'page', refresh: 'full', dirtyScope: 'document' },
         });
-      } catch (err) {
-        console.warn('[page:hide] 감추기 실패:', err);
-      }
+      });
+    },
+  },
+  {
+    id: 'page:hide',
+    opensDialog: true,
+    label: t('command.page.hide.label'),
+    shortcutLabel: 'Ctrl+M,S',
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      openPageHideDialog(services.wasm.getPageHide(caretRect(services)?.pageIndex ?? 0), (next) => changePageHide(services, () => next));
     },
   },
   {
@@ -600,48 +605,6 @@ export const pageCommands: CommandDef[] = [
       }
     },
   })),
-  {
-    id: 'page:col-left',
-    label: t('command.page.colLeft.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getPosition();
-      try {
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'setColumnDef',
-          operation: (wasm) => {
-            wasm.setColumnDef(pos.sectionIndex, 2, 0, 0, 2268);
-            return pos;
-          },
-          meta: { actionId: 'page:col-left', domain: 'page', refresh: 'full', dirtyScope: 'document' },
-        });
-      } catch (err) { console.warn('[page:col-left]', err); }
-    },
-  },
-  {
-    id: 'page:col-right',
-    label: t('command.page.colRight.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getPosition();
-      try {
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'setColumnDef',
-          operation: (wasm) => {
-            wasm.setColumnDef(pos.sectionIndex, 2, 0, 0, 2268);
-            return pos;
-          },
-          meta: { actionId: 'page:col-right', domain: 'page', refresh: 'full', dirtyScope: 'document' },
-        });
-      } catch (err) { console.warn('[page:col-right]', err); }
-    },
-  },
   {
     id: 'page:col-settings',
     opensDialog: true,

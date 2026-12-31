@@ -11,6 +11,7 @@ import {
   resolvePageViewSettings,
   type PageMovementSettings,
 } from '../view/page-movement.ts';
+import { normalizeWindowParts, type WindowPart } from '../view/window-parts.ts';
 import { normalizeZoomFitMode, type ZoomFitMode } from '../view/zoom-fit.ts';
 import { normalizePdfImportLayout, type PdfImportLayout } from './pdf-import-layout.ts';
 import { t } from '../i18n/core.ts';
@@ -78,6 +79,8 @@ export interface ViewSettings {
   toolbarBasic: boolean;
   /** 서식 도구 상자(서식 도구 모음) 표시 여부 */
   toolbarFormat: boolean;
+  /** 보기 > 문서 창: the parts of the window that do not show. */
+  hiddenWindowParts: WindowPart[];
   /** 배율과 독립적으로 유지하는 페이지 화면 배치 */
   pageArrangement: PageArrangement;
   /** 쪽을 세로/가로 어느 방향으로 이어 볼지와 휠 변환 설정 */
@@ -185,6 +188,7 @@ function defaultSettings(): AppSettings {
       clipView: true,
       toolbarBasic: true,
       toolbarFormat: true,
+      hiddenWindowParts: [],
       pageArrangement: { kind: 'single' },
       pageMovement: { ...DEFAULT_PAGE_MOVEMENT },
       zoomFitMode: 'none',
@@ -310,6 +314,7 @@ class UserSettingsService {
             view.toolbarFormat,
             defaults.view.toolbarFormat,
           ),
+          hiddenWindowParts: normalizeWindowParts(view.hiddenWindowParts),
           pageArrangement: pageView.arrangement,
           pageMovement: pageView.movement,
           zoomFitMode: normalizeZoomFitMode(view.zoomFitMode),
@@ -473,6 +478,11 @@ class UserSettingsService {
   /** 서식 도구 상자 표시 설정 */
   setToolbarFormat(value: boolean): void {
     this.data.view.toolbarFormat = value;
+    this.save();
+  }
+
+  setHiddenWindowParts(value: WindowPart[]): void {
+    this.data.view.hiddenWindowParts = value;
     this.save();
   }
 

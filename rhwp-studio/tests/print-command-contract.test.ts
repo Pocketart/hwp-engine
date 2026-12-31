@@ -53,7 +53,7 @@ test('print pipeline은 명시적인 print profile SVG만 사용한다', () => {
 
 test('파일 메뉴는 별도 PDF 진입점과 브라우저의 남은 단계를 노출한다', () => {
   assert.match(indexHtml, /data-cmd="file:print-to-pdf"/);
-  assert.match(indexHtml, />PDF로 저장…</);
+  assert.match(indexHtml, />PDF로 저장하기\.\.\.</);
   assert.match(indexHtml, /대상 → PDF로 저장/);
   const saveAsIndex = indexHtml.indexOf('data-cmd="file:save-as"');
   const pdfIndex = indexHtml.indexOf('data-cmd="file:print-to-pdf"');

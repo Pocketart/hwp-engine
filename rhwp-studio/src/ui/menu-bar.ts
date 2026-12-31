@@ -111,6 +111,7 @@ export class MenuBar {
     titleOf(menu).setAttribute('aria-expanded', 'true');
     this.updateMenuStates(menu);
     this.options.onMenuOpen?.(menu.dataset.menu ?? '', menu);
+    titleOf(menu).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     placeMenu(menu.querySelector<HTMLElement>('.menu-dropdown')!, titleOf(menu), 'below');
   }
 

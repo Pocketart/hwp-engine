@@ -196,10 +196,10 @@ test('표 줄/칸 추가·지우기 대표 메뉴에 한컴 단축키를 표시�
 
   assertCommandShortcut(table, 'table:insert-row-col', 'Alt+Enter');
   assertCommandShortcut(table, 'table:delete-row-col', 'Alt+Delete');
-  assertShowsText(table, '줄/칸 추가하기(I)...');
-  assertShowsText(table, '줄/칸 지우기(E)...');
-  assert.match(html, /data-cmd="table:insert-row-col"[\s\S]*?<span class="md-label"[^>]*>줄\/칸 추가하기\(I\)\.\.\.<\/span>[\s\S]*?<span class="md-shortcut">Alt\+Enter<\/span>/);
-  assert.match(html, /data-cmd="table:delete-row-col"[\s\S]*?<span class="md-label"[^>]*>줄\/칸 지우기\(E\)\.\.\.<\/span>[\s\S]*?<span class="md-shortcut">Alt\+Delete<\/span>/);
+  assertShowsText(table, '줄/칸 추가하기...');
+  assertShowsText(table, '줄/칸 지우기...');
+  assert.match(html, /data-cmd="table:insert-row-col"[^\n]*>줄\/칸 추가하기\.\.\.<\/span>/);
+  assert.match(html, /data-cmd="table:delete-row-col"[^\n]*>줄\/칸 지우기\.\.\.<\/span>/);
   assert.match(inputHandler, /commandId: 'table:insert-row-col'/);
   assert.match(inputHandler, /commandId: 'table:delete-row-col'/);
   assertShowsText(table, '행/열 바꿈 복사');

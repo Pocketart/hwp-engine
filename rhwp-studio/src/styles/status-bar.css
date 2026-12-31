@@ -23,9 +23,9 @@
   flex-wrap: nowrap;
 }
 
-/* The page number opens "Go to". */
+/* The page number and the section open "Go to". The mode changes with a click. */
 .stb-page-button {
-  margin-inline-start: -6px;
+  margin-inline: -6px;
   border: 0;
   border-radius: var(--radius-sm);
   padding: 0 6px;
@@ -50,7 +50,6 @@
   margin: 0 10px;
   background: var(--ui-border-light);
 }
-.stb-page-button + .stb-divider { margin-inline-start: 4px; }
 
 /* An error also has a message on the screen, so this line needs no color. */
 .stb-message {

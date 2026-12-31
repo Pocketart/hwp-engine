@@ -278,3 +278,27 @@ fn a_nested_table_with_a_low_declared_height_counts_one_time() {
     let lines: Vec<usize> = (1..=30).chain(81..=87).collect();
     assert_eq!(pages, [lines]);
 }
+
+/// The rows of an open document keep their first height as a minimum, but not a row that was higher
+/// than a page.
+#[test]
+fn a_deletion_in_a_row_higher_than_a_page_gives_the_pages_of_a_new_layout() {
+    for name in ["inline-long-row-87", "floating-long-row-87"] {
+        let mut doc = open(&format!("samples/long-nested-tables/{name}.hwp"));
+        let before = pages(&doc);
+        let snapshot = doc.save_snapshot_native();
+        let place = nested_table(&doc);
+        let [host, control, cell, paragraph, inner] = place;
+        let (long, lines) = long_cell(&doc, place);
+        let path = [(control, cell, paragraph), (inner, long, 0)];
+        doc.delete_range_in_cell_by_path(0, host, &path, 20, 0, lines - 1, 5)
+            .unwrap();
+        let after = assert_new_layout(name, &mut doc);
+        let mut shown = after.concat();
+        shown.sort_unstable();
+        let left: Vec<usize> = (1..=30).chain(81..=87).collect();
+        assert_eq!(shown, left, "{name}");
+        doc.restore_snapshot_native(snapshot).unwrap();
+        assert_eq!(assert_new_layout(name, &mut doc), before, "{name}");
+    }
+}

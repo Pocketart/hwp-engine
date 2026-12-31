@@ -3,6 +3,7 @@
 //! 페이지네이션 전에 각 콘텐츠의 실제 렌더링 높이를 측정한다.
 //! LayoutEngine과 동일한 계산 로직을 사용하여 정확한 높이를 산출한다.
 
+mod page_high_rows;
 mod reflow_cell_frames;
 mod rowspan_block;
 mod table_wrapper;
@@ -7316,6 +7317,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
             mt,
             prev,
             cell_spacing,
+            f64::INFINITY,
             &crate::storage::Unbounded,
         ) {
             Ok(value) => value,
@@ -7327,6 +7329,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         mt: &mut MeasuredTable,
         prev: &MeasuredTable,
         cell_spacing: f64,
+        highest: f64,
         storage: &S,
     ) -> Result<(), S::Error> {
         // 하한 기준은 직전 측정이 아니라 **로드 시점 배분**이다 — 직전 측정을
@@ -7359,7 +7362,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         let mut changed = false;
         for (row, (h, b)) in mt.row_heights.iter_mut().zip(baseline.iter()).enumerate() {
             let floor = b - declared_shrink(row);
-            if *h + 0.05 < floor {
+            if *h + 0.05 < floor && *b <= highest {
                 *h = floor;
                 changed = true;
             }
@@ -7419,6 +7422,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         column_width_px: Option<f64>,
         storage: &S,
     ) -> Result<MeasuredSection, S::Error> {
+        let highest = page_high_rows::highest_kept_row(paragraphs, self.dpi);
         let mut measured_paras = storage.vec(paragraphs.len())?;
         let mut measured_tables = Vec::new();
 
@@ -7463,6 +7467,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
                                 &mut measured_table,
                                 prev,
                                 cs,
+                                highest,
                                 storage,
                             )?;
                         }
@@ -7528,6 +7533,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
             }
         };
 
+        let highest = page_high_rows::highest_kept_row(paragraphs, self.dpi);
         let mut measured_paras = storage.vec(paragraphs.len())?;
         let mut measured_tables = Vec::new();
 
@@ -7609,7 +7615,9 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
                     if self.session_edited {
                         if let Some(prev) = prev_measured.get_measured_table(para_idx, ctrl_idx) {
                             let cs = hwpunit_to_px(table.cell_spacing as i32, self.dpi);
-                            Self::floor_rows_to_prev_with_storage(&mut mt, prev, cs, storage)?;
+                            Self::floor_rows_to_prev_with_storage(
+                                &mut mt, prev, cs, highest, storage,
+                            )?;
                         }
                     }
                     storage.push(&mut measured_tables, mt)?;

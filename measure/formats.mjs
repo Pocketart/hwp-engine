@@ -85,8 +85,8 @@ async function measure(folder, bytes, turn) {
     const times = result[where] = {}
     const middle = all.length >> 1
     const d = open()
-    const last = all.at(-1)
-    times[FIRST] = time(() => { apply(d, last, FORMATS.Bold); d.pageCount() })
+    // Also near the middle. At the end of the document, less text follows, and that makes the edit faster.
+    times[FIRST] = time(() => { apply(d, all[middle - PLACES], FORMATS.Bold); d.pageCount() })
     for (const [name, format] of Object.entries(FORMATS)) {
       times[name] = median(Array.from({ length: PLACES }, (_, i) =>
         time(() => { apply(d, all[middle - (PLACES >> 1) + i], format); d.pageCount() })))

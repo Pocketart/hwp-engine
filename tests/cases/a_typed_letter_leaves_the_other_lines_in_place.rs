@@ -233,3 +233,14 @@ fn a_line_above_its_table_stays_there() {
     doc.delete_text_native(0, 4, 0, 1).unwrap();
     assert_same(&seen(&doc), &page, "undo");
 }
+
+/// `mydocs/pr/assets/pr_6191/hancom/issue_6134_hancom_2020.pdf` has the first line at 94 pixels, at the top of the page.
+/// Its saved position is 631 pixels.
+#[test]
+fn the_first_line_with_a_large_saved_position_is_at_the_top_of_the_page() {
+    let path = "samples/issue6134/156731730_contact_table_logo_overlay.hwpx";
+    let doc = DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap();
+    let seen = seen(&doc);
+    let line = seen.iter().find(|seen| seen.para == 0).unwrap();
+    assert!((line.top - 94.0).abs() < 3.0, "{line:?}");
+}

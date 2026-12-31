@@ -18,6 +18,7 @@ import { CanvasView } from '@/view/canvas-view';
 import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
+import { initOutlinePanel } from '@/ui/outline-panel';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
 import { MenuBar } from '@/ui/menu-bar';
 import { initThemeSwitch } from '@/ui/theme-switch';
@@ -455,7 +456,8 @@ function pruneEmbedChrome(): void {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
   // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
-  for (const id of ['app-icon', 'document-bar', 'theme-switch']) document.getElementById(id)?.remove();
+  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel']) document.getElementById(id)?.remove();
+  document.querySelectorAll('[data-cmd="view:outline"]').forEach((item) => item.remove());
   const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
   if (!dropdown) return;
   dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
@@ -470,7 +472,7 @@ function pruneEmbedChrome(): void {
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
 initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
-for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle']) {
+for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open', 'sb-outline']) {
   const button = document.getElementById(id);
   button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
   button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
@@ -889,6 +891,17 @@ async function initialize(): Promise<void> {
     });
 
     initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor));
+    if (chromeMode !== 'embed') {
+      initOutlinePanel({
+        eventBus,
+        source: () => (wasm.pageCount > 0 ? wasm : null),
+        caret: () => inputHandler?.getCursorPosition() ?? null,
+        pageOf: (section, paragraph) => wasm.getPageOfPosition(section, paragraph).page ?? null,
+        pageNumber: (page) => wasm.getPageInfo(page).pageNumber || page + 1,
+        jump: goToHeading,
+        focusText: () => inputHandler?.focus(),
+      });
+    }
 
     setupFileInput();
     setupZoomControls();
@@ -1167,6 +1180,16 @@ function setupFileInput(): void {
     // 사례가 있어, 열기에 충분한 File bytes만 사용한다. 저장은 이후 save-as 경로로 진행한다.
     await loadFile(file);
   });
+}
+
+/** Puts the caret at a heading, and the heading at the top of the window. */
+function goToHeading({ section, paragraph }: { section: number; paragraph: number }): void {
+  if (!inputHandler) return;
+  navigateToSearchHit(inputHandler, { found: true, sec: section, para: paragraph, charOffset: 0, length: 0 });
+  const container = document.getElementById('scroll-container')!;
+  const caret = container.querySelector('.caret');
+  if (caret) container.scrollTop += caret.getBoundingClientRect().top - container.getBoundingClientRect().top - 48;
+  inputHandler.focus();
 }
 
 function setupZoomControls(): void {

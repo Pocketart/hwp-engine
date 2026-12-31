@@ -1,5 +1,6 @@
 //! 페이지 분할 표 레이아웃 (layout_partial_table)
 
+mod lower_whole_rows;
 mod nested_row_trims;
 mod row_band;
 mod tail_alignment;
@@ -126,6 +127,8 @@ struct PartialTableHostContext<'a> {
     resolved_table_top: Option<f64>,
     resolved_table_left: Option<f64>,
     predecessor_flow_bottom: Option<f64>,
+    /// Where the next lines of the page start, if this is the last part of the table.
+    next_lines_top: Option<f64>,
     end_row_owns_stored_frame: bool,
     /// 현재 호스트의 확정된 줄·표 계획에서 온 물리 조각 상자다.
     computed_fragment_frame: bool,
@@ -6141,6 +6144,7 @@ cell_y + pad_top + match cell.vertical_align {
                                                 pre_emitted_host_content_height: 0.0,
                                                 host_line_spacing: 0.0,
                                                 predecessor_flow_bottom: None,
+                                                next_lines_top: None,
                                                 resolved_table_left: reflow_block_origin
                                                     .and_then(|origin| origin.0)
                                                     .or(stored_inline_left)
@@ -7152,6 +7156,8 @@ cell_y + pad_top + match cell.vertical_align {
         resolved_table_top: Option<f64>,
         resolved_table_left: Option<f64>,
         predecessor_flow_bottom: Option<f64>,
+        // The end of the space that the page division gives this part.
+        accepted_bottom: Option<f64>,
     ) -> f64 {
         let para = match paragraphs.get(para_index) {
             Some(p) => p,
@@ -7219,6 +7225,12 @@ cell_y + pad_top + match cell.vertical_align {
                 resolved_table_top,
                 resolved_table_left,
                 predecessor_flow_bottom,
+                next_lines_top: accepted_bottom.filter(|_| {
+                    !row_cursor_is_nested
+                        && end_cut.is_empty()
+                        && end_row >= usize::from(outer_table.row_count)
+                        && !crate::renderer::typeset::para_has_visible_text(para)
+                }),
                 end_row_owns_stored_frame,
                 computed_fragment_frame,
                 remaining_child_row,
@@ -7299,6 +7311,7 @@ cell_y + pad_top + match cell.vertical_align {
             resolved_table_top,
             resolved_table_left,
             predecessor_flow_bottom,
+            next_lines_top,
             end_row_owns_stored_frame,
             computed_fragment_frame,
             remaining_child_row,
@@ -8724,6 +8737,30 @@ cell_y + pad_top + match cell.vertical_align {
             if stored_cell_spans_page_box && pinned_height > row_heights[last] + 0.5 {
                 pinned_end_row = Some((last, row_heights[last]));
                 row_heights[last] = pinned_height;
+            }
+        }
+        // The rows have the space to the end of the page if a row divides here, or else to the next
+        // lines. At the end of the page, only the space after the last line can go over the border.
+        let divides_a_row = end_cut.iter().any(|&unit| unit > 0);
+        let (room, slack) = if divides_a_row {
+            let room = self.column_flow_bottom(col_area) - y_start;
+            (Some(room), hwpunit_to_px(1000, self.dpi))
+        } else {
+            let room = next_lines_top.map(|top| top - resolved_table_top.unwrap_or(y_start));
+            (room, 0.5)
+        };
+        if let Some(room) = room.filter(|_| {
+            enclosing_cell_ctx.is_none()
+                && header_rows.is_empty()
+                && !is_block_split
+                && !start_cut_is_block
+        }) {
+            let end = end_row.min(row_count);
+            let over = row_heights[start_row.min(end)..end].iter().sum::<f64>() - room;
+            if over > slack {
+                let whole = start_row + usize::from(!start_cut.is_empty())
+                    ..end.saturating_sub(usize::from(divides_a_row));
+                self.lower_whole_rows(table, &mut row_heights, whole, over, styles);
             }
         }
         let mut render_rows: Vec<usize> = Vec::new();

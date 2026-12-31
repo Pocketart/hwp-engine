@@ -28,3 +28,5 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `centered-merged-cell-43` | The same in a merged cell. |
 | `merged-rows-329` | The first two rows have only merged cells, and they end before the table ends. |
 | `low-declared-height-87` | The nested table declares less height than its text needs. It has the lines L0001 to L0030 and L0081 to L0087. |
+| `stretched-rows-254` | The declared height of the table is more than its text needs, so the first row is painted higher. |
+| `stretched-last-row-93` | The same for the last row, which went over the line below the table. |

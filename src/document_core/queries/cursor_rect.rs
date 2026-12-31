@@ -3889,6 +3889,9 @@ impl DocumentCore {
                 parent_para_idx,
             )
             .map(|bottom| col_area.y + bottom),
+            col.paragraph_float_placements
+                .get(&(parent_para_idx, control_idx))
+                .map(|p| col_area.y + p.occupied_bottom),
         );
 
         // legacy 와 동일한 매칭 함수로 캐럿·셀 bbox 탐색

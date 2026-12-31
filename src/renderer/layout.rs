@@ -19597,6 +19597,9 @@ impl LayoutEngine {
                 para_index,
             )
             .map(|bottom| col_area.y + bottom),
+            ctx.paragraph_float_placements
+                .get(&(para_index, control_index))
+                .map(|p| col_area.y + p.occupied_bottom),
         );
         if render_deferred_rowbreak_host_text_after {
             if let Some(para) = paragraphs.get(para_index) {
@@ -20419,6 +20422,7 @@ impl LayoutEngine {
                             None,
                             None,
                             false,
+                            None,
                             None,
                             None,
                             None,

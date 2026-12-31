@@ -262,10 +262,8 @@ export class CompareDialog {
       this.compareSessionStore.set(session);
       this.services.eventBus.emit('compare:mode-changed', true);
 
-      const mode =
-        session.textCompareStrategyUsed === 'identity' ? i18nText('dialog.compare.onRunCompare.text.x9cae02') : i18nText('dialog.compare.onRunCompare.text.x09d3e7');
       this.resultMetaEl.textContent =
-        i18nText('dialog.compare.resultMetaEl.text.x13744b', { p1: session.diffItems.length, p2: mode, p3: this.leftFile.fileName, p4: this.rightFile.fileName });
+        i18nText('dialog.compare.resultMetaEl.text.x13744b', { p1: session.diffItems.length, p2: this.leftFile.fileName, p3: this.rightFile.fileName });
       this.renderDiffList(session.diffItems);
       this.openTwoPaneBtn.disabled = session.diffItems.length === 0;
       if (session.diffItems.length > 0) {

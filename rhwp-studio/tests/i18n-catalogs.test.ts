@@ -40,6 +40,14 @@ test('only samples of letters and the name of a style are Korean in the English 
   assert.deepEqual([...new Set(words)], ['한글', '개요']);
 });
 
+test('no text has a word that only a developer knows', async () => {
+  for (const language of languages as string[]) {
+    const wrong = Object.entries(await readCatalog(language) as Catalog)
+      .filter(([, text]) => /stable_id|\bIR\b|\bMap\b|identity\b|snapshotId|fallback/.test(text)).map(([key, text]) => `${key}: ${text}`);
+    assert.deepEqual(wrong, [], language);
+  }
+});
+
 test('a catalog imports nothing, because the main file waits for it', () => {
   for (const language of languages as string[]) {
     const source = readFileSync(join(import.meta.dirname, '..', 'src', 'i18n', 'locales', `${language}.ts`), 'utf8');

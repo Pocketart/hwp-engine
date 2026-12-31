@@ -214,6 +214,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | The dialogs of the page setup and the page border have their texts in the language of the interface, with the same words as the side panel. The reason why margins are too large also has. Before, 40 texts were Korean only | Done | `rhwp-studio/tests/korean-texts-in-code.test.ts`, `rhwp-studio/tests/page-body-limits.test.ts` | No |
 | Each text of the language files is in use, so that no person translates a text that nobody sees | Done | `rhwp-studio/tests/i18n-keys.test.ts` | No |
 | The English menus, titles and hints start with one capital letter, as in Google Docs. Before, some had more, for example `Select All` | Done | `rhwp-studio/tests/i18n-english-words.test.ts` | No |
+| The dialogs of the document history and the comparison have no technical words, for example `stable_id` or `identity`, in all languages | Done | `rhwp-studio/tests/i18n-catalogs.test.ts` | No |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |

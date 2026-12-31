@@ -188,6 +188,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | The tools of a table show only while the caret is in a table, and no other tool moves. The rulers, the border of the page and the status bar are quiet. A ruler shows only the page, and its numbers stand between the lines | Done | `e2e/context-tools.test.mjs`, `tests/context-tools.test.ts`, `tests/ruler-label-geometry.test.ts` | No table tools. Dark lines around the rulers |
 | The dark theme is near black, and its greys have no tint. Each text has the contrast of WCAG AA on each surface. The dialogs have the same quiet frame as the panels, without a colored title | Done | `tests/dark-theme.test.ts` | No |
 | A quiet rail at the right opens side panels, one at a time. The first one is the page setup: paper, background and border. Each change is in the document at once, as one step of undo, for this section or for the whole document. Each section keeps its other values. A paper has the size of Hancom's program, also B4, B5, Letter and Legal | Done | `e2e/page-panel.test.mjs`, `tests/page-scope.test.ts` | No |
+| The dialog of the page setup did not use its scope, and from the File menu it always changed the first section. It now changes the section of the caret or the whole document, and only the values that the user changed | Done | `e2e/page-setup-dialog.test.mjs` | No |
 
 ## Additions
 

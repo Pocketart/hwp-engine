@@ -4,6 +4,7 @@ use super::super::helpers::{
     clipboard_color_to_css, clipboard_escape_html, detect_clipboard_image_mime,
     logical_paragraph_length, logical_to_text_offset, utf16_pos_to_char_idx,
 };
+use super::clipboard_text;
 use super::text_editing::pasted_range::object_count_at;
 use crate::document_core::{ClipboardData, DocumentCore};
 use crate::error::HwpError;
@@ -641,11 +642,7 @@ impl DocumentCore {
         }
 
         // 플레인 텍스트 추출
-        let plain_text: String = clip_paragraphs
-            .iter()
-            .map(|p| p.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let plain_text = clipboard_text::plain_text(&clip_paragraphs);
 
         let escaped = super::super::helpers::json_escape(&plain_text);
 
@@ -729,11 +726,7 @@ impl DocumentCore {
             strip_structural_controls_for_text_clipboard(para);
         }
 
-        let plain_text: String = clip_paragraphs
-            .iter()
-            .map(|p| p.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let plain_text = clipboard_text::plain_text(&clip_paragraphs);
 
         let escaped = super::super::helpers::json_escape(&plain_text);
 
@@ -790,11 +783,7 @@ impl DocumentCore {
         for para in &mut clip_paragraphs {
             strip_structural_controls_for_text_clipboard(para);
         }
-        let plain_text = clip_paragraphs
-            .iter()
-            .map(|para| para.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let plain_text = clipboard_text::plain_text(&clip_paragraphs);
         let escaped = super::super::helpers::json_escape(&plain_text);
         self.clipboard = Some(ClipboardData {
             paragraphs: clip_paragraphs,
@@ -884,16 +873,17 @@ impl DocumentCore {
             .ok_or_else(|| HwpError::RenderError(format!("컨트롤 {} 범위 초과", control_idx)))?;
 
         let clip_para = Self::control_clip_paragraph(para, control_idx, control.clone());
-        let plain_text = match control {
-            Control::Table(_) => "[표]".to_string(),
-            Control::Picture(_) => "[그림]".to_string(),
-            Control::Shape(_) => "[도형]".to_string(),
-            _ => "[컨트롤]".to_string(),
+        // The kind of the object, also the text of an object without text.
+        let label = match control {
+            Control::Table(_) => "[표]",
+            Control::Picture(_) => "[그림]",
+            Control::Shape(_) => "[도형]",
+            _ => "[컨트롤]",
         };
-        self.set_control_clipboard(clip_para, plain_text.clone(), copied_table_text_reflowed);
+        let plain_text = clipboard_text::object_text(control).unwrap_or_else(|| label.to_string());
+        self.set_control_clipboard(clip_para, plain_text, copied_table_text_reflowed);
         Ok(super::super::helpers::json_ok_with(&format!(
-            "\"text\":\"{}\"",
-            plain_text
+            "\"text\":\"{label}\""
         )))
     }
 
@@ -913,28 +903,7 @@ impl DocumentCore {
         let table = source
             .copy_cell_range(start_row, start_col, end_row, end_col)
             .map_err(HwpError::RenderError)?;
-        let mut rows = Vec::with_capacity(table.row_count as usize);
-        for row in 0..table.row_count {
-            let mut columns = Vec::with_capacity(table.col_count as usize);
-            for col in 0..table.col_count {
-                let cell = table
-                    .cell_index_at(row, col)
-                    .and_then(|index| table.cells.get(index));
-                columns.push(
-                    cell.filter(|cell| cell.row == row && cell.col == col)
-                        .map(|cell| {
-                            cell.paragraphs
-                                .iter()
-                                .map(|p| p.text.as_str())
-                                .collect::<Vec<_>>()
-                                .join("\n")
-                        })
-                        .unwrap_or_default(),
-                );
-            }
-            rows.push(columns.join("\t"));
-        }
-        let plain_text = rows.join("\n");
+        let plain_text = clipboard_text::table_text(&table);
         let para = self.resolve_control_para(section_idx, para_idx, owner_path)?;
         let clip_para =
             Self::control_clip_paragraph(para, control_idx, Control::Table(Box::new(table)));

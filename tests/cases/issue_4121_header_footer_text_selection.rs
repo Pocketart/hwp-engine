@@ -38,6 +38,8 @@ fn header_text(doc: &HwpDocument) -> String {
 #[test]
 fn newly_created_header_and_footer_use_body_default_justification() {
     let mut doc = HwpDocument::create_empty();
+    // The way of Hancom's program. The default is left, see `new_text_alignment.rs`.
+    doc.set_new_text_alignment_native(None);
     doc.create_blank_document_native().expect("blank2010 생성");
     for (is_header, apply_to) in [(true, 0), (false, 1), (true, 2)] {
         doc.create_header_footer_native(0, is_header, apply_to)

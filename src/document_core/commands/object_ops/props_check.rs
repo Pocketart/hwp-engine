@@ -66,6 +66,8 @@ const CAPTION_VERT_ALIGN: &[&str] = &["Top", "Center", "Bottom"];
 pub(crate) const PICTURE_PROPS: &[PropSpec] = &[
     prop("width", U32),
     prop("height", U32),
+    prop("unrotatedWidth", U32),
+    prop("unrotatedHeight", U32),
     prop("treatAsChar", PropKind::Bool),
     prop("vertRelTo", PropKind::Enum(VERT_REL_TO)),
     prop("horzRelTo", PropKind::Enum(HORZ_REL_TO)),

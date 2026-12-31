@@ -1,5 +1,6 @@
 //! 그림 삽입/속성/crop native 명령 (object_ops 분할, #1904).
 
+use super::picture_inline_migration::{move_mark_to_start, pushes_own_lines};
 use super::MIN_SHAPE_SIZE;
 use crate::document_core::helpers::{get_textbox_from_shape, get_textbox_from_shape_mut};
 use crate::document_core::DocumentCore;
@@ -55,7 +56,7 @@ pub(super) fn picture_band_geometry(
 }
 
 impl DocumentCore {
-    fn resolve_picture_control_ref(
+    pub(crate) fn resolve_picture_control_ref(
         &self,
         section_idx: usize,
         parent_para_idx: usize,
@@ -302,6 +303,39 @@ impl DocumentCore {
         // 세우는 것도 지우는 것도 근거가 없으므로 파싱된 값을 보존한다. HWP5 저장에는
         // `flip` 만 나가고 `rotate_image` 는 HWPX `rotateimage` 의 원천이다.
     }
+    /// Makes the values that a file has for the size, the rotation and the flips of a picture.
+    ///
+    /// Hancom's program writes the scale from the original size to the shown one, and it shows a flip only if the
+    /// matrix has it. The centre is the one of the box around the picture.
+    pub(super) fn refresh_picture_matrix(pic: &mut crate::model::image::Picture) {
+        let shape = &mut pic.shape_attr;
+        shape.raw_rendering.clear();
+        let [sx, b, tx, c, sy, ty] = crate::serializer::shape_scale_matrix(shape);
+        shape.render_tx = shape.offset_x as f64 + tx;
+        shape.render_ty = shape.offset_y as f64 + ty;
+        (shape.render_sx, shape.render_sy) = (sx, sy);
+        (shape.render_b, shape.render_c) = (b, c);
+        shape.rotation_center.x = (pic.common.width / 2) as i32;
+        shape.rotation_center.y = (pic.common.height / 2) as i32;
+    }
+    /// A picture from an image of the document, with its own numbers as in the files of Hancom's program.
+    pub(super) fn new_embedded_picture(
+        &self,
+        mut common: crate::model::shape::CommonObjAttr,
+        bin_data_id: u16,
+        natural_px: (u32, u32),
+    ) -> Result<crate::model::image::Picture, HwpError> {
+        let id = super::super::clone_identity::next_instance_id(&self.document)?;
+        common.instance_id = id;
+        let mut picture = crate::model::image::Picture::from_embedded_image(
+            common,
+            bin_data_id,
+            natural_px.0,
+            natural_px.1,
+        );
+        picture.instance_id = (id & 0x3FFF_FFFF) + 1;
+        Ok(picture)
+    }
     fn apply_picture_display_width(pic: &mut crate::model::image::Picture, width: u32) {
         let old_common_width = pic.common.width;
         let old_current_width = pic.shape_attr.current_width;
@@ -331,6 +365,25 @@ impl DocumentCore {
         } else {
             pic.shape_attr.current_height = height;
         }
+    }
+    /// Sets the size of a picture before its rotation, and the box around it.
+    fn apply_picture_unrotated_size(
+        pic: &mut crate::model::image::Picture,
+        width: Option<u32>,
+        height: Option<u32>,
+    ) {
+        let own = |new: Option<u32>, current: u32, common: u32| {
+            new.unwrap_or(if current > 0 { current } else { common })
+                .max(1)
+        };
+        let shape = &mut pic.shape_attr;
+        shape.current_width = own(width, shape.current_width, pic.common.width);
+        shape.current_height = own(height, shape.current_height, pic.common.height);
+        (pic.common.width, pic.common.height) = Self::picture_rotated_bounds(
+            shape.current_width,
+            shape.current_height,
+            shape.rotation_angle,
+        );
     }
     /// [Task #825] 머리말/꼬리말 안 그림의 속성 조회.
     /// path: section[si].paragraphs[outer_para].controls[outer_ctrl] = Header/Footer
@@ -519,6 +572,29 @@ impl DocumentCore {
         control_idx: usize,
         props_json: &str,
     ) -> Result<String, HwpError> {
+        let now = self.get_picture_properties_native(section_idx, parent_para_idx, control_idx);
+        let address = (parent_para_idx, control_idx);
+        if let Some(done) = self.paint_picture(section_idx, address, now, props_json, |core| {
+            core.resolve_picture_control_mut(section_idx, parent_para_idx, control_idx)
+        }) {
+            return Ok(done);
+        }
+        self.begin_paint_only_edit(section_idx, true);
+        let done =
+            self.change_picture_geometry(section_idx, parent_para_idx, control_idx, props_json);
+        self.end_paint_only_edit();
+        done
+    }
+
+    /// The changes of [`Self::set_picture_properties_native`] that can move something.
+    fn change_picture_geometry(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        control_idx: usize,
+        props_json: &str,
+    ) -> Result<String, HwpError> {
+        let float_before = self.float_above_text(section_idx, parent_para_idx, control_idx);
         let stored_end_before = self
             .document
             .sections
@@ -549,11 +625,13 @@ impl DocumentCore {
             caption_removed,
             should_migrate_to_inline,
             should_migrate_to_floating,
+            new_push,
         ) = {
             let pic =
                 self.resolve_picture_control_mut(section_idx, parent_para_idx, control_idx)?;
             // [Task #1151 v2] tac false→true migration 검출용 snapshot.
             let was_tac = pic.common.treat_as_char;
+            let pushed_lines = pushes_own_lines(&pic.common);
             let had_caption = pic.caption.is_some();
             let caption_width_before = picture_caption_text_width(pic);
             let caption_created = Self::apply_picture_props_inner(pic, props_json);
@@ -573,6 +651,7 @@ impl DocumentCore {
                 had_caption && pic.caption.is_none(),
                 !was_tac && now_tac,
                 was_tac && !now_tac,
+                !pushed_lines && pushes_own_lines(&pic.common),
             )
         };
 
@@ -581,7 +660,7 @@ impl DocumentCore {
         // 불변이다. 텍스트 없는 문단의 첫 줄은 그림 높이를 따르고, 혼합 줄은
         // 실제 소속 프레임에서 재조판한다. text/char_offsets/paragraph 수는 보존한다.
         let mut reflowed_body_end = None;
-        if should_migrate_to_inline || should_migrate_to_floating {
+        if should_migrate_to_inline || should_migrate_to_floating || new_push {
             let styles = self.resolve_render_styles();
             let width = self.picture_host_width(section_idx, Some(parent_para_idx))?;
             let section = self.document.sections.get_mut(section_idx).ok_or_else(|| {
@@ -617,7 +696,9 @@ impl DocumentCore {
                 crate::renderer::composer::ParagraphBox::content_for_style(width, style, self.dpi)
             };
             let stored_end = crate::renderer::composer::paragraph_flow_end(para);
-            let has_text = !para.text.is_empty();
+            let moved = new_push && move_mark_to_start(para, control_idx);
+            let new_lines = should_migrate_to_inline || should_migrate_to_floating || moved;
+            let has_text = !para.text.is_empty() && new_lines;
             if should_migrate_to_inline {
                 Self::migrate_picture_floating_to_inline(
                     para,
@@ -626,7 +707,10 @@ impl DocumentCore {
                     &styles,
                     self.dpi,
                 );
-            } else if para.text.is_empty() && para.char_offsets.is_empty() {
+            } else if should_migrate_to_floating
+                && para.text.is_empty()
+                && para.char_offsets.is_empty()
+            {
                 Self::migrate_empty_picture_para_inline_to_floating(para);
             } else if has_text {
                 super::picture_inline_migration::reflow_text_host(para, frame, &styles, self.dpi);
@@ -665,10 +749,12 @@ impl DocumentCore {
                         .then(|| crate::renderer::composer::inline_picture_occupied_size_hu(pic)),
                 )
             });
+        let mut new_band = Ok(false);
         if band_geometry_before != band_geometry_after {
             // 재투영 실패는 이 편집의 실패가 아니다 — 밴드를 만들 수 없는 형상이면
             // 종전대로 recompose 에 맡긴다.
-            let _ = self.apply_body_edit_through_picture_band(section_idx, parent_para_idx, |_| {});
+            new_band =
+                self.apply_body_edit_through_picture_band(section_idx, parent_para_idx, |_| {});
             // TAC 개체의 크기·바깥 여백 편집도 저장 줄을 다시 발행해야 한다.
             // 화면만 recompose하면 이전 줄 높이가 저장되어 재열기와 Print가 갈린다.
             if parent_para_idx < self.document.sections[section_idx].paragraphs.len()
@@ -676,7 +762,16 @@ impl DocumentCore {
                     .resolve_picture_control_ref(section_idx, parent_para_idx, control_idx)
                     .is_ok_and(|picture| picture.common.treat_as_char)
             {
+                let was_line = matches!(&band_geometry_before, Some((_, Some(_))));
+                let para = &self.document.sections[section_idx].paragraphs[parent_para_idx];
+                let saved = was_line
+                    .then(|| super::picture_place::SavedLines::of(para))
+                    .flatten();
                 self.reflow_paragraph(section_idx, parent_para_idx);
+                if let Some(saved) = saved {
+                    let para = &mut self.document.sections[section_idx].paragraphs[parent_para_idx];
+                    saved.restore(para, control_idx);
+                }
                 let hwp3_layout = self.document.layout_profile().hwp3_layout();
                 crate::renderer::composer::recalculate_section_vpos(
                     &mut self.document.sections[section_idx].paragraphs,
@@ -690,6 +785,15 @@ impl DocumentCore {
             }
         }
 
+        if !self.picture_keeps_saved_rules(
+            section_idx,
+            parent_para_idx,
+            control_idx,
+            float_before,
+            matches!(new_band, Ok(true)),
+        ) {
+            self.end_paint_only_edit();
+        }
         // 리플로우
         let section = &mut self.document.sections[section_idx];
         section.raw_stream = None;
@@ -732,6 +836,47 @@ impl DocumentCore {
         outer_control_idx: usize,
         inner_para_idx: usize,
         inner_control_idx: usize,
+        props_json: &str,
+    ) -> Result<String, HwpError> {
+        let now = self.get_header_footer_picture_properties_native(
+            section_idx,
+            outer_para_idx,
+            outer_control_idx,
+            inner_para_idx,
+            inner_control_idx,
+        );
+        let address = (outer_para_idx, outer_control_idx);
+        if let Some(done) = self.paint_picture(section_idx, address, now, props_json, |core| {
+            let paragraphs = core.document.sections[section_idx].paragraphs[outer_para_idx]
+                .controls[outer_control_idx]
+                .header_footer_paragraphs_mut();
+            let control = paragraphs
+                .and_then(|paragraphs| paragraphs.get_mut(inner_para_idx))
+                .and_then(|paragraph| paragraph.controls.get_mut(inner_control_idx));
+            match control {
+                Some(Control::Picture(picture)) => Ok(picture),
+                _ => Err(HwpError::RenderError("The picture does not exist".into())),
+            }
+        }) {
+            return Ok(done);
+        }
+        self.begin_paint_only_edit(section_idx, true);
+        let done = self.change_header_picture_geometry(
+            section_idx,
+            address,
+            (inner_para_idx, inner_control_idx),
+            props_json,
+        );
+        self.end_paint_only_edit();
+        done
+    }
+
+    /// The changes of [`Self::set_header_footer_picture_properties_native`] that can move something.
+    fn change_header_picture_geometry(
+        &mut self,
+        section_idx: usize,
+        (outer_para_idx, outer_control_idx): (usize, usize),
+        (inner_para_idx, inner_control_idx): (usize, usize),
         props_json: &str,
     ) -> Result<String, HwpError> {
         let styles = self.resolve_render_styles();
@@ -1020,6 +1165,12 @@ impl DocumentCore {
                 Self::apply_picture_display_height(pic, h);
             }
         }
+        // `width` and `height` are the box around a turned picture. These two are its own size.
+        let own_width = json_u32(props_json, "unrotatedWidth");
+        let own_height = json_u32(props_json, "unrotatedHeight");
+        if own_width.is_some() || own_height.is_some() {
+            Self::apply_picture_unrotated_size(pic, own_width, own_height);
+        }
 
         // 위치 속성
         if let Some(tac) = json_bool(props_json, "treatAsChar") {
@@ -1173,16 +1324,7 @@ impl DocumentCore {
         // (직렬화기는 `raw_rendering` 이 비어 있을 때만 행렬을 새로 만든다 —
         // src/serializer/control.rs 의 rendering 블록).
         if Self::picture_transform_fingerprint(pic) != transform_before {
-            pic.shape_attr.raw_rendering.clear();
-            // 회전 없는 저장 경로는 이 명시적 행렬을 소비한다. 플래그만 바꾸면
-            // 한컴은 반전 전 그림을 출력하므로 원본 사각형 안의 반전도 기록한다.
-            let [sx, b, tx, c, sy, ty] = pic.shape_attr.local_reflection_matrix();
-            pic.shape_attr.render_tx = pic.shape_attr.offset_x as f64 + tx;
-            pic.shape_attr.render_ty = pic.shape_attr.offset_y as f64 + ty;
-            pic.shape_attr.render_sx = sx;
-            pic.shape_attr.render_sy = sy;
-            pic.shape_attr.render_b = b;
-            pic.shape_attr.render_c = c;
+            Self::refresh_picture_matrix(pic);
         }
 
         // 자르기: HWP 내부 crop은 원본 이미지의 source rect 좌표이고,
@@ -1618,6 +1760,7 @@ impl DocumentCore {
             pic.image_attr.bin_data_id = position_id;
             pic.image_attr.external_path = None;
             pic.set_replacement_size(natural_width_px * 75, natural_height_px * 75);
+            Self::refresh_picture_matrix(pic);
         }
 
         let section = &mut self.document.sections[section_idx];
@@ -1879,12 +2022,11 @@ impl DocumentCore {
                     description: description.to_string(),
                     ..Default::default()
                 };
-                let pic = Picture::from_embedded_image(
+                let pic = self.new_embedded_picture(
                     common,
                     position_id,
-                    natural_width_px,
-                    natural_height_px,
-                );
+                    (natural_width_px, natural_height_px),
+                )?;
 
                 let (new_ctrl_idx, logical_after) = {
                     let section = &mut self.document.sections[section_idx];
@@ -1960,12 +2102,11 @@ impl DocumentCore {
                 description: description.to_string(),
                 ..Default::default()
             };
-            let pic = Picture::from_embedded_image(
+            let pic = self.new_embedded_picture(
                 common,
                 position_id,
-                natural_width_px,
-                natural_height_px,
-            );
+                (natural_width_px, natural_height_px),
+            )?;
 
             // table 같은 paragraph 의 sibling control 로 append.
             //
@@ -2036,7 +2177,7 @@ impl DocumentCore {
         };
 
         let pic =
-            Picture::from_embedded_image(common, position_id, natural_width_px, natural_height_px);
+            self.new_embedded_picture(common, position_id, (natural_width_px, natural_height_px))?;
 
         // 현재 paragraph 의 sibling control 로 끼운다 (새 paragraph 생성 X).
         self.document.sections[section_idx].raw_stream = None;

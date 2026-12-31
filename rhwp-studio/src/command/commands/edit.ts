@@ -59,6 +59,16 @@ export const editCommands: CommandDef[] = [
     },
   },
   {
+    id: 'edit:copy-plain',
+    label: t('command.edit.copyPlain.label'),
+    icon: 'icon-copy',
+    shortcutLabel: 'Ctrl+Shift+C',
+    canExecute: (ctx) => ctx.hasDocument && (ctx.hasSelection || ctx.inPictureObjectSelection || ctx.inTableObjectSelection || ctx.inCellSelectionMode),
+    execute(services) {
+      services.getInputHandler()?.performCopyPlain();
+    },
+  },
+  {
     id: 'edit:paste',
     label: t('command.edit.paste.label'),
     icon: 'icon-paste',
@@ -66,6 +76,16 @@ export const editCommands: CommandDef[] = [
     canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
     execute(services) {
       services.getInputHandler()?.performPaste();
+    },
+  },
+  {
+    id: 'edit:paste-plain',
+    label: t('command.edit.pastePlain.label'),
+    icon: 'icon-paste',
+    shortcutLabel: 'Ctrl+Shift+V',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
+    execute(services) {
+      services.getInputHandler()?.performPaste(true);
     },
   },
   {

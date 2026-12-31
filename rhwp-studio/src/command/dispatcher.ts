@@ -5,6 +5,7 @@ import type { CommandResult, CommandServices, EditorContext } from './types';
 const FORM_MODE_BLOCKED_IDS = new Set([
   'edit:cut',
   'edit:paste',
+  'edit:paste-plain',
   'edit:delete',
   'field:edit',
   'field:remove',

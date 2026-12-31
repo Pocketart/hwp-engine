@@ -582,6 +582,7 @@ impl DocumentCore {
             print_bmp_full_color: false,
             print_job_context: None,
             measured_tables: Vec::new(),
+            new_text_alignment: Some(crate::model::style::Alignment::Left),
             paint_only_section: None,
             restores_snapshot: false,
             section_carries: Default::default(),
@@ -3149,12 +3150,13 @@ impl DocumentCore {
         reflowed
     }
 
-    /// 내장 템플릿에서 빈 문서 생성 (네이티브)
+    /// Makes a blank document from the template in the program.
     pub fn create_blank_document_native(&mut self) -> Result<String, HwpError> {
         const BLANK_TEMPLATE: &[u8] = include_bytes!("../../../saved/blank2010.hwp");
 
-        let document = crate::parser::parse_hwp(BLANK_TEMPLATE)
+        let mut document = crate::parser::parse_hwp(BLANK_TEMPLATE)
             .map_err(|e| HwpError::InvalidFile(e.to_string()))?;
+        self.align_blank_document(&mut document);
 
         let composed = document
             .sections

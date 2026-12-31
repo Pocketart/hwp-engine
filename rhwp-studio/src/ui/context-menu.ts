@@ -4,10 +4,16 @@ import { formatShortcutLabel } from '@/engine/navigation-keymap';
 
 /** 컨텍스트 메뉴 항목 정의 */
 export interface ContextMenuItem {
-  type: 'command' | 'separator';
+  type: 'command' | 'separator' | 'submenu';
   commandId?: string;
   params?: Record<string, unknown>;
   label?: string;
+  /** The entries of a submenu. */
+  items?: ContextMenuItem[];
+  /** Shows a check mark. This is the present value of a group. */
+  checked?: boolean;
+  /** Disables the entry, also if its command is available. */
+  disabled?: boolean;
 }
 
 /**
@@ -34,49 +40,7 @@ export class ContextMenu {
     const menu = document.createElement('div');
     menu.className = 'context-menu';
 
-    for (const item of items) {
-      if (item.type === 'separator') {
-        const sep = document.createElement('div');
-        sep.className = 'md-sep';
-        menu.appendChild(sep);
-        continue;
-      }
-
-      const cmdId = item.commandId!;
-      const def = this.registry.get(cmdId);
-      if (!def) continue;
-
-      const row = document.createElement('div');
-      row.className = 'md-item';
-      row.dataset.cmd = cmdId;
-
-      // canExecute 체크
-      if (!this.dispatcher.isEnabled(cmdId)) {
-        row.classList.add('disabled');
-      }
-
-      // 레이블
-      const labelSpan = document.createTextNode(item.label ?? def.label);
-      row.appendChild(labelSpan);
-
-      // 단축키 표시
-      if (def.shortcutLabel) {
-        const shortcut = document.createElement('span');
-        shortcut.className = 'md-shortcut';
-        shortcut.textContent = formatShortcutLabel(def.shortcutLabel);
-        row.appendChild(shortcut);
-      }
-
-      // 클릭 핸들러
-      row.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (row.classList.contains('disabled')) return;
-        this.dispatcher.dispatch(cmdId, item.params);
-        this.hide();
-      });
-
-      menu.appendChild(row);
-    }
+    this.addItems(menu, items);
 
     document.body.appendChild(menu);
     this.el = menu;
@@ -92,10 +56,11 @@ export class ContextMenu {
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
 
-    // ESC 닫기
+    // Escape closes only the menu. The selected object stays selected.
     this.escHandler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         this.hide();
       }
     };
@@ -109,6 +74,72 @@ export class ContextMenu {
         }
       };
       document.addEventListener('mousedown', this.outsideHandler, true);
+    });
+  }
+
+  private addItems(menu: HTMLElement, items: ContextMenuItem[]): void {
+    for (const item of items) {
+      if (item.type === 'separator') {
+        const line = document.createElement('div');
+        line.className = 'md-sep';
+        menu.appendChild(line);
+        continue;
+      }
+      const def = item.commandId ? this.registry.get(item.commandId) : undefined;
+      if (item.type === 'command' && !def) continue;
+
+      const row = document.createElement('div');
+      row.append(item.label ?? def?.label ?? '');
+      const disabled = item.disabled || (def && !this.dispatcher.isEnabled(def.id));
+      row.classList.toggle('disabled', !!disabled);
+      menu.appendChild(row);
+      if (item.type === 'submenu') {
+        this.addSubmenu(row, item.items ?? []);
+        continue;
+      }
+
+      row.classList.add('md-item');
+      row.classList.toggle('checked', !!item.checked);
+      row.dataset.cmd = def!.id;
+      if (def!.shortcutLabel) {
+        const shortcut = document.createElement('span');
+        shortcut.className = 'md-shortcut';
+        shortcut.textContent = formatShortcutLabel(def!.shortcutLabel);
+        row.appendChild(shortcut);
+      }
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (disabled) return;
+        this.dispatcher.dispatch(def!.id, item.params);
+        this.hide();
+      });
+    }
+  }
+
+  /** The submenu opens if the pointer is on its row, or after a click. It opens to the side that has room. */
+  private addSubmenu(row: HTMLElement, items: ContextMenuItem[]): void {
+    row.classList.add('md-sub');
+    const arrow = document.createElement('span');
+    arrow.className = 'md-arrow';
+    arrow.textContent = '▶';
+    const panel = document.createElement('div');
+    panel.className = 'md-sub-panel';
+    this.addItems(panel, items);
+    row.append(arrow, panel);
+
+    const place = (): void => {
+      panel.style.cssText = '';
+      const box = panel.getBoundingClientRect();
+      if (box.right > window.innerWidth) panel.style.cssText = 'left:auto;right:100%';
+      if (box.bottom > window.innerHeight) panel.style.top = `${window.innerHeight - box.bottom - 6}px`;
+    };
+    row.addEventListener('mouseenter', place);
+    row.addEventListener('mouseleave', () => row.classList.remove('open'));
+    row.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (row.classList.contains('disabled')) return;
+      row.classList.add('open');
+      place();
     });
   }
 

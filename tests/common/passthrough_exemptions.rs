@@ -1221,4 +1221,52 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("settle_paragraphs"),
         "Changes the lines of the field. `settle_paragraphs` sets `raw_stream` to `None`. `give_ids` does the same for each section with a new number.",
     ),
+    (
+        "commands/new_text.rs",
+        "set_new_text_alignment_native",
+        Exempt::SessionState,
+        "It is a setting for the next new text. The document does not change.",
+    ),
+    (
+        "commands/object_ops/inline_picture.rs",
+        "insert_inline_picture_native",
+        Exempt::DelegatesTo("put_picture_in_text"),
+        "The shared function puts the picture into the paragraph and drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/inline_picture.rs",
+        "insert_picture_in_text_native",
+        Exempt::DelegatesTo("put_picture_in_text"),
+        "The shared function puts the picture into the paragraph and drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/inline_picture.rs",
+        "paste_picture_in_text_native",
+        Exempt::DelegatesTo("put_picture_in_text"),
+        "The shared function puts the picture into the paragraph and drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/picture.rs",
+        "set_picture_properties_native",
+        Exempt::DelegatesTo("change_picture_geometry"),
+        "A change that only paints uses `paint_picture`. Each of the two functions drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/picture.rs",
+        "set_header_footer_picture_properties_native",
+        Exempt::DelegatesTo("change_header_picture_geometry"),
+        "A change that only paints uses `paint_picture`. Each of the two functions drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/picture_crop.rs",
+        "crop_picture_native",
+        Exempt::DelegatesTo("set_picture_props_at"),
+        "The setter of the picture properties writes the crop and drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/picture_replace.rs",
+        "replace_picture_native",
+        Exempt::DelegatesTo("set_picture_props_at"),
+        "The setter of the picture properties runs after the change of the image and drops the bytes of the section.",
+    ),
 ];

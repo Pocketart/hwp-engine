@@ -82,6 +82,17 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A save from HWP to HWPX or back lost the properties of a table of contents and the parameters of its links | Done | `d4e18dc46f`: `a_table_of_contents_keeps_its_properties_in_both_formats` | Not checked |
 | The number in the caption of an equation was 0 after a save as HWP | Done | `f92f652f44`: `the_caption_of_an_equation_has_its_number` | Not checked |
 | New objects and paragraphs had the numbers 1 to 8. The dialog for cross references in Hancom's program does not accept a target with such a number | Done | `e6dd6f3fce`: `new_numbers_are_large_enough_for_hancom` | Not checked |
+| A drag of a corner changed the ratio of a picture. A corner keeps the ratio now, and Shift makes the width and the height free, also in the middle of a drag. Shapes and charts stay free, but not in a selection with a picture | Done | `rhwp-studio/tests/picture-resize.test.ts`, `rhwp-studio/e2e/picture-resize-ratio.test.mjs` | Yes |
+| The frame and the handles of a turned picture did not lie on the picture, and a new size gave it a wrong ratio | Done | `turned_picture_size.rs`, `rhwp-studio/e2e/picture-rotate-selection.test.mjs` | Yes |
+| After a new size of a picture, the file had a scale of 1. A new picture had the number of another one and its shown size as the original size. The file now has the values that Hancom's program writes | Done | `picture_scale_in_file.rs` | Yes |
+| A change of one picture in an opened document moved other text, because the engine did not use the saved positions of the page after it. A cell also lost its own height. Now a change of the look moves nothing, and a new size moves the rest of the page by no more than the change | Done | `picture_settings_keep_places.rs` | Yes |
+| A larger picture in the text of a cell covered the text around it | Done | `picture_settings_keep_places.rs` | Yes |
+| Pictures behind the text and in front of it were painted in the order of the text, not in the order that the file stores | Done | `picture_order_and_replace.rs` | Yes |
+| If a new table was longer than a page, its last rows were on no page. A new table continues on the next page now | Done | `new_table_page_break.rs` | Yes |
+| A picture with the wrap "square" moves no text if its place is on the paper and not at its paragraph | Known | | No |
+| A picture that left the text with the wrap "top and bottom" covered a line of its paragraph | Done | `picture_between_lines.rs` | Yes |
+| In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
+| A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -189,6 +200,14 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The comparison of all pages with the PDFs of Hancom, for two builds: about 15 → 3 minutes, with the same results. It leaves out the names of fonts before it searches a page, and it keeps the result of each page that does not change | Done | `measure/layout.py` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
 | A table of contents from the headings, and lists of the tables, pictures and equations. An update keeps the place and the format. It is equal to the one of HWP for Mac 12.30.0 in four of its files, and in a report of 120 pages with 178 lines | Done | `cb6869d06f` `af9adf7b52` `1f0f5aad10`: `table_of_contents.rs`, `contents_and_references_of_hancom.rs` | Not checked |
+| Crop of a picture in the editor (`자르기`), also in cells, text boxes, headers and footers. The file keeps the full picture, so that a crop can become larger again | Done | `picture_crop.rs`, `rhwp-studio/e2e/picture-crop.test.mjs`, `picture-crop-places.test.mjs` | No |
+| A pasted, dropped or inserted picture goes into the text at the cursor, also in a table cell. `insertPicture` does the same if it gets no place on the paper | Done | `inline_picture.rs`, `rhwp-studio/e2e/picture-in-text.test.mjs` | No, it floats |
+| A right-click menu for pictures: crop, replace, save, text wrap, order, rotation, caption and description. The paste command of the menus works in a web page | Done | `picture_order_and_replace.rs`, `rhwp-studio/e2e/picture-context-menu.test.mjs` | No |
+| The text that other programs get from a copy did not have the text in tables, text boxes and captions. A selected table gave only the word `[표]`. The text has all of it now, with a tab between two cells | Done | `copied_text_has_objects.rs` | Yes |
+| Copy without formatting (Ctrl+Shift+C) and paste without formatting (Ctrl+Shift+V), in the Edit menu and in the right-click menus. The pasted text gets the format of its place, in one step of the history. Hancom's program has no command for the copy | Done | `rhwp-studio/e2e/plain-text-clipboard.test.mjs` | No |
+| Text that a user pasted while the cursor was in a footnote went into the body. It goes into the footnote now, without its format | Done | `rhwp-studio/e2e/paste-in-footnote.test.mjs` | Yes |
+| If the user made or opened a document while the cursor was in a footnote, a header or a footer, the text that the user typed went nowhere | Done | `rhwp-studio/e2e/new-document-leaves-the-footnote.test.mjs` | Yes |
+| New documents, tables, text boxes, headers and footers are left-aligned, not justified. The text of an opened document does not change. `setNewTextAlignment("")` gives the way of Hancom's program | Done | `new_text_alignment.rs`, `rhwp-studio/e2e/new-text-alignment.test.mjs` | No |
 
 ## What this fork does not have
 

@@ -57,7 +57,9 @@
           <div class="md-sep"></div>
           <div class="md-item" data-cmd="edit:cut"><span class="md-icon icon-cut"></span><span class="md-label" data-i18n="command.edit.cut.label">오려 두기</span><span class="md-shortcut">Ctrl+X</span></div>
           <div class="md-item" data-cmd="edit:copy"><span class="md-icon icon-copy"></span><span class="md-label" data-i18n="command.edit.copy.label">복사하기</span><span class="md-shortcut">Ctrl+C</span></div>
+          <div class="md-item" data-cmd="edit:copy-plain"><span class="md-icon icon-copy"></span><span class="md-label" data-i18n="command.edit.copyPlain.label">서식 없이 복사하기</span><span class="md-shortcut">Ctrl+Shift+C</span></div>
           <div class="md-item" data-cmd="edit:paste"><span class="md-icon icon-paste"></span><span class="md-label" data-i18n="command.edit.paste.label">붙이기</span><span class="md-shortcut">Ctrl+V</span></div>
+          <div class="md-item" data-cmd="edit:paste-plain"><span class="md-icon icon-paste"></span><span class="md-label" data-i18n="command.edit.pastePlain.label">서식 없이 붙이기</span><span class="md-shortcut">Ctrl+Shift+V</span></div>
           <div class="md-item disabled" data-cmd="edit:format-copy"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatCopy.label">모양 복사</span><span class="md-shortcut">Alt+C</span></div>
           <div class="md-item disabled" data-cmd="edit:format-paste"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatPaste.label">모양 붙여넣기</span></div>
           <div class="md-sep"></div>
@@ -175,6 +177,8 @@
           <div class="md-item" data-cmd="insert:hyperlink"><span class="md-icon icon-hyperlink"></span><span class="md-label" data-i18n="command.insert.hyperlink.label">하이퍼링크</span><span class="md-shortcut">Ctrl+K+H</span></div>
           <div class="md-item" data-cmd="insert:bookmark"><span class="md-icon"></span><span class="md-label" data-i18n="command.insert.bookmark.label">책갈피</span><span class="md-shortcut">Ctrl+K,B</span></div>
           <div class="md-sep"></div>
+          <div class="md-item" data-cmd="insert:picture-crop"><span class="md-icon"></span><span class="md-label" data-i18n="command.insert.pictureCrop.label">자르기</span></div>
+          <div class="md-item" data-cmd="insert:picture-crop-reset"><span class="md-icon"></span><span class="md-label" data-i18n="command.insert.pictureCropReset.label">자르기 초기화</span></div>
           <div class="md-sub">
             <span class="md-label" data-i18n="menu.insert.label.x4096eb">회전/대칭</span><span class="md-arrow">&#x25B6;</span>
             <div class="md-sub-panel">
@@ -474,6 +478,8 @@
       </div>
       <span class="tb-sep"></span>
       <div class="tb-group tb-rotate-group" hidden>
+        <button class="tb-btn tb-picture-only" data-cmd="insert:picture-crop" title="자르기" aria-pressed="false" data-i18n-title="command.insert.pictureCrop.tooltip"><span class="tb-icon-text"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 1v12h12M1 5h12v12"/></svg></span><span class="tb-label" data-i18n="command.insert.pictureCrop.toolbarLabel">자르기</span></button>
+        <button class="tb-btn tb-picture-only" data-cmd="insert:picture-crop-reset" title="자르기 초기화" data-i18n-title="command.insert.pictureCropReset.tooltip"><span class="tb-icon-text"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6V2.5H6M12 2.5h3.5V6M15.5 12v3.5H12M6 15.5H2.5V12M6.5 9h5M9 6.5v5"/></svg></span><span class="tb-label" data-i18n-lines="command.insert.pictureCropReset.toolbarLabel">자르기<br/>초기화</span></button>
         <button class="tb-btn" data-cmd="insert:rotate-ccw" title="왼쪽 90° 회전" data-i18n-title="command.insert.rotateCcw.tooltip"><span class="tb-icon-text">&#x21B6;</span><span class="tb-label" data-i18n-lines="command.insert.rotateCcw.toolbarLabel">왼쪽<br/>회전</span></button>
         <button class="tb-btn" data-cmd="insert:rotate-cw" title="오른쪽 90° 회전" data-i18n-title="command.insert.rotateCw.tooltip"><span class="tb-icon-text">&#x21B7;</span><span class="tb-label" data-i18n-lines="command.insert.rotateCw.toolbarLabel">오른쪽<br/>회전</span></button>
         <button class="tb-btn" data-cmd="insert:flip-horz" title="좌우 대칭" data-i18n-title="command.insert.flipHorz.tooltip"><span class="tb-icon-text">&#x21C4;</span><span class="tb-label" data-i18n-lines="command.insert.flipHorz.toolbarLabel">좌우<br/>대칭</span></button>
@@ -699,6 +705,7 @@
       <span id="sb-mode" class="stb-item" data-i18n="ui.sbMode.label">삽입</span>
       <span id="sb-cell-selection" class="stb-item stb-cell-selection" role="status" aria-live="polite" hidden></span>
       <span id="sb-field" class="stb-item" style="display:none"></span>
+      <span id="sb-object-hint" class="stb-item stb-object-hint" role="status" aria-live="polite" hidden></span>
       <span id="sb-message" class="stb-message"></span>
       <span class="stb-right">
         <button id="sb-credits" class="stb-credits" type="button" aria-label="만든 사람" data-i18n-aria-label="ui.sbCredits.ariaLabel">©</button>

@@ -34,6 +34,7 @@ export function pictureMenuItems(state: PictureMenuState): ContextMenuItem[] {
     command('edit:cut'),
     command('edit:copy'),
     command('edit:paste'),
+    command('edit:paste-plain'),
     command('insert:picture-delete', { label: t('menu.context.objectDelete') }),
     separator,
     command('insert:picture-crop', { disabled: locked }),

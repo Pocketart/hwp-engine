@@ -3793,6 +3793,10 @@ export class WasmBridge {
     return this.doc.hasInternalClipboard();
   }
 
+  clearClipboard(): void {
+    this.doc?.clearClipboard();
+  }
+
   getClipboardText(): string {
     if (!this.doc) return '';
     return this.doc.getClipboardText();

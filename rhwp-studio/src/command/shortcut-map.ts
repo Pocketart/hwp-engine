@@ -28,6 +28,9 @@ export const defaultShortcuts: [ShortcutDef, string][] = [
   // macOS Option+C가 문자 입력으로 해석되어도 물리 C 키를 한컴 호환 모양 복사로 처리한다.
   [{ key: 'c', code: 'KeyC', alt: true }, 'edit:format-copy'],
   [{ key: 'ㅊ', alt: true }, 'edit:format-copy'],
+  [{ key: 'c', code: 'KeyC', ctrl: true, shift: true }, 'edit:copy-plain'],
+  // The key handler lets the browser start the paste, because a page can not read the clipboard without a question.
+  [{ key: 'v', code: 'KeyV', ctrl: true, shift: true }, 'edit:paste-plain'],
 
   // 파일
   [{ key: 'n', alt: true }, 'file:new-doc'],

@@ -54,6 +54,7 @@ import * as _keyboard from './input-handler-keyboard';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
 import { PictureCropMode } from './picture-crop-mode';
+import { readSelectedText, writePlainText } from './plain-text-clipboard';
 import { readClipboardAsPaste } from './clipboard-read';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
@@ -75,6 +76,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const DRAG_SCROLL_EDGE_PX = 48;
 const DRAG_SCROLL_MIN_STEP_PX = 2;
 const DRAG_SCROLL_MAX_STEP_PX = 20;
+/** The browser has this time to start the paste after its key. A later paste is a usual one. */
+const PLAIN_PASTE_WAIT_MS = 1000;
 const DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS = 120;
 // 최초 입력의 paint 기회를 확보하고 반복 입력이 이 추가 예약 지연을 연장하지 않게 한다.
 const DOCUMENT_PAGINATION_INITIAL_START_DELAY_MS = 100;
@@ -576,6 +579,8 @@ export class InputHandler {
   private onCompositionEndBound: (event: CompositionEvent) => void;
   private onInputBlurBound: () => void;
   private onCopyBound: (e: ClipboardEvent) => void;
+  /** Until this time, a paste of the browser is one without format. */
+  private plainPasteUntil = 0;
   private onCutBound: (e: ClipboardEvent) => void;
   private onPasteBound: (e: ClipboardEvent) => void;
   private onContextMenuBound: (e: MouseEvent) => void;
@@ -1954,7 +1959,9 @@ export class InputHandler {
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'separator' },
       { type: 'command', commandId: 'table:caption-toggle', label: t('menu.context.caption') },
       { type: 'separator' },
@@ -2010,7 +2017,9 @@ export class InputHandler {
     const items: ContextMenuItem[] = [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'separator' },
     ];
     // native 수식과 레거시 hwpeq5 OLE 모두 편집기로 연다. 후자는 클릭 시 native
@@ -2064,7 +2073,9 @@ export class InputHandler {
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'command', commandId: 'edit:format-copy' },
       { type: 'command', commandId: 'edit:format-paste' },
       { type: 'separator' },
@@ -2100,7 +2111,9 @@ export class InputHandler {
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'command', commandId: 'edit:format-copy' },
       { type: 'command', commandId: 'edit:format-paste' },
       { type: 'command', commandId: 'table:transpose-paste' },
@@ -6009,15 +6022,57 @@ export class InputHandler {
     return false;
   }
 
-  /** The paste command of the menus. An extension can start the paste of the browser, a web page reads the clipboard. */
-  performPaste(): void {
+  /** Copies the text of the selection without its format. Another copy with a format is then no longer there. */
+  performCopyPlain(): void {
+    const text = readSelectedText.call(this);
+    if (!/[^\t\n]/.test(text)) {
+      showToast({ message: t('command.edit.copyPlain.empty') });
+      return;
+    }
+    this.focusTextarea();
+    writePlainText(text);
+    this.wasm.clearClipboard();
+  }
+
+  /**
+   * The paste command of the menus. An extension can start the paste of the browser, a web page reads the clipboard.
+   * With `plain`, only the text goes into the document. It gets the format of the text at the caret.
+   */
+  performPaste(plain = false): void {
     if (this.editMode === 'form') return;
     this.focusTextarea();
+    this.nextPasteIsPlain(plain);
     if (document.execCommand('paste')) return;
-    readClipboardAsPaste(navigator.clipboard).then((event) => this.onPasteBound(event), (err) => {
+    readClipboardAsPaste(navigator.clipboard).then((event) => {
+      this.nextPasteIsPlain(plain);
+      this.onPasteBound(event);
+    }, (err) => {
       console.warn('[InputHandler] The clipboard cannot be read:', err);
-      showToast({ message: t('command.edit.paste.blocked'), durationMs: 5000 });
+      showToast({
+        message: t(plain ? 'command.edit.pastePlain.blocked' : 'command.edit.paste.blocked'), durationMs: 5000,
+      });
     });
+  }
+
+  /** The key of a paste without format. The browser then starts a paste. Safari does not, it has another key for it. */
+  expectPlainPaste(event: KeyboardEvent): void {
+    if (/^Apple/.test(navigator.vendor)) {
+      event.preventDefault();
+      this.performPaste(true);
+      return;
+    }
+    this.nextPasteIsPlain(true);
+  }
+
+  private nextPasteIsPlain(plain: boolean): void {
+    this.plainPasteUntil = plain ? performance.now() + PLAIN_PASTE_WAIT_MS : 0;
+  }
+
+  /** Tells if the paste that comes now is one without format. The next paste is again a usual one. */
+  private takePlainPaste(): boolean {
+    const plain = performance.now() < this.plainPasteUntil;
+    this.plainPasteUntil = 0;
+    return plain;
   }
 
   /** 잘라내기 (커맨드 시스템용 — 컨텍스트 메뉴/도구 상자에서 호출) */

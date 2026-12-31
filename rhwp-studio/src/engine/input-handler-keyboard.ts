@@ -29,6 +29,9 @@ import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { readTableCellInfosByPath, withCellPathTarget } from './cell-block-format';
 import { insertPictureInText, pasteCopiedPictureInText } from './picture-into-text';
 import { readPictureFile } from '@/core/picture-file';
+import { showToast } from '@/ui/toast';
+import { t } from '@/i18n/index';
+import { pasteTextWithoutFormat, textWithoutObjectName } from './plain-text-clipboard';
 
 const RHWP_CLIPBOARD_MARKER_RE = /<!--\s*rhwp-studio-clipboard:([A-Za-z0-9._:-]+)\s*-->/;
 const PAGINATION_BOUNDARY_KEYS = new Set([
@@ -788,6 +791,20 @@ export function onKeyDown(this: any, e: KeyboardEvent): void {
   if (this._imeNavigationGuard?.consume(e)) {
     e.preventDefault();
     return;
+  }
+
+  // These two keys do the same in each mode of the editor, thus before the modes take the key.
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
+    const command = matchShortcut(e, defaultShortcuts);
+    if (command === 'edit:copy-plain') {
+      e.preventDefault();
+      this.dispatcher?.dispatch(command);
+      return;
+    }
+    if (command === 'edit:paste-plain') {
+      this.expectPlainPaste(e);
+      return;
+    }
   }
 
   // 그림 이동 예비선만 움직인 상태는 문서 수정 없이 취소한다.
@@ -2127,10 +2144,17 @@ export function onCut(this: any, e: ClipboardEvent): void {
 
 
 export function onPaste(this: any, e: ClipboardEvent): void {
+  const plain = this.takePlainPaste?.() === true;
   if (!this.active) return;
   e.preventDefault();
   if (this.cursor.hasSelection() && this.canDeleteSelectionInFormMode?.() === false) return;
   if (this.isFormMode?.()) return;
+  const copiedText = e.clipboardData?.getData('text/plain') || '';
+  const text = plain ? textWithoutObjectName(this.wasm, copiedText) : copiedText;
+  if (plain && !text) {
+    showToast({ message: t('command.edit.pastePlain.empty') });
+    return;
+  }
 
   // 개체/표 선택 모드 해제 후 붙여넣기 진행
   if (this.cursor.isInPictureObjectSelection()) {
@@ -2149,7 +2173,6 @@ export function onPaste(this: any, e: ClipboardEvent): void {
   const pos = this.cursor.getPosition();
   const clipboardData = e.clipboardData;
   const html = clipboardData?.getData('text/html') || '';
-  const text = clipboardData?.getData('text/plain') || '';
   const rtf = clipboardData?.getData('text/rtf') || '';
   // HF는 이번 이슈에서 rich clipboard round-trip을 만들지 않는다. 내부 marker/HTML이
   // 있어도 시스템 plain text를 코어의 원자 범위 primitive로 삽입·치환한다.
@@ -2162,12 +2185,17 @@ export function onPaste(this: any, e: ClipboardEvent): void {
     }
     return;
   }
+  if (plain) {
+    if (this.cursor.isInCellSelectionMode()) this.exitCellSelectionMode();
+    pasteTextWithoutFormat.call(this, text, hasSelection);
+    return;
+  }
   const hasCurrentInternalMarker = hasCurrentRhwpClipboardMarker(this, html);
   const internalClipboardText = this.wasm.getClipboardText?.() || '';
   const hasMatchingInternalControlText =
     this.wasm.clipboardHasControl?.() === true &&
     !!internalClipboardText &&
-    text === internalClipboardText;
+    text.replace(/\r\n/g, '\n') === internalClipboardText;
   const useInternalClipboard =
     this.wasm.hasInternalClipboard() &&
     (!clipboardData || hasCurrentInternalMarker || hasMatchingInternalControlText);

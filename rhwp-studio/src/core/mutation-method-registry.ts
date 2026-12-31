@@ -100,6 +100,7 @@ export const MUTATING_METHODS: readonly string[] = [
 export const EXCLUDED_NON_DOCUMENT: readonly string[] = [
   'createNewDocument', // 수명주기 — 히스토리는 deactivate 에서 별도 초기화
   'clearLayerResourceCache', // 렌더 캐시
+  'clearClipboard', // the clipboard of the editor, not a part of the document
   'setShowParagraphMarks', 'setShowControlCodes', 'setShowTransparentBorders', // 표시 토글
   'setClipEnabled', // 렌더 클립 옵션
   'setFontEnvironment', // 문서 IR·저장 줄·편집 히스토리를 바꾸지 않는 렌더 글꼴 환경

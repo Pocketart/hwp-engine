@@ -199,6 +199,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A pasted, dropped or inserted picture goes into the text at the cursor, also in a table cell. `insertPicture` does the same if it gets no place on the paper | Done | `inline_picture.rs`, `rhwp-studio/e2e/picture-in-text.test.mjs` | No, it floats |
 | A right-click menu for pictures: crop, replace, save, text wrap, order, rotation, caption and description. The paste command of the menus works in a web page | Done | `picture_order_and_replace.rs`, `rhwp-studio/e2e/picture-context-menu.test.mjs` | No |
 | The text that other programs get from a copy did not have the text in tables, text boxes and captions. A selected table gave only the word `[표]`. The text has all of it now, with a tab between two cells | Done | `copied_text_has_objects.rs` | Yes |
+| Copy without formatting (Ctrl+Shift+C) and paste without formatting (Ctrl+Shift+V), in the Edit menu and in the right-click menus. The pasted text gets the format of its place, in one step of the history. Hancom's program has no command for the copy | Done | `rhwp-studio/e2e/plain-text-clipboard.test.mjs` | No |
 | New documents, tables, text boxes, headers and footers are left-aligned, not justified. The text of an opened document does not change. `setNewTextAlignment("")` gives the way of Hancom's program | Done | `new_text_alignment.rs`, `rhwp-studio/e2e/new-text-alignment.test.mjs` | No |
 
 ## What this fork does not have

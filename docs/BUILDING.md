@@ -54,11 +54,15 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - nextest starts as many tests as the computer has processors. A test must not start threads of its own. If a test needs more
   than 10 seconds, divide it. `tests/common/parts.rs` divides a check of many files into 48 tests. If you cannot divide a
   test, add it to `.config/nextest.toml`, so that it starts first.
+- A large engine test needs 0.8 GB of memory, and one needs 1.7 GB. If a computer has many processors and less than 1 GB for each,
+  add `--test-threads NUMBER`.
 - `page_limits_of_all_samples` opens each sample one time and examines each page for four faults. Add a new check of all
   samples there. A new test that opens all samples again needs about 14 seconds more.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
   takes about 15 seconds.
+- `npm run e2e` runs all browser tests in 329 seconds on a Mac with 12 processors and 32 GB. The processors and the memory of the
+  computer decide how many tests run at the same time. The second run is faster, because it starts the longest tests first.
 - `npm run e2e -- NAME` in `rhwp-studio` runs only the browser tests with this text in their file name. It starts the server.
   The output of each test is in `output/e2e/logs`.
 - The browser tests can use the fonts of `ttfs/redistributable`. On a Mac, `npm run e2e` shows them to Chrome and hides them

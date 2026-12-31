@@ -6,6 +6,7 @@ import type { CommandDispatcher } from '@/command/dispatcher';
 import { userSettings } from '@/core/user-settings';
 import type { FontSet } from '@/core/user-settings';
 import { getLocalFonts } from '@/core/local-fonts';
+import { placeAtStart } from './direction.ts';
 import { DropDown } from './drop-down.ts';
 import { fillPalette, HIGHLIGHT_COLORS, TEXT_COLORS } from './color-palette.ts';
 
@@ -398,10 +399,10 @@ export class Toolbar {
     menu.setAttribute('role', 'listbox');
     menu.setAttribute('aria-label', select.title);
     const rect = select.getBoundingClientRect();
-    menu.style.left = `${rect.left}px`;
+    const start = placeAtStart(menu, rect, rect.width, 4);
     menu.style.top = `${rect.bottom + 2}px`;
     menu.style.minWidth = `${rect.width}px`;
-    menu.style.maxWidth = `${window.innerWidth - rect.left - 4}px`;
+    menu.style.maxWidth = `${window.innerWidth - start - 4}px`;
     menu.style.maxHeight = `min(26rem, ${window.innerHeight - rect.bottom - 6}px)`;
     Array.from(select.options).forEach((option, index) => {
       const item = document.createElement('button');
@@ -702,7 +703,7 @@ export class Toolbar {
     menu.append(categories, content);
 
     const rect = this.fontName.getBoundingClientRect();
-    menu.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - 510))}px`;
+    placeAtStart(menu, rect, 506, 4);
     menu.style.top = `${Math.min(rect.bottom + 2, window.innerHeight - 360)}px`;
     document.body.appendChild(menu);
     this.fontMenu = menu;

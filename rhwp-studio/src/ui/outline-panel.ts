@@ -9,6 +9,7 @@
 import type { EventBus } from '@/core/event-bus';
 import { headingAt, lastPlace, outlineRows, readOutline, type Heading, type OutlineSource } from '../view/document-outline.ts';
 import { t } from '../i18n/index.ts';
+import { readingKey } from './direction.ts';
 
 const STORAGE_KEY = 'rhwp-outline';
 /** The same width is in theme-init.js and outline-panel.css. */
@@ -208,8 +209,8 @@ export function initOutlinePanel(host: OutlinePanelHost): void {
     const at = items.indexOf(line.querySelector('.ol-item')!);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
     if (to !== undefined) items[Math.max(0, Math.min(items.length - 1, to))].focus();
-    else if (event.key === 'ArrowRight') fold(line, true);
-    else if (event.key === 'ArrowLeft') fold(line, false);
+    else if (readingKey(event.key) === 'ArrowRight') fold(line, true);
+    else if (readingKey(event.key) === 'ArrowLeft') fold(line, false);
     else return;
     event.preventDefault();
   });

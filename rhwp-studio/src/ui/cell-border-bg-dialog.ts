@@ -475,7 +475,7 @@ export class CellBorderBgDialog extends ModalDialog {
 
     // 면색 + 무늬색 + 무늬모양
     const colorFields = document.createElement('div');
-    colorFields.style.marginLeft = '20px';
+    colorFields.style.marginInlineStart = '20px';
 
     const faceRow = this.row();
     faceRow.appendChild(this.label(i18nText('dialog.cellBorderBg.label.label.x596a8a')));

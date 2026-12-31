@@ -198,6 +198,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | The editor loads only the texts of the language in use | Done | `rhwp-studio/e2e/interface-languages.test.mjs`, `rhwp-studio/tests/i18n-locale-init.test.ts` | No |
 | A setting for the language of the interface, in the options | Done | `rhwp-studio/tests/language-setting.test.ts` | No |
 | The interface goes from right to left in Arabic and Urdu. The page of the document stays as it is | Done | `rhwp-studio/e2e/interface-languages.test.mjs` | No |
+| The new top bar, toolbar, outline, menus and status bar also have the 17 languages. In Arabic and Urdu they start at the right, and the arrow keys follow | Done | `rhwp-studio/tests/menu-position.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |

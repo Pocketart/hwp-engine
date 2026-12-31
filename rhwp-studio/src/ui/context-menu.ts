@@ -1,6 +1,7 @@
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { CommandRegistry } from '@/command/registry';
 import { formatShortcutLabel } from '@/engine/navigation-keymap';
+import { isRightToLeft } from './direction';
 import { placeMenu } from './menu-position';
 
 /** 컨텍스트 메뉴 항목 정의 */
@@ -50,6 +51,7 @@ export class ContextMenu {
     const rect = menu.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    if (isRightToLeft()) x -= rect.width;
     if (x + rect.width > vw) x = vw - rect.width - 2;
     if (y + rect.height > vh) y = vh - rect.height - 2;
     if (x < 0) x = 0;

@@ -48,7 +48,7 @@ export function initToolbarFit(toolbar: HTMLElement | null): void {
     }
     // A hidden toolbox (View > Toolbox) needs no room, and its groups stay in it.
     const shown = groups.filter((group) => getComputedStyle(group.home).display !== 'none');
-    const contextWidth = parseFloat(getComputedStyle(context).marginLeft)
+    const contextWidth = parseFloat(getComputedStyle(context).marginInlineStart)
       + [...context.children].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth, 0);
     const contextRoom = small.matches ? contextWidth : Math.max(contextWidth, TABLE_TOOLS_WIDTH);
     const stays = fittingGroups(shown, inside - more.offsetWidth - contextRoom, small.matches);

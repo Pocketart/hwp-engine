@@ -58,7 +58,7 @@ export class MemoDialog extends ModalDialog {
     this.author.className = 'dialog-input';
     this.author.maxLength = 64;
     this.author.style.width = '100%';
-    this.author.style.textAlign = 'left';
+    this.author.style.textAlign = 'start';
 
     const textLabel = document.createElement('label');
     textLabel.textContent = t('dialog.memo.text');

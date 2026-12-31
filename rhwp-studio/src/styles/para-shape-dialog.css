@@ -71,7 +71,7 @@ html:not([lang='ko']) .ps-dialog {
   background: var(--color-bg);
   border-bottom: 1px solid var(--ui-border-light);
   padding: 3px 6px;
-  text-align: left;
+  text-align: start;
   font-weight: 500;
   position: sticky;
   top: 0;
@@ -124,5 +124,5 @@ html:not([lang='ko']) .ps-dialog {
 .ps-spacing-cell .dialog-label {
   display: inline-block;
   min-width: 62px;
-  text-align: right;
+  text-align: end;
 }

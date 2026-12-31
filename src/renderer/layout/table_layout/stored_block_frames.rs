@@ -662,7 +662,7 @@ impl LayoutEngine {
                     .then_some((stop, start, index, units, cell))
             })
             .collect();
-        spans.sort_by_key(|&(stop, start, index, ..)| (stop, start, index));
+        spans.sort_by_key(|&(stop, start, index, ..)| (stop, std::cmp::Reverse(start), index));
         let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
         for (stop, start, _, units, cell) in spans {
             let merged_only = (start..stop).rfind(|&row| !owns_cell[row]);
@@ -707,7 +707,8 @@ impl LayoutEngine {
             })
             .collect();
         // 먼저 끝나는 셀에 배정한 공간은 뒤에서 끝나는 겹친 셀도 사용할 수 있다.
-        spans.sort_by_key(|&(stop, start, index, _)| (stop, start, index));
+        // If two cells end in the same row, the shorter one comes first. The longer one can use its rows.
+        spans.sort_by_key(|&(stop, start, index, _)| (stop, std::cmp::Reverse(start), index));
         let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
         // 이 조각에서 처음 열리는 행: 그 행에서 시작하는 칸이 아직 한 유닛도 소비하지 않았다.
         let opened_rows: Vec<bool> = (0..rows.len())

@@ -1,7 +1,7 @@
 /** Copy and paste of text without its format. */
 import type { DocumentPosition } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
-import { InsertTextCommand, SplitParagraphCommand, SplitParagraphInCellCommand } from './command';
+import { InsertTextCommand, SplitParagraphCommand, SplitParagraphInCellCommand, type EditContext } from './command';
 import { tableObjectClipboardTarget } from './table-object-clipboard-target';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -69,4 +69,41 @@ export function pasteTextWithoutFormat(this: any, text: string, hasSelection: bo
     else insert();
     return position;
   } });
+}
+
+/** Puts the text into the footnote that the user edits. The cursor of the body stays at its place. */
+export function pasteTextInFootnote(this: any, text: string): void {
+  const { cursor } = this;
+  const target = {
+    sectionIdx: cursor.fnSectionIdx as number, paraIdx: cursor.fnParaIdx as number,
+    controlIdx: cursor.fnControlIdx as number, footnoteIndex: cursor.fnFootnoteIndex as number,
+    pageNum: cursor.fnPageNum as number,
+  };
+  const { sectionIdx, paraIdx, controlIdx } = target;
+  let innerParaIdx: number = cursor.fnInnerParaIdx;
+  let charOffset: number = cursor.fnCharOffset;
+  const context = (): EditContext => ({ mode: 'footnote', ...target, innerParaIdx, charOffset });
+  const bodyPosition = cursor.getPosition();
+  this.executeOperation({
+    kind: 'snapshot',
+    operationType: 'pasteTextInFootnote',
+    editContext: context(),
+    editContextAfter: context,
+    operation: (wasm: WasmBridge) => {
+      for (const [index, line] of textLines(text).entries()) {
+        if (index > 0) {
+          innerParaIdx = wasm.splitParagraphInFootnote(
+            sectionIdx, paraIdx, controlIdx, innerParaIdx, charOffset,
+          ).fnParaIndex;
+          charOffset = 0;
+        }
+        if (line) {
+          charOffset = wasm.insertTextInFootnote(
+            sectionIdx, paraIdx, controlIdx, innerParaIdx, charOffset, line,
+          ).charOffset;
+        }
+      }
+      return { ...bodyPosition };
+    },
+  });
 }

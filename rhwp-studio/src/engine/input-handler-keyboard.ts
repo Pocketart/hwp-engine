@@ -31,7 +31,9 @@ import { insertPictureInText, pasteCopiedPictureInText } from './picture-into-te
 import { readPictureFile } from '@/core/picture-file';
 import { showToast } from '@/ui/toast';
 import { t } from '@/i18n/index';
-import { pasteTextWithoutFormat, textWithoutObjectName } from './plain-text-clipboard';
+import {
+  pasteTextInFootnote, pasteTextWithoutFormat, textWithoutObjectName,
+} from './plain-text-clipboard';
 
 const RHWP_CLIPBOARD_MARKER_RE = /<!--\s*rhwp-studio-clipboard:([A-Za-z0-9._:-]+)\s*-->/;
 const PAGINATION_BOUNDARY_KEYS = new Set([
@@ -2183,6 +2185,11 @@ export function onPaste(this: any, e: ClipboardEvent): void {
         allowCollapsed: true,
       });
     }
+    return;
+  }
+  // The cursor of the body is not in the footnote, thus the other ways put the text into the body.
+  if (this.cursor.isInFootnote()) {
+    if (text) pasteTextInFootnote.call(this, text);
     return;
   }
   if (plain) {

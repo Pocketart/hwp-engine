@@ -4,9 +4,8 @@
 
 use rhwp::model::control::Control;
 use rhwp::model::paragraph::Paragraph;
-use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
+use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
 use rhwp::DocumentCore;
-use std::collections::BTreeMap;
 
 const LONG: &str = "samples/long-nested-tables/inline-long-row-87";
 
@@ -22,7 +21,13 @@ fn marks(text: &str) -> impl Iterator<Item = usize> + '_ {
 
 /// The marks that each page shows, on the paper and in each cell that cuts its text.
 fn pages(doc: &DocumentCore) -> Vec<Vec<usize>> {
-    fn walk(node: &RenderNode, start: f64, end: f64, out: &mut Vec<usize>) {
+    let marks = |page: Vec<(usize, BoundingBox)>| page.into_iter().map(|(mark, _)| mark).collect();
+    places(doc).into_iter().map(marks).collect()
+}
+
+/// The marks that each page shows, with their places.
+fn places(doc: &DocumentCore) -> Vec<Vec<(usize, BoundingBox)>> {
+    fn walk(node: &RenderNode, start: f64, end: f64, out: &mut Vec<(usize, BoundingBox)>) {
         let (mut start, mut end) = (start, end);
         match &node.node_type {
             RenderNodeType::TableCell(cell) if cell.clip => {
@@ -32,7 +37,7 @@ fn pages(doc: &DocumentCore) -> Vec<Vec<usize>> {
             RenderNodeType::TextRun(run)
                 if (start..=end).contains(&(node.bbox.y + run.baseline)) =>
             {
-                out.extend(marks(&run.text));
+                out.extend(marks(&run.text).map(|mark| (mark, node.bbox)));
             }
             _ => {}
         }
@@ -50,19 +55,25 @@ fn pages(doc: &DocumentCore) -> Vec<Vec<usize>> {
         .collect()
 }
 
-fn assert_all_shown(name: &str, pages: &[Vec<usize>], last: usize) {
-    let mut count = BTreeMap::new();
-    for mark in pages.iter().flatten() {
-        *count.entry(*mark).or_insert(0) += 1;
+/// The marks that are on no page, on more than one page, or on another line.
+fn misplaced(places: &[Vec<(usize, BoundingBox)>], last: usize) -> Vec<usize> {
+    let mut count = vec![0; last + 1];
+    for (mark, _) in places.iter().flatten() {
+        count[*mark] += 1;
     }
-    let other: Vec<usize> = (1..=last)
-        .filter(|mark| count.get(mark) != Some(&1))
-        .collect();
-    let sizes: Vec<usize> = pages.iter().map(Vec::len).collect();
-    assert!(
-        other.is_empty(),
-        "{name}: marks {other:?} are not on one page, pages {sizes:?}"
-    );
+    for page in places {
+        for (index, (mark, a)) in page.iter().enumerate() {
+            for (other, b) in &page[index + 1..] {
+                if (a.x + a.width).min(b.x + b.width) - a.x.max(b.x) > 4.0
+                    && (a.y + a.height).min(b.y + b.height) - a.y.max(b.y) > 4.0
+                {
+                    count[*mark] = 0;
+                    count[*other] = 0;
+                }
+            }
+        }
+    }
+    (1..=last).filter(|&mark| count[mark] != 1).collect()
 }
 
 /// The place of the nested table: paragraph of the text, control, cell, paragraph, control.
@@ -86,13 +97,25 @@ fn nested_table(doc: &DocumentCore) -> [usize; 5] {
         .unwrap()
 }
 
+/// `README.md` of the folder says what each document shows. The name ends with the number of lines.
 #[test]
-fn an_inline_table_higher_than_a_page_shows_each_line() {
-    for kind in ["hwp", "hwpx"] {
-        let name = format!("{LONG}.{kind}");
-        let doc = open(&name);
-        assert_all_shown(&name, &pages(&doc), 87);
-    }
+fn each_document_of_the_folder_shows_each_line() {
+    let mut names: Vec<String> = std::fs::read_dir("samples/long-nested-tables")
+        .unwrap()
+        .map(|file| file.unwrap().path().to_str().unwrap().to_owned())
+        .filter(|name| name.contains(".hwp"))
+        .collect();
+    names.sort();
+    let wrong: Vec<String> = (names.iter())
+        .filter_map(|name| {
+            let number = name.rsplit_once('-')?.1.split_once('.')?.0;
+            let places = places(&open(name));
+            let marks = misplaced(&places, number.parse().unwrap());
+            let sizes: Vec<usize> = places.iter().map(Vec::len).collect();
+            (!marks.is_empty()).then(|| format!("{name}: marks {marks:?}, pages {sizes:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "not on one page\n{}", wrong.join("\n"));
 }
 
 /// The kept pages after an edit are the pages of a new layout of the same document.
@@ -110,6 +133,22 @@ fn open_again(doc: &DocumentCore) -> DocumentCore {
     let mut again = DocumentCore::new_empty();
     again.set_document(doc.document().clone());
     again
+}
+
+/// The cell of the nested table with the most lines, and the number of its lines.
+fn long_cell(doc: &DocumentCore, place: [usize; 5]) -> (usize, usize) {
+    let [host, control, cell, paragraph, inner] = place;
+    let Control::Table(outer) = &doc.document().sections[0].paragraphs[host].controls[control]
+    else {
+        unreachable!()
+    };
+    let Control::Table(table) = &outer.cells[cell].paragraphs[paragraph].controls[inner] else {
+        unreachable!()
+    };
+    (table.cells.iter().enumerate())
+        .map(|(index, cell)| (index, cell.paragraphs.len()))
+        .max_by_key(|&(_, lines)| lines)
+        .unwrap()
 }
 
 /// A deletion of text does not change the height that an HWPX file declares for its tables. Here,
@@ -135,24 +174,15 @@ fn with_short_heights(doc: &DocumentCore, place: [usize; 5]) -> DocumentCore {
 fn an_edit_decides_again_if_the_table_fits() {
     for kind in ["hwp", "hwpx"] {
         let mut doc = open(&format!("{LONG}.{kind}"));
-        let [host, control, cell, paragraph, inner] = nested_table(&doc);
-        let Control::Table(outer) = &doc.document().sections[0].paragraphs[host].controls[control]
-        else {
-            unreachable!()
-        };
-        let Control::Table(table) = &outer.cells[cell].paragraphs[paragraph].controls[inner] else {
-            unreachable!()
-        };
-        let (long, lines) = (table.cells.iter().enumerate())
-            .map(|(index, cell)| (index, cell.paragraphs.len()))
-            .max_by_key(|&(_, lines)| lines)
-            .unwrap();
+        let place = nested_table(&doc);
+        let [host, control, cell, paragraph, inner] = place;
+        let (long, lines) = long_cell(&doc, place);
         let path = |line: usize| [(control, cell, paragraph), (inner, long, line)];
         // The rows of an open document stay as high as they were at the start. Thus the test
         // starts with a table that fits.
         doc.delete_range_in_cell_by_path(0, host, &path(0), 20, 0, lines - 1, 5)
             .unwrap();
-        let mut doc = with_short_heights(&doc, [host, control, cell, paragraph, inner]);
+        let mut doc = with_short_heights(&doc, place);
         assert_eq!(pages(&doc).len(), 1, "{kind}");
 
         let fits = doc.save_snapshot_native();
@@ -214,33 +244,6 @@ fn the_document_and_the_saved_file_keep_the_inline_table() {
         let saved = DocumentCore::from_bytes(&bytes).unwrap();
         assert_eq!(before, inline(&saved), "{kind}");
     }
-}
-
-/// A merged cell gives its height to its last row, and this row has no line to divide at.
-#[test]
-fn a_merged_cell_longer_than_a_page_shows_each_line() {
-    for form in ["inline", "floating"] {
-        for kind in ["hwp", "hwpx"] {
-            let name = format!("samples/long-nested-tables/{form}-long-merged-cell-90.{kind}");
-            assert_all_shown(&name, &pages(&open(&name)), 90);
-        }
-    }
-}
-
-/// The nested table was not in the height for the alignment, so the text started too low.
-#[test]
-fn centered_text_with_a_nested_table_stays_in_its_cell() {
-    for (name, last) in [("centered-cell-78", 78), ("centered-merged-cell-43", 43)] {
-        let name = format!("samples/long-nested-tables/{name}.hwpx");
-        assert_all_shown(&name, &pages(&open(&name)), last);
-    }
-}
-
-/// The first two rows have only merged cells. They ended on page 3 but kept their height after it.
-#[test]
-fn rows_of_merged_cells_take_no_space_after_their_last_page() {
-    let name = "samples/long-nested-tables/merged-rows-329.hwpx";
-    assert_all_shown(name, &pages(&open(name)), 329);
 }
 
 /// The file saved a space above the text of this cell, and the last line starts below the cell.

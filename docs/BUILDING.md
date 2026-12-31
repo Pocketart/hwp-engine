@@ -107,7 +107,11 @@ language in use. The English file decides the keys, and English shows where a la
 
 - Use the words of Word and Google Docs in the language. For a feature that only Hancom has, translate the English text.
 - Keep the names in braces, for example `{p1}`, and the space at the start and the end. The last command refuses other texts.
-- The unit tests and the browser tests have a Korean system. For another language, a browser test uses `{ languages: ['ja-JP'] }`.
+- The unit tests refuse a Korean text in the code outside the language files. `tests/korean-texts-in-code.test.ts` has the exceptions.
+- If an action does not work, use `showFailure()` or `describeFailure()`. They tell the user which action failed, and write the text
+  of the engine to the console. Throw a `UserError` only for a text that helps the user.
+- The browser tests have a Korean system. For another language, use `{ languages: ['ja-JP'] }`. A unit test that reads Korean texts
+  imports `support/korean-system.ts` first.
 - Arabic and Urdu go from right to left. In CSS, use `margin-inline-start` instead of `margin-left`. `src/styles/direction.css`
   has the exceptions.
 

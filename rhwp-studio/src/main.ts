@@ -1616,24 +1616,25 @@ class DocumentOpenCancelledError extends Error {
   }
 }
 
-const PASSWORD_REQUIRED_MESSAGE = '비밀번호가 필요한 암호 문서';
-const PASSWORD_REJECTED_MESSAGE = '비밀번호가 일치하지 않거나 암호화 데이터가 손상되었습니다';
+// The words of the engine
+const PASSWORD_REQUIRED = /비밀번호가 필요한 암호 문서/;
+const PASSWORD_REJECTED = /비밀번호가 일치하지 않거나 암호화 데이터가 손상되었습니다/;
 
 function isDocumentOpenCancelled(error: unknown): error is DocumentOpenCancelledError {
   return error === supersededOpen || error instanceof DocumentOpenCancelledError || (error as { code?: string })?.code === 'PDF_IMPORT_CANCELLED';
 }
 
 function isPasswordRequiredError(error: unknown): boolean {
-  return String(error).includes(PASSWORD_REQUIRED_MESSAGE);
+  return PASSWORD_REQUIRED.test(String(error));
 }
 
 function isPasswordRejectedError(error: unknown): boolean {
-  return String(error).includes(PASSWORD_REJECTED_MESSAGE);
+  return PASSWORD_REJECTED.test(String(error));
 }
 
 function passwordOpenFailure(error: unknown): Error {
   const message = String(error);
-  if (message.includes('지원하지 않는 암호화 방식')) {
+  if (/지원하지 않는 암호화 방식/.test(message)) {
     return new UserError(t('error.open.encryption'));
   }
   if (message.includes('DRM')) {

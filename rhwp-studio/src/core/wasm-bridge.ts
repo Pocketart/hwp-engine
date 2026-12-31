@@ -3867,7 +3867,7 @@ export class WasmBridge {
   pasteHwpJson(sec: number, para: number, charOffset: number, json: string): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     const fn = (this.doc as any).pasteHwpJson;
-    if (typeof fn !== 'function') return '{"ok":false,"error":"pasteHwpJson 미지원"}';
+    if (typeof fn !== 'function') return '{"ok":false,"error":"pasteHwpJson is not supported"}';
     return fn.call(this.doc, sec, para, charOffset, json);
   }
 
@@ -5041,7 +5041,7 @@ export class WasmBridge {
   }
 
   addBookmark(sec: number, para: number, charOffset: number, name: string, atCaret = false): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = atCaret && this.hasBodyInlineCaretSlots(sec, para)
         ? this.doc.addBookmarkLogical(sec, para, charOffset, name)
@@ -5051,7 +5051,7 @@ export class WasmBridge {
   }
 
   deleteBookmark(sec: number, para: number, ctrlIdx: number): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = (this.doc as any).deleteBookmark(sec, para, ctrlIdx);
       return typeof json === 'string' ? JSON.parse(json) : json;
@@ -5059,7 +5059,7 @@ export class WasmBridge {
   }
 
   renameBookmark(sec: number, para: number, ctrlIdx: number, newName: string): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = (this.doc as any).renameBookmark(sec, para, ctrlIdx, newName);
       return typeof json === 'string' ? JSON.parse(json) : json;

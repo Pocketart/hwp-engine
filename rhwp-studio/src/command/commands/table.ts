@@ -115,8 +115,7 @@ function hasNonRectangularCellSelection(ih: ReturnType<CommandServices['getInput
 }
 
 function isTransposeTargetOverflowError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return message.includes('표 크기') && message.includes('초과');
+  return /표 크기.*초과/s.test(String(err));
 }
 
 function isCellInRange(cell: { row: number; col: number }, range: CellRange): boolean {

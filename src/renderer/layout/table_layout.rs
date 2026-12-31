@@ -16171,6 +16171,15 @@ content_cell_y + pad_top + match cell.vertical_align {
         if self.merged_row_is_spent(table, &cells, row, start, styles) {
             return false;
         }
+        // The cut decides the height of a row that has only merged cells. The measured height can be
+        // higher than the space that the page has.
+        if !end.is_empty()
+            && !cells
+                .iter()
+                .any(|cell| usize::from(cell.row) == row && cell.row_span == 1)
+        {
+            return false;
+        }
         // 그림 앵커의 일부가 남아도 온전히 소비한 형제 행의 빈 공간은 사라지지 않는다.
         // 같은 저장 사다리의 선택 유닛이 그 행들의 물리 띠 안에 들어갈 때만 보존한다.
         let picture_band_height = (bs..be).try_fold(0.0, |sum, band_row| {

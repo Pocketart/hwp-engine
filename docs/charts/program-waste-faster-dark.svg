@@ -1,44 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="780" viewBox="0 0 960 780" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>Up to 8.3x faster. Waste plan, 252 pages. Compared with rhwp.</title>
-<desc>Type a letter: 8.3x faster. Bold letters: 7.6x faster. Save as HWPX: 2.9x faster. Undo the paste: 2.7x faster. Undo the new paragraph: 2.4x faster. New paragraph: 2.3x faster. Open the document: 1.4x faster. Draw all pages: 1.3x faster. Paste about two pages: 1.2x faster. Save as HWP: 1.2x faster. rhwp is 1x</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="988" viewBox="0 0 960 988" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 8.6x faster. Waste plan, 252 pages. Compared with rhwp.</title>
+<desc>Letter in a table: 8.6x faster. New table row: 8.6x faster. New table: 8.5x faster. Bold in a table: 8.0x faster. Bold letters: 7.7x faster. Save as HWPX: 2.9x faster. Undo the paste: 2.8x faster. Undo the new paragraph: 2.3x faster. New paragraph: 2.3x faster. Type a letter: 2.1x faster. Open the document: 1.4x faster. Draw all pages: 1.3x faster. Paste about two pages: 1.2x faster. Save as HWP: 1.2x faster. rhwp is 1x</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
-<rect width="960" height="780" rx="28" fill="#000000"/>
-<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 8.3x faster.</text>
+<rect width="960" height="988" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 8.6x faster.</text>
 <text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Waste plan, 252 pages. Compared with rhwp.</text>
 <g transform="translate(0 156)">
-<text x="52.0" y="20.5" font-size="19" fill="#f5f5f7" font-weight="600">Type a letter</text>
+<text x="52.0" y="20.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter in a table</text>
 <rect x="314" y="0" width="416.0" height="28" rx="14" fill="url(#fire)"/>
-<text x="744.0" y="23" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="72.5" font-size="19" fill="#f5f5f7" font-weight="600">Bold letters</text>
-<rect x="314" y="52" width="379.3" height="28" rx="14" fill="url(#fire)"/>
-<text x="707.3" y="75" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">7.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="124.5" font-size="19" fill="#f5f5f7" font-weight="600">Save as HWPX</text>
-<rect x="314" y="104" width="143.7" height="28" rx="14" fill="url(#fire)"/>
-<text x="471.7" y="127" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="176.5" font-size="19" fill="#f5f5f7" font-weight="600">Undo the paste</text>
-<rect x="314" y="156" width="137.4" height="28" rx="14" fill="url(#fire)"/>
-<text x="465.4" y="179" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="228.5" font-size="19" fill="#f5f5f7" font-weight="600">Undo the new paragraph</text>
-<rect x="314" y="208" width="118.4" height="28" rx="14" fill="url(#fire)"/>
-<text x="446.4" y="231" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.4x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="280.5" font-size="19" fill="#f5f5f7" font-weight="600">New paragraph</text>
-<rect x="314" y="260" width="116.9" height="28" rx="14" fill="url(#fire)"/>
-<text x="444.9" y="283" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="332.5" font-size="19" fill="#f5f5f7" font-weight="600">Open the document</text>
-<rect x="314" y="312" width="71.1" height="28" rx="14" fill="url(#fire)"/>
-<text x="399.1" y="335" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.4x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="384.5" font-size="19" fill="#f5f5f7" font-weight="600">Draw all pages</text>
-<rect x="314" y="364" width="67.6" height="28" rx="14" fill="url(#fire)"/>
-<text x="395.6" y="387" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="436.5" font-size="19" fill="#f5f5f7" font-weight="600">Paste about two pages</text>
-<rect x="314" y="416" width="61.7" height="28" rx="14" fill="url(#fire)"/>
-<text x="389.7" y="439" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="488.5" font-size="19" fill="#f5f5f7" font-weight="600">Save as HWP</text>
-<rect x="314" y="468" width="60.9" height="28" rx="14" fill="url(#fire)"/>
-<text x="388.9" y="491" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="540.5" font-size="19" fill="#98989d" font-weight="600">rhwp</text>
-<rect x="314" y="520" width="50.2" height="28" rx="14" fill="#6e6e73"/>
-<text x="378.2" y="543" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>
+<text x="744.0" y="23" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="72.5" font-size="19" fill="#f5f5f7" font-weight="600">New table row</text>
+<rect x="314" y="52" width="414.2" height="28" rx="14" fill="url(#fire)"/>
+<text x="742.2" y="75" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="124.5" font-size="19" fill="#f5f5f7" font-weight="600">New table</text>
+<rect x="314" y="104" width="406.8" height="28" rx="14" fill="url(#fire)"/>
+<text x="734.8" y="127" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="176.5" font-size="19" fill="#f5f5f7" font-weight="600">Bold in a table</text>
+<rect x="314" y="156" width="385.4" height="28" rx="14" fill="url(#fire)"/>
+<text x="713.4" y="179" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="228.5" font-size="19" fill="#f5f5f7" font-weight="600">Bold letters</text>
+<rect x="314" y="208" width="368.6" height="28" rx="14" fill="url(#fire)"/>
+<text x="696.6" y="231" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">7.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="280.5" font-size="19" fill="#f5f5f7" font-weight="600">Save as HWPX</text>
+<rect x="314" y="260" width="138.6" height="28" rx="14" fill="url(#fire)"/>
+<text x="466.6" y="283" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="332.5" font-size="19" fill="#f5f5f7" font-weight="600">Undo the paste</text>
+<rect x="314" y="312" width="135.9" height="28" rx="14" fill="url(#fire)"/>
+<text x="463.9" y="335" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="384.5" font-size="19" fill="#f5f5f7" font-weight="600">Undo the new paragraph</text>
+<rect x="314" y="364" width="111.5" height="28" rx="14" fill="url(#fire)"/>
+<text x="439.5" y="387" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="436.5" font-size="19" fill="#f5f5f7" font-weight="600">New paragraph</text>
+<rect x="314" y="416" width="111.4" height="28" rx="14" fill="url(#fire)"/>
+<text x="439.4" y="439" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="488.5" font-size="19" fill="#f5f5f7" font-weight="600">Type a letter</text>
+<rect x="314" y="468" width="101.5" height="28" rx="14" fill="url(#fire)"/>
+<text x="429.5" y="491" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="540.5" font-size="19" fill="#f5f5f7" font-weight="600">Open the document</text>
+<rect x="314" y="520" width="68.0" height="28" rx="14" fill="url(#fire)"/>
+<text x="396.0" y="543" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.4x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="592.5" font-size="19" fill="#f5f5f7" font-weight="600">Draw all pages</text>
+<rect x="314" y="572" width="64.7" height="28" rx="14" fill="url(#fire)"/>
+<text x="392.7" y="595" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="644.5" font-size="19" fill="#f5f5f7" font-weight="600">Paste about two pages</text>
+<rect x="314" y="624" width="57.9" height="28" rx="14" fill="url(#fire)"/>
+<text x="385.9" y="647" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="696.5" font-size="19" fill="#f5f5f7" font-weight="600">Save as HWP</text>
+<rect x="314" y="676" width="57.0" height="28" rx="14" fill="url(#fire)"/>
+<text x="385.0" y="699" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="748.5" font-size="19" fill="#98989d" font-weight="600">rhwp</text>
+<rect x="314" y="728" width="48.1" height="28" rx="14" fill="#6e6e73"/>
+<text x="376.1" y="751" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>
 </g>
-<text x="52.0" y="744.0" font-size="13.5" fill="#98989d" >Medians, measured in a browser. All pages are correct after each edit.</text>
+<text x="52.0" y="952.0" font-size="13.5" fill="#98989d" >Medians, measured in a browser. All pages are correct after each edit.</text>
 </svg>

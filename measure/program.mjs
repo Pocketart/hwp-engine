@@ -4,25 +4,28 @@
 //   node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg [--rounds 3] [--out measure/results/program.json]
 //
 // It runs in Chromium. It needs `(cd rhwp-studio && npm ci)` once, and CHROME if the program is not in a usual place.
-// The place is the middle of the document, as in HWP. After each edit all pages are correct, and the page with the edit is painted.
+// The place is near the middle of the document, on the same page as in HWP. After each edit all pages are correct, and the page with the edit is painted.
 // The times are from the start of the edit to the painted page. The times of HWP are processor time of the full program, which
 // also draws its window. HWP can draw some edits together. So the comparison shows the size of the difference only.
 import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT, computer, load, median, packagesOf, show, startBrowser } from './browser.mjs'
 
+// `page` is the page of the edits in HWP, if it is not the middle one.
 const DOCUMENTS = [
   { name: 'exam', title: 'Korean exam', file: 'samples/exam_kor.hwp' },
-  { name: 'water', title: 'K-water request', file: 'samples/k-water-rfp-2024.hwp' },
+  { name: 'water', title: 'K-water request', file: 'samples/k-water-rfp-2024.hwp', page: 16 },
   { name: 'taxi', title: 'Taxi report', file: 'samples/issue10486/cheongju-taxi-report-173p.hwp' },
-  { name: 'waste', title: 'Waste plan', file: 'samples/issue10455/cheonan-waste-plan-full-252p.hwp' },
+  { name: 'waste', title: 'Waste plan', file: 'samples/issue10455/cheonan-waste-plan-full-252p.hwp', page: 146 },
   { name: 'giant', title: 'One giant table', file: 'samples/issue1949_giant_cell_nested_tables_perf.hwp' },
 ]
 // The names are those of the results of tools/hancom_mac/times.py.
 export const STEPS = {
   open: 'Open the document', letter: 'A letter', return: 'Return: a new paragraph', 'undo a return': 'Undo a Return', bold: 'Bold, 3 letters',
   'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste', save: 'Save as HWP',
-  hwpx: 'Save as HWPX', draw: 'Draw all pages as SVG',
+  hwpx: 'Save as HWPX', draw: 'Draw all pages as SVG', 'letter in a cell': 'A letter in a table', 'bold in a cell': 'Bold in a table, 3 letters',
+  'underline in a cell': 'Underline in a table, 3 letters', 'larger letters in a cell': 'Larger letters in a table, 3 letters', 'new row': 'A new row',
+  'delete the row': 'Delete the row', 'new table': 'A new table, 8 × 4', 'undo the new table': 'Undo the new table',
 }
 
 const args = process.argv.slice(2)
@@ -37,7 +40,7 @@ if (!packages.length) {
 }
 
 /** One round in the browser: all steps for one document in one version. */
-async function round({ url }) {
+async function round({ url, page }) {
   const m = await import(`${url}/rhwp.js`)
   const exports = await m.default()
   const context = document.createElement('canvas').getContext('2d')
@@ -62,10 +65,11 @@ async function round({ url }) {
   try { d.convertToEditable?.() } catch {}
 
   const pages = d.pageCount()
-  const order = [...Array(pages).keys()].sort((a, b) => Math.abs(a - (pages >> 1)) - Math.abs(b - (pages >> 1)))
+  const place = page ? page - 1 : pages >> 1
+  const order = [...Array(pages).keys()].sort((a, b) => Math.abs(a - place) - Math.abs(b - place))
   const runs = (page) => JSON.parse(d.getPageTextLayout(page)).runs.filter((run) =>
     run.text.trim().length >= 4 && run.charStart !== undefined && run.paraIdx < 1e9 && !(run.parentParaIdx >= 1e9)) // not a page number or a header
-  // The first line of plain text near the middle. A document without plain text there gives a line of a table.
+  // The first line of plain text near this page. A document without plain text there gives a line of a table.
   let first
   for (const page of order.slice(0, 21)) if ((first = runs(page).find((run) => !run.cellPath))) break
   first ??= order.map((page) => runs(page)[0]).find(Boolean)
@@ -73,6 +77,7 @@ async function round({ url }) {
   const x = { sec: first.secIdx, para: first.parentParaIdx ?? first.paraIdx, offset: first.charStart + 2 }
   const at = (more = 0) => JSON.stringify(cell.map((one, i) => (i === cell.length - 1 ? { ...one, cellParaIndex: one.cellParaIndex + more } : one)))
   const caret = (more, offset) => JSON.parse(cell ? d.getCursorRectByPath(x.sec, x.para, at(more), offset) : d.getCursorRect(x.sec, x.para + more, offset)).pageIndex
+  const begun = caret(0, x.offset) + 1
   const act = {
     letter: () => {
       if (!cell) d.replaceBodyTextLocal(x.sec, x.para, x.offset, 0, 'a')
@@ -147,7 +152,67 @@ async function round({ url }) {
   many('save', () => Array.from({ length: 3 }, () => { const begin = now(); d.exportHwp(); return now() - begin }))
   many('hwpx', () => Array.from({ length: 3 }, () => { const begin = now(); d.exportHwpx(); return now() - begin }))
   many('draw', () => { const begin = now(); for (let page = 0; page < d.pageCount(); page++) d.renderPageSvg(page); return [now() - begin] })
-  return { ...result, place: { page: first && caret(0, x.offset) + 1, of: pages, cell: Boolean(cell) }, memory: exports.memory.buffer.byteLength }
+  // The next table. In the document with one giant table, all steps above are in its cell already.
+  const tables = ['letter in a cell', 'bold in a cell', 'underline in a cell', 'larger letters in a cell', 'new row', 'delete the row', 'new table', 'undo the new table']
+  if (cell) for (const name of tables) result[name] = null
+  else try {
+    // A text box has a cell too, but no rows.
+    const inTable = (one) => {
+      if (one.cellPath?.length !== 1) return false
+      try { return JSON.parse(d.getTableDimensions(one.secIdx, one.parentParaIdx, one.cellPath[0].controlIndex)).rowCount > 1 } catch { return false }
+    }
+    let run
+    for (const page of order) if ((run = runs(page).find(inTable))) break
+    const [c] = run.cellPath
+    const y = [run.secIdx, run.parentParaIdx, c.controlIndex]
+    const offset = run.charStart + 2
+    const timed = (act, page) => { const begin = now(); act(); d.flushDeferredPagination(); d.pageCount(); paint(d, page()); return now() - begin }
+    const there = () => JSON.parse(d.getCursorRectByPath(y[0], y[1], JSON.stringify(run.cellPath), offset)).pageIndex
+    const times = (name, count, act) => { result[name] = middle(Array.from({ length: count }, (_, i) => timed(() => act(i), there))) }
+    result.table = { page: there() + 1, text: run.text, ...JSON.parse(d.getTableDimensions(...y)) }
+    times('letter in a cell', 20, () => d.insertTextInCellDeferredPagination(...y, c.cellIndex, c.cellParaIndex, offset, 'a'))
+    const format = (how) => d.applyCharFormatInCell(...y, c.cellIndex, c.cellParaIndex, offset - 2, offset + 1, JSON.stringify(how))
+    times('bold in a cell', 10, (i) => format({ bold: i % 2 === 0 }))
+    times('underline in a cell', 10, (i) => format({ underline: i % 2 === 0, underlineType: 'Bottom' }))
+    times('larger letters in a cell', 10, (i) => format({ fontSize: 1100 + 100 * i }))
+    const { row } = JSON.parse(d.getCellInfo(...y, c.cellIndex))
+    times('new row', 5, () => d.insertTableRow(...y, row, true))
+    times('delete the row', 5, () => d.deleteTableRow(...y, row + 1))
+    const [made, undone] = [[], []]
+    for (let i = 0; i < 5; i++) {
+      const before = d.saveSnapshot()
+      made.push(timed(() => d.createTable(x.sec, x.para, x.offset, 8, 4), () => caret(0, x.offset)))
+      undone.push(timed(() => d.restoreSnapshot(before), () => caret(0, x.offset)))
+      d.discardSnapshot?.(before)
+    }
+    result['new table'] = middle(made)
+    result['undo the new table'] = middle(undone)
+  } catch (error) { for (const name of tables) if (result[name] === undefined) (result.failed ??= {})[name] = reason(error) }
+  // A letter on 40 pages from the first one to the last one, or on all pages of a shorter document, because its time depends on the place. Three letters on each page.
+  if (!cell) {
+    const fresh = start()
+    try { fresh.convertToEditable?.() } catch {}
+    result.letters = []
+    const places = Math.min(40, pages)
+    for (let i = 0; i < places; i++) {
+      const page = Math.floor(((i + 0.5) * pages) / places)
+      if (page >= fresh.pageCount()) break
+      const run = JSON.parse(fresh.getPageTextLayout(page)).runs.find((one) =>
+        one.text.trim().length >= 4 && one.charStart !== undefined && one.paraIdx < 1e9 && !(one.parentParaIdx >= 1e9) && !one.cellPath)
+      if (!run) continue
+      const para = run.parentParaIdx ?? run.paraIdx
+      result.letters.push([page + 1, middle(Array.from({ length: 3 }, () => {
+        const begin = now()
+        fresh.replaceBodyTextLocal(run.secIdx, para, run.charStart + 2, 0, 'a')
+        fresh.flushDeferredPagination()
+        fresh.pageCount()
+        paint(fresh, JSON.parse(fresh.getCursorRect(run.secIdx, para, run.charStart + 3)).pageIndex)
+        return now() - begin
+      }))])
+    }
+    fresh.free()
+  }
+  return { ...result, place: { page: begun, of: pages, cell: Boolean(cell) }, memory: exports.memory.buffer.byteLength }
 }
 
 const documents = DOCUMENTS.filter((one) => !only || only.includes(one.name))
@@ -159,7 +224,7 @@ for (let turn = 0; turn < rounds; turn++) {
   for (const d of documents.keys()) {
     const order = [...packages.keys()]
     if (turn % 2) order.reverse()
-    for (const p of order) results[d][p].push(await browser.run(round, p, d))
+    for (const p of order) results[d][p].push(await browser.run(round, p, d, { page: documents[d].page }))
   }
 }
 await browser.close()
@@ -174,10 +239,12 @@ for (const [d, one] of documents.entries()) {
   for (const [key, title] of Object.entries(STEPS)) {
     const values = packages.map((_, p) => {
       const list = results[d][p].map((x) => x[key]).filter((v) => v !== undefined)
-      return list.length === rounds ? show(median(list)) : `**failed** ${results[d][p][0].failed?.[key] ?? ''}`
+      return list.includes(null) ? '–' : list.length === rounds ? show(median(list)) : `**failed** ${results[d][p][0].failed?.[key] ?? ''}`
     })
     console.log(`| ${title} | ${values.join(' | ')} | ${hancom[one.file]?.[key] ? show(median(hancom[one.file][key])) : '–'} |`)
   }
+  const places = packages.map((_, p) => results[d][p][0].letters?.map(([, ms]) => ms))
+  if (places[0]) console.log(`| A letter on ${places[0].length} pages, median and slowest | ${places.map((list) => `${show(median(list))}, ${show(Math.max(...list))}`).join(' | ')} | |`)
   console.log(`| Pages after the paste | ${packages.map((_, p) => results[d][p][0].pages?.join(' → ')).join(' | ')} | |`)
   console.log(`| Memory, MB | ${packages.map((_, p) => Math.round(median(results[d][p].map((x) => x.memory)) / 2 ** 20)).join(' | ')} | |`)
 }

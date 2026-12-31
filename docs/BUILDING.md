@@ -122,7 +122,9 @@ cargo run --profile release-test --example edits -- undo 2 12 samples --pages 12
 ```
 
 **HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`
-has the results. This command does the same edits with the engine, in Chromium, and shows the times side by side:
+has the results. They are a fixed baseline for HWP 12.30.0. Repeat them only for a new version of HWP or a new edit, and then with `--only`.
+The script needs the screen and the keyboard for about 25 minutes. This command does the same edits with the engine, in Chromium, and shows
+the times side by side. It also times a letter on 40 pages:
 
 ```bash
 node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3

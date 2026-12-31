@@ -31,6 +31,7 @@ const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
 const number = (value) => (value < 0.095 ? value.toFixed(2) : value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const words = (x, y, content, size, fill, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${escape(content)}</text>`
+const without = (value) => (value === undefined ? 'failed' : 'not measured')
 /** A bar with round ends. Also the shortest one can be seen. */
 const pill = (y, long, high, fill) => `<rect x="${LEFT}" y="${y}" width="${Math.max(long, high).toFixed(1)}" height="${high}" rx="${high / 2}" fill="${fill}"/>`
 
@@ -55,7 +56,7 @@ ${end.join('\n')}
 `
 }
 
-/** The times. `rows` is a list of { name, values }, with one value for each program. No value means that the case failed. */
+/** The times. `rows` is a list of { name, values }, with one value for each program. `undefined` means that the case failed, and `null` that nobody measured it. */
 export function bars({ title, note, unit, programs, rows }, look) {
   const [bar, gap, between] = [20, 5, 26]
   const row = programs.length * (bar + gap) + between
@@ -72,8 +73,8 @@ export function bars({ title, note, unit, programs, rows }, look) {
     parts.push(words(EDGE, y + (row - between - gap) / 2 + 6.5, one.name, 19, look.ink, 'font-weight="600"'))
     for (const [p, value] of one.values.entries()) {
       const from = y + p * (bar + gap)
-      if (value === undefined) {
-        parts.push(words(LEFT, from + 15.5, 'failed', 16, look.quiet))
+      if (value === undefined || value === null) {
+        parts.push(words(LEFT, from + 15.5, without(value), 16, look.quiet))
         continue
       }
       const long = (value / most) * (WIDTH - EDGE - LEFT - 96)
@@ -82,7 +83,7 @@ export function bars({ title, note, unit, programs, rows }, look) {
       parts.push(words(LEFT + Math.max(long, bar) + 11, from + 16, number(value), 17, ours ? look.ink : look.quiet, `font-weight="${ours ? 700 : 500}"`))
     }
   }
-  const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined ? 'failed' : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
+  const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined || v === null ? without(v) : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
   return card({ headline: `${title}.`, below: 'Milliseconds. Shorter is better.', notes: note, spoken }, parts, 44 + rows.length * row - 14, look)
 }
 
@@ -156,14 +157,21 @@ export function charts(speed, batch, program, formats) {
     // Only the longest document. The tables have the others.
     const count = (d) => formats.results[d][0][0].pages
     const d = [...formats.documents.keys()].sort((a, b) => count(b) - count(a))[0]
+    const where = `${formats.documents[d].title}, three letters in plain text. Medians, measured in Node.js.`
+    const hancom = read('hancom-mac.json').documents[formats.documents[d].file]
     all.formats = { title: `14 formats in a document of ${page(count(d))}`,
-      ...both(`${formats.documents[d].title}, three letters in plain text. Medians, measured in Node.js. All pages are correct after each format.`), unit: 'ms',
-      programs: programs(formats), rows: Object.keys(FORMATS).map((name) => ({ name, values: formats.results[d].map((rounds) => median(rounds.map((x) => x.text[name]))) })) }
+      note: [`${where} All pages are correct after each format.`, 'HWP for Mac: the processor time of the full program, so only large differences mean something.'],
+      where: `${where} All pages are correct after each format.`, unit: 'ms', programs: [...programs(formats), 'HWP for Mac'],
+      rows: Object.keys(FORMATS).map((name) => {
+        const theirs = hancom[name === 'Bold' ? 'bold' : name]
+        return { name, values: [...formats.results[d].map((rounds) => median(rounds.map((x) => x.text[name]))), theirs ? median(theirs) : null] }
+      }) }
   }
   if (program) {
     const hancom = read('hancom-mac.json').documents
     const names = { letter: 'Type a letter', return: 'New paragraph', 'undo a return': 'Undo the new paragraph', bold: 'Bold letters',
-      'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste' }
+      'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste', 'letter in a cell': 'Letter in a table',
+      'bold in a cell': 'Bold in a table', 'new row': 'New table row', 'new table': 'New table' }
     for (const [d, one] of program.documents.entries()) {
       const { place } = program.results[d][0][0]
       const value = (list) => (list.includes(undefined) ? undefined : median(list))
@@ -171,7 +179,8 @@ export function charts(speed, batch, program, formats) {
         note: ['rhwp and rocket-hwp: medians, measured in a browser. All pages are correct after each edit.', 'HWP for Mac: the processor time of the full program, so only large differences mean something.'], unit: 'ms',
         where: 'Medians, measured in a browser. All pages are correct after each edit.',
         programs: [...programs(program), 'HWP for Mac'],
-        rows: Object.entries(names).map(([key, name]) => ({ name, values: [...program.results[d].map((rounds) => value(rounds.map((x) => x[key]))), median(hancom[one.file][key])] })),
+        rows: Object.entries(names).filter(([key]) => program.results[d][0][0][key] !== null).map(([key, name]) => ({ name,
+          values: [...program.results[d].map((rounds) => value(rounds.map((x) => x[key]))), hancom[one.file][key] ? median(hancom[one.file][key]) : null] })),
         // These take much longer than an edit, so they would hide the edits in the chart of the times.
         long: Object.entries({ open: 'Open the document', save: 'Save as HWP', hwpx: 'Save as HWPX', draw: 'Draw all pages' })
           .map(([key, name]) => ({ name, values: program.results[d].map((rounds) => value(rounds.map((x) => x[key]))) })) }

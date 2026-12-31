@@ -12,7 +12,7 @@ For the changes that made this fork faster, see [FORK.md](../FORK.md#speed).
 | --- | --- |
 | Date | 31 December 2026 |
 | Computer | Apple M2 Max, 32 GB, macOS 27.3.1 |
-| HWP | Hancom Office HWP for Mac 12.30.0 |
+| HWP | Hancom Office HWP for Mac 12.30.0, started again before each of 3 rounds. The window has 1510 × 984 points |
 | rhwp | `915ddb6e8aebd2ff147a14e280b38646f4939141` |
 | This fork | `69396ef40b` |
 | Builds | WebAssembly packages for release. rhwp uses Rust 1.93.1, and this fork uses Rust 1.101.0 |
@@ -25,7 +25,8 @@ For the changes that made this fork faster, see [FORK.md](../FORK.md#speed).
 
 ## 1. Common edits in the three programs
 
-The place is the middle of the document. After each edit all pages are correct and the page with the edit is painted.
+The place is near the middle of the document, on the same page in all three programs: page 11, 16, 87, 146 and 58. The table steps use the
+next table of more than one row, and in HWP the table before the place. After each edit all pages are correct and the page with the edit is painted.
 
 **HWP was measured in another way, so only large differences mean something:**
 
@@ -33,6 +34,7 @@ The place is the middle of the document. After each edit all pages are correct a
 - For HWP it is the processor time of the full program. It includes its window and its toolbar. HWP can draw several letters together, and
   it can do work of the pages later.
 - "Save" in HWP also writes the file. The engines make the file in memory.
+- "A new table" in HWP includes the work to close its dialog, but not to open it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/program-exam-faster-dark.svg">
@@ -42,16 +44,24 @@ The place is the middle of the document. After each edit all pages are correct a
 <!-- table program-exam -->
 | Korean exam, 20 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 398 | 299 | 700 |
-| A letter | 27 | 17 | 10 |
-| A new paragraph | 26 | 16 | 13 |
-| Undo the new paragraph | 26 | 17 | 19 |
-| Bold, 3 letters | 42 | 17 | 14 |
-| Paste about two pages | 39 | 21 | 30 |
-| Undo the paste | 60 | 17 | 23 |
-| Save as HWP | 18 | 10 | 850 |
-| Save as HWPX | 420 | 21 | – |
-| Draw all pages as SVG | 1,428 | 825 | – |
+| Open the document | 405 | 302 | 473 |
+| A letter | 28 | 18 | 11 |
+| A new paragraph | 27 | 17 | 14 |
+| Undo the new paragraph | 26 | 17 | 23 |
+| Bold, 3 letters | 44 | 17 | 14 |
+| Paste about two pages | 39 | 21 | 38 |
+| Undo the paste | 61 | 17 | 45 |
+| A letter in a table | 27 | 17 | 12 |
+| Bold in a table, 3 letters | 43 | 17 | 16 |
+| Underline in a table, 3 letters | 43 | 17 | 15 |
+| Larger letters in a table, 3 letters | 42 | 16 | 23 |
+| A new row | 39 | 13 | 32 |
+| Delete the row | 39 | 13 | 29 |
+| A new table, 8 × 4 | 40 | 14 | 124 |
+| Undo the new table | 57 | 13 | 103 |
+| Save as HWP | 18 | 10 | 791 |
+| Save as HWPX | 423 | 22 | – |
+| Draw all pages as SVG | 1,446 | 839 | – |
 <!-- end -->
 
 <picture>
@@ -62,16 +72,24 @@ The place is the middle of the document. After each edit all pages are correct a
 <!-- table program-water -->
 | K-water request, 27 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 126 | 108 | 660 |
-| A letter | 22 | 12 | 11 |
-| A new paragraph | 21 | 11 | 11 |
-| Undo the new paragraph | 22 | 11 | 18 |
-| Bold, 3 letters | 38 | 11 | 13 |
-| Paste about two pages | 28 | 15 | 30 |
-| Undo the paste | 39 | 14 | 23 |
-| Save as HWP | 11 | 7.6 | 260 |
+| Open the document | 125 | 107 | 384 |
+| A letter | 8.6 | 7.2 | 11 |
+| A new paragraph | 17 | 7.4 | 13 |
+| Undo the new paragraph | 20 | 9.9 | 21 |
+| Bold, 3 letters | 37 | 10 | 13 |
+| Paste about two pages | 21 | 13 | 51 |
+| Undo the paste | 37 | 15 | 38 |
+| A letter in a table | 26 | 9.3 | 12 |
+| Bold in a table, 3 letters | 39 | 12 | 16 |
+| Underline in a table, 3 letters | 39 | 12 | 16 |
+| Larger letters in a table, 3 letters | 40 | 13 | 25 |
+| A new row | 43 | 12 | 31 |
+| Delete the row | 43 | 12 | 28 |
+| A new table, 8 × 4 | 35 | 7.2 | 114 |
+| Undo the new table | 38 | 9.8 | 94 |
+| Save as HWP | 11 | 8.0 | 324 |
 | Save as HWPX | 87 | 17 | – |
-| Draw all pages as SVG | 371 | 243 | – |
+| Draw all pages as SVG | 336 | 238 | – |
 <!-- end -->
 
 <picture>
@@ -82,16 +100,24 @@ The place is the middle of the document. After each edit all pages are correct a
 <!-- table program-taxi -->
 | Taxi report, 173 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 403 | 290 | 930 |
-| A letter | 34 | 4.3 | 11 |
-| A new paragraph | 45 | 15 | 15 |
-| Undo the new paragraph | 44 | 15 | 20 |
-| Bold, 3 letters | 147 | 14 | 15 |
-| Paste about two pages | 47 | 33 | 48 |
-| Undo the paste | 141 | 46 | 31 |
-| Save as HWP | 42 | 36 | 840 |
-| Save as HWPX | 307 | 96 | – |
-| Draw all pages as SVG | 1,607 | 1,238 | – |
+| Open the document | 402 | 293 | 633 |
+| A letter | 34 | 4.2 | 12 |
+| A new paragraph | 46 | 15 | 14 |
+| Undo the new paragraph | 46 | 15 | 23 |
+| Bold, 3 letters | 150 | 14 | 14 |
+| Paste about two pages | 48 | 34 | 53 |
+| Undo the paste | 143 | 49 | 46 |
+| A letter in a table | 39 | 7.2 | 12 |
+| Bold in a table, 3 letters | 153 | 17 | 16 |
+| Underline in a table, 3 letters | 153 | 17 | 16 |
+| Larger letters in a table, 3 letters | 155 | 19 | 26 |
+| A new row | 151 | 16 | 34 |
+| Delete the row | 151 | 16 | 31 |
+| A new table, 8 × 4 | 148 | 13 | 124 |
+| Undo the new table | 152 | 13 | 123 |
+| Save as HWP | 43 | 37 | 771 |
+| Save as HWPX | 310 | 97 | – |
+| Draw all pages as SVG | 1,628 | 1,267 | – |
 <!-- end -->
 
 <picture>
@@ -102,16 +128,24 @@ The place is the middle of the document. After each edit all pages are correct a
 <!-- table program-waste -->
 | Waste plan, 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 400 | 282 | 1,080 |
-| A letter | 51 | 6.1 | 11 |
-| A new paragraph | 56 | 24 | 12 |
-| Undo the new paragraph | 56 | 24 | 19 |
-| Bold, 3 letters | 180 | 24 | 14 |
-| Paste about two pages | 60 | 49 | 63 |
-| Undo the paste | 182 | 66 | 43 |
-| Save as HWP | 63 | 52 | 1,530 |
-| Save as HWPX | 476 | 166 | – |
-| Draw all pages as SVG | 2,414 | 1,791 | – |
+| Open the document | 403 | 285 | 749 |
+| A letter | 51 | 24 | 11 |
+| A new paragraph | 55 | 24 | 14 |
+| Undo the new paragraph | 55 | 24 | 26 |
+| Bold, 3 letters | 180 | 24 | 16 |
+| Paste about two pages | 59 | 49 | 53 |
+| Undo the paste | 183 | 65 | 48 |
+| A letter in a table | 51 | 5.9 | 13 |
+| Bold in a table, 3 letters | 180 | 23 | 15 |
+| Underline in a table, 3 letters | 181 | 22 | 15 |
+| Larger letters in a table, 3 letters | 182 | 22 | 25 |
+| A new row | 180 | 21 | 34 |
+| Delete the row | 179 | 20 | 29 |
+| A new table, 8 × 4 | 181 | 21 | 124 |
+| Undo the new table | 190 | 22 | 114 |
+| Save as HWP | 62 | 53 | 1,395 |
+| Save as HWPX | 484 | 168 | – |
+| Draw all pages as SVG | 2,467 | 1,834 | – |
 <!-- end -->
 
 <picture>
@@ -122,24 +156,39 @@ The place is the middle of the document. After each edit all pages are correct a
 <!-- table program-giant -->
 | One giant table, 115 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 703 | 384 | 852 |
-| A letter | 254 | 6.1 | 13 |
-| A new paragraph | 254 | 70 | 31 |
-| Undo the new paragraph | 252 | 70 | 37 |
-| Bold, 3 letters | 252 | 69 | 30 |
-| Paste about two pages | 263 | 69 | 151 |
-| Undo the paste | 247 | 67 | 83 |
-| Save as HWP | 82 | 31 | 114 |
-| Save as HWPX | 91 | 41 | – |
-| Draw all pages as SVG | 803 | 552 | – |
+| Open the document | 712 | 391 | 543 |
+| A letter | 256 | 6.1 | 20 |
+| A new paragraph | 256 | 70 | 27 |
+| Undo the new paragraph | 254 | 71 | 93 |
+| Bold, 3 letters | 255 | 70 | 27 |
+| Paste about two pages | 267 | 70 | 115 |
+| Undo the paste | 249 | 68 | 105 |
+| Save as HWP | 84 | 32 | 124 |
+| Save as HWPX | 92 | 41 | – |
+| Draw all pages as SVG | 818 | 558 | – |
 <!-- end -->
 
 **What it shows.**
 
-- This fork is faster than rhwp in every row, and faster than HWP when it opens, saves or pastes.
-- A letter in a long document is now faster than in HWP: 6.1 ms against 11 ms in the waste plan.
-- HWP is about two times faster for new paragraphs and bold letters in the waste plan and the giant table. These are the next targets.
+- This fork is faster than rhwp in every row.
+- It is faster than HWP when it opens or saves a document, and when it changes a table. In the waste plan, a new table is about 6 times
+  faster, a letter in a table 2 times and a new row 1.6 times.
+- HWP is faster for a letter, a new paragraph and bold letters on this page of the waste plan, and for the last two in the giant table. These
+  are the next targets.
 - The first paste after a format measures all tables again: 49 ms in the waste plan.
+
+**The time of a letter depends on its place.** If the letter moves no line, this fork keeps all pages. It makes the pages of the section again
+if a line moves, or if the paragraph has an object or a page break. The line on page 146 of the waste plan has a page break. This table has the
+first plain text on 40 pages from the start to the end of each document, or on all pages of a shorter one:
+
+<!-- table letters -->
+| A letter on many pages | Median | 90 % take less than | Slowest | Pages with more than 16.7 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Korean exam, 20 pages | 26 → **19** | 56 → **48** | 170 → **157** | 18 of 20 → 14 of 20 |
+| K-water request, 27 pages | 17 → **6.8** | 22 → **10** | 29 → **15** | 12 of 24 → 0 of 24 |
+| Taxi report, 173 pages | 36 → **6.6** | 40 → **19** | 41 → **20** | 25 of 27 → 6 of 29 |
+| Waste plan, 252 pages | 16 → **6.1** | 53 → **26** | 57 → **29** | 15 of 34 → 5 of 33 |
+<!-- end -->
 
 ## 2. One edit in the editor
 
@@ -173,9 +222,12 @@ Each format changes three letters, at five places near the middle of the documen
 separate case, because the first edit of an opened file does more work. The last row puts 1,000 formats of all types evenly in the document,
 and makes the pages one time at the end. They were measured in Node.js.
 
+The times of HWP are for three letters on one page, as in [section 1](#1-common-edits-in-the-three-programs). They include its window, and the
+times of the engines have no painting. HWP has no key for the formats without a time.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/formats-dark.svg">
-  <img src="charts/formats-light.svg" alt="Times of 14 formats of letters in a plan with 252 pages: rhwp and rocket-hwp" width="100%">
+  <img src="charts/formats-light.svg" alt="Times of 14 formats of letters in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
 </picture>
 
 <picture>
@@ -184,24 +236,24 @@ and makes the pages one time at the end. They were measured in Node.js.
 </picture>
 
 <!-- table formats-exam -->
-| Korean exam, 20 pages | In plain text | In a table cell |
-| --- | ---: | ---: |
-| Bold, the first edit after the file is opened | 27 → **4.2** | 10 → **3.6** |
-| Bold | 27 → **1.3** | 10 → **1.3** |
-| Italic | 27 → **1.3** | 10 → **1.3** |
-| Underline | 27 → **0.1** | 10 → **1.3** |
-| Strikethrough | 27 → **0.1** | 10 → **1.3** |
-| Highlight | 27 → **0.1** | 10 → **1.3** |
-| Color of the text | 27 → **0.1** | 10 → **1.3** |
-| Larger letters | 28 → **1.5** | 11 → **2.7** |
-| Smaller letters | 28 → **1.4** | 11 → **2.6** |
-| A font of the document | 27 → **1.3** | 10 → **1.3** |
-| A new font | 28 → **1.3** | 11 → **1.4** |
-| Superscript | 27 → **1.2** | 10 → **1.3** |
-| Narrow letters | 28 → **1.3** | 11 → **1.3** |
-| More space between letters | 28 → **1.3** | 11 → **1.3** |
-| Plain letters again | 27 → **1.3** | 11 → **1.3** |
-| 1,000 formats of all types in one batch | 2,110 → **84** | 2,173 → **64** |
+| Korean exam, 20 pages | In plain text | In a table cell | HWP for Mac, in plain text |
+| --- | ---: | ---: | ---: |
+| Bold, the first edit after the file is opened | 27 → **4.2** | 10 → **3.6** | – |
+| Bold | 27 → **1.3** | 10 → **1.3** | 14 |
+| Italic | 27 → **1.3** | 10 → **1.3** | 14 |
+| Underline | 27 → **0.1** | 10 → **1.3** | 13 |
+| Strikethrough | 27 → **0.1** | 10 → **1.3** | – |
+| Highlight | 27 → **0.1** | 10 → **1.3** | – |
+| Color of the text | 27 → **0.1** | 10 → **1.3** | 16 |
+| Larger letters | 28 → **1.5** | 11 → **2.7** | 15 |
+| Smaller letters | 28 → **1.4** | 11 → **2.6** | 14 |
+| A font of the document | 27 → **1.3** | 10 → **1.3** | – |
+| A new font | 28 → **1.3** | 11 → **1.4** | 13 |
+| Superscript | 27 → **1.2** | 10 → **1.3** | 14 |
+| Narrow letters | 28 → **1.3** | 11 → **1.3** | 13 |
+| More space between letters | 28 → **1.3** | 11 → **1.3** | 12 |
+| Plain letters again | 27 → **1.3** | 11 → **1.3** | – |
+| 1,000 formats of all types in one batch | 2,110 → **84** | 2,173 → **64** | – |
 <!-- end -->
 
 <!-- table formats-analysis -->
@@ -226,28 +278,29 @@ and makes the pages one time at the end. They were measured in Node.js.
 <!-- end -->
 
 <!-- table formats-waste -->
-| Waste plan, 252 pages | In plain text | In a table cell |
-| --- | ---: | ---: |
-| Bold, the first edit after the file is opened | 179 → **40** | 178 → **80** |
-| Bold | 181 → **19** | 181 → **17** |
-| Italic | 184 → **19** | 180 → **17** |
-| Underline | 185 → **0.2** | 193 → **17** |
-| Strikethrough | 182 → **0.2** | 183 → **17** |
-| Highlight | 187 → **0.2** | 186 → **17** |
-| Color of the text | 185 → **0.2** | 184 → **17** |
-| Larger letters | 182 → **19** | 183 → **17** |
-| Smaller letters | 188 → **19** | 183 → **19** |
-| A font of the document | 182 → **19** | 179 → **18** |
-| A new font | 191 → **19** | 181 → **18** |
-| Superscript | 186 → **19** | 179 → **17** |
-| Narrow letters | 181 → **19** | 181 → **17** |
-| More space between letters | 181 → **20** | 179 → **17** |
-| Plain letters again | 180 → **19** | 180 → **18** |
-| 1,000 formats of all types in one batch | 2,136 → **175** | 2,070 → **215** |
+| Waste plan, 252 pages | In plain text | In a table cell | HWP for Mac, in plain text |
+| --- | ---: | ---: | ---: |
+| Bold, the first edit after the file is opened | 179 → **40** | 178 → **80** | – |
+| Bold | 181 → **19** | 181 → **17** | 16 |
+| Italic | 184 → **19** | 180 → **17** | 15 |
+| Underline | 185 → **0.2** | 193 → **17** | 15 |
+| Strikethrough | 182 → **0.2** | 183 → **17** | – |
+| Highlight | 187 → **0.2** | 186 → **17** | – |
+| Color of the text | 185 → **0.2** | 184 → **17** | 18 |
+| Larger letters | 182 → **19** | 183 → **17** | 18 |
+| Smaller letters | 188 → **19** | 183 → **19** | 17 |
+| A font of the document | 182 → **19** | 179 → **18** | – |
+| A new font | 191 → **19** | 181 → **18** | 14 |
+| Superscript | 186 → **19** | 179 → **17** | 16 |
+| Narrow letters | 181 → **19** | 181 → **17** | 14 |
+| More space between letters | 181 → **20** | 179 → **17** | 15 |
+| Plain letters again | 180 → **19** | 180 → **18** | – |
+| 1,000 formats of all types in one batch | 2,136 → **175** | 2,070 → **215** | – |
 <!-- end -->
 
 **What it shows.** In the waste plan, a format takes 17 to 20 ms, and about 180 ms in rhwp. An underline, a strikethrough, a highlight or a color moves
-no letter, so it takes 0.2 ms in plain text. In a cell it still lays out the section again.
+no letter, so it takes 0.2 ms in plain text. In a cell it still lays out the section again. HWP takes 14 to 18 ms for each format, so it is
+faster for bold, size and font, and slower for an underline or a color.
 
 ## 4. An agent that makes many edits
 

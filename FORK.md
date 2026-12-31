@@ -148,6 +148,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The engine keeps the measurements of the tables with the rules for the saved layout and without them. A paste turns these rules off, and its undo turns them on again | Done | After a format, 252 pages: the undo of a paste 84 → 52 ms, and each later paste 68 → 37 ms | `69396ef40b`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
 | A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
+| A letter in a paragraph with an object or a page break makes the pages of the section again, also if no line moves. 252 pages: 24 ms, and about 6 ms in other paragraphs, with the paint | Known | | | No |
 | A format of letters in a cell lays out the section again, also if no letter moves. An underline, 252 pages: 18 ms, and 0.3 ms in plain text | Known | | | Not checked |
 | The saved lines of some documents do not start again on each page. There, an edit that moves lines still normalizes all paragraphs. A Return, 82 pages: about 15 ms | Known | | | Not checked |
 
@@ -160,7 +161,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Measurements of speed and layout: [measure](measure) | Done | `measure/speed.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |
 | A public module that paints pages in a worker, without the editor | Done | `d501bbf4`: `src/viewer.rs`, `a_viewer_paints_without_the_editor.rs` | Not checked |
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
-| Measurements of batch edits, of several people and of HWP for Mac, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
+| Measurements of batch edits, of several people and of HWP for Mac, also for formats of letters and for tables, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
 | After a changed line, the build and the run of all 15,275 engine tests are faster: 579 → 299 seconds. The build alone: 348 → 22 seconds | Done | `Cargo.toml`: `[profile.release-test]` | No |
 | Tests and measurements of 14 formats of letters, for example italic, underline, highlight, size and font. Random edits of all types are compared with a full layout | Done | `43d6e000b7` `83a9aad7e3`: `each_letter_format_is_shown_saved_and_undone.rs`, `edits_of_all_types_give_the_pages_of_a_full_layout.rs`, `measure/edits.rs`, `measure/formats.mjs` | No |
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |

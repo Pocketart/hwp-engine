@@ -15,7 +15,7 @@ const read = (name) => {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
 }
 const FAILED = '**failed**'
-const time = (value) => (value === undefined ? FAILED : show(value))
+const time = (value) => (value === undefined ? FAILED : value === null ? '–' : show(value))
 /** The median of all rounds. One round without a value makes the case a failed one. */
 const middle = (list) => (!list.length || list.includes(undefined) ? undefined : median(list))
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `| --- |${' ---: |'.repeat(head.length - 1)}`, ...rows.map((row) => `| ${row.join(' | ')} |`)].join('\n')
@@ -36,13 +36,27 @@ export const tables = {}
 
 if (program) {
   const steps = { open: 'Open the document', letter: 'A letter', return: 'A new paragraph', 'undo a return': 'Undo the new paragraph', bold: 'Bold, 3 letters',
-    'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste', save: 'Save as HWP', hwpx: 'Save as HWPX', draw: 'Draw all pages as SVG' }
+    'paste about two pages': 'Paste about two pages', 'undo the paste': 'Undo the paste', 'letter in a cell': 'A letter in a table', 'bold in a cell': 'Bold in a table, 3 letters', 'underline in a cell': 'Underline in a table, 3 letters',
+    'larger letters in a cell': 'Larger letters in a table, 3 letters', 'new row': 'A new row', 'delete the row': 'Delete the row', 'new table': 'A new table, 8 × 4',
+    'undo the new table': 'Undo the new table', save: 'Save as HWP', hwpx: 'Save as HWPX', draw: 'Draw all pages as SVG' }
   for (const [d, one] of program.documents.entries()) {
     const { place } = program.results[d][0][0]
     tables[`program-${one.name}`] = table([`${one.title}, ${pages(place.of)}`, ...program.packages.map((p) => p.name), 'HWP for Mac'],
-      Object.entries(steps).map(([key, name]) => [name, ...program.results[d].map((rounds) => time(middle(rounds.map((x) => x[key])))),
+      Object.entries(steps).filter(([key]) => program.results[d][0][0][key] !== null).map(([key, name]) => [name, ...program.results[d].map((rounds) => time(middle(rounds.map((x) => x[key])))),
         hancom.documents[one.file][key] ? show(median(hancom.documents[one.file][key])) : '–']))
   }
+}
+if (program) {
+  // The middle of the rounds for each page, because the two versions can have other pages.
+  const spread = (rounds) => {
+    const pages = {}
+    for (const round of rounds) for (const [page, ms] of round.letters) (pages[page] ??= []).push(ms)
+    const list = Object.values(pages).map((times) => median(times)).sort((a, b) => a - b)
+    return { median: median(list), slow: list[Math.floor(list.length * 0.9)], most: list.at(-1), slower: list.filter((ms) => ms > 16.7).length, count: list.length }
+  }
+  const shown = program.documents.flatMap((one, d) => (program.results[d][0][0].letters ? [[one, program.results[d].map(spread), program.results[d][0][0].place.of]] : []))
+  tables.letters = table(['A letter on many pages', 'Median', '90 % take less than', 'Slowest', 'Pages with more than 16.7 ms'],
+    shown.map(([one, both, count]) => [`${one.title}, ${pages(count)}`, ...['median', 'slow', 'most'].map((key) => pair(both.map((x) => x[key]))), both.map((x) => `${x.slower} of ${x.count}`).join(' → ')]))
 }
 if (speed) {
   const cases = { open: 'Open the document', first: 'Open it and show page 1', text: 'A letter in plain text, visible', textAll: 'A letter in plain text, with all pages',
@@ -54,8 +68,10 @@ if (speed) {
 if (formats) {
   for (const [d, one] of formats.documents.entries()) {
     const value = (where, name) => pair(formats.results[d].map((rounds) => middle(rounds.map((x) => x[where]?.[name]))))
-    tables[`formats-${one.name}`] = table([`${one.title}, ${pages(formats.results[d][0][0].pages)}`, 'In plain text', 'In a table cell'],
-      [FIRST, ...Object.keys(FORMATS), BATCH].map((name) => [name, value('text', name), value('cell', name)]))
+    const theirs = hancom.documents[one.file]
+    const program = (name) => { const list = theirs[name === 'Bold' ? 'bold' : name]; return list ? show(median(list)) : '–' }
+    tables[`formats-${one.name}`] = table([`${one.title}, ${pages(formats.results[d][0][0].pages)}`, 'In plain text', 'In a table cell', ...(theirs ? ['HWP for Mac, in plain text'] : [])],
+      [FIRST, ...Object.keys(FORMATS), BATCH].map((name) => [name, value('text', name), value('cell', name), ...(theirs ? [program(name)] : [])]))
   }
 }
 if (batch) {

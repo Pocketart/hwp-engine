@@ -4,7 +4,7 @@
 //! paragraph, a title and the lines for each other list. The first paragraph has the start of the field, the last one
 //! its end. Each line has the text, a tab and the page number.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
 use crate::document_core::queries::bookmark_query::{field_spans, orphan_end_of, BookmarkPlace};
@@ -277,7 +277,7 @@ impl DocumentCore {
         self.clear_heading_format(&mut lines[end], &formats);
         let shape = lines[end].para_shape_id;
         lines[end].para_shape_id = self.document.find_or_create_para_shape(shape, &formats.tab);
-        self.rebuild_resolved_styles();
+        self.take_new_formats();
         close_field(&mut lines[end], field_id);
         let count = lines.len();
         let list = &mut self.document.sections[section].paragraphs;
@@ -294,7 +294,8 @@ impl DocumentCore {
             .into_iter()
             .map(|(target, line)| (target, first + line))
             .collect();
-        self.settle_paragraphs(&place, para, &[para], Some(para + 1..para + 1 + count));
+        let new = para + 1..para + 1 + count;
+        self.settle_paragraphs(&place, para, &[para], Some((para + 1..para + 1, new)));
         self.settle_page_numbers(&command, &place, &entries);
         self.event_log.push(DocumentEvent::ParagraphInserted {
             section,
@@ -443,10 +444,10 @@ impl DocumentCore {
         move_field_end(&mut new, field_id);
         report.end_para = begin + new.len() - 1;
         let count = new.len();
-        list.splice(region, new);
+        list.splice(region.clone(), new);
         if !same_paragraphs {
             let first = begin.saturating_sub(1);
-            self.settle_paragraphs(&place, first, &[], Some(begin..begin + count));
+            self.settle_paragraphs(&place, first, &[], Some((region, begin..begin + count)));
         } else if !changed_places.is_empty() {
             self.settle_paragraphs(&place, begin, &changed_places, None);
         } else {
@@ -677,12 +678,19 @@ impl DocumentCore {
             );
             lines.push((style, shape, letters, link));
         }
-        self.rebuild_resolved_styles();
+        self.take_new_formats();
         Formats {
             tab,
             title,
             blank,
             lines,
+        }
+    }
+
+    /// Makes the styles correct after new formats that no paragraph of the document has yet.
+    fn take_new_formats(&mut self) {
+        if !self.take_styles_of_format(&[]) {
+            self.rebuild_resolved_styles();
         }
     }
 
@@ -729,15 +737,17 @@ impl DocumentCore {
     }
 
     /// Calculates the lines of these paragraphs and the positions after them. `start` is the first paragraph whose
-    /// position is correct. `changed` are old paragraphs with new text, `new` the new ones.
+    /// position is correct. `changed` are old paragraphs with new text. `replaced` are the places of the paragraphs that
+    /// are gone, and the places of the new ones.
     pub(crate) fn settle_paragraphs(
         &mut self,
         place: &BookmarkPlace,
         start: usize,
         changed: &[usize],
-        new: Option<Range<usize>>,
+        replaced: Option<(Range<usize>, Range<usize>)>,
     ) {
         let section = place.section;
+        let new = replaced.as_ref().map(|(_, new)| new.clone());
         self.document.sections[section].raw_stream = None;
         let all: Vec<usize> = changed
             .iter()
@@ -763,6 +773,12 @@ impl DocumentCore {
                 self.recalculate_cell_paragraph_vpos_by_path(section, place.para, path, para, None);
             }
             self.mark_cell_control_dirty(section, place.para, control);
+            // Other sections can show the same header.
+            if self.is_header_footer_control(section, place.para, control) {
+                self.recompose_section(section);
+            } else {
+                self.compose_paragraph_of_object(section, place.para);
+            }
         } else {
             let ends: Vec<Option<i32>> = changed
                 .iter()
@@ -788,18 +804,44 @@ impl DocumentCore {
                     &self.styles,
                     self.dpi,
                     hwp3_layout,
-                );
+                )
             };
+            let mut moved: BTreeSet<usize> = changed.iter().copied().collect();
             if new.is_some() {
-                recalculate(start, new, None);
+                moved.extend(recalculate(start, new, None));
             } else {
                 for (&para, end) in changed.iter().zip(ends) {
-                    recalculate(para, None, end);
+                    moved.extend(recalculate(para, None, end));
                 }
             }
+            self.compose_changed_paragraphs(section, start, &moved, replaced);
         }
-        self.recompose_section(section);
         self.paginate_if_needed();
+    }
+
+    /// Composes the new, the changed and the moved paragraphs of the text. The other ones stay.
+    fn compose_changed_paragraphs(
+        &mut self,
+        section: usize,
+        start: usize,
+        moved: &BTreeSet<usize>,
+        replaced: Option<(Range<usize>, Range<usize>)>,
+    ) {
+        let (old, new) = replaced.unwrap_or_default();
+        let paragraphs = self.document.sections[section].paragraphs.len();
+        // Someone can put paragraphs directly into the document. They do not have a composition yet.
+        if self.composed[section].len() + new.len() != paragraphs + old.len() {
+            self.recompose_section(section);
+            return;
+        }
+        if !(old.is_empty() && new.is_empty()) {
+            self.replace_composed_paragraphs(section, old, new.clone());
+            self.invalidate_page_tree_cache();
+        }
+        for &para in moved.iter().filter(|para| !new.contains(para)) {
+            self.recompose_paragraph(section, para);
+        }
+        self.mark_section_dirty_in_object(section, start);
     }
 
     /// The first line of a section starts below the space before its paragraph, which can have a new style.

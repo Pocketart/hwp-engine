@@ -23,6 +23,7 @@ export {
   isSupportedLocale,
   normalizeLocale,
   t,
+  textIn,
   type Catalog,
   type Locale,
   type MessageParams,

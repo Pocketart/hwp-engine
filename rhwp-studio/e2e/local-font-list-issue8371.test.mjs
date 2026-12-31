@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { assert, loadApp, runTest, setTestCase } from './helpers.mjs';
 
 runTest('로컬 글꼴 목록 검색', async ({ page }) => {
@@ -41,5 +42,6 @@ runTest('로컬 글꼴 목록 검색', async ({ page }) => {
     search.value = '';
     search.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  mkdirSync('../output/issue8371', { recursive: true });
   await page.screenshot({ path: '../output/issue8371/local-font-list-popup.png' });
 }, { skipLoadApp: true });

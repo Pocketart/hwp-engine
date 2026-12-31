@@ -349,7 +349,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
 
   return {
     id: PAGE_PANEL_ID,
-    title: t('command.page.setup.label'),
+    title: t('dialog.pageSetup.matchesPaperPreset.title'),
     defaultWidth: 300,
     mount,
     onVisibilityChange: (open) => {

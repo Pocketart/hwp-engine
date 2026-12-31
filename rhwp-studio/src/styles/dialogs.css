@@ -1265,3 +1265,11 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
     height: 100dvh;
   }
 }
+
+/* A small dialog with the fields of the side panels (ui/form-dialog.ts). */
+.form-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+}

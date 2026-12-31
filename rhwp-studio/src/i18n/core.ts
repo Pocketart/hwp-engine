@@ -100,6 +100,11 @@ export function originalText(key: string): string | undefined {
   return catalogs.get(DEFAULT_LOCALE)?.[key];
 }
 
+/** The text of a key in one language, for example for a search under two names. */
+export function textIn(locale: Locale, key: string): string | undefined {
+  return catalogs.get(locale)?.[key];
+}
+
 /** 현재 로케일에 해당 키의 번역이 실제로 있는지. 도구·디버깅용. */
 export function hasTranslation(key: string, locale: Locale = currentLocale): boolean {
   return catalogs.get(locale)?.[key] !== undefined;

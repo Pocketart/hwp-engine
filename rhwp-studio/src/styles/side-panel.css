@@ -30,7 +30,7 @@
   min-width: 0;
   min-height: 0;
   background: var(--color-surface);
-  border-left: 1px solid var(--ui-border-subtle);
+  border-inline-start: 1px solid var(--ui-border-subtle);
   color: var(--color-text);
 }
 
@@ -42,7 +42,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -3px;
+  inset-inline-start: -3px;
   width: 6px;
   cursor: col-resize;
   z-index: 1;
@@ -57,7 +57,8 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 4px 16px;
+  padding-block: 8px 4px;
+  padding-inline: 16px 8px;
 }
 
 .spl-title {
@@ -163,11 +164,11 @@
 
 .sp-select,
 .sp-length { position: relative; display: block; min-width: 0; }
-.sp-select > select { padding-right: 24px; appearance: none; text-overflow: ellipsis; cursor: pointer; }
-.sp-select > .tb-arrow { position: absolute; right: 8px; top: 10px; pointer-events: none; }
-.sp-length > .sp-input { padding-right: 34px; appearance: textfield; }
-.sp-length > .sp-input::-webkit-inner-spin-button { margin-right: -26px; }
-.sp-unit { position: absolute; right: 9px; top: 0; color: var(--color-text-muted); font-size: var(--font-size-base); line-height: 32px; pointer-events: none; }
+.sp-select > select { padding-inline-end: 24px; appearance: none; text-overflow: ellipsis; cursor: pointer; }
+.sp-select > .tb-arrow { position: absolute; inset-inline-end: 8px; top: 10px; pointer-events: none; }
+.sp-length > .sp-input { padding-inline-end: 34px; appearance: textfield; }
+.sp-length > .sp-input::-webkit-inner-spin-button { margin-inline-end: -26px; }
+.sp-unit { position: absolute; inset-inline-end: 9px; top: 0; color: var(--color-text-muted); font-size: var(--font-size-base); line-height: 32px; pointer-events: none; }
 
 .sp-choice { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-lg); background: var(--ui-toolbar); }
 

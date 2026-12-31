@@ -28,6 +28,7 @@ const toggleMemoView = async (page, cmd) => {
 };
 const open = async page => {
   await page.click('#menu-bar .menu-item[data-menu="insert"] .menu-title');
+  await page.hover('#menu-bar .md-sub:has([data-cmd="insert:comment"])');
   await page.click('#menu-bar .md-item[data-cmd="insert:comment"]');
   await page.waitForSelector('#memo-text');
 };

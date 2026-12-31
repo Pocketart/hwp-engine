@@ -10,7 +10,7 @@ import { PageSetupDialog } from '@/ui/page-setup-dialog';
 import { AboutDialog } from '@/ui/about-dialog';
 import { showSaveAs } from '@/ui/save-as-dialog';
 import { showConfirm } from '@/ui/confirm-dialog';
-import { showHwpSavePasswordDialog } from '@/ui/hwp-password-dialog';
+import { askPasswordChange, showHwpSavePasswordDialog } from '@/ui/hwp-password-dialog';
 import { showUnsavedChangesDialog } from '@/ui/unsaved-changes-dialog';
 import { showHmlSaveFormatDialog } from '@/ui/hml-save-format-dialog';
 import { showPdfSaveFormatDialog } from '@/ui/pdf-save-format-dialog';
@@ -315,13 +315,13 @@ async function promptSaveAsOptions(
   return { fileName: selection.fileName, password };
 }
 
-async function saveAsFormat(services: CommandServices, format: SaveFormat): Promise<void> {
+async function saveAsFormat(services: CommandServices, format: SaveFormat, ask = promptSaveAsOptions): Promise<void> {
   let password: string | null = null;
   let recoveryCipher: RecoveryCipher | null = null;
   const generation = services.wasm.documentGeneration;
   try {
     const sourceFormat = services.wasm.getSourceFormat();
-    const options = await promptSaveAsOptions(services, format);
+    const options = await ask(services, format);
     if (options === null) return;
     password = options.password;
     if (services.desktopFiles && password === null && isDesktopFormat(format)
@@ -389,6 +389,19 @@ async function saveAsFormat(services: CommandServices, format: SaveFormat): Prom
     if (services.wasm.recoveryCipher !== recoveryCipher) recoveryCipher?.dispose();
     password = '';
   }
+}
+
+/** 보안 > 문서 암호 설정, 문서 암호 변경 및 해제. The document is saved at once, because only a file has a password. */
+function savePassword(services: CommandServices, change: boolean): Promise<void> {
+  const format = services.wasm.getSourceFormat() === 'hwpx' ? 'hwpx' : 'hwp';
+  return saveAsFormat(services, format, async () => {
+    const fileName = fileNameForFormat(services.wasm.fileName, format);
+    const answer = change ? await askPasswordChange() : 'new';
+    if (answer === null) return null;
+    if (answer === 'remove') return { fileName, password: null };
+    const password = await showHwpSavePasswordDialog(fileName);
+    return password === null ? null : { fileName, password };
+  });
 }
 
 function reportSaveError(scope: string, error: unknown): void {
@@ -903,6 +916,20 @@ export const fileCommands: CommandDef[] = [
     async execute(services) {
       await saveAsFormat(services, 'hwpx');
     },
+  },
+  {
+    id: 'file:password',
+    opensDialog: true,
+    label: t('command.file.password.label'),
+    canExecute: (ctx) => ctx.hasDocument && !ctx.hasPassword,
+    execute: (services) => savePassword(services, false),
+  },
+  {
+    id: 'file:password-change',
+    opensDialog: true,
+    label: t('command.file.passwordChange.label'),
+    canExecute: (ctx) => ctx.hasDocument && ctx.hasPassword === true,
+    execute: (services) => savePassword(services, true),
   },
   {
     id: 'file:page-setup',

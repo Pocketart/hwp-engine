@@ -46,24 +46,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-exam -->
 | Korean exam, 20 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 405 | 302 | 473 |
+| Open the document | 408 | 307 | 473 |
 | A letter | 28 | 18 | 11 |
-| A new paragraph | 27 | 17 | 14 |
-| Undo the new paragraph | 26 | 17 | 23 |
-| Bold, 3 letters | 44 | 17 | 14 |
-| Paste about two pages | 39 | 21 | 38 |
-| Undo the paste | 61 | 17 | 45 |
-| A letter in a table | 27 | 17 | 12 |
-| Bold in a table, 3 letters | 43 | 17 | 16 |
-| Underline in a table, 3 letters | 43 | 17 | 15 |
-| Larger letters in a table, 3 letters | 42 | 16 | 23 |
-| A new row | 39 | 13 | 32 |
-| Delete the row | 39 | 13 | 29 |
-| A new table, 8 × 4 | 40 | 14 | 124 |
-| Undo the new table | 57 | 13 | 103 |
-| Save as HWP | 18 | 10 | 791 |
-| Save as HWPX | 423 | 22 | – |
-| Draw all pages as SVG | 1,446 | 839 | – |
+| A new paragraph | 29 | 17 | 14 |
+| Undo the new paragraph | 28 | 17 | 23 |
+| Bold, 3 letters | 45 | 18 | 14 |
+| Paste about two pages | 40 | 22 | 38 |
+| Undo the paste | 63 | 18 | 45 |
+| A letter in a table | 29 | 18 | 12 |
+| Bold in a table, 3 letters | 45 | 17 | 16 |
+| Underline in a table, 3 letters | 45 | 16 | 15 |
+| Larger letters in a table, 3 letters | 44 | 16 | 23 |
+| A new row | 41 | 14 | 32 |
+| Delete the row | 42 | 13 | 29 |
+| A new table, 8 × 4 | 42 | 15 | 124 |
+| Undo the new table | 60 | 14 | 103 |
+| Save as HWP | 19 | 11 | 791 |
+| Save as HWPX | 430 | 22 | – |
+| Draw all pages as SVG | 1,479 | 834 | – |
 <!-- end -->
 
 <picture>
@@ -74,24 +74,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-water -->
 | K-water request, 27 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 125 | 107 | 384 |
-| A letter | 8.6 | 7.2 | 11 |
-| A new paragraph | 17 | 7.4 | 13 |
-| Undo the new paragraph | 20 | 9.9 | 21 |
-| Bold, 3 letters | 37 | 10 | 13 |
-| Paste about two pages | 21 | 13 | 51 |
-| Undo the paste | 37 | 15 | 38 |
-| A letter in a table | 26 | 9.3 | 12 |
-| Bold in a table, 3 letters | 39 | 12 | 16 |
-| Underline in a table, 3 letters | 39 | 12 | 16 |
-| Larger letters in a table, 3 letters | 40 | 13 | 25 |
-| A new row | 43 | 12 | 31 |
-| Delete the row | 43 | 12 | 28 |
-| A new table, 8 × 4 | 35 | 7.2 | 114 |
-| Undo the new table | 38 | 9.8 | 94 |
-| Save as HWP | 11 | 8.0 | 324 |
-| Save as HWPX | 87 | 17 | – |
-| Draw all pages as SVG | 336 | 238 | – |
+| Open the document | 129 | 108 | 384 |
+| A letter | 9.0 | 7.4 | 11 |
+| A new paragraph | 18 | 7.9 | 13 |
+| Undo the new paragraph | 21 | 11 | 21 |
+| Bold, 3 letters | 39 | 11 | 13 |
+| Paste about two pages | 22 | 13 | 51 |
+| Undo the paste | 39 | 14 | 38 |
+| A letter in a table | 27 | 9.4 | 12 |
+| Bold in a table, 3 letters | 41 | 13 | 16 |
+| Underline in a table, 3 letters | 41 | 9.3 | 16 |
+| Larger letters in a table, 3 letters | 42 | 14 | 25 |
+| A new row | 45 | 13 | 31 |
+| Delete the row | 44 | 13 | 28 |
+| A new table, 8 × 4 | 36 | 7.8 | 114 |
+| Undo the new table | 39 | 9.8 | 94 |
+| Save as HWP | 11 | 8.1 | 324 |
+| Save as HWPX | 89 | 17 | – |
+| Draw all pages as SVG | 345 | 244 | – |
 <!-- end -->
 
 <picture>
@@ -102,24 +102,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-taxi -->
 | Taxi report, 173 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 402 | 293 | 633 |
-| A letter | 34 | 4.2 | 12 |
-| A new paragraph | 46 | 15 | 14 |
-| Undo the new paragraph | 46 | 15 | 23 |
-| Bold, 3 letters | 150 | 14 | 14 |
-| Paste about two pages | 48 | 34 | 53 |
-| Undo the paste | 143 | 49 | 46 |
-| A letter in a table | 39 | 7.2 | 12 |
-| Bold in a table, 3 letters | 153 | 17 | 16 |
-| Underline in a table, 3 letters | 153 | 17 | 16 |
-| Larger letters in a table, 3 letters | 155 | 19 | 26 |
-| A new row | 151 | 16 | 34 |
-| Delete the row | 151 | 16 | 31 |
-| A new table, 8 × 4 | 148 | 13 | 124 |
-| Undo the new table | 152 | 13 | 123 |
-| Save as HWP | 43 | 37 | 771 |
-| Save as HWPX | 310 | 97 | – |
-| Draw all pages as SVG | 1,628 | 1,267 | – |
+| Open the document | 416 | 299 | 633 |
+| A letter | 37 | 4.5 | 12 |
+| A new paragraph | 49 | 15 | 14 |
+| Undo the new paragraph | 48 | 15 | 23 |
+| Bold, 3 letters | 157 | 15 | 14 |
+| Paste about two pages | 51 | 36 | 53 |
+| Undo the paste | 149 | 50 | 46 |
+| A letter in a table | 42 | 7.8 | 12 |
+| Bold in a table, 3 letters | 160 | 19 | 16 |
+| Underline in a table, 3 letters | 161 | 7.9 | 16 |
+| Larger letters in a table, 3 letters | 161 | 19 | 26 |
+| A new row | 155 | 17 | 34 |
+| Delete the row | 156 | 17 | 31 |
+| A new table, 8 × 4 | 153 | 14 | 124 |
+| Undo the new table | 158 | 15 | 123 |
+| Save as HWP | 45 | 38 | 771 |
+| Save as HWPX | 316 | 98 | – |
+| Draw all pages as SVG | 1,660 | 1,288 | – |
 <!-- end -->
 
 <picture>
@@ -130,24 +130,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-waste -->
 | Waste plan, 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 403 | 285 | 749 |
-| A letter | 51 | 24 | 11 |
-| A new paragraph | 55 | 24 | 14 |
-| Undo the new paragraph | 55 | 24 | 26 |
-| Bold, 3 letters | 180 | 24 | 16 |
-| Paste about two pages | 59 | 49 | 53 |
-| Undo the paste | 183 | 65 | 48 |
-| A letter in a table | 51 | 5.9 | 13 |
-| Bold in a table, 3 letters | 180 | 23 | 15 |
-| Underline in a table, 3 letters | 181 | 22 | 15 |
-| Larger letters in a table, 3 letters | 182 | 22 | 25 |
-| A new row | 180 | 21 | 34 |
-| Delete the row | 179 | 20 | 29 |
-| A new table, 8 × 4 | 181 | 21 | 124 |
-| Undo the new table | 190 | 22 | 114 |
-| Save as HWP | 62 | 53 | 1,395 |
-| Save as HWPX | 484 | 168 | – |
-| Draw all pages as SVG | 2,467 | 1,834 | – |
+| Open the document | 410 | 293 | 749 |
+| A letter | 52 | 4.4 | 11 |
+| A new paragraph | 58 | 26 | 14 |
+| Undo the new paragraph | 57 | 26 | 26 |
+| Bold, 3 letters | 187 | 25 | 16 |
+| Paste about two pages | 62 | 49 | 53 |
+| Undo the paste | 189 | 68 | 48 |
+| A letter in a table | 54 | 6.1 | 13 |
+| Bold in a table, 3 letters | 187 | 22 | 15 |
+| Underline in a table, 3 letters | 189 | 5.8 | 15 |
+| Larger letters in a table, 3 letters | 188 | 23 | 25 |
+| A new row | 185 | 22 | 34 |
+| Delete the row | 184 | 21 | 29 |
+| A new table, 8 × 4 | 185 | 22 | 124 |
+| Undo the new table | 195 | 23 | 114 |
+| Save as HWP | 64 | 54 | 1,395 |
+| Save as HWPX | 484 | 169 | – |
+| Draw all pages as SVG | 2,482 | 1,822 | – |
 <!-- end -->
 
 <picture>
@@ -158,38 +158,37 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-giant -->
 | One giant table, 115 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 712 | 391 | 543 |
-| A letter | 256 | 6.1 | 20 |
-| A new paragraph | 256 | 70 | 27 |
-| Undo the new paragraph | 254 | 71 | 93 |
-| Bold, 3 letters | 255 | 70 | 27 |
-| Paste about two pages | 267 | 70 | 115 |
-| Undo the paste | 249 | 68 | 105 |
-| Save as HWP | 84 | 32 | 124 |
-| Save as HWPX | 92 | 41 | – |
-| Draw all pages as SVG | 818 | 558 | – |
+| Open the document | 726 | 391 | 543 |
+| A letter | 263 | 6.4 | 20 |
+| A new paragraph | 260 | 72 | 27 |
+| Undo the new paragraph | 261 | 73 | 93 |
+| Bold, 3 letters | 261 | 74 | 27 |
+| Paste about two pages | 272 | 73 | 115 |
+| Undo the paste | 254 | 69 | 105 |
+| Save as HWP | 86 | 32 | 124 |
+| Save as HWPX | 95 | 41 | – |
+| Draw all pages as SVG | 847 | 563 | – |
 <!-- end -->
 
 **What it shows.**
 
 - This fork is faster than rhwp in every row.
 - It is faster than HWP when it opens or saves a document, and when it changes a table. In the waste plan, a new table is about 6 times
-  faster, a letter in a table 2 times and a new row 1.6 times.
-- HWP is faster for a letter, a new paragraph and bold letters on this page of the waste plan, and for the last two in the giant table. These
-  are the next targets.
+  faster, a letter 2 times or more, an underline in a table 2.6 times and a new row 1.5 times.
+- HWP is faster for a new paragraph and bold letters in the waste plan and in the giant table. These are the next targets.
+- HWP is also faster for a letter in the exam paper. The page is full of small letters, and most of the time is for the paint.
 - The first paste after a format measures all tables again: 49 ms in the waste plan.
 
 **The time of a letter depends on its place.** If the letter moves no line, this fork keeps all pages. It makes the pages of the section again
-if a line moves, or if the paragraph has an object or a page break. The line on page 146 of the waste plan has a page break. This table has the
-first plain text on 40 pages from the start to the end of each document, or on all pages of a shorter one:
+if a line moves, or if the paragraph has a table, a picture or another object. This table has the first plain text on 40 pages from the start to the end of each document, or on all pages of a shorter one:
 
 <!-- table letters -->
 | A letter on many pages | Median | 90 % take less than | Slowest | Pages with more than 16.7 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Korean exam, 20 pages | 26 → **19** | 56 → **48** | 170 → **157** | 18 of 20 → 14 of 20 |
-| K-water request, 27 pages | 17 → **6.8** | 22 → **10** | 29 → **15** | 12 of 24 → 0 of 24 |
-| Taxi report, 173 pages | 36 → **6.6** | 40 → **19** | 41 → **20** | 25 of 27 → 6 of 29 |
-| Waste plan, 252 pages | 16 → **6.1** | 53 → **26** | 57 → **29** | 15 of 34 → 5 of 33 |
+| Korean exam, 20 pages | 27 → **18** | 58 → **50** | 174 → **159** | 18 of 20 → 11 of 20 |
+| K-water request, 27 pages | 18 → **6.5** | 23 → **8.8** | 26 → **10** | 15 of 24 → 0 of 24 |
+| Taxi report, 173 pages | 38 → **6.1** | 42 → **7.2** | 44 → **11** | 25 of 27 → 0 of 29 |
+| Waste plan, 252 pages | 16 → **6.2** | 57 → **9.3** | 59 → **29** | 16 of 34 → 1 of 33 |
 <!-- end -->
 
 ## 2. One edit in the editor
@@ -240,69 +239,70 @@ times of the engines have no painting. HWP has no key for the formats without a 
 <!-- table formats-exam -->
 | Korean exam, 20 pages | In plain text | In a table cell | HWP for Mac, in plain text |
 | --- | ---: | ---: | ---: |
-| Bold, the first edit after the file is opened | 27 → **4.2** | 10 → **3.6** | – |
-| Bold | 27 → **1.3** | 10 → **1.3** | 14 |
-| Italic | 27 → **1.3** | 10 → **1.3** | 14 |
-| Underline | 27 → **0.1** | 10 → **1.3** | 13 |
-| Strikethrough | 27 → **0.1** | 10 → **1.3** | – |
-| Highlight | 27 → **0.1** | 10 → **1.3** | – |
-| Color of the text | 27 → **0.1** | 10 → **1.3** | 16 |
-| Larger letters | 28 → **1.5** | 11 → **2.7** | 15 |
-| Smaller letters | 28 → **1.4** | 11 → **2.6** | 14 |
-| A font of the document | 27 → **1.3** | 10 → **1.3** | – |
-| A new font | 28 → **1.3** | 11 → **1.4** | 13 |
-| Superscript | 27 → **1.2** | 10 → **1.3** | 14 |
-| Narrow letters | 28 → **1.3** | 11 → **1.3** | 13 |
-| More space between letters | 28 → **1.3** | 11 → **1.3** | 12 |
-| Plain letters again | 27 → **1.3** | 11 → **1.3** | – |
-| 1,000 formats of all types in one batch | 2,110 → **84** | 2,173 → **64** | – |
+| Bold, the first edit after the file is opened | 28 → **4.6** | 11 → **4.0** | – |
+| Bold | 28 → **1.5** | 11 → **1.4** | 14 |
+| Italic | 29 → **1.3** | 11 → **1.3** | 14 |
+| Underline | 28 → **0.1** | 11 → **0.1** | 13 |
+| Strikethrough | 28 → **0.1** | 11 → **0.1** | – |
+| Highlight | 28 → **0.1** | 11 → **0.1** | – |
+| Color of the text | 29 → **0.1** | 11 → **0.09** | 16 |
+| Larger letters | 29 → **1.5** | 12 → **2.8** | 15 |
+| Smaller letters | 29 → **1.5** | 12 → **2.7** | 14 |
+| A font of the document | 28 → **1.4** | 11 → **1.4** | – |
+| A new font | 30 → **1.4** | 12 → **1.6** | 13 |
+| Superscript | 29 → **1.4** | 11 → **1.3** | 14 |
+| Narrow letters | 29 → **1.4** | 12 → **1.4** | 13 |
+| More space between letters | 29 → **1.3** | 12 → **1.4** | 12 |
+| Plain letters again | 29 → **1.3** | 11 → **1.4** | – |
+| 1,000 formats of all types in one batch | 2,227 → **89** | 2,285 → **68** | – |
 <!-- end -->
 
 <!-- table formats-analysis -->
 | Analysis with long tables, 82 pages | In plain text | In a table cell |
 | --- | ---: | ---: |
-| Bold, the first edit after the file is opened | 144 → **22** | 139 → **49** |
-| Bold | 145 → **17** | 139 → **13** |
-| Italic | 140 → **17** | 141 → **15** |
-| Underline | 140 → **17** | 142 → **15** |
-| Strikethrough | 140 → **17** | 142 → **15** |
-| Highlight | 139 → **17** | 142 → **15** |
-| Color of the text | 139 → **17** | 140 → **15** |
-| Larger letters | 140 → **17** | 141 → **15** |
-| Smaller letters | 140 → **17** | 143 → **15** |
-| A font of the document | 142 → **17** | 139 → **15** |
-| A new font | 143 → **17** | 141 → **15** |
-| Superscript | 139 → **17** | 140 → **15** |
-| Narrow letters | 141 → **17** | 140 → **15** |
-| More space between letters | 140 → **16** | 140 → **15** |
-| Plain letters again | 140 → **16** | 139 → **15** |
-| 1,000 formats of all types in one batch | 1,570 → **81** | 1,849 → **107** |
+| Bold, the first edit after the file is opened | 151 → **21** | 149 → **51** |
+| Bold | 152 → **17** | 150 → **14** |
+| Italic | 152 → **17** | 150 → **15** |
+| Underline | 148 → **17** | 151 → **16** |
+| Strikethrough | 146 → **17** | 146 → **15** |
+| Highlight | 145 → **17** | 144 → **15** |
+| Color of the text | 147 → **18** | 145 → **15** |
+| Larger letters | 146 → **17** | 146 → **15** |
+| Smaller letters | 148 → **17** | 147 → **15** |
+| A font of the document | 147 → **17** | 145 → **15** |
+| A new font | 147 → **17** | 146 → **16** |
+| Superscript | 145 → **17** | 146 → **15** |
+| Narrow letters | 147 → **17** | 146 → **15** |
+| More space between letters | 148 → **17** | 147 → **15** |
+| Plain letters again | 147 → **17** | 144 → **15** |
+| 1,000 formats of all types in one batch | 1,673 → **83** | 1,875 → **111** |
 <!-- end -->
 
 <!-- table formats-waste -->
 | Waste plan, 252 pages | In plain text | In a table cell | HWP for Mac, in plain text |
 | --- | ---: | ---: | ---: |
-| Bold, the first edit after the file is opened | 179 → **40** | 178 → **80** | – |
-| Bold | 181 → **19** | 181 → **17** | 16 |
-| Italic | 184 → **19** | 180 → **17** | 15 |
-| Underline | 185 → **0.2** | 193 → **17** | 15 |
-| Strikethrough | 182 → **0.2** | 183 → **17** | – |
-| Highlight | 187 → **0.2** | 186 → **17** | – |
-| Color of the text | 185 → **0.2** | 184 → **17** | 18 |
-| Larger letters | 182 → **19** | 183 → **17** | 18 |
-| Smaller letters | 188 → **19** | 183 → **19** | 17 |
-| A font of the document | 182 → **19** | 179 → **18** | – |
-| A new font | 191 → **19** | 181 → **18** | 14 |
-| Superscript | 186 → **19** | 179 → **17** | 16 |
-| Narrow letters | 181 → **19** | 181 → **17** | 14 |
-| More space between letters | 181 → **20** | 179 → **17** | 15 |
-| Plain letters again | 180 → **19** | 180 → **18** | – |
-| 1,000 formats of all types in one batch | 2,136 → **175** | 2,070 → **215** | – |
+| Bold, the first edit after the file is opened | 184 → **44** | 187 → **85** | – |
+| Bold | 189 → **20** | 194 → **18** | 16 |
+| Italic | 194 → **21** | 194 → **18** | 15 |
+| Underline | 193 → **0.2** | 194 → **0.2** | 15 |
+| Strikethrough | 190 → **0.2** | 193 → **0.2** | – |
+| Highlight | 190 → **0.2** | 193 → **0.2** | – |
+| Color of the text | 193 → **0.2** | 193 → **0.2** | 18 |
+| Larger letters | 192 → **21** | 194 → **18** | 18 |
+| Smaller letters | 193 → **21** | 194 → **18** | 17 |
+| A font of the document | 191 → **21** | 191 → **18** | – |
+| A new font | 194 → **21** | 192 → **18** | 14 |
+| Superscript | 191 → **21** | 191 → **18** | 16 |
+| Narrow letters | 192 → **21** | 192 → **18** | 14 |
+| More space between letters | 192 → **21** | 193 → **18** | 15 |
+| Plain letters again | 191 → **21** | 190 → **18** | – |
+| 1,000 formats of all types in one batch | 2,502 → **186** | 2,334 → **220** | – |
 <!-- end -->
 
-**What it shows.** In the waste plan, a format takes 17 to 20 ms, and about 180 ms in rhwp. An underline, a strikethrough, a highlight or a color moves
-no letter, so it takes 0.2 ms in plain text. In a cell it still lays out the section again. HWP takes 14 to 18 ms for each format, so it is
-faster for bold, size and font, and slower for an underline or a color.
+**What it shows.** In the waste plan, a format takes 18 to 21 ms, and about 190 ms in rhwp. An underline, a strikethrough, a highlight or a color moves
+no letter, so it takes 0.2 ms in plain text and in a cell. In the analysis, it still lays out the section again, because the engine rounds
+the width of each group of letters. HWP takes 14 to 18 ms for each format, so it is faster for bold, size and font, and slower for an
+underline or a color.
 
 ## 4. An agent that makes many edits
 

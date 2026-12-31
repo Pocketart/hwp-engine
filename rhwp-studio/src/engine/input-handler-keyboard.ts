@@ -36,6 +36,7 @@ import { t } from '@/i18n/index';
 import {
   pasteTextInFootnote, pasteTextWithoutFormat, textWithoutObjectName,
 } from './plain-text-clipboard';
+import { copyClipboard, readPlaceFormat, takePlaceFormat, type PasteMode, type PlaceFormat } from './paste-format';
 
 const RHWP_CLIPBOARD_MARKER_RE = /<!--\s*rhwp-studio-clipboard:([A-Za-z0-9._:-]+)\s*-->/;
 const PAGINATION_BOUNDARY_KEYS = new Set([
@@ -2055,7 +2056,9 @@ export function onCut(this: any, e: ClipboardEvent): void {
 
 
 export function onPaste(this: any, e: ClipboardEvent): void {
-  const plain = this.takePlainPaste?.() === true;
+  const mode: PasteMode = this.takePasteMode?.() ?? 'keep';
+  const plain = mode === 'plain';
+  this.pasteSource = null;
   if (!this.active) return;
   e.preventDefault();
   if (this.cursor.hasSelection() && this.canDeleteSelectionInFormMode?.() === false) return;
@@ -2101,11 +2104,17 @@ export function onPaste(this: any, e: ClipboardEvent): void {
     if (text) pasteTextInFootnote.call(this, text);
     return;
   }
+  const hasFormat = html !== '' || this.wasm.hasInternalClipboard();
+  if (clipboardData && hasFormat) {
+    this.pasteSource = { data: copyClipboard(clipboardData), at: pos, replaced: hasSelection ? this.cursor.getSelectionOrdered() : null };
+  }
   if (plain) {
     if (this.cursor.isInCellSelectionMode()) this.exitCellSelectionMode();
     pasteTextWithoutFormat.call(this, text, hasSelection);
+    offerPasteChoice.call(this, mode);
     return;
   }
+  const place = mode === 'match' ? readPlaceFormat.call(this) : null;
   const hasCurrentInternalMarker = hasCurrentRhwpClipboardMarker(this, html);
   const internalClipboardText = this.wasm.getClipboardText?.() || '';
   const hasMatchingInternalControlText =
@@ -2167,10 +2176,13 @@ export function onPaste(this: any, e: ClipboardEvent): void {
         if (parsed.containsField === true) {
           this.pastedFieldEndOutsidePending = true;
         }
-        return positionAfterPasteResult(p, parsed);
+        const end = positionAfterPasteResult(p, parsed);
+        if (place) takePlaceFormat(wasm, p, end, place);
+        return end;
       }
       return p;
     }});
+    offerPasteChoice.call(this, mode);
     return;
   }
 
@@ -2198,7 +2210,7 @@ export function onPaste(this: any, e: ClipboardEvent): void {
     // 기본 글꼴로 떨어지고 줄바꿈·쪽수가 어긋난다(표 셀 글자가 행 높이에 잘려 보이던 원인).
     // 실패하면 조용히 종전 HTML 경로로 되돌아간다 — 워드·엑셀·파워포인트에는 이 주석이 없다.
     const model = extractHwpJsonModel(html);
-    if (model && pasteHwpJsonModel.call(this, model, hasSelection)) return;
+    if (model && pasteHwpJsonModel.call(this, model, hasSelection, mode, place)) return;
     // 한글은 그림을 HTML 에 file:/// 로만 적고 실제 픽셀은 같은 클립보드의
     // text/rtf 안에 둔다. 그 경우에만 RTF 에서 그림을 꺼내 data URI 로 채운 뒤 붙여넣는다.
     if (needsRtfImageInlining(html, rtf)) {
@@ -2209,11 +2221,11 @@ export function onPaste(this: any, e: ClipboardEvent): void {
         } catch (error) {
           console.warn('[paste] RTF 그림 삽입 실패 — 그림 없이 붙여넣기:', error);
         }
-        pasteExternalHtml.call(this, merged, text, hasSelection);
+        pasteExternalHtml.call(this, merged, text, hasSelection, mode, place);
       })();
       return;
     }
-    pasteExternalHtml.call(this, liftImagesToBlockLevel(html), text, hasSelection);
+    pasteExternalHtml.call(this, liftImagesToBlockLevel(html), text, hasSelection, mode, place);
     return;
   }
 
@@ -2243,7 +2255,7 @@ export function extractHwpJsonModel(html: string): string | null {
  * 문서 모델 붙여넣기. 코어가 이 경로를 못 다루면 false 를 돌려
  * 호출한 쪽이 종전 HTML 경로로 되돌아가게 한다.
  */
-function pasteHwpJsonModel(this: any, model: string, hasSelection: boolean): boolean {
+function pasteHwpJsonModel(this: any, model: string, hasSelection: boolean, mode: PasteMode, place: PlaceFormat | null): boolean {
   // 코어가 모르는 제어문자(누름틀 등)가 있으면 코어를 부르지 않는다 — 실패가 명령 오류
   // 경계를 거치는 동안 뒤이은 HTML 붙여넣기까지 거절돼 아무것도 붙지 않던 것.
   const unsupported = unsupportedHwpJsonControls(model);
@@ -2268,19 +2280,22 @@ function pasteHwpJsonModel(this: any, model: string, hasSelection: boolean): boo
         const parsed = JSON.parse(result);
         if (!parsed.ok) return undefined;
         ok = true;
-        return positionAfterPasteResult(p, parsed);
+        const end = positionAfterPasteResult(p, parsed);
+        if (place) takePlaceFormat(wasm, p, end, place);
+        return end;
       },
     });
   } catch (error) {
     console.warn('[paste] 문서모델 붙여넣기 실패 — HTML 경로로 되돌아감:', error);
     return false;
   }
-  if (!ok) console.debug('[paste] 문서모델 경로 미적용 — HTML 경로로 되돌아감');
+  if (ok) offerPasteChoice.call(this, mode);
+  else console.debug('[paste] 문서모델 경로 미적용 — HTML 경로로 되돌아감');
   return ok;
 }
 
 /** jb: 외부 HTML 붙여넣기 본체 — 코어 정리 → pasteHtml → 실패 시 text/plain 폴백. */
-function pasteExternalHtml(this: any, html: string, text: string, hasSelection: boolean): void {
+function pasteExternalHtml(this: any, html: string, text: string, hasSelection: boolean, mode: PasteMode, place: PlaceFormat | null): void {
   const htmlForCore = sanitizeOfficeHtmlForCore(html);
   console.debug(`[paste] HTML 붙여넣기 시작: 원본 ${html.length}자 → 정리 ${htmlForCore.length}자, img ${(htmlForCore.match(/<img\b/gi) ?? []).length}개`);
   let htmlPasted = false;
@@ -2309,7 +2324,9 @@ function pasteExternalHtml(this: any, html: string, text: string, hasSelection: 
       console.debug('[paste] pasteHtml 결과:', String(result).slice(0, 200));
       if (parsed.ok) {
         htmlPasted = true;
-        return positionAfterPasteResult(p, parsed);
+        const end = positionAfterPasteResult(p, parsed);
+        if (place) takePlaceFormat(wasm, p, end, place);
+        return end;
       }
       console.warn('[paste] HTML 가져오기 거절(ok=false) — 텍스트로 폴백:', parsed.error ?? parsed);
       return p;
@@ -2317,9 +2334,15 @@ function pasteExternalHtml(this: any, html: string, text: string, hasSelection: 
   } catch (error) {
     console.warn('[paste] HTML 붙여넣기 실패 — 텍스트로 폴백:', error);
   }
-  if (!htmlPasted && text) {
+  if (htmlPasted) offerPasteChoice.call(this, mode);
+  else if (text) {
     pastePlainText.call(this, text, hasSelection && !selectionConsumed);
   }
+}
+
+/** Content with a format can have another look. A small button at its end offers that (ui/paste-choice.ts). */
+function offerPasteChoice(this: any, mode: PasteMode): void {
+  if (this.pasteSource) this.eventBus.emit('content-pasted', mode);
 }
 
 /** Puts the picture of the clipboard into the text at the caret, also in a table cell. */

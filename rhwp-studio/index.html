@@ -74,6 +74,8 @@
             <div class="md-item" data-cmd="edit:copy"><span class="md-icon icon-copy"></span><span class="md-label" data-i18n="command.edit.copy.label">복사하기</span></div>
             <div class="md-item" data-cmd="edit:copy-plain"><span class="md-icon icon-copy"></span><span class="md-label" data-i18n="command.edit.copyPlain.label">서식 없이 복사하기</span></div>
             <div class="md-item" data-cmd="edit:paste"><span class="md-icon icon-paste"></span><span class="md-label" data-i18n="command.edit.paste.label">붙이기</span></div>
+            <div class="md-item disabled" data-cmd="edit:paste-special"><span class="md-icon icon-paste"></span><span class="md-label" data-i18n="command.edit.pasteSpecial.label">골라 붙이기...</span></div>
+            <div class="md-item disabled" data-cmd="edit:paste-match"><span class="md-icon icon-paste-match"></span><span class="md-label" data-i18n="command.edit.pasteMatch.label">붙여넣고 스타일 적용</span></div>
             <div class="md-item" data-cmd="edit:paste-plain"><span class="md-icon icon-paste"></span><span class="md-label" data-i18n="command.edit.pastePlain.label">서식 없이 붙이기</span></div>
             <div class="md-item disabled" data-cmd="edit:format-copy"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatCopy.label">모양 복사</span></div>
             <div class="md-item disabled" data-cmd="edit:format-paste"><span class="md-icon icon-format-copy"></span><span class="md-label" data-i18n="command.edit.formatPaste.label">모양 붙여넣기</span></div>
@@ -504,6 +506,16 @@
         </div>
         <div class="tb-group" data-gives-way="first">
           <button type="button" class="tb-btn" data-cmd="file:print" title="인쇄 (Ctrl+P)" data-i18n-title="ui.tbPrint.tooltip"><span class="icon icon-print" aria-hidden="true"></span></button>
+          <span class="tb-split">
+            <button type="button" class="tb-btn" data-cmd="edit:paste" title="붙이기 (Ctrl+V)" data-i18n-title="ui.tbPaste.tooltip"><span class="icon icon-paste" aria-hidden="true"></span></button>
+            <span id="paste-dropdown" class="drop-down">
+              <button type="button" class="tb-btn tb-only-arrow" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-paste-panel" title="붙이기 선택" data-i18n-title="ui.pasteChoice.title"><span class="tb-arrow" aria-hidden="true"></span></button>
+              <div id="tb-paste-panel" class="dd-panel" role="menu" aria-label="붙이기 선택" data-i18n-aria-label="ui.pasteChoice.title">
+                <button type="button" class="dd-item" data-cmd="edit:paste" data-closes role="menuitem"><span class="icon icon-paste" aria-hidden="true"></span><span class="dd-label" data-i18n="ui.pasteChoice.keep">원본 형식 유지</span></button>
+                <button type="button" class="dd-item" data-cmd="edit:paste-match" data-closes role="menuitem"><span class="icon icon-paste-match" aria-hidden="true"></span><span class="dd-label" data-i18n="command.edit.pasteMatch.label">붙여넣고 스타일 적용</span></button>
+                <button type="button" class="dd-item" data-cmd="edit:paste-plain" data-closes role="menuitem"><span class="icon icon-paste-plain" aria-hidden="true"></span><span class="dd-label" data-i18n="command.edit.pastePlain.label">서식 없이 붙이기</span></button>
+              </div>
+            </span>
           </span>
           <button type="button" class="tb-btn" data-cmd="edit:format-copy" title="모양 복사 (Alt+C)" data-i18n-title="command.edit.formatCopy.tooltip" aria-pressed="false"><span class="icon icon-format-copy" aria-hidden="true"></span></button>
         </div>
@@ -627,14 +639,24 @@
             <div id="bullet-popup" class="dd-panel bullet-popup" role="group" aria-label="글머리표" data-i18n-aria-label="ui.tbBullet.tooltip"></div>
           </span>
         </div>
+        <div class="tb-group" data-gives-way="first">
+          <span id="columns-dropdown" class="drop-down">
+            <button type="button" class="tb-btn tb-with-arrow" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-columns-panel" title="단" data-i18n-title="menu.page.columns"><span class="icon icon-columns" aria-hidden="true"></span><span class="tb-arrow" aria-hidden="true"></span></button>
+            <div id="tb-columns-panel" class="dd-panel" role="menu" aria-label="단" data-i18n-aria-label="menu.page.columns">
+              <button type="button" class="dd-item" data-cmd="page:col-1" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-1" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.col1.label">하나</span></button>
+              <button type="button" class="dd-item" data-cmd="page:col-2" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-2" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.col2.label">둘</span></button>
+              <button type="button" class="dd-item" data-cmd="page:col-3" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-3" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.col3.label">셋</span></button>
+              <div class="dd-sep" role="separator"></div>
+              <button type="button" class="dd-item" data-cmd="page:col-settings" data-closes role="menuitem"><span class="icon icon-obj-props" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.colSettings.label">단 설정...</span></button>
+            </div>
+          </span>
+        </div>
         <div class="tb-group">
           <button type="button" class="tb-btn" data-cmd="format:indent-decrease" title="왼쪽 여백 줄이기" data-i18n-title="command.format.indentDecrease.label"><span class="icon icon-indent-less" aria-hidden="true"></span></button>
           <button type="button" class="tb-btn" data-cmd="format:indent-increase" title="왼쪽 여백 늘리기" data-i18n-title="command.format.indentIncrease.label"><span class="icon icon-indent-more" aria-hidden="true"></span></button>
         </div>
         <div class="tb-group">
           <button type="button" class="tb-btn" data-cmd="format:clear" title="글자 서식 지우기" data-i18n-title="command.format.clear.label"><span class="icon icon-clear-format" aria-hidden="true"></span></button>
-        </div>
-          </span>
         </div>
       </div>
 

@@ -58,6 +58,7 @@ import * as _picture from './input-handler-picture';
 import { PictureCropMode } from './picture-crop-mode';
 import { readSelectedText, writePlainText } from './plain-text-clipboard';
 import { readClipboardAsPaste } from './clipboard-read';
+import { repaste, type PasteMode, type PasteSource } from './paste-format';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
 import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
@@ -79,7 +80,7 @@ const DRAG_SCROLL_EDGE_PX = 48;
 const DRAG_SCROLL_MIN_STEP_PX = 2;
 const DRAG_SCROLL_MAX_STEP_PX = 20;
 /** The browser has this time to start the paste after its key. A later paste is a usual one. */
-const PLAIN_PASTE_WAIT_MS = 1000;
+const PASTE_WAIT_MS = 1000;
 const DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS = 120;
 // 최초 입력의 paint 기회를 확보하고 반복 입력이 이 추가 예약 지연을 연장하지 않게 한다.
 const DOCUMENT_PAGINATION_INITIAL_START_DELAY_MS = 100;
@@ -582,7 +583,9 @@ export class InputHandler {
   private onInputBlurBound: () => void;
   private onCopyBound: (e: ClipboardEvent) => void;
   /** Until this time, a paste of the browser is one without format. */
-  private plainPasteUntil = 0;
+  private pasteMode: { mode: PasteMode; until: number } = { mode: 'keep', until: 0 };
+  /** The content of the last paste, or null if it has only one look. */
+  private pasteSource: PasteSource | null = null;
   private onCutBound: (e: ClipboardEvent) => void;
   private onPasteBound: (e: ClipboardEvent) => void;
   private onContextMenuBound: (e: MouseEvent) => void;
@@ -6064,20 +6067,19 @@ export class InputHandler {
 
   /**
    * The paste command of the menus. An extension can start the paste of the browser, a web page reads the clipboard.
-   * With `plain`, only the text goes into the document. It gets the format of the text at the caret.
+   * `match` gives the content the format of the place, and `plain` pastes only the text.
    */
-  performPaste(plain = false): void {
+  performPaste(mode: PasteMode = 'keep'): void {
     if (this.editMode === 'form') return;
     this.focusTextarea();
-    this.nextPasteIsPlain(plain);
+    this.nextPasteIs(mode);
     if (document.execCommand('paste')) return;
     readClipboardAsPaste(navigator.clipboard).then((event) => {
-      this.nextPasteIsPlain(plain);
-      this.onPasteBound(event);
+      this.pasteNow(event, mode);
     }, (err) => {
       console.warn('[InputHandler] The clipboard cannot be read:', err);
       showToast({
-        message: t(plain ? 'command.edit.pastePlain.blocked' : 'command.edit.paste.blocked'), durationMs: 5000,
+        message: t(mode === 'plain' ? 'command.edit.pastePlain.blocked' : 'command.edit.paste.blocked'), durationMs: 5000,
       });
     });
   }
@@ -6086,21 +6088,29 @@ export class InputHandler {
   expectPlainPaste(event: KeyboardEvent): void {
     if (/^Apple/.test(navigator.vendor)) {
       event.preventDefault();
-      this.performPaste(true);
+      this.performPaste('plain');
       return;
     }
-    this.nextPasteIsPlain(true);
+    this.nextPasteIs('plain');
   }
 
-  private nextPasteIsPlain(plain: boolean): void {
-    this.plainPasteUntil = plain ? performance.now() + PLAIN_PASTE_WAIT_MS : 0;
+  private nextPasteIs(mode: PasteMode): void {
+    this.pasteMode = { mode, until: performance.now() + PASTE_WAIT_MS };
   }
 
-  /** Tells if the paste that comes now is one without format. The next paste is again a usual one. */
-  private takePlainPaste(): boolean {
-    const plain = performance.now() < this.plainPasteUntil;
-    this.plainPasteUntil = 0;
-    return plain;
+  private pasteNow(event: ClipboardEvent, mode: PasteMode): void {
+    this.nextPasteIs(mode);
+    this.onPasteBound(event);
+  }
+
+  /** Gives the content of the last paste another look: its own format, that of the place, or none. */
+  repaste(mode: PasteMode): void { repaste.call(this, mode); }
+
+  /** The way of the paste that comes now. The next paste is again a usual one. */
+  private takePasteMode(): PasteMode {
+    const { mode, until } = this.pasteMode;
+    this.pasteMode = { mode: 'keep', until: 0 };
+    return performance.now() < until ? mode : 'keep';
   }
 
   /** 잘라내기 (커맨드 시스템용 — 컨텍스트 메뉴/도구 상자에서 호출) */

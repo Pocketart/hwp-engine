@@ -27,6 +27,8 @@ import { reviewPanel } from '@/ui/review-panel';
 import { initOutlinePanel } from '@/ui/outline-panel';
 import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
+import { initPasteChoice } from '@/ui/paste-choice';
+import { columnCommand } from '@/command/columns';
 import { MenuBar } from '@/ui/menu-bar';
 import { initThemeSwitch } from '@/ui/theme-switch';
 import { initDocumentName } from '@/ui/document-name';
@@ -898,7 +900,10 @@ async function initialize(): Promise<void> {
       },
     });
 
-    initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor));
+    initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor), () => {
+      const section = inputHandler?.getCursorPosition().sectionIndex;
+      return section === undefined || wasm.pageCount === 0 ? null : columnCommand(wasm.getColumnDef(section));
+    });
     initContextTools(document.getElementById('context-tools'), {
       eventBus,
       dispatcher,
@@ -909,6 +914,7 @@ async function initialize(): Promise<void> {
       canCrop: () => !inputHandler?.isMultiPictureSelection() && inputHandler?.getSelectedPictureRef()?.type === 'image',
     });
     if (chromeMode !== 'embed') {
+      initPasteChoice(document.getElementById('scroll-content')!, eventBus, (mode) => inputHandler?.repaste(mode));
       initOutlinePanel({
         eventBus,
         source: () => (wasm.pageCount > 0 ? wasm : null),

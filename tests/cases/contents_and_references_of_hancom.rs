@@ -378,6 +378,40 @@ fn an_update_of_the_references_of_hancom_changes_nothing() {
     }
 }
 
+/// References between all lists of paragraphs: the body, cells, text boxes, headers and notes, with the content "above or
+/// below". And references to headings and captions with several paragraphs, line breaks, tabs and special spaces. Hancom's
+/// program wrote their text when it opened the file. It wrote `?` where it has no text.
+#[test]
+fn the_text_of_a_reference_is_the_one_of_hancom() {
+    for (name, count) in [
+        ("hancom-mac-positions", 144),
+        ("hancom-mac-positions-2", 120),
+        ("hancom-mac-reference-texts", 1),
+    ] {
+        let mut doc = open(&format!("samples/contents_and_references/{name}.hwpx"));
+        let before = doc.cross_references_native();
+        let report = doc.update_cross_references_native().unwrap();
+        eprintln!(
+            "{name}: {} {} {}",
+            report.total,
+            report.changed,
+            report.unresolved.len()
+        );
+        let mut same = 0;
+        for (before, after) in before.iter().zip(doc.cross_references_native()) {
+            if before.text != after.text || before.text == "?" {
+                eprintln!(
+                    "{:?} -> {:?} {:?} {:?} found {} place {:?}",
+                    before.text, after.text, before.kind, before.content, after.found, before.place
+                );
+            } else {
+                same += 1;
+            }
+        }
+        assert!(same >= count, "{name}: {same}");
+    }
+}
+
 #[test]
 fn a_new_reference_is_equal_to_the_one_of_hancom() {
     /// The field, without its own number.

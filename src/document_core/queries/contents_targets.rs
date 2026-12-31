@@ -196,10 +196,10 @@ impl DocumentCore {
         place: &BookmarkPlace,
         offset: usize,
     ) -> u32 {
-        if place.header_footer.is_some() {
-            return 0;
-        }
         let first = self.shown_page_of(pages, place, None);
+        if place.header_footer.is_some() {
+            return first;
+        }
         let (section, para) = (place.section, place.para);
         if let Some(&(control, cell, inner)) = place.cell_path.first() {
             if place.cell_path.len() > 1 {
@@ -581,9 +581,24 @@ pub(crate) fn heading_text(paragraph: &Paragraph) -> String {
     one_line(paragraph, false)
 }
 
+/// The text of a caption as Hancom's program writes it into a reference: all paragraphs without a space between them.
+pub(crate) fn caption_text(caption: &Caption) -> String {
+    let paragraphs = caption.paragraphs.iter();
+    paragraphs.map(|p| letters(p, true, "")).collect()
+}
+
+/// The text of a paragraph with its automatic numbers.
+pub(crate) fn line_text(paragraph: &Paragraph) -> String {
+    one_line(paragraph, true)
+}
+
 /// The text of a paragraph on one line, with the text of its equations, and with its automatic numbers if `numbers` is
 /// true. As in Hancom's program, a line break becomes a space. Tabs and special spaces go away.
 fn one_line(paragraph: &Paragraph, numbers: bool) -> String {
+    letters(paragraph, numbers, " ")
+}
+
+fn letters(paragraph: &Paragraph, numbers: bool, line_break: &str) -> String {
     let mut chars: Vec<String> = paragraph.text.chars().map(String::from).collect();
     chars.push(String::new());
     let mut before = vec![String::new(); chars.len()];
@@ -614,7 +629,8 @@ fn one_line(paragraph: &Paragraph, numbers: bool) -> String {
         .iter()
         .zip(&chars)
         .flat_map(|(before, ch)| before.chars().chain(ch.chars()))
-        .map(|ch| if ch == '\n' { ' ' } else { ch })
-        .filter(|ch| !ch.is_control() && !matches!(*ch, '\u{fffc}' | NO_BREAK_SPACE | FIXED_SPACE))
-        .collect()
+        .filter(|ch| !matches!(*ch, '\u{fffc}' | NO_BREAK_SPACE | FIXED_SPACE))
+        .filter(|ch| *ch == '\n' || !ch.is_control())
+        .collect::<String>()
+        .replace('\n', line_break)
 }

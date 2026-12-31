@@ -1,12 +1,13 @@
 //! Cross references: the targets, a new reference, and the update of all references of the document.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::document_core::queries::bookmark_query::{
     field_spans_of, insert_single_field, BookmarkPlace, PlaceVisit,
 };
 use crate::document_core::queries::contents_targets::{
-    shown_text, ContentsTarget, HeadingFilter, TargetKind,
+    caption_text, heading_text, line_text, ContentsTarget, HeadingFilter, TargetKind,
 };
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
@@ -230,7 +231,7 @@ impl DocumentCore {
         let number = match target.control {
             None => target.marker,
             Some(control) => self
-                .contents_paragraph(&target.place)
+                .paragraph_at(&target.place)
                 .and_then(|paragraph| caption_of(paragraph.controls.get(control)?))
                 .and_then(caption_number)
                 .or(target.number.map(|number| number.to_string()))
@@ -449,7 +450,7 @@ impl DocumentCore {
             .find_wanted(std::iter::once(wanted.clone()))
             .remove(&wanted)?;
         let order = self.order_of(place, offset);
-        self.text_of(command, &found, order, &self.shown_pages())
+        self.text_of(command, &found, place, order, &self.shown_pages())
     }
 
     /// The position of a place in the order of `visit_places`.
@@ -572,10 +573,37 @@ impl DocumentCore {
         }
     }
 
+    /// As Hancom's program decides it: by the numbers of the two paragraphs in their own lists. The body, a cell, a text
+    /// box and a note are lists. With the same number in two lists, the target is below.
+    fn is_above(&self, target: &Found, own: &BookmarkPlace, own_order: usize) -> bool {
+        let index = |place: &BookmarkPlace| match place.cell_path.last() {
+            Some(entry) => entry.2,
+            None if place.header_footer.is_some() => place.para,
+            // The sections are one list.
+            None => {
+                let before = &self.document.sections[..place.section];
+                before.iter().map(|s| s.paragraphs.len()).sum::<usize>() + place.para
+            }
+        };
+        let list = |place: &BookmarkPlace| {
+            let mut list = place.clone();
+            match list.cell_path.last_mut() {
+                Some(entry) => entry.2 = 0,
+                None => (list.section, list.para) = (0, 0),
+            }
+            list
+        };
+        match index(&target.place).cmp(&index(own)) {
+            Ordering::Equal => list(&target.place) == list(own) && target.order <= own_order,
+            order => order == Ordering::Less,
+        }
+    }
+
     fn text_of(
         &self,
         command: &ReferenceCommand,
         found: &Found,
+        place: &BookmarkPlace,
         order: usize,
         pages: &crate::document_core::queries::contents_targets::ShownPages,
     ) -> Option<String> {
@@ -586,14 +614,10 @@ impl DocumentCore {
             },
             ReferenceContent::Number => found.number.clone(),
             ReferenceContent::Text => found.text.clone(),
-            ReferenceContent::Position => Some(
-                if found.order <= order {
-                    "위"
-                } else {
-                    "아래"
-                }
-                .to_string(),
-            ),
+            ReferenceContent::Position => {
+                let above = self.is_above(found, place, order);
+                Some(if above { "위" } else { "아래" }.to_string())
+            }
         };
         text.filter(|text| !text.is_empty())
     }
@@ -625,7 +649,13 @@ impl DocumentCore {
                     .and_then(|wanted| targets.get(&wanted));
                 reference.info.found = found.is_some();
                 let text = command.zip(found).and_then(|(command, found)| {
-                    self.text_of(&command, found, reference.order, &pages)
+                    self.text_of(
+                        &command,
+                        found,
+                        &reference.info.place,
+                        reference.order,
+                        &pages,
+                    )
                 });
                 match text {
                     Some(text) if text != reference.info.text => edits.push((reference.info, text)),
@@ -643,13 +673,8 @@ impl DocumentCore {
                     continue;
                 };
                 let paragraph = &mut list[index];
-                paragraph.replace_text_keeping_slots(
-                    reference.start,
-                    reference.end - reference.start,
-                    text,
-                    Some(reference.control),
-                    false,
-                );
+                let count = reference.end - reference.start;
+                paragraph.replace_field_text(reference.start, count, text, Some(reference.control));
                 paragraph.invalidate_layout_inputs();
                 self.report_reference(&reference.place, reference.field_id);
                 changed.insert(reference.field_id);
@@ -782,7 +807,8 @@ fn caption_number(caption: &Caption) -> Option<String> {
 }
 
 fn note_text(paragraphs: &[Paragraph]) -> String {
-    let text = paragraphs.iter().map(shown_text);
+    let text = paragraphs.iter().map(line_text);
+    let text = text.map(|text| text.trim().to_string());
     text.filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
@@ -803,7 +829,7 @@ fn describe(visit: &PlaceVisit, order: usize) -> Found {
             .numbering_marker
             .text()
             .map(|marker| marker.trim().to_string());
-        found.text = Some(shown_text(paragraph));
+        found.text = Some(heading_text(paragraph));
         return found;
     };
     let position = || paragraph.control_text_positions().get(index).copied();
@@ -835,10 +861,8 @@ fn describe(visit: &PlaceVisit, order: usize) -> Found {
             None => {
                 let caption = caption_of(control);
                 found.number = caption.and_then(caption_number);
-                found.text = caption.and_then(|caption| {
-                    let mut texts = caption.paragraphs.iter().map(shown_text);
-                    texts.find(|text| !text.is_empty())
-                });
+                let text = caption.map(caption_text);
+                found.text = text.filter(|text| !text.trim().is_empty());
             }
         },
     }

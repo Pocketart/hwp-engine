@@ -175,28 +175,45 @@ fn pages(doc: &DocumentCore) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn any_series_of_changes_gives_the_pages_of_a_complete_run() {
-    for seed in 1..=4_u64 {
-        let (mut kept, cells) = document();
-        let (mut complete, _) = document();
-        assert!(kept.page_count() > 1, "{}", kept.page_count());
-        let snapshots = (kept.save_snapshot_native(), complete.save_snapshot_native());
-        let mut random = Random(seed * 0x9E37_79B9_7F4A_7C15);
-        for step in 0..20 {
-            let mut same = Random(random.0);
-            let change_kept = change(&mut kept, &mut random, &cells, snapshots.0);
-            complete.clear_render_caches();
-            let change_complete = change(&mut complete, &mut same, &cells, snapshots.1);
-            assert_eq!(change_kept, change_complete);
-            assert!(
-                kept.dump_page_items(None) == complete.dump_page_items(None)
-                    && pages(&kept) == pages(&complete),
-                "seed {seed}, step {step}: other pages after change {}",
-                change_kept.0
-            );
-        }
+fn a_series_of_changes_gives_the_pages_of_a_complete_run(seed: u64) {
+    let (mut kept, cells) = document();
+    let (mut complete, _) = document();
+    assert!(kept.page_count() > 1, "{}", kept.page_count());
+    let snapshots = (kept.save_snapshot_native(), complete.save_snapshot_native());
+    let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    for step in 0..20 {
+        let mut same = Random(random.0);
+        let change_kept = change(&mut kept, &mut random, &cells, snapshots.0);
+        complete.clear_render_caches();
+        let change_complete = change(&mut complete, &mut same, &cells, snapshots.1);
+        assert_eq!(change_kept, change_complete);
+        assert!(
+            kept.dump_page_items(None) == complete.dump_page_items(None)
+                && pages(&kept) == pages(&complete),
+            "seed {seed}, step {step}: other pages after change {}",
+            change_kept.0
+        );
     }
+}
+
+#[test]
+fn the_first_series_of_changes_gives_the_pages_of_a_complete_run() {
+    a_series_of_changes_gives_the_pages_of_a_complete_run(1);
+}
+
+#[test]
+fn the_second_series_of_changes_gives_the_pages_of_a_complete_run() {
+    a_series_of_changes_gives_the_pages_of_a_complete_run(2);
+}
+
+#[test]
+fn the_third_series_of_changes_gives_the_pages_of_a_complete_run() {
+    a_series_of_changes_gives_the_pages_of_a_complete_run(3);
+}
+
+#[test]
+fn the_fourth_series_of_changes_gives_the_pages_of_a_complete_run() {
+    a_series_of_changes_gives_the_pages_of_a_complete_run(4);
 }
 
 /// A cell of some 2,500 paragraphs with tables in it, over many pages.

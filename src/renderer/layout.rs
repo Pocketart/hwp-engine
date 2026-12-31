@@ -5045,6 +5045,24 @@ impl LayoutEngine {
         )
     }
 
+    /// The same as `RenderNormalizationOverlay::stored_opening_row_frame`, one time for each table.
+    fn indexed_stored_opening_row_frame(
+        &self,
+        table: &crate::model::table::Table,
+    ) -> Option<std::sync::Arc<crate::renderer::float_placement::StoredOpeningRowFrame>> {
+        let cell_hosted = self
+            .render_normalization
+            .borrow()
+            .opening_row_frame_host(table)?;
+        self.table_row_index_cache.lookup(table).map_or_else(
+            || {
+                crate::renderer::float_placement::stored_plain_opening_row_frame(table, cell_hosted)
+                    .map(std::sync::Arc::new)
+            },
+            |rows| rows.opening_row_frame(cell_hosted),
+        )
+    }
+
     fn indexed_rowspan_declared_overflow_shrink(
         &self,
         table: &crate::model::table::Table,

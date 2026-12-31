@@ -265,10 +265,6 @@ path = "tests/cases/issue_4969_shaping_request_contract.rs"
 name = "issue_4969_shaping_shadow_context"
 path = "tests/cases/issue_4969_shaping_shadow_context.rs"
 
-[[test]]
-name = "overflow_cell_baseline"
-path = "tests/overflow_cell_baseline.rs"
-
 # END RHWP GENERATED TEST TARGETS
 
 [dependencies]

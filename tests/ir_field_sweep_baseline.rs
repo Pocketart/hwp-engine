@@ -29,20 +29,15 @@
 //! 직렬화기 전반이라 다른 작업의 무관한 수정도 수치를 낮추는데, 그때마다 남의 PR 이
 //! 깨지면 게이트가 미움받아 꺼진다. 대신 baseline 재생성 절차를 아래에 고정한다.
 //!
-//! ## baseline 재생성
+//! ## Make the limits again
 //!
 //! ```text
-//! RHWP_IR_SWEEP_DUMP=tests/fixtures/ir_field_sweep_baseline.tsv \
-//!   cargo test --profile release-test --test regression_suite_014 \
-//!   ir_field_sweep_baseline::ir_field_sweep_does_not_regress -- --nocapture
+//! RHWP_IR_SWEEP_DUMP=output/fields.tsv node scripts/run-rust-test.mjs ir_field_sweep_baseline
+//! (sed -n 1,2p tests/fixtures/ir_field_sweep_baseline.tsv; cat output/fields.tsv.part* | LC_ALL=C sort) > output/fields.tsv
+//! cp output/fields.tsv tests/fixtures/ir_field_sweep_baseline.tsv
 //! ```
 //!
-//! ## CI 범위 — 전체 코퍼스가 기본값
-//!
-//! 코퍼스 794회 왕복 실측 **56.7초**(release-test, 단일 스레드)로 CI 예산 안에 들어와
-//! 전체를 기본으로 돌린다. 부분집합만 돌리면 대형 실문서의 회귀를 놓치므로 굳이
-//! 줄이지 않는다. 로컬에서 빠르게 확인할 때만 `RHWP_IR_SWEEP_FAST=1` 로
-//! [`FAST_LIMIT`] 이하 샘플로 좁힌다(이때는 자기 몫의 행만 검사한다).
+//! The test reads all samples. nextest runs its parts at the same time.
 //!
 //! ## 진단
 //!
@@ -62,6 +57,11 @@ mod retired_exam_baseline_scope {
         env!("CARGO_MANIFEST_DIR"),
         "/tests/support/retired_exam_baseline_scope.rs"
     ));
+}
+
+#[macro_use]
+mod parts {
+    include!("common/parts.rs");
 }
 
 mod preserved_format_inputs {
@@ -98,21 +98,8 @@ fn hwp5_sample_path(sample: &str) -> PathBuf {
         )
 }
 
-/// `RHWP_IR_SWEEP_FAST=1` 일 때만 쓰는 샘플 크기 상한(바이트) — 로컬 반복 확인용.
-/// 기본(CI 포함)은 전체 코퍼스다.
-const FAST_LIMIT: u64 = 300 * 1024;
-
 /// baseline 한 행 — (포맷, 샘플 상대경로, 정규화 경로) → 건수.
 type Baseline = BTreeMap<(String, String, String), usize>;
-
-fn env_flag(name: &str) -> bool {
-    std::env::var(name).is_ok_and(|v| !v.is_empty() && v != "0")
-}
-
-/// 기본은 전체 코퍼스. `RHWP_IR_SWEEP_FAST=1` 일 때만 부분집합으로 좁힌다.
-fn full_mode() -> bool {
-    !env_flag("RHWP_IR_SWEEP_FAST")
-}
 
 /// 확장자로 샘플을 재귀 수집해 루트 기준 상대 경로(슬래시)로 돌려준다.
 /// `skip_dirs` 에 든 디렉터리 이름은 건너뛴다.
@@ -206,85 +193,58 @@ fn print_detail(lane: &str, rel: &str, report: &DivergenceReport) {
     }
 }
 
-/// 코퍼스를 스윕해 (레인, 샘플, 정규화경로) → 건수 로 집계한다.
-/// 파싱/직렬화 자체가 실패하는 샘플은 기존 baseline 게이트의 몫이라 건너뛴다.
-///
-/// 레인은 3개다:
-/// - `hwp5` — HWP5 왕복(원본 `raw_stream` 재생 경로)
-/// - `hwp5rb` — HWP5 **레코드 재생성** 경로 (편집 후 저장과 동일; 진짜 직렬화기 측정)
-/// - `hwpx` — HWPX 왕복
-fn sweep_corpus(size_filter: &dyn Fn(u64) -> bool) -> (Baseline, usize, usize) {
-    let mut acc: Baseline = BTreeMap::new();
-    let mut swept = 0usize;
-    let mut skipped = 0usize;
+/// One file, and the ways to save it.
+struct Input {
+    path: PathBuf,
+    rel: String,
+    is_hwpx: bool,
+}
 
-    let mut record = |lane: &str, rel: &str, report: &DivergenceReport| {
-        print_detail(lane, rel, report);
-        for (p, n) in tally(report) {
-            acc.insert((lane.to_string(), rel.to_string(), p.clone()), *n);
-        }
-    };
-
-    let mut hwp5_inputs = collect(Path::new(HWP5_ROOT), "hwp", &[]);
+fn inputs() -> Vec<Input> {
+    let mut hwp5 = collect(Path::new(HWP5_ROOT), "hwp", &[]);
     for (name, path) in SHARED_HWP5_INPUTS {
         let path = PathBuf::from(path);
-        assert!(path.is_file(), "공유 왕복 입력이 없음: {}", path.display());
-        hwp5_inputs.push((path, (*name).to_owned()));
+        assert!(path.is_file(), "no file {}", path.display());
+        hwp5.push((path, (*name).to_owned()));
     }
-    for (path, rel) in hwp5_inputs {
-        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        if !size_filter(size) {
-            continue;
-        }
-        let Ok(bytes) = std::fs::read(&path) else {
-            continue;
-        };
-        if hwp5_out_of_scope(&bytes) {
-            continue;
-        }
-        match sweep_hwp5_roundtrip(&bytes) {
-            Ok(report) => {
-                swept += 1;
-                record("hwp5", &rel, &report);
-            }
-            Err(error) if error.is_capacity_error() => {
-                panic!("[hwp5] {rel}: {error}")
-            }
-            Err(_) => skipped += 1,
-        }
-        match sweep_hwp5_rebuild_roundtrip(&bytes) {
-            Ok(report) => {
-                swept += 1;
-                record("hwp5rb", &rel, &report);
-            }
-            Err(error) if error.is_capacity_error() => {
-                panic!("[hwp5rb] {rel}: {error}")
-            }
-            Err(_) => skipped += 1,
-        }
-    }
+    let hwpx = collect(Path::new(HWPX_ROOT), "hwpx", &["opengov"]);
+    let input = |(path, rel), is_hwpx| Input { path, rel, is_hwpx };
+    let hwp5 = hwp5.into_iter().map(|file| input(file, false));
+    hwp5.chain(hwpx.into_iter().map(|file| input(file, true)))
+        .collect()
+}
 
-    for (path, rel) in collect(Path::new(HWPX_ROOT), "hwpx", &["opengov"]) {
-        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        if !size_filter(size) {
+/// The number of changed fields for each way to save, sample and path of the field. `hwp5` saves the original bytes of an
+/// unchanged document. `hwp5rb` makes all records again, as after an edit. A file that does not open has no result.
+fn sweep(inputs: &[Input]) -> (Baseline, usize) {
+    let mut fields = Baseline::new();
+    let mut swept = 0;
+    for Input { path, rel, is_hwpx } in inputs {
+        let bytes = std::fs::read(path).expect("read the sample");
+        let reports = if *is_hwpx {
+            vec![("hwpx", sweep_hwpx_roundtrip(&bytes))]
+        } else if hwp5_out_of_scope(&bytes) {
             continue;
-        }
-        let Ok(bytes) = std::fs::read(&path) else {
-            continue;
+        } else {
+            vec![
+                ("hwp5", sweep_hwp5_roundtrip(&bytes)),
+                ("hwp5rb", sweep_hwp5_rebuild_roundtrip(&bytes)),
+            ]
         };
-        match sweep_hwpx_roundtrip(&bytes) {
-            Ok(report) => {
-                swept += 1;
-                record("hwpx", &rel, &report);
+        for (lane, report) in reports {
+            let report = match report {
+                Ok(report) => report,
+                Err(error) if error.is_capacity_error() => panic!("[{lane}] {rel}: {error}"),
+                Err(_) => continue,
+            };
+            swept += 1;
+            print_detail(lane, rel, &report);
+            for (path, count) in tally(&report) {
+                fields.insert((lane.to_string(), rel.clone(), path.clone()), *count);
             }
-            Err(error) if error.is_capacity_error() => {
-                panic!("[hwpx] {rel}: {error}")
-            }
-            Err(_) => skipped += 1,
         }
     }
-
-    (acc, swept, skipped)
+    (fields, swept)
 }
 
 fn parse_baseline(text: &str, source: &str) -> Result<Baseline, String> {
@@ -338,24 +298,13 @@ fn load_baseline() -> Baseline {
     parse_baseline(&text, BASELINE).unwrap_or_else(|e| panic!("{e}"))
 }
 
-fn write_dump(path: &str, rows: &Baseline) {
-    let mut s = format!("{BASELINE_SCHEMA}\n{BASELINE_HEADER}\n");
-    for ((lane, sample, p), n) in rows {
-        s.push_str(&format!("{lane}\t{sample}\t{p}\t{n}\n"));
-    }
-    if let Some(parent) = Path::new(path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(path, s).unwrap_or_else(|e| panic!("덤프 쓰기 실패 {path}: {e}"));
-}
-
 #[derive(Debug, PartialEq, Eq)]
 struct BaselineDelta {
     regressions: Vec<String>,
     improvements: usize,
 }
 
-fn compare_baseline(current: &Baseline, baseline: &Baseline, full: bool) -> BaselineDelta {
+fn compare_baseline(current: &Baseline, baseline: &Baseline) -> BaselineDelta {
     let mut regressions = Vec::new();
     let mut improvements = 0usize;
 
@@ -370,15 +319,10 @@ fn compare_baseline(current: &Baseline, baseline: &Baseline, full: bool) -> Base
             improvements += 1;
         }
     }
-    // baseline 에 있었는데 이번에 사라진 경로도 개선이다 (빠른 부분집합에서는
-    // 대상 밖 샘플이 많으므로 전체 모드에서만 센다).
-    if full {
-        for key in baseline.keys() {
-            if !current.contains_key(key) {
-                improvements += 1;
-            }
-        }
-    }
+    // A field that does not change now is also an improvement.
+    improvements += (baseline.keys())
+        .filter(|key| !current.contains_key(key))
+        .count();
 
     BaselineDelta {
         regressions,
@@ -386,57 +330,35 @@ fn compare_baseline(current: &Baseline, baseline: &Baseline, full: bool) -> Base
     }
 }
 
-/// 회귀 관문 — baseline 대비 **증가분**만 실패시킨다.
-#[test]
-fn ir_field_sweep_does_not_regress() {
-    let full = full_mode();
-    let started = std::time::Instant::now();
-    let (current, swept, skipped) = if full {
-        sweep_corpus(&|_| true)
-    } else {
-        sweep_corpus(&|sz| sz <= FAST_LIMIT)
-    };
-    let elapsed = started.elapsed();
-
+/// A save changes no more fields than the limits permit.
+fn a_save_changes_no_more_fields(part: usize) {
+    let inputs = parts::files_of_part(part, inputs(), |input| &input.path);
+    let (current, swept) = sweep(&inputs);
+    assert!(swept > 0, "part {part} reads no sample");
     if let Ok(dump) = std::env::var("RHWP_IR_SWEEP_DUMP") {
-        if !dump.is_empty() {
-            write_dump(&dump, &current);
-            println!("덤프 저장: {dump} ({}행)", current.len());
-        }
+        let rows: String = current
+            .iter()
+            .map(|((lane, sample, path), count)| format!("{lane}\t{sample}\t{path}\t{count}\n"))
+            .collect();
+        std::fs::write(format!("{dump}.part{part:02}"), rows).expect("write the numbers");
     }
 
-    let total: usize = current.values().sum();
-    println!(
-        "IR 필드 스윕: 샘플 {swept}건(스킵 {skipped}) / 발산 경로 {}종 / 총 {total}건 / {:.1}s{}",
-        current.len(),
-        elapsed.as_secs_f64(),
-        if full {
-            " [전체]"
-        } else {
-            " [빠른 부분집합]"
-        }
-    );
-
-    assert!(swept > 0, "스윕 대상 샘플이 없음");
-
-    let baseline = load_baseline();
-    let delta = compare_baseline(&current, &baseline, full);
-
+    let mut limits = load_baseline();
+    limits.retain(|(lane, sample, _), _| {
+        (inputs.iter()).any(|input| input.rel == *sample && input.is_hwpx == (lane == "hwpx"))
+    });
+    let delta = compare_baseline(&current, &limits);
     if delta.improvements > 0 {
-        println!(
-            "개선 {}건 — baseline 재생성 권장 (RHWP_IR_SWEEP_DUMP={BASELINE})",
-            delta.improvements
-        );
+        println!("{} fields are better than their limits", delta.improvements);
     }
-
     assert!(
         delta.regressions.is_empty(),
-        "IR 필드 왕복 발산이 baseline 보다 늘었다 ({}건). 직렬화기가 필드를 잃고 있다는 뜻이므로 \
-         원인을 고치거나, 의도된 정규화라면 baseline 을 갱신하고 사유를 PR 에 남겨라:\n{}",
-        delta.regressions.len(),
+        "A save changes more fields than before. Repair it, or give the reason and make the limits again:\n{}",
         delta.regressions.join("\n")
     );
 }
+
+tests_of_parts!(a_save_changes_no_more_fields);
 
 /// baseline 정합 — 기록된 샘플이 실제로 존재해야 한다(목록 부패 방지).
 #[test]
@@ -487,7 +409,7 @@ fn later_path_regression_is_not_offset_by_earlier_improvement() {
     let baseline = Baseline::from([(early.clone(), 1), (later.clone(), 2000)]);
     let current = Baseline::from([(later, 2001)]);
 
-    let delta = compare_baseline(&current, &baseline, true);
+    let delta = compare_baseline(&current, &baseline);
     assert_eq!(delta.improvements, 1);
     assert_eq!(delta.regressions.len(), 1);
     assert!(delta.regressions[0].contains("later.path : 2000 → 2001"));

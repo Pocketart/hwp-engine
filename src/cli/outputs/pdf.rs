@@ -13,7 +13,7 @@ use rhwp::schema_registry::ENVELOPE_SCHEMA_VERSION;
 #[cfg(not(target_arch = "wasm32"))]
 use super::allows_implicit_sibling_resources;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::load_document;
+use crate::load_document_before_layout;
 use crate::{EXIT_RUNTIME, EXIT_USAGE};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -381,7 +381,7 @@ pub(crate) fn export_pdf(args: &[String]) -> i32 {
             }
         };
 
-        let mut doc = match load_document(&data) {
+        let mut doc = match load_document_before_layout(&data) {
             Ok(d) => d,
             Err(e) => return e.report(),
         };

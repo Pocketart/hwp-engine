@@ -269,7 +269,7 @@ impl LayoutEngine {
         if measured_opening {
             return Some(SavedZeroOriginWitness::OpeningFrame);
         }
-        let rows = table.get_raw_row_heights();
+        let rows = self.indexed_raw_row_heights(table);
         let row = usize::from(cell.row);
         let prefix = rows.get(..row)?;
         let &height = rows.get(row)?;

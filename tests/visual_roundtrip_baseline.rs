@@ -26,6 +26,11 @@ include!(concat!(
     "/tests/support/exam_fixtures.rs"
 ));
 
+#[macro_use]
+mod parts {
+    include!("common/parts.rs");
+}
+
 use std::path::{Path, PathBuf};
 
 use rhwp::diagnostics::render_geom_diff::{roundtrip_geom, Via};
@@ -155,31 +160,25 @@ fn visual_check(path: &Path) -> Result<(), VisualFailure> {
     Ok(())
 }
 
-/// A등급 전수 게이트 — VISUAL_XFAIL/EXCLUDED 외 전 샘플. 신규 샘플 자동 포함.
-#[test]
-fn visual_baseline_all_samples() {
-    let mut failures = Vec::new();
-    let mut eligible = 0usize;
-
-    for (path, rel) in collect_samples() {
-        if in_list(VISUAL_XFAIL, &rel) || in_list(EXCLUDED, &rel) {
-            continue;
-        }
-        eligible += 1;
-        if let Err(reason) = visual_check(&path) {
-            failures.push(format!("  {rel}: {reason}"));
-        }
-    }
-
-    assert!(eligible > 0, "시각 baseline 검사 대상이 없음");
+/// A save as HWPX keeps the pages of each sample of the part. The lists above have the samples that the test leaves out.
+fn a_save_keeps_the_pages(part: usize) {
+    let samples = collect_samples()
+        .into_iter()
+        .filter(|(_, rel)| !in_list(VISUAL_XFAIL, rel) && !in_list(EXCLUDED, rel))
+        .collect();
+    let failures: Vec<String> = parts::files_of_part(part, samples, |(path, _)| path)
+        .iter()
+        .filter_map(|(path, rel)| Some(format!("  {rel}: {}", visual_check(path).err()?)))
+        .collect();
     assert!(
         failures.is_empty(),
-        "시각 baseline 샘플 {}건 중 {}건 실패 — 정정하거나 사유와 함께 VISUAL_XFAIL 등록 필요:\n{}",
-        eligible,
+        "A save changes the pages of {} samples. Repair it, or add the sample to VISUAL_XFAIL with the reason:\n{}",
         failures.len(),
         failures.join("\n")
     );
 }
+
+tests_of_parts!(a_save_keeps_the_pages);
 
 /// B등급(visual_xfail) 은 여전히 실패해야 한다 — PASS 가 되면 baseline 승격 필요.
 #[test]

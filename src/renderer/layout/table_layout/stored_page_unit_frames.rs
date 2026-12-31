@@ -41,7 +41,7 @@ impl LayoutEngine {
             // 원시 선언으로 이미 닫혔거나 정규화로 축소한 상자는 기존 소비자가 소유한다.
             // 이 보완은 원본 글줄로 행이 성장하여 원시 합으로는 찾지 못한 경계만
             // 인증한다. 기존 경계에 새 강제 쪽 나눔 의미를 중복 부여하지 않는다.
-            let raw_rows = table.get_raw_row_heights();
+            let raw_rows = self.indexed_raw_row_heights(table);
             if raw_rows.get(..boundary).is_some_and(|prefix| {
                 prefix
                     .iter()

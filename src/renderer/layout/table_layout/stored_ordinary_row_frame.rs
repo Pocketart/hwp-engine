@@ -116,7 +116,7 @@ impl LayoutEngine {
         if !owns_row {
             return None;
         }
-        let raw = table.get_raw_row_heights();
+        let raw = self.indexed_raw_row_heights(table);
         let closed_chain = cells.iter().any(|cell| {
             let first = usize::from(cell.row);
             let limit = first + usize::from(cell.row_span);

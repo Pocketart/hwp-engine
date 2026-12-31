@@ -96,6 +96,25 @@ pub(crate) fn load_document_core(
     Ok(document)
 }
 
+/// Like `load_document_core`, but the page layout waits for `outputs::apply_font_environment`. So the pages are laid out
+/// one time, with the fonts of the output. The layout of a document with a password does not wait.
+pub(crate) fn load_document_core_before_layout(
+    data: &[u8],
+) -> Result<rhwp::document_core::DocumentCore, LoadError> {
+    if cli_password().is_some() {
+        return load_document_core(data);
+    }
+    rhwp::document_core::DocumentCore::from_bytes_before_layout(data)
+        .map_err(|e| classify_hwp_error(&e.to_string()))
+}
+
+/// The same as `load_document_core_before_layout` for `HwpDocument`.
+pub(crate) fn load_document_before_layout(
+    data: &[u8],
+) -> Result<rhwp::wasm_api::HwpDocument, LoadError> {
+    load_document_core_before_layout(data).map(rhwp::wasm_api::HwpDocument::from)
+}
+
 /// `batch` 는 stdin 전체를 파일 경로 목록으로 소비한다. 전역 인증 옵션 중 stdin
 /// 변형은 그 목록과 같은 바이트 스트림을 두 번 읽으려 하고, 리터럴 변형도 worker
 /// thread-local 인증 상태로 전달되지 않는다. 따라서 암호화 batch 를 정식으로 설계하기

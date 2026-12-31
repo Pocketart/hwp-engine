@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(feature = "native-skia")]
 use super::allows_implicit_sibling_resources;
 #[cfg(feature = "native-skia")]
-use crate::load_document_core;
+use crate::load_document_core_before_layout;
 use crate::{EXIT_OK, EXIT_RUNTIME, EXIT_USAGE};
 
 #[cfg(not(feature = "native-skia"))]
@@ -390,7 +390,7 @@ pub(crate) fn export_png(args: &[String]) -> i32 {
         }
     };
 
-    let mut core = match load_document_core(&data) {
+    let mut core = match load_document_core_before_layout(&data) {
         Ok(c) => c,
         Err(e) => return e.report(),
     };

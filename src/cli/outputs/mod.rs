@@ -40,6 +40,7 @@ pub(crate) struct OutputFontSupply {
     pub report: Option<serde_json::Value>,
 }
 
+/// Sets the fonts of the output, and lays out the pages if their layout waits.
 pub(crate) fn apply_font_environment(
     document: &mut rhwp::DocumentCore,
     environment: Option<rhwp::renderer::font_environment::FontEnvironment>,
@@ -83,6 +84,7 @@ pub(crate) fn apply_font_environment(
         }
     };
     document.set_font_environment(environment)?;
+    document.finish_opening();
     Ok(output_supply)
 }
 
@@ -150,4 +152,29 @@ pub(crate) fn print_job_context_arg(
     let context = rhwp::document_core::PrintJobContext::from_json(&json).map_err(|e| error(&e))?;
     args.drain(index..index + 2);
     Ok(Some(context))
+}
+
+#[cfg(test)]
+mod tests {
+    use rhwp::diagnostics::perf_counters::WorkCounters;
+
+    /// The fonts of the output come before the layout, so the pages are laid out one time.
+    #[test]
+    fn an_export_lays_out_the_pages_one_time() {
+        let path = "samples/k-water-rfp-2024.hwp";
+        let paragraphs = || WorkCounters::current().typeset_paragraphs;
+        let start = paragraphs();
+        let opened = crate::load_document_core(&std::fs::read(path).unwrap());
+        assert!(opened.is_ok_and(|doc| doc.page_count() == 27));
+        let one_layout = paragraphs() - start;
+        let folder = std::env::temp_dir().join(format!("rhwp-one-layout-{}", std::process::id()));
+        let output = folder.to_string_lossy().into_owned();
+        let arguments = [path, "-o", &output].map(String::from);
+        let start = paragraphs();
+        assert_eq!(super::vector::export_svg(&arguments), crate::EXIT_OK);
+        let export = paragraphs() - start;
+        assert!(export < one_layout * 3 / 2, "{export}, {one_layout}");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 27);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

@@ -25,25 +25,21 @@ include!(concat!(
     "/tests/support/exam_fixtures.rs"
 ));
 
+#[macro_use]
+mod parts {
+    include!("common/parts.rs");
+}
+
 mod preserved_format_inputs {
     include!("common/preserved_format_inputs.rs");
 }
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
 
 use rhwp::diagnostics::hwp5_roundtrip_batch::baseline_check;
 use rhwp::parser::{detect_format, parse_document, FileFormat, ParseError};
 
 const SAMPLES_ROOT: &str = "samples";
-
-/// 대형 분리 기준(바이트). 이상은 `baseline_large_samples_roundtrip` 로 분리해
-/// 하네스 병렬 실행을 활용한다.
-const LARGE_THRESHOLD: u64 = 3 * 1024 * 1024;
-const SMALL_PARTITIONS: usize = 16;
-const LARGE_PARTITIONS: usize = 4;
-const SLOW_SAMPLE_LOG_THRESHOLD: Duration = Duration::from_secs(30);
 
 /// 전용 장기 sentinel 이 담당하는 fixture.
 ///
@@ -103,31 +99,6 @@ fn in_list(list: &[(&str, &str)], rel: &str) -> bool {
     list.iter().any(|(name, _)| *name == rel)
 }
 
-fn partition_samples(
-    mut samples: Vec<(PathBuf, String)>,
-    partitions: usize,
-) -> Vec<Vec<(PathBuf, String)>> {
-    samples.sort_by_key(|(path, rel)| {
-        let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-        (std::cmp::Reverse(size), rel.clone())
-    });
-
-    let mut buckets: Vec<(u64, Vec<(PathBuf, String)>)> =
-        (0..partitions).map(|_| (0, Vec::new())).collect();
-    for (path, rel) in samples {
-        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        let index = buckets
-            .iter()
-            .enumerate()
-            .min_by_key(|(i, (total, rows))| (*total, rows.len(), *i))
-            .map(|(i, _)| i)
-            .expect("partition bucket");
-        buckets[index].0 += size.max(1);
-        buckets[index].1.push((path, rel));
-    }
-    buckets.into_iter().map(|(_, rows)| rows).collect()
-}
-
 /// 범위 밖(자동 제외) 여부: HWP5 가 아니거나(HWP3 등), 배포용 또는 비밀번호 암호 문서.
 ///
 /// 이 gate는 비밀번호 입력을 제공하지 않으므로 암호 문서는 여기서 직렬화 결함을
@@ -144,121 +115,34 @@ fn out_of_scope(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// baseline 대상(범위 밖/XFAIL 제외)을 검사하고 실패 목록을 단언한다.
-fn run_baseline(size_filter: impl Fn(u64) -> bool, partition: usize, partitions: usize) {
-    let candidates: Vec<(PathBuf, String)> = collect_samples()
+/// A save keeps each sample of the part. The lists above have the samples that the test leaves out.
+fn a_save_keeps_the_document(part: usize) {
+    let samples = collect_samples()
         .into_iter()
-        .filter(|(path, rel)| {
-            let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-            size_filter(size) && !in_list(XFAIL, rel) && !in_list(DEDICATED_SLOW_FIXTURES, rel)
-        })
+        .filter(|(_, rel)| !in_list(XFAIL, rel) && !in_list(DEDICATED_SLOW_FIXTURES, rel))
         .collect();
-    let buckets = partition_samples(candidates, partitions);
-    let selected = buckets
-        .into_iter()
-        .nth(partition)
-        .unwrap_or_else(|| panic!("없는 partition: {partition}"));
-    assert!(
-        !selected.is_empty(),
-        "baseline partition {partition}/{partitions} 이 비어 있음"
-    );
-
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .min(8);
-    let queue = std::sync::Mutex::new(selected.into_iter());
-    let failures = std::sync::Mutex::new(Vec::<String>::new());
-    let eligible = AtomicUsize::new(0);
-
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| loop {
-                let item = queue.lock().unwrap().next();
-                let Some((path, rel)) = item else { break };
-                let bytes = std::fs::read(&path).expect("읽기 실패");
-                if out_of_scope(&bytes).is_some() {
-                    continue;
-                }
-                eligible.fetch_add(1, Ordering::Relaxed);
-                let started = Instant::now();
-                if let Err(reason) = baseline_check(&bytes) {
-                    failures.lock().unwrap().push(format!("  {rel}: {reason}"));
-                }
-                let elapsed = started.elapsed();
-                if elapsed >= SLOW_SAMPLE_LOG_THRESHOLD {
-                    eprintln!(
-                        "hwp5 baseline slow sample partition {partition}/{partitions}: {:.3}s {rel}",
-                        elapsed.as_secs_f64()
-                    );
-                }
-            });
+    let mut failures = Vec::new();
+    let mut examined = 0;
+    for (path, rel) in parts::files_of_part(part, samples, |(path, _)| path) {
+        let bytes = std::fs::read(&path).expect("read the sample");
+        if out_of_scope(&bytes).is_some() {
+            continue;
         }
-    });
-
-    let eligible = eligible.load(Ordering::Relaxed);
-    let mut failures = failures.into_inner().unwrap();
-    failures.sort();
-    assert!(
-        eligible > 0,
-        "baseline partition {partition}/{partitions} 검사 대상이 없음"
-    );
+        examined += 1;
+        if let Err(reason) = baseline_check(&bytes) {
+            failures.push(format!("  {rel}: {reason}"));
+        }
+    }
+    assert!(examined > 0, "part {part} examines no sample");
     assert!(
         failures.is_empty(),
-        "baseline 샘플 {}건 중 {}건 실패 — 결함 수정 또는 사유와 함께 XFAIL 등록 필요:\n{}",
-        eligible,
+        "A save loses something in {} of {examined} samples. Repair it, or add the sample to XFAIL with the reason:\n{}",
         failures.len(),
         failures.join("\n")
     );
 }
 
-macro_rules! small_partition_tests {
-    ($($name:ident => $part:expr),+ $(,)?) => {
-        $(
-            #[test]
-            fn $name() {
-                run_baseline(|sz| sz <= LARGE_THRESHOLD, $part, SMALL_PARTITIONS);
-            }
-        )+
-    };
-}
-
-macro_rules! large_partition_tests {
-    ($($name:ident => $part:expr),+ $(,)?) => {
-        $(
-            #[test]
-            fn $name() {
-                run_baseline(|sz| sz > LARGE_THRESHOLD, $part, LARGE_PARTITIONS);
-            }
-        )+
-    };
-}
-
-small_partition_tests!(
-    baseline_all_samples_roundtrip_partition_0 => 0,
-    baseline_all_samples_roundtrip_partition_1 => 1,
-    baseline_all_samples_roundtrip_partition_2 => 2,
-    baseline_all_samples_roundtrip_partition_3 => 3,
-    baseline_all_samples_roundtrip_partition_4 => 4,
-    baseline_all_samples_roundtrip_partition_5 => 5,
-    baseline_all_samples_roundtrip_partition_6 => 6,
-    baseline_all_samples_roundtrip_partition_7 => 7,
-    baseline_all_samples_roundtrip_partition_8 => 8,
-    baseline_all_samples_roundtrip_partition_9 => 9,
-    baseline_all_samples_roundtrip_partition_10 => 10,
-    baseline_all_samples_roundtrip_partition_11 => 11,
-    baseline_all_samples_roundtrip_partition_12 => 12,
-    baseline_all_samples_roundtrip_partition_13 => 13,
-    baseline_all_samples_roundtrip_partition_14 => 14,
-    baseline_all_samples_roundtrip_partition_15 => 15,
-);
-
-large_partition_tests!(
-    baseline_large_samples_roundtrip_partition_0 => 0,
-    baseline_large_samples_roundtrip_partition_1 => 1,
-    baseline_large_samples_roundtrip_partition_2 => 2,
-    baseline_large_samples_roundtrip_partition_3 => 3,
-);
+tests_of_parts!(a_save_keeps_the_document);
 
 /// B등급(xfail) 샘플은 여전히 실패해야 한다 — 통과하게 되면 baseline 승격 필요.
 #[test]

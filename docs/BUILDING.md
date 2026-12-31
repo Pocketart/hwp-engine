@@ -49,8 +49,13 @@ cargo fmt --all                                        # the format of the Rust 
 node scripts/writing.mjs                               # the documents, see WRITING.md
 ```
 
-- After a changed line, the engine tests build in 22 seconds and run in 277. A first build takes 271 seconds. The folder
-  `target/release-test` needs about 9 GB.
+- After a changed line, the engine tests build in 22 seconds and run in 215, with 12 processors. A first build takes 271 seconds. The
+  folder `target/release-test` needs about 9 GB.
+- nextest starts as many tests as the computer has processors. A test must not start threads of its own. If a test needs more
+  than 10 seconds, divide it. `tests/common/parts.rs` divides a check of many files into 48 tests. If you cannot divide a
+  test, add it to `.config/nextest.toml`, so that it starts first.
+- `page_limits_of_all_samples` opens each sample one time and examines each page for four faults. Add a new check of all
+  samples there. A new test that opens all samples again needs about 14 seconds more.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
   takes about 15 seconds.

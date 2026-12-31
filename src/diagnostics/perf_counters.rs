@@ -33,6 +33,7 @@ thread_local! {
     static THREAD_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
     static THREAD_SECTION_COPIES_FOR_FORMULAS: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_MEASURED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_OPENING_ROW_FRAMES: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
     static THREAD_SNAPSHOT_PARAGRAPHS_COPIED: Cell<u64> = const { Cell::new(0) };
     static THREAD_BODY_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
@@ -241,6 +242,15 @@ pub fn thread_section_copies_for_formulas() -> u64 {
 
 pub(crate) fn record_section_copy_for_formulas() {
     THREAD_SECTION_COPIES_FOR_FORMULAS.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// How often this thread read all cells of a table for the saved frame of its first rows.
+pub fn thread_opening_row_frames() -> u64 {
+    THREAD_OPENING_ROW_FRAMES.with(Cell::get)
+}
+
+pub(crate) fn record_opening_row_frame() {
+    THREAD_OPENING_ROW_FRAMES.with(|count| count.set(count.get().saturating_add(1)));
 }
 
 /// Outer tables whose rows and cells this thread measured for a pass.

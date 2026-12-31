@@ -5,6 +5,7 @@
 
 use crate::model::table::Table;
 use crate::model::HwpUnit;
+use crate::renderer::float_placement::{stored_plain_opening_row_frame, StoredOpeningRowFrame};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, Weak};
@@ -23,6 +24,8 @@ struct RowIndex {
     paragraph_widths: OnceLock<Arc<Vec<i32>>>,
     plain_object_row_frames: OnceLock<Option<Arc<Vec<i32>>>>,
     row_boxes_exceed_object_frame: OnceLock<bool>,
+    /// For a table in the body, and for a table in a cell.
+    opening_row_frames: [OnceLock<Option<Arc<StoredOpeningRowFrame>>>; 2],
 }
 
 impl RowIndex {
@@ -51,6 +54,7 @@ impl RowIndex {
             paragraph_widths: OnceLock::new(),
             plain_object_row_frames: OnceLock::new(),
             row_boxes_exceed_object_frame: OnceLock::new(),
+            opening_row_frames: Default::default(),
         }
     }
 }
@@ -120,6 +124,16 @@ impl TableRows<'_> {
             .index
             .row_boxes_exceed_object_frame
             .get_or_init(|| super::LayoutEngine::stored_row_boxes_exceed_object_frame(self.table))
+    }
+
+    /// The saved frame of the first rows. Each row asks for it, but it is a fact of the table.
+    pub(super) fn opening_row_frame(
+        &self,
+        cell_hosted: bool,
+    ) -> Option<Arc<StoredOpeningRowFrame>> {
+        self.index.opening_row_frames[usize::from(cell_hosted)]
+            .get_or_init(|| stored_plain_opening_row_frame(self.table, cell_hosted).map(Arc::new))
+            .clone()
     }
 
     pub(super) fn declared_shrink(&self) -> Arc<Vec<HwpUnit>> {

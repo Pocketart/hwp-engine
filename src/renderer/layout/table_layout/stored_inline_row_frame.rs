@@ -311,7 +311,7 @@ impl LayoutEngine {
         if !self.stored_row_boxes_exceed_first_frame(table) || row >= measured_rows.len() {
             return None;
         }
-        let source_rows = table.get_raw_row_heights();
+        let source_rows = self.indexed_raw_row_heights(table);
         let spacing = crate::renderer::hwpunit_to_px(table.cell_spacing as i32, self.dpi);
         let prefix = measured_rows[..row].iter().sum::<f64>() + spacing * row as f64;
         let source_prefix = source_rows

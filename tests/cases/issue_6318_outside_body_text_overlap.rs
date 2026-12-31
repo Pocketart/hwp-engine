@@ -13,10 +13,8 @@
 //! 352.013px 로 갈리고(+103.467), 그 아래 요소가 통째로 같은 양만큼 밀린다. 그래서
 //! 겹치던 짝이 CI 에서는 아예 만나지 않는다.
 //!
-//! 이 판정기의 계약은 "겹치면 잡는다" 이지 "이 문서 이 쪽이 겹친다" 가 아니다. 조판이
-//! 플랫폼별로 갈리는 문제는 별도 축이므로, 규칙 자체는 조판에 의존하지 않는 합성
-//! 트리로 고정한다. 실제 코퍼스에서의 건수는 `tests/cases/text_overlap_baseline.rs`
-//! 래칫이 945 건 전수로 지킨다.
+//! The rule is that text on text is found, not that one page of one document has it. The layout can be different on another
+//! computer, so this test makes the tree itself. `page_limits_of_all_samples` counts the cases in all samples.
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::diagnostics::layout_anomaly::{scan_page, AnomalyOptions};

@@ -3,7 +3,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 use rhwp::document_core::{ContentsOptions, NewReference, ReferenceInfo, ReferenceTargetAddress};
 use rhwp::model::control::Control;
-use rhwp::model::cross_reference::ReferenceKind;
+use rhwp::model::cross_reference::{ReferenceContent, ReferenceKind};
 use rhwp::model::paragraph::{CharShapeRef, Paragraph};
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
@@ -390,35 +390,34 @@ fn an_update_of_the_references_of_hancom_changes_nothing() {
 
 /// References between all lists of paragraphs: the body, cells, text boxes, headers and notes, with the content "above or
 /// below". And references to headings and captions with several paragraphs, line breaks, tabs and special spaces. Hancom's
-/// program wrote their text when it opened the file. It wrote `?` where it has no text.
+/// program wrote their text when it opened the file. It wrote `?` for the content "position" of a note, which it does not
+/// have. The update keeps this text.
 #[test]
 fn the_text_of_a_reference_is_the_one_of_hancom() {
-    for (name, count) in [
-        ("hancom-mac-positions", 144),
-        ("hancom-mac-positions-2", 120),
-        ("hancom-mac-reference-texts", 1),
+    for (name, all, unknown) in [
+        ("hancom-mac-positions", 144, 12),
+        ("hancom-mac-positions-2", 120, 10),
+        ("hancom-mac-reference-texts", 68, 0),
     ] {
         let mut doc = open(&format!("samples/contents_and_references/{name}.hwpx"));
         let before = doc.cross_references_native();
         let report = doc.update_cross_references_native().unwrap();
-        eprintln!(
-            "{name}: {} {} {}",
-            report.total,
-            report.changed,
-            report.unresolved.len()
+        assert_eq!(
+            (report.total, report.unresolved.len()),
+            (all, unknown),
+            "{name}"
         );
-        let mut same = 0;
+        assert!(report.unresolved.iter().all(|one| one.text == "?"));
         for (before, after) in before.iter().zip(doc.cross_references_native()) {
-            if before.text != after.text || before.text == "?" {
-                eprintln!(
-                    "{:?} -> {:?} {:?} {:?} found {} place {:?}",
-                    before.text, after.text, before.kind, before.content, after.found, before.place
-                );
-            } else {
-                same += 1;
-            }
+            // The numbers of the notes in the last file were written by hand.
+            let made_by_hand = before.kind == Some(ReferenceKind::Footnote)
+                && before.content == Some(ReferenceContent::Number);
+            assert!(
+                before.text == after.text || made_by_hand,
+                "{name}: {before:?} -> {}",
+                after.text
+            );
         }
-        assert!(same >= count, "{name}: {same}");
     }
 }
 

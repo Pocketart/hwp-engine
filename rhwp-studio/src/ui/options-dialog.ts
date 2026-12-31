@@ -1,8 +1,4 @@
-/**
- * 환경 설정 대화상자 (도구 > 환경 설정)
- *
- * 탭 구조: [글꼴] (향후 [편집], [보기] 등 탭 추가 가능)
- */
+/** The options (Tools > Options) with the tabs General, Font and File. */
 import { ModalDialog } from './dialog';
 import { userSettings } from '@/core/user-settings';
 import { FontSetDialog } from './font-set-dialog';
@@ -42,12 +38,17 @@ export class OptionsDialog extends ModalDialog {
     const body = document.createElement('div');
     body.className = 'opt-body';
 
-    // 탭 헤더
     const tabs = document.createElement('div');
     tabs.className = 'dialog-tabs';
 
+    const generalTab = document.createElement('button');
+    generalTab.className = 'dialog-tab active';
+    generalTab.textContent = i18nText('dialog.options.generalTab.text');
+    generalTab.dataset.tab = 'general';
+    tabs.appendChild(generalTab);
+
     const fontTab = document.createElement('button');
-    fontTab.className = 'dialog-tab active';
+    fontTab.className = 'dialog-tab';
     fontTab.textContent = i18nText('dialog.options.fontTab.text');
     fontTab.dataset.tab = 'font';
     tabs.appendChild(fontTab);
@@ -60,9 +61,14 @@ export class OptionsDialog extends ModalDialog {
 
     body.appendChild(tabs);
 
-    // 글꼴 탭 패널
+    const generalPanel = document.createElement('div');
+    generalPanel.className = 'dialog-tab-panel opt-tab-panel active';
+    generalPanel.dataset.tab = 'general';
+    generalPanel.append(createLanguageSetting());
+    body.appendChild(generalPanel);
+
     const fontPanel = this.createFontPanel();
-    fontPanel.className = 'dialog-tab-panel opt-tab-panel active';
+    fontPanel.className = 'dialog-tab-panel opt-tab-panel';
     fontPanel.dataset.tab = 'font';
     body.appendChild(fontPanel);
 
@@ -71,7 +77,6 @@ export class OptionsDialog extends ModalDialog {
     filePanel.dataset.tab = 'file';
     body.appendChild(filePanel);
 
-    // 탭 클릭 이벤트 (향후 탭 추가 대비)
     tabs.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('.dialog-tab') as HTMLElement | null;
       if (!btn) return;
@@ -89,7 +94,6 @@ export class OptionsDialog extends ModalDialog {
   private createFontPanel(): HTMLElement {
     const panel = document.createElement('div');
     const fs = userSettings.getFontSettings();
-    panel.appendChild(createLanguageSetting());
 
     // ── 글꼴 보기 섹션 ──
     const viewSection = document.createElement('div');

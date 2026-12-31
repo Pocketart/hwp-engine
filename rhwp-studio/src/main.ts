@@ -120,7 +120,9 @@ import { enrichFontDecisionTrace } from '@/core/font-decision-trace';
 import { DocumentAgentController } from '@/document-agent/controller';
 import { initI18n, t } from '@/i18n/index.ts';
 import { LOCALE_QUERY_PARAM } from '@/i18n/resolve.ts';
+import { initLanguageMenu } from '@/ui/language-menu';
 import { setLanguageRestart } from '@/ui/language-setting';
+import { keepDocumentForRestart, takeDocumentOfRestart } from '@/recent/document-of-restart';
 import { SidePanelController, createDomSidePanelView } from '@/view/side-panel-host';
 import { deleteStoredAiKeys } from '@/core/stored-ai-keys';
 import { navigateToSearchHit } from '@/ui/find-dialog';
@@ -444,7 +446,7 @@ function pruneEmbedChrome(): void {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
   // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
-  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel']) document.getElementById(id)?.remove();
+  for (const id of ['app-icon', 'document-bar', 'theme-switch', 'language-switch', 'language-menu', 'outline-panel']) document.getElementById(id)?.remove();
   document.querySelectorAll('[data-cmd="view:outline"]').forEach((item) => item.remove());
   const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
   if (!dropdown) return;
@@ -460,6 +462,7 @@ function pruneEmbedChrome(): void {
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
 initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
+const markLanguage = initLanguageMenu(dispatcher);
 for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open', 'sb-outline']) {
   const button = document.getElementById(id);
   button?.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
@@ -875,6 +878,7 @@ async function initialize(): Promise<void> {
     new MenuBar(document.getElementById('menu-bar')!, eventBus, dispatcher, registry, {
       onMenuOpen: (menuName) => {
         if (menuName === 'file') void renderRecentSubmenu();
+        if (menuName === 'tool') markLanguage();
       },
     });
 
@@ -905,10 +909,10 @@ async function initialize(): Promise<void> {
     setupEventListeners();
     setupModalFocusRestore();
     setupGlobalShortcuts();
-    // 시작 진입점은 순서를 지켜야 한다 — ?url= 로드와 자동저장 복구가 문서를 열 기회를
-    // 먼저 갖고, 아무도 열지 않았을 때만 빈 문서를 연다.
+    // The order is important: the document of a restart, then the one of the address, then a recovered one. The editor
+    // makes an empty document only if no other opened.
     startupDocumentFlow = (async () => {
-      await loadFromUrlParam();
+      if (!await openDocumentOfRestart()) await loadFromUrlParam();
       // embed 프로파일: 자동저장 복구 다이얼로그의 드래프트 복원도 호스트가 감지할 수
       // 없는 문서 교체 경로이므로 띄우지 않는다 (드래프트 기록 자체는 유지).
       if (chromeMode !== 'embed') await offerAutosaveRecoveryIfIdle();
@@ -2131,6 +2135,14 @@ async function createNewDocument(): Promise<void> {
  * 문서를 넘겨받는 진입점(?url=, 자동저장 복구, PWA launch queue)이 이미 문서를 열었으면
  * 건드리지 않는다. embed 프로파일은 호스트가 문서 교체를 통제하므로 제외한다.
  */
+async function openDocumentOfRestart(): Promise<boolean> {
+  const fileHandle = await takeDocumentOfRestart();
+  if (!fileHandle) return false;
+  // A file that is not there now has no message, because the user did not ask for it.
+  const file = await fileHandle.getFile().catch(() => null);
+  return file !== null && loadFile(file, { fileHandle });
+}
+
 async function openBlankDocumentIfIdle(): Promise<void> {
   if (chromeMode === 'embed') return;
   if (documentOpenSession.pending || viewportSession) return;
@@ -2152,8 +2164,9 @@ async function canReplaceCurrentDocument(skipUnsavedGuard?: boolean): Promise<bo
 // A new language of the interface needs a restart. The user can save the document first, or keep it open. A desktop program
 // or a page around the editor controls the document itself, so the setting has no button there.
 if (!desktopTransport && chromeMode !== 'embed') {
-  setLanguageRestart(() => void (async () => {
-    if (!await canReplaceCurrentDocument()) return;
+  setLanguageRestart(async () => {
+    if (!await canReplaceCurrentDocument()) return false;
+    await keepDocumentForRestart(wasm.currentFileHandle);
     await autosaveManager.discardCurrentDraft('restart');
     documentState.markClean('restart');
     retireViewportSession();
@@ -2161,7 +2174,8 @@ if (!desktopTransport && chromeMode !== 'embed') {
     address.searchParams.delete(LOCALE_QUERY_PARAM);
     window.history.replaceState(null, '', address);
     window.location.reload();
-  })());
+    return true;
+  });
 }
 
 // 커맨드에서 새 문서 생성 호출

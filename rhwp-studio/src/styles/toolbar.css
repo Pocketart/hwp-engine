@@ -194,9 +194,14 @@
 /* An item without an icon starts where the texts of the others start. */
 #tb-zoom-panel .dd-item:not(:has(.icon)) { padding-inline-start: 36px; }
 
+/* ui/language-menu.ts: only the current choice shows its mark. */
+#language-list { min-width: 200px; }
+#language-list .dd-item:not(.active) > .icon { visibility: hidden; }
+
 /* The last button is always at the right end. Its panel has the groups without a place in the row, and the rare tools. */
 #tb-more { margin-inline-start: auto; }
 #tb-more-panel { width: min(376px, calc(100vw - 16px)); padding: 8px; }
+html:not([lang='ko']) #tb-more-panel { width: min(416px, calc(100vw - 16px)); }
 
 #tb-moved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #tb-moved > .tb-group { padding: 2px; border-radius: var(--radius-lg); background: var(--ui-toolbar); }

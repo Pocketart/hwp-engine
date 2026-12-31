@@ -53,7 +53,8 @@ async function paintedPage(page) {
     return {
       dots: [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join(''),
       place: [left, top, width, height].map(Math.round).join(' '),
-      ruler: Math.round(document.querySelector('#v-ruler').getBoundingClientRect().left),
+      // The outline is at the left of the edit area, and in Arabic at the right.
+      ruler: Math.round(document.querySelector('#v-ruler').getBoundingClientRect().left - document.querySelector('#editor-area').getBoundingClientRect().left),
     };
   });
 }
@@ -98,50 +99,94 @@ runTest('Languages of the interface', async ({ browser }) => {
   assert(gaps.length > 5 && Math.min(...gaps) >= 28, `the keys are at the left of the names, with a space: ${gaps.map(Math.round)}`);
   await closePage(arabic.page);
 
-  setTestCase('The setting');
+  setTestCase('The options');
   const { page } = japanese;
-  const choose = async (value) => {
-    await page.evaluate(() => window.__eventBus && document.querySelector('[data-cmd="tool:options"]').click());
-    await page.waitForSelector('#opt-language');
-    await page.select('#opt-language', value);
-  };
-  await choose('ko');
+  await page.evaluate(() => document.querySelector('[data-cmd="tool:options"]').click());
+  await page.waitForSelector('#opt-language', { visible: true });
+  await page.select('#opt-language', 'ko');
   await screenshot(page, 'language-setting');
   const setting = await page.evaluate(() => ({
     lang: document.documentElement.lang,
     names: [...document.querySelectorAll('#opt-language option')].map((option) => option.textContent),
     button: !document.querySelector('#opt-language ~ button').hidden,
+    tab: document.querySelector('.opt-body .dialog-tab').classList.contains('active'),
   }));
   assert(setting.lang === 'ja' && setting.button, 'the open interface keeps its language and offers a restart');
   assert(setting.names[0].includes('日本語') && setting.names.includes('العربية') && setting.names.length === 18,
     `the system is first, then 17 names: ${setting.names}`);
+  assert(setting.tab, 'the language is in the first tab');
+  await page.select('#opt-language', 'system');
+  await page.keyboard.press('Escape');
+
+  setTestCase('The lists of the top bar and of the menu Tools');
+  await page.click('#language-button');
+  await screenshot(page, 'language-list');
+  const list = await page.evaluate(() => {
+    const read = (selector) => [...document.querySelectorAll(`${selector} [data-language]`)]
+      .map((item) => `${item.textContent.trim()}${item.getAttribute('aria-checked') === 'true' ? ' ✓' : ''}`);
+    return {
+      bar: read('#language-list'), menu: read('#language-menu'), visible: document.querySelector('#language-list').checkVisibility(),
+      fits: document.querySelector('#language-list').getBoundingClientRect().right <= innerWidth,
+    };
+  });
+  assert(list.visible && list.fits, 'the globe opens the list in the window');
+  assert(list.bar.length === 18 && list.bar[0].endsWith('✓') && list.bar.filter((name) => name.endsWith('✓')).length === 1,
+    `the system is first and has the mark: ${list.bar}`);
+  assert(list.bar.join() === list.menu.join(), 'the menu Tools has the same list');
+  await page.keyboard.press('Escape');
+
+  const pick = (where, language) => page.evaluate((selector) => document.querySelector(selector).click(), `${where} [data-language="${language}"]`);
+  const restarted = async (action) => {
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), action()]);
+    await page.waitForFunction(() => window.__wasm?.pageCount > 0 && !!window.__canvasView, { timeout: 60000 });
+    return page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      menu: document.querySelector('#menu-bar .menu-item').innerText.trim(),
+      file: window.__wasm.fileName,
+      pages: window.__wasm.pageCount,
+      stored: localStorage.getItem('rhwp-locale'),
+    }));
+  };
+  const prompts = [];
+  page.on('dialog', (dialog) => { prompts.push(dialog.type()); void dialog.accept(); });
 
   // An unsaved change stops the restart until the user decides.
   await page.evaluate(() => window.__eventBus.emit('document-mutated', 'test'));
-  await page.evaluate(() => document.querySelector('#opt-language ~ button').click());
-  await page.waitForFunction(() => document.querySelectorAll('.modal-overlay').length === 2);
+  await pick('#language-list', 'ko');
+  await page.waitForSelector('.modal-overlay');
   assert(await page.evaluate(() => document.documentElement.lang) === 'ja', 'the editor asks before it closes a changed document');
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelectorAll('.modal-overlay').length === 1);
-  assert(await page.evaluate(() => window.__wasm.pageCount > 0 && document.documentElement.lang === 'ja'), 'a cancel keeps the document');
+  await page.waitForFunction(() => !document.querySelector('.modal-overlay'));
+  const kept = await page.evaluate(() => ({ pages: window.__wasm.pageCount, stored: localStorage.getItem('rhwp-locale') }));
+  assert(kept.pages > 0 && kept.stored === null, `a cancel keeps the document and the former language: ${JSON.stringify(kept)}`);
 
-  const prompts = [];
-  page.on('dialog', (dialog) => { prompts.push(dialog.type()); void dialog.accept(); });
-  await page.evaluate(() => document.querySelector('#opt-language ~ button').click());
-  await page.waitForFunction(() => document.querySelectorAll('.modal-overlay').length === 2);
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
-    page.evaluate(async () => {
-      const { t } = await import('/src/i18n/index.ts');
-      const label = t('dialog.unsavedChanges.discardBtn.text');
-      [...document.querySelectorAll('.modal-overlay button')].find((button) => button.textContent === label).click();
-    }),
-  ]);
-  await page.waitForFunction(() => !!window.__wasm && !!window.__canvasView, { timeout: 60000 });
-  const after = await page.evaluate(() => ({
-    lang: document.documentElement.lang,
-    menu: document.querySelector('#menu-bar .menu-item').innerText.trim(),
+  await pick('#language-menu', 'ko');
+  await page.waitForSelector('.modal-overlay');
+  const korean = await restarted(() => page.evaluate(async () => {
+    const { t } = await import('/src/i18n/index.ts');
+    const label = t('dialog.unsavedChanges.discardBtn.text');
+    [...document.querySelectorAll('.modal-overlay button')].find((button) => button.textContent === label).click();
   }));
-  assert(after.lang === 'ko' && after.menu.startsWith('파일'), `the editor starts in the chosen language: ${JSON.stringify(after)}`);
+  assert(korean.lang === 'ko' && korean.menu.startsWith('파일'), `the editor starts in the chosen language: ${JSON.stringify(korean)}`);
+
+  setTestCase('The same document after the restart');
+  const opened = await page.evaluate(async (name) => {
+    const bytes = new Uint8Array(await (await fetch(`/samples/${name}`)).arrayBuffer());
+    const fileHandle = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(bytes);
+    await writable.close();
+    const done = new Promise((resolve) => window.__eventBus.on('open-document-bytes:done', resolve));
+    window.__eventBus.emit('open-document-bytes', { bytes, fileName: name, fileHandle, requestId: 'restart' });
+    return { ...(await done), pages: window.__wasm.pageCount };
+  }, DOCUMENT);
+  assert(opened.ok, `the file opens: ${JSON.stringify(opened)}`);
+  await page.waitForFunction(async () => {
+    const { listRecentDocs } = await import('/src/recent/recent-store.ts');
+    return (await listRecentDocs()).some((recent) => recent.handle);
+  });
+  const german = await restarted(() => pick('#language-list', 'de'));
+  assert(german.lang === 'de' && german.stored === 'de' && german.menu.startsWith('Datei'), `without a change, the editor does not ask: ${JSON.stringify(german)}`);
+  assert(german.file === DOCUMENT && german.pages === opened.pages, `the document opens again: ${german.file}, ${german.pages} pages`);
   assert(prompts.length === 0, `the browser does not ask a second time: ${prompts}`);
 }, { skipLoadApp: true });

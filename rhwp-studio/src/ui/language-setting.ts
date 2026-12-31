@@ -1,20 +1,25 @@
 /**
  * The setting for the language of the interface.
  *
- * `createLanguageSetting()` makes a section that works alone. Another control can use `languageChoices()` and
- * `chooseLanguage()`. The choice is stored at once, and the editor shows the new language after a restart. A restart keeps
- * the open dialogs, the tables of texts and the state of the document simple, because no text changes while they are open.
+ * `createLanguageSetting()` makes the section of the options. `language-menu.ts` has the lists of the top bar and of the
+ * menu Tools, which use `switchLanguage()`. The choice is stored at once, and the editor shows the new language after a
+ * restart. A restart keeps the open dialogs, the tables of texts and the state of the document simple, because no text
+ * changes while they are open.
  */
 import { getLocale, LANGUAGES, t, type Locale } from '../i18n/index.ts';
 import { readStoredLocale, resolveLocale, storeLocale, systemLanguages } from '../i18n/resolve.ts';
+import { showToast } from './toast.ts';
 
 /** `system` follows the language of the system. */
 export type LanguageChoice = Locale | 'system';
 
-let restart: (() => void) | null = null;
+let restart: (() => Promise<boolean>) | null = null;
 
-/** The program gives the function that starts the editor again. Without it, the setting has no button for a restart. */
-export function setLanguageRestart(action: () => void): void {
+/**
+ * The program gives the function that starts the editor again. It returns false if the user keeps the open document.
+ * Without this function, the setting has no button for a restart.
+ */
+export function setLanguageRestart(action: () => Promise<boolean>): void {
   restart = action;
 }
 
@@ -37,6 +42,14 @@ export function chooseLanguage(choice: LanguageChoice): boolean {
   const stored = choice === 'system' ? null : choice;
   storeLocale(stored);
   return resolveLocale({ stored, system: systemLanguages() }) !== getLocale();
+}
+
+/** Shows the interface in another language at once. If the user keeps the open document, the former choice stays. */
+export async function switchLanguage(choice: LanguageChoice): Promise<void> {
+  const former = chosenLanguage();
+  if (!chooseLanguage(choice)) return;
+  if (!restart) showToast({ message: t('dialog.language.note'), durationMs: 5000 });
+  else if (!await restart()) chooseLanguage(former);
 }
 
 export function createLanguageSetting(): HTMLElement {
@@ -72,7 +85,7 @@ export function createLanguageSetting(): HTMLElement {
   button.className = 'dialog-btn';
   button.textContent = t('dialog.language.restart');
   button.hidden = true;
-  button.addEventListener('click', () => restart?.());
+  button.addEventListener('click', () => void restart?.());
 
   select.addEventListener('change', () => {
     const changes = chooseLanguage(select.value as LanguageChoice);

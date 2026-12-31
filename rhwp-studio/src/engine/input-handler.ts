@@ -51,6 +51,7 @@ import { clampedCellAfterDelete } from '@/engine/table-cell-clamp';
 import * as _mouse from './input-handler-mouse';
 import * as _table from './input-handler-table';
 import * as _keyboard from './input-handler-keyboard';
+import * as _keys from './key-actions';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
 import { PictureCropMode } from './picture-crop-mode';
@@ -3659,6 +3660,11 @@ export class InputHandler {
     } catch (error) {
       console.error('[InputHandler] document-agent change observer 실패:', error);
     }
+  }
+
+  /** Deletes a word, a line or the rest of a line, as the keys of Hancom's program do. */
+  deletePart(part: 'word' | 'line' | 'line-end'): void {
+    _keys.deletePart.call(this, part);
   }
 
   /** Backspace 처리 */

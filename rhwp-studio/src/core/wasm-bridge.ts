@@ -4715,6 +4715,12 @@ export class WasmBridge {
     return JSON.parse(this.doc.getObjectCount());
   }
 
+  /** The tables, pictures and shapes of the text, each with its page and its order from back to front. `para` counts through all sections. */
+  getObjectCycle(): { para: number; controlIndex: number; page: number; z: number }[] {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getObjectCycle());
+  }
+
   /** All text of the document. A paragraph ends with CR LF. */
   getDocumentText(): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');

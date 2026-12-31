@@ -1,4 +1,5 @@
-//! An edit of plain text in a cell that keeps the place and the size of each line keeps all pages.
+//! An edit of plain text in a cell that keeps the place and the size of each line keeps all pages. The same is true for
+//! a format that only paints.
 
 use super::super::TableTextReflowKey;
 use crate::document_core::DocumentCore;
@@ -23,6 +24,16 @@ pub(crate) struct CellEditPages {
     following: Option<i32>,
     /// The layout knows that the lines of this table are not the saved ones.
     reflowed: bool,
+    /// A format that only paints keeps the saved lines and their rules.
+    only_paints: bool,
+}
+
+/// The state before a format of letters in a cell.
+pub(crate) struct CellBeforeFormat {
+    path: Vec<(usize, usize, usize)>,
+    pages: CellEditPages,
+    /// The section had the bytes of its file, thus the format is its first edit.
+    saved_body: bool,
 }
 
 impl CellEditPages {
@@ -72,13 +83,18 @@ fn innermost_mut<'a>(
 /// Text without objects and fields, with lines that this engine made. The first edit of a saved paragraph changes the
 /// rules for its table.
 fn is_plain(paragraph: &Paragraph) -> bool {
-    paragraph.cell_lines_edited
-        && !paragraph.cell_format_vpos_dirty
-        && !paragraph.stored_text_partition_is_dirty()
-        && !paragraph.line_segs.is_empty()
+    can_be_painted(paragraph)
+        && paragraph.cell_lines_edited
         && paragraph.controls.is_empty()
         && paragraph.field_ranges.is_empty()
         && paragraph.orphan_field_ends.is_empty()
+}
+
+/// The lines of the paragraph are ready. A format that only paints does not touch its objects and fields.
+fn can_be_painted(paragraph: &Paragraph) -> bool {
+    !paragraph.cell_format_vpos_dirty
+        && !paragraph.stored_text_partition_is_dirty()
+        && !paragraph.line_segs.is_empty()
         && paragraph.title_marks.is_empty()
         && paragraph.layout_only_fill_lines == 0
 }
@@ -97,24 +113,80 @@ impl DocumentCore {
         let saved_rules = section.raw_provenance.is_some()
             && (self.render_normalization.edits.get(section_idx))
                 .is_none_or(|known| known.saved_rules);
+        if saved_rules || section.raw_stream.is_some() || text.chars().any(char::is_control) {
+            return None;
+        }
+        self.pages_for_cell_edit(section_idx, para_idx, path, false)
+    }
+
+    /// Call this before a format of letters in a cell. `None` says that the format needs new pages, or that a batch makes
+    /// them later.
+    pub(crate) fn cell_before_format(
+        &self,
+        section_idx: usize,
+        para_idx: usize,
+        path: Path,
+    ) -> Option<CellBeforeFormat> {
+        Some(CellBeforeFormat {
+            path: path.to_vec(),
+            pages: self.pages_for_cell_edit(section_idx, para_idx, path, true)?,
+            saved_body: self.document.sections[section_idx].raw_stream.is_some(),
+        })
+    }
+
+    /// Call this when the document has the new styles, before `end_paint_only_edit`. False: the pages need a new layout.
+    pub(super) fn repaint_formatted_cell(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        before: CellBeforeFormat,
+    ) -> bool {
+        let CellBeforeFormat {
+            path,
+            pages,
+            saved_body,
+        } = before;
+        let stay = self.paint_only_section == Some(section_idx)
+            && self.pages_of_section_are_ready(section_idx, saved_body)
+            && (self.keep_pages_if_lines_stay(Some(pages), section_idx, para_idx, &path)).is_some();
+        if stay {
+            self.forget_kept_layout();
+        }
+        stay
+    }
+
+    fn pages_for_cell_edit(
+        &self,
+        section_idx: usize,
+        para_idx: usize,
+        path: Path,
+        only_paints: bool,
+    ) -> Option<CellEditPages> {
+        let section = self.document.sections.get(section_idx)?;
         if self.batch_mode
             || self.render_normalization.kept_measures.are_forgotten()
             || !self.pages_are_current()
-            || saved_rules
-            || section.raw_stream.is_some()
             || section.section_def.cell_grid().is_some()
             || (self.effective_layout_profile()).legacy_hwp3_stored_geometry()
-            || text.chars().any(char::is_control)
         {
             return None;
         }
+        let fits = if only_paints {
+            can_be_painted
+        } else {
+            is_plain
+        };
         let (table, cell, paragraph) = innermost(&section.paragraphs, para_idx, path)?;
         let rendered = innermost(self.section_render_paragraphs(section_idx), para_idx, path)?;
         // The normalized copy has the same paragraph. Thus the edit can go into both.
-        if !is_plain(paragraph) || !paragraph.same(rendered.2) {
+        if !fits(paragraph) || !paragraph.same(rendered.2) {
             return None;
         }
-        let pages = self.find_pages_for_paragraph(section_idx, para_idx).ok()?;
+        // A table over the text also draws its rest on pages that have no item for it.
+        let pages = self.pages_of_control(section_idx, para_idx, path.first()?.0);
+        if pages.is_empty() {
+            return None;
+        }
         let next = path.last()?.2 + 1;
         let outer = innermost(&section.paragraphs, para_idx, &path[..1])?.0;
         Some(CellEditPages {
@@ -126,6 +198,7 @@ impl DocumentCore {
                 .and_then(|paragraph| paragraph.line_segs.first())
                 .map(|line| line.vertical_pos),
             reflowed: self.is_text_reflowed(outer),
+            only_paints,
         })
     }
 
@@ -146,8 +219,13 @@ impl DocumentCore {
             .and_then(|paragraph| paragraph.line_segs.first())
             .map(|line| line.vertical_pos);
         let outer = innermost(&section.paragraphs, para_idx, &path[..1]);
+        let fits = if before.only_paints {
+            can_be_painted
+        } else {
+            is_plain
+        };
         section.raw_stream.is_none()
-            && is_plain(paragraph)
+            && fits(paragraph)
             && before.profile == self.section_layout_profile(section_idx)
             && before.revision == self.section_revision(section_idx)
             && before.following == following
@@ -164,19 +242,21 @@ impl DocumentCore {
         section_idx: usize,
         para_idx: usize,
         path: Path,
+        only_paints: bool,
     ) {
-        let edited = innermost(
-            &self.document.sections[section_idx].paragraphs,
-            para_idx,
-            path,
-        )
-        .map(|found| found.2.clone());
+        let source = &self.document.sections[section_idx].paragraphs;
+        let edited = innermost(source, para_idx, path).map(|found| found.2);
         let copy = (self.render_normalization.sections.get_mut(section_idx))
             .and_then(Option::as_mut)
             .map(|section| Arc::make_mut(&mut section.paragraphs));
         if let (Some(edited), Some(copy)) = (edited, copy) {
-            if let Some(paragraph) = innermost_mut(copy, para_idx, path) {
-                *paragraph = edited;
+            match innermost_mut(copy, para_idx, path) {
+                // The layout knows the tables in the paragraph by their address, thus they stay.
+                Some(paragraph) if only_paints => {
+                    paragraph.char_shapes.clone_from(&edited.char_shapes);
+                }
+                Some(paragraph) => *paragraph = edited.clone(),
+                None => {}
             }
         }
         self.mark_paragraph_dirty(section_idx, para_idx);
@@ -198,7 +278,7 @@ impl DocumentCore {
     ) -> Option<CellEditPages> {
         let before =
             before.filter(|before| self.cell_lines_stay(before, section_idx, para_idx, path))?;
-        self.keep_pages_after_cell_edit(section_idx, para_idx, path);
+        self.keep_pages_after_cell_edit(section_idx, para_idx, path, before.only_paints);
         // These caches know the tables around the cell only by their addresses.
         self.layout_engine.clear_layout_caches();
         self.invalidate_pages_of_cell_edit(&before);

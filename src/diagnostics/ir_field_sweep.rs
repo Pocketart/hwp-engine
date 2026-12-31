@@ -676,6 +676,7 @@ fn sweep_paragraph(base: &str, a: &Paragraph, b: &Paragraph, out: &mut Divergenc
         cell_format_vpos_dirty: _,
         cell_vpos_reset: _,
         stored_flow_shifted: _,
+        blank_line_in_float: _,
         cell_lines_edited: _,
         created_table_cell: _,
         // 행 메트릭의 출처와 계산한 번호는 직렬화 원문에 없는 파생값이다.

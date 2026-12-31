@@ -1317,7 +1317,7 @@ impl DocumentCore {
             start_offset,
             end_offset,
         );
-        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let only_paint = self.char_shape_only_paints(&old, char_shape_id);
         let mut change = self.before_format(sec_idx);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
         let styles = self.edit_styles();
@@ -1467,11 +1467,12 @@ impl DocumentCore {
             mods.border_fill_id = Some(bf_id);
         }
 
-        // 선택 안의 원본 모양 각각에 속성을 병합한다.
+        let path = [(control_idx, cell_idx, cell_para_idx)];
+        let before = self.cell_before_format(sec_idx, parent_para_idx, &path);
+        // Each letter shape of the selection gets the new properties.
         {
             let ids = self.document.modified_char_shape_ids(base_ids, &mods);
 
-            // 셀 문단에 범위 적용
             let cell_para = self.get_cell_paragraph_mut(
                 sec_idx,
                 parent_para_idx,
@@ -1523,7 +1524,7 @@ impl DocumentCore {
 
         self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
+        self.rebuild_cell_with_formatted_letters(sec_idx, parent_para_idx, control_idx, before);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
@@ -1576,6 +1577,7 @@ impl DocumentCore {
             let bf_id = self.create_border_fill_from_json(props_json);
             mods.border_fill_id = Some(bf_id);
         }
+        let before = self.cell_before_format(sec_idx, parent_para_idx, path);
         let ids = self.document.modified_char_shape_ids(base_ids, &mods);
         {
             let para = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)?;
@@ -1605,7 +1607,7 @@ impl DocumentCore {
         self.mark_cell_control_dirty(sec_idx, parent_para_idx, outer_ctrl);
         self.begin_paint_only_edit(sec_idx, char_shape_mods_only_paint(&mods));
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_ctrl, &[]);
+        self.rebuild_cell_with_formatted_letters(sec_idx, parent_para_idx, outer_ctrl, before);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
@@ -1667,6 +1669,7 @@ impl DocumentCore {
                 self.document.doc_info.char_shapes.len()
             )));
         }
+        let before = self.cell_before_format(sec_idx, parent_para_idx, path);
         let old = {
             let cell_para = self.get_cell_paragraph_mut_by_path(sec_idx, parent_para_idx, path)?;
             let old = shapes_in_lines(cell_para, start_offset, end_offset);
@@ -1674,7 +1677,7 @@ impl DocumentCore {
             old
         };
         let outer_ctrl = path[0].0;
-        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let only_paint = self.char_shape_only_paints(&old, char_shape_id);
         if !only_paint {
             // [#2755] 깊이 ≥ 2 중첩 셀도 최내곽 셀 폭으로 재래핑한다(복원 대상 모양의 내용을 알 수
             // 없으므로 flat set_char_shape_id_in_cell_native 처럼 무조건).
@@ -1693,7 +1696,7 @@ impl DocumentCore {
         }
         self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_formatted_cell(sec_idx, parent_para_idx, outer_ctrl, &[]);
+        self.rebuild_cell_with_formatted_letters(sec_idx, parent_para_idx, outer_ctrl, before);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,
@@ -1724,6 +1727,8 @@ impl DocumentCore {
             )));
         }
 
+        let path = [(control_idx, cell_idx, cell_para_idx)];
+        let before = self.cell_before_format(sec_idx, parent_para_idx, &path);
         let old = {
             let cell_para = self.get_cell_paragraph_mut(
                 sec_idx,
@@ -1736,7 +1741,7 @@ impl DocumentCore {
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
             old
         };
-        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let only_paint = self.char_shape_only_paints(&old, char_shape_id);
         if !only_paint {
             self.reflow_cell_paragraph(
                 sec_idx,
@@ -1762,7 +1767,7 @@ impl DocumentCore {
         }
         self.begin_paint_only_edit(sec_idx, only_paint);
         self.document.sections[sec_idx].raw_stream = None;
-        self.rebuild_formatted_cell(sec_idx, parent_para_idx, control_idx, &[]);
+        self.rebuild_cell_with_formatted_letters(sec_idx, parent_para_idx, control_idx, before);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec_idx,

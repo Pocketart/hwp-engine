@@ -1,4 +1,4 @@
-//! New paint for one body paragraph, without a new page layout.
+//! New paint for one body paragraph, without a new page layout. `cell_edit_pages.rs` has the same for a cell.
 //!
 //! A text color moves no letter, thus the pages stay the same. The paragraph gets new runs, and
 //! each page that is shown is drawn from them. `kept_positions.rs` decides if a format only paints.
@@ -131,7 +131,11 @@ impl DocumentCore {
     }
 
     /// No edit waits for its layout, and a new layout of the section has the same rules.
-    fn pages_of_section_are_ready(&mut self, section: usize, had_saved_body: bool) -> bool {
+    pub(super) fn pages_of_section_are_ready(
+        &mut self,
+        section: usize,
+        had_saved_body: bool,
+    ) -> bool {
         let sections = self.document.sections.len();
         let profile = self.effective_layout_profile();
         let saved_rules = !self.document.sections[section].layout_edited();

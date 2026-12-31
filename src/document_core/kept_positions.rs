@@ -15,7 +15,7 @@
 
 use super::DocumentCore;
 use crate::model::control::Control;
-use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
+use crate::model::paragraph::{CharShapeRef, ColumnBreakType, LineSeg, Paragraph};
 use crate::model::provenance::LayoutCompatibilityProfile;
 use crate::model::style::{CharShape, CharShapeMods};
 use crate::renderer::height_cursor::{last_stored_restart, paragraph_origin_rewinds};
@@ -39,13 +39,17 @@ pub(crate) fn char_shape_mods_only_paint(mods: &CharShapeMods) -> bool {
     painted == *mods
 }
 
-/// The shapes of a range of text. `None` if the paragraph has no lines with a size: then its text has
-/// no places that an edit can keep.
-pub(crate) fn shapes_in_lines(paragraph: &Paragraph, start: usize, end: usize) -> Option<Vec<u32>> {
+/// The shapes of a range of text, each with its start. `None` if the paragraph has no lines with a size: then its text
+/// has no places that an edit can keep.
+pub(crate) fn shapes_in_lines(
+    paragraph: &Paragraph,
+    start: usize,
+    end: usize,
+) -> Option<Vec<CharShapeRef>> {
     let lines = &paragraph.line_segs;
     let sized = |line: &LineSeg| line.line_height > 0 && line.segment_width > 0;
     (!lines.is_empty() && lines.iter().all(sized))
-        .then(|| paragraph.char_shape_ids_in_range(start, end))
+        .then(|| paragraph.char_shapes_in_range(start, end))
 }
 
 /// The two shapes give each letter the same place.
@@ -118,20 +122,40 @@ impl DocumentCore {
         )
     }
 
-    /// The new shape puts each letter at the place that the old shapes gave it. `old` comes from
+    /// The new shapes put each letter at the place that the old shapes gave it. `old` comes from
     /// [`shapes_in_lines`].
-    pub(crate) fn char_shapes_only_paint(&self, old: &Option<Vec<u32>>, new: &[u32]) -> bool {
+    pub(crate) fn char_shapes_only_paint(
+        &self,
+        old: &Option<Vec<CharShapeRef>>,
+        new: &[CharShapeRef],
+    ) -> bool {
         let Some(old) = old else {
             return false;
         };
         let shapes = &self.document.doc_info.char_shapes;
-        let get = |id: &u32| shapes.get(*id as usize);
-        let Some(first) = new.first().and_then(get) else {
-            return false;
+        let at = |list: &[CharShapeRef], place: u32| {
+            let next = list.partition_point(|shape| shape.start_pos <= place);
+            let shape = list.get(next.saturating_sub(1))?;
+            shapes.get(shape.char_shape_id as usize)
         };
-        old.iter()
-            .chain(new)
-            .all(|id| get(id).is_some_and(|shape| same_positions(first, shape)))
+        !old.is_empty() && old.iter().chain(new).all(|shape| {
+            let place = shape.start_pos;
+            matches!((at(old, place), at(new, place)), (Some(a), Some(b)) if same_positions(a, b))
+        })
+    }
+
+    /// The same for one new shape in the full range.
+    pub(crate) fn char_shape_only_paints(
+        &self,
+        old: &Option<Vec<CharShapeRef>>,
+        char_shape_id: u32,
+    ) -> bool {
+        let start_pos = 0;
+        let new = CharShapeRef {
+            start_pos,
+            char_shape_id,
+        };
+        self.char_shapes_only_paint(old, &[new])
     }
 
     /// Call this before `raw_stream` of the section becomes `None`. Until

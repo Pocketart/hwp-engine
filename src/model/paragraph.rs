@@ -253,6 +253,10 @@ pub struct Paragraph {
     /// 맨 앞이면 저장 사본에만 쪽 원점 vpos를 적는다. 직렬화하지 않는다.
     #[serde(skip_serializing)]
     pub stored_flow_shifted: bool,
+    /// The paragraph had no text, and its line had the width 0. If it is at the top of a table, an edit puts the text
+    /// below the table. If the text goes away again, the line goes back. The files do not contain this.
+    #[serde(skip_serializing)]
+    pub blank_line_in_float: bool,
     /// 이 세션의 편집이 다시 지은 셀 글줄. 파일에서 읽은 줄은 한/글이 쪽 경계에서 나눈
     /// 행의 저장 프레임일 수 있지만, 편집이 지은 줄은 그런 프레임이 아니다. 직렬화하지 않는다.
     #[serde(skip_serializing)]
@@ -3130,6 +3134,7 @@ impl Paragraph {
             layout_rebased_body_axis: false,
             // 갈라진 문단은 앞 문단의 새 저장 줄에 이어 계산된다.
             stored_flow_shifted: false,
+            blank_line_in_float: false,
             cell_lines_edited: false,
             created_table_cell: self.created_table_cell,
             layout_cell_grid: None,
@@ -4478,14 +4483,23 @@ impl Paragraph {
             )))
     }
 
-    /// [#6788] 선택과 겹치는 원본 ID를 변경 전에 수집한다. 중복 ID는 호출자가 재사용한다.
+    /// The shapes of the selection before an edit. One shape can occur more than one time.
     pub(crate) fn char_shape_ids_in_range(&self, start: usize, end: usize) -> Vec<u32> {
+        let shapes = self.char_shapes_in_range(start, end);
+        shapes.iter().map(|shape| shape.char_shape_id).collect()
+    }
+
+    /// The same, with the start of each shape in the selection.
+    pub(crate) fn char_shapes_in_range(&self, start: usize, end: usize) -> Vec<CharShapeRef> {
         let Some((utf16_start, utf16_end, _)) = self.char_shape_range_bounds(start, end) else {
             return Vec::new();
         };
         self.char_shape_segments(utf16_start, utf16_end)
             .filter(|(_, _, overlaps)| *overlaps)
-            .map(|(shape, _, _)| shape.char_shape_id)
+            .map(|(mut shape, _, _)| {
+                shape.start_pos = shape.start_pos.max(utf16_start);
+                shape
+            })
             .collect()
     }
 

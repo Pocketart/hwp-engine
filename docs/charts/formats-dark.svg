@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="1712" viewBox="0 0 960 1712" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
 <title>14 formats in a document of 252 pages. Milliseconds on a logarithmic scale. Shorter is better.</title>
-<desc>Bold: rhwp 181 ms, rocket-hwp 19 ms, HWP for Mac 16 ms. Italic: rhwp 184 ms, rocket-hwp 19 ms, HWP for Mac 15 ms. Underline: rhwp 185 ms, rocket-hwp 0.2 ms, HWP for Mac 15 ms. Strikethrough: rhwp 182 ms, rocket-hwp 0.2 ms, HWP for Mac not measured. Highlight: rhwp 187 ms, rocket-hwp 0.2 ms, HWP for Mac not measured. Color of the text: rhwp 185 ms, rocket-hwp 0.2 ms, HWP for Mac 18 ms. Larger letters: rhwp 182 ms, rocket-hwp 19 ms, HWP for Mac 18 ms. Smaller letters: rhwp 188 ms, rocket-hwp 19 ms, HWP for Mac 17 ms. A font of the document: rhwp 182 ms, rocket-hwp 19 ms, HWP for Mac not measured. A new font: rhwp 191 ms, rocket-hwp 19 ms, HWP for Mac 14 ms. Superscript: rhwp 186 ms, rocket-hwp 19 ms, HWP for Mac 16 ms. Narrow letters: rhwp 181 ms, rocket-hwp 19 ms, HWP for Mac 14 ms. More space between letters: rhwp 181 ms, rocket-hwp 20 ms, HWP for Mac 15 ms. Plain letters again: rhwp 180 ms, rocket-hwp 19 ms, HWP for Mac not measured</desc>
+<desc>Bold: rhwp 189 ms, rocket-hwp 20 ms, HWP for Mac 16 ms. Italic: rhwp 194 ms, rocket-hwp 21 ms, HWP for Mac 15 ms. Underline: rhwp 193 ms, rocket-hwp 0.2 ms, HWP for Mac 15 ms. Strikethrough: rhwp 190 ms, rocket-hwp 0.2 ms, HWP for Mac not measured. Highlight: rhwp 190 ms, rocket-hwp 0.2 ms, HWP for Mac not measured. Color of the text: rhwp 193 ms, rocket-hwp 0.2 ms, HWP for Mac 18 ms. Larger letters: rhwp 192 ms, rocket-hwp 21 ms, HWP for Mac 18 ms. Smaller letters: rhwp 193 ms, rocket-hwp 21 ms, HWP for Mac 17 ms. A font of the document: rhwp 191 ms, rocket-hwp 21 ms, HWP for Mac not measured. A new font: rhwp 194 ms, rocket-hwp 21 ms, HWP for Mac 14 ms. Superscript: rhwp 191 ms, rocket-hwp 21 ms, HWP for Mac 16 ms. Narrow letters: rhwp 192 ms, rocket-hwp 21 ms, HWP for Mac 14 ms. More space between letters: rhwp 192 ms, rocket-hwp 21 ms, HWP for Mac 15 ms. Plain letters again: rhwp 191 ms, rocket-hwp 21 ms, HWP for Mac not measured</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="1712" rx="28" fill="#000000"/>
 <text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">14 formats in a document of 252 pages.</text>
@@ -21,139 +21,139 @@
 <line x1="777.5" x2="777.5" y1="62" y2="1474" stroke="#2c2c2e" stroke-width="1.5"/>
 <text x="777.5" y="54.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">100 ms</text>
 <text x="52.0" y="117.5" font-size="19" fill="#f5f5f7" font-weight="600">Bold</text>
-<path d="M314 76h493.3a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="828.3" y="92.0" font-size="17" fill="#98989d" font-weight="500">181</text>
-<text x="828.3" y="92.0" font-size="17" fill="#98989d" font-weight="500">181</text>
-<path d="M314 101h340.6a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="675.6" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="675.6" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 76h496.1a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="831.1" y="92.0" font-size="17" fill="#98989d" font-weight="500">189</text>
+<text x="831.1" y="92.0" font-size="17" fill="#98989d" font-weight="500">189</text>
+<path d="M314 101h346.8a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="681.8" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">20</text>
+<text x="681.8" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">20</text>
 <path d="M314 126h332.0a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="667.0" y="142.0" font-size="17" fill="#98989d" font-weight="500">16</text>
 <text x="667.0" y="142.0" font-size="17" fill="#98989d" font-weight="500">16</text>
 <text x="52.0" y="218.5" font-size="19" fill="#f5f5f7" font-weight="600">Italic</text>
-<path d="M314 177h494.3a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="829.3" y="193.0" font-size="17" fill="#98989d" font-weight="500">184</text>
-<text x="829.3" y="193.0" font-size="17" fill="#98989d" font-weight="500">184</text>
-<path d="M314 202h341.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="676.7" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="676.7" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 177h497.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.8" y="193.0" font-size="17" fill="#98989d" font-weight="500">194</text>
+<text x="832.8" y="193.0" font-size="17" fill="#98989d" font-weight="500">194</text>
+<path d="M314 202h349.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="684.3" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="684.3" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 227h326.2a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="661.2" y="243.0" font-size="17" fill="#98989d" font-weight="500">15</text>
 <text x="661.2" y="243.0" font-size="17" fill="#98989d" font-weight="500">15</text>
 <text x="52.0" y="319.5" font-size="19" fill="#f5f5f7" font-weight="600">Underline</text>
-<path d="M314 278h494.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="829.8" y="294.0" font-size="17" fill="#98989d" font-weight="500">185</text>
-<text x="829.8" y="294.0" font-size="17" fill="#98989d" font-weight="500">185</text>
-<path d="M314 303h40.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="375.7" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
-<text x="375.7" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<path d="M314 278h497.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.6" y="294.0" font-size="17" fill="#98989d" font-weight="500">193</text>
+<text x="832.6" y="294.0" font-size="17" fill="#98989d" font-weight="500">193</text>
+<path d="M314 303h46.5a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="381.5" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="381.5" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
 <path d="M314 328h326.2a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="661.2" y="344.0" font-size="17" fill="#98989d" font-weight="500">15</text>
 <text x="661.2" y="344.0" font-size="17" fill="#98989d" font-weight="500">15</text>
 <text x="52.0" y="420.5" font-size="19" fill="#f5f5f7" font-weight="600">Strikethrough</text>
-<path d="M314 379h493.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="828.8" y="395.0" font-size="17" fill="#98989d" font-weight="500">182</text>
-<text x="828.8" y="395.0" font-size="17" fill="#98989d" font-weight="500">182</text>
-<path d="M314 404h34.0a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="369.0" y="420.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
-<text x="369.0" y="420.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<path d="M314 379h496.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="831.6" y="395.0" font-size="17" fill="#98989d" font-weight="500">190</text>
+<text x="831.6" y="395.0" font-size="17" fill="#98989d" font-weight="500">190</text>
+<path d="M314 404h36.8a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="371.8" y="420.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="371.8" y="420.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="325.0" y="444.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="325.0" y="444.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="52.0" y="521.5" font-size="19" fill="#f5f5f7" font-weight="600">Highlight</text>
-<path d="M314 480h495.3a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="830.3" y="496.0" font-size="17" fill="#98989d" font-weight="500">187</text>
-<text x="830.3" y="496.0" font-size="17" fill="#98989d" font-weight="500">187</text>
-<path d="M314 505h33.0a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="368.0" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
-<text x="368.0" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<path d="M314 480h496.5a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="831.5" y="496.0" font-size="17" fill="#98989d" font-weight="500">190</text>
+<text x="831.5" y="496.0" font-size="17" fill="#98989d" font-weight="500">190</text>
+<path d="M314 505h37.0a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="372.0" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="372.0" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="325.0" y="545.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="325.0" y="545.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="52.0" y="622.5" font-size="19" fill="#f5f5f7" font-weight="600">Color of the text</text>
-<path d="M314 581h494.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="829.8" y="597.0" font-size="17" fill="#98989d" font-weight="500">185</text>
-<text x="829.8" y="597.0" font-size="17" fill="#98989d" font-weight="500">185</text>
-<path d="M314 606h32.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="367.9" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
-<text x="367.9" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<path d="M314 581h497.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.6" y="597.0" font-size="17" fill="#98989d" font-weight="500">193</text>
+<text x="832.6" y="597.0" font-size="17" fill="#98989d" font-weight="500">193</text>
+<path d="M314 606h35.6a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="370.6" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="370.6" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
 <path d="M314 631h339.6a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="674.6" y="647.0" font-size="17" fill="#98989d" font-weight="500">18</text>
 <text x="674.6" y="647.0" font-size="17" fill="#98989d" font-weight="500">18</text>
 <text x="52.0" y="723.5" font-size="19" fill="#f5f5f7" font-weight="600">Larger letters</text>
-<path d="M314 682h493.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="828.6" y="698.0" font-size="17" fill="#98989d" font-weight="500">182</text>
-<text x="828.6" y="698.0" font-size="17" fill="#98989d" font-weight="500">182</text>
-<path d="M314 707h342.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="677.4" y="723.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="677.4" y="723.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 682h497.3a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.3" y="698.0" font-size="17" fill="#98989d" font-weight="500">192</text>
+<text x="832.3" y="698.0" font-size="17" fill="#98989d" font-weight="500">192</text>
+<path d="M314 707h349.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="684.4" y="723.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="684.4" y="723.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 732h339.9a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="674.9" y="748.0" font-size="17" fill="#98989d" font-weight="500">18</text>
 <text x="674.9" y="748.0" font-size="17" fill="#98989d" font-weight="500">18</text>
 <text x="52.0" y="824.5" font-size="19" fill="#f5f5f7" font-weight="600">Smaller letters</text>
-<path d="M314 783h495.7a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="830.7" y="799.0" font-size="17" fill="#98989d" font-weight="500">188</text>
-<text x="830.7" y="799.0" font-size="17" fill="#98989d" font-weight="500">188</text>
-<path d="M314 808h341.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="676.7" y="824.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="676.7" y="824.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 783h497.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.6" y="799.0" font-size="17" fill="#98989d" font-weight="500">193</text>
+<text x="832.6" y="799.0" font-size="17" fill="#98989d" font-weight="500">193</text>
+<path d="M314 808h348.5a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="683.5" y="824.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="683.5" y="824.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 833h335.4a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="670.4" y="849.0" font-size="17" fill="#98989d" font-weight="500">17</text>
 <text x="670.4" y="849.0" font-size="17" fill="#98989d" font-weight="500">17</text>
 <text x="52.0" y="925.5" font-size="19" fill="#f5f5f7" font-weight="600">A font of the document</text>
-<path d="M314 884h493.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="828.6" y="900.0" font-size="17" fill="#98989d" font-weight="500">182</text>
-<text x="828.6" y="900.0" font-size="17" fill="#98989d" font-weight="500">182</text>
-<path d="M314 909h341.6a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="676.6" y="925.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="676.6" y="925.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 884h496.9a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="831.9" y="900.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<text x="831.9" y="900.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<path d="M314 909h348.5a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="683.5" y="925.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="683.5" y="925.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="325.0" y="949.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="325.0" y="949.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="52.0" y="1026.5" font-size="19" fill="#f5f5f7" font-weight="600">A new font</text>
-<path d="M314 985h496.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="831.8" y="1001.0" font-size="17" fill="#98989d" font-weight="500">191</text>
-<text x="831.8" y="1001.0" font-size="17" fill="#98989d" font-weight="500">191</text>
-<path d="M314 1010h343.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="678.3" y="1026.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="678.3" y="1026.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 985h497.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.8" y="1001.0" font-size="17" fill="#98989d" font-weight="500">194</text>
+<text x="832.8" y="1001.0" font-size="17" fill="#98989d" font-weight="500">194</text>
+<path d="M314 1010h349.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="684.9" y="1026.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="684.9" y="1026.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 1035h321.7a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="656.7" y="1051.0" font-size="17" fill="#98989d" font-weight="500">14</text>
 <text x="656.7" y="1051.0" font-size="17" fill="#98989d" font-weight="500">14</text>
 <text x="52.0" y="1127.5" font-size="19" fill="#f5f5f7" font-weight="600">Superscript</text>
-<path d="M314 1086h495.0a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="830.0" y="1102.0" font-size="17" fill="#98989d" font-weight="500">186</text>
-<text x="830.0" y="1102.0" font-size="17" fill="#98989d" font-weight="500">186</text>
-<path d="M314 1111h342.2a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="677.2" y="1127.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="677.2" y="1127.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 1086h496.9a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="831.9" y="1102.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<text x="831.9" y="1102.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<path d="M314 1111h347.5a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="682.5" y="1127.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="682.5" y="1127.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 1136h328.4a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="663.4" y="1152.0" font-size="17" fill="#98989d" font-weight="500">16</text>
 <text x="663.4" y="1152.0" font-size="17" fill="#98989d" font-weight="500">16</text>
 <text x="52.0" y="1228.5" font-size="19" fill="#f5f5f7" font-weight="600">Narrow letters</text>
-<path d="M314 1187h493.1a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="828.1" y="1203.0" font-size="17" fill="#98989d" font-weight="500">181</text>
-<text x="828.1" y="1203.0" font-size="17" fill="#98989d" font-weight="500">181</text>
-<path d="M314 1212h343.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="678.4" y="1228.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="678.4" y="1228.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 1187h497.2a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.2" y="1203.0" font-size="17" fill="#98989d" font-weight="500">192</text>
+<text x="832.2" y="1203.0" font-size="17" fill="#98989d" font-weight="500">192</text>
+<path d="M314 1212h349.1a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="684.1" y="1228.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="684.1" y="1228.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 1237h321.8a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="656.8" y="1253.0" font-size="17" fill="#98989d" font-weight="500">14</text>
 <text x="656.8" y="1253.0" font-size="17" fill="#98989d" font-weight="500">14</text>
 <text x="52.0" y="1329.5" font-size="19" fill="#f5f5f7" font-weight="600">More space between letters</text>
-<path d="M314 1288h493.3a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="828.3" y="1304.0" font-size="17" fill="#98989d" font-weight="500">181</text>
-<text x="828.3" y="1304.0" font-size="17" fill="#98989d" font-weight="500">181</text>
-<path d="M314 1313h344.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="679.9" y="1329.0" font-size="17" fill="#f5f5f7" font-weight="700">20</text>
-<text x="679.9" y="1329.0" font-size="17" fill="#f5f5f7" font-weight="700">20</text>
+<path d="M314 1288h497.2a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.2" y="1304.0" font-size="17" fill="#98989d" font-weight="500">192</text>
+<text x="832.2" y="1304.0" font-size="17" fill="#98989d" font-weight="500">192</text>
+<path d="M314 1313h349.5a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="684.5" y="1329.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="684.5" y="1329.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <path d="M314 1338h324.0a10.0 10 0 0 1 0 20H314z" fill="#3f3f44"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="659.0" y="1354.0" font-size="17" fill="#98989d" font-weight="500">15</text>
 <text x="659.0" y="1354.0" font-size="17" fill="#98989d" font-weight="500">15</text>
 <text x="52.0" y="1430.5" font-size="19" fill="#f5f5f7" font-weight="600">Plain letters again</text>
-<path d="M314 1389h492.9a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="827.9" y="1405.0" font-size="17" fill="#98989d" font-weight="500">180</text>
-<text x="827.9" y="1405.0" font-size="17" fill="#98989d" font-weight="500">180</text>
-<path d="M314 1414h343.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="678.3" y="1430.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
-<text x="678.3" y="1430.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<path d="M314 1389h497.0a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="832.0" y="1405.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<text x="832.0" y="1405.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<path d="M314 1414h349.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="684.7" y="1430.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
+<text x="684.7" y="1430.0" font-size="17" fill="#f5f5f7" font-weight="700">21</text>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="325.0" y="1454.5" font-size="16" fill="#98989d" >not measured</text>
 <text x="325.0" y="1454.5" font-size="16" fill="#98989d" >not measured</text>
 </g>

@@ -55,10 +55,10 @@ The same edits in milliseconds, also in Hancom's own program:
   <img src="docs/charts/program-waste-light.svg" alt="Times of common edits in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
 </picture>
 
-In a table, a letter takes half the time that HWP needs, and a new table a sixth. HWP is still faster in plain text for a letter on this page, new
+A letter takes less than half the time that HWP needs, in plain text and in a table. A new table takes a sixth. HWP is still faster for new
 paragraphs and bold letters. These are the next targets.
 
-The time of a letter depends on its place. The median of 34 pages of this plan is 16 ms in rhwp and 6.1 ms here.
+The time of a letter depends on its place. The median of 34 pages of this plan is 16 ms in rhwp and 6.2 ms here.
 
 The engines ran in a browser, and all pages are correct after each edit. For HWP it is the processor time of the full program, so compare
 only large differences.
@@ -90,8 +90,8 @@ Bold, italic, underline, strikethrough, highlight, color, size, font and more, i
   <img src="docs/charts/formats-faster-light.svg" alt="How many times faster than rhwp this fork is for 14 formats of letters in a plan with 252 pages" width="100%">
 </picture>
 
-A format that moves no letter takes 0.2 ms: underline, strikethrough, highlight and color. All others take about 19 ms, and about 180 ms in rhwp. In a
-table cell, each format takes 17 to 19 ms. HWP takes 14 to 18 ms. [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-formats-of-letters) has the times for three documents.
+A format that moves no letter takes 0.2 ms, also in a table cell: underline, strikethrough, highlight and color. All others take about 20 ms, and
+about 190 ms in rhwp. HWP takes 14 to 18 ms. [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-formats-of-letters) has the times for three documents.
 
 ### Many edits, and several people
 

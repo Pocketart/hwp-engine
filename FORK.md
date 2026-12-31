@@ -71,6 +71,10 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A format in a batch turned the rules for the saved layout off. The same format alone did not | Done | `02bb77d555`: `a_batch_does_not_repeat_work_for_each_edit.rs` | Not checked |
 | A format that moved lines gave other pages on the screen than in the saved file, and other pages than the same format in a batch. After larger letters, 3 of 186 sample documents have another number of pages when the saved file is opened again. In rhwp, 18 do | Done | `a4d280304e`: `a_typed_letter_keeps_the_pages_of_the_saved_file.rs`, `a_batch_does_not_repeat_work_for_each_edit.rs` | No |
 | After a letter in a cell, the rows of another table could have a wrong height | Done | `06a40cf393`: `a_letter_gives_the_other_tables_their_new_lines.rs` | Not checked |
+| A table over the text can continue on the next page. The screen did not show a letter or a format in this part before the next layout | Done | `4c111a3621`: `the_rest_of_a_table_over_the_text_shows_an_edit.rs` | No |
+| If the first line of a page has a large saved position, a table was up to 277 pixels too low. After an edit, a save or an undo, it was at another place. The page is now that of Hancom's program. Example: `issue6190/center_align_first_line_indent.hwp` | Done | `227a571c08`: `a_typed_letter_leaves_the_other_lines_in_place.rs` | Yes |
+| The first paragraph had its saved position as an empty space above it. A letter in it then went below the next paragraphs | Done | `e99a80114b`: the same test file | Yes |
+| After a letter in the paragraph of a table, the saved positions had no place for the table. An undo did not give the first page again | Done | `4f2784c869`: the same test file, with a file that Hancom's program saved | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -80,7 +84,6 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A table keeps its number of pages after most of its text was deleted, because its rows keep their saved height | Known | | Not checked |
 | After an edit in a cell, 19 sample documents have another layout than after a complete new layout. Before the repairs there were 143 | Known | | Not checked |
 | One letter at the start gives some documents one page more. 34 of 88 sample documents have the page count of Hancom's program after it. Before the repairs there were 26 | Known | | Not checked |
-| A line beside an inline table is 277 pixels lower after a save as HWP. Example: `issue6190/center_align_first_line_indent.hwp` with a letter typed in paragraph 7 | Known | `rhwp-studio/e2e/edited-indent-issue7490.test.mjs` | No |
 | The dialogs for fields and hyperlinks use a wrong place after an inline object | Known | | Not checked |
 | A footnote or a bookmark that is added from a table cell uses the number of a wrong paragraph | Known | | Not checked |
 | Movement by words, the selection with F3, and joins in headers and notes go to a wrong place after an inline object | Known | | Not checked |
@@ -148,8 +151,11 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The engine keeps the measurements of the tables with the rules for the saved layout and without them. A paste turns these rules off, and its undo turns them on again | Done | After a format, 252 pages: the undo of a paste 84 → 52 ms, and each later paste 68 → 37 ms | `69396ef40b`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
 | A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
-| A letter in a paragraph with an object or a page break makes the pages of the section again, also if no line moves. 252 pages: 24 ms, and about 6 ms in other paragraphs, with the paint | Known | | | No |
-| A format of letters in a cell lays out the section again, also if no letter moves. An underline, 252 pages: 18 ms, and 0.3 ms in plain text | Known | | | Not checked |
+| A letter that keeps its lines keeps all pages, also after a page break or a column break, and beside a note, a bookmark, a field or a header | Done | A letter with its paint, 252 pages: 26 → 4.2 ms. The slowest of 24 pages in the K-water request: 16 → 9.4 ms | `be4946fe73`: `a_letter_that_keeps_its_lines_keeps_the_pages.rs` | Not checked |
+| An underline, a strikethrough, a highlight or a color in a table cell keeps all pages. An object or a table in the same paragraph stays | Done | An underline, 252 pages: 19.7 → 0.3 ms, and 22 → 5.7 ms with its paint in the browser. A color: 19.6 → 0.2 ms | `72c257532f` `922ccdf1be`: `a_format_in_a_cell_that_only_paints_keeps_the_pages.rs` | Not checked |
+| An undo of an underline, a strikethrough, a highlight or a color keeps all pages, also if the letters have two sizes or fonts | Done | Page layouts for one undo: 1 → 0 | `2ae4231e7f`: `a_format_in_a_cell_that_only_paints_keeps_the_pages.rs` | Not checked |
+| A letter in a paragraph with a table, a picture or another object makes the pages of the section again, also if no line moves | Known | | | No |
+| In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 17 ms | Known | | | Not checked |
 | The saved lines of some documents do not start again on each page. There, an edit that moves lines still normalizes all paragraphs. A Return, 82 pages: about 15 ms | Known | | | Not checked |
 
 ## Additions
@@ -163,6 +169,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
 | Measurements of batch edits, of several people and of HWP for Mac, also for formats of letters and for tables, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
 | After a changed line, the build and the run of all 15,275 engine tests are faster: 579 → 299 seconds. The build alone: 348 → 22 seconds | Done | `Cargo.toml`: `[profile.release-test]` | No |
+| A check that types a letter, then compares the screen with the saved file and with the page after an undo. It found the faults of tables above. 5,912 letters need about one minute | Done | `fbded9cb4f`: `measure/saved_letters.rs` | No |
 | Tests and measurements of 14 formats of letters, for example italic, underline, highlight, size and font. Random edits of all types are compared with a full layout | Done | `43d6e000b7` `83a9aad7e3`: `each_letter_format_is_shown_saved_and_undone.rs`, `edits_of_all_types_give_the_pages_of_a_full_layout.rs`, `measure/edits.rs`, `measure/formats.mjs` | No |
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
 | The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |

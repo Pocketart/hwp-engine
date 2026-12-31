@@ -49,9 +49,11 @@ fn body_selection_observes_edits_that_invalidate_a_warm_tree() {
 
     doc.replace_body_text_local_native(0, 0, 1, 1, "WW")
         .unwrap();
-    perf_counters::reset_thread_page_tree_builds();
     let after = doc.get_selection_rects(0, 0, 1, 0, 3).unwrap();
-    assert_eq!(perf_counters::thread_page_tree_builds(), 1);
+    let mut fresh = HwpDocument::create_empty();
+    fresh.create_blank_document_native().unwrap();
+    fresh.insert_text_native(0, 0, 0, "가WW다").unwrap();
+    assert_eq!(after, fresh.get_selection_rects(0, 0, 1, 0, 3).unwrap());
     let width = |raw: &str| {
         let rects: serde_json::Value = serde_json::from_str(raw).unwrap();
         rects[0]["width"].as_f64().unwrap()

@@ -4,6 +4,7 @@
 //! the same, the measurements of the tables and lines stay correct, and only the formatted
 //! paragraph needs a new line composition. A comparison of the styles proves this each time.
 
+use super::cell_edit_pages::CellBeforeFormat;
 use crate::document_core::DocumentCore;
 use crate::model::style::HeadType;
 
@@ -62,6 +63,28 @@ impl DocumentCore {
         control: usize,
         shapes: &[u16],
     ) {
+        self.rebuild_cell_after_format(section, para, control, shapes, None);
+    }
+
+    /// The same for a format of letters. `before` comes from `cell_before_format`.
+    pub(super) fn rebuild_cell_with_formatted_letters(
+        &mut self,
+        section: usize,
+        para: usize,
+        control: usize,
+        before: Option<CellBeforeFormat>,
+    ) {
+        self.rebuild_cell_after_format(section, para, control, &[], before);
+    }
+
+    fn rebuild_cell_after_format(
+        &mut self,
+        section: usize,
+        para: usize,
+        control: usize,
+        shapes: &[u16],
+        before: Option<CellBeforeFormat>,
+    ) {
         // Other sections can show the same header.
         if self.is_header_footer_control(section, para, control) {
             self.rebuild_section_deferred_in_batch(section, Some(shapes));
@@ -76,6 +99,9 @@ impl DocumentCore {
         }
         if !self.take_styles_of_format(shapes) {
             self.rebuild_section(section);
+            return;
+        }
+        if before.is_some_and(|before| self.repaint_formatted_cell(section, para, before)) {
             return;
         }
         self.flush_cell_format_vpos();

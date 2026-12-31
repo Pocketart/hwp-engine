@@ -561,7 +561,7 @@ impl DocumentCore {
             removed_meta = super::super::helpers::removed_para_meta_field(
                 &removed.capture_join_meta(&paragraphs[hf_para_idx - 1]),
             );
-            paragraphs[hf_para_idx - 1].merge_from(&removed);
+            paragraphs[hf_para_idx - 1].join_next(&removed);
         }
 
         let prev_idx = hf_para_idx - 1;

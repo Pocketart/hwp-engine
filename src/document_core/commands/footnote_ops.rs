@@ -760,7 +760,7 @@ impl DocumentCore {
                     removed_meta = super::super::helpers::removed_para_meta_field(
                         &removed.capture_join_meta(&f.paragraphs[fn_para_idx - 1]),
                     );
-                    f.paragraphs[fn_para_idx - 1].merge_from(&removed);
+                    f.paragraphs[fn_para_idx - 1].join_next(&removed);
                 }
                 Control::Endnote(e) => {
                     if fn_para_idx >= e.paragraphs.len() {
@@ -774,7 +774,7 @@ impl DocumentCore {
                     removed_meta = super::super::helpers::removed_para_meta_field(
                         &removed.capture_join_meta(&e.paragraphs[fn_para_idx - 1]),
                     );
-                    e.paragraphs[fn_para_idx - 1].merge_from(&removed);
+                    e.paragraphs[fn_para_idx - 1].join_next(&removed);
                 }
                 _ => {
                     return Err(HwpError::RenderError(

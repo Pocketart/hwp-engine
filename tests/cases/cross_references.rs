@@ -461,6 +461,39 @@ fn a_link_gives_the_place_of_its_target() {
     }
 }
 
+#[test]
+fn a_heading_keeps_its_references_after_a_return_before_it() {
+    let mut doc = document(&["쪽", "# 하나", "본문"]);
+    let heading = target(&doc, Kind::Heading, "하나");
+    refer(&mut doc, 0, &heading, Content::Text, false);
+    let number =
+        |doc: &HwpDocument, para: usize| doc.document().sections[0].paragraphs[para].instance_id();
+    let own = number(&doc, 1);
+    assert!(own.is_some());
+    doc.split_paragraph_native(0, 1, 0, None).unwrap();
+    assert_eq!((number(&doc, 1), number(&doc, 2)), (None, own));
+    assert_eq!(update(&mut doc).unresolved, []);
+    assert_eq!(text(&doc, 0), "쪽하나");
+    // An undo joins the two paragraphs.
+    doc.merge_paragraph_native(0, 2).unwrap();
+    assert_eq!((number(&doc, 1), number(&doc, 2)), (own, None));
+
+    // A Backspace before the heading, and its undo with the saved values.
+    doc.split_paragraph_native(0, 1, 0, None).unwrap();
+    let joined = doc.merge_paragraph_native(0, 2).unwrap();
+    let joined: serde_json::Value = serde_json::from_str(&joined).unwrap();
+    let meta = serde_json::from_value(joined["removedParaMeta"].clone()).unwrap();
+    doc.split_paragraph_native(0, 1, 0, Some(meta)).unwrap();
+    assert_eq!((number(&doc, 1), number(&doc, 2)), (None, own));
+
+    doc.insert_page_break_native(0, 2, 0).unwrap();
+    assert_eq!(number(&doc, 3), own);
+    assert_eq!(update(&mut doc).unresolved, []);
+    for again in saved(&doc) {
+        assert!(again.cross_references_native()[0].found);
+    }
+}
+
 fn shown(infos: &[ReferenceInfo]) -> Vec<String> {
     infos.iter().map(|info| info.text.clone()).collect()
 }

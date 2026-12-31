@@ -74,6 +74,7 @@ impl Paragraph {
                 previous: SavedFormats::of(previous),
                 removed: SavedFormats::of(self),
             }),
+            previous_number: previous.replaced_number(self),
             ..self.capture_meta()
         }
     }
@@ -85,7 +86,12 @@ impl Paragraph {
         char_offset: usize,
         meta: Option<&ParaMeta>,
     ) -> Paragraph {
-        let new_para = self.split_at(char_offset);
+        let number = self.instance_id();
+        let mut new_para = self.split_at(char_offset);
+        self.give_number_with_text(number, &mut new_para);
+        if let Some(previous) = meta.and_then(|meta| meta.previous_number) {
+            self.set_instance_id(previous);
+        }
         if let Some(formats) = meta.and_then(|meta| meta.join_formats.as_ref()) {
             formats.previous.clone().restore(self);
         }

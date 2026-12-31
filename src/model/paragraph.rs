@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 mod control_source;
 mod join_formats;
+mod link_number;
 mod marker_head;
 
 pub use join_formats::JoinFormats;
@@ -346,6 +347,9 @@ pub struct ParaMeta {
     /// Letter formats of both paragraphs before a join. Undo gives them back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_formats: Option<JoinFormats>,
+    /// The number of the paragraph before, if the join replaced it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_number: Option<u32>,
 }
 
 /// 문단 번호 시작 방식
@@ -2660,6 +2664,7 @@ impl Paragraph {
             raw_header_extra: self.raw_header_extra.clone(),
             tab_extended: self.tab_extended.clone(),
             join_formats: None,
+            previous_number: None,
         }
     }
 

@@ -206,6 +206,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | The line between two columns has the 11 kinds of Hancom's program, also in HWPX | Done | `the_records_are_those_of_hancom.rs` | A line of two or three strokes was one stroke |
 | `새 번호로 시작` also for pictures, tables, equations, footnotes and endnotes. All numbers after it change, also when it goes away | Done | `new_numbers_of_each_kind.rs`, `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs` | Only for pages |
 | `메모 모양`: the width, the line and the colours of the comment cards, for one section or for the document. The cards on the screen have this shape | Done | `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs`, `tests/memo-shape.test.ts` | No |
+| Documents of Hancom's program for each new function, with their PDFs: [samples/functions](samples/functions). The tests compare the records, the elements and the place of each line with them | Done | `the_records_are_those_of_hancom.rs`, `the_public_documents_match_hancom.rs`, `measure/layout.py --functions` | No |
 
 ## Additions
 

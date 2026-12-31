@@ -182,7 +182,11 @@ impl DocumentCore {
         if !fits(paragraph) || !paragraph.same(rendered.2) {
             return None;
         }
-        let pages = self.find_pages_for_paragraph(section_idx, para_idx).ok()?;
+        // A table over the text also draws its rest on pages that have no item for it.
+        let pages = self.pages_of_control(section_idx, para_idx, path.first()?.0);
+        if pages.is_empty() {
+            return None;
+        }
         let next = path.last()?.2 + 1;
         let outer = innermost(&section.paragraphs, para_idx, &path[..1])?.0;
         Some(CellEditPages {

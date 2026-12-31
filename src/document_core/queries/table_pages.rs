@@ -228,7 +228,7 @@ impl DocumentCore {
 
     /// The pages on which the pagination put a table or a shape. A control in the text of its
     /// paragraph has no item, so its pages are those of the paragraph.
-    fn pages_of_control(&self, section: usize, para: usize, control: usize) -> Vec<u32> {
+    pub(crate) fn pages_of_control(&self, section: usize, para: usize, control: usize) -> Vec<u32> {
         let Some(result) = self.pagination.get(section) else {
             return Vec::new();
         };

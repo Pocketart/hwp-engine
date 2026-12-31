@@ -150,8 +150,10 @@ that is on no page. There is no PDF of Hancom's program for it:
 
 | | rhwp | rocket-hwp |
 | --- | ---: | ---: |
-| Documents that show all their text | 60 of 100 | **99 of 100** |
-| Lines that are on no page, of 17,323 | 4,101 | **1** |
+| Documents that show all their text | 60 of 100 | **100 of 100** |
+| Lines that are on no page, of 17,323 | 4,101 | **0** |
+
+In 5,000 such documents, this fork loses 6 of 848,729 lines (31 December 2026).
 
 A nested table can be longer than its page. This fork continues it on the next page, and Hancom's program cuts it at the end of the paper.
 
@@ -254,7 +256,7 @@ headers, footers, master pages and vertical text.
 
 ## What is known to be wrong
 
-- One of the 100 documents with random long tables still loses one line, in a cell with several long nested tables.
+- In 2 of 5,000 documents with random long tables, 6 lines are on no page. In 138 of them, some lines are on two pages.
 - After an edit, some documents have one page more than in Hancom's program. After many edits, some have another number of pages when they are opened
   again.
 - Inline pictures stand about 2 mm too high.

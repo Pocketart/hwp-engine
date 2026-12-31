@@ -112,13 +112,15 @@ node measure/formats.mjs rhwp=OLD/pkg fork=pkg --rounds 3
 **One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
 It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line
 for each edit. To prove that a change keeps the pages, compare the lines of two builds. `undo` does an undo and a redo after
-each random edit, and prints those with other pages:
+each random edit, and prints those with other pages. `saved` types a letter in some paragraphs of each document. It prints the
+lines that a save moves, that an undo leaves moved, and that the letter moves above itself:
 
 ```bash
 cargo run --profile release-test --example edits -- time 5 samples/issue10455/cheonan-waste-plan-full-252p.hwp
 cargo run --profile release-test --example edits -- check 4 12 samples --pages 12 > new.txt
 cargo run --profile release-test --example edits -- show 3 7 samples/exam_kor.hwp
 cargo run --profile release-test --example edits -- undo 2 12 samples --pages 12
+cargo run --profile release-test --example edits -- saved 6 samples --pages 12
 ```
 
 **HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`

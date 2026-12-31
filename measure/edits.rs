@@ -2,6 +2,7 @@
 //!
 //!   edits check SEEDS STEPS PLACE...   random edits: one line for each edit, with a hash of the document and its pages
 //!   edits undo SEEDS STEPS PLACE...    random edits, each with an undo and a redo: one line for each one with other pages
+//!   edits saved LETTERS PLACE...       a letter in some paragraphs: the lines that a save moves, or that undo leaves moved
 //!   edits show SEED STEP FILE          the paragraphs and the boxes of all pages after this edit of `check`
 //!   edits time ROUNDS FILE...          the median time and the work of common edits
 //!
@@ -29,6 +30,8 @@ mod hash;
 #[path = "random_edits.rs"]
 #[allow(dead_code)]
 mod random_edits;
+#[path = "saved_letters.rs"]
+mod saved_letters;
 
 struct Check {
     seeds: usize,
@@ -530,6 +533,14 @@ fn time(rounds: usize, path: &Path, with_batches: bool) {
     }
 }
 
+fn saved(path: &Path, _: usize, options: &Check, out: &mut Vec<String>) {
+    let bytes = std::fs::read(path).unwrap();
+    let name = path.display().to_string();
+    saved_letters::check(&name, &bytes, options.steps, options.pages, out);
+}
+
+type Act = fn(&Path, usize, &Check, &mut Vec<String>);
+
 fn find(place: &Path, found: &mut Vec<PathBuf>) {
     if place.is_file() {
         found.push(place.to_path_buf());
@@ -573,8 +584,14 @@ fn main() {
     });
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words.as_slice() {
-        [what @ ("check" | "undo"), seeds, steps, places @ ..] if !places.is_empty() => {
-            let act = if *what == "undo" { undo } else { check };
+        ["saved", steps, places @ ..] | ["check" | "undo", _, steps, places @ ..]
+            if !places.is_empty() =>
+        {
+            let (act, seeds): (Act, _) = match words[0] {
+                "saved" => (saved, "1"),
+                "undo" => (undo, words[1]),
+                _ => (check, words[1]),
+            };
             let options = Check {
                 seeds: seeds.parse().unwrap(),
                 steps: steps.parse().unwrap(),
@@ -625,6 +642,6 @@ fn main() {
                 time(rounds.parse().unwrap(), Path::new(path), small.is_none());
             }
         }
-        _ => eprintln!("edits check|undo SEEDS STEPS PLACE...  |  edits show SEED STEP FILE  |  edits time ROUNDS FILE..."),
+        _ => eprintln!("edits check|undo SEEDS STEPS PLACE...  |  edits saved LETTERS PLACE...  |  edits show SEED STEP FILE  |  edits time ROUNDS FILE..."),
     }
 }

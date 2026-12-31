@@ -8207,8 +8207,11 @@ cell_y + pad_top + match cell.vertical_align {
                 // `선언문 작성` 이 11.4px 밖으로 나가 사라졌다.
                 //
                 // 요구 높이는 조판과 **같은 출처**(`straddle_continuation_demand`)에서 낸다.
-                if !start_cut_is_block && !is_block_split {
-                    for r in start_row..end_row.min(row_count) {
+                // The rows before a block that the end cut divides are whole rows. A merged cell that
+                // ends in one of them shows the rest of its text here.
+                if !start_cut_is_block {
+                    let whole_end = end_block.map_or(end_row, |(first, _)| first.min(end_row));
+                    for r in start_row..whole_end.min(row_count) {
                         let Some(need) = self.straddle_continuation_demand(
                             table,
                             r,

@@ -4043,6 +4043,9 @@ fn generated_field_parameters(field: &Field) -> Option<String> {
     if field.command.is_empty() {
         return None;
     }
+    if let Some(parameters) = crate::model::contents_field::parameters_of(field) {
+        return Some(parameters.render_xml("parameters"));
+    }
     // HWP5-origin memo fields have their whole identity in the command. Hancom's
     // HWPX shape carries the same values as named parameters; emitting only
     // `Command` loses the author and number for readers that do not split it.

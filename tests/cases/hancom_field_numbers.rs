@@ -2,6 +2,7 @@
 //! the number, or the link goes nowhere.
 #![cfg(not(target_arch = "wasm32"))]
 use rhwp::document_core::DocumentCore;
+use rhwp::model::control::Control;
 use rhwp::wasm_api::HwpDocument;
 use std::io::{Cursor, Read, Write};
 
@@ -86,4 +87,30 @@ fn a_save_keeps_the_number_of_a_paragraph_that_a_link_names() {
         assert_eq!(xml.matches("<hp:p id=\"2\"").count(), 1);
         assert!(paragraph(&xml, "three").starts_with("<hp:p id=\"2\""));
     }
+}
+
+#[test]
+fn a_table_of_contents_keeps_its_properties_in_both_formats() {
+    let command = "TableOfContents:set:140:ContentsMake:uint:31 ContentsStyles:wstring:0: ContentsLevel:int:2 \
+                   ContentsAutoTabRight:int:0 ContentsLeader:int:3 ContentsHyperlink:bool:1  ";
+    let parameters = format!(
+        "<hp:integerParam name=\"Prop\">8</hp:integerParam>\
+         <hp:stringParam name=\"Command\" xml:space=\"preserve\">{command}</hp:stringParam>"
+    );
+    let core = document(|xml| with_field(&xml, "one", "TABLEOFCONTENTS", &parameters));
+    let hwp = DocumentCore::from_bytes(&core.export_hwp_native().unwrap()).unwrap();
+    let field = hwp.document().sections[0].paragraphs[0]
+        .controls
+        .iter()
+        .find_map(|control| match control {
+            Control::Field(field) => Some(field),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(field.extra_properties, 8);
+    assert_eq!(field.command, command);
+    let xml = section_xml(&hwp.export_hwpx_native().unwrap());
+    assert!(xml.contains(&format!(
+        "<hp:parameters cnt=\"2\" name=\"\">{parameters}</hp:parameters>"
+    )));
 }

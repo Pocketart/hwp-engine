@@ -6690,6 +6690,20 @@ fn parse_field_parameters(
         }
     }
     field.raw_parameters_xml = Some(raw);
+    // An HWP file has this value next to the command. Hancom's program writes 8 there for a table of contents.
+    if field.field_type == FieldType::TableOfContents {
+        field.extra_properties = field
+            .parameters
+            .items
+            .iter()
+            .find_map(|item| match item {
+                Parameter::Integer { name, value } if name.as_deref() == Some("Prop") => {
+                    u8::try_from(*value).ok()
+                }
+                _ => None,
+            })
+            .unwrap_or(field.extra_properties);
+    }
     Ok(())
 }
 

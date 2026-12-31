@@ -1,6 +1,8 @@
 //! 자동 번호를 실제 note 소속과 원본 표제의 저장 번호에 따라 할당한다.
 
-use crate::model::{control::AutoNumberType, document::Document};
+use crate::model::control::{AutoNumberType, NewNumber};
+use crate::model::document::{Document, SectionDef};
+use crate::model::shape::ObjectNumberingType;
 
 fn counter_index_for_notes(t: AutoNumberType) -> Option<usize> {
     match t {
@@ -55,36 +57,86 @@ pub(crate) fn assign_auto_numbers_from_fields(doc: &mut Document) {
     assign_auto_numbers_with_source(doc, false, true);
 }
 
-struct AutoNumberCounters {
+/// The numbers of the objects in the order of the document.
+pub(crate) struct AutoNumberCounters {
     values: [u16; 6],
     current_objects: [Option<u16>; 3],
     use_object_categories: bool,
     assign_other_fields: bool,
 }
 
+/// The list of objects that a control belongs to. `None` for a control that is no object.
+pub(crate) fn object_category(
+    control: &crate::model::control::Control,
+) -> Option<ObjectNumberingType> {
+    use crate::model::control::Control;
+    Some(match control {
+        // The category 6 of HWP5 is not NONE (0). In a PDF of Hancom's program, a table with it takes the next number
+        // of the tables, also if it has no caption. The model has no value for it, so the attribute decides.
+        Control::Table(table)
+            if table.common.numbering_type == ObjectNumberingType::None
+                && (table.common.attr >> 26) & 7 == 6 =>
+        {
+            ObjectNumberingType::Table
+        }
+        Control::Table(table) => table.common.numbering_type,
+        Control::Picture(picture) => picture.common.numbering_type,
+        Control::Shape(shape) => shape.common().numbering_type,
+        Control::Equation(equation) => equation.common.numbering_type,
+        _ => return None,
+    })
+}
+
 impl AutoNumberCounters {
-    fn enter_object(&mut self, control: &crate::model::control::Control) -> Option<u16> {
-        use crate::model::{control::Control, shape::ObjectNumberingType};
+    /// The counters at the start of a document, for objects only.
+    pub(crate) fn of_objects(document: &Document) -> Self {
+        Self::new(document, true, false)
+    }
+
+    fn new(document: &Document, use_object_categories: bool, assign_other_fields: bool) -> Self {
+        let first = &document.doc_properties;
+        Self {
+            values: [
+                first.page_start_num,
+                first.footnote_start_num,
+                first.endnote_start_num,
+                first.picture_start_num,
+                first.table_start_num,
+                first.equation_start_num,
+            ]
+            .map(|number| number.saturating_sub(1)),
+            current_objects: [None; 3],
+            use_object_categories,
+            assign_other_fields,
+        }
+    }
+
+    /// A section can start with new numbers. 0 continues the numbers of the section before it.
+    pub(crate) fn enter_section(&mut self, section: &SectionDef) {
+        for (index, first) in [
+            (0, section.page_num),
+            (3, section.picture_num),
+            (4, section.table_num),
+            (5, section.equation_num),
+        ] {
+            if first > 0 {
+                self.values[index] = first - 1;
+            }
+        }
+    }
+
+    pub(crate) fn restart(&mut self, new: &NewNumber) {
+        if let Some(index) = counter_index_for_notes(new.number_type) {
+            self.values[index] = new.number.saturating_sub(1);
+        }
+    }
+
+    /// The number of an object. `None` for a control that is no object.
+    pub(crate) fn enter_object(&mut self, control: &crate::model::control::Control) -> Option<u16> {
         if !self.use_object_categories {
             return None;
         }
-        let category = match control {
-            // 공통 속성의 원본 범주 6은 일반 NONE(0)이 아니다. HWP5
-            // 독립 Print에서 이 표들은 캡션 없는 개체까지 표 순번을 소비한다.
-            // 공개 enum으로 낮추면서 미정의 값이 NONE이 된 경우에만 원본을 쓴다.
-            Control::Table(table)
-                if table.common.numbering_type == ObjectNumberingType::None
-                    && (table.common.attr >> 26) & 7 == 6 =>
-            {
-                ObjectNumberingType::Table
-            }
-            Control::Table(table) => table.common.numbering_type,
-            Control::Picture(picture) => picture.common.numbering_type,
-            Control::Shape(shape) => shape.common().numbering_type,
-            Control::Equation(equation) => equation.common.numbering_type,
-            _ => return None,
-        };
-        let index = match category {
+        let index = match object_category(control)? {
             ObjectNumberingType::None => return Some(1),
             ObjectNumberingType::Picture => 3,
             ObjectNumberingType::Table => 4,
@@ -101,39 +153,9 @@ fn assign_auto_numbers_with_source(
     use_object_categories: bool,
     assign_other_fields: bool,
 ) {
-    // 번호 종류별 카운터 — DocProperties 시작번호로 초기화
-    let mut counters = AutoNumberCounters {
-        values: [
-            doc.doc_properties.page_start_num.saturating_sub(1),
-            doc.doc_properties.footnote_start_num.saturating_sub(1),
-            doc.doc_properties.endnote_start_num.saturating_sub(1),
-            doc.doc_properties.picture_start_num.saturating_sub(1),
-            doc.doc_properties.table_start_num.saturating_sub(1),
-            doc.doc_properties.equation_start_num.saturating_sub(1),
-        ],
-        current_objects: [None; 3],
-        use_object_categories,
-        assign_other_fields,
-    };
-
-    // 모든 섹션, 문단, 컨트롤 순회
+    let mut counters = AutoNumberCounters::new(doc, use_object_categories, assign_other_fields);
     for section in &mut doc.sections {
-        // 구역별 시작번호 반영: 0이 아니면 해당 카운터를 리셋
-        let sd = &section.section_def;
-        if sd.picture_num > 0 {
-            counters.values[3] = sd.picture_num.saturating_sub(1);
-        }
-        if sd.table_num > 0 {
-            counters.values[4] = sd.table_num.saturating_sub(1);
-        }
-        if sd.equation_num > 0 {
-            counters.values[5] = sd.equation_num.saturating_sub(1);
-        }
-        if sd.page_num > 0 {
-            counters.values[0] = sd.page_num.saturating_sub(1);
-        }
-
-        // 본문 문단
+        counters.enter_section(&section.section_def);
         for para in &mut section.paragraphs {
             assign_auto_numbers_in_controls(
                 &mut para.controls,
@@ -232,7 +254,6 @@ fn assign_auto_numbers_in_controls(
                 }
             }
             Control::Table(table) => {
-                // 표 내부 셀의 문단도 처리
                 for cell in &mut table.cells {
                     for para in &mut cell.paragraphs {
                         assign_auto_numbers_in_controls(
@@ -243,7 +264,6 @@ fn assign_auto_numbers_in_controls(
                         );
                     }
                 }
-                // 표 캡션 처리
                 assign_caption_auto_numbers(
                     &mut table.caption,
                     counters,
@@ -252,7 +272,6 @@ fn assign_auto_numbers_in_controls(
                 );
             }
             Control::Picture(pic) => {
-                // 그림 캡션 처리
                 assign_caption_auto_numbers(
                     &mut pic.caption,
                     counters,
@@ -452,11 +471,7 @@ fn assign_auto_numbers_in_controls(
                     );
                 }
             }
-            Control::NewNumber(nn) => {
-                if let Some(idx) = counter_index_for_notes(nn.number_type) {
-                    counters.values[idx] = nn.number.saturating_sub(1);
-                }
-            }
+            Control::NewNumber(new) => counters.restart(new),
             _ => {}
         }
     }

@@ -992,7 +992,7 @@ fn line_paragraph(
 ) -> Paragraph {
     let level = usize::from(target.level.max(1) - 1).min(formats.lines.len() - 1);
     let (style, shape, letters, link_letters) = formats.lines[level];
-    let text = format!("{}\t{}", target.line(), target.page);
+    let text = format!("{}\t{}", target.line_before_tab(), target.page);
     let mut paragraph = plain_paragraph(&text, (style, shape, letters));
     paragraph.tab_extended = vec![TAB_EXT_PLACEHOLDER];
     let Some(id) = target.id.filter(|_| links) else {
@@ -1430,16 +1430,15 @@ fn template_for<'a>(
 fn rewrite_line(paragraph: &mut Paragraph, target: &ContentsTarget) -> bool {
     let mut changed = false;
     let chars: Vec<char> = paragraph.text.chars().collect();
-    let new = target.line();
+    let new = target.line_before_tab();
     if let Some((tab, _)) = page_part(&chars) {
         let old: String = chars[..tab].iter().collect();
-        if old.trim() != new {
+        if old.trim() != new.trim() {
             let lead = chars[..tab]
                 .iter()
                 .take_while(|ch| ch.is_whitespace())
                 .count();
-            let length = old.trim().chars().count();
-            paragraph.replace_text_keeping_slots(lead, length, &new, None, false);
+            paragraph.replace_text_keeping_slots(lead, tab - lead, &new, None, false);
             forget_tab_widths(paragraph);
             changed = true;
         }

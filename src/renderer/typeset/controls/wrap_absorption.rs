@@ -5,6 +5,7 @@ use crate::model::paragraph::Paragraph;
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::pagination::WrapAroundPara;
 use crate::renderer::typeset::is_synthetic_line_seg;
+use crate::renderer::watched::Body;
 
 /// 상태 적용 전 확정된 기록과 저장 좌표계의 상대 끝점.
 pub(in crate::renderer::typeset) struct WrapAbsorption {
@@ -19,7 +20,7 @@ pub(in crate::renderer::typeset) struct WrapAbsorption {
 /// 차지하므로 같은 저장 끝점으로 밴드를 늘린다.
 pub(in crate::renderer::typeset) fn whole_paragraph(
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     is_empty_para: bool,
     band: WrapBand,
@@ -65,7 +66,7 @@ pub(in crate::renderer::typeset) fn whole_paragraph(
 /// 전폭 꼬리 fit이 확인된 뒤에만 호출한다. 끝 줄은 배타 인덱스다.
 pub(in crate::renderer::typeset) fn prefix(
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     wrap_prefix_len: usize,
     band: WrapBand,
@@ -105,7 +106,7 @@ pub(in crate::renderer::typeset) fn prefix(
 
 /// 흡수 문단의 원본 저장 줄 끝을 표 host 원점에서 잰 거리(px). 빈 문단도 차선의 줄을 차지한다.
 fn source_offset_to_bottom(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para: &Paragraph,
     band: WrapBand,
     dpi: f64,
@@ -133,7 +134,7 @@ fn source_offset_to_bottom(
 /// 되감은 뒤 이어진 조각 옆 띠에 놓은 문단이다(07362 47쪽: host vpos 40264, 옆 빈 문단
 /// 0·3872·9212). 그 쪽 기준 저장 끝(줄 + 줄간격 + 아래 간격)을 돌려준다.
 fn continuation_page_bottom(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para: &Paragraph,
     band: WrapBand,
     spacing_after_px: f64,

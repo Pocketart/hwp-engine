@@ -10,6 +10,7 @@ use crate::model::{
     paragraph::{ColumnBreakType, LineSeg, Paragraph},
 };
 use crate::renderer::hwpunit_to_px;
+use crate::renderer::watched::Body;
 
 /// 두 판정 사이 상태 변경이 없을 때만 공유하는 값 관측. 각주 차감 가용 높이는 담지 않는다.
 pub(in crate::renderer::typeset) struct OverflowPage {
@@ -26,7 +27,7 @@ pub(in crate::renderer::typeset) struct OverflowPage {
 pub(in crate::renderer::typeset) fn atomic_overflow_fits(
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     page: &OverflowPage,
     available: f64,
@@ -103,7 +104,7 @@ pub(in crate::renderer::typeset) struct TailOverflowAllowance {
 pub(in crate::renderer::typeset) fn tail_overflow_candidate(
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     page: &OverflowPage,
     forced_page_break_line: Option<usize>,

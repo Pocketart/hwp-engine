@@ -7,6 +7,7 @@ use crate::renderer::float_placement::{
     stored_plain_table_source_is_current, ParagraphFloatPlacement,
 };
 use crate::renderer::pagination::{PageItem, ParagraphOrigin};
+use crate::renderer::watched::Body;
 use crate::storage::Storage;
 use std::collections::HashSet;
 
@@ -16,7 +17,7 @@ impl TypesetEngine {
     pub(super) fn try_place_trailing_float_prefix<S: Storage>(
         &self,
         st: &mut TypesetState,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         first_index: usize,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
@@ -58,7 +59,7 @@ impl TypesetEngine {
     fn trailing_float_prefix(
         &self,
         st: &TypesetState,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         first_index: usize,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
@@ -272,7 +273,7 @@ fn accept_frame<S: Storage>(
 /// 다음 명시적 쪽 경계까지 원래 줄 사다리가 닫히는 경우에만 이월한다.
 pub(super) fn stored_float_after_inline_tail(
     st: &TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     styles: &ResolvedStyleSet,
     forced: &HashSet<usize>,

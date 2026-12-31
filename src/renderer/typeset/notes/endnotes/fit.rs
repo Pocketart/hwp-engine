@@ -506,9 +506,13 @@ impl TypesetEngine {
                 .iter()
                 .filter_map(page_item_para_index)
                 .find_map(|pi| {
-                    paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                        .and_then(|p| p.line_segs.first())
-                        .map(|s| s.vertical_pos)
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        pi,
+                    )
+                    .and_then(|p| p.line_segs.first())
+                    .map(|s| s.vertical_pos)
                 })
                 .and_then(|base_vpos| {
                     this_first_offset.map(|first_vpos| {
@@ -566,16 +570,22 @@ impl TypesetEngine {
                 }
                 match (recent_pi.first(), recent_pi.get(1)) {
                     (Some(last_pi), Some(prev_pi)) => {
-                        let last_is_text_tail =
-                            paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, *last_pi)
-                                .is_some_and(|prev_para| {
-                                    para_has_visible_text_or_equation(prev_para)
-                                        && !para_has_treat_as_char_picture_or_shape(prev_para)
-                                        && !para_has_non_tac_picture_or_shape(prev_para)
-                                });
-                        let previous_is_tac_picture =
-                            paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, *prev_pi)
-                                .is_some_and(para_is_treat_as_char_picture_only);
+                        let last_is_text_tail = paragraph_by_global_index(
+                            crate::renderer::watched::Body::new(paragraphs),
+                            &st.endnote_paragraphs,
+                            *last_pi,
+                        )
+                        .is_some_and(|prev_para| {
+                            para_has_visible_text_or_equation(prev_para)
+                                && !para_has_treat_as_char_picture_or_shape(prev_para)
+                                && !para_has_non_tac_picture_or_shape(prev_para)
+                        });
+                        let previous_is_tac_picture = paragraph_by_global_index(
+                            crate::renderer::watched::Body::new(paragraphs),
+                            &st.endnote_paragraphs,
+                            *prev_pi,
+                        )
+                        .is_some_and(para_is_treat_as_char_picture_only);
                         last_is_text_tail && previous_is_tac_picture
                     }
                     _ => false,
@@ -838,7 +848,13 @@ impl TypesetEngine {
                 .iter()
                 .rev()
                 .filter_map(page_item_para_index)
-                .find_map(|pi| paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi))
+                .find_map(|pi| {
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        pi,
+                    )
+                })
                 .map(|prev_para| {
                     !para_has_visible_text(prev_para)
                         && prev_para.controls.iter().any(
@@ -850,9 +866,13 @@ impl TypesetEngine {
                 .iter()
                 .filter_map(page_item_para_index)
                 .find_map(|pi| {
-                    paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                        .and_then(|p| p.line_segs.first())
-                        .map(|s| s.vertical_pos)
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        pi,
+                    )
+                    .and_then(|p| p.line_segs.first())
+                    .map(|s| s.vertical_pos)
                 })
                 .and_then(|base_vpos| {
                     this_first_offset.map(|first_vpos| {
@@ -1056,9 +1076,13 @@ impl TypesetEngine {
                 .iter()
                 .filter_map(page_item_para_index)
                 .find_map(|pi| {
-                    paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                        .and_then(|p| p.line_segs.first())
-                        .map(|s| s.vertical_pos)
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        pi,
+                    )
+                    .and_then(|p| p.line_segs.first())
+                    .map(|s| s.vertical_pos)
                 })
                 .and_then(|base_vpos| {
                     let first_vpos = this_first_offset?;

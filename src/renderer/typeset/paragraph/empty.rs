@@ -4,6 +4,7 @@ use super::super::para_has_visible_text;
 use super::metrics::FormattedParagraph;
 use crate::model::paragraph::Paragraph;
 use crate::renderer::pagination::PageItem;
+use crate::renderer::watched::Body;
 
 pub(in crate::renderer::typeset) struct EmptyTailPage<'a> {
     pub col_count: u16,
@@ -23,7 +24,7 @@ pub(super) enum TailDisposition {
 pub(super) fn hide_rowbreak_guide(
     prev_is_partial_table: bool,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     current_height: f64,
     dpi: f64,

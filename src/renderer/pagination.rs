@@ -19,11 +19,22 @@ use crate::model::paragraph::Paragraph;
 use crate::model::shape::ShapeObject;
 pub use control_pages::ControlPages;
 
+/// The empty paragraphs that the layout hides.
+pub(crate) trait Hidden {
+    fn hides(&self, paragraph: usize) -> bool;
+}
+
+impl Hidden for std::collections::HashSet<usize> {
+    fn hides(&self, paragraph: usize) -> bool {
+        self.contains(&paragraph)
+    }
+}
+
 /// 쪽 시작의 숨김 표식은 본문 점유가 아니다. 빈 컨트롤 호스트는 제외한다.
 pub(crate) fn page_starts_with_hidden_empty_lines(
     para: &Paragraph,
     items: &[PageItem],
-    hidden: &std::collections::HashSet<usize>,
+    hidden: &impl Hidden,
     source_prefix_already_suppressed: bool,
     stored_ladder_keeps_line: bool,
 ) -> bool {
@@ -103,12 +114,9 @@ pub(crate) fn stored_ladder_keeps_empty_line(
     (i64::from(next_line.vertical_pos) - kept_end).abs() <= 1
 }
 
-pub(crate) fn page_has_only_hidden_empty_lines(
-    items: &[PageItem],
-    hidden: &std::collections::HashSet<usize>,
-) -> bool {
+pub(crate) fn page_has_only_hidden_empty_lines(items: &[PageItem], hidden: &impl Hidden) -> bool {
     items.iter().all(|item| match item {
-        PageItem::FullParagraph { para_index } => hidden.contains(para_index),
+        PageItem::FullParagraph { para_index } => hidden.hides(*para_index),
         _ => false,
     })
 }
@@ -118,7 +126,7 @@ pub(crate) fn page_has_only_hidden_empty_lines(
 pub(crate) fn reconsider_synthetic_text_page_break(
     para: &Paragraph,
     items: &[PageItem],
-    hidden: &std::collections::HashSet<usize>,
+    hidden: &impl Hidden,
     hide_empty_line: bool,
     reflow_active: bool,
     remaining_height: f64,
@@ -131,7 +139,7 @@ pub(crate) fn reconsider_synthetic_text_page_break(
             line.line_height > 0 && super::hwpunit_to_px(line.line_height, dpi) <= remaining_height
         })
         && (reflow_active
-            || matches!(items.first(), Some(PageItem::FullParagraph { para_index }) if hidden.contains(para_index)))
+            || matches!(items.first(), Some(PageItem::FullParagraph { para_index }) if hidden.hides(*para_index)))
 }
 
 pub fn estimate_footnote_note_height(footnote: &Footnote, dpi: f64) -> f64 {
@@ -986,7 +994,7 @@ impl ActiveHeaderFooter {
 
 /// 표 안에서 각주까지 내려가는 실제 control 경로의 한 단계.
 /// 마지막 단계는 각주 control, 앞 단계들은 중첩 표 control을 가리킨다.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TableFootnotePathEntry {
     pub cell_index: usize,
     pub cell_para_index: usize,
@@ -995,7 +1003,7 @@ pub struct TableFootnotePathEntry {
 crate::storage::clone_copy!(TableFootnotePathEntry);
 
 /// 각주 출처 (본문 문단 또는 표 셀 내)
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum FootnoteSource {
     /// 본문 문단 내 각주
     Body {
@@ -1478,7 +1486,7 @@ impl NestedRowTrims {
 }
 
 /// 페이지에 배치되는 개별 항목
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PageItem {
     /// 문단 전체가 배치됨
     FullParagraph {

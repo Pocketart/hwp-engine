@@ -82,8 +82,8 @@ impl TypesetEngine {
             para_index: host,
             control_index: slice.control,
             paragraph,
-            paragraphs_all: input.paragraphs,
-            composed_all: input.composed,
+            paragraphs_all: crate::renderer::watched::Body::new(input.paragraphs),
+            composed_all: crate::renderer::watched::ComposedBody::new(input.composed),
             table,
             row_geometry_table: measured.row_geometry_table(table),
             measured_table: measured,
@@ -107,7 +107,7 @@ impl TypesetEngine {
         let done = slice.block.into_flow_state();
         cursor.state = slice
             .host_entry
-            .restore_checkpoint(&done.pages[..slice.prefix_pages]);
+            .restore_checkpoint(&done.pages.to_copy()[..slice.prefix_pages]);
         *self.table_call.borrow_mut() =
             Some(TableCall::Rejoin(host, slice.control, Box::new(done)));
         true

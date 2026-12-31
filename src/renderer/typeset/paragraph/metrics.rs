@@ -6,6 +6,7 @@
 use super::super::para_near_rowbreak_table;
 use super::stored_lines::stored_ladder_encodes_spacing_before;
 use crate::model::{paragraph::Paragraph, provenance::LayoutCompatibilityProfile};
+use crate::renderer::watched::Body;
 
 /// 문단 format() 결과: 문단의 실제 렌더링 높이 정보
 #[derive(Debug, Clone)]
@@ -334,7 +335,7 @@ pub(in crate::renderer::typeset) struct ParagraphFlowHints {
 pub(in crate::renderer::typeset) fn flow_hints(
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     profile: LayoutCompatibilityProfile,
     dpi: f64,

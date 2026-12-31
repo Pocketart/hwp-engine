@@ -5,12 +5,13 @@ use super::super::{is_synthetic_line_seg, signed_hwpunit};
 use super::metrics::FormattedParagraph;
 use crate::model::{control::Control, paragraph::Paragraph};
 use crate::renderer::hwpunit_to_px;
+use crate::renderer::watched::Body;
 
 /// 저장 꼬리가 현재 쪽을 채웠는지 판단한다. 높이 적용은 호출자의 별도 command다.
 pub(super) fn stored_tail_fills_page(
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     stored_pagination_layout: bool,
     current_height: f64,
     dpi: f64,

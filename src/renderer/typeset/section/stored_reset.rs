@@ -7,11 +7,12 @@ use crate::renderer::typeset::{
     stored_vpos_top_collision, ColumnBreakType, ColumnType, Control, MeasuredTable, Paragraph,
     ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 /// This page has only the text that did not fit on the page before. In the file, that text and the text of the page
 /// before are on one saved page, and an edit made that page too long. Then the next saved page does not start a page.
 fn rest_of_a_saved_page(
     items: &[crate::renderer::pagination::PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     next: usize,
     page_height: i32,
 ) -> bool {
@@ -62,7 +63,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         has_table: bool,
         hwp3_origin_page_tolerance: bool,
@@ -95,7 +96,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         has_table: bool,
         hwp3_origin_page_tolerance: bool,
@@ -650,7 +651,7 @@ impl TypesetEngine {
 /// predicate before absorbing its preceding blank and at the reset itself.
 pub(super) fn stale_inline_table_reset_at(
     st: &TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     measured_tables: &[MeasuredTable],
     current_height: f64,
@@ -767,21 +768,16 @@ fn stored_inline_shape_restarts_column(
 /// - 구간에 다시 만든 줄(구현 속성 표지, 저장 줄을 대신해 재조판한 줄)이 있고, 그 결과
 ///   보이는 글줄이 본문 높이(`body_hu`) 바깥에서 시작한다. 저장 줄만으로 이어진 사다리가
 ///   쪽을 넘어 누적되는 것(HWP3 변환본 등)은 한/글도 그 vpos 0 을 쪽 경계로 쓴다.
-fn stored_segment_ladder_misses_content(
-    paragraphs: &[Paragraph],
-    para_idx: usize,
-    body_hu: i32,
-) -> bool {
+fn stored_segment_ladder_misses_content(paragraphs: &Body, para_idx: usize, body_hu: i32) -> bool {
     // 저장 줄 없는 보이는 문단 묶음 바로 뒤에 오는 줄의 vpos.
     let mut later_vpos: Option<i32> = None;
     let mut unstored_visible_before_later = false;
     let mut rebuilt_line = false;
     let mut text_line_below_body = false;
-    for para in paragraphs[..para_idx].iter().rev() {
-        if para.line_segs.is_empty() {
-            unstored_visible_before_later |= para_has_visible_text(para);
-            continue;
-        }
+    let mut end = para_idx;
+    while let Some((index, para, passed_visible)) = paragraphs.last_with_lines(end) {
+        end = index;
+        unstored_visible_before_later |= passed_visible;
         let visible = para_has_visible_text(para);
         for line in para.line_segs.iter().rev() {
             if let Some(later) = later_vpos {

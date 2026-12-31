@@ -46,6 +46,7 @@ use crate::model::paragraph::Paragraph;
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::pagination::PageItem;
 use crate::renderer::style_resolver::ResolvedStyleSet;
+use crate::renderer::watched::Body;
 use metrics::FormattedParagraph;
 use stored_lines::{next_boundary_reverts_spacing_trim, spacing_trim_restorable};
 
@@ -72,7 +73,7 @@ fn record_note_body_rows<S: crate::storage::Storage>(
 /// Once a reduced Square frame has required physical reflow, an overlong
 /// original column ladder cannot authorize dropping its trailing line gaps.
 fn stored_column_source_exceeds_body(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     start: usize,
     body_height: f64,
     dpi: f64,
@@ -105,7 +106,7 @@ fn stored_column_source_exceeds_body(
 
 fn spacing_restoration_unavailable(
     st: &TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     para_idx: usize,
     dpi: f64,
@@ -130,7 +131,7 @@ fn spacing_restoration_unavailable(
 
 fn record_stored_column_top_spacing(
     st: &mut TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     fmt: &FormattedParagraph,
     styles: &ResolvedStyleSet,
@@ -152,7 +153,7 @@ fn record_stored_column_top_spacing(
 
 fn record_stored_column_top_spacing_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     fmt: &FormattedParagraph,
     styles: &ResolvedStyleSet,
@@ -198,7 +199,7 @@ pub(super) fn place_split_paragraph(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     line_count: usize,
     base_available: f64,
@@ -241,7 +242,7 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     entry_line_count: usize,
     base_available: f64,
@@ -673,7 +674,7 @@ pub(super) fn place_fitted_paragraph(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     trim_spacing_before_for_flow: bool,
     trimmed_sb_gate: f64,
@@ -703,7 +704,7 @@ pub(super) fn place_fitted_paragraph_with_storage<S: crate::storage::Storage>(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     trim_spacing_before_for_flow: bool,
     trimmed_sb_gate: f64,
@@ -936,7 +937,7 @@ pub(super) fn try_place_overflow_paragraph(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     trim_spacing_before_for_flow: bool,
     body_bottom_vpos: Option<i32>,
@@ -972,7 +973,7 @@ pub(super) fn try_place_overflow_paragraph_with_storage<S: crate::storage::Stora
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     trim_spacing_before_for_flow: bool,
     body_bottom_vpos: Option<i32>,
@@ -1083,7 +1084,7 @@ pub(super) fn place_after_failed_fit(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     trim_spacing_before_for_flow: bool,
     trimmed_sb_gate: f64,
@@ -1131,7 +1132,7 @@ pub(super) fn place_after_failed_fit_with_storage<S: crate::storage::Storage>(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     trim_spacing_before_for_flow: bool,
     trimmed_sb_gate: f64,
@@ -1308,7 +1309,7 @@ pub(super) fn prepare_fit_budget(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     session_edited: bool,
     dpi: f64,
 ) -> FitBudget {
@@ -1332,7 +1333,7 @@ pub(super) fn prepare_fit_budget_with_storage<S: crate::storage::Storage>(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     session_edited: bool,
     dpi: f64,
     storage: &S,
@@ -1468,7 +1469,7 @@ pub(super) fn try_absorb_rowbreak_guide(
     st: &mut TypesetState,
     prev_is_partial_table: bool,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     dpi: f64,
 ) -> bool {
@@ -1490,7 +1491,7 @@ pub(super) fn try_absorb_rowbreak_guide_with_storage<S: crate::storage::Storage>
     st: &mut TypesetState,
     prev_is_partial_table: bool,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     dpi: f64,
     storage: &S,
@@ -1536,7 +1537,7 @@ pub(super) fn try_absorb_empty_paragraph(
     st: &mut TypesetState,
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     fmt: &FormattedParagraph,
     is_last_in_section: bool,
     available: f64,
@@ -1562,7 +1563,7 @@ pub(super) fn try_absorb_empty_paragraph_with_storage<S: crate::storage::Storage
     st: &mut TypesetState,
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     fmt: &FormattedParagraph,
     is_last_in_section: bool,
     available: f64,
@@ -1617,13 +1618,12 @@ fn try_absorb_empty_page_start_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     storage: &S,
 ) -> Result<bool, S::Error> {
     if !st.hide_empty_line {
         return Ok(false);
     }
-    st.begin_empty_paragraph_page();
     // [#8997] 앞 쪽에서 넘어온 저장 상자(표·그림)가 이 쪽 맨 위를 차지하면 뒤 빈 문단은 쪽
     // 첫 줄이 아니다. 한/글은 그 빈 줄을 감추지 않고 상자 아래에 둔다(1543000-202100035
     // s2 pi896: 표 바깥 상자 아래끝 22586HU 에서 줄 하나 뒤 pi897 저장 vpos 24616).

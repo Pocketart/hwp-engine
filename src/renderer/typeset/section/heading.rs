@@ -1,5 +1,6 @@
 //! 구역 문단 처리의 keep_heading_with_following_block 단계. 조건·예약·발행 순서를 유지한다.
 use crate::renderer::typeset::{PageItem, Paragraph, TypesetEngine, TypesetState};
+use crate::renderer::watched::Body;
 
 /// 저장 쪽 경계의 증거는 재조판 누적 좌표와 섞지 않는다.
 /// 줄 수·내용·셀 배치가 바뀐 원본 스냅샷은 현재 줄의 위치 증거가 아니다.
@@ -83,7 +84,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) {
         match self.keep_heading_with_following_block_with_storage(
             st,
@@ -102,7 +103,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         storage: &S,
     ) -> Result<(), S::Error> {
         // [Task #404] heading-orphan 패턴 보정 (vpos 기반).
@@ -203,7 +204,7 @@ impl TypesetEngine {
     /// (글 문단은 첫 줄, 나눌 수 있는 표는 첫 행, 나누지 않는 표는 표 전체).
     fn keep_with_next_unit_px(
         &self,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         index: usize,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
         measured_tables: &[crate::renderer::height_measurer::MeasuredTable],
@@ -264,7 +265,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
         measured_tables: &[crate::renderer::height_measurer::MeasuredTable],
         storage: &S,
@@ -299,13 +300,13 @@ impl TypesetEngine {
         };
         let mut need = 0.0;
         let mut index = para_idx;
-        while index < paragraphs.len() {
+        while paragraphs.has(index) {
             if index > para_idx && breaks_before(&paragraphs[index]) {
                 return Ok(());
             }
             let chained = index == para_idx
                 || (keeps(&paragraphs[index]) && index - para_idx < KEEP_WITH_NEXT_CHAIN_LIMIT);
-            if chained && index + 1 < paragraphs.len() {
+            if chained && paragraphs.has(index + 1) {
                 need +=
                     self.keep_with_next_unit_px(paragraphs, index, styles, measured_tables, false);
                 index += 1;

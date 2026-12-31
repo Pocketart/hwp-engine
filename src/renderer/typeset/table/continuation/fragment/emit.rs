@@ -5,6 +5,7 @@ use crate::renderer::typeset::{
     TableContinuationIteration, TypesetEngine, TypesetState, VisibleFloatExclusion,
     MIN_TOP_KEEP_PX,
 };
+use crate::renderer::watched::Body;
 
 use super::super::TableContinuationCursor;
 use super::{FragmentBudget, FragmentInput, FragmentProfile};
@@ -3912,7 +3913,7 @@ fn stored_page_opening_host_below_table(
 /// 저장 사다리가 그 줄을 앞 문단보다 앞 좌표로 되감아 새 쪽에 두고, 다음 문단이 그 줄
 /// 끝(줄간격 포함) 아래에서 이어질 때만 돌려준다. 그 쪽의 저장 좌표는 단 맨 위 기준이다.
 pub(super) fn stored_blank_host_successor_origin(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     table: &crate::model::table::Table,
     stored_layout: bool,

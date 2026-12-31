@@ -2017,7 +2017,7 @@ impl LayoutEngine {
     pub(crate) fn footnote_area_has_stored_lines(
         &self,
         footnotes: &[FootnoteRef],
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         area_width: f64,
     ) -> bool {
         // 저장 줄이 있어도 현재 각주 영역보다 넓은 캐시는 같은 조판을 증언하지 않는다.
@@ -2074,7 +2074,7 @@ impl LayoutEngine {
     ) -> f64 {
         self.estimate_footnote_area_height_with_metrics(
             footnotes,
-            paragraphs,
+            crate::renderer::watched::Body::new(paragraphs),
             styles,
             area_width,
             crate::renderer::pagination::footnote_separator_overhead_px(shape, self.dpi),
@@ -2086,7 +2086,7 @@ impl LayoutEngine {
     pub(crate) fn estimate_footnote_area_height_with_metrics(
         &self,
         footnotes: &[FootnoteRef],
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         styles: &ResolvedStyleSet,
         area_width: f64,
         separator_height: f64,
@@ -2259,7 +2259,8 @@ impl LayoutEngine {
         // para_index = usize::MAX - 2000 - fn_para_idx (각주 내 문단 인덱스)
         for (frame_index, fn_ref) in footnotes.iter().enumerate() {
             let marker_section = source_indices[frame_index];
-            let base = get_footnote_paragraphs(fn_ref, paragraphs);
+            let base =
+                get_footnote_paragraphs(fn_ref, crate::renderer::watched::Body::new(paragraphs));
             let refolded = self.refolded_note_paragraphs(fn_ref, base, fn_area.width, styles);
             let fn_paras = refolded.as_deref().unwrap_or(base);
             let number_text = format_footnote_number(
@@ -3052,7 +3053,7 @@ impl LayoutEngine {
 
 fn get_footnote_paragraphs<'a>(
     fn_ref: &FootnoteRef,
-    paragraphs: &'a [Paragraph],
+    paragraphs: &'a crate::renderer::watched::Body,
 ) -> &'a [Paragraph] {
     match &fn_ref.source {
         FootnoteSource::Body {

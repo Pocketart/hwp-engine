@@ -3,12 +3,13 @@
 use super::*;
 use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
 use crate::renderer::style_resolver::ResolvedStyleSet;
+use crate::renderer::watched::Body;
 
 #[derive(Clone)]
 pub(in crate::renderer::typeset) struct SavedEmptyRun {
-    first: usize,
-    reset: usize,
-    page: usize,
+    pub(super) first: usize,
+    pub(super) reset: usize,
+    pub(super) page: usize,
 }
 
 fn saved_empty(para: &Paragraph) -> Option<&LineSeg> {
@@ -29,7 +30,7 @@ fn saved_empty(para: &Paragraph) -> Option<&LineSeg> {
 /// 실제 줄 위치 차이와 대조해 합성 줄·비연속 저장 좌표를 흡수 예외로 쓰지 않는다.
 /// 마지막 줄 자신의 뒤 간격은 다음 줄까지의 전진량이므로 점유에서 제외한다.
 fn stored_spacing_carries_empty_line(
-    run: &[Paragraph],
+    run: &Body,
     styles: &ResolvedStyleSet,
     cursor: f64,
     available: f64,
@@ -79,7 +80,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn preserve_square_table_blank_run(
         &mut self,
         first: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         dpi: f64,
     ) -> bool {
@@ -136,7 +137,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn prepare_saved_empty_run(
         &mut self,
         first: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         dpi: f64,
         measured_note_area: impl FnOnce(&Self) -> Option<f64>,
@@ -294,7 +295,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn consume_saved_empty_run_reset(
         &mut self,
         reset: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) -> bool {
         if self
             .data

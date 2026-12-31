@@ -29,7 +29,7 @@ fn stored_empty_line(paragraph: &Paragraph) -> Option<&LineSeg> {
 /// 숨긴 줄은 앞 쪽의 같은 끝 원점에 남고, 첫 실제 줄은 새 쪽의 0에서 재개한다.
 /// 호출자는 비편집 저장 조판인지 확인한다. 원본 좌표를 새 줄의 px 위치로 고정하지 않는다.
 pub(crate) fn has_two_suppressed_before(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     paragraph_index: usize,
     body_height_hu: i32,
 ) -> bool {

@@ -17531,7 +17531,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             .get(paragraph.para_shape_id as usize)
             .map_or(0.0, |style| style.spacing_before);
         crate::renderer::float_placement::stored_column_top_spacing_before(
-            &cell.paragraphs,
+            crate::renderer::watched::Body::new(&cell.paragraphs),
             index,
             before,
             styles,

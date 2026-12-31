@@ -3,12 +3,13 @@
 use super::TypesetState;
 use crate::model::{control::Control, paragraph::Paragraph, table::TablePageBreak};
 use crate::renderer::pagination::PageItem;
+use crate::renderer::watched::Body;
 use crate::renderer::{float_placement::is_para_topbottom_float, hwpunit_to_px};
 
 impl TypesetState {
     pub(in crate::renderer::typeset) fn starts_after_float_with_reserved_spacing(
         &self,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_index: usize,
         spacing_before: f64,
         dpi: f64,
@@ -23,8 +24,7 @@ impl TypesetState {
         let Some((page, column)) = self
             .data
             .pages
-            .iter()
-            .rev()
+            .newest_first()
             .find_map(|page| page.column_contents.last().map(|column| (page, column)))
         else {
             return false;

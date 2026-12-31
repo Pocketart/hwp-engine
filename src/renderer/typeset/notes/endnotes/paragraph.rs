@@ -790,9 +790,13 @@ impl TypesetEngine {
                 .iter()
                 .filter_map(page_item_para_index)
                 .any(|pi| {
-                    paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                        .map(para_is_treat_as_char_picture_only)
-                        .unwrap_or(false)
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        pi,
+                    )
+                    .map(para_is_treat_as_char_picture_only)
+                    .unwrap_or(false)
                 });
             // [Task #1363] SSOT: layout 이 순차 format 으로 렌더하는 점유 높이.
             // Divergence A(내부 vpos rewind) 이전의 ground truth.
@@ -1097,7 +1101,7 @@ impl TypesetEngine {
                     self.predict_current_column_para_y(
                         &st,
                         en_para_idx,
-                        paragraphs,
+                        crate::renderer::watched::Body::new(paragraphs),
                         &styles,
                         measured_tables,
                         Some(en_col_w),
@@ -1738,9 +1742,13 @@ impl TypesetEngine {
                     .iter()
                     .filter_map(page_item_para_index)
                     .find_map(|pi| {
-                        paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                            .and_then(|p| p.line_segs.first())
-                            .map(|s| s.vertical_pos)
+                        paragraph_by_global_index(
+                            crate::renderer::watched::Body::new(paragraphs),
+                            &st.endnote_paragraphs,
+                            pi,
+                        )
+                        .and_then(|p| p.line_segs.first())
+                        .map(|s| s.vertical_pos)
                     })
                     .and_then(|base_vpos| {
                         this_first_offset.map(|first_vpos| first_vpos < base_vpos)
@@ -1762,9 +1770,13 @@ impl TypesetEngine {
                     .iter()
                     .filter_map(page_item_para_index)
                     .find_map(|pi| {
-                        paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                            .and_then(|p| p.line_segs.first())
-                            .map(|s| s.vertical_pos)
+                        paragraph_by_global_index(
+                            crate::renderer::watched::Body::new(paragraphs),
+                            &st.endnote_paragraphs,
+                            pi,
+                        )
+                        .and_then(|p| p.line_segs.first())
+                        .map(|s| s.vertical_pos)
                     })
                     .and_then(|base_vpos| {
                         this_first_offset.map(|first_vpos| {
@@ -1804,7 +1816,7 @@ impl TypesetEngine {
             };
             maybe_register_square_picture_wrap_anchor(
                 &mut *st,
-                paragraphs,
+                crate::renderer::watched::Body::new(paragraphs),
                 en_para,
                 en_para_idx,
                 page_def,
@@ -1993,7 +2005,7 @@ impl TypesetEngine {
                     self.predict_current_column_para_y(
                         &st,
                         en_para_idx,
-                        paragraphs,
+                        crate::renderer::watched::Body::new(paragraphs),
                         &styles,
                         measured_tables,
                         Some(en_col_w),

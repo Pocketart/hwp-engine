@@ -4,6 +4,7 @@ use crate::renderer::typeset::{
     compose_paragraph, hwpunit_to_px, Footnote, FootnoteFragment, ResolvedStyleSet, TypesetEngine,
     TypesetState,
 };
+use crate::renderer::watched::Body;
 
 /// 본문 예약과 reset 충돌 조회가 최종 각주 배치와 같은 표 높이를 소비한다.
 pub(in crate::renderer::typeset) struct BodyFootnoteMeasure<'a> {
@@ -13,11 +14,7 @@ pub(in crate::renderer::typeset) struct BodyFootnoteMeasure<'a> {
 
 impl BodyFootnoteMeasure<'_> {
     /// 저장 각주의 조각 소속은 그대로 두고 같은 선택 줄의 paint 상자를 조회한다.
-    pub fn stored_current_area_height(
-        &self,
-        st: &TypesetState,
-        paragraphs: &[crate::model::paragraph::Paragraph],
-    ) -> Option<f64> {
+    pub fn stored_current_area_height(&self, st: &TypesetState, paragraphs: &Body) -> Option<f64> {
         let page = st.pages.last().filter(|page| !page.footnotes.is_empty())?;
         let policy = st.footnote_frame_policy();
         let notes = if policy.spans_page() {
@@ -111,7 +108,7 @@ impl crate::renderer::typeset::TypesetEngine {
     pub(in crate::renderer::typeset) fn reserve_current_body_note_area(
         &self,
         st: &mut crate::renderer::typeset::TypesetState,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
     ) {
         if st.col_count != 1 {

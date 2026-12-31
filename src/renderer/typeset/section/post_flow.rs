@@ -4,6 +4,7 @@ use crate::renderer::typeset::{
     Issue2424TypesetProfile, MeasuredTable, PageDef, PageItem, Paragraph, ResolvedStyleSet,
     TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 // 저장된 TAC 줄의 끝뿐 아니라 다음 원본 줄의 앞 간격도 같은 축에서
 // 실제 수용 끝을 인증해야 한다. 단순 advance_end는 축 보존의 근거가 아니다.
 fn stored_tac_successor_keeps_axis(
@@ -71,13 +72,13 @@ impl TypesetEngine {
     pub(super) fn finish_paragraph_anchor_state(
         &self,
         st: &mut TypesetState,
-        composed: &[ComposedParagraph],
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
         page_def: &PageDef,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         has_table: bool,
         issue2424_ts_enabled: bool,
         issue2424_prof: &mut Issue2424TypesetProfile,

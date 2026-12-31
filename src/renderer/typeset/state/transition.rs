@@ -5,6 +5,7 @@ use crate::renderer::typeset::{
     hwpunit_to_px, ColumnContent, ColumnType, Control, PageContent, PageItem, PageLayoutInfo,
     Paragraph, ResolvedStyleSet, TypesetState,
 };
+use crate::renderer::watched::Body;
 impl TypesetState {
     pub(in crate::renderer::typeset) fn new(
         layout: PageLayoutInfo,
@@ -16,7 +17,7 @@ impl TypesetState {
     ) -> Self {
         Self {
             data: Revised::new(StateView {
-                pages: Vec::new(),
+                pages: super::pages::Pages::default(),
                 current_items: Vec::new(),
                 saved_empty_run: None,
                 empty_prefix_consumed_reset: false,
@@ -114,8 +115,7 @@ impl TypesetState {
                 hide_empty_line: false,
                 hidden_empty_lines: 0,
                 hidden_line_reflow_active: false,
-                hidden_empty_page_idx: usize::MAX,
-                hidden_empty_paras: std::collections::HashSet::new(),
+                hidden_empty_paras: Default::default(),
                 page_tail_spilled_floats: std::collections::HashSet::new(),
                 endnotes: Vec::new(),
                 endnote_paragraphs: Default::default(),
@@ -372,6 +372,7 @@ impl TypesetState {
         }
         self.data
             .pages
+            .in_search_of_a_placed_paragraph()
             .iter()
             .rev()
             .flat_map(|page| page.column_contents.iter().rev())
@@ -718,7 +719,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn register_stored_later_host_page_anchored_bands(
         &mut self,
         para_index: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) {
         if !self.data.current_items.is_empty()
             || self.data.current_height > 0.5
@@ -941,7 +942,7 @@ impl TypesetState {
         } else {
             let columns = storage.collect([col_content])?;
             let page = self.new_page_content_with_storage(columns, storage)?;
-            storage.push(&mut self.data.pages, page)?;
+            self.open_page(page, storage)?;
         }
         // [#5699 H1] 이번 단에서 발동한 사다리-미계상 표를 소속 쪽에 기록.
         if !self.data.current_ladder_band_tables.is_empty() {
@@ -1069,7 +1070,7 @@ impl TypesetState {
         } else {
             let columns = storage.collect([col_content])?;
             let page = self.new_page_content_with_storage(columns, storage)?;
-            storage.push(&mut self.data.pages, page)?;
+            self.open_page(page, storage)?;
         }
         // [#5699 H1] 이번 단에서 발동한 사다리-미계상 표를 소속 쪽에 기록.
         if !self.data.current_ladder_band_tables.is_empty() {
@@ -1382,7 +1383,7 @@ impl TypesetState {
     ) -> Result<(), S::Error> {
         if self.data.pages.is_empty() {
             let page = self.new_page_content_with_storage(Vec::new(), storage)?;
-            storage.push(&mut self.data.pages, page)?;
+            self.open_page(page, storage)?;
         }
         Ok(())
     }
@@ -1407,7 +1408,7 @@ impl TypesetState {
         let page_number = self.data.pages.len() as u32 + 1;
         self.data.layout.apply_column_page_number(page_number);
         let page = self.new_page_content_with_storage(Vec::new(), storage)?;
-        storage.push(&mut self.data.pages, page)?;
+        self.open_page(page, storage)?;
         // 합성 어울림 배제 사각형은 쪽 단위 — 새 쪽에서 비운다.
         self.data.wrap_synth_rects.clear();
         self.reset_for_new_page();

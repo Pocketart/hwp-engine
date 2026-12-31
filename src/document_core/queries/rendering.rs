@@ -6759,7 +6759,7 @@ impl DocumentCore {
                                 let history = &mut state.checkpoints[idx];
                                 let restored = norm
                                     .is_none()
-                                    .then(|| point.restore(&engine, &cursor, &history.raw_prefix))
+                                    .then(|| point.restore(&engine, &cursor, &history.shared))
                                     .flatten();
                                 if let Some(resumed) = restored {
                                     state.resumed_at = point.next_paragraph();
@@ -6801,8 +6801,7 @@ impl DocumentCore {
                     } else {
                         if norm.is_none() {
                             let history = &mut state.checkpoints[idx];
-                            if let Some(point) = cursor.checkpoint(&engine, &mut history.raw_prefix)
-                            {
+                            if let Some(point) = cursor.checkpoint(&engine, &mut history.shared) {
                                 history.points.push(point);
                             }
                         }
@@ -6814,13 +6813,14 @@ impl DocumentCore {
                     let engine = make_engine();
                     if input.force_break_before.is_empty() {
                         let change = self.render_normalization.edits.known(idx).change;
+                        let change = change
+                            .map(|change| change.and_measured(self.paragraphs_to_measure(idx)));
                         self.render_normalization.restarts.lay_out(
                             &engine,
                             &input,
                             change,
                             norm.is_some(),
                             endnote_deferral,
-                            self.dpi,
                             storage,
                         )?
                     } else {

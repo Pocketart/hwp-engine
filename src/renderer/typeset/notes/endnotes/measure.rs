@@ -249,7 +249,11 @@ impl TypesetEngine {
             if local_indices.iter().any(|(global, _)| *global == pi) {
                 continue;
             }
-            if let Some(p) = paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi) {
+            if let Some(p) = paragraph_by_global_index(
+                crate::renderer::watched::Body::new(paragraphs),
+                &st.endnote_paragraphs,
+                pi,
+            ) {
                 let local = local_sources.len();
                 local_sources.push(p);
                 local_indices.push((pi, local));
@@ -575,9 +579,13 @@ impl TypesetEngine {
             .iter()
             .filter_map(page_item_para_index)
             .find_map(|pi| {
-                paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                    .and_then(|p| p.line_segs.first())
-                    .map(|seg| seg.vertical_pos)
+                paragraph_by_global_index(
+                    crate::renderer::watched::Body::new(paragraphs),
+                    &st.endnote_paragraphs,
+                    pi,
+                )
+                .and_then(|p| p.line_segs.first())
+                .map(|seg| seg.vertical_pos)
             })?;
         let mut hc = HeightCursor::new(
             self.dpi,
@@ -632,7 +640,12 @@ impl TypesetEngine {
                 stack_sequential = true;
             }
             if !stack_sequential {
-                y = hc.vpos_adjust(y, local, &local_paras, styles);
+                y = hc.vpos_adjust(
+                    y,
+                    local,
+                    crate::renderer::watched::Body::new(&local_paras),
+                    styles,
+                );
             }
             let item_para = &local_paras[local];
             let item_composed =
@@ -791,7 +804,11 @@ impl TypesetEngine {
             if local_indices.iter().any(|(global, _)| *global == pi) {
                 continue;
             }
-            if let Some(p) = paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi) {
+            if let Some(p) = paragraph_by_global_index(
+                crate::renderer::watched::Body::new(paragraphs),
+                &st.endnote_paragraphs,
+                pi,
+            ) {
                 let local = local_paras.len();
                 local_paras.push(p.clone());
                 local_indices.push((pi, local));
@@ -807,9 +824,13 @@ impl TypesetEngine {
             .iter()
             .filter_map(page_item_para_index)
             .find_map(|pi| {
-                paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                    .and_then(|p| p.line_segs.first())
-                    .map(|seg| seg.vertical_pos)
+                paragraph_by_global_index(
+                    crate::renderer::watched::Body::new(paragraphs),
+                    &st.endnote_paragraphs,
+                    pi,
+                )
+                .and_then(|p| p.line_segs.first())
+                .map(|seg| seg.vertical_pos)
             });
         first_vpos.and_then(|page_base| {
             let mut hc = HeightCursor::new(
@@ -839,7 +860,12 @@ impl TypesetEngine {
                 let Some(local) = lookup_local(pi, &local_indices) else {
                     continue;
                 };
-                y = hc.vpos_adjust(y, local, &local_paras, &styles);
+                y = hc.vpos_adjust(
+                    y,
+                    local,
+                    crate::renderer::watched::Body::new(&local_paras),
+                    &styles,
+                );
                 let item_para = &local_paras[local];
                 let item_composed =
                     crate::renderer::composer::compose_paragraph_in_context(item_para, styles);
@@ -891,8 +917,14 @@ impl TypesetEngine {
                 }
                 hc.prev_item_was_partial_table = matches!(item, PageItem::PartialTable { .. });
             }
-            lookup_local(en_para_idx, &local_indices)
-                .map(|local| hc.vpos_adjust(y, local, &local_paras, &styles))
+            lookup_local(en_para_idx, &local_indices).map(|local| {
+                hc.vpos_adjust(
+                    y,
+                    local,
+                    crate::renderer::watched::Body::new(&local_paras),
+                    &styles,
+                )
+            })
         })
     }
 

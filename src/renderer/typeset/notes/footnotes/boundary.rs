@@ -6,6 +6,7 @@ use crate::renderer::typeset::{
     ColumnBreakType, Control, Footnote, FootnoteFragment, FootnoteSource, FormattedParagraph,
     PageItem, Paragraph, TypesetState,
 };
+use crate::renderer::watched::Body;
 
 /// native HWP5의 두 줄짜리 단일 각주를 물리 페이지 경계에서 연속 fragment로 나눈다.
 ///
@@ -382,7 +383,7 @@ pub(in crate::renderer::typeset) fn native_hwp5_final_marker_footnote_uses_next_
     st: &TypesetState,
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     ctrl_idx: usize,
     footnote: &Footnote,
     footnote_height: f64,
@@ -479,7 +480,7 @@ pub(in crate::renderer::typeset) fn native_hwp5_final_marker_footnote_uses_next_
 /// 셀·글상자 출처와 알 수 없는 조각은 별도 소유 계약이므로 이 경로에서 재측정하지 않는다.
 pub(in crate::renderer::typeset) fn native_hwp5_existing_body_footnote_area_height(
     st: &TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     note_measure: &super::measure::BodyFootnoteMeasure<'_>,
 ) -> Option<f64> {
     let dpi = note_measure.engine.dpi;
@@ -553,7 +554,7 @@ pub(in crate::renderer::typeset) fn native_hwp5_existing_footnote_reset_boundary
     st: &TypesetState,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     note_measure: &super::measure::BodyFootnoteMeasure<'_>,
 ) -> Option<NativeHwp5FootnoteBodyBoundary> {
     let dpi = note_measure.engine.dpi;

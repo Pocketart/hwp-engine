@@ -467,7 +467,7 @@ impl TypesetEngine {
                 self.predict_current_column_para_y(
                     &st,
                     en_para_idx,
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     &styles,
                     measured_tables,
                     Some(en_col_w),
@@ -530,17 +530,20 @@ impl TypesetEngine {
                     .filter_map(page_item_para_index)
                     .next()
                     .and_then(|pi| {
-                        paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi).and_then(
-                            |prev_para| {
-                                prev_para
-                                    .controls
-                                    .iter()
-                                    .filter_map(|ctrl| {
-                                        crate::renderer::tac_object_flow_height_px(ctrl, dpi)
-                                    })
-                                    .reduce(f64::max)
-                            },
+                        paragraph_by_global_index(
+                            crate::renderer::watched::Body::new(paragraphs),
+                            &st.endnote_paragraphs,
+                            pi,
                         )
+                        .and_then(|prev_para| {
+                            prev_para
+                                .controls
+                                .iter()
+                                .filter_map(|ctrl| {
+                                    crate::renderer::tac_object_flow_height_px(ctrl, dpi)
+                                })
+                                .reduce(f64::max)
+                        })
                     })
                     .is_some_and(|height| height >= 80.0);
         let visible_separator_text_after_equation_tail_overflows_frame = !default_between_notes_gap
@@ -567,7 +570,11 @@ impl TypesetEngine {
                 .last()
                 .and_then(page_item_para_index)
                 .and_then(|prev_pi| {
-                    paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, prev_pi)
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        prev_pi,
+                    )
                 })
                 .is_some_and(|prev_para| {
                     !para_has_visible_text(prev_para)
@@ -580,7 +587,7 @@ impl TypesetEngine {
                 .predict_current_column_para_y(
                     &st,
                     en_para_idx,
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     &styles,
                     measured_tables,
                     Some(en_col_w),

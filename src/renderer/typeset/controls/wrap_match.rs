@@ -7,6 +7,7 @@ use crate::model::page::PageDef;
 use crate::model::paragraph::Paragraph;
 use crate::renderer::pagination::WrapAnchorRef;
 use crate::renderer::typeset::{non_tac_square_picture_common, square_picture_right_lane_matches};
+use crate::renderer::watched::Body;
 
 #[derive(Clone, Copy)]
 pub(in crate::renderer::typeset) struct WrapBand {
@@ -23,7 +24,7 @@ pub(in crate::renderer::typeset) struct WrapMatch {
 
 pub(in crate::renderer::typeset) fn classify(
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     page_def: &PageDef,
     band: WrapBand,
 ) -> WrapMatch {
@@ -97,10 +98,7 @@ pub(in crate::renderer::typeset) fn classify(
     }
 }
 
-pub(in crate::renderer::typeset) fn anchor_is_picture(
-    paragraphs: &[Paragraph],
-    band: WrapBand,
-) -> bool {
+pub(in crate::renderer::typeset) fn anchor_is_picture(paragraphs: &Body, band: WrapBand) -> bool {
     paragraphs
         .get(band.anchor_para)
         .map(|p| {
@@ -122,7 +120,7 @@ pub(in crate::renderer::typeset) fn anchor_is_picture(
 /// 쪽·종이 기준 Square 표는 typeset_block_table에서 표 높이를 본문에
 /// 예약하지 않는다. 문단 상대 프레임과 혼재한 host는 같은 소유로 해석하지 않는다.
 pub(in crate::renderer::typeset) fn anchor_table_has_absolute_frame(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     band: WrapBand,
 ) -> bool {
     let Some(anchor) = paragraphs.get(band.anchor_para) else {
@@ -153,7 +151,7 @@ pub(in crate::renderer::typeset) fn anchor_table_has_absolute_frame(
 /// 뒤 문단의 모든 저장 조각이 밴드를 연 host 의 어울림 표 상자 옆에 놓였는가.
 pub(in crate::renderer::typeset) fn stored_rows_flank_anchor_table(
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     band: WrapBand,
 ) -> bool {
     paragraphs.get(band.anchor_para).is_some_and(|host| {

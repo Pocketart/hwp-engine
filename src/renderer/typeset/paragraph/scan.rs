@@ -14,6 +14,7 @@ use super::super::{
 use super::metrics::FormattedParagraph;
 use crate::model::paragraph::Paragraph;
 use crate::model::provenance::LayoutCompatibilityProfile;
+use crate::renderer::watched::Body;
 
 /// 한 번의 줄 스캔 동안 불변인 페이지 관측값. 각 단/쪽 전환 뒤 새로 읽는다.
 pub(in crate::renderer::typeset) struct LineScanPage {
@@ -47,7 +48,7 @@ pub(in crate::renderer::typeset) struct LineScanResult {
 pub(in crate::renderer::typeset) fn scan_lines(
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     cursor_line: usize,
     line_count: usize,

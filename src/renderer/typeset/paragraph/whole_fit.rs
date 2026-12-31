@@ -1,8 +1,9 @@
 //! 전체 문단 fit의 저장 근거·되감김 판단. 호환성 spill 기록과 배치는 조정자가 수행한다.
 
 use super::super::{
-    line_seg_visible_bounds_px, page_item_para_index, para_controls_only_tac_topbottom_objects,
-    para_controls_only_topbottom_floats, para_has_visible_text, paragraph_page_end_fit_height,
+    last_stored_vpos, line_seg_visible_bounds_px, page_item_para_index,
+    para_controls_only_tac_topbottom_objects, para_controls_only_topbottom_floats,
+    para_has_visible_text, paragraph_page_end_fit_height,
     paragraph_text_looks_like_list_continuation_tail, preceding_stored_line_span,
     saved_bounds_fit_at_flow_tail, saved_flow_marks_page_last, single_line_visible_bounds_px,
     stored_rewind_boundary_matches_current_flow, stored_vpos_restarts_near_body_top,
@@ -11,6 +12,7 @@ use super::super::{
 };
 use super::metrics::FormattedParagraph;
 use crate::model::{paragraph::Paragraph, provenance::LayoutCompatibilityProfile};
+use crate::renderer::watched::Body;
 use crate::renderer::{hwpunit_to_px, pagination::PageItem};
 
 /// 수식이 참여한 실제 한 줄의 점유가 독립 저장 줄 프레임 안에 남는지 확인한다.
@@ -71,7 +73,7 @@ pub(super) fn inspect(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     strict_after_empty_host_float: bool,
     forced_page_break_line: Option<usize>,
     current_page_vpos_base: Option<i32>,
@@ -275,13 +277,15 @@ pub(super) fn inspect(
             .iter()
             .any(|it| page_item_para_index(it) == Some(para_idx));
     // 앞 줄의 저장 vpos 는 앞 쪽 좌표일 수 있다 — 그때는 이 쪽의 흐름 위치와 비교한다.
-    let preceding_line =
-        if preceding_stored_line_left_on_earlier_page(paragraphs, para_idx, page.current_items) {
-            let flow = crate::renderer::px_to_hwpunit(page.current_height, dpi);
-            Some((flow, flow))
-        } else {
-            preceding_stored_line_span(paragraphs, para_idx)
-        };
+    // Only a paragraph with a saved line needs it, and the search for it can go far back.
+    let preceding_line = if !stored_rewind_owner || last_stored_vpos(para).is_none() {
+        None
+    } else if preceding_stored_line_left_on_earlier_page(paragraphs, para_idx, page.current_items) {
+        let flow = crate::renderer::px_to_hwpunit(page.current_height, dpi);
+        Some((flow, flow))
+    } else {
+        preceding_stored_line_span(paragraphs, para_idx)
+    };
     let stored_vpos_rewind_base =
         stored_rewind_owner && stored_vpos_rewinds(preceding_line.map(|(start, _)| start), para);
     // [#6761] 채움률 관문만으로는 "덜 찼는데 한글이 끊은 쪽"을 놓친다. 되감김이
@@ -393,18 +397,20 @@ pub(super) fn inspect(
 /// 둘을 비교하면 같은 쪽에서 이어지는 문단도 «되감김» 으로 읽힌다. 그때는 이 쪽의 흐름
 /// 위치를 앞 값으로 쓴다.
 fn preceding_stored_line_left_on_earlier_page(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     current_items: &[PageItem],
 ) -> bool {
-    let Some(owner) = paragraphs[..para_idx.min(paragraphs.len())]
-        .iter()
-        .rposition(|para| {
-            para.line_segs
-                .iter()
-                .any(|line| !super::super::is_synthetic_line_seg(line))
-        })
-    else {
+    // Only a paragraph of this page is of interest, so the search does not go back to others.
+    let Some(first) = current_items.iter().filter_map(page_item_para_index).min() else {
+        return false;
+    };
+    let end = paragraphs.count_to(para_idx);
+    let saved = |index: &usize| {
+        let mut lines = paragraphs[*index].line_segs.iter();
+        lines.any(|line| !super::super::is_synthetic_line_seg(line))
+    };
+    let Some(owner) = (first..end).rev().find(saved) else {
         return false;
     };
     let mut owner_items = current_items

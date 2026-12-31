@@ -4,11 +4,12 @@
 //! 실제 spacing 트림과 dirty 전환·페이지 전진은 호출자가 수행한다.
 
 use crate::model::paragraph::Paragraph;
+use crate::renderer::watched::Body;
 
 /// 실제 현재 흐름에서 이미 무효가 된 자동 저장 경계를 조기 흡수도 공유한다.
 pub(in crate::renderer::typeset) fn stored_page_boundary_invalidated_at_current_flow(
     st: &super::super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
 ) -> bool {
@@ -29,7 +30,7 @@ pub(in crate::renderer::typeset) fn stored_page_boundary_invalidated_at_current_
 /// keeps the new source page and enters it with its own stored origin.
 pub(in crate::renderer::typeset) fn stored_blank_prefix_fits_reduced_frame(
     st: &super::super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     styles: &ResolvedStyleSet,
 ) -> bool {
@@ -121,7 +122,7 @@ pub(in crate::renderer::typeset) fn stored_blank_prefix_fits_reduced_frame(
     };
     if first.vertical_pos <= 0
         || super::is_synthetic_line_seg(first)
-        || !st.pages.iter().rev().nth(1).is_some_and(|page| {
+        || !st.pages.newest_first().nth(1).is_some_and(|page| {
             page.section_index == st.section_index
                 && page.column_contents.last().is_some_and(|column| {
                     matches!(column.items.last(), Some(PageItem::FullParagraph { para_index })
@@ -158,7 +159,7 @@ enum StoredFramePrefix {
 
 pub(in crate::renderer::typeset) fn stored_frame_prefix_consumed_before_page(
     st: &super::super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
 ) -> bool {
@@ -170,7 +171,7 @@ pub(in crate::renderer::typeset) fn stored_frame_prefix_consumed_before_page(
 /// 입력에 없는 prefix를 재기준했거나 실제 재조판한 경우는 빈 줄도 수용한다.
 pub(in crate::renderer::typeset) fn stored_tail_boundary_invalidated_at_current_flow(
     st: &super::super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
 ) -> bool {
@@ -201,7 +202,7 @@ pub(in crate::renderer::typeset) fn stored_tail_boundary_invalidated_at_current_
 
 fn stored_frame_prefix(
     st: &super::super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
 ) -> Option<StoredFramePrefix> {
@@ -227,8 +228,7 @@ fn stored_frame_prefix(
         && st.current_start_height == 0.0
         && st
             .pages
-            .iter()
-            .rev()
+            .newest_first()
             .skip(1)
             .all(|page| page.section_index != st.section_index)
     {
@@ -318,8 +318,7 @@ fn stored_frame_prefix(
     }
     let previous_page = st
         .pages
-        .iter()
-        .rev()
+        .newest_first()
         .nth(1)
         .filter(|page| page.section_index == st.section_index)?;
     let previous_items = &previous_page.column_contents.last()?.items;
@@ -456,7 +455,7 @@ fn consumed_float_body_prefix(
 /// 위쪽에서 시작한 큰 개체 줄도 끝까지 소비했다면 다음 저장 프레임의 경계를 따른다.
 /// 저장 시작 위치의 수치 문턱으로 그 줄의 물리 점유를 대신하지 않는다.
 pub(super) fn saved_object_frame_reset_at_current_flow(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     current_items: &[crate::renderer::pagination::PageItem],
     body_height: f64,
@@ -550,7 +549,7 @@ pub(in crate::renderer::typeset) fn stored_tail_end_and_advance_hu(
 /// 조각을 건너뛰지 않고, 연속 본문만 같은 저장 프레임에 연결한다.
 pub(in crate::renderer::typeset) fn stored_vpos_before_reconstructed_text(
     current_items: &[crate::renderer::pagination::PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     next_para_index: usize,
 ) -> Option<i32> {
     let mut expected = next_para_index.checked_sub(1)?;
@@ -608,7 +607,7 @@ pub(in crate::renderer::typeset) fn stored_page_boundary_invalidated_by_reflow(
     profile: crate::model::provenance::LayoutCompatibilityProfile,
     col_count: u16,
     current_items: &[crate::renderer::pagination::PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     current_height_px: f64,
     dpi: f64,
@@ -695,7 +694,7 @@ pub(in crate::renderer::typeset) fn stored_page_boundary_invalidated_by_reflow(
 /// 판별은 데이터 안에 있다 — 앞 문단 마지막 줄 아래에서 이 문단 첫 줄까지의 **저장 간격**이
 /// `줄 간격 + 문단 위 간격` 을 담고 있으면 권위 사다리, 줄 간격뿐이면 아니다.
 pub(in crate::renderer::typeset) fn stored_ladder_encodes_spacing_before(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     spacing_before_px: f64,
     dpi: f64,
@@ -783,7 +782,7 @@ fn stored_intra_line_gap(para: &Paragraph) -> Option<i32> {
 /// 점유 상자를 확정하므로 저장 위치 복원을 보장하지 않는다. 다른 컨트롤은
 /// 기존 재앵커 계약을 따른다. 탐색은 32문단 한도(초과 시 보수적으로 복원 불가).
 pub(in crate::renderer::typeset) fn spacing_trim_restorable(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
 ) -> bool {
     use crate::model::paragraph::LineSeg;
@@ -840,7 +839,7 @@ pub(in crate::renderer::typeset) fn spacing_trim_restorable(
 /// 판정식·게이트(`hwpx_stored_layout`, `!hwp3_layout`, sb > 5px)는 `#6031` 과 같게 둔다.
 pub(in crate::renderer::typeset) fn next_boundary_reverts_spacing_trim(
     hwpx_stored_non_hwp3: bool,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     para_idx: usize,
     dpi: f64,

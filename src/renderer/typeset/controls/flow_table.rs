@@ -8,6 +8,7 @@ use crate::model::{
     shape::VertAlign,
     table::{Table, TablePageBreak},
 };
+use crate::renderer::watched::{Body, ComposedBody};
 use crate::renderer::{
     composer::ComposedParagraph,
     float_placement::{
@@ -35,8 +36,8 @@ pub(in crate::renderer::typeset) struct FlowTableInput<'a> {
     pub first_placed_table: Option<usize>,
     pub last_placed_table: Option<usize>,
     pub para_start_height: f64,
-    pub paragraphs_all: &'a [Paragraph],
-    pub composed_all: &'a [ComposedParagraph],
+    pub paragraphs_all: &'a Body,
+    pub composed_all: &'a ComposedBody,
     pub ctrl_order: &'a [usize],
     pub order_pos: usize,
 }
@@ -57,7 +58,7 @@ impl TypesetEngine {
     pub(in crate::renderer::typeset) fn stored_leading_float_frame(
         &self,
         st: &TypesetState,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
         measured: &[MeasuredTable],
         styles: &ResolvedStyleSet,
@@ -107,8 +108,7 @@ impl TypesetEngine {
                 && st.current_height == 0.0
                 && st
                     .pages
-                    .iter()
-                    .rev()
+                    .newest_first()
                     .nth(1)
                     .filter(|page| page.section_index == st.section_index)
                     .and_then(|page| page.column_contents.last())
@@ -348,7 +348,8 @@ pub(in crate::renderer::typeset) fn place(
             styles,
             composed,
             next_para,
-            preceding_stored_vpos(paragraphs_all, para_idx),
+            // The rules compare it with a line of this paragraph.
+            (para.line_segs.first()).and_then(|_| preceding_stored_vpos(paragraphs_all, para_idx)),
         );
     } else if !crate::renderer::float_placement::is_textless_coanchored_float_host(para)
         // [#7687] 양수 오프셋 표를 품은 글자 없는 다중 자리차지 host 는 lane 적층이 아니라

@@ -6,6 +6,7 @@ use crate::renderer::typeset::{
     stored_vpos_rewinds, ColumnBreakType, Control, PageItem, Paragraph, ResolvedStyleSet,
     TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn absorb_section_tail(
@@ -13,7 +14,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         has_table: bool,
         last_content_para_idx: Option<usize>,
@@ -42,7 +43,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         has_table: bool,
         last_content_para_idx: Option<usize>,
@@ -68,7 +69,7 @@ impl TypesetEngine {
         // 뒤의 같은 저장 리셋을 앞 쪽 꼬리로 해석해 줄 상자를 숨기지 않는다.
         if para.text.is_empty()
             && para.controls.is_empty()
-            && para_idx + 1 < paragraphs.len()
+            && paragraphs.has(para_idx + 1)
             && st.stored_paragraph_boundary_already_open(paragraphs, para_idx + 1)
         {
             return Ok(false);
@@ -83,7 +84,7 @@ impl TypesetEngine {
         //   - 다음 pi 가 force_page_break (column_type==Page/Section) 인 경우 발동 안 함
         //     (정상 쪽나누기 신호 — 단독 페이지 발생 안 함, hwp-multi-001 회귀 차단)
         let next_will_vpos_reset = if (!st.current_items.is_empty() || !st.pages.is_empty())
-            && para_idx + 1 < paragraphs.len()
+            && paragraphs.has(para_idx + 1)
         {
             let next_para = &paragraphs[para_idx + 1];
             let next_force_break = next_para.column_type == ColumnBreakType::Page
@@ -117,7 +118,7 @@ impl TypesetEngine {
             && !st.current_items.is_empty()
             && para_has_visible_text(para)
             && para.controls.is_empty()
-            && para_idx + 2 < paragraphs.len()
+            && paragraphs.has(para_idx + 2)
             && {
                 let mid = &paragraphs[para_idx + 1];
                 let after = &paragraphs[para_idx + 2];
@@ -440,7 +441,7 @@ impl TypesetEngine {
                 // 저장 bottom까지의 차이만 허용하도록 bounds를 전달한다.
                 st.reserve_saved_tail_bounds(paragraph_saved_visible_bounds(para, 0, self.dpi));
             }
-        } else if !st.current_items.is_empty() && para_idx + 1 < paragraphs.len() {
+        } else if !st.current_items.is_empty() && paragraphs.has(para_idx + 1) {
             // [Task #967] 빈 paragraph 직후 force page break (쪽나누기) case 가드:
             // 빈 paragraph 가 현재 page 잔여 공간 초과 시 별도 page 분기 →
             // +1 page inflate 회귀 (sample18.hwp 의 pi=27, pi=164).

@@ -9,6 +9,7 @@ use crate::renderer::typeset::{
     table_declared_height_has_stored_cell_content_frame,
     table_declared_object_covers_cell_row_frames, PageItem, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 
 use super::BlockTableInput;
 
@@ -106,8 +107,7 @@ impl TypesetEngine {
             // 새 쪽을 만들면 마지막 PageContent는 아직 빈 현재 쪽이다.
             // 같은 구역의 실제 소유 단이 있는 직전 쪽을 찾아야 한다.
             st.pages
-                .iter()
-                .rev()
+                .newest_first()
                 .find(|page| !page.column_contents.is_empty())
                 .filter(|page| page.section_index == st.section_index)
                 .is_some_and(|page| {
@@ -222,7 +222,7 @@ impl TypesetEngine {
     pub(in crate::renderer::typeset) fn query_closed_source_frame_placement(
         &self,
         st: &TypesetState,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
         table: &crate::model::table::Table,
         effective_height: f64,
@@ -260,7 +260,7 @@ impl TypesetEngine {
     pub(super) fn query_original_control_table_frame(
         &self,
         st: &TypesetState,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
         ctrl_idx: usize,
         table: &crate::model::table::Table,

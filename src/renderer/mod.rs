@@ -155,6 +155,7 @@ pub(crate) mod text_direction;
 pub(crate) mod text_transform;
 pub use text_direction::{BidiLayout, BidiVisualRun};
 pub mod typeset;
+pub(crate) mod watched;
 #[cfg(target_arch = "wasm32")]
 pub mod web_canvas;
 
@@ -3324,15 +3325,12 @@ pub fn hwpunit_to_px(hwpunit: i32, dpi: f64) -> f64 {
 
 /// 해당 문단까지 명시한 마지막 단 종류를 읽는다. 정의가 없거나 주소가 잘못되면 추정하지 않는다.
 pub(crate) fn declared_column_type_at(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     index: usize,
 ) -> Option<crate::model::page::ColumnType> {
-    paragraphs.get(..=index)?.iter().rev().find_map(|para| {
-        para.controls.iter().find_map(|control| match control {
-            crate::model::control::Control::ColumnDef(definition) => Some(definition.column_type),
-            _ => None,
-        })
-    })
+    paragraphs.has(index).then_some(())?;
+    let columns = paragraphs.last_columns(index + 1)?;
+    Some(columns.column_type)
 }
 
 #[derive(Clone, Copy)]
@@ -3347,7 +3345,7 @@ pub(crate) enum InlineHeadingBoundary {
 
 /// 닫힌 다단 머리표와 단일 단 안내 문단의 경계를 원본 단 정의에서 찾는다.
 pub(crate) fn inline_heading_boundary(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     next: usize,
 ) -> Option<InlineHeadingBoundary> {
     use crate::model::{control::Control, page::ColumnType, paragraph::LineSeg, shape::TextWrap};
@@ -3381,7 +3379,7 @@ pub(crate) fn inline_heading_boundary(
                 _ => false,
             })
     };
-    let notice = |zone: &[crate::model::paragraph::Paragraph]| {
+    let notice = |zone: &crate::renderer::watched::Body| {
         zone.iter().any(|para| !para.text.trim().is_empty())
             && zone.iter().all(|para| {
                 para.controls.iter().all(|control| match control {
@@ -3439,7 +3437,7 @@ pub(crate) fn inline_heading_boundary(
 /// 나타낼 수 없는 항목이 있으면 판단하지 않는다.
 pub(crate) fn stored_zone_line_bottom_hu<'a>(
     items: impl IntoIterator<Item = &'a pagination::PageItem>,
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
 ) -> Option<i32> {
     use pagination::PageItem;
     let mut bottom: Option<i32> = None;
@@ -3473,7 +3471,7 @@ pub(crate) fn stored_zone_line_bottom_hu<'a>(
 
 /// 개체와 문단 묶음 제약이 없는 일반 단 사이에서만 실제 첫 줄 높이로 수용한다.
 pub(crate) fn plain_text_column_zone(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     start: usize,
     closing_column_type: Option<crate::model::page::ColumnType>,
     styles: &style_resolver::ResolvedStyleSet,
@@ -3637,7 +3635,7 @@ pub(crate) fn closing_text_zone_line_metrics(
 /// 구조 제어만 가진 빈 줄도 줄 상자는 보존하며, 개체·부분 문단·재조판 줄은 제외한다.
 pub(crate) fn solo_zone_trailing_spacing_px(
     items: &[pagination::PageItem],
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     column_count: usize,
     dpi: f64,
 ) -> f64 {
@@ -3682,7 +3680,7 @@ pub(crate) fn solo_zone_trailing_spacing_px(
 /// 글자가 있는 다른 단의 줄 상자는 유지하고, 빈 단의 뒤쪽 여백만 다음 구역에서 제외한다.
 pub(crate) fn parallel_blank_tail_spacing_excess_px(
     columns: &[pagination::ColumnContent],
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     dpi: f64,
 ) -> f64 {
     let Some(last_col) = columns.last() else {
@@ -5106,7 +5104,7 @@ pub(crate) fn empty_host_line_absorbed_by_topbottom_float(
 /// 저장 줄이 띠 아래끝에 놓였으면(3780000-202000005 pi1042: 앞 줄 끝 2900 근처 + 오프셋 3409
 /// + 그림 23700 → 줄 vpos 30849) 줄은 띠 아래에 있으므로 이 판정에서 뺀다.
 pub(crate) fn textless_host_line_above_topbottom_float(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     common: &crate::model::shape::CommonObjAttr,
 ) -> bool {
@@ -5183,7 +5181,7 @@ pub(crate) fn absorbed_host_line_return_px(
 /// 띠 23224 + 1105 + 17711 = 42040 = pi614 줄). 조판(`typeset`)과 배치(`layout`)가 같은 끝을
 /// 쓰도록 한 곳에 둔다.
 pub(crate) fn stored_previous_flow_end_hu(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
 ) -> Option<i32> {
     use crate::model::control::Control;
@@ -5238,7 +5236,7 @@ pub(crate) fn stored_previous_flow_end_hu(
 /// (성북구 자원순환집행계획 2쪽 pi22: gap 11677HU, 그림 오프셋 48829 + 높이 3008 — 한/글
 /// 2020 Print 는 그림을 쪽 아래쪽에 그린다).
 pub(crate) fn stored_gap_holds_own_topbottom_object(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     common: &crate::model::shape::CommonObjAttr,
     object_height_px: f64,

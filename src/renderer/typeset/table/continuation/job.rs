@@ -136,8 +136,8 @@ impl TypesetEngine {
             0.0,
             true,
             true,
-            paragraphs,
-            composed,
+            crate::renderer::watched::Body::new(paragraphs),
+            crate::renderer::watched::ComposedBody::new(composed),
             true,
         )?;
         let mut job = ResumableTablePaginationJob {
@@ -166,9 +166,9 @@ impl TypesetEngine {
             para_index: job.paragraph_index,
             control_index: job.control_index,
             paragraph,
-            paragraphs_all,
+            paragraphs_all: crate::renderer::watched::Body::new(paragraphs_all),
             // 재개 작업은 host 글이 없는 표만 받는다(`begin_resumable_table_pagination`).
-            composed_all: &[],
+            composed_all: crate::renderer::watched::ComposedBody::new(&[]),
             table,
             row_geometry_table: measured_table.row_geometry_table(table),
             measured_table,

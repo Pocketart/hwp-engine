@@ -16,19 +16,18 @@ use crate::model::contents_field::{
     DEFAULT_LEADER,
 };
 use crate::model::control::{Control, FieldType, Parameter};
+use crate::model::document::Document;
 use crate::model::event::DocumentEvent;
 use crate::model::hyperlink::command_object_id;
 use crate::model::paragraph::{
     CharShapeRef, FieldRange, OrphanFieldEnd, Paragraph, TAB_EXT_PLACEHOLDER,
 };
-use crate::model::style::{CharShapeMods, HeadType, ParaShapeMods, TabDef, TabItem, UnderlineType};
+use crate::model::style::{CharShapeMods, HeadType, ParaShapeMods, TabItem, UnderlineType};
 use crate::parser::tags;
 
 /// The colour of a link. A colour has the order blue, green, red.
 const LINK_COLOR: u32 = 0x00FF_0000;
-/// The left margin of each level, if the document has no style for it. The styles of Hancom's program use this value.
-const LEVEL_INDENT: i32 = 2200;
-/// Hancom's program has styles for three levels.
+/// Hancom's program has styles for three levels. A deeper level uses the last one.
 const LEVELS_WITH_STYLE: u8 = 3;
 /// New lines move the pages, and new page numbers can move them again.
 const MAX_PASSES: usize = 6;
@@ -157,6 +156,8 @@ enum Slot {
 
 /// The formats of the paragraphs that this engine makes.
 struct Formats {
+    /// The tab for the page number.
+    tab: ParaShapeMods,
     title: (u8, u16, u32),
     blank: (u8, u16, u32),
     /// For each level: style, paragraph format, letter format, letter format of a link.
@@ -274,6 +275,9 @@ impl DocumentCore {
             lines.len() - 1
         };
         self.clear_heading_format(&mut lines[end], &formats);
+        let shape = lines[end].para_shape_id;
+        lines[end].para_shape_id = self.document.find_or_create_para_shape(shape, &formats.tab);
+        self.rebuild_resolved_styles();
         close_field(&mut lines[end], field_id);
         let count = lines.len();
         let list = &mut self.document.sections[section].paragraphs;
@@ -480,7 +484,11 @@ impl DocumentCore {
                         .filter(|name| self.style_named(name).is_some()),
                 );
             }
-            styles.extend(options.styles.iter().cloned());
+            for name in &options.styles {
+                if !styles.contains(name) {
+                    styles.push(name.clone());
+                }
+            }
         }
         ContentsCommand {
             make: bits,
@@ -488,8 +496,7 @@ impl DocumentCore {
             levels: options.levels,
             auto_tab_right: options.auto_tab_right,
             leader: options.leader,
-            // Hancom's program makes no links if it collects by style.
-            links: options.links && !by_style,
+            links: options.links,
         }
     }
 
@@ -554,6 +561,9 @@ impl DocumentCore {
         let missing: Vec<usize> = (0..targets.len())
             .filter(|&index| {
                 let target = &targets[index];
+                if !target.linked {
+                    return false;
+                }
                 match (target.id, target.control) {
                     (None, _) => true,
                     (Some(_), Some(_)) => false,
@@ -571,10 +581,9 @@ impl DocumentCore {
         if missing.is_empty() {
             return;
         }
-        let mut allocator = crate::model::identity::Allocator {
-            used: crate::model::identity::used_instance_ids(&self.document),
-            next: 1,
-        };
+        let mut allocator = crate::model::identity::Allocator::new(
+            crate::model::identity::used_instance_ids(&self.document),
+        );
         for index in missing {
             let target = &mut targets[index];
             let place = target.place.clone();
@@ -625,6 +634,8 @@ impl DocumentCore {
         self.get_cell_paragraphs_mut_by_path(place.section, place.para, &place.cell_path)
     }
 
+    /// The formats of the styles for a table of contents, with one tab for the page number. As in Hancom's program,
+    /// this tab goes to each paragraph, and to the tabs of the style of the title.
     fn contents_formats(
         &mut self,
         command: &ContentsCommand,
@@ -636,48 +647,48 @@ impl DocumentCore {
             .style_named("차례 제목")
             .map_or(plain, |style| self.style_formats(style));
         let width = self.contents_width(section, para);
-        let tab = if command.auto_tab_right {
-            TabDef {
-                attr: 2,
-                auto_tab_right: true,
-                ..TabDef::default()
-            }
+        let info = &self.document.doc_info;
+        let mut tab = info
+            .para_shapes
+            .get(title.1 as usize)
+            .and_then(|shape| info.tab_defs.get(shape.tab_def_id as usize))
+            .cloned()
+            .unwrap_or_default();
+        tab.raw_data = None;
+        if command.auto_tab_right {
+            tab.auto_tab_right = true;
+            tab.attr |= 2;
         } else {
-            TabDef {
-                attr: 1,
-                auto_tab_left: true,
-                tabs: vec![TabItem {
-                    position: width,
-                    tab_type: 1,
-                    fill_type: command.leader,
-                }],
-                ..TabDef::default()
-            }
+            tab.tabs.retain(|item| item.position != width);
+            let at = tab.tabs.partition_point(|item| item.position < width);
+            let item = TabItem {
+                position: width,
+                tab_type: 1,
+                fill_type: command.leader,
+            };
+            tab.tabs.insert(at, item);
+        }
+        let tab_def_id = Some(self.document.find_or_create_tab_def(tab));
+        let tab = ParaShapeMods {
+            tab_def_id,
+            ..Default::default()
         };
-        let tab = self.document.find_or_create_tab_def(tab);
+        let with_tab = |document: &mut Document, (style, shape, letters): (u8, u16, u32)| {
+            (
+                style,
+                document.find_or_create_para_shape(shape, &tab),
+                letters,
+            )
+        };
+        let title = with_tab(&mut self.document, title);
+        let blank = with_tab(&mut self.document, plain);
         let mut lines = Vec::new();
-        for level in 1..=command.levels.max(1) {
-            let own = self.style_named(&format!("차례 {}", level.min(LEVELS_WITH_STYLE)));
+        for level in 1..=command.levels.clamp(1, LEVELS_WITH_STYLE) {
+            let own = self.style_named(&format!("차례 {level}"));
             let base = own.map_or(plain, |style| self.style_formats(style));
-            // A level without its own style has a larger left margin than the level before it.
-            let styled = if own.is_some() { LEVELS_WITH_STYLE } else { 1 };
-            let deeper = i32::from(level.saturating_sub(styled)) * LEVEL_INDENT;
-            let margin = self
-                .document
-                .doc_info
-                .para_shapes
-                .get(base.1 as usize)
-                .map_or(0, |shape| shape.margin_left);
-            let shape = self.document.find_or_create_para_shape(
-                base.1,
-                &ParaShapeMods {
-                    tab_def_id: Some(tab),
-                    margin_left: (deeper > 0).then_some(margin + deeper),
-                    ..Default::default()
-                },
-            );
+            let (style, shape, letters) = with_tab(&mut self.document, base);
             let link = self.document.find_or_create_char_shape(
-                base.2,
+                letters,
                 &CharShapeMods {
                     text_color: Some(LINK_COLOR),
                     underline_type: Some(UnderlineType::Bottom),
@@ -685,12 +696,13 @@ impl DocumentCore {
                     ..Default::default()
                 },
             );
-            lines.push((base.0, shape, base.2, link));
+            lines.push((style, shape, letters, link));
         }
         self.rebuild_resolved_styles();
         Formats {
+            tab,
             title,
-            blank: plain,
+            blank,
             lines,
         }
     }
@@ -992,10 +1004,10 @@ fn line_paragraph(
 ) -> Paragraph {
     let level = usize::from(target.level.max(1) - 1).min(formats.lines.len() - 1);
     let (style, shape, letters, link_letters) = formats.lines[level];
-    let text = format!("{}\t{}", target.line(), target.page);
+    let text = format!("{}\t{}", target.line_before_tab(), target.page);
     let mut paragraph = plain_paragraph(&text, (style, shape, letters));
     paragraph.tab_extended = vec![TAB_EXT_PLACEHOLDER];
-    let Some(id) = target.id.filter(|_| links) else {
+    let Some(id) = target.id.filter(|_| links && target.linked) else {
         return paragraph;
     };
     let field = contents_link(id, link_kind(target.kind), link_id);
@@ -1417,7 +1429,8 @@ fn template_for<'a>(
         .iter()
         .filter(|(other, line)| {
             let other = &targets[*other];
-            other.kind == own.kind && other.level == own.level && is_plain_line(line)
+            (other.kind, other.level, other.linked) == (own.kind, own.level, own.linked)
+                && is_plain_line(line)
         })
         .min_by_key(|(other, _)| {
             let style = targets[*other].style != own.style;
@@ -1430,16 +1443,15 @@ fn template_for<'a>(
 fn rewrite_line(paragraph: &mut Paragraph, target: &ContentsTarget) -> bool {
     let mut changed = false;
     let chars: Vec<char> = paragraph.text.chars().collect();
-    let new = target.line();
+    let new = target.line_before_tab();
     if let Some((tab, _)) = page_part(&chars) {
         let old: String = chars[..tab].iter().collect();
-        if old.trim() != new {
+        if old.trim() != new.trim() {
             let lead = chars[..tab]
                 .iter()
                 .take_while(|ch| ch.is_whitespace())
                 .count();
-            let length = old.trim().chars().count();
-            paragraph.replace_text_keeping_slots(lead, length, &new, None, false);
+            paragraph.replace_text_keeping_slots(lead, tab - lead, &new, None, false);
             forget_tab_widths(paragraph);
             changed = true;
         }

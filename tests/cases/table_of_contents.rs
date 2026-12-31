@@ -287,8 +287,10 @@ fn styles_and_captions_make_lines_too() {
     );
     let info = &doc.tables_of_contents_native()[0];
     assert_eq!(info.styles, ["개요 1", "개요 2", "개요 3", "본문"]);
-    // Hancom's program makes no links for styles.
-    assert!(!info.links && links(&doc).is_empty());
+    // Hancom's program makes no link to a heading without an outline level.
+    assert!(info.links);
+    let named: Vec<String> = links(&doc).into_iter().map(|(_, text)| text).collect();
+    assert_eq!(named, ["장"]);
 
     let mut doc = HwpDocument::from_bytes(&std::fs::read(REAL).unwrap()).unwrap();
     let options = ContentsOptions {

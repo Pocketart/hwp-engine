@@ -1,4 +1,4 @@
-//! The headings and the objects with a caption that a table of contents or a cross reference can name.
+//! The headings and the numbered objects that a table of contents or a cross reference can name.
 
 use std::collections::HashMap;
 
@@ -7,8 +7,9 @@ use crate::document_core::DocumentCore;
 use crate::model::control::{AutoNumberType, Control, FieldType};
 use crate::model::document::Document;
 use crate::model::paragraph::Paragraph;
-use crate::model::shape::Caption;
+use crate::model::shape::{Caption, ObjectNumberingType};
 use crate::model::style::HeadType;
+use crate::parser::{object_category, AutoNumberCounters};
 use crate::renderer::pagination::PageItem;
 
 /// The deepest table in a table that this looks at. The outline navigation uses the same number.
@@ -23,7 +24,7 @@ pub enum TargetKind {
     Equation,
 }
 
-/// A heading, or an object with a caption.
+/// A heading, or an object with a number.
 #[derive(Debug, Clone)]
 pub struct ContentsTarget {
     pub kind: TargetKind,
@@ -33,8 +34,12 @@ pub struct ContentsTarget {
     pub style: u8,
     /// The number in front of a heading. It is empty if the paragraph has none, and for objects.
     pub marker: String,
-    /// The text of the heading, or of the caption with its number.
+    /// The text of the heading, or of the caption with its number. For an object without a caption, its name and number.
     pub text: String,
+    /// The spaces after the text. Hancom's program writes them into a line too. An object without a caption has one.
+    pub(crate) spaces: String,
+    /// A line can link to it. Hancom's program makes no link to a heading without an outline level.
+    pub linked: bool,
     /// The paragraph of the heading, or the paragraph that contains the object.
     pub place: BookmarkPlace,
     /// The object in that paragraph.
@@ -46,13 +51,18 @@ pub struct ContentsTarget {
 }
 
 impl ContentsTarget {
-    /// The text of a line in the table of contents, as Hancom's program writes it: the number, a space and the text.
+    /// The text of a line in the table of contents: the number, a space and the text.
     pub fn line(&self) -> String {
         if self.marker.is_empty() {
             self.text.clone()
         } else {
             format!("{} {}", self.marker, self.text)
         }
+    }
+
+    /// The text before the tab of a line.
+    pub(crate) fn line_before_tab(&self) -> String {
+        self.line() + &self.spaces
     }
 }
 
@@ -190,8 +200,11 @@ impl DocumentCore {
         page.map_or(first, |page| pages.number(Some(base + page as u32)))
     }
 
-    /// Collects the headings and the objects with a caption, in the order of the document. It leaves out the lines of
+    /// Collects the headings and the objects with a number, in the order of the document. It leaves out the lines of
     /// each table of contents, empty headings, and paragraphs with the code "hide in the table of contents".
+    ///
+    /// As in Hancom's program, the category of an object decides its list, and an object without a caption is in the
+    /// list too.
     ///
     /// Headings come from the text and from table cells, not from text boxes, headers or notes.
     pub(crate) fn contents_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
@@ -199,19 +212,18 @@ impl DocumentCore {
         let mut walk = Walk {
             document: &self.document,
             filter,
+            numbers: AutoNumberCounters::of_objects(&self.document),
             found: Vec::new(),
         };
         for (section, content) in self.document.sections.iter().enumerate() {
-            walk.list(
-                &content.paragraphs,
-                &BookmarkPlace {
-                    section,
-                    para: 0,
-                    cell_path: Vec::new(),
-                    header_footer: None,
-                },
-                true,
-            );
+            walk.numbers.enter_section(&content.section_def);
+            let first = BookmarkPlace {
+                section,
+                para: 0,
+                cell_path: Vec::new(),
+                header_footer: None,
+            };
+            walk.list(&content.paragraphs, &first, true);
         }
         let mut found = walk.found;
         for target in &mut found {
@@ -224,6 +236,7 @@ impl DocumentCore {
 struct Walk<'a> {
     document: &'a Document,
     filter: &'a HeadingFilter,
+    numbers: AutoNumberCounters,
     found: Vec<ContentsTarget>,
 }
 
@@ -262,7 +275,7 @@ impl Walk<'_> {
         if hidden || !wanted {
             return;
         }
-        let text = shown_text(paragraph);
+        let (text, spaces) = text_and_spaces(paragraph);
         if text.is_empty() {
             return;
         }
@@ -278,6 +291,8 @@ impl Walk<'_> {
             style: paragraph.style_id,
             marker: marker.trim().to_string(),
             text,
+            spaces,
+            linked: outline.is_some(),
             place: place.clone(),
             control: None,
             id: paragraph.instance_id(),
@@ -292,28 +307,10 @@ impl Walk<'_> {
         control_index: usize,
         headings: bool,
     ) {
-        if let Some((kind, caption, id)) = object_with_caption(control) {
-            let text = caption
-                .paragraphs
-                .iter()
-                .map(shown_text)
-                .find(|text| !text.is_empty());
-            if let Some(text) = text {
-                self.found.push(ContentsTarget {
-                    kind,
-                    level: 1,
-                    style: 0,
-                    marker: String::new(),
-                    text,
-                    place: place.clone(),
-                    control: Some(control_index),
-                    id: (id != 0).then_some(id),
-                    page: 0,
-                });
-            }
-        }
+        let number = self.numbers.enter_object(control);
+        self.object(control, number, place, control_index);
         if place.cell_path.len() >= MAX_NEST_DEPTH {
-            return;
+            return self.count_inside(control);
         }
         match control {
             Control::Table(table) => {
@@ -322,8 +319,10 @@ impl Walk<'_> {
                     inner.cell_path.push((control_index, cell, 0));
                     self.list(&content.paragraphs, &inner, headings);
                 }
+                self.count_caption(control);
             }
             Control::Shape(shape) => {
+                self.count_caption(control);
                 for index in 0..shape.textbox_shape_count() {
                     let text_box = crate::document_core::helpers::get_textbox_at(shape, index);
                     if let Some(text_box) = text_box {
@@ -333,38 +332,128 @@ impl Walk<'_> {
                     }
                 }
             }
-            _ => {}
+            _ => self.count_inside(control),
+        }
+    }
+
+    fn object(
+        &mut self,
+        control: &Control,
+        number: Option<u16>,
+        place: &BookmarkPlace,
+        control_index: usize,
+    ) {
+        let Some((own, caption, id)) = object_parts(control) else {
+            return;
+        };
+        let text = caption
+            .into_iter()
+            .flat_map(|caption| &caption.paragraphs)
+            .map(text_and_spaces)
+            .find(|(text, _)| !text.is_empty());
+        let kind = match object_category(control) {
+            Some(ObjectNumberingType::Table) => TargetKind::Table,
+            Some(ObjectNumberingType::Picture) => TargetKind::Picture,
+            Some(ObjectNumberingType::Equation) => TargetKind::Equation,
+            // An object without a category has no number of its own. Its caption can have one, as in HWP 3 documents.
+            _ if text.is_some() => caption.and_then(number_kind).unwrap_or(own),
+            _ => return,
+        };
+        let (text, spaces) = text.unwrap_or_else(|| {
+            let name = match kind {
+                TargetKind::Equation => "수식",
+                TargetKind::Picture => "그림",
+                _ => "표",
+            };
+            (format!("{name} {}", number.unwrap_or(1)), " ".into())
+        });
+        self.found.push(ContentsTarget {
+            kind,
+            level: 1,
+            style: 0,
+            marker: String::new(),
+            text,
+            spaces,
+            linked: true,
+            place: place.clone(),
+            control: Some(control_index),
+            id: (id != 0).then_some(id),
+            page: 0,
+        });
+    }
+
+    /// Counts the objects in a control that this does not look into, because the numbers go on after them.
+    fn count_inside(&mut self, control: &Control) {
+        match control {
+            Control::Table(table) => {
+                for cell in &table.cells {
+                    self.count(&cell.paragraphs);
+                }
+                self.count_caption(control);
+            }
+            Control::Shape(shape) => {
+                self.count_caption(control);
+                for index in 0..shape.textbox_shape_count() {
+                    if let Some(text_box) =
+                        crate::document_core::helpers::get_textbox_at(shape, index)
+                    {
+                        self.count(&text_box.paragraphs);
+                    }
+                }
+            }
+            Control::Header(part) => self.count(&part.paragraphs),
+            Control::Footer(part) => self.count(&part.paragraphs),
+            Control::Footnote(note) => self.count(&note.paragraphs),
+            Control::Endnote(note) => self.count(&note.paragraphs),
+            Control::NewNumber(new) => self.numbers.restart(new),
+            _ => self.count_caption(control),
+        }
+    }
+
+    fn count_caption(&mut self, control: &Control) {
+        if let Some((_, Some(caption), _)) = object_parts(control) {
+            self.count(&caption.paragraphs);
+        }
+    }
+
+    fn count(&mut self, paragraphs: &[Paragraph]) {
+        for control in paragraphs.iter().flat_map(|paragraph| &paragraph.controls) {
+            self.numbers.enter_object(control);
+            self.count_inside(control);
         }
     }
 }
 
-/// The list that an object belongs to, its caption and its number. The type of the number in the caption decides the
-/// list, because a picture of a table has the caption of a table.
-fn object_with_caption(control: &Control) -> Option<(TargetKind, &Caption, u32)> {
-    let (own, caption, id) = match control {
+/// The type of an object, its caption and its identity number.
+fn object_parts(control: &Control) -> Option<(TargetKind, Option<&Caption>, u32)> {
+    Some(match control {
         Control::Table(table) => (
             TargetKind::Table,
-            table.caption.as_ref()?,
+            table.caption.as_ref(),
             table.common.instance_id,
         ),
         Control::Picture(picture) => (
             TargetKind::Picture,
-            picture.caption.as_ref()?,
+            picture.caption.as_ref(),
             picture.common.instance_id,
         ),
         Control::Equation(equation) => (
             TargetKind::Equation,
-            equation.caption.as_ref()?,
+            equation.caption.as_ref(),
             equation.common.instance_id,
         ),
         Control::Shape(shape) => (
             TargetKind::Picture,
-            DocumentCore::shape_caption_ref(shape)?,
+            DocumentCore::shape_caption_ref(shape),
             shape.common().instance_id,
         ),
         _ => return None,
-    };
-    let number = caption
+    })
+}
+
+/// The type of the number in a caption.
+fn number_kind(caption: &Caption) -> Option<TargetKind> {
+    caption
         .paragraphs
         .iter()
         .flat_map(|paragraph| &paragraph.controls)
@@ -376,8 +465,7 @@ fn object_with_caption(control: &Control) -> Option<(TargetKind, &Caption, u32)>
                 _ => None,
             },
             _ => None,
-        });
-    Some((number.unwrap_or(own), caption, id))
+        })
 }
 
 /// For each paragraph: it is a line of a table of contents.
@@ -417,6 +505,11 @@ fn lines_of_contents(paragraphs: &[Paragraph]) -> Vec<bool> {
 
 /// The text of a paragraph on one line, with the values of its automatic numbers and the text of its equations.
 pub(crate) fn shown_text(paragraph: &Paragraph) -> String {
+    text_and_spaces(paragraph).0
+}
+
+/// The text of [`shown_text`] and the spaces after it.
+fn text_and_spaces(paragraph: &Paragraph) -> (String, String) {
     let mut chars: Vec<String> = paragraph.text.chars().map(String::from).collect();
     chars.push(String::new());
     let mut before = vec![String::new(); chars.len()];
@@ -449,5 +542,6 @@ pub(crate) fn shown_text(paragraph: &Paragraph) -> String {
         })
         .filter(|ch| !ch.is_control() && *ch != '\u{fffc}')
         .collect();
-    line.trim().to_string()
+    let text = line.trim_end();
+    (text.trim_start().into(), line[text.len()..].into())
 }

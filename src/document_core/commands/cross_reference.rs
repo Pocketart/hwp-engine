@@ -423,10 +423,9 @@ impl DocumentCore {
     }
 
     fn new_instance_id(&self) -> Result<u32, HwpError> {
-        crate::model::identity::Allocator {
-            used: crate::model::identity::used_instance_ids(&self.document),
-            next: 1,
-        }
+        crate::model::identity::Allocator::new(crate::model::identity::used_instance_ids(
+            &self.document,
+        ))
         .id()
         .map_err(|_| invalid("the document has no free number"))
     }

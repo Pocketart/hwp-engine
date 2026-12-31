@@ -107,7 +107,7 @@
 /* The first button searches the menus. In a wide window it also has its name. */
 #tb-search { color: var(--color-text); }
 #tb-search .tb-text { display: none; }
-@media (min-width: 1400px) {
+@media (min-width: 1560px) {
   #tb-search { gap: 6px; padding: 0 12px 0 8px; border-radius: var(--radius-pill); background: var(--color-surface); }
   #tb-search:hover { background: var(--ui-toolbar-hover); }
   #tb-search .tb-text { display: inline; }

@@ -74,6 +74,22 @@ export const devProbePlugin: StudioPlugin = {
       },
 
       documentSwapCount: () => swapCount,
+
+      /** A panel at the right. A page inside another page has no place for it, so only the test of the panel adds it. */
+      addPanel: () => {
+        host.ui.registerSidePanel({
+          id: 'panel',
+          title: 'Test panel',
+          defaultWidth: 380,
+          mount: (container) => { container.textContent = 'Test panel'; },
+        });
+        return true;
+      },
+      togglePanel: (open?: boolean) => host.ui.toggleSidePanel('panel', open),
+      isPanelOpen: () => host.ui.isSidePanelOpen('panel'),
+
+      /** The selected text without its format */
+      selectionText: () => host.getSelectionText(),
     };
   },
 };

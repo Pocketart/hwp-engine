@@ -120,6 +120,7 @@ import { enrichFontDecisionTrace } from '@/core/font-decision-trace';
 import { DocumentAgentController } from '@/document-agent/controller';
 import { initI18n, t } from '@/i18n/index.ts';
 import { SidePanelController, createDomSidePanelView } from '@/view/side-panel-host';
+import { deleteStoredAiKeys } from '@/core/stored-ai-keys';
 import { navigateToSearchHit } from '@/ui/find-dialog';
 import { DesktopHost, getDesktopTransport, isDesktopFormat, type DesktopState } from '@/desktop/desktop-host';
 
@@ -351,17 +352,6 @@ async function resolvePlugin(id: string): Promise<StudioPlugin> {
   if (__RHWP_HWPCTRL__ && id === 'hwpctrl') {
     // 번들에 있는 이름만 허용한다. 동적 import 라 올리지 않으면 코드도 로드되지 않는다.
     return (await import('@rhwp/hwpctrl/studio-plugin')).hwpctrlStudioPlugin as StudioPlugin;
-  }
-  // `RHWP_WITHOUT_AI=1` 빌드에서는 이 분기와 AI 청크·SDK 가 통째로 사라진다.
-  if (__RHWP_AI__ && id === 'ai-assistant') {
-    return (await import('@/ai/plugin')).createAiAssistantPlugin((page) => {
-      const canvas = document.createElement('canvas');
-      const { width, height } = wasm.getPageInfo(page);
-      const scale = Math.min(1, 1100 / Math.max(width, height));
-      wasm.renderPageToCanvas(page, canvas, scale);
-      const url = canvas.toDataURL('image/png');
-      return url.startsWith('data:image/png;base64,') ? url.slice('data:image/png;base64,'.length) : undefined;
-    });
   }
   if (import.meta.env.DEV && id === 'dev-probe') {
     return (await import('@/plugin/dev-probe-plugin')).devProbePlugin;
@@ -2441,15 +2431,7 @@ if (desktopTransport) {
   });
 }
 
-void initPromise.then(() => {
-  if (!rendererInitialized) return;
-  // 내장 AI 도우미. 최상위 창의 studio 에서만 자동으로 올린다 — iframe 으로 넣은 studio 는
-  // 호스트가 고른 플러그인만 가진다(`plugins.load('ai-assistant')` 로 직접 올릴 수는 있다).
-  // 실패해도 편집기는 그대로 쓸 수 있어야 하므로 로그만 남긴다.
-  if (__RHWP_AI__ && sidePanels && window.parent === window) {
-    plugins.load('ai-assistant').catch((error) => console.error('[main] AI 도우미 로드 실패', error));
-  }
-});
+deleteStoredAiKeys();
 
 const hostPasswordSave = new HostPasswordSave({
   wasm,

@@ -64,7 +64,7 @@ test('no code draws the interface with a blue grey of its own', () => {
   const slate = /#(0f172a|16181f|1e293b|253349|334155|475569|64748b|708099|94a3b8)\b/i;
   const walk = (path: string): string[] => readdirSync(new URL(path, root), { withFileTypes: true })
     .flatMap((entry) => (entry.isDirectory() ? walk(`${path}${entry.name}/`) : [`${path}${entry.name}`]));
-  const found = [...walk('src/ui/'), ...walk('src/command/'), ...walk('src/styles/'), ...walk('src/ai/'), 'public/theme-init.js']
+  const found = [...walk('src/ui/'), ...walk('src/command/'), ...walk('src/styles/'), 'public/theme-init.js']
     .filter((path) => /\.(ts|css|js)$/.test(path) && slate.test(read(path)));
   assert.deepEqual(found, []);
 });

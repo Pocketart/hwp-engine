@@ -229,5 +229,7 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - The parts of the PDF package `pdf_oxide` that the import does not use: the converters for Office files, the writer, the
   signatures, and the interfaces for C, Python and JavaScript. An old `zip` package with known security problems went with them.
 - The module `render_backend`, a common interface for the drawing code that nothing used.
+- The AI panel of the editor, which sent parts of a document to a provider with the key of the user. The editor deletes a key
+  that the panel stored in the browser (`tests/no-ai-panel.test.ts`).
 
 If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp).

@@ -1784,14 +1784,6 @@ export class HwpCtrl {
       return null;
     }
     this.#ctrls = null;
-    // 코어는 그림을 **자리차지**로 넣는데(studio 는 끌어다 놓으므로 그쪽이 맞다) 한글의
-    // `InsertPicture` 는 **글자처럼** 앉힌다(실측 `TreatAsChar` 1). 코어 기본값을 바꾸면
-    // studio 가 달라지므로 여기서 넣은 그 컨트롤만 되돌린다.
-    try {
-      this.#doc.setPictureProperties(0, placedAt.para, placedAt.controlIndex, '{"treatAsChar":true}');
-    } catch (e) {
-      console.warn('[hwpctrl] InsertPicture: 글자처럼으로 못 돌렸다:', e);
-    }
     this.#listModel = null;
     this.#ctrls = null;
     this.#modified = true;

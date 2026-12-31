@@ -27,6 +27,8 @@ import { sanitizeOfficeHtmlForCore } from './office-html-sanitize';
 import { scrollByPageStep, type PageScrollDirection } from '@/view/page-scroll';
 import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { readTableCellInfosByPath, withCellPathTarget } from './cell-block-format';
+import { insertPictureInText, pasteCopiedPictureInText } from './picture-into-text';
+import { readPictureFile } from '@/core/picture-file';
 
 const RHWP_CLIPBOARD_MARKER_RE = /<!--\s*rhwp-studio-clipboard:([A-Za-z0-9._:-]+)\s*-->/;
 const PAGINATION_BOUNDARY_KEYS = new Set([
@@ -2174,11 +2176,13 @@ export function onPaste(this: any, e: ClipboardEvent): void {
   // 이미지 컨트롤은 브라우저가 marker 없는 plain text만 paste 이벤트에 넘기는 경우가 있어
   // 현재 내부 컨트롤의 표시 텍스트와 일치하면 같은 rhwp 복사로 판단한다.
   if (useInternalClipboard) {
-    // 컨트롤(개체) 붙여넣기 — 본문에서만 허용
+    // In the body, a copied object gets a paragraph of its own. A picture in the text stays in the text.
     if (this.wasm.clipboardHasControl() && pos.parentParaIndex === undefined) {
       this.executeOperation({ kind: 'snapshot', operationType: 'pasteControl', operation: (wasm: WasmBridge) => {
         if (hasSelection) this.deleteSelection({ deferRecord: true });
         const p = this.cursor.getPosition();
+        const afterPicture = pasteCopiedPictureInText(wasm, p);
+        if (afterPicture) return afterPicture;
         const result = wasm.pasteControl(p.sectionIndex, p.paragraphIndex, p.charOffset);
         const parsed = JSON.parse(result);
         if (parsed.ok) {
@@ -2199,6 +2203,8 @@ export function onPaste(this: any, e: ClipboardEvent): void {
       this.pastedFieldEndOutsidePending = false;
       if (hasSelection) this.deleteSelection({ deferRecord: true });
       const p = this.cursor.getPosition();
+      const afterPicture = pasteCopiedPictureInText(wasm, p);
+      if (afterPicture) return afterPicture;
       let result: string;
       if (isNestedCellPosition(p)) {
         result = wasm.pasteInternalInCellByPath(
@@ -2372,61 +2378,13 @@ function pasteExternalHtml(this: any, html: string, text: string, hasSelection: 
   }
 }
 
-/** 클립보드의 이미지 파일을 커서 위치에 삽입한다. */
+/** Puts the picture of the clipboard into the text at the caret, also in a table cell. */
 async function pasteImageFile(this: any, file: File, hasSelection: boolean): Promise<void> {
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
-    const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-
-    // 이미지 크기 측정
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    try {
-      img.src = url;
-      await img.decode();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-
-    // px → HWPUNIT (1px = 75 HWPUNIT at 96 DPI)
-    let wHwp = Math.round(img.naturalWidth * 75);
-    let hHwp = Math.round(img.naturalHeight * 75);
-
-    // 열 폭 초과 시 비례 축소
-    const pos = this.cursor.getPosition();
-    try {
-      const pageDef = this.wasm.getPageDef(pos.sectionIndex);
-      const colWidth = pageDef.width - pageDef.marginLeft - pageDef.marginRight;
-      if (wHwp > colWidth) {
-        const ratio = colWidth / wHwp;
-        wHwp = Math.round(colWidth);
-        hHwp = Math.round(hHwp * ratio);
-      }
-    } catch { /* 페이지 정보 없으면 그대로 */ }
-
-    const natW = img.naturalWidth;
-    const natH = img.naturalHeight;
-
-    // 스냅샷으로 삽입 (Undo 지원)
+    const picture = await readPictureFile(file);
     this.executeOperation({ kind: 'snapshot', operationType: 'pasteImage', operation: (wasm: WasmBridge) => {
-      if (hasSelection) this.deleteSelection();
-      const p = this.cursor.getPosition();
-      // 표 셀 안 paste (#1151): floating picture 분기 — parentParaIndex + cellPath 전달.
-      const inCell = (p.cellPath?.length ?? 0) > 0 && p.parentParaIndex !== undefined;
-      const paraForCall = inCell ? p.parentParaIndex! : p.paragraphIndex;
-      const cellPathJson = inCell ? JSON.stringify(p.cellPath) : '';
-      const result = wasm.insertPicture(
-        p.sectionIndex, paraForCall, p.charOffset,
-        cellPathJson, data, wHwp, hHwp, natW, natH, ext, '',
-      );
-      if (result.ok) {
-        return {
-          sectionIndex: p.sectionIndex,
-          paragraphIndex: result.paraIdx + 1,
-          charOffset: 0,
-        } as DocumentPosition;
-      }
-      return p;
+      if (hasSelection) this.deleteSelection({ deferRecord: true });
+      return insertPictureInText(wasm, this.cursor.getPosition(), picture);
     }});
   } catch (err) {
     console.warn('[InputHandler] 클립보드 이미지 삽입 실패:', err);

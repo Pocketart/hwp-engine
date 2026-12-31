@@ -1209,4 +1209,22 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::SessionState,
         "Only the copies for the page layout",
     ),
+    (
+        "commands/object_ops/inline_picture.rs",
+        "insert_inline_picture_native",
+        Exempt::DelegatesTo("put_picture_in_text"),
+        "The shared function puts the picture into the paragraph and drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/inline_picture.rs",
+        "insert_picture_in_text_native",
+        Exempt::DelegatesTo("put_picture_in_text"),
+        "The shared function puts the picture into the paragraph and drops the bytes of the section.",
+    ),
+    (
+        "commands/object_ops/inline_picture.rs",
+        "paste_picture_in_text_native",
+        Exempt::DelegatesTo("put_picture_in_text"),
+        "The shared function puts the picture into the paragraph and drops the bytes of the section.",
+    ),
 ];

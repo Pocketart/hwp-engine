@@ -32,7 +32,6 @@ import type {
   FormObjectHitResult,
   LayerNode,
   LayerTextRunOp,
-  PageInfo,
 } from '@/core/types';
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { EditorEditMode } from '@/command/types';
@@ -51,6 +50,7 @@ import * as _table from './input-handler-table';
 import * as _keyboard from './input-handler-keyboard';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
+import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
 import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
 import type { NavigationKeyInput } from './navigation-keymap';
@@ -70,7 +70,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const DRAG_SCROLL_EDGE_PX = 48;
 const DRAG_SCROLL_MIN_STEP_PX = 2;
 const DRAG_SCROLL_MAX_STEP_PX = 20;
-const PX_TO_HWPUNIT = 75;
 const DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS = 120;
 // 최초 입력의 paint 기회를 확보하고 반복 입력이 이 추가 예약 지연을 연장하지 않게 한다.
 const DOCUMENT_PAGINATION_INITIAL_START_DELAY_MS = 100;
@@ -209,48 +208,6 @@ function pickDefined<T extends object, K extends keyof T>(source: T, keys: K[]):
     if (source[key] !== undefined) result[key] = source[key];
   }
   return result;
-}
-
-function availableDropWidthPx(pageInfo: PageInfo, pageX: number): number {
-  const bodyWidth = Math.max(1, pageInfo.bodyRight - pageInfo.bodyLeft);
-  const columns = pageInfo.columns?.filter((column) => column.width > 0) ?? [];
-  if (columns.length === 0) return bodyWidth;
-
-  const containing = columns.find((column) => pageX >= column.x && pageX <= column.x + column.width);
-  if (containing) return Math.min(containing.width, bodyWidth);
-
-  const nearest = columns.reduce((best, column) => {
-    const bestCenter = best.x + best.width / 2;
-    const columnCenter = column.x + column.width / 2;
-    return Math.abs(columnCenter - pageX) < Math.abs(bestCenter - pageX) ? column : best;
-  }, columns[0]);
-  return Math.min(nearest.width, bodyWidth);
-}
-
-function fitDroppedImageSizeRaw(
-  naturalWidth: number,
-  naturalHeight: number,
-  pageInfo: PageInfo | null,
-  pageX: number,
-): { width: number; height: number } {
-  const originalWidth = Math.round(naturalWidth * PX_TO_HWPUNIT);
-  const originalHeight = Math.round(naturalHeight * PX_TO_HWPUNIT);
-  if (!pageInfo || originalWidth <= 0 || originalHeight <= 0) {
-    return { width: originalWidth, height: originalHeight };
-  }
-
-  const maxWidth = Math.floor(availableDropWidthPx(pageInfo, pageX) * PX_TO_HWPUNIT);
-  const maxHeight = Math.floor(
-    Math.max(1, pageInfo.height - pageInfo.marginTop - pageInfo.marginBottom) * PX_TO_HWPUNIT,
-  );
-  const scale = Math.min(1, maxWidth / originalWidth, maxHeight / originalHeight);
-  if (!Number.isFinite(scale) || scale <= 0) {
-    return { width: originalWidth, height: originalHeight };
-  }
-  return {
-    width: Math.max(1, Math.round(originalWidth * scale)),
-    height: Math.max(1, Math.round(originalHeight * scale)),
-  };
 }
 
 function normalizeFormatCopyParaProps(props: Partial<ParaProperties>): Partial<ParaProperties> {
@@ -989,7 +946,20 @@ export class InputHandler {
     this.container.style.cursor = 'crosshair';
   }
 
-  /** 외부 파일 드롭 그림 삽입: 한컴처럼 원본 크기, 글자처럼 취급으로 바로 넣는다. */
+  /** Puts a picture into the text at the cursor, instead of the selected text. `false`: the cursor is not in such a text. */
+  insertPictureAtCursor(picture: NewPicture): boolean {
+    if (this.cursor.isInHeaderFooter() || this.cursor.isInFootnote()) return false;
+    this.exitPictureObjectSelectionIfNeeded();
+    const hasSelection = this.cursor.hasSelection();
+    this.executeOperation({ kind: 'snapshot', operationType: 'insertPicture', operation: (wasm: WasmBridge) => {
+      if (hasSelection) this.deleteSelection({ deferRecord: true });
+      return insertPictureInText(wasm, this.cursor.getPosition(), picture);
+    }});
+    this.focusTextarea();
+    return true;
+  }
+
+  /** Puts a picture file into the text at the place where the user drops it, also in a table cell. */
   insertDroppedImageAtClientPoint(
     data: Uint8Array,
     ext: string,
@@ -1017,78 +987,16 @@ export class InputHandler {
       return { ok: false, error: '그림을 넣을 문단을 찾지 못했습니다.' };
     }
 
-    const sec = hit.sectionIndex;
-    const isTextBoxHit = hit.isTextBox === true;
-    const hasPath = (hit.cellPath?.length ?? 0) > 0 && hit.parentParaIndex !== undefined;
-    const inCell = hasPath && !isTextBoxHit;
-    const inTextBox = hasPath && isTextBoxHit;
-    const paraIdx = (inCell || inTextBox) && hit.parentParaIndex !== undefined
-      ? hit.parentParaIndex
-      : hit.paragraphIndex;
-    const cellPath = (inCell || inTextBox) ? hit.cellPath ?? [] : [];
-    const cellPathJson = cellPath.length > 0 ? JSON.stringify(cellPath) : '';
-    const pageInfo = this.getPageInfoForDrop(pagePoint.pageIdx);
-    const { width, height } = fitDroppedImageSizeRaw(naturalWidth, naturalHeight, pageInfo, pagePoint.pageX);
     const desc =
       `그림입니다.\r\n원본 그림의 이름: ${fileName}\r\n원본 그림의 크기: 가로 ${naturalWidth}pixel, 세로 ${naturalHeight}pixel`;
 
     try {
-      // 삽입 + 인라인 전환을 하나의 스냅샷으로 기록 (Undo 지원, pasteImage 경로와 동일 패턴)
-      let insertError: string | null = null;
+      const picture = { data, ext, naturalWidth, naturalHeight, description: desc };
       this.executeOperation({ kind: 'snapshot', operationType: 'insertPicture', operation: (wasm: WasmBridge) => {
-        const result = wasm.insertPicture(
-          sec,
-          paraIdx,
-          hit.charOffset,
-          cellPathJson,
-          data,
-          width,
-          height,
-          naturalWidth,
-          naturalHeight,
-          ext,
-          desc,
-          undefined,
-          undefined,
-        );
-        if (!result.ok) {
-          insertError = (result as any).error || '삽입 위치 또는 이미지 정보를 확인할 수 없습니다.';
-          return hit;
-        }
-
-        const logicalOffset = typeof result.logicalOffset === 'number'
-          ? result.logicalOffset
-          : hit.charOffset + 1;
-        const cursorAfter: DocumentPosition = inTextBox
-          ? { ...hit, charOffset: logicalOffset }
-          : {
-              sectionIndex: sec,
-              paragraphIndex: result.paraIdx ?? paraIdx,
-              charOffset: logicalOffset,
-            };
-
-        if (inTextBox && cellPath.length > 0) {
-          wasm.setCellPicturePropertiesByPath(
-            sec,
-            paraIdx,
-            cellPath,
-            result.controlIdx,
-            { treatAsChar: true },
-          );
-        } else {
-          wasm.setPictureProperties(
-            sec,
-            result.paraIdx ?? paraIdx,
-            result.controlIdx,
-            { treatAsChar: true },
-          );
-        }
+        const cursorAfter = insertPictureInText(wasm, hit, picture);
         this.cursor.clearSelection();
         return cursorAfter;
       }});
-      if (insertError) {
-        return { ok: false, error: insertError };
-      }
       this.active = true;
       this.focusTextarea();
       return { ok: true };
@@ -1648,14 +1556,6 @@ export class InputHandler {
     const pageX = (contentX - pageLeft) / zoom;
     const pageY = (contentY - pageOffset) / zoom;
     return { pageIdx, pageX, pageY };
-  }
-
-  private getPageInfoForDrop(pageIdx: number): PageInfo | null {
-    try {
-      return this.wasm.getPageInfo(pageIdx);
-    } catch {
-      return null;
-    }
   }
 
   /** 화면 좌표에서 각주/미주 내부 hitTest 결과를 반환한다. */

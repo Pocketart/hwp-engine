@@ -25,6 +25,7 @@ import type { WasmBridge } from '@/core/wasm-bridge';
 import type { InputHandler } from '@/engine/input-handler';
 import { SetObjectPropsCommand, SetZOrderCommand, type RefreshPolicy } from '@/engine/command';
 import { getObjectProps, setObjectProps, type ObjectPropsRef } from '@/engine/object-props';
+import { choosePictureFile, describePictureFile, pictureNameIn, pictureType, readPictureFile } from '@/core/picture-file';
 
 import { t } from '../../i18n/index.ts';
 /** 스텁 커맨드 생성 헬퍼 */
@@ -123,52 +124,14 @@ export const insertCommands: CommandDef[] = [
   },
   {
     id: 'insert:image',
+    opensDialog: true,
     label: t('command.insert.image.label'),
     icon: 'icon-image',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'image/png,image/jpeg,image/gif,image/bmp,image/webp';
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        let objectUrl = '';
-        try {
-          const data = new Uint8Array(await file.arrayBuffer());
-          const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
-          const img = new Image();
-          objectUrl = URL.createObjectURL(file);
-          await new Promise<void>((resolve, reject) => {
-            img.onload = () => {
-              if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
-                reject(new Error('이미지 크기를 확인할 수 없습니다.'));
-                return;
-              }
-              resolve();
-            };
-            img.onerror = () => reject(new Error('브라우저가 이 이미지 파일을 읽지 못했습니다.'));
-            img.src = objectUrl;
-          });
-          ih.enterImagePlacementMode(data, ext, img.naturalWidth, img.naturalHeight, file.name);
-          showToast({
-            message: t('command.insert.execute.message'),
-            durationMs: 3500,
-          });
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          console.warn('[insert:image] 이미지 준비 실패:', err);
-          showToast({
-            message: t('command.insert.execute.message.x56c45a', { p1: msg }),
-            durationMs: 6000,
-          });
-        } finally {
-          if (objectUrl) URL.revokeObjectURL(objectUrl);
-        }
-      };
-      input.click();
+      choosePictureFile((file) => void insertPictureFile(ih, file));
     },
   },
   {
@@ -828,6 +791,20 @@ function applyRotationDelta(services: import('../types').CommandServices, delta:
   applyAbsolutePropChange(
     services, ih, ref, 'rotateObject', { rotationAngle: cur }, { rotationAngle: next },
   );
+}
+
+/** Puts a picture file at the cursor. In a header or a footer, the user chooses the place with the mouse. */
+async function insertPictureFile(ih: InputHandler, file: File): Promise<void> {
+  try {
+    const picture = await readPictureFile(file);
+    if (ih.insertPictureAtCursor({ ...picture, description: describePictureFile(picture) })) return;
+    ih.enterImagePlacementMode(picture.data, picture.ext, picture.naturalWidth, picture.naturalHeight, picture.name);
+    showToast({ message: t('command.insert.execute.message'), durationMs: 3500 });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    console.warn('[insert:image]', err);
+    showToast({ message: t('command.insert.execute.message.x56c45a', { p1: reason }), durationMs: 6000 });
+  }
 }
 
 /** horzFlip/vertFlip을 토글한다 (shape + image 지원). */

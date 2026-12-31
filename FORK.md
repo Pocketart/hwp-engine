@@ -184,6 +184,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | One command measures the speed, and it uses the saved times of rhwp and HWP. A full run: about 50 → 4 minutes. With the longest document only: 25 seconds | Done | `measure/run.mjs`, `measure/cases` | No |
 | The comparison of all pages with the PDFs of Hancom, for two builds: about 15 → 3 minutes, with the same results. It leaves out the names of fonts before it searches a page, and it keeps the result of each page that does not change | Done | `measure/layout.py` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
+| A pasted, dropped or inserted picture goes into the text at the cursor, also in a table cell. `insertPicture` does the same if it gets no place on the paper | Done | `inline_picture.rs`, `rhwp-studio/e2e/picture-in-text.test.mjs` | No, it floats |
 
 ## What this fork does not have
 

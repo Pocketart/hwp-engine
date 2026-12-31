@@ -302,6 +302,24 @@ impl DocumentCore {
         // 세우는 것도 지우는 것도 근거가 없으므로 파싱된 값을 보존한다. HWP5 저장에는
         // `flip` 만 나가고 `rotate_image` 는 HWPX `rotateimage` 의 원천이다.
     }
+    /// A picture from an image of the document, with its own numbers as in the files of Hancom's program.
+    pub(super) fn new_embedded_picture(
+        &self,
+        mut common: crate::model::shape::CommonObjAttr,
+        bin_data_id: u16,
+        natural_px: (u32, u32),
+    ) -> Result<crate::model::image::Picture, HwpError> {
+        let id = super::super::clone_identity::next_instance_id(&self.document)?;
+        common.instance_id = id;
+        let mut picture = crate::model::image::Picture::from_embedded_image(
+            common,
+            bin_data_id,
+            natural_px.0,
+            natural_px.1,
+        );
+        picture.instance_id = (id & 0x3FFF_FFFF) + 1;
+        Ok(picture)
+    }
     fn apply_picture_display_width(pic: &mut crate::model::image::Picture, width: u32) {
         let old_common_width = pic.common.width;
         let old_current_width = pic.shape_attr.current_width;
@@ -1879,12 +1897,11 @@ impl DocumentCore {
                     description: description.to_string(),
                     ..Default::default()
                 };
-                let pic = Picture::from_embedded_image(
+                let pic = self.new_embedded_picture(
                     common,
                     position_id,
-                    natural_width_px,
-                    natural_height_px,
-                );
+                    (natural_width_px, natural_height_px),
+                )?;
 
                 let (new_ctrl_idx, logical_after) = {
                     let section = &mut self.document.sections[section_idx];
@@ -1960,12 +1977,11 @@ impl DocumentCore {
                 description: description.to_string(),
                 ..Default::default()
             };
-            let pic = Picture::from_embedded_image(
+            let pic = self.new_embedded_picture(
                 common,
                 position_id,
-                natural_width_px,
-                natural_height_px,
-            );
+                (natural_width_px, natural_height_px),
+            )?;
 
             // table 같은 paragraph 의 sibling control 로 append.
             //
@@ -2036,7 +2052,7 @@ impl DocumentCore {
         };
 
         let pic =
-            Picture::from_embedded_image(common, position_id, natural_width_px, natural_height_px);
+            self.new_embedded_picture(common, position_id, (natural_width_px, natural_height_px))?;
 
         // 현재 paragraph 의 sibling control 로 끼운다 (새 paragraph 생성 X).
         self.document.sections[section_idx].raw_stream = None;

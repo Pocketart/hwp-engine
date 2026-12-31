@@ -164,6 +164,8 @@ export function findPanel(services: CommandServices, dispatch: (command: string)
         } catch (error) { console.warn('[find-panel]', error); return false; }
       };
       const replace = (): void => {
+        // An edit moves the results, and the list follows only after a pause. An old place has another text now.
+        search();
         const hit = hits[current];
         if (!hit) { step(1); return; }
         if (!canReplaceOne(hit)) { message = t('ui.findPanel.onlyAll'); mark(false); return; }

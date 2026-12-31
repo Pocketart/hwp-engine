@@ -1010,6 +1010,23 @@ impl HwpDocument {
         HwpDocument { core }
     }
 
+    /// The alignment of the text in a new document, table, text box, header and footer: `left` (the default), `justify`,
+    /// `center` or `right`. An empty string is the way of Hancom's program: a new document is justified, and a new
+    /// object takes the alignment of the paragraph at the cursor.
+    #[wasm_bindgen(js_name = setNewTextAlignment)]
+    pub fn set_new_text_alignment(&mut self, alignment: &str) -> Result<(), JsValue> {
+        use crate::model::style::Alignment;
+        self.set_new_text_alignment_native(match alignment {
+            "" => None,
+            "left" => Some(Alignment::Left),
+            "justify" => Some(Alignment::Justify),
+            "center" => Some(Alignment::Center),
+            "right" => Some(Alignment::Right),
+            _ => return Err(JsValue::from_str("The alignment is not known")),
+        });
+        Ok(())
+    }
+
     /// 내장 템플릿에서 빈 문서를 생성한다.
     ///
     /// saved/blank2010.hwp를 WASM 바이너리에 포함하여 유효한 HWP 문서를 즉시 생성.

@@ -32,6 +32,7 @@ mod formatting_runs;
 mod header_footer_ops;
 mod html_import;
 mod master_page_ops;
+mod new_text;
 mod numbering_char_shape;
 mod numbering_define;
 mod numbering_restart;

@@ -1220,6 +1220,11 @@ impl DocumentCore {
         let current_para = &self.document.sections[section_idx].paragraphs[para_idx];
         let default_char_shape_id: u32 = current_para.char_shape_id_at(char_offset).unwrap_or(0);
         let default_para_shape_id: u16 = current_para.para_shape_id;
+        let inner_para_shape_id = if shape_type == "textbox" {
+            self.para_shape_of_new_text(default_para_shape_id)
+        } else {
+            default_para_shape_id
+        };
 
         // 편집 영역 폭
         let pd = &self.document.sections[section_idx].section_def.page_def;
@@ -1250,7 +1255,7 @@ impl DocumentCore {
             char_count: 1,
             char_count_msb: true,
             control_mask: 0,
-            para_shape_id: default_para_shape_id,
+            para_shape_id: inner_para_shape_id,
             style_id: 0,
             char_shapes: vec![CharShapeRef {
                 start_pos: 0,

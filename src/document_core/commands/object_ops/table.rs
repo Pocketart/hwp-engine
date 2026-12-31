@@ -681,12 +681,13 @@ impl DocumentCore {
         let current_para = &self.document.sections[section_idx].paragraphs[para_idx];
         let default_char_shape_id: u32 = current_para.char_shape_id_at(shape_offset).unwrap_or(0);
         let default_para_shape_id: u16 = current_para.para_shape_id;
+        let cell_para_shape_id = self.para_shape_of_new_text(default_para_shape_id);
         let para_shape_ids: Vec<u16> = (0..col_count)
             .map(|col| {
                 options
                     .column_alignments
                     .as_ref()
-                    .map_or(default_para_shape_id, |alignments| {
+                    .map_or(cell_para_shape_id, |alignments| {
                         self.document.find_or_create_para_shape(
                             default_para_shape_id,
                             &crate::model::style::ParaShapeMods {
@@ -1267,6 +1268,8 @@ impl DocumentCore {
         let default_char_shape_id: u32 = current_para.char_shape_id_at(char_offset).unwrap_or(0);
         let default_para_shape_id: u16 = current_para.para_shape_id;
 
+        let cell_para_shape_id = self.para_shape_of_new_text(default_para_shape_id);
+
         let inherited_line = creation_line::for_cursor(self, section_idx, para_idx, char_offset);
         let (table, _) = self.build_inline_table(
             content_width,
@@ -1275,7 +1278,7 @@ impl DocumentCore {
             col_widths_hu,
             row_heights_hu,
             default_char_shape_id,
-            default_para_shape_id,
+            cell_para_shape_id,
             inherited_line,
             InlineTableAnchor::Body,
         )?;
@@ -1429,6 +1432,7 @@ impl DocumentCore {
         let inherited_line =
             creation_line::for_empty(self, empty_para, default_char_shape_id, inner_width);
 
+        let cell_para_shape_id = self.para_shape_of_new_text(default_para_shape_id);
         let (mut table, added_border_fill) = self.build_inline_table(
             content_width,
             row_count,
@@ -1436,7 +1440,7 @@ impl DocumentCore {
             col_widths_hu,
             row_heights_hu,
             default_char_shape_id,
-            default_para_shape_id,
+            cell_para_shape_id,
             inherited_line,
             InlineTableAnchor::Cell,
         )?;

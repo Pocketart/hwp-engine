@@ -1210,6 +1210,12 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         "Only the copies for the page layout",
     ),
     (
+        "commands/new_text.rs",
+        "set_new_text_alignment_native",
+        Exempt::SessionState,
+        "It is a setting for the next new text. The document does not change.",
+    ),
+    (
         "commands/object_ops/inline_picture.rs",
         "insert_inline_picture_native",
         Exempt::DelegatesTo("put_picture_in_text"),

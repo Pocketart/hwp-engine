@@ -128,7 +128,8 @@ has the results. This command does the same edits with the engine, in Chromium, 
 node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3
 ```
 
-**Charts** for README.md. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
+**Charts** for README.md and docs/BENCHMARKS.md. Each result has two: the times in ms, and `NAME-faster` with bars such as "2.8x faster". A page
+that shows new results has both. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
 `batch.json`, `program.json` and `formats.json` in the same folder. Then make the
 charts and the tables of README.md and docs/BENCHMARKS.md. Never change them by hand. `--check` finds one that does not show the saved results:
 

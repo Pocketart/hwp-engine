@@ -7,7 +7,7 @@ use rhwp::provenance;
 use rhwp::schema_registry::ENVELOPE_SCHEMA_VERSION;
 
 use super::allows_implicit_sibling_resources;
-use crate::{hu_to_mm, load_document, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE};
+use crate::{hu_to_mm, load_document_before_layout, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum SvgExportBackend {
@@ -365,7 +365,7 @@ pub(crate) fn export_svg(args: &[String]) -> i32 {
     let source_format = rhwp::parser::detect_format(&data);
 
     // 문서 로드
-    let mut doc = match load_document(&data) {
+    let mut doc = match load_document_before_layout(&data) {
         Ok(d) => d,
         Err(e) => return e.report(),
     };
@@ -670,7 +670,7 @@ pub(crate) fn export_render_tree(args: &[String]) -> i32 {
     };
     let source_format = rhwp::parser::detect_format(&data);
 
-    let mut doc = match load_document(&data) {
+    let mut doc = match load_document_before_layout(&data) {
         Ok(d) => d,
         Err(e) => return e.report(),
     };

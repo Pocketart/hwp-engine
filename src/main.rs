@@ -28,8 +28,8 @@ pub(crate) use cli::commands::edit::{
     set_cell_control_char_rejection, CellResolveError,
 };
 pub(crate) use cli::document_io::{
-    classify_hwp_error, cli_output_password, cli_password, load_document, load_document_core,
-    LoadError,
+    classify_hwp_error, cli_output_password, cli_password, load_document,
+    load_document_before_layout, load_document_core, load_document_core_before_layout, LoadError,
 };
 use cli::document_io::{
     has_global_auth_option, is_batch_invocation, set_cli_output_password, set_cli_password,

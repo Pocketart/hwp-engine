@@ -28,7 +28,9 @@ pub(in crate::renderer::typeset) struct EmptyFloatPage<'a> {
     pub current_items: &'a [PageItem],
     pub visible_float_exclusions: &'a [super::super::VisibleFloatExclusion],
     pub original_column_origin: bool,
-    pub source_prefix_origin_hu: Option<i32>,
+    /// The place of the saved position 0, in pixels from the top of the column. The first line of a page
+    /// can have a larger saved position. Then this is above the column.
+    pub saved_zero: f64,
 }
 
 pub(in crate::renderer::typeset) struct EmptyFloatPlacement {
@@ -37,6 +39,24 @@ pub(in crate::renderer::typeset) struct EmptyFloatPlacement {
     pub raw_top: f64,
     pub reserved_height: f64,
     pub resolved: Option<crate::renderer::float_placement::ParagraphFloatPlacement>,
+}
+
+/// The end of the text before a table, if the paragraph before it has text and no object. The table must not cover
+/// this text. The saved positions can be too small, because an edit put a table without a saved height above them.
+fn text_end_above(prev_para: Option<&Paragraph>, para_start_height: f64) -> Option<f64> {
+    prev_para
+        .filter(|prev| {
+            !prev.controls.iter().any(|control| {
+                matches!(
+                    control,
+                    Control::Table(_)
+                        | Control::Picture(_)
+                        | Control::Shape(_)
+                        | Control::Equation(_)
+                )
+            })
+        })
+        .map(|_| para_start_height)
 }
 
 /// 예산 조회는 기존 수평 범위 계산 뒤에만 실행한다. 거절된 후보에는 상태 효과가 없다.
@@ -250,11 +270,7 @@ pub(super) fn prepare(
                 )
             })
             .flatten()
-            .map(|top| {
-                top - page
-                    .source_prefix_origin_hu
-                    .map_or(0.0, |origin| hwpunit_to_px(origin, dpi))
-            });
+            .map(|top| top + page.saved_zero);
     // 직전 문단보다 되감긴 host 의 저장 vpos 는 새 쪽의 원점이다. 그 raw 앵커가 현재 쪽에
     // 이미 수용한 흐름 위에 놓이면 새 쪽 상자를 현재 쪽에 겹치지 않는다. 아래 닫힌 상자
     // 경로와 같은 규칙으로 block 경로의 쪽 전이에 맡긴다(#10239: 보도자료 pi=36 vpos 5131 →
@@ -326,11 +342,20 @@ pub(super) fn prepare(
             )
         })
         .flatten()
-        .map(|top| {
-            hwpunit_to_px(top as i32, dpi)
-                - page
-                    .source_prefix_origin_hu
-                    .map_or(0.0, |origin| hwpunit_to_px(origin, dpi))
+        .map(|top| hwpunit_to_px(top as i32, dpi) + page.saved_zero)
+        .map(|top| match text_end_above(prev_para, para_start_height) {
+            Some(end) => {
+                let offset = signed_hwpunit(table.common.vertical_offset).max(0);
+                let after_text =
+                    end + hwpunit_to_px(offset + i32::from(table.outer_margin_top), dpi);
+                // One pixel is the most that the rounding of the saved positions adds.
+                if top + 1.0 < after_text {
+                    after_text
+                } else {
+                    top
+                }
+            }
+            None => top,
         });
     let stored_single_topbottom_top = pushed_host_top.or(legacy_stored_top).or(outer_box_flow_top);
     // 원본 후속 줄이 본체·캡션·양쪽 여백의 바깥 상자를 정확히 닫으면 그 원점·끝을
@@ -725,12 +750,7 @@ pub(super) fn prepare(
         && topbottom_float_count == 1)
         .then(|| crate::renderer::stored_float_anchor::stored_pushed_host_line_vpos_hu(para, table))
         .flatten()
-        .map(|vpos| {
-            hwpunit_to_px(vpos as i32, dpi)
-                - page
-                    .source_prefix_origin_hu
-                    .map_or(0.0, |origin| hwpunit_to_px(origin, dpi))
-        });
+        .map(|vpos| hwpunit_to_px(vpos as i32, dpi) + page.saved_zero);
     let pushed_resolved = (crate::renderer::stored_float_anchor::pushed_host_line_is_blank(para)
         && (pushed_host_top.is_some_and(|top| (lane_top - top).abs() <= 0.5)
             || pushed_host_line.is_some_and(|line| {

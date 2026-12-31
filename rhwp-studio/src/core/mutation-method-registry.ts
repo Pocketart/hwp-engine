@@ -89,7 +89,7 @@ export const MUTATING_METHODS: readonly string[] = [
   'updateClickHereProps', 'setFormValue', 'setFormValueInCell', 'applyFormActionUpdates',
   'replaceText', 'replaceOne', 'replaceAll',
   'addBookmark', 'deleteBookmark', 'renameBookmark',
-  'createTableOfContents', 'updateTableOfContents',
+  'createTableOfContents', 'updateTableOfContents', 'insertCrossReference', 'updateCrossReferences',
   // lineseg 재계산 (#177 — 저장 lineseg 를 실제로 변경)
   'reflowLinesegs',
 ];

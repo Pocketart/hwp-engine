@@ -62,6 +62,10 @@ pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };
 mod commands;
+pub use commands::cross_reference::{
+    NewReference, ReferenceInfo, ReferenceInserted, ReferencePlace, ReferenceTarget,
+    ReferenceTargetAddress, ReferencesReport,
+};
 pub use commands::paragraph_block::{
     FillTemplateRequest, FillTemplateResult, ImportParagraphBlockLimits,
     ImportParagraphBlockPreview, ImportParagraphBlockRequest, ImportParagraphBlockResult,

@@ -15,6 +15,7 @@ import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-reque
 import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric-session';
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
+import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
 import { memoAnchorMatchesTarget, type MemoAnchor } from './memo';
@@ -5030,6 +5031,41 @@ export class WasmBridge {
   updateTableOfContents(fieldId: number): TableOfContentsResult {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.updateTableOfContents(fieldId));
+  }
+
+  // Cross references
+
+  /** Everything that a new reference can name. An object must have a caption. */
+  getReferenceTargets(): ReferenceTarget[] {
+    if (!this.doc) return [];
+    return JSON.parse(this.doc.getReferenceTargets());
+  }
+
+  getCrossReferences(): CrossReferenceInfo[] {
+    if (!this.doc) return [];
+    return JSON.parse(this.doc.getCrossReferences());
+  }
+
+  /**
+   * Puts a reference before the character `offset` of a paragraph. With `atCaret`, `offset` is the place of the caret, which
+   * also counts the objects in the line. `target` comes from `getReferenceTargets`.
+   */
+  insertCrossReference(reference: NewReference): CrossReferenceInserted {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    const { kind, place, control } = reference.target;
+    return JSON.parse(this.doc.insertCrossReference(JSON.stringify({ ...reference, target: { kind, place, control } })));
+  }
+
+  /** Gives each reference the value of its target. A reference without a target keeps its text. */
+  updateCrossReferences(): CrossReferencesUpdated {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.updateCrossReferences());
+  }
+
+  /** The place that a link or a cross reference goes to. `command` is the `uri` of a link such as `?#12`, or the command of a field. */
+  getReferencePlace(command: string): ReferencePlace | null {
+    if (!this.doc) return null;
+    return JSON.parse(this.doc.getReferencePlace(command));
   }
 
 }

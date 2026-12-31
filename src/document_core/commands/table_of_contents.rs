@@ -600,7 +600,7 @@ impl DocumentCore {
         }
     }
 
-    fn contents_paragraph(&self, place: &BookmarkPlace) -> Option<&Paragraph> {
+    pub(crate) fn contents_paragraph(&self, place: &BookmarkPlace) -> Option<&Paragraph> {
         let body = self
             .document
             .sections

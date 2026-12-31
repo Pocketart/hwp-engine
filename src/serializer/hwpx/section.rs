@@ -4043,7 +4043,9 @@ fn generated_field_parameters(field: &Field) -> Option<String> {
     if field.command.is_empty() {
         return None;
     }
-    if let Some(parameters) = crate::model::contents_field::parameters_of(field) {
+    let own = crate::model::contents_field::parameters_of(field)
+        .or_else(|| crate::model::cross_reference::parameters_of(field));
+    if let Some(parameters) = own {
         return Some(parameters.render_xml("parameters"));
     }
     // HWP5-origin memo fields have their whole identity in the command. Hancom's

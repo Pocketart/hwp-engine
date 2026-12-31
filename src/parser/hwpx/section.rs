@@ -6690,6 +6690,9 @@ fn parse_field_parameters(
         }
     }
     field.raw_parameters_xml = Some(raw);
+    if field.field_type == FieldType::CrossRef {
+        field.properties |= crate::model::cross_reference::PROPERTY;
+    }
     // An HWP file has this value next to the command. Hancom's program writes 8 there for a table of contents.
     if field.field_type == FieldType::TableOfContents {
         field.extra_properties = field

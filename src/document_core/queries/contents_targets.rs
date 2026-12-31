@@ -9,6 +9,7 @@ use crate::model::document::Document;
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::Caption;
 use crate::model::style::HeadType;
+use crate::renderer::pagination::PageItem;
 
 /// The deepest table in a table that this looks at. The outline navigation uses the same number.
 const MAX_NEST_DEPTH: usize = 8;
@@ -135,6 +136,58 @@ impl DocumentCore {
                 .copied()
         });
         pages.number(exact.or(first).or(host))
+    }
+
+    /// The number of the page that shows a character of a paragraph. 0 if it is not known.
+    pub(crate) fn shown_page_of_text(
+        &self,
+        pages: &ShownPages,
+        place: &BookmarkPlace,
+        offset: usize,
+    ) -> u32 {
+        if place.header_footer.is_some() {
+            return 0;
+        }
+        let first = self.shown_page_of(pages, place, None);
+        let (section, para) = (place.section, place.para);
+        if let Some(&(control, cell, inner)) = place.cell_path.first() {
+            if place.cell_path.len() > 1 {
+                return first;
+            }
+            let found = self
+                .find_pages_for_cell_position(section, para, control, cell, Some((inner, offset)))
+                .ok()
+                .and_then(|found| found.first().copied());
+            let table = matches!(
+                self.document.sections[section].paragraphs[para]
+                    .controls
+                    .get(control),
+                Some(Control::Table(_))
+            );
+            return match found.filter(|_| table) {
+                Some(page) => pages.number(Some(page)),
+                None => first,
+            };
+        }
+        let paragraph = &self.document.sections[section].paragraphs[para];
+        let at = match paragraph.char_offsets.get(offset) {
+            Some(at) => *at,
+            None => paragraph.char_count.saturating_sub(1),
+        };
+        let line = paragraph
+            .line_segs
+            .partition_point(|line| line.text_start <= at)
+            .saturating_sub(1);
+        let base = self.global_page_base_for_section(section);
+        let page = self.pagination.get(section).and_then(|result| {
+            result.pages.iter().position(|page| {
+                page.column_contents.iter().flat_map(|column| &column.items).any(|item| {
+                    matches!(item, PageItem::PartialParagraph { para_index, start_line, end_line }
+                        if *para_index == para && (*start_line..*end_line).contains(&line))
+                })
+            })
+        });
+        page.map_or(first, |page| pages.number(Some(base + page as u32)))
     }
 
     /// Collects the headings and the objects with a caption, in the order of the document. It leaves out the lines of

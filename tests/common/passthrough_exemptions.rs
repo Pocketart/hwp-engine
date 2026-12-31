@@ -1221,4 +1221,16 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("settle_paragraphs"),
         "Changes the lines of the field. `settle_paragraphs` sets `raw_stream` to `None`. `give_ids` does the same for each section with a new number.",
     ),
+    (
+        "commands/cross_reference.rs",
+        "insert_cross_reference_native",
+        Exempt::DelegatesTo("settle_references"),
+        "Puts the field into a paragraph. `settle_references` sets `raw_stream` of its section to `None`.",
+    ),
+    (
+        "commands/cross_reference.rs",
+        "update_cross_references_native",
+        Exempt::DelegatesTo("refresh_references"),
+        "Changes the text of the references. `refresh_references` gives each changed paragraph to `settle_references`.",
+    ),
 ];

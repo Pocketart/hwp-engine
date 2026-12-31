@@ -278,7 +278,6 @@ USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 |--------|-----------|---------|------|
 | canvaskit-wasm | 0.42.0 | BSD-3-Clause | CanvasKit 렌더링 backend |
 | @noble/hashes | 2.5.1 | MIT | 렌더 리소스 키와 문서 digest |
-| @anthropic-ai/sdk | 1.25.0 | Apache-2.0 | 사용자 키 기반 Claude API·SSE |
 | @types/chrome | 0.3.10 | MIT | Chrome API 타입 |
 | pixelmatch | 8.0.0 | ISC | 시각 diff 픽셀 비교 |
 | pngjs | 7.0.0 | MIT | 시각 diff PNG 처리 |

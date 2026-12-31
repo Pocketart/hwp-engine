@@ -45,3 +45,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `ended-rows-98` | Rows that ended on page 2 took a part of the height of a merged cell on page 3. |
 | `row-without-own-cells-503` | A row that has only merged cells is higher than the space at the end of the page. |
 | `whole-merged-cell-151` | A whole merged cell is on one page with a divided row, and it is higher than its rows. |
+| `nested-table-without-saved-line-32` | The file has no saved line for the nested table, and it has saved lines before it. |

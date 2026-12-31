@@ -4330,6 +4330,23 @@ let body_height=match nested_body_heights
                     return Ok(frame.occupied_bottom);
                 }
                 let para_top_hu = p.line_segs.first().map_or(0, |s| s.vertical_pos);
+                // No program saved the line of this table. It starts below the saved lines before it.
+                let saved_lines_end = if p.line_segs.is_empty() {
+                    paragraphs[..pidx]
+                        .iter()
+                        .flat_map(|before| before.line_segs.last())
+                        .map(|line| {
+                            hwpunit_to_px(
+                                line.vertical_pos
+                                    .saturating_add(line.line_height)
+                                    .saturating_add(line.line_spacing),
+                                self.dpi,
+                            )
+                        })
+                        .fold(0.0, f64::max)
+                } else {
+                    0.0
+                };
                 let stored_line_lead =
                     crate::renderer::float_placement::nested_overlay_stored_line_lead(
                         p,
@@ -4366,7 +4383,7 @@ let body_height=match nested_body_heights
                         .line_segs
                         .first()
                         .map(|s| hwpunit_to_px(s.vertical_pos, self.dpi))
-                        .unwrap_or(0.0);
+                        .unwrap_or(saved_lines_end);
                     // 절대배치의 직접 증거는 "표의 공간이 호스트 줄 **위**에 이미
                     // 예약됨"이다 — 직전 저장 줄 끝→호스트 vpos 갭이 표 높이만큼
                     // 벌어진다(기장군 612 vs 표 598 · 수면 작성례 563 vs 536.5 —

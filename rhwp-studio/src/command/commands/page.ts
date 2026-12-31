@@ -8,6 +8,9 @@ import { NewNumberDialog } from '@/ui/new-number-dialog';
 import { InsertFieldInHeaderFooterCommand, cellParagraphPosition, cellPathForEdit } from '@/engine/command';
 import { emitHeaderFooterModeChanged } from '@/engine/header-footer-mode';
 
+import { toggledPageHide } from '@/core/page-hide';
+import { changePageHide } from '../page-hide';
+
 import { t } from '../../i18n/index.ts';
 function stub(id: string, label: string, icon?: string, shortcut?: string): CommandDef {
   return {
@@ -376,51 +379,16 @@ export const pageCommands: CommandDef[] = [
     label: t('command.page.hideHeaderfooter.registryLabel'),
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const cursor = (ih as any).cursor;
-      if (!cursor || !cursor.isInHeaderFooter()) return;
-      const isHeader = cursor.headerFooterMode === 'header';
-      const pageIndex = cursor.rect?.pageIndex ?? 0;
-      // [Task #3207] 감추기는 히스토리에 기록하지 않는다 — toggle_hide_header_footer_native 는
-      // 세션 집합(hidden_header_footer)과 렌더 캐시만 바꾸고 document 는 건드리지 않는데
-      // (레포 가드가 Exempt::SessionState/직렬화 비대상으로 분류), 스냅샷은 document 만 담고
-      // 복원도 세션 집합을 되돌리지 않는다. 라우팅하면 되돌아가는 것 없이 redo 스택이 버려지고
-      // 스냅샷 예산만 소모돼 사용자의 진짜 undo 이력이 축출된다.
-      try {
-        const result = services.wasm.toggleHideHeaderFooter(pageIndex, isHeader);
-        console.log(`[page] ${isHeader ? '머리말' : '꼬리말'} 쪽 ${pageIndex} 감추기: ${result.hidden}`);
-      } catch (e) {
-        console.warn('[page] 감추기 토글 실패:', e);
-      }
-      (ih as any).afterEdit?.();
-      (ih as any).updateCaret?.();
+      const mode = (services.getInputHandler() as any)?.cursor?.headerFooterMode;
+      if (mode !== 'header' && mode !== 'footer') return;
+      changePageHide(services, (now) => toggledPageHide(now, [mode === 'header' ? 'hideHeader' : 'hideFooter']));
     },
   },
   {
     id: 'page:hide-current',
     label: t('command.page.hideCurrent.label'),
     canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const cursor = (ih as any).cursor;
-      if (!cursor) return;
-      const pageIndex = cursor.rect?.pageIndex ?? 0;
-      // [Task #3207] 감추기는 세션 상태라 히스토리에 기록하지 않는다(위 page:hide-headerfooter
-      // 주석 참조). 스냅샷이 담는 내용이 없어 원자화도 실효가 없으므로 종전 호출을 유지하고,
-      // dirty 마킹 경로인 emit 도 그대로 둔다.
-      try {
-        const headerResult = services.wasm.toggleHideHeaderFooter(pageIndex, true);
-        const footerResult = services.wasm.toggleHideHeaderFooter(pageIndex, false);
-        if (headerResult.hidden !== footerResult.hidden) {
-          services.wasm.toggleHideHeaderFooter(pageIndex, false);
-        }
-        services.eventBus.emit('document-changed');
-      } catch (err) {
-        console.warn('[page:hide-current] 현재 쪽 감추기 실패:', err);
-      }
-    },
+    execute: (services) => changePageHide(services, (now) => toggledPageHide(now, ['hideHeader', 'hideFooter'])),
   },
   // ─── 머리말/꼬리말 필드 삽입 ────────────────────
   {
@@ -441,7 +409,6 @@ export const pageCommands: CommandDef[] = [
     canExecute: inHeaderFooter,
     execute(services) { insertHfField(services, 3); },
   },
-  // ─── 머리말/꼬리말 마당 (템플릿) ─────────────────────
   {
     id: 'page:apply-hf-template',
     label: t('command.page.applyHfTemplate.registryLabel'),

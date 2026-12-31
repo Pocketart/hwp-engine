@@ -1,5 +1,5 @@
 import { memoCommand, memoInsertCommand } from './memo';
-import type { CommandDef } from '../types';
+import type { CommandDef, EditorContext } from '../types';
 import { hyperlinkCommand, editHyperlinkCommand, removeHyperlinkCommand } from './hyperlink';
 import { askObjectDescription, PicturePropsDialog } from '@/ui/picture-props-dialog';
 import { ChartDataDialog } from '@/ui/chart-data-dialog';
@@ -29,19 +29,10 @@ import { setPictureWrap, type PictureWrap } from '@/engine/picture-wrap';
 import { downloadBlob } from '@/core/download';
 import { choosePictureFile, describePictureFile, pictureNameIn, pictureType, readPictureFile } from '@/core/picture-file';
 
-import { t } from '../../i18n/index.ts';
-/** 스텁 커맨드 생성 헬퍼 */
-function stub(id: string, label: string, icon?: string, shortcut?: string): CommandDef {
-  return {
-    id,
-    label,
-    icon,
-    shortcutLabel: shortcut,
-    canExecute: () => false,
-    execute() { /* TODO */ },
-  };
-}
+import { CAPTION_PLACES, putCaption, removeCaption } from '../caption-place';
+import { insertParaBand } from '../para-band';
 
+import { t } from '../../i18n/index.ts';
 let picturePropsDialog: PicturePropsDialog | null = null;
 let chartDataDialog: ChartDataDialog | null = null;
 let equationEditorDialog: EquationEditorDialog | null = null;
@@ -106,6 +97,14 @@ function insertNote(
   // 편집 모드 게이트로 라우터가 작업을 드롭했으면 result 가 없다.
   if (result) enterNoteEditing(services, ih, pos.sectionIndex, result.paraIdx, result.controlIdx);
 }
+
+const hasCaptionTarget = (ctx: EditorContext): boolean => ctx.inTable || ctx.inTableObjectSelection || ctx.inPictureObjectSelection;
+const captionPlace = (name: keyof typeof CAPTION_PLACES, label: string): CommandDef => ({
+  id: `insert:caption-${name}`,
+  label,
+  canExecute: hasCaptionTarget,
+  execute: (services) => putCaption(services, CAPTION_PLACES[name]),
+});
 
 export const insertCommands: CommandDef[] = [
   {
@@ -234,16 +233,21 @@ export const insertCommands: CommandDef[] = [
       fieldInsertDialog.show();
     },
   },
-  stub('insert:caption-top', t('command.insert.captionTop.registryLabel')),
-  stub('insert:caption-lt', t('command.insert.captionLt.registryLabel')),
-  stub('insert:caption-lm', t('command.insert.captionLm.registryLabel')),
-  stub('insert:caption-lb', t('command.insert.captionLb.registryLabel')),
-  stub('insert:caption-rt', t('command.insert.captionRt.registryLabel')),
-  stub('insert:caption-rm', t('command.insert.captionRm.registryLabel')),
-  stub('insert:caption-rb', t('command.insert.captionRb.registryLabel')),
-  stub('insert:caption-bottom', t('command.insert.captionBottom.registryLabel')),
-  stub('insert:caption-none', t('command.insert.captionNone.label')),
-  stub('insert:para-band', t('command.insert.paraBand.label')),
+  captionPlace('top', t('command.insert.captionTop.registryLabel')),
+  captionPlace('lt', t('command.insert.captionLt.registryLabel')),
+  captionPlace('lm', t('command.insert.captionLm.registryLabel')),
+  captionPlace('lb', t('command.insert.captionLb.registryLabel')),
+  captionPlace('rt', t('command.insert.captionRt.registryLabel')),
+  captionPlace('rm', t('command.insert.captionRm.registryLabel')),
+  captionPlace('rb', t('command.insert.captionRb.registryLabel')),
+  captionPlace('bottom', t('command.insert.captionBottom.registryLabel')),
+  { id: 'insert:caption-none', label: t('command.insert.captionNone.label'), canExecute: hasCaptionTarget, execute: removeCaption },
+  {
+    id: 'insert:para-band',
+    label: t('command.insert.paraBand.label'),
+    canExecute: (ctx) => ctx.hasDocument && !ctx.inTable && !ctx.inHeaderFooter && !ctx.inNote,
+    execute: insertParaBand,
+  },
   memoCommand,
   memoInsertCommand,
   {
@@ -435,44 +439,7 @@ export const insertCommands: CommandDef[] = [
     id: 'insert:caption-toggle',
     label: t('command.insert.captionToggle.registryLabel'),
     canExecute: (ctx) => ctx.inPictureObjectSelection,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const ref = ih.getSelectedPictureRef();
-      if (!ref || ref.type === 'equation' || ref.type === 'group') return;
-      // 현재 캡션 상태 조회
-      let props: any;
-      try {
-        props = getProps(services, ref);
-      } catch (e) { return; }
-      if (!props) return;
-      // 캡션 없으면 추가 (기본: 아래, 크기 30mm, 간격 3mm)
-      let charOffset = 0;
-      if (!props.hasCaption) {
-        const captionProps = {
-          hasCaption: true,
-          captionDirection: 'Bottom',
-          captionVertAlign: 'Top',
-          captionWidth: Math.round(30 * 283.46),
-          captionSpacing: Math.round(3 * 283.46),
-          captionIncludeMargin: false,
-        };
-        recordObjectMutation(ih, 'addCaption', (wasm) => {
-          // The engine gives the end of the first text of the caption, for example "그림 1 ".
-          const result = setObjectProps(wasm, ref, captionProps) as { captionCharOffset?: number } | undefined;
-          charOffset = result?.captionCharOffset ?? 4;
-        });
-      } else {
-        // 이미 캡션이 있으면 캡션 텍스트 끝에 캐럿
-        try {
-          const len = services.wasm.getCellParagraphLength(ref.sec, ref.ppi, ref.ci, 0, 0);
-          charOffset = len;
-        } catch { charOffset = 0; }
-      }
-      // 캡션 텍스트 편집 모드 진입
-      ih.exitPictureObjectSelectionAndAfterEdit();
-      ih.enterInlineEditing(ref.sec, ref.ppi, ref.ci, charOffset);
-    },
+    execute: (services) => putCaption(services),
   },
   {
     id: 'insert:arrange-front',

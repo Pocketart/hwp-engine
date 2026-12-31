@@ -105,7 +105,7 @@ test('되돌리기·다시실행은 셀 블록을 해제하지 않고 통과한�
   const kb = codeOnly(source('src/engine/input-handler-keyboard.ts'));
   assert.match(
     kb,
-    /const CELL_BLOCK_GLOBAL_COMMANDS = new Set\(\[\s*'edit:undo',\s*'edit:redo',\s*'edit:delete',\s*\]\)/,
+    /const CELL_BLOCK_GLOBAL_COMMANDS = \/\^\(edit:\(undo\|redo\|delete\)/,
     '셀 블록에서 유지 통과할 명령 집합이 없다',
   );
   const block = cellSelectionBranch(kb);

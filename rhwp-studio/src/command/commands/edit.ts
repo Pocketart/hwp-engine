@@ -1,4 +1,4 @@
-import type { CommandDef, CommandServices } from '../types';
+import type { CommandDef, CommandServices, EditorContext } from '../types';
 import { FieldEditDialog } from '@/ui/field-edit-dialog';
 import { FindDialog, navigateToSearchHit } from '@/ui/find-dialog';
 import { GotoDialog } from '@/ui/goto-dialog';
@@ -35,6 +35,9 @@ function findAgain(services: CommandServices, forward: boolean): void {
   );
   navigateToSearchHit(ih, hit);
 }
+
+/** These keys delete text of the body or of a cell. A header, a note and a form have their own caret. */
+const inText = (ctx: EditorContext): boolean => ctx.hasDocument && !ctx.isFormMode && !ctx.inHeaderFooter && !ctx.inNote;
 
 export const editCommands: CommandDef[] = [
   {
@@ -137,6 +140,26 @@ export const editCommands: CommandDef[] = [
     },
   },
   {
+    id: 'edit:delete-word',
+    label: t('command.edit.deleteWord.label'),
+    shortcutLabel: 'Ctrl+Delete',
+    canExecute: inText,
+    execute(services) { services.getInputHandler()?.deletePart('word'); },
+  },
+  {
+    id: 'edit:delete-line',
+    label: t('command.edit.deleteLine.label'),
+    canExecute: inText,
+    execute(services) { services.getInputHandler()?.deletePart('line'); },
+  },
+  {
+    id: 'edit:delete-line-end',
+    label: t('command.edit.deleteLineEnd.label'),
+    shortcutLabel: 'Alt+Y',
+    canExecute: inText,
+    execute(services) { services.getInputHandler()?.deletePart('line-end'); },
+  },
+  {
     id: 'edit:select-all',
     label: t('command.edit.selectAll.label'),
     icon: 'icon-select-all',
@@ -212,7 +235,7 @@ export const editCommands: CommandDef[] = [
     id: 'edit:document-history',
     opensDialog: true,
     label: t('command.edit.documentHistory.label'),
-    shortcutLabel: 'Ctrl+Shift+H',
+    shortcutLabel: 'Ctrl+Alt+Shift+H',
     canExecute: () => true,
     execute(services) {
       if (!compareSessionStore) {

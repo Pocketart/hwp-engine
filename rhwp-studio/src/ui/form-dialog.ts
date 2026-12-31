@@ -9,6 +9,8 @@ interface FormDialogOptions {
   /** The text of the button, if it is not OK. */
   confirmText?: string;
   width?: number;
+  /** The dialog only shows something, thus it needs no second button. */
+  only?: boolean;
   onClose?: () => void;
 }
 
@@ -28,6 +30,7 @@ class FormDialog extends ModalDialog {
   show(): void {
     super.show();
     if (this.options.confirmText) this.dialog.querySelector('.dialog-btn-primary')!.textContent = this.options.confirmText;
+    if (this.options.only) this.dialog.querySelector('.dialog-footer .dialog-btn:not(.dialog-btn-primary)')?.remove();
     this.dialog.querySelector<HTMLElement>('.form-dialog :is(input:checked, select, input:not([type=radio]), textarea)')?.focus();
   }
 

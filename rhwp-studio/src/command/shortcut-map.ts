@@ -1,4 +1,5 @@
 import { detectPlatformKind, type PlatformKind } from '../engine/navigation-keymap.ts';
+import { isMacKey, letterOf, MAC_KEYS, OBJECT_KEYS } from './hancom-keys.ts';
 
 /** 키보드 단축키 정의 */
 export interface ShortcutDef {
@@ -16,6 +17,32 @@ export interface ShortcutDef {
 
 /** 기본 단축키 → 커맨드 ID 매핑 */
 export const defaultShortcuts: [ShortcutDef, string][] = [
+  // Keys of Hancom's program for Windows that are not free on a Mac. `MAC_KEYS` has the keys for a Mac.
+  [{ key: 'o', code: 'KeyO', alt: true, platform: 'other' }, 'file:open'],
+  [{ key: 's', code: 'KeyS', alt: true, platform: 'other' }, 'file:save'],
+  [{ key: 'p', code: 'KeyP', alt: true, platform: 'other' }, 'file:print'],
+  [{ key: 'h', code: 'KeyH', ctrl: true, platform: 'other' }, 'edit:find-replace'],
+  [{ key: 'insert', alt: true, platform: 'other' }, 'table:insert-row-col'],
+  [{ key: 'insert', ctrl: true, platform: 'other' }, 'format:toggle-outline'],
+  [{ key: 'insert', ctrl: true, shift: true, platform: 'other' }, 'format:toggle-numbering'],
+  [{ key: 'delete', ctrl: true, shift: true, platform: 'other' }, 'format:toggle-bullet'],
+  [{ key: 'numpadsubtract', code: 'NumpadSubtract', ctrl: true, platform: 'other' }, 'format:level-increase'],
+  [{ key: 'numpadadd', code: 'NumpadAdd', ctrl: true, platform: 'other' }, 'format:level-decrease'],
+  [{ key: 'p', code: 'KeyP', alt: true, shift: true, platform: 'other' }, 'format:superscript'],
+  [{ key: 's', code: 'KeyS', alt: true, shift: true, platform: 'other' }, 'format:subscript'],
+  [{ key: 'h', code: 'KeyH', ctrl: true, shift: true, platform: 'other' }, 'table:row-sum'],
+  [{ key: 'j', code: 'KeyJ', ctrl: true, shift: true, platform: 'other' }, 'table:row-average'],
+  [{ key: 'b', code: 'KeyB', ctrl: true, shift: true, platform: 'other' }, 'table:column-average'],
+  [{ key: 'k', code: 'KeyK', ctrl: true, shift: true, platform: 'other' }, 'table:row-product'],
+  // The same keys on each computer.
+  [{ key: 'enter', ctrl: true }, 'table:insert-row-below'],
+  [{ key: 'y', code: 'KeyY', alt: true }, 'edit:delete-line-end'],
+  [{ key: 'f5', ctrl: true, alt: true }, 'format:indent-decrease'],
+  [{ key: 'f6', ctrl: true, alt: true }, 'format:indent-increase'],
+  [{ key: 'f2' }, 'edit:find'],
+  [{ key: 'f1' }, 'help:shortcuts'],
+  [{ key: 'f10', ctrl: true }, 'insert:symbols'],
+
   // 편집
   [{ key: 'z', ctrl: true }, 'edit:undo'],
   [{ key: 'z', ctrl: true, shift: true }, 'edit:redo'],
@@ -55,8 +82,6 @@ export const defaultShortcuts: [ShortcutDef, string][] = [
   // [#3682] 개체 속성 — 커맨드(shortcutLabel 'P')는 정의돼 있었으나 단축키 매핑이
   // 없어 어떤 경로로도 실행되지 않았다(차트/그림/도형 공통). 개체 선택 상태에서만
   // canExecute 가 참이므로 본문 타이핑의 'p' 와 충돌하지 않는다.
-  [{ key: 'p', code: 'KeyP' }, 'format:object-properties'],
-  [{ key: 'ㅔ', code: 'KeyP' }, 'format:object-properties'],
 
   // 서식 – 스타일
   [{ key: 'f6' }, 'format:style-dialog'],
@@ -79,6 +104,7 @@ export const defaultShortcuts: [ShortcutDef, string][] = [
   [{ key: 'f2', ctrl: true }, 'edit:find-replace'],
   [{ key: 'l', ctrl: true }, 'edit:find-again'],
   [{ key: 'v', alt: true, shift: true }, 'edit:compare-documents'],
+  [{ key: 'h', code: 'KeyH', ctrl: true, alt: true, shift: true }, 'edit:document-history'],
   [{ key: 'h', ctrl: true, shift: true }, 'edit:document-history'],
   // macOS 영문 입력에서 Option+G의 key는 ©가 되지만 물리 키는 KeyG로 유지된다.
   [{ key: 'g', code: 'KeyG', alt: true }, 'edit:goto'],
@@ -140,27 +166,32 @@ export const defaultShortcuts: [ShortcutDef, string][] = [
   [{ key: 'p', ctrl: true, shift: true }, 'table:block-product'],
 ];
 
+/** Does the event have the key? On a Mac, `ctrl` is Control or Command. */
+function matches(def: ShortcutDef, e: KeyboardEvent, platform: PlatformKind): boolean {
+  if (def.platform && def.platform !== platform) return false;
+  if (!!def.ctrl !== (e.ctrlKey || e.metaKey) || !!def.shift !== e.shiftKey || !!def.alt !== e.altKey) return false;
+  return e.key.toLowerCase() === def.key || (!!def.code && (e.code ?? '').toLowerCase() === def.code.toLowerCase());
+}
+
+/** A key for a selected object has no modifiers other than Shift. */
+function isObjectKey(text: string, e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  return text.startsWith('⇧') ? e.shiftKey && e.key === text.slice(1) : !e.shiftKey && letterOf(e) === text.toLowerCase();
+}
+
 /**
- * KeyboardEvent에 매칭되는 단축키가 있으면 커맨드 ID를 반환한다.
- * 없으면 null.
+ * The command of the key, or null. Some keys have two commands, for example one in a table and one in the text:
+ * the first one that can run now gets the key.
  */
 export function matchShortcut(
   e: KeyboardEvent,
   shortcuts: [ShortcutDef, string][],
   platform: PlatformKind = detectPlatformKind(),
+  canRun: (command: string) => boolean = () => true,
 ): string | null {
-  const ctrlOrMeta = e.ctrlKey || e.metaKey;
-  const eventKey = e.key.toLowerCase();
-  const eventCode = (e.code ?? '').toLowerCase();
-
-  for (const [def, cmdId] of shortcuts) {
-    if (def.platform && def.platform !== platform) continue;
-    if (def.ctrl && !ctrlOrMeta) continue;
-    if (!def.ctrl && ctrlOrMeta) continue;
-    if ((def.shift ?? false) !== e.shiftKey) continue;
-    if ((def.alt ?? false) !== e.altKey) continue;
-    if (eventKey === def.key) return cmdId;
-    if (def.code && eventCode === def.code.toLowerCase()) return cmdId;
-  }
-  return null;
+  const found: string[] = [];
+  if (platform === 'mac') for (const [key, command] of MAC_KEYS) if (isMacKey(key, e)) found.push(command);
+  for (const [def, command] of shortcuts) if (matches(def, e, platform)) found.push(command);
+  for (const [key, command] of OBJECT_KEYS) if (isObjectKey(key, e)) found.push(command);
+  return found.find(canRun) ?? found[0] ?? null;
 }

@@ -75,6 +75,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:superscript',
     label: t('command.format.superscript.registryLabel'),
+    shortcutLabel: 'Alt+Shift+P',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       services.getInputHandler()?.toggleFormat('superscript');
@@ -83,6 +84,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:subscript',
     label: t('command.format.subscript.registryLabel'),
+    shortcutLabel: 'Alt+Shift+S',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       services.getInputHandler()?.toggleFormat('subscript');
@@ -302,6 +304,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:toggle-numbering',
     label: t('command.format.toggleNumbering.registryLabel'),
+    shortcutLabel: 'Ctrl+Shift+Insert',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       services.getInputHandler()?.toggleNumbering();
@@ -310,6 +313,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:toggle-bullet',
     label: t('command.format.toggleBullet.registryLabel'),
+    shortcutLabel: 'Ctrl+Shift+Delete',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services, params) {
       const bulletChar = params?.bulletChar as string | undefined;
@@ -387,6 +391,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:toggle-outline',
     label: t('command.format.toggleOutline.label'),
+    shortcutLabel: 'Ctrl+Insert',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       const ih = services.getInputHandler();
@@ -423,6 +428,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:indent-increase',
     label: t('command.format.indentIncrease.label'),
+    shortcutLabel: 'Ctrl+Alt+F6',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       const ih = services.getInputHandler();
@@ -432,6 +438,7 @@ export const formatCommands: CommandDef[] = [
   {
     id: 'format:indent-decrease',
     label: t('command.format.indentDecrease.label'),
+    shortcutLabel: 'Ctrl+Alt+F5',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       const ih = services.getInputHandler();

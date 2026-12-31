@@ -206,10 +206,11 @@ function blockCalcCommand(
 }
 
 /** 표 > 쉬운 계산식: the numbers at the left of the cell or above it. The cell of the caret gets the result. */
-function easyFormulaCommand(id: string, label: string, formula: string): CommandDef {
+function easyFormulaCommand(id: string, label: string, formula: string, shortcutLabel?: string): CommandDef {
   return {
     id,
     label,
+    shortcutLabel,
     canExecute: inTable,
     execute(services) {
       const ih = services.getInputHandler();
@@ -394,6 +395,19 @@ function createTableInCell(
   };
 }
 
+/** Opens 셀 테두리/배경 for the cell of the caret or for the selected cells. */
+function openCellBorderDialog(services: CommandServices, mode: 'each' | 'asOne', tab: 'border' | 'background'): void {
+  const ih = services.getInputHandler();
+  if (!ih) return;
+  const pos = ih.getCursorPosition();
+  if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
+  const selected = ih.isInCellSelectionMode?.() ?? false;
+  const cellPath = selected ? ih.getCellTableContext?.()?.cellPath ?? pos.cellPath : pos.cellPath;
+  const place = { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath };
+  const range = selected ? ih.getSelectedCellRange?.() ?? null : null;
+  new CellBorderBgDialog(services.wasm, services.eventBus, place, pos.cellIndex, mode, range, services, tab).show();
+}
+
 export const tableCommands: CommandDef[] = [
   { id: 'table:create', label: t('command.table.create.label'), icon: 'icon-table',
     opensDialog: true,
@@ -476,56 +490,34 @@ export const tableCommands: CommandDef[] = [
     opensDialog: true,
     label: t('command.table.borderEach.registryLabel'),
     canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      const cellPath = ih.isInCellSelectionMode?.() ? ih.getCellTableContext?.()?.cellPath ?? pos.cellPath : pos.cellPath;
-      const tableCtx = { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath };
-      const selectionRange = ih.isInCellSelectionMode?.() ? ih.getSelectedCellRange?.() ?? null : null;
-      const dialog = new CellBorderBgDialog(
-        services.wasm,
-        services.eventBus,
-        tableCtx,
-        pos.cellIndex,
-        'each',
-        selectionRange,
-        services,
-      );
-      dialog.show();
-    },
+    execute(services) { openCellBorderDialog(services, 'each', 'border'); },
+  },
+  {
+    id: 'table:background-each',
+    opensDialog: true,
+    label: t('command.table.backgroundEach.label'),
+    canExecute: inTable,
+    execute(services) { openCellBorderDialog(services, 'each', 'background'); },
   },
   {
     id: 'table:border-one',
     opensDialog: true,
     label: t('command.table.borderOne.registryLabel'),
     canExecute: hasMultiCellSelection,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      if (!ih.hasMultiCellSelection()) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      const cellPath = ih.getCellTableContext?.()?.cellPath ?? pos.cellPath;
-      const tableCtx = { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath };
-      const dialog = new CellBorderBgDialog(
-        services.wasm,
-        services.eventBus,
-        tableCtx,
-        pos.cellIndex,
-        'asOne',
-        ih.getSelectedCellRange(),
-        services,
-      );
-      dialog.show();
-    },
+    execute(services) { openCellBorderDialog(services, 'asOne', 'border'); },
+  },
+  {
+    id: 'table:background-one',
+    opensDialog: true,
+    label: t('command.table.backgroundOne.label'),
+    canExecute: hasMultiCellSelection,
+    execute(services) { openCellBorderDialog(services, 'asOne', 'background'); },
   },
   {
     id: 'table:insert-row-col',
     opensDialog: true,
     label: t('command.table.insertRowCol.label'),
-    shortcutLabel: 'Alt+Enter',
+    shortcutLabel: 'Alt+Insert',
     canExecute: inTable,
     execute(services) {
       const ih = services.getInputHandler();
@@ -562,6 +554,7 @@ export const tableCommands: CommandDef[] = [
   {
     id: 'table:insert-row-below',
     label: t('command.table.insertRowBelow.registryLabel'),
+    shortcutLabel: 'Ctrl+Enter',
     canExecute: inTable,
     execute(services) {
       applyTableInsertRowColumn(services, 'row-below', 1);
@@ -1056,11 +1049,11 @@ export const tableCommands: CommandDef[] = [
   blockCalcCommand('table:block-sum', t('command.table.blockSum.label'), 'SUM', 'Ctrl+Shift+S'),
   blockCalcCommand('table:block-avg', t('command.table.blockAvg.label'), 'AVERAGE', 'Ctrl+Shift+A'),
   blockCalcCommand('table:block-product', t('command.table.blockProduct.label'), 'PRODUCT', 'Ctrl+Shift+P'),
-  easyFormulaCommand('table:row-sum', t('command.table.rowSum.label'), '=SUM(LEFT)'),
+  easyFormulaCommand('table:row-sum', t('command.table.rowSum.label'), '=SUM(LEFT)', 'Ctrl+Shift+H'),
   easyFormulaCommand('table:column-sum', t('command.table.columnSum.label'), '=SUM(ABOVE)'),
-  easyFormulaCommand('table:row-average', t('command.table.rowAverage.label'), '=AVERAGE(LEFT)'),
-  easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)'),
-  easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)'),
+  easyFormulaCommand('table:row-average', t('command.table.rowAverage.label'), '=AVERAGE(LEFT)', 'Ctrl+Shift+J'),
+  easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)', 'Ctrl+Shift+B'),
+  easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)', 'Ctrl+Shift+K'),
   easyFormulaCommand('table:column-product', t('command.table.columnProduct.label'), '=PRODUCT(ABOVE)'),
   {
     id: 'table:thousand-sep',

@@ -50,6 +50,7 @@ import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
 import { documentToolCommands } from '@/command/commands/document-tools';
 import { cellReference } from '@/command/block-calculation-plan';
+import { openShortcutsDialog } from '@/ui/shortcuts-dialog';
 import { helpCommands } from '@/command/commands/help';
 import { installPwaFileHandling, type FileHandlingWindowLike } from '@/command/pwa-file-handling';
 import {
@@ -874,6 +875,7 @@ async function initialize(): Promise<void> {
     const commandPalette = new CommandPalette(registry, dispatcher);
     inputHandler.setCommandPalette(commandPalette);
     eventBus.on('open-command-search', () => commandPalette.open());
+    eventBus.on('open-shortcuts', () => openShortcutsDialog(registry));
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,

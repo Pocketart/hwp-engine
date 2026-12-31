@@ -131,6 +131,8 @@ export class FindDialog {
     this.documentMutationOff?.();
     this.documentMutationOff = null;
     this.wrap?.remove();
+    // The next key belongs to the text again.
+    this.services.getInputHandler()?.focus?.();
   }
 
   focusInput(): void {

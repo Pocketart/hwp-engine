@@ -457,6 +457,13 @@ export const viewCommands: CommandDef[] = [
     },
   } satisfies CommandDef,
   {
+    id: 'view:panel-page',
+    label: t('command.view.panelPage.label'),
+    execute(services) {
+      services.eventBus.emit('side-panel-toggle', 'page');
+    },
+  } satisfies CommandDef,
+  {
     id: 'view:toolbox-basic',
     label: t('command.view.toolboxBasic.label'),
     shortcutLabel: 'Ctrl+F1',

@@ -120,3 +120,18 @@ test('닫기 요청과 사용자 폭 조절을 반영하고 폭은 범위 안으
   assert.equal(clampPanelWidth(10), SIDE_PANEL_MIN_WIDTH);
   assert.equal(clampPanelWidth(Number.NaN), 360);
 });
+
+test('the rail learns which panel is open', () => {
+  const { view, requestClose } = fakeView();
+  const panels = new SidePanelController(view, memoryWidths());
+  const seen: (string | null)[] = [];
+  panels.onChange = (id) => { seen.push(id); };
+  panels.register(spec('a', []));
+  const removeB = panels.register(spec('b', []));
+  panels.toggle('a');
+  panels.toggle('b');
+  requestClose();
+  panels.toggle('b');
+  removeB();
+  assert.deepEqual(seen, ['a', 'b', null, 'b', null]);
+});

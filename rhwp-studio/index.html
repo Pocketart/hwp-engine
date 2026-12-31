@@ -121,6 +121,12 @@
           </div>
           <div class="md-sep"></div>
           <div class="md-item" role="menuitemcheckbox" aria-checked="true" data-cmd="view:outline"><span class="md-icon icon-outline"></span><span class="md-label" data-i18n="ui.outline.title">개요</span></div>
+          <div class="md-sub" data-sub="panels">
+            <span class="md-icon"></span><span class="md-label" data-i18n="ui.panels.title">작업 창</span><span class="md-arrow">▶</span>
+            <div class="md-sub-panel">
+              <div class="md-item" role="menuitemcheckbox" aria-checked="false" data-cmd="view:panel-page" data-panel="page"><span class="md-icon icon-page-setup"></span><span class="md-label" data-i18n="command.page.setup.label">편집 용지</span></div>
+            </div>
+          </div>
           <div class="md-item" data-cmd="view:ctrl-mark"><span class="md-icon icon-ctrl-mark"></span><span class="md-label" data-i18n="command.view.ctrlMark.label">조판 부호</span><span class="md-shortcut">Ctrl+G,C</span></div>
           <div class="md-item" data-cmd="view:para-mark"><span class="md-icon icon-para-mark"></span><span class="md-label" data-i18n="command.view.paraMark.label">문단 부호</span><span class="md-shortcut">Ctrl+G,T</span></div>
           <div class="md-item" data-cmd="view:border-transparent"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.borderTransparent.label">투명 선</span><span class="md-shortcut">Alt+V,T</span></div>
@@ -755,6 +761,9 @@
         </div>
         <aside id="side-panel-host" hidden></aside>
       </main>
+      <div id="side-rail" role="toolbar" aria-orientation="vertical" aria-label="작업 창" data-i18n-aria-label="ui.panels.title">
+        <button type="button" class="tb-btn" data-cmd="view:panel-page" data-panel="page" aria-controls="side-panel-host" aria-expanded="false" title="편집 용지" data-i18n-title="command.page.setup.label"><span class="icon icon-page-setup" aria-hidden="true"></span></button>
+      </div>
     </div>
 
     <!-- 하단 상태 바 -->

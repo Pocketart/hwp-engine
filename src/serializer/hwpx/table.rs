@@ -524,7 +524,7 @@ where
             let (runs, linesegs, advance) =
                 render_paragraph_parts_with_storage(para, vert_cursor, ctx, storage)?;
             vert_cursor = advance;
-            let mut pid = ctx.next_para_id();
+            let mut pid = ctx.paragraph_id(para);
             if std::mem::take(&mut ctx.next_paragraph_is_split_copy) {
                 pid = 0;
             }

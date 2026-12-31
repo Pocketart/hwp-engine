@@ -93,6 +93,11 @@ pub fn command_bookmark(command: &str) -> Option<String> {
     bookmark_name(&address, kind).map(str::to_string)
 }
 
+/// The number of the paragraph or the object in a command that starts with `?#`.
+pub fn command_object_id(command: &str) -> Option<u32> {
+    command.strip_prefix("?#")?.split(';').next()?.parse().ok()
+}
+
 fn checked_length(command: String) -> Result<String, HwpError> {
     // HWP5 CTRL_HEADER의 command 길이는 u16 UTF-16 code unit 수다.
     if command.encode_utf16().count() > u16::MAX as usize {

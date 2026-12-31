@@ -1523,6 +1523,21 @@ impl Paragraph {
         self.char_count = self.char_count.saturating_sub(released);
     }
 
+    /// The number of this paragraph in the document. Links and cross references to a heading use it. `None` if the
+    /// paragraph has none: Hancom's program writes 0 or 0x80000000 for many paragraphs.
+    pub fn instance_id(&self) -> Option<u32> {
+        let raw = self.raw_header_extra.get(6..10)?;
+        let id = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+        (id != 0 && id != 0x8000_0000).then_some(id)
+    }
+
+    pub fn set_instance_id(&mut self, id: u32) {
+        if self.raw_header_extra.len() < 10 {
+            self.raw_header_extra.resize(10, 0);
+        }
+        self.raw_header_extra[6..10].copy_from_slice(&id.to_le_bytes());
+    }
+
     /// 구역 첫 자리에 들어서는 문단(`self`)이 밀려난 옛 첫 문단에서 구역 시작을 넘겨받는다.
     ///
     /// 구역 시작은 나누기 표식(`column_type`·`raw_break_type`)과 글 앞의 구역·단 정의

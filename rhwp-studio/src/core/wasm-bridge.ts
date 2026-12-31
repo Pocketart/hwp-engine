@@ -23,6 +23,8 @@ import { inspectFontSymbols } from './wasm-font-symbol-coverage';
 import { hasPdfImportCapability } from './pdf-import-capability';
 import { createDocumentForBytes } from './pdf-import-layout';
 import { userSettings } from './user-settings';
+import type { CropCuts, PictureCropValues } from '../engine/picture-crop.ts';
+import type { ObjectPropsRef } from '../engine/object-props';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import type { DocumentInfo, PageInfo, PageDef, SectionDef, PageBorderFillSettings, EndnoteShapeSettings, NoteEditInfo, CursorRect, HitTestResult, BodyFootnoteMarkerHit, FootnoteAtCursorResult, DeleteFootnoteResult, LineInfo, TableDimensions, CellInfo, CellBbox, CellProperties, TableProperties, DocumentPosition, MoveVerticalResult, SelectionRect, CharProperties, ParaProperties, CellPathEntry, CellPathLike, NavContextEntry, FieldInfoResult, BookmarkInfo, ControlPlace, NearestControl, LayerRenderProfile, PageLayerTree, CanvasKitDocumentPreflight } from './types';
@@ -4273,6 +4275,27 @@ export class WasmBridge {
   discardPictureTransform(id: number): void {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     (this.doc as any).discardPictureTransform(id);
+  }
+
+  /** The full size and the crop of a picture, or the reason why it cannot get a crop. */
+  getPictureCrop(target: ObjectPropsRef): PictureCropValues | { reason: string } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getPictureCrop(JSON.stringify(target)));
+  }
+
+  /** The full picture, also its cropped parts, in a format that a browser can show. */
+  getPictureCropImage(target: ObjectPropsRef): Uint8Array {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return this.doc.getPictureCropImage(JSON.stringify(target));
+  }
+
+  /** Cuts a picture. `shownWidth` and `shownHeight` are its size on the page in HWPUNIT. */
+  cropPicture(
+    target: ObjectPropsRef,
+    crop: CropCuts & { shownWidth?: number; shownHeight?: number },
+  ): { ok: boolean; changed: boolean } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.cropPicture(JSON.stringify(target), JSON.stringify(crop)));
   }
 
   saveSnapshot(): number {

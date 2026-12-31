@@ -1479,11 +1479,20 @@ function setupEventListeners(): void {
     }
   };
   if (rotateGroup) {
+    const pictureButtons = rotateGroup.querySelectorAll<HTMLElement>('.tb-picture-only');
     eventBus.on('picture-object-selection-changed', (selected) => {
       pictureObjectSelected = selected as boolean;
+      // Only one picture can get a crop. Shapes and charts can only turn.
+      const isPicture = !!selected && !inputHandler?.isMultiPictureSelection()
+        && inputHandler?.getSelectedPictureRef()?.type === 'image';
+      for (const button of pictureButtons) button.hidden = !isPicture;
       syncRotateGroup();
     });
   }
+  eventBus.on('picture-crop-mode-changed', (active) => {
+    const button = document.querySelector('.tb-btn[data-cmd="insert:picture-crop"]');
+    button?.setAttribute('aria-pressed', String(active));
+  });
   // What the keys do in a drag of a handle or in a crop.
   const objectHint = document.getElementById('sb-object-hint');
   eventBus.on('object-hint-changed', (text) => {

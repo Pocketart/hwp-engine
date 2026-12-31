@@ -1227,4 +1227,10 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("put_picture_in_text"),
         "The shared function puts the picture into the paragraph and drops the bytes of the section.",
     ),
+    (
+        "commands/object_ops/picture_crop.rs",
+        "crop_picture_native",
+        Exempt::DelegatesTo("set_picture_props_at"),
+        "The setter of the picture properties writes the crop and drops the bytes of the section.",
+    ),
 ];

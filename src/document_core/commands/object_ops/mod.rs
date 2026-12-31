@@ -14,6 +14,7 @@ mod footnote_shape;
 mod inline_picture;
 mod note;
 mod picture;
+mod picture_crop;
 mod picture_inline_migration;
 /// 개체 속성 JSON 입구 검사 (#9019).
 mod props_check;

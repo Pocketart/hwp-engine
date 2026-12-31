@@ -368,6 +368,10 @@ function clearPictureSelectionRender(this: any): void {
 }
 
 export function renderPictureObjectSelection(this: any): void {
+  if (this.pictureCrop?.isActive) {
+    this.pictureCrop.refresh();
+    return;
+  }
   if (!this.pictureObjectRenderer) return;
 
   // 다중 선택: 합산 bbox로 핸들 표시

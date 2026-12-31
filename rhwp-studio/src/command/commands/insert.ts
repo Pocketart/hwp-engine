@@ -595,6 +595,22 @@ export const insertCommands: CommandDef[] = [
       }
     },
   },
+  {
+    id: 'insert:picture-crop',
+    label: t('command.insert.pictureCrop.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      services.getInputHandler()?.pictureCrop.toggle();
+    },
+  },
+  {
+    id: 'insert:picture-crop-reset',
+    label: t('command.insert.pictureCropReset.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      services.getInputHandler()?.pictureCrop.reset();
+    },
+  },
   // ─── 회전/대칭 ──────────────────────────────────
   {
     id: 'insert:rotate-cw',

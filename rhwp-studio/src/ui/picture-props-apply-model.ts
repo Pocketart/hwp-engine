@@ -147,6 +147,8 @@ export interface PicturePropsApplyForm {
   };
   image: {
     scale?: { x: string; y: string };
+    /** The size of the full picture in the units of the crop. Without it, a crop does not change the frame. */
+    fullSize?: { width: number; height: number };
     crop?: RawBoxValues;
     padding?: RawBoxValues;
     effectControlsPresent: boolean;
@@ -201,6 +203,11 @@ function untouchedMm(raw: string | undefined, current: number): boolean {
   // -1 HWPUNIT displays as "-0.00", but parsing the input normalizes it to zero.
   // Compare rounded numeric values so an untouched negative offset is preserved.
   return Number(numberOr(raw, 0).toFixed(2)) === Number(displayedMm(current));
+}
+
+/** The scale of a picture as its field shows it. The dialog and the check for a change use the same text. */
+export function displayedPercent(size: number, original: number): string {
+  return ((size / original) * 100).toFixed(2);
 }
 
 function addChangedSize(
@@ -488,10 +495,33 @@ function appendImageScale(
   if (form.common.sizeProtect || !form.image.scale || !(props.originalWidth > 0)) return;
   const scaleX = Math.max(1, Math.min(1000, numberOr(form.image.scale.x, 100)));
   const scaleY = Math.max(1, Math.min(1000, numberOr(form.image.scale.y, 100)));
-  const width = Math.round(props.originalWidth * scaleX / 100);
-  const height = Math.round(props.originalHeight * scaleY / 100);
-  addChanged(patch, 'width', width, props.width);
-  addChanged(patch, 'height', height, props.height);
+  // The text has two decimals. A scale that the user did not change must not change the size by its rounding.
+  if (scaleX !== Number(displayedPercent(props.width, props.originalWidth))) {
+    addChanged(patch, 'width', Math.round(props.originalWidth * scaleX / 100), props.width);
+  }
+  if (scaleY !== Number(displayedPercent(props.height, props.originalHeight))) {
+    addChanged(patch, 'height', Math.round(props.originalHeight * scaleY / 100), props.height);
+  }
+}
+
+/** A crop makes the frame smaller. Without this, the visible part gets the size of the full picture. */
+function appendCroppedSize(
+  patch: PicturePropsPatch,
+  props: PictureProperties,
+  form: PicturePropsApplyForm,
+): void {
+  const full = form.image.fullSize;
+  if (!full || form.common.sizeProtect) return;
+  const sides = [
+    ['width', 'cropLeft', 'cropRight'],
+    ['height', 'cropTop', 'cropBottom'],
+  ] as const;
+  for (const [size, near, far] of sides) {
+    if (size in patch || !(near in patch || far in patch)) continue;
+    const before = full[size] - (props[near] ?? 0) - (props[far] ?? 0);
+    const after = full[size] - Number(patch[near] ?? props[near] ?? 0) - Number(patch[far] ?? props[far] ?? 0);
+    if (before > 0 && after > 0) patch[size] = Math.max(1, Math.round(props[size] * after / before));
+  }
 }
 
 function appendImageBox(
@@ -501,10 +531,10 @@ function appendImageBox(
   current: readonly [number, number, number, number],
 ): void {
   if (!values) return;
-  addChanged(patch, keys[0], Math.max(0, mmToHwp(values.left)), current[0]);
-  addChanged(patch, keys[1], Math.max(0, mmToHwp(values.top)), current[1]);
-  addChanged(patch, keys[2], Math.max(0, mmToHwp(values.right)), current[2]);
-  addChanged(patch, keys[3], Math.max(0, mmToHwp(values.bottom)), current[3]);
+  addChangedSize(patch, keys[0], values.left, current[0]);
+  addChangedSize(patch, keys[1], values.top, current[1]);
+  addChangedSize(patch, keys[2], values.right, current[2]);
+  addChangedSize(patch, keys[3], values.bottom, current[3]);
 }
 
 function appendImageEffects(
@@ -546,6 +576,7 @@ function appendImagePatch(
     ['cropLeft', 'cropTop', 'cropRight', 'cropBottom'],
     [props.cropLeft ?? 0, props.cropTop ?? 0, props.cropRight ?? 0, props.cropBottom ?? 0],
   );
+  appendCroppedSize(patch, props, form);
   appendImageBox(
     patch,
     form.image.padding,

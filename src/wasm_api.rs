@@ -9816,6 +9816,27 @@ impl HwpDocument {
         self.discard_picture_transform_native(id);
     }
 
+    /// The full size and the crop of a picture as JSON, or the `reason` why it cannot get a crop.
+    #[wasm_bindgen(js_name = getPictureCrop)]
+    pub fn get_picture_crop(&self, target_json: &str) -> Result<String, JsValue> {
+        self.get_picture_crop_native(target_json)
+            .map_err(|e| e.into())
+    }
+
+    /// The full picture, also its cropped parts, in a format that a browser can show.
+    #[wasm_bindgen(js_name = getPictureCropImage)]
+    pub fn get_picture_crop_image(&self, target_json: &str) -> Result<Vec<u8>, JsValue> {
+        self.get_picture_crop_image_native(target_json)
+            .map_err(|e| e.into())
+    }
+
+    /// Cuts a picture. The visible part keeps its scale and its place, and the file keeps the full picture.
+    #[wasm_bindgen(js_name = cropPicture)]
+    pub fn crop_picture(&mut self, target_json: &str, crop_json: &str) -> Result<String, JsValue> {
+        self.crop_picture_native(target_json, crop_json)
+            .map_err(|e| e.into())
+    }
+
     /// Puts a picture into the text at the caret, as one large letter. `path_json` names the cell or the text box,
     /// and `[]` is the body. `caret` counts letters and inline objects.
     ///

@@ -11,8 +11,8 @@ use crate::model::shape::{CommonObjAttr, ShapeComponentAttr, ShapeObject};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-#[derive(Clone, Debug, serde::Deserialize)]
-struct CellStep {
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct CellStep {
     #[serde(rename = "controlIndex", alias = "controlIdx")]
     control: usize,
     #[serde(rename = "cellIndex", alias = "cellIdx")]
@@ -23,23 +23,46 @@ struct CellStep {
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct HeaderFooter {
+pub(crate) struct HeaderFooter {
     kind: String,
-    outer_para_idx: usize,
-    outer_control_idx: usize,
+    pub(crate) outer_para_idx: usize,
+    pub(crate) outer_control_idx: usize,
 }
 
+/// The place of a picture in the document, as the editor names it.
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Target {
-    sec: usize,
-    ppi: usize,
-    ci: usize,
+pub(crate) struct Target {
+    pub(crate) sec: usize,
+    pub(crate) ppi: usize,
+    pub(crate) ci: usize,
     #[serde(default)]
-    cell_path: Vec<CellStep>,
-    header_footer: Option<HeaderFooter>,
+    pub(crate) cell_path: Vec<CellStep>,
+    pub(crate) header_footer: Option<HeaderFooter>,
     // 다중 선택에서는 구역마다 마지막 그림 핸들 하나가 본문 줄을 소유한다.
     preserve_body_rows: Option<bool>,
+}
+
+impl Target {
+    pub(crate) fn parse(json: &str) -> Result<Self, HwpError> {
+        let target: Self = serde_json::from_str(json)
+            .map_err(|_| error("그림 변환 경로 JSON이 올바르지 않습니다"))?;
+        if target.header_footer.is_some() && !target.cell_path.is_empty() {
+            return Err(error("머리말/꼬리말과 셀 경로를 동시에 지정할 수 없습니다"));
+        }
+        Ok(target)
+    }
+
+    fn path(&self) -> Vec<(usize, usize, usize)> {
+        self.cell_path
+            .iter()
+            .map(|step| (step.control, step.cell, step.paragraph))
+            .collect()
+    }
+
+    pub(crate) fn cell_path_json(&self) -> String {
+        serde_json::to_string(&self.cell_path).unwrap_or_default()
+    }
 }
 
 /// 그림 크기 변경의 배제 띠와 줄 전진이 새로 발행한 저장 줄 및 출처.
@@ -221,12 +244,52 @@ fn identity(picture: &Picture) -> (u32, u32, u16) {
 }
 
 impl DocumentCore {
-    fn picture_transform_target(&mut self, target: &Target) -> Result<&mut Picture, HwpError> {
+    /// The picture at this place, to read it.
+    pub(crate) fn picture_transform_target_ref(
+        &self,
+        target: &Target,
+    ) -> Result<&Picture, HwpError> {
+        let body = || {
+            self.document
+                .sections
+                .get(target.sec)
+                .ok_or_else(|| error("그림 변환 구역이 없습니다"))
+        };
+        let paragraph = if let Some(hf) = &target.header_footer {
+            let control = body()?
+                .paragraphs
+                .get(hf.outer_para_idx)
+                .and_then(|p| p.controls.get(hf.outer_control_idx))
+                .ok_or_else(|| error("머리말/꼬리말 경로가 없습니다"))?;
+            let paragraphs = match control {
+                Control::Header(h) if hf.kind == "header" => &h.paragraphs,
+                Control::Footer(f) if hf.kind == "footer" => &f.paragraphs,
+                _ => return Err(error("머리말/꼬리말 종류가 다릅니다")),
+            };
+            paragraphs
+                .get(target.ppi)
+                .ok_or_else(|| error("머리말/꼬리말 문단이 없습니다"))?
+        } else if target.cell_path.is_empty() {
+            return self.resolve_picture_control_ref(target.sec, target.ppi, target.ci);
+        } else {
+            self.resolve_paragraph_by_path(target.sec, target.ppi, &target.path())?
+        };
+        match paragraph.controls.get(target.ci) {
+            Some(Control::Picture(p)) => Ok(p),
+            Some(Control::Shape(s)) => match s.as_ref() {
+                ShapeObject::Picture(p) => Ok(p),
+                _ => Err(error("변환 복원 대상이 그림이 아닙니다")),
+            },
+            _ => Err(error("변환 복원 대상이 그림이 아닙니다")),
+        }
+    }
+
+    pub(crate) fn picture_transform_target(
+        &mut self,
+        target: &Target,
+    ) -> Result<&mut Picture, HwpError> {
         if target.header_footer.is_none() && target.cell_path.is_empty() {
             return self.resolve_picture_control_mut(target.sec, target.ppi, target.ci);
-        }
-        if target.header_footer.is_some() && !target.cell_path.is_empty() {
-            return Err(error("머리말/꼬리말과 셀 경로를 동시에 지정할 수 없습니다"));
         }
         let section = self
             .document
@@ -248,12 +311,7 @@ impl DocumentCore {
                 .get_mut(target.ppi)
                 .ok_or_else(|| error("머리말/꼬리말 문단이 없습니다"))?
         } else {
-            let path: Vec<_> = target
-                .cell_path
-                .iter()
-                .map(|p| (p.control, p.cell, p.paragraph))
-                .collect();
-            Self::resolve_cell_paragraph_mut(section, target.ppi, &path)?
+            Self::resolve_cell_paragraph_mut(section, target.ppi, &target.path())?
         };
         match paragraph.controls.get_mut(target.ci) {
             Some(Control::Picture(p)) => Ok(p),
@@ -274,8 +332,7 @@ impl DocumentCore {
             .next_picture_transform_id
             .checked_add(1)
             .ok_or_else(|| error("그림 변환 ID 소진"))?;
-        let target: Target = serde_json::from_str(target_json)
-            .map_err(|_| error("그림 변환 경로 JSON이 올바르지 않습니다"))?;
+        let target = Target::parse(target_json)?;
         let picture = self.picture_transform_target(&target)?;
         let mut capture = PictureTransformCapture {
             identity: identity(picture),

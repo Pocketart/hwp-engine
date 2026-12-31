@@ -55,7 +55,7 @@ pub(super) fn picture_band_geometry(
 }
 
 impl DocumentCore {
-    fn resolve_picture_control_ref(
+    pub(crate) fn resolve_picture_control_ref(
         &self,
         section_idx: usize,
         parent_para_idx: usize,

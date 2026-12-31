@@ -18,6 +18,7 @@ import { userSettings } from '@/core/user-settings';
 import { enableDialogDrag } from './dialog-drag';
 import {
   buildPicturePropsPatch,
+  displayedPercent,
   displayedMm,
   resolvePicturePropsApplyTarget,
   type PicturePropsApplyForm,
@@ -227,6 +228,8 @@ export class PicturePropsDialog {
   private picScaleXInput!: HTMLInputElement;
   private picScaleYInput!: HTMLInputElement;
   private picKeepRatioCheck!: HTMLInputElement;
+  /** The size of the full picture in the units of the crop, if the picture can get a crop. */
+  private picFullSize: { width: number; height: number } | undefined;
   private picCropLeftInput!: HTMLInputElement;
   private picCropTopInput!: HTMLInputElement;
   private picCropRightInput!: HTMLInputElement;
@@ -304,6 +307,7 @@ export class PicturePropsDialog {
         this.props = this.wasm.getPictureProperties(sec, para, ci);
       }
     }
+    this.picFullSize = type === 'image' ? this.readFullSize() : undefined;
     this.originalWidth = this.props.width;
     this.originalHeight = this.props.height;
     this.rebuildTabs();
@@ -311,6 +315,18 @@ export class PicturePropsDialog {
     this.switchTab(0);
     document.body.appendChild(this.overlay);
     setTimeout(() => this.widthInput?.select(), 50);
+  }
+
+  private readFullSize(): { width: number; height: number } | undefined {
+    try {
+      const crop = this.wasm.getPictureCrop({
+        sec: this.sec, ppi: this.para, ci: this.cellPath ? this.innerControlIdx : this.ci, type: 'image',
+        cellPath: this.cellPath, headerFooter: this.headerFooter,
+      });
+      return 'reason' in crop ? undefined : { width: crop.width, height: crop.height };
+    } catch {
+      return undefined;
+    }
   }
 
   hide(): void {
@@ -1590,7 +1606,9 @@ export class PicturePropsDialog {
       this.picCropTopInput.value = '0.00';
       this.picCropRightInput.value = '0.00';
       this.picCropBottomInput.value = '0.00';
-      // 효과 초기화
+      // The size is the original one now, and the crop must not change it.
+      this.picFullSize = undefined;
+      // The effects
       if (this.picEffectRadios[0]) this.picEffectRadios[0].checked = true;
       this.picBrightnessInput.value = '0';
       this.picContrastInput.value = '0';
@@ -2045,6 +2063,7 @@ export class PicturePropsDialog {
         scale: this.picScaleXInput
           ? { x: this.picScaleXInput.value, y: this.picScaleYInput?.value ?? '' }
           : undefined,
+        fullSize: this.picFullSize,
         crop: this.picCropLeftInput
           ? {
               left: this.picCropLeftInput.value,
@@ -2396,8 +2415,8 @@ export class PicturePropsDialog {
 
       // 그림 탭 — 확대/축소 비율
       if (this.picScaleXInput && pp.originalWidth > 0) {
-        this.picScaleXInput.value = ((pp.width / pp.originalWidth) * 100).toFixed(2);
-        this.picScaleYInput.value = ((pp.height / pp.originalHeight) * 100).toFixed(2);
+        this.picScaleXInput.value = displayedPercent(pp.width, pp.originalWidth);
+        this.picScaleYInput.value = displayedPercent(pp.height, pp.originalHeight);
       }
       // 그림 탭 — 자르기
       if (this.picCropLeftInput) {

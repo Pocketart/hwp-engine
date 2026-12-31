@@ -50,6 +50,7 @@ import * as _table from './input-handler-table';
 import * as _keyboard from './input-handler-keyboard';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
+import { PictureCropMode } from './picture-crop-mode';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
 import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
@@ -442,6 +443,9 @@ export class InputHandler {
   private polygonOverlay: HTMLDivElement | null = null;
   private polygonMousePos: { x: number; y: number } | null = null;
 
+  /** The crop of the selected picture. The commands `insert:picture-crop` and `insert:picture-crop-reset` use it. */
+  readonly pictureCrop: PictureCropMode;
+
   // 그림/글상자 핸들 드래그 리사이즈 상태
   private isPictureResizeDragging = false;
   private pictureResizeState: {
@@ -587,6 +591,7 @@ export class InputHandler {
     this.fieldMarker = new FieldMarkerRenderer(container, virtualScroll);
     this.selectionRenderer = new SelectionRenderer(container, virtualScroll);
     this.history = new CommandHistory();
+    this.pictureCrop = this.createPictureCrop();
     this.deferredPaginationRunner = new DeferredPaginationRunner(
       wasm,
       (result) => this.completeResumablePagination(result.pageCount),
@@ -871,6 +876,49 @@ export class InputHandler {
     if (this.cursor.isInCellSelectionMode()) this.updateCellSelection();
     if (this.cursor.isInPictureObjectSelection()) this.renderPictureObjectSelection();
     if (this.cursor.isInTableObjectSelection()) this.renderTableObjectSelection();
+  }
+
+  private createPictureCrop(): PictureCropMode {
+    const { container, wasm, eventBus, virtualScroll } = this;
+    const drawSelection = (): void => {
+      if (this.cursor.isInPictureObjectSelection()) this.renderPictureObjectSelection();
+    };
+    const crop = new PictureCropMode({
+      container, wasm, eventBus,
+      zoom: () => this.viewportManager.getZoom(),
+      pageOrigin: (page) => ({
+        x: virtualScroll.getPageLeftResolved(page, container.querySelector('#scroll-content')?.clientWidth ?? 0),
+        y: virtualScroll.getPageOffset(page),
+      }),
+      selectedPicture: () => (this.cursor.isMultiPictureSelection() ? null : this.cursor.getSelectedPictureRef()),
+      boxOf: (ref) => this.findPictureBbox(ref as Parameters<InputHandler['findPictureBbox']>[0]),
+      record: (operationType, change) => {
+        const header = this.cursor.isInHeaderFooter();
+        const inHeader = !!this.cursor.getSelectedPictureRef()?.headerFooter;
+        const position = (inHeader ? null : this.cursor.positionOutsideSelectedPicture()) ?? this.cursor.getPosition();
+        this.executeOperation({
+          kind: 'snapshot',
+          operationType,
+          editContext: header ? {
+            mode: 'headerFooter',
+            sectionIdx: this.cursor.hfSectionIdx,
+            isHeader: this.cursor.headerFooterMode === 'header',
+            applyTo: this.cursor.hfApplyTo,
+            paraIdx: this.cursor.hfParaIdx,
+            charOffset: this.cursor.hfCharOffset,
+            previewPage: this.cursor.hfPreviewPage,
+          } : undefined,
+          operation: (engine) => (change(engine) ? { ...position } : null),
+        });
+      },
+      hideSelection: () => this.pictureObjectRenderer?.clear(),
+      showSelection: drawSelection,
+      focusEditor: () => this.textarea.focus({ preventScroll: true }),
+      sendKey: (event) => { this.textarea.dispatchEvent(new KeyboardEvent(event.type, event)); },
+    });
+    eventBus.on('picture-object-selection-changed', (selected) => { if (!selected) crop.cancel(); });
+    eventBus.on('document-swapped', () => crop.cancel());
+    return crop;
   }
 
   /** 클릭 이벤트 처리 — hitTest로 커서 배치 */
@@ -4754,6 +4802,7 @@ export class InputHandler {
   }
 
   deactivate(): void {
+    this.pictureCrop.cancel();
     this.pointerHover?.reset();
     this.cancelPendingObjectCut?.();
     this.cancelPendingObjectCut = null;
@@ -4807,6 +4856,7 @@ export class InputHandler {
   }
 
   dispose(): void {
+    this.pictureCrop.cancel();
     this.cancelPendingObjectCut?.();
     this.cancelPendingObjectCut = null;
     this.flushDeferredPaginationIfNeeded('before-dispose', false);

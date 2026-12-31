@@ -463,12 +463,14 @@ pub(crate) fn normalize(
         hwpx_cells,
         false,
         false,
+        &mut Vec::new(),
         &crate::storage::Unbounded,
     ) {
         Ok(value) => value,
         Err(never) => match never {},
     }
 }
+/// `changed` gets the places of the paragraphs that are different.
 pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     paragraphs: &[Paragraph],
     styles: &ResolvedStyleSet,
@@ -476,6 +478,7 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     hwpx_cells: bool,
     owned_hwp5_cells: bool,
     hwp5_inline_table_spacing: bool,
+    changed: &mut Vec<usize>,
     storage: &S,
 ) -> Result<Option<Vec<Paragraph>>, S::Error> {
     normalize_in_scope(
@@ -487,6 +490,7 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
             owned_hwp5_cells,
             hwp5_inline_table_spacing,
         },
+        changed,
         storage,
     )
 }
@@ -503,6 +507,7 @@ pub(crate) fn managed_cells_for_export_with_storage<S: crate::storage::Storage>(
         styles,
         dpi,
         MetricScope::ManagedCellsForExport,
+        &mut Vec::new(),
         storage,
     )
 }
@@ -512,6 +517,7 @@ fn normalize_in_scope<S: crate::storage::Storage>(
     styles: &ResolvedStyleSet,
     dpi: f64,
     scope: MetricScope,
+    changed: &mut Vec<usize>,
     storage: &S,
 ) -> Result<Option<Vec<Paragraph>>, S::Error> {
     let mut result = None;
@@ -525,6 +531,7 @@ fn normalize_in_scope<S: crate::storage::Storage>(
                 );
             }
             result.as_mut().unwrap()[index] = projected;
+            storage.push(changed, index)?;
         }
     }
     Ok(result)

@@ -20,8 +20,10 @@
 //! | composition | whether one paragraph of the section has a new geometry | its paragraph |
 //!
 //! A frame is a part of the section in which the saved lines go down. No step moves lines past the
-//! end of a frame. Thus the window starts and ends with a frame, and it has one paragraph more on
-//! each side for the steps that read a neighbour.
+//! end of a frame, and a step moves lines only after a paragraph that it changed. Thus the window
+//! can start and end at the start of a frame. It can also do this where no step changed the height of
+//! an earlier paragraph of the frame. It has one paragraph more on each side for the steps that
+//! read a neighbour.
 //!
 //! The full section is done again if a step that reads or changes the full section has an effect, if
 //! an answer for the full section can be a different one, or if nobody knows the place of the edit.
@@ -54,6 +56,8 @@ struct ParagraphFacts {
     starts_frame: bool,
     /// This paragraph alone is a reason for the copy.
     needs_copy: bool,
+    /// A step can move the lines after this paragraph, up to the end of the frame.
+    moves_lines: bool,
     /// This paragraph alone makes the geometry of the section new.
     new_geometry: bool,
 }
@@ -106,12 +110,32 @@ impl CopyFacts {
         }
     }
 
+    /// The same, for the steps that then move the later lines of the frame.
+    pub(crate) fn moves_lines(&mut self, paragraphs: impl IntoIterator<Item = usize>) {
+        for index in paragraphs {
+            self.paragraphs[index].needs_copy = true;
+            self.paragraphs[index].moves_lines = true;
+        }
+    }
+
+    /// For each paragraph: no step moves its lines because of a paragraph before it.
+    fn starts_unmoved(&self) -> impl Iterator<Item = bool> + '_ {
+        let mut moved = false;
+        self.paragraphs.iter().map(move |facts| {
+            moved &= !facts.starts_frame;
+            let unmoved = !moved;
+            moved |= facts.moves_lines;
+            unmoved
+        })
+    }
+
     /// Call this for each step that can make a new geometry, if it changed something.
     pub(crate) fn new_geometry(&mut self, before: &[Paragraph], after: &[Paragraph]) {
         for (facts, (before, after)) in self.paragraphs.iter_mut().zip(before.iter().zip(after)) {
             if before.line_segs != after.line_segs {
                 facts.new_geometry = true;
                 facts.needs_copy = true;
+                facts.moves_lines = true;
             }
         }
     }
@@ -131,7 +155,11 @@ impl CopyFacts {
             *print = 0;
         }
         if let Some(facts) = self.paragraphs.get_mut(paragraph) {
-            *facts = ParagraphFacts::default();
+            // The later lines of the copy are still where the last run of the steps put them.
+            *facts = ParagraphFacts {
+                moves_lines: facts.moves_lines,
+                ..ParagraphFacts::default()
+            };
         }
     }
 }
@@ -196,12 +224,16 @@ impl CopyWindow {
 
         // The paragraph before the edit reads the first line of the edited one, and the paragraph
         // after it reads the last line.
-        let start = (1..first)
-            .rev()
-            .find(|&index| facts.paragraphs[index].starts_frame);
-        let start = start.unwrap_or(0);
-        let stop = (old_end + 1..old_count).find(|&index| facts.paragraphs[index].starts_frame);
-        let old_stop = stop.unwrap_or(old_count);
+        let (mut start, mut old_stop) = (0, old_count);
+        for (index, unmoved) in facts.starts_unmoved().enumerate() {
+            if unmoved && index < first {
+                start = index;
+            }
+            if unmoved && index > old_end {
+                old_stop = index;
+                break;
+            }
+        }
         let stop = old_stop - old_end + end;
         if start == 0 && stop == count {
             return None;
@@ -256,18 +288,15 @@ impl CopyWindow {
         }
     }
 
-    /// The section still has a copy, or it still has none, and the window has frames of its own.
+    /// The section still has a copy, or it still has none, and no step moves lines into the window
+    /// or out of it.
     pub(crate) fn holds(&self, facts: &CopyFacts, in_window: bool) -> bool {
         let lead = self.kept.start - self.given.start;
         let end = self.kept.end - self.given.start;
         self.has_copy == (in_window || self.needs_copy)
             && facts.unplaced_rows == self.unplaced_rows
-            && [lead, end]
-                .iter()
-                .all(|&index| match facts.paragraphs.get(index) {
-                    Some(paragraph) => index == 0 || paragraph.starts_frame,
-                    None => true,
-                })
+            && (facts.starts_unmoved().enumerate())
+                .all(|(index, unmoved)| unmoved || (index != lead && index != end))
     }
 
     /// Puts the results of the window into the kept copy.

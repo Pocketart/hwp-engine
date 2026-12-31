@@ -7510,6 +7510,7 @@ impl DocumentCore {
                     &self.styles,
                     storage,
                 )?;
+            let mut text_metric_paragraphs = storage.vec(0)?;
             let text_metrics = if !profile.hwp3_layout() {
                 let owned_hwp5_cells = rules.owns_line_cache;
                 crate::renderer::render_normalization::stored_text_metrics::normalize_with_storage(
@@ -7522,6 +7523,7 @@ impl DocumentCore {
                     profile.hwpx_stored_layout() && !profile.hwp5_origin_hwpx(),
                     owned_hwp5_cells,
                     profile.hwp5_stored_pagination_layout() && !profile.session_edited(),
+                    &mut text_metric_paragraphs,
                     storage,
                 )?
             } else {
@@ -7670,21 +7672,21 @@ impl DocumentCore {
             // 자기 자리차지 표 띠에 걸친 저장 줄은 한컴이 띠 끝으로 내리고 같은 저장
             // 프레임의 뒤 사다리를 함께 민다. 측정·배치가 같은 사다리를 소비하도록
             // 렌더 사본의 저장 위치를 그 결과로 바꾼다.
-            let crossing = if (profile.hwp5_stored_pagination_layout()
+            let crossings: Vec<usize> = if (profile.hwp5_stored_pagination_layout()
                 || profile.hwpx_stored_layout())
                 && !profile.session_edited()
             {
-                source_paragraphs.iter().enumerate().position(|(index, paragraph)| {
+                storage.collect(source_paragraphs.iter().enumerate().filter(|(index, paragraph)| {
                     crate::renderer::render_normalization::stored_band_crossing_line::band_crossing_line_shift(
                         paragraph,
-                        next_frame_vpos(source_paragraphs, index),
+                        next_frame_vpos(source_paragraphs, *index),
                     )
                     .is_some()
-                })
+                }).map(|(index, _)| index))?
             } else {
-                None
+                Vec::new()
             };
-            let band_crossing = crossing.is_some();
+            let band_crossing = !crossings.is_empty();
             // Without facts, the next edit gives all paragraphs to the steps again. A document
             // that is only opened keeps none.
             let complete = source_revision > 0
@@ -7704,12 +7706,13 @@ impl DocumentCore {
             );
             facts.needs_copy(
                 (matches.iter().chain(&pushed_square_hosts).chain(&widthless))
-                    .chain(&text_metric_changes)
+                    .chain(&text_metric_paragraphs)
                     .copied()
-                    .chain(inline_frames.iter().map(|(index, _)| *index))
-                    .chain(crossing)
                     .chain(cell_stack)
                     .chain(long_tables.iter().copied()),
+            );
+            facts.moves_lines(
+                (inline_frames.iter().map(|(index, _)| *index)).chain(crossings.iter().copied()),
             );
             for (before, after) in [
                 (Some(source_paragraphs), math_tables.as_deref()),

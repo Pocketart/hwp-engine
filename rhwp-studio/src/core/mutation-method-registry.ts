@@ -61,7 +61,7 @@ export const MUTATING_METHODS: readonly string[] = [
   // 차트 데이터 (#4694) — bin_data_content 슬롯 바이트 변이 (IR 무변경이지만 직렬화 결과가 바뀐다)
   'setChartData', 'setChartDataByIndex',
   // 각주/미주
-  'insertFootnote', 'insertEndnote', 'deleteFootnote', 'applyEndnoteShape',
+  'insertFootnote', 'insertEndnote', 'deleteFootnote', 'applyEndnoteShape', 'applyFootnoteShape',
   'insertTextInFootnote', 'deleteTextInFootnote', 'splitParagraphInFootnote',
   'mergeParagraphInFootnote', 'applyParaFormatInFootnote',
   // 붙여넣기
@@ -78,7 +78,8 @@ export const MUTATING_METHODS: readonly string[] = [
   'applyCellStyle', 'applyCellStyleByPath', 'createNumbering', 'ensureDefaultNumbering', 'ensureDefaultBullet',
   'findOrCreateFontId', 'findOrCreateFontIdForLang',
   // 머리말/꼬리말
-  'createHeaderFooter', 'deleteHeaderFooter', 'setPageHideOnPage',
+  'createHeaderFooter', 'deleteHeaderFooter', 'setPageHideOnPage', 'setPageNumberPosition', 'splitSection',
+  'insertRuby', 'insertCharOverlap', 'insertPageCode', 'setDocumentSummary', 'eraseControlCodes',
   'insertTextInHeaderFooter', 'deleteTextInHeaderFooter', 'replaceRangeInHeaderFooter',
   'splitParagraphInHeaderFooter', 'mergeParagraphInHeaderFooter',
   'applyCharFormatInHeaderFooter', 'applyParaFormatInHf', 'insertFieldInHf', 'applyHfTemplate',
@@ -101,7 +102,7 @@ export const EXCLUDED_NON_DOCUMENT: readonly string[] = [
   'createNewDocument', // 수명주기 — 히스토리는 deactivate 에서 별도 초기화
   'clearLayerResourceCache', // 렌더 캐시
   'clearClipboard', // the clipboard of the editor, not a part of the document
-  'setShowParagraphMarks', 'setShowControlCodes', 'setShowTransparentBorders', // 표시 토글
+  'setShowParagraphMarks', 'setShowControlCodes', 'setShowTransparentBorders', 'setShowPictures', // Display only
   'setClipEnabled', // 렌더 클립 옵션
   'setFontEnvironment', // 문서 IR·저장 줄·편집 히스토리를 바꾸지 않는 렌더 글꼴 환경
   'setActiveField', 'setActiveFieldAt', 'clearActiveField', // 편집 세션 상태 (직렬화 비대상)

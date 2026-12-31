@@ -15,6 +15,7 @@ import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-reque
 import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric-session';
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
+import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
 import { memoAnchorMatchesTarget, type MemoAnchor } from './memo';
 import { MemoEditError, requireMemoSuccess, memoTargetPath, type MemoInfo } from './memo-editor';
@@ -28,7 +29,7 @@ import type { CropCuts, PictureCropValues } from '../engine/picture-crop.ts';
 import type { ObjectPropsRef } from '../engine/object-props';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import type { DocumentInfo, PageInfo, PageDef, SectionDef, PageBorderFillSettings, EndnoteShapeSettings, NoteEditInfo, CursorRect, HitTestResult, BodyFootnoteMarkerHit, FootnoteAtCursorResult, DeleteFootnoteResult, LineInfo, TableDimensions, CellInfo, CellBbox, CellProperties, TableProperties, DocumentPosition, MoveVerticalResult, SelectionRect, CharProperties, ParaProperties, CellPathEntry, CellPathLike, NavContextEntry, FieldInfoResult, BookmarkInfo, ControlPlace, NearestControl, LayerRenderProfile, PageLayerTree, CanvasKitDocumentPreflight } from './types';
+import type { DocumentInfo, PageInfo, PageDef, SectionDef, PageBorderFillSettings, EndnoteShapeSettings, NoteEditInfo, PageNumberPlace, TextPlace, DocumentSummary, CursorRect, HitTestResult, BodyFootnoteMarkerHit, FootnoteAtCursorResult, DeleteFootnoteResult, LineInfo, TableDimensions, CellInfo, CellBbox, CellProperties, TableProperties, DocumentPosition, MoveVerticalResult, SelectionRect, CharProperties, ParaProperties, CellPathEntry, CellPathLike, NavContextEntry, FieldInfoResult, BookmarkInfo, ControlPlace, NearestControl, LayerRenderProfile, PageLayerTree, CanvasKitDocumentPreflight } from './types';
 import { parseCanvasKitDocumentPreflight } from './canvaskit-document-preflight';
 import { LayerResourceStore } from './layer-resource-store';
 import { readScreenPageChanges, type ScreenPageChanges } from './screen-page-changes';
@@ -817,6 +818,8 @@ export class WasmBridge {
       this.doc = HwpDocument.createEmpty();
     }
     const info: DocumentInfo = JSON.parse(this.doc.createBlankDocument());
+    // The blank document of the engine has the name and the time of the person who made it.
+    this.setDocumentSummary(newDocumentSummary(new Date()));
     this.ensureParagraphStableIds();
     this._fileName = '새 문서.hwp';
     this._currentFileHandle = null;
@@ -3499,6 +3502,16 @@ export class WasmBridge {
     return JSON.parse((this.doc as any).getEndnoteShape(sec));
   }
 
+  getFootnoteShape(sec: number): EndnoteShapeSettings {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getFootnoteShape(sec));
+  }
+
+  applyFootnoteShape(sec: number, settings: EndnoteShapeSettings): { ok: boolean } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.applyFootnoteShape(sec, JSON.stringify(settings)));
+  }
+
   applyEndnoteShape(sec: number, settings: EndnoteShapeSettings): { ok: boolean } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse((this.doc as any).applyEndnoteShape(sec, JSON.stringify(settings)));
@@ -4645,6 +4658,101 @@ export class WasmBridge {
   getHeaderFooterList(currentSectionIdx: number, currentIsHeader: boolean, currentApplyTo: number): { ok: boolean; items: { sectionIdx: number; isHeader: boolean; applyTo: number; label: string }[]; currentIndex: number } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.getHeaderFooterList(currentSectionIdx, currentIsHeader, currentApplyTo));
+  }
+
+  /** A place in the text for the functions below. A path leads into a cell or a text box. */
+  private composeAt(name: 'insertRuby' | 'insertCharOverlap', at: TextPlace, value: object): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    const json = JSON.stringify(value);
+    if (at.path) this.doc[`${name}ByPath`](at.section, at.para, at.path, at.offset, json);
+    else this.doc[name](at.section, at.para, at.offset, json);
+  }
+
+  /** Small text above or below a word: Hancom's 덧말. The offset counts the characters of the text. */
+  insertRuby(at: TextPlace, value: { mainText: string; rubyText: string; below: boolean; styleId: number | null }): void {
+    this.composeAt('insertRuby', at, value);
+  }
+
+  /** Characters in a circle or a box: Hancom's 글자 겹치기. */
+  insertCharOverlap(at: TextPlace, value: { text: string; shape: number; innerSize: number; overlap: boolean }): void {
+    this.composeAt('insertCharOverlap', at, value);
+  }
+
+  /** The number of this page or the count of all pages, as a code that stays correct. Only in the body text. */
+  insertPageCode(sec: number, para: number, offset: number, kind: 'current' | 'total'): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    let root = para;
+    for (let i = 0; i < sec; i++) root += this.doc.getParagraphCount(i);
+    // The engine takes a place in the stream of the file, where a control has eight units. Find the first one of the character.
+    const charAt = (pos: number): number => JSON.parse(this.doc!.getCharIndexAtStreamPos(0, root, pos)).charIndex;
+    let low = 0;
+    let high = 1;
+    while (charAt(high) < offset) {
+      if (high > 1 << 24) throw new Error('캐럿 위치를 찾을 수 없습니다');
+      high *= 2;
+    }
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (charAt(middle) < offset) low = middle + 1;
+      else high = middle;
+    }
+    const result = JSON.parse(this.doc.insertAutoNumberAtCursor(0, root, low, kind));
+    if (!result.ok) throw new Error(result.reason ?? '번호를 넣을 수 없습니다');
+  }
+
+  getDocumentSummary(): DocumentSummary {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getDocumentSummary());
+  }
+
+  setDocumentSummary(changes: Partial<DocumentSummary>): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setDocumentSummary(JSON.stringify(changes));
+  }
+
+  getObjectCount(): { tables: number; pictures: number; textBoxes: number } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getObjectCount());
+  }
+
+  /** All text of the document. A paragraph ends with CR LF. */
+  getDocumentText(): string {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getTextFileUnicode());
+  }
+
+  /** The places of control codes. The kinds have the names of Hancom's list. */
+  getControlCodes(kinds: readonly string[]): { kind: string }[] {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getControlCodes(JSON.stringify(kinds)));
+  }
+
+  /** Removes all control codes of these kinds. Returns their number. */
+  eraseControlCodes(kinds: readonly string[]): number {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.eraseControlCodes(JSON.stringify(kinds), 'null')).count;
+  }
+
+  /** Shows the pictures, or a grey box at the place of each picture. The document stays the same. */
+  setShowPictures(on: boolean): void {
+    this.doc?.setShowPictures(on);
+  }
+
+  /** A new section starts at the caret, on a new page. It has the page setup of the section before it. */
+  splitSection(sec: number, para: number, charOffset: number): { section: number; para: number; charOffset: number } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.splitSection(sec, para, charOffset));
+  }
+
+  getPageNumberPosition(sec: number): PageNumberPlace | null {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    const now = JSON.parse(this.doc.getPageNumberPosition(sec));
+    return now.exists ? { position: now.position, format: now.format, dash: now.dash } : null;
+  }
+
+  setPageNumberPosition(sec: number, place: PageNumberPlace): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setPageNumberPosition(sec, place.position, place.format, place.dash);
   }
 
   /** What this page hides. The number of the page counts from 0 in the whole document. */

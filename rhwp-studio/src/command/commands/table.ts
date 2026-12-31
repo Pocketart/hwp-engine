@@ -18,6 +18,7 @@ import {
   type TableDeleteRowColumnMode,
   type TableInsertRowColumnMode,
 } from '@/ui/table-row-column-dialog';
+import { showToast } from '@/ui/toast';
 import { t } from '../../i18n/index.ts';
 import { clampedCellAfterDelete } from '@/engine/table-cell-clamp';
 import { positionInParentCell, withCellPathTarget } from '@/engine/cell-block-format';
@@ -200,6 +201,33 @@ function blockCalcCommand(
       } catch (err) {
         console.warn(`[${id}] 블록 계산 실패:`, err);
       }
+    },
+  };
+}
+
+/** 표 > 쉬운 계산식: the numbers at the left of the cell or above it. The cell of the caret gets the result. */
+function easyFormulaCommand(id: string, label: string, formula: string): CommandDef {
+  return {
+    id,
+    label,
+    canExecute: inTable,
+    execute(services) {
+      const ih = services.getInputHandler();
+      const pos = ih?.getCursorPosition();
+      if (!ih || pos?.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined || isNestedPath(pos.cellPath)) return;
+      const { sectionIndex: sec, parentParaIndex: para, controlIndex: control } = pos;
+      const calculate = (wasm: CommandServices['wasm'], write: boolean): boolean => {
+        const cell = wasm.getCellInfo(sec, para, control, pos.cellIndex!);
+        return JSON.parse(wasm.evaluateTableFormula(sec, para, control, cell.row, cell.col, formula, write)).ok;
+      };
+      let ready = false;
+      try { ready = calculate(services.wasm, false); } catch { /* There is no number. */ }
+      if (!ready) { showToast({ message: t('toast.formulaNeedsNumbers') }); return; }
+      ih.executeOperation({
+        kind: 'snapshot',
+        operationType: 'tableEasyFormula',
+        operation: (wasm) => (calculate(wasm, true) ? { ...pos, cellParaIndex: 0, charOffset: 0, cellPath: undefined } : null),
+      });
     },
   };
 }
@@ -1012,6 +1040,7 @@ export const tableCommands: CommandDef[] = [
   },
   {
     id: 'table:formula',
+    opensDialog: true,
     label: t('command.table.formula.registryLabel'),
     shortcutLabel: 'Ctrl+M,F',
     canExecute: inTable,
@@ -1019,6 +1048,7 @@ export const tableCommands: CommandDef[] = [
   },
   {
     id: 'table:block-formula',
+    opensDialog: true,
     label: t('command.table.blockFormula.label'),
     canExecute: inTable,
     execute(services) { openFormulaDialog(services); },
@@ -1026,6 +1056,12 @@ export const tableCommands: CommandDef[] = [
   blockCalcCommand('table:block-sum', t('command.table.blockSum.label'), 'SUM', 'Ctrl+Shift+S'),
   blockCalcCommand('table:block-avg', t('command.table.blockAvg.label'), 'AVERAGE', 'Ctrl+Shift+A'),
   blockCalcCommand('table:block-product', t('command.table.blockProduct.label'), 'PRODUCT', 'Ctrl+Shift+P'),
+  easyFormulaCommand('table:row-sum', t('command.table.rowSum.label'), '=SUM(LEFT)'),
+  easyFormulaCommand('table:column-sum', t('command.table.columnSum.label'), '=SUM(ABOVE)'),
+  easyFormulaCommand('table:row-average', t('command.table.rowAverage.label'), '=AVERAGE(LEFT)'),
+  easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)'),
+  easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)'),
+  easyFormulaCommand('table:column-product', t('command.table.columnProduct.label'), '=PRODUCT(ABOVE)'),
   {
     id: 'table:thousand-sep',
     label: t('command.table.thousandSep.label'),

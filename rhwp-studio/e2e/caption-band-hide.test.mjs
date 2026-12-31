@@ -104,7 +104,12 @@ runTest('Captions, the line across a paragraph and hidden parts of a page', asyn
   await settle(page);
   const hides = () => page.evaluate(() => [0, 1].map((one) => window.__wasm.getPageHide(one)));
   assert(await page.evaluate(() => window.__wasm.pageCount) === 2, 'two pages');
-  await choose(page, 'page:hide-current');
+  // 감추기 of the menu has its own test. This command is in the search only.
+  const hideBoth = async () => {
+    await page.evaluate(() => window.__inputHandler.dispatcher.dispatch('page:hide-current'));
+    await settle(page);
+  };
+  await hideBoth();
   let now = await hides();
   assert(now[1].hideHeader && now[1].hideFooter && !now[1].hidePageNum, `the page of the caret hides both: ${JSON.stringify(now)}`);
   assert(!now[0].hideHeader && !now[0].hideFooter, 'the other page shows them');
@@ -119,7 +124,7 @@ runTest('Captions, the line across a paragraph and hidden parts of a page', asyn
   await undo(page);
   now = await hides();
   assert(!now[1].hideHeader && !now[1].hideFooter, 'undo shows them again');
-  await choose(page, 'page:hide-current');
-  await choose(page, 'page:hide-current');
+  await hideBoth();
+  await hideBoth();
   assert(!(await hides())[1].hideHeader, 'the second time shows them again');
 });

@@ -38,7 +38,8 @@ function columnName(zeroBasedColumn: number): string | null {
   return result;
 }
 
-function cellReference(row: number, col: number): string | null {
+/** The name of a cell in a formula, for example B3. The numbers count from 0. */
+export function cellReference(row: number, col: number): string | null {
   const column = columnName(col);
   if (!column || !Number.isInteger(row) || row < 0) return null;
   return `${column}${row + 1}`;

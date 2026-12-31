@@ -97,6 +97,15 @@ export function lengthField(options: { label: string; max?: number; onChange(mm:
   };
 }
 
+/** A line of text, or some lines. */
+export function textField(options: { label: string; max?: number; lines?: number; onChange(text: string): void }): Field<string> {
+  const input = make(options.lines && options.lines > 1 ? 'textarea' : 'input', 'sp-input');
+  if (options.max) input.maxLength = options.max;
+  if (input instanceof HTMLTextAreaElement) input.rows = options.lines!;
+  input.addEventListener('input', () => options.onChange(input.value));
+  return { element: labelled(options.label, input), set: (text) => { input.value = text; } };
+}
+
 export function selectField<T extends string>(options: { label: string; choices: readonly (readonly [T, string])[]; onChange(value: T): void }): Field<T> & { select: HTMLSelectElement } {
   const select = make('select', 'sp-input');
   for (const [value, text] of options.choices) select.append(new Option(text, value));

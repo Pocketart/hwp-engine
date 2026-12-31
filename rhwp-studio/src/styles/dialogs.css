@@ -624,6 +624,8 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .context-menu {
   position: fixed;
   min-width: 200px;
+  max-height: calc(100dvh - 4px);
+  overflow-y: auto;
   border: 1px solid var(--ui-border-light);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -1273,3 +1275,36 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
   gap: 14px;
   padding: 16px 20px;
 }
+
+/* 쪽 번호 매기기: small pages with a line at the place of the number. */
+.page-number-places { display: grid; grid-template-columns: repeat(5, 1fr); }
+.page-number-places svg { width: auto; height: 34px; }
+.page-number-places .pn-paper { fill: var(--color-surface); stroke: currentColor; opacity: 0.55; }
+.page-number-places .pn-number { fill: currentColor; }
+.page-number-places .sp-option { text-align: center; font-size: var(--font-size-sm); }
+
+.note-shape.active { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+
+/* Dialogs with fields in tabs, long lists of choices and lists of numbers. */
+.form-dialog-part { display: none; flex-direction: column; gap: 12px; }
+.form-dialog-part.active { display: flex; }
+.form-dialog > .dialog-tabs { margin: -16px -20px 0; }
+.form-dialog textarea.sp-input { height: auto; padding-block: 6px; resize: vertical; line-height: 1.5; }
+.form-dialog p { margin: 0; }
+.form-dialog-error:empty { display: none; }
+.form-dialog-error { color: var(--color-danger, #b91c1c); font-size: var(--font-size-sm); }
+.form-dialog > .dialog-btn { align-self: flex-start; }
+.check-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 2px 16px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.info-list { display: grid; grid-template-columns: 1fr auto; gap: 0; margin: 0; }
+.info-list > * { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--ui-border-subtle); }
+.info-list > dt { color: var(--color-text-secondary); }
+.info-list > dd { text-align: end; font-variant-numeric: tabular-nums; }
+.glyph-choice { display: grid; grid-template-columns: repeat(7, 1fr); }
+.glyph-choice .sp-option { min-height: 34px; font-size: 16px; }
+.glyph-choice .sp-option:first-child { font-size: var(--font-size-sm); }

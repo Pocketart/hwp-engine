@@ -57,6 +57,8 @@ const WRONG = ['page:col-left', 'page:col-right'];
 const REPLACED: Record<string, string> = {
   'page:apply-hf-template': 'page:header-footer',
   'insert:picture-props': 'format:object-properties',
+  'insert:endnote-shape': 'insert:footnote-shape',
+  'page:hide-current': 'page:hide',
 };
 /** The old row of formats had these without a command. */
 const OLD_FORMATS = 'bold italic underline strikethrough emboss engrave outline superscript subscript align-split toggle-bullet';
@@ -73,7 +75,8 @@ test('each command of the old page is in a menu', () => {
 
 test('each command of the page exists', () => {
   const folder = join(root, 'src/command/commands');
-  const source = readdirSync(folder).map((file) => readFileSync(join(folder, file), 'utf8')).join('\n');
+  const files = [...readdirSync(folder).map((file) => join(folder, file)), join(root, 'src/view/window-parts.ts')];
+  const source = files.map((file) => readFileSync(file, 'utf8')).join('\n');
   const missing = [...commandsOf(html)].filter((id) => {
     const [group, name] = id.split(':');
     // view.ts and table.ts make some commands from a prefix, for example view:zoom-125

@@ -112,15 +112,11 @@ test('레이아웃 setter 의 {ok:false} 는 도달 불가 — 없는 신호를 
   }
 });
 
-test('미주 모양은 값이 안 바뀌면 뮤테이션도 기록도 하지 않는다', () => {
+test('The dialog of the notes writes nothing, and records nothing, if no value changed', () => {
   const dialogSrc = src('src/ui/endnote-shape-dialog.ts');
-  assert.match(dialogSrc, /const unchanged = \(Object\.keys\(next\)/, '변경 여부를 next 의 전 키로 판정해야 함');
   const block = balancedFrom(dialogSrc, 'operation: (ih) => {', '{');
-  assert.match(block, /if \(unchanged\) return null/, '무변경이면 null 로 기록을 취소해야 함');
-  assert.ok(
-    block.indexOf('if (unchanged) return null') < block.indexOf('apply()'),
-    '무변경 판정은 apply() 앞이어야 함(뮤테이션 자체를 생략)',
-  );
+  const skip = block.indexOf('if (!footnote && !endnote) return null');
+  assert.ok(skip >= 0 && skip < block.indexOf('apply()'), 'the check comes before the change');
 });
 
 test('선택 해제가 뒤따르는 개체 조작은 스냅샷 리프레시를 넘긴다(중복 repaint 방지)', () => {

@@ -8,7 +8,7 @@ import { EquationEditorDialog } from '@/ui/equation-editor-dialog';
 import { EquationPropertiesDialog } from '@/ui/equation-props-dialog';
 import { SymbolsDialog } from '@/ui/symbols-dialog';
 import { BookmarkDialog } from '@/ui/bookmark-dialog';
-import { EndnoteShapeDialog } from '@/ui/endnote-shape-dialog';
+import { NoteShapeDialog, type NoteKind } from '@/ui/endnote-shape-dialog';
 import { FieldInsertDialog } from '@/ui/field-insert-dialog';
 import {
   MAX_FIELD_GUIDE_LEN,
@@ -39,7 +39,6 @@ let equationEditorDialog: EquationEditorDialog | null = null;
 let equationPropsDialog: EquationPropertiesDialog | null = null;
 let symbolsDialog: SymbolsDialog | null = null;
 let bookmarkDialog: BookmarkDialog | null = null;
-let endnoteShapeDialog: EndnoteShapeDialog | null = null;
 let fieldInsertDialog: FieldInsertDialog | null = null;
 
 function enterNoteEditing(
@@ -104,6 +103,18 @@ const captionPlace = (name: keyof typeof CAPTION_PLACES, label: string): Command
   label,
   canExecute: hasCaptionTarget,
   execute: (services) => putCaption(services, CAPTION_PLACES[name]),
+});
+
+const noteShape = (id: string, label: string, kind: NoteKind): CommandDef => ({
+  id,
+  opensDialog: true,
+  label,
+  icon: `icon-${kind}`,
+  canExecute: (ctx) => ctx.hasDocument,
+  execute(services) {
+    const section = services.getInputHandler()?.getPosition().sectionIndex ?? 0;
+    new NoteShapeDialog(services.wasm, services.eventBus, section, kind, services).show();
+  },
 });
 
 export const insertCommands: CommandDef[] = [
@@ -284,19 +295,8 @@ export const insertCommands: CommandDef[] = [
       (ih as any).textarea?.focus();
     },
   },
-  {
-    id: 'insert:endnote-shape',
-    opensDialog: true,
-    label: t('command.insert.endnoteShape.label'),
-    icon: 'icon-endnote',
-    canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const pos = services.getInputHandler()?.getPosition();
-      const sectionIdx = pos?.sectionIndex ?? 0;
-      endnoteShapeDialog = new EndnoteShapeDialog(services.wasm, services.eventBus, sectionIdx, services);
-      endnoteShapeDialog.show();
-    },
-  },
+  noteShape('insert:footnote-shape', t('command.insert.footnoteShape.label'), 'footnote'),
+  noteShape('insert:endnote-shape', t('command.insert.endnoteShape.label'), 'endnote'),
   {
     id: 'insert:symbols',
     opensDialog: true,

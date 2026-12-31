@@ -209,10 +209,7 @@ impl DocumentCore {
             [request.source_start..request.source_end];
         let paths =
             validation::paths(original, &source_request).map_err(|e| invalid(e.to_string()))?;
-        let mut allocator = Allocator {
-            used: used_instance_ids(&self.document),
-            next: 1,
-        };
+        let mut allocator = Allocator::new(used_instance_ids(&self.document));
         let mut paragraphs = Vec::new();
         paragraphs
             .try_reserve_exact(budget.added_paragraphs)

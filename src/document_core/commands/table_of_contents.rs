@@ -581,10 +581,9 @@ impl DocumentCore {
         if missing.is_empty() {
             return;
         }
-        let mut allocator = crate::model::identity::Allocator {
-            used: crate::model::identity::used_instance_ids(&self.document),
-            next: 1,
-        };
+        let mut allocator = crate::model::identity::Allocator::new(
+            crate::model::identity::used_instance_ids(&self.document),
+        );
         for index in missing {
             let target = &mut targets[index];
             let place = target.place.clone();

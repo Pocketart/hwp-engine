@@ -228,3 +228,37 @@ fn a_long_report_has_the_lines_and_the_pages_of_hancom() {
         );
     }
 }
+
+/// The dialog for cross references in Hancom's program does not accept a target with a number of 8 or less.
+#[test]
+fn new_numbers_are_large_enough_for_hancom() {
+    let mut doc = HwpDocument::create_empty();
+    doc.create_blank_document_native().unwrap();
+    doc.insert_text_native(0, 0, 0, "장").unwrap();
+    let styles = &doc.document().doc_info.styles;
+    let first = styles.iter().position(|s| s.local_name == "개요 1");
+    doc.apply_style_native(0, 0, first.unwrap()).unwrap();
+    doc.split_paragraph_native(0, 0, 1, None).unwrap();
+    doc.create_table_native(0, 1, 0, 1, 1).unwrap();
+    let numbers = |doc: &HwpDocument| -> Vec<u32> {
+        let list = paragraphs(doc);
+        let table = list.iter().flat_map(|p| &p.controls).find_map(|control| {
+            let Control::Table(table) = control else {
+                return None;
+            };
+            Some(table.common.instance_id)
+        });
+        vec![list[0].instance_id().unwrap_or(0), table.unwrap()]
+    };
+    // In HWPX, each paragraph gets a number at the save.
+    let [hwpx, _] = saved(&doc);
+    assert!(numbers(&hwpx).iter().all(|number| *number > 8));
+    let options = ContentsOptions {
+        tables: true,
+        ..ContentsOptions::default()
+    };
+    let list = doc.document().sections[0].paragraphs.len();
+    doc.create_table_of_contents_native(0, list - 1, 0, &options)
+        .unwrap();
+    assert!(numbers(&doc).iter().all(|number| *number > 8));
+}

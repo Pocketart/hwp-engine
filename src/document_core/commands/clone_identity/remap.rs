@@ -54,7 +54,7 @@ pub(crate) fn reidentify_clipboard(
 ) -> Result<(), HwpError> {
     let mut used = used_instance_ids(doc);
     used.extend(paragraph_ids(paras)); // clipboard can outlive cut/source deletion
-    let mut allocator = Allocator { used, next: 1 };
+    let mut allocator = Allocator::new(used);
     reidentify_with_allocator(paras, &mut allocator)?;
     // A pasted memo needs its own number and command ids; otherwise two lists
     // would claim the same number in the same document.

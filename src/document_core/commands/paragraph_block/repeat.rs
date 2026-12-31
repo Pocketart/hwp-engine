@@ -110,10 +110,7 @@ impl DocumentCore {
         }
         // Preflight bounded the entire original owned tree and reference arrays.
         // Reuse the shared identity namespaces, reserving the document only once.
-        let mut allocator = Allocator {
-            used: used_instance_ids(&self.document),
-            next: 1,
-        };
+        let mut allocator = Allocator::new(used_instance_ids(&self.document));
         let source = &self.document.sections[request.section_index].paragraphs
             [request.source_start..request.source_end];
         let paths = validation::paths(source, request).map_err(|e| invalid(e.to_string()))?;

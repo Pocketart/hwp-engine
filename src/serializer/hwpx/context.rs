@@ -242,7 +242,7 @@ impl Default for SerializeContext {
             chart_entries: Vec::new(),
             para_page_num_pos_emitted: Some(false),
             native_hwpx_source: false,
-            para_id_counter: 0,
+            para_id_counter: crate::model::identity::FIRST_NEW_ID,
             linked_ids: Default::default(),
             next_paragraph_is_split_copy: false,
             generated_hyperlink_id: u32::MAX,

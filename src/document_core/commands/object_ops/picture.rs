@@ -302,6 +302,21 @@ impl DocumentCore {
         // 세우는 것도 지우는 것도 근거가 없으므로 파싱된 값을 보존한다. HWP5 저장에는
         // `flip` 만 나가고 `rotate_image` 는 HWPX `rotateimage` 의 원천이다.
     }
+    /// Makes the values that a file has for the size, the rotation and the flips of a picture.
+    ///
+    /// Hancom's program writes the scale from the original size to the shown one, and it shows a flip only if the
+    /// matrix has it. The centre is the one of the box around the picture.
+    pub(super) fn refresh_picture_matrix(pic: &mut crate::model::image::Picture) {
+        let shape = &mut pic.shape_attr;
+        shape.raw_rendering.clear();
+        let [sx, b, tx, c, sy, ty] = crate::serializer::shape_scale_matrix(shape);
+        shape.render_tx = shape.offset_x as f64 + tx;
+        shape.render_ty = shape.offset_y as f64 + ty;
+        (shape.render_sx, shape.render_sy) = (sx, sy);
+        (shape.render_b, shape.render_c) = (b, c);
+        shape.rotation_center.x = (pic.common.width / 2) as i32;
+        shape.rotation_center.y = (pic.common.height / 2) as i32;
+    }
     /// A picture from an image of the document, with its own numbers as in the files of Hancom's program.
     pub(super) fn new_embedded_picture(
         &self,
@@ -1216,16 +1231,7 @@ impl DocumentCore {
         // (직렬화기는 `raw_rendering` 이 비어 있을 때만 행렬을 새로 만든다 —
         // src/serializer/control.rs 의 rendering 블록).
         if Self::picture_transform_fingerprint(pic) != transform_before {
-            pic.shape_attr.raw_rendering.clear();
-            // 회전 없는 저장 경로는 이 명시적 행렬을 소비한다. 플래그만 바꾸면
-            // 한컴은 반전 전 그림을 출력하므로 원본 사각형 안의 반전도 기록한다.
-            let [sx, b, tx, c, sy, ty] = pic.shape_attr.local_reflection_matrix();
-            pic.shape_attr.render_tx = pic.shape_attr.offset_x as f64 + tx;
-            pic.shape_attr.render_ty = pic.shape_attr.offset_y as f64 + ty;
-            pic.shape_attr.render_sx = sx;
-            pic.shape_attr.render_sy = sy;
-            pic.shape_attr.render_b = b;
-            pic.shape_attr.render_c = c;
+            Self::refresh_picture_matrix(pic);
         }
 
         // 자르기: HWP 내부 crop은 원본 이미지의 source rect 좌표이고,
@@ -1661,6 +1667,7 @@ impl DocumentCore {
             pic.image_attr.bin_data_id = position_id;
             pic.image_attr.external_path = None;
             pic.set_replacement_size(natural_width_px * 75, natural_height_px * 75);
+            Self::refresh_picture_matrix(pic);
         }
 
         let section = &mut self.document.sections[section_idx];

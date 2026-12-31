@@ -10,6 +10,9 @@ pub(crate) fn external_picture_basename(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or("")
 }
 
+/// The bit in the flips of an object that Hancom's program sets for a new picture: the image turns with its frame.
+const ROTATES_IMAGE: u32 = 0x0008_0000;
+
 /// 그림 개체 (HWPTAG_SHAPE_COMPONENT_PICTURE)
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct Picture {
@@ -86,23 +89,33 @@ impl Picture {
         natural_width_px: u32,
         natural_height_px: u32,
     ) -> Self {
-        let width = common.width;
-        let height = common.height;
-        let img_dim = (natural_width_px * 75, natural_height_px * 75);
+        let (width, height) = (common.width, common.height);
+        let full = |pixels: u32| pixels.saturating_mul(75).min(i32::MAX as u32);
+        let img_dim = (full(natural_width_px), full(natural_height_px));
+        // As in the files of Hancom's program, the original size is the one of the image, and the scale gives the shown one.
+        let original = |full: u32, shown: u32| if full > 0 { full } else { shown };
+        let own = (original(img_dim.0, width), original(img_dim.1, height));
+        let scale = |shown: u32, own: u32| f64::from(shown) / f64::from(own.max(1));
         Self {
             common,
             shape_attr: ShapeComponentAttr {
-                original_width: width,
-                original_height: height,
+                original_width: own.0,
+                original_height: own.1,
                 current_width: width,
                 current_height: height,
                 local_file_version: 1,
-                render_sx: 1.0,
-                render_sy: 1.0,
+                rotation_center: Point {
+                    x: (width / 2) as i32,
+                    y: (height / 2) as i32,
+                },
+                flip: ROTATES_IMAGE,
+                rotate_image: true,
+                render_sx: scale(width, own.0),
+                render_sy: scale(height, own.1),
                 ..Default::default()
             },
-            border_x: [0, 0, width as i32, 0],
-            border_y: [width as i32, height as i32, 0, height as i32],
+            border_x: [0, 0, own.0 as i32, 0],
+            border_y: [own.0 as i32, own.1 as i32, 0, own.1 as i32],
             crop: CropInfo {
                 left: 0,
                 top: 0,
@@ -122,16 +135,33 @@ impl Picture {
         }
     }
 
-    /// 교체한 그림의 전체 자르기 창과 HWP 원본 크기를 같은 단위로 갱신한다.
+    /// Sets the full size of the new image of a replaced picture: the crop, the original size and its corners.
     pub(crate) fn set_replacement_size(&mut self, width: u32, height: u32) {
-        self.img_dim = (width, height);
         self.crop = CropInfo {
             left: 0,
             top: 0,
             right: width as i32,
             bottom: height as i32,
         };
+        self.set_source_size(width, height);
+        let shape = &mut self.shape_attr;
+        let old = (shape.original_width, shape.original_height);
+        if old.0 == 0 || old.1 == 0 {
+            return;
+        }
+        (shape.original_width, shape.original_height) = (width, height);
+        let scale =
+            [(width, old.0), (height, old.1)].map(|(new, old)| f64::from(new) / f64::from(old));
+        for corners in [&mut self.border_x, &mut self.border_y] {
+            for (index, side) in corners.iter_mut().enumerate() {
+                *side = (f64::from(*side) * scale[index % 2]).round() as i32;
+            }
+        }
+    }
 
+    /// Sets the full size of the picture in the units of the crop, for HWPX and for HWP.
+    pub(crate) fn set_source_size(&mut self, width: u32, height: u32) {
+        self.img_dim = (width, height);
         let extra = &mut self.raw_picture_extra;
         // 구형 레코드가 테두리 투명도나 인스턴스 ID에서 끝나면, 생략한 효과 플래그는 0이다.
         if matches!(extra.len(), 1 | 5) {

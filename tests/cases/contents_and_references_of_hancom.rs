@@ -165,6 +165,12 @@ fn is_line_without_text(line: &str) -> bool {
         .any(|text| line.starts_with(text))
 }
 
+fn without_page(line: &str) -> String {
+    let (text, formats) = line.split_once('\n').unwrap();
+    let text = text.rsplit_once("\\t").map_or(text, |(text, _)| text);
+    format!("{text}\n{formats}")
+}
+
 #[test]
 fn an_update_of_the_contents_of_hancom_changes_nothing() {
     for path in CONTENTS {
@@ -224,7 +230,11 @@ fn a_new_table_of_contents_is_equal_to_the_one_of_hancom() {
             .collect();
         assert_eq!(ours.len(), hancom.len(), "{path}");
         for (ours, hancom) in ours.iter().zip(hancom) {
-            if !is_line_without_text(hancom) {
+            // The list is two lines shorter in the document with the empty headings, so a heading can be on the page before.
+            if path == MORE_CASES {
+                let same = without_page(ours) == without_page(hancom);
+                assert!(same || is_line_without_text(hancom), "{path}: {ours}");
+            } else {
                 assert_eq!(ours, hancom, "{path}");
             }
         }

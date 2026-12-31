@@ -15,9 +15,20 @@ canvas,
   direction: ltr;
 }
 
+/* The rail is at the left. Its panel opens beside it. The comments stay at the right of the page, where their lines end. */
+[dir='rtl'] #editor-area { grid-template-columns: [panel] auto [ruler] var(--ruler-column, 20px) [page] minmax(0, 1fr) [comments] auto; }
+
 [dir='rtl'] #side-panel-host {
   direction: rtl;
 }
+
+/* Each button of these groups stands at its real side: the left border, a caption at the right, a page number at the top left. */
+.page-border-preview,
+.tcp-border-preview-wrap,
+.pp-caption-grid,
+.tcp-caption-grid,
+.pp-direction-grid,
+.page-number-places { direction: ltr; }
 
 /* The comparison calls its two documents the left and the right one. The mark of a change has its place from the left edge. */
 .compare-inspector-panes { direction: ltr; }

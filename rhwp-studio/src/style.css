@@ -54,7 +54,7 @@
 :root[data-window-hidden~="rulerHorizontal"] :is(#h-ruler, #ruler-corner) { display: none; }
 :root[data-window-hidden~="rulerVertical"] :is(#v-ruler, #ruler-corner) { display: none; }
 :root[data-window-hidden~="rulerHorizontal"] #editor-area { grid-template-rows: 0 minmax(0, 1fr); }
-:root[data-window-hidden~="rulerVertical"] #editor-area { grid-template-columns: 0 minmax(0, 1fr) auto auto; }
+:root[data-window-hidden~="rulerVertical"] #editor-area { --ruler-column: 0; }
 
 /* ── 처리 중 대기 커서 ────────────────────────────────────
    큰 문서 로딩처럼 빈 화면이 오래 보이는 동안 "일하는 중"을 커서로 알린다.

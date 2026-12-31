@@ -171,6 +171,7 @@ export class PageBorderDialog extends ModalDialog {
     controls.append(lineRow, colorRow, this.checkboxRow(this.immediateCheck), this.checkboxRow(this.borderNoneCheck));
 
     const previewWrap = document.createElement('div');
+    previewWrap.className = 'page-border-preview';
     previewWrap.style.cssText = 'display:grid;grid-template-columns:28px 142px 28px;grid-template-rows:26px 112px 26px;gap:4px;align-items:center;justify-items:center;';
     this.previewSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.previewSvg.setAttribute('viewBox', '0 0 142 112');

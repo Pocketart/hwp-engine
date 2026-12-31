@@ -10,6 +10,7 @@ import type { PluginSidePanelSpec } from '@/plugin/types';
 import { hwpunitToMm, mmToHwpunit, PAPER_SIZES, paperOf } from '../core/paper.ts';
 import { planPageBorder, planPageDef, sectionsOf, type PageChange, type PageScope } from '../core/page-scope.ts';
 import { checkField, choiceField, colorField, grid, lengthField, make, section, selectField } from './panel-controls.ts';
+import { readingKey } from './direction.ts';
 import { t } from '../i18n/index.ts';
 
 const MARGINS = ['marginLeft', 'marginRight', 'marginTop', 'marginBottom', 'marginHeader', 'marginFooter', 'marginGutter'] as const;
@@ -291,7 +292,8 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
       body.scrollTop = 0;
     };
     tabs.addEventListener('keydown', (event) => {
-      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      const key = readingKey(event.key);
+      const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
       if (step === 0) return;
       event.preventDefault();
       const next = (pages.findIndex(({ tab }) => tab === document.activeElement) + step + pages.length) % pages.length;

@@ -48,7 +48,7 @@ fn same_outside_of_text(target: &SharedDocument, now: &Document) -> bool {
         && properties.same(&now.doc_properties)
         && same_info_outside_of_added_styles(&target.doc_info, &now.doc_info)
         && target.bin_data.len() == now.bin_data_content.len()
-        && (target.bin_data.iter().zip(&now.bin_data_content)).all(|(then, now)| then.same(now))
+        && (target.bin_data.iter().zip(&now.bin_data_content)).all(|(then, now)| (**then).same(now))
         && extra_streams.same(&now.extra_streams)
         && hwpx_aux_entries.same(&now.hwpx_aux_entries)
         && is_hwp3_variant.same(&now.is_hwp3_variant)

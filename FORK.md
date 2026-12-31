@@ -82,7 +82,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | If an HWP file declares too little height for a nested table, the table is painted too high. Lines can go below the paper | Known | | Not checked |
 | In Chrome on macOS, Korean letters lose their top strokes if the font file `HBatang.TTF` of Hancom is installed. The file stores wrong boxes for 10,749 of 11,172 letters, and Chrome cuts each letter to its box. The engine uses this font if the font of a document is missing. `HDotum.TTF` has the same wrong boxes | Known | | Not checked |
 | A table keeps its number of pages after most of its text was deleted, because its rows keep their saved height | Known | | Not checked |
-| After an edit in a cell, 19 sample documents have another layout than after a complete new layout. Before the repairs there were 143 | Known | | Not checked |
+| After an edit in a cell, some pages differ from those of a full layout. In 27,340 random edits of short samples, 1,513 in 197 documents do. In 10 documents, the number of pages is different | Known | | Not checked |
 | One letter at the start gives some documents one page more. 34 of 88 sample documents have the page count of Hancom's program after it. Before the repairs there were 26 | Known | | Not checked |
 | The dialogs for fields and hyperlinks use a wrong place after an inline object | Known | | Not checked |
 | A footnote or a bookmark that is added from a table cell uses the number of a wrong paragraph | Known | | Not checked |
@@ -150,13 +150,14 @@ Each change of the engine is one commit with a test that fails without it. The f
 | An undo or a redo makes only the changed paragraphs again, and resolves no styles | Done | Undo, 252 pages: 143 → 20 ms. Redo: 62 → 21 ms | `807408e559`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
 | The engine keeps the measurements of the tables with the rules for the saved layout and without them. A paste turns these rules off, and its undo turns them on again | Done | After a format, 252 pages: the undo of a paste 84 → 52 ms, and each later paste 68 → 37 ms | `69396ef40b`: `an_undo_makes_only_the_changed_paragraphs_again.rs` | Not checked |
 | The editor waits for all pages after a Return in body text. A trial that lays out the visible page first made the next letter slower | Known | | | Not checked |
-| A Return at the start of a long section still lays out all pages after it. An edit in one giant table still lays out the full table | Known | | | Not checked |
+| After an edit that moves lines, the engine lays out only the pages near it. It stops where a page starts as before, and takes the pages after it from the last layout | Done | A Return, 252 pages: 21.3 → 6.4 ms, and 2,960 → 113 paragraphs. Bold: 22.1 → 7.4 ms. With the paint in the browser: 24 → 10 ms for both, and 21 → 9.4 ms for a new row. An edit that lays out all pages is 3 to 9 % slower | `325726af2e`: `an_edit_keeps_the_pages_after_it.rs` | Not checked |
+| In a section with endnotes, an edit that moves lines still lays out all pages after it. An edit in one giant table still lays out the full table. A new picture, and the first format after a file is opened, still lay out all pages | Known | | | Not checked |
 | A letter that keeps its lines keeps all pages, also after a page break or a column break, and beside a note, a bookmark, a field or a header | Done | A letter with its paint, 252 pages: 26 → 4.2 ms. The slowest of 24 pages in the K-water request: 16 → 9.4 ms | `be4946fe73`: `a_letter_that_keeps_its_lines_keeps_the_pages.rs` | Not checked |
 | An underline, a strikethrough, a highlight or a color in a table cell keeps all pages. An object or a table in the same paragraph stays | Done | An underline, 252 pages: 19.7 → 0.3 ms, and 22 → 5.7 ms with its paint in the browser. A color: 19.6 → 0.2 ms | `72c257532f` `922ccdf1be`: `a_format_in_a_cell_that_only_paints_keeps_the_pages.rs` | Not checked |
 | An undo of an underline, a strikethrough, a highlight or a color keeps all pages, also if the letters have two sizes or fonts | Done | Page layouts for one undo: 1 → 0 | `2ae4231e7f`: `a_format_in_a_cell_that_only_paints_keeps_the_pages.rs` | Not checked |
 | A letter in a paragraph with a table, a picture or another object makes the pages of the section again, also if no line moves | Known | | | No |
-| In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 17 ms | Known | | | Not checked |
-| The saved lines of some documents do not start again on each page. There, an edit that moves lines still normalizes all paragraphs. A Return, 82 pages: about 15 ms | Known | | | Not checked |
+| In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 2.0 ms, and 0.2 ms in other documents | Known | | | Not checked |
+| An edit normalizes only the paragraphs near it, also in a document whose saved lines do not start again on each page | Done | A Return, 82 pages, together with the row about the pages after an edit: 16.2 → 1.9 ms. Normalized paragraphs: 839 → 9 | `fde235f4f4`: `an_edit_normalizes_few_paragraphs_without_saved_lines` | Not checked |
 
 ## Additions
 
@@ -173,6 +174,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Tests and measurements of 14 formats of letters, for example italic, underline, highlight, size and font. Random edits of all types are compared with a full layout | Done | `43d6e000b7` `83a9aad7e3`: `each_letter_format_is_shown_saved_and_undone.rs`, `edits_of_all_types_give_the_pages_of_a_full_layout.rs`, `measure/edits.rs`, `measure/formats.mjs` | No |
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
 | The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |
+| The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
 
 ## What this fork does not have
 

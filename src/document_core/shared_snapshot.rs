@@ -54,7 +54,7 @@ struct Flow {
 
 fn share<T: Same + Clone>(now: &T, before: Option<&Arc<T>>) -> Arc<T> {
     match before {
-        Some(before) if before.same(now) => Arc::clone(before),
+        Some(before) if (**before).same(now) => Arc::clone(before),
         _ => Arc::new(now.clone()),
     }
 }

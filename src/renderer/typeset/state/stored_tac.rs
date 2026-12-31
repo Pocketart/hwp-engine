@@ -1,5 +1,6 @@
 //! 저장 TAC 진입에 필요한 확정 문단 내용 하단·소유 조회.
 use super::*;
+use crate::renderer::watched::Body;
 
 impl TypesetState {
     /// 최초 완전한 표의 source 축은 paint의 단 초기화와 같은 규칙으로 조회한다.
@@ -47,7 +48,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn commit_deferred_table_anchor(
         &mut self,
         para_index: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
     ) {
         if self.data.col_count == 1 {
@@ -106,7 +107,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn seed_whole_table_column_origin(
         &mut self,
         para_index: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
     ) {
         if let Some(&PageItem::Table {
@@ -152,10 +153,7 @@ impl TypesetState {
     }
 
     /// 저장 TAC 줄 수용에 필요한 읽기 전용 페이지 관측값.
-    pub(in crate::renderer::typeset) fn stored_tac_page(
-        &self,
-        paragraphs: &[crate::model::paragraph::Paragraph],
-    ) -> StoredTacPage {
+    pub(in crate::renderer::typeset) fn stored_tac_page(&self, paragraphs: &Body) -> StoredTacPage {
         StoredTacPage {
             original_object_column_origin: self.data.current_items.first().is_some_and(|item| {
                 let PageItem::Table {
@@ -191,7 +189,7 @@ impl TypesetState {
             previous_content_bottom: self.previous_text_content_bottom(paragraphs),
             previous_page_tail: (self.data.col_count == 1 && self.data.current_items.is_empty())
                 .then(|| {
-                    let page = self.data.pages.iter().rev().nth(1)?;
+                    let page = self.data.pages.newest_first().nth(1)?;
                     if page.section_index != self.data.section_index {
                         return None;
                     }
@@ -284,7 +282,7 @@ impl TypesetState {
     /// 저장 앵커와 현재 커서가 각각 그 줄의 저장 끝과 실측 끝에 닿는가.
     pub(in crate::renderer::typeset) fn displaced_stored_successor(
         &self,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
         dpi: f64,
     ) -> bool {
@@ -328,7 +326,7 @@ impl TypesetState {
     /// 공간을 소비한 표나 다른 문단을 넘어 앞 내용 하단을 조회하지 않는다.
     fn previous_text_content_bottom(
         &self,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
     ) -> Option<(usize, usize, f64, Option<f64>)> {
         let mut following_owner = None;
         for item in self.data.current_items.iter().rev() {

@@ -6234,15 +6234,17 @@ impl LayoutEngine {
                     continue;
                 }
                 let (bottom_y, shape_y) = if let Control::Table(table) = ctrl {
-                    if let Some(advance) =
-                        super::stored_leading_topbottom_advance(paragraphs, *para_index, table)
-                            .filter(|_| {
-                                col_content
-                                    .items
-                                    .first()
-                                    .is_some_and(|item| item.para_index() == *para_index)
-                            })
-                    {
+                    if let Some(advance) = super::stored_leading_topbottom_advance(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        *para_index,
+                        table,
+                    )
+                    .filter(|_| {
+                        col_content
+                            .items
+                            .first()
+                            .is_some_and(|item| item.para_index() == *para_index)
+                    }) {
                         (
                             body_area.y + hwpunit_to_px(advance, self.dpi),
                             body_area.y

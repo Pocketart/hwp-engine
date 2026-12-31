@@ -8,6 +8,7 @@ use crate::renderer::typeset::{
     spacing_trim_restorable, ComposedParagraph, PageItem, Paragraph, ResolvedStyleSet,
     TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 
 pub(in crate::renderer::typeset) const MAX_PREFILL: usize = 8;
 
@@ -16,8 +17,8 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         host_index: usize,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         placement: ParagraphFloatPlacement,
     ) {
@@ -66,7 +67,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        composed_all: &[ComposedParagraph],
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
         allow_empty_column: bool,
     ) -> bool {
@@ -91,7 +92,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        composed_all: &[ComposedParagraph],
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
         allow_empty_column: bool,
         moved_table: Option<&crate::model::table::Table>,
@@ -198,8 +199,8 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
         allow_empty_column: bool,
     ) {
@@ -233,8 +234,8 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
     ) -> bool {
         if st.col_count != 1
@@ -244,7 +245,7 @@ impl TypesetEngine {
         {
             return false;
         }
-        for next_idx in (para_idx + 1)..paragraphs_all.len().min(para_idx + 1 + MAX_PREFILL) {
+        for next_idx in (para_idx + 1)..paragraphs_all.count_to(para_idx + 1 + MAX_PREFILL) {
             let next = &paragraphs_all[next_idx];
             if !next.controls.is_empty()
                 || next.column_type != ColumnBreakType::None
@@ -278,8 +279,8 @@ impl TypesetEngine {
         para: &Paragraph,
         table: &crate::model::table::Table,
         table_top: f64,
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
     ) {
         let v_off = crate::renderer::float_placement::signed_hwpunit(table.common.vertical_offset);
@@ -312,7 +313,7 @@ impl TypesetEngine {
             .unwrap_or(st.layout.body_area.width);
         let start = st.current_height;
         let mut last_trailing_spacing = 0.0;
-        let end = paragraphs_all.len().min(para_idx + 1 + MAX_PREFILL);
+        let end = paragraphs_all.count_to(para_idx + 1 + MAX_PREFILL);
         for next_idx in (para_idx + 1)..end {
             let next = &paragraphs_all[next_idx];
             if !next.controls.is_empty() || next.column_type != ColumnBreakType::None {
@@ -362,8 +363,8 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         next_idx: usize,
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
     ) -> bool {
         let next = &paragraphs_all[next_idx];

@@ -3,6 +3,7 @@
 
 use super::super::{controls, notes, TypesetEngine, TypesetState};
 use crate::model::{control::Control, paragraph::Paragraph};
+use crate::renderer::watched::{Body, ComposedBody};
 use crate::renderer::{
     composer::ComposedParagraph, float_placement::FloatLaneSet, height_measurer::MeasuredTable,
     style_resolver::ResolvedStyleSet,
@@ -15,8 +16,8 @@ pub(in crate::renderer::typeset) struct TableParagraphInput<'a> {
     pub next_para: Option<&'a Paragraph>,
     pub styles: &'a ResolvedStyleSet,
     pub measured_tables: &'a [MeasuredTable],
-    pub paragraphs_all: &'a [Paragraph],
-    pub composed_all: &'a [ComposedParagraph],
+    pub paragraphs_all: &'a Body,
+    pub composed_all: &'a ComposedBody,
 }
 
 fn try_place_reflowed_table_rows_with_storage<S: crate::storage::Storage>(
@@ -531,7 +532,9 @@ pub(in crate::renderer::typeset) fn place_with_storage<S: crate::storage::Storag
                     ctrl_idx,
                     order_pos,
                     next_para,
-                    paragraphs_all.get(para_idx + 1..).unwrap_or(&[]),
+                    paragraphs_all
+                        .get(para_idx + 1..)
+                        .unwrap_or(crate::renderer::watched::Body::new(&[])),
                     measured_tables,
                     has_tac,
                     host_col_w,
@@ -772,7 +775,7 @@ pub(in crate::renderer::typeset) fn place_with_storage<S: crate::storage::Storag
 /// 계상한 사다리) 띠 안에만 머무르는(표를 계상하지 않은 사다리) 경우는 측정 높이로 자란 표의
 /// 흐름 끝이 뒤 흐름의 하한이다.
 fn stored_ladder_routes_around_block_table(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     host_index: usize,
     table: &crate::model::table::Table,
 ) -> bool {

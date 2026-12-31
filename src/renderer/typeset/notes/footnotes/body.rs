@@ -9,6 +9,7 @@ use crate::renderer::typeset::{
     hwpunit_to_px, native_hwp5_rowbreak_host_precedes_first_fragment, Control, Footnote,
     FootnoteRef, FootnoteSource, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 
 impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
@@ -17,7 +18,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         ctrl_idx: usize,
         fn_ctrl: &Footnote,
         styles: &ResolvedStyleSet,
@@ -78,7 +79,7 @@ impl TypesetEngine {
         // 각주도 그 뒤에 둔다. 이미 완료된 쪽의 표시는 기존 소급 경로가 맡는다.
         if st.has_deferred_body_footnotes()
             && crate::renderer::pagination::find_inline_control_target_page(
-                &st.pages,
+                st.pages.in_search_of_a_placed_paragraph(),
                 &st.current_items,
                 para_idx,
                 ctrl_idx,
@@ -209,7 +210,7 @@ impl TypesetEngine {
                         if *para_index == para_idx
                 )
                 && crate::renderer::pagination::find_inline_control_target_page(
-                    &st.pages,
+                    st.pages.in_search_of_a_placed_paragraph(),
                     &st.current_items,
                     para_idx,
                     ctrl_idx,
@@ -224,7 +225,7 @@ impl TypesetEngine {
             // 두는 기존 fallback을 보존한다(p31 note 30).
             let collision_routed = native_hwp5_footnote_break.map(|_| {
                 crate::renderer::pagination::find_inline_control_target_page(
-                    &st.pages,
+                    st.pages.in_search_of_a_placed_paragraph(),
                     &st.current_items,
                     para_idx,
                     ctrl_idx,
@@ -247,7 +248,7 @@ impl TypesetEngine {
             // 경계를 정했다(`stored_body_reset_fragment_matches_current_flow`). 그 각주는 표시
             // 쪽이 첫 각주 쪽이어도 그 쪽에 둔다(합성 `cont_reset_F20_L70_N4`).
             let stored_reset_fragment_route = crate::renderer::pagination::find_inline_control_target_page(
-                &st.pages,
+                st.pages.in_search_of_a_placed_paragraph(),
                 &st.current_items,
                 para_idx,
                 ctrl_idx,
@@ -270,7 +271,7 @@ impl TypesetEngine {
             let multi_note_routed =
                 if st.profile.hwp5_stored_pagination_layout() || saved_hwpx_tail {
                     crate::renderer::pagination::find_inline_control_target_page(
-                        &st.pages,
+                        st.pages.in_search_of_a_placed_paragraph(),
                         &st.current_items,
                         para_idx,
                         ctrl_idx,
@@ -323,7 +324,7 @@ impl TypesetEngine {
                     && body_tail_reset.is_none()
                     && native_hwp5_footnote_break.is_none()
                     && crate::renderer::pagination::find_inline_control_target_page(
-                        &st.pages,
+                        st.pages.in_search_of_a_placed_paragraph(),
                         &st.current_items,
                         para_idx,
                         ctrl_idx,

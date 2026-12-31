@@ -18,16 +18,13 @@ pub(in crate::renderer::typeset) struct StateView {
     pub(in crate::renderer::typeset) page_band_host_line: Option<(usize, usize, f64, i32)>,
     pub(super) pending_table_terminal_gap: Option<DeferredTableTerminalGap>,
     /// 완성된 페이지 목록
-    pub(in crate::renderer::typeset) pages: Vec<PageContent>,
+    pub(in crate::renderer::typeset) pages: super::pages::Pages,
     /// 현재 단에 쌓이는 항목
     pub(in crate::renderer::typeset) current_items: Vec<PageItem>,
     /// 이전 본문 밖의 저장 글줄을 이어받으며 이미 연 쪽 경계의 (문단, 시작 컷).
     pub(in crate::renderer::typeset) stored_paragraph_boundary_carry: Option<(usize, usize)>,
     /// 수용한 본문 조각의 (문단, 끝 줄)별 점유 하단·흐름 끝·검증된 저장 축.
-    pub(in crate::renderer::typeset) paragraph_fragment_content_bottoms: std::collections::HashMap<
-        (usize, usize),
-        super::paragraph_fragment::ParagraphFragmentBounds,
-    >,
+    pub(in crate::renderer::typeset) paragraph_fragment_content_bottoms: super::shared::Fragments,
     /// 축소된 본문 프레임에서 실제 빈 줄을 이어받은 저장 쪽 경계.
     pub(in crate::renderer::typeset) saved_empty_run: Option<super::empty_run::SavedEmptyRun>,
     /// 이월된 빈 줄이 저장 reset 앞을 차지해 단의 0과 저장 0이 달라졌는가.
@@ -306,14 +303,12 @@ pub(in crate::renderer::typeset) struct StateView {
     /// [Task #362] 한컴 빈 줄 감추기 옵션 (SectionDef bit 19). true 이면 페이지 시작에서
     /// overflow 유발하는 빈 paragraph 최대 2개까지 height=0 처리.
     pub(in crate::renderer::typeset) hide_empty_line: bool,
-    /// [Task #362] 현재 페이지에서 감춘 빈 줄 수 (페이지마다 reset, 최대 2).
+    /// How many empty lines the current page hides. It can hide 2.
     pub(in crate::renderer::typeset) hidden_empty_lines: u32,
     /// 숨긴 첫 줄로 달라진 물리 쪽 경계가 저장 경계와 다시 맞을 때까지 유지한다.
     pub(in crate::renderer::typeset) hidden_line_reflow_active: bool,
-    /// [Task #362] 감춘 빈 줄이 적용된 페이지 인덱스 (페이지 변경 감지용).
-    pub(in crate::renderer::typeset) hidden_empty_page_idx: usize,
     /// [Task #362] hide_empty_line 으로 감춘 paragraph 인덱스 (PaginationResult 에 포함).
-    pub(in crate::renderer::typeset) hidden_empty_paras: std::collections::HashSet<usize>,
+    pub(in crate::renderer::typeset) hidden_empty_paras: super::shared::HiddenParagraphs,
     /// [#6146] 저장 vpos 리셋으로 다음 쪽에 넘어가는 문단의 **자리차지 밴드**를 떠나는
     /// 쪽의 흐름 말미에 남긴 (문단, 컨트롤) 집합. 컨트롤 순회에서 다시 배치하지 않는다.
     pub(in crate::renderer::typeset) page_tail_spilled_floats:

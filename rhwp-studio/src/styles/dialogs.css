@@ -589,18 +589,6 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
   margin-bottom: 16px;
 }
 
-.about-notice {
-  background: var(--ui-note-bg);
-  border: 1px solid var(--ui-note-border);
-  border-radius: 4px;
-  padding: 10px 14px;
-  font-size: var(--font-size-base);
-  color: var(--ui-note-text);
-  line-height: 1.6;
-  margin-bottom: 16px;
-  text-align: left;
-}
-
 .about-license-title {
   font-size: var(--font-size-base);
   font-weight: bold;
@@ -633,8 +621,9 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 }
 
 .about-copyright {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-placeholder);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  color: var(--color-text-hint);
 }
 
 /* ================================================================

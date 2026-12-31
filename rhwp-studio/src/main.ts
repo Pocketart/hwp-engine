@@ -10,6 +10,7 @@ import { hostFontLayoutEnabled, setHostFontProvider, onHostFontsChanged, hasHost
 import { collectHostFontRequests, collectDocumentCanvasKitFontUsage, resolveDocumentCanvasKitFontUsage, type DocumentCanvasKitFontUsage } from '@/core/host-font-requests';
 import { WasmBridge } from '@/core/wasm-bridge';
 import { installDocumentTitle } from '@/ui/document-title';
+import { installCredits } from '@/ui/credits';
 import type { CanvasKitDocumentPreflight, DocumentInfo, PageInfo } from '@/core/types';
 import { EventBus } from '@/core/event-bus';
 import { assertRemoteDocumentBytes } from '@/core/document-signature';
@@ -1305,6 +1306,7 @@ function setupEventListeners(): void {
   sbPage().addEventListener('click', () => {
     dispatcher.dispatch('edit:goto');
   });
+  installCredits(document.getElementById('sb-credits')!, () => dispatcher.dispatch('file:about'));
 
   eventBus.on('current-page-changed', (page, _total) => {
     const pageIdx = page as number;

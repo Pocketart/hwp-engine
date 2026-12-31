@@ -114,7 +114,7 @@ pub(crate) fn table_reserved_height_hu(table: &Table) -> u32 {
 /// 이 관계만으로 본문 흐름의 소유를 판정하지 않는다. 표 프레임의 안내 줄도
 /// 같은 사다리를 가지므로 호출자가 이미 예약된 프레임의 소유를 보존해야 한다.
 pub(crate) fn stored_empty_line_has_closed_source_box(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     index: usize,
 ) -> bool {
     let Some(current) = paragraphs.get(index) else {

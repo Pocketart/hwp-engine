@@ -5,6 +5,7 @@ use crate::model::{
     paragraph::{ColumnBreakType, Paragraph},
     provenance::LayoutCompatibilityProfile,
 };
+use crate::renderer::watched::Body;
 use crate::renderer::{
     float_placement::ParagraphFloatPlacement, hwpunit_to_px, pagination::PageItem,
 };
@@ -15,7 +16,7 @@ use crate::renderer::{
 /// 잔여 fit이나 채움률이 아니라 같은 원본 상자·실제 소비 위치를 인증한다.
 pub(super) fn closed_float_reset_is_stale(
     profile: LayoutCompatibilityProfile,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_index: usize,
     current_items: &[PageItem],
     source_frame_base: Option<i32>,
@@ -23,7 +24,7 @@ pub(super) fn closed_float_reset_is_stale(
     dpi: f64,
 ) -> bool {
     fn inspect(
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_index: usize,
         current_items: &[PageItem],
         current_height: f64,
@@ -164,7 +165,7 @@ pub(super) fn closed_float_reset_is_stale(
 /// 다음 float가 다시 쓸 수 없는 원본 단의 선행 높이(HWPUNIT).
 pub(super) fn consumed_prefix_before_float(
     st: &super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_index: usize,
 ) -> Option<i32> {
     if !st.profile.hwp5_origin_hwpx()
@@ -190,8 +191,7 @@ pub(super) fn consumed_prefix_before_float(
     };
     let page = st
         .pages
-        .iter()
-        .rev()
+        .newest_first()
         .find(|page| !page.column_contents.is_empty())?;
     if page.section_index != st.section_index {
         return None;
@@ -353,7 +353,7 @@ pub(super) fn consumed_prefix_before_float(
 /// 측정에서 확정한 단 원점을 paint와 뒤 문단의 저장 좌표 소비에 전달한다.
 pub(super) fn record_consumed_prefix_origin(
     st: &mut super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_index: usize,
     placement: Option<ParagraphFloatPlacement>,
 ) {
@@ -376,7 +376,7 @@ pub(super) fn record_consumed_prefix_origin(
 /// 실제 첫 문단·표가 수용한 원본 단 축은 같은 사다리의 후속 float도 공유한다.
 pub(super) fn accepted_source_prefix_origin(
     st: &super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_index: usize,
 ) -> Option<i32> {
     if st.current_items.is_empty() {
@@ -388,7 +388,7 @@ pub(super) fn accepted_source_prefix_origin(
 /// 종료한 셀 조각이 인증한 단 축을 뒤의 연속 원본 사다리에 전달한다.
 fn accepted_terminal_cell_axis(
     st: &super::TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_index: usize,
 ) -> Option<i32> {
     let PageItem::PartialTable {
@@ -455,7 +455,7 @@ fn accepted_terminal_cell_axis(
 /// stored blank-line prefix at its next automatic page reset. Only the first
 /// two blank lines after that reset can be hidden by the section option.
 pub(super) fn blank_prefix_after_stale_grid<S: crate::storage::Storage>(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
     storage: &S,
 ) -> Result<bool, S::Error> {

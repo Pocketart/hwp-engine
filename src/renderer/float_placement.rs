@@ -4437,7 +4437,7 @@ pub(crate) struct StoredTableFrameWithGuides {
 }
 
 pub(crate) fn stored_table_frame_with_guides(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     host_index: usize,
     table: &Table,
 ) -> Option<StoredTableFrameWithGuides> {
@@ -5791,7 +5791,7 @@ pub enum ParagraphFloatFlow {
 /// 뒤 호스트의 용지 기준 자리차지 도형과 본문 재시작이 같은 상자를 닫는 경우.
 /// 문단 기준 이동이나 로컬 되감김을 쪽 소유로 추정하지 않는다.
 pub(crate) fn stored_future_paper_shape_frame(
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     reset_line: &crate::model::paragraph::LineSeg,
     body: &LayoutRect,
     paper_width: f64,
@@ -6024,7 +6024,7 @@ fn shifted_suffix_shares_successor_origin(
 /// 맞추던 커서가 어긋나 문단이 내려간다.
 pub(crate) fn empty_host_float_successor_absorbed_spacing_px(
     previous_item: Option<&crate::renderer::pagination::PageItem>,
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     spacing_before: f64,
     stored_layout: bool,
@@ -7551,7 +7551,7 @@ pub(crate) fn stored_picture_empty_host_placement(
 /// by the next page, while the saved successor lines already reserve its band.
 pub(crate) fn hwp3_square_picture_before_page_break_placement(
     para: &Paragraph,
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     frame_vpos: i32,
     actual_host_flow_y: f64,
     available_height: f64,
@@ -7659,7 +7659,7 @@ pub(crate) fn hwp3_square_picture_before_page_break_placement(
 /// 현재 프레임의 물리 초과와 다음 본문 원점의 전체 그림 높이가 함께 이를 입증한다.
 pub(crate) fn stored_picture_next_page_placement(
     para: &Paragraph,
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     frame: StoredColumnFrame,
     preceding_reset: Option<usize>,
     actual_host_flow_y: f64,
@@ -7895,7 +7895,7 @@ pub(crate) fn overflow_para_object_next_page_placement(
 /// 실제 앞 커서·물리 초과·연속 저장 줄의 재시작이 모두 같은 행 높이를 증명한다.
 pub(crate) fn stored_picture_group_next_page_placements(
     para: &Paragraph,
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     frame_vpos: i32,
     actual_host_flow_y: f64,
     available_height: f64,
@@ -7983,7 +7983,7 @@ pub(crate) fn stored_picture_group_next_page_placements(
 /// 쪽을 소유한다. 배경은 보이지만 글줄을 전진시키지 않으므로 예약 높이는 0이다.
 pub(crate) fn stored_background_picture_next_page_placement(
     para: &Paragraph,
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     frame_vpos: i32,
     actual_host_flow_y: f64,
     available_height: f64,
@@ -8085,7 +8085,7 @@ pub(crate) fn stored_background_picture_next_page_placement(
 /// 다음 쪽에서 시작한다. 문단 안쪽 줄에서 재시작하면 그 문단이 스스로 나뉘므로 묶지 않는다.
 pub(crate) fn stored_table_next_page_placement(
     para: &Paragraph,
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     table: &Table,
     styles: &super::style_resolver::ResolvedStyleSet,
     measured_height: f64,
@@ -10234,7 +10234,14 @@ pub(crate) fn stored_block_cell_flow_with_storage<S: crate::storage::Storage>(
                         dpi,
                     );
                 stored_nested_before_host::stored_table_before_host_frame(
-                    paragraphs, pi, table, ci, 0.0, body, styles, dpi,
+                    crate::renderer::watched::Body::new(paragraphs),
+                    pi,
+                    table,
+                    ci,
+                    0.0,
+                    body,
+                    styles,
+                    dpi,
                 )
                 .is_some()
             });
@@ -10539,7 +10546,10 @@ pub(crate) fn stored_page_topbottom_table_keeps_ladder(
 /// Empty source lines after a floating table remain real flow when the original
 /// source ladder is continuous. A guide without this independent closure keeps
 /// the existing non-flow treatment; edited and synthetic inputs cannot certify it.
-pub(crate) fn stored_overlay_guide_owns_flow(paragraphs: &[Paragraph], index: usize) -> bool {
+pub(crate) fn stored_overlay_guide_owns_flow(
+    paragraphs: &crate::renderer::watched::Body,
+    index: usize,
+) -> bool {
     let Some(current) = paragraphs.get(index) else {
         return false;
     };

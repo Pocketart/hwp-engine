@@ -15,6 +15,7 @@ use crate::renderer::typeset::notes::footnotes::boundary::{
 use crate::renderer::typeset::notes::footnotes::measure::{
     composed_footnote_content_height, queued_table_footnote_content_height,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 
 use crate::document_core::queries::rendering::body_pile_stays_on_anchor_page;
 use crate::model::control::Control;
@@ -334,7 +335,7 @@ struct DeferredSquarePictureControl {
 crate::storage::clone_fields!(DeferredSquarePictureControl, {para_index, control_index, wrap_target_para_indices, wrap_anchor});
 
 /// 저장 정보 또는 확정한 계산 프레임으로 다음 쪽 상단 소유가 확인된 개체.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 enum DeferredStoredFrameKind {
     Picture,
     Table,
@@ -756,7 +757,7 @@ fn column_def_design_spacing_px(cd: &ColumnDef, dpi: f64) -> f64 {
 /// 사다리에서 이미 소진된 독립 경계라 리셋은 별도의 다음 쪽을 가리킨다
 /// (task2097/75544 pi=316: 909px·pi=525: 826px, hwpx_sample2 pi=138:
 /// 1042px — 한글 COM/PDF 정답지가 전부 존중을 요구한다).
-fn page_holds_only_fresh_table_continuation(st: &TypesetState, paragraphs: &[Paragraph]) -> bool {
+fn page_holds_only_fresh_table_continuation(st: &TypesetState, paragraphs: &Body) -> bool {
     const FRESH_CONTINUATION_PAGE_MAX_FILL_RATIO: f64 = 0.30;
     if st.current_items.is_empty() {
         return false;
@@ -785,7 +786,7 @@ fn page_holds_only_fresh_table_continuation(st: &TypesetState, paragraphs: &[Par
     has_continuation
 }
 
-fn para_has_visible_text(para: &Paragraph) -> bool {
+pub(crate) fn para_has_visible_text(para: &Paragraph) -> bool {
     para.text.chars().any(|c| c > '\u{001F}' && c != '\u{FFFC}')
 }
 
@@ -875,7 +876,7 @@ fn para_is_empty_topbottom_table_anchor(para: &Paragraph) -> bool {
 fn native_hwp5_figure_table_overlay_guide_empty(
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
 ) -> bool {
     if para.controls.is_empty()
         && !para_has_visible_text(para)
@@ -1145,7 +1146,7 @@ fn para_is_paper_page_square_empty_table_anchor(para: &Paragraph) -> bool {
         })
 }
 
-fn para_is_pre_paper_page_square_table_scaffold(para_idx: usize, paragraphs: &[Paragraph]) -> bool {
+fn para_is_pre_paper_page_square_table_scaffold(para_idx: usize, paragraphs: &Body) -> bool {
     let Some(para) = paragraphs.get(para_idx) else {
         return false;
     };
@@ -1182,10 +1183,7 @@ fn para_is_pre_paper_page_square_table_scaffold(para_idx: usize, paragraphs: &[P
     )
 }
 
-fn para_is_post_paper_page_square_table_scaffold(
-    para_idx: usize,
-    paragraphs: &[Paragraph],
-) -> bool {
+fn para_is_post_paper_page_square_table_scaffold(para_idx: usize, paragraphs: &Body) -> bool {
     let Some(para) = paragraphs.get(para_idx) else {
         return false;
     };
@@ -1208,10 +1206,7 @@ fn para_is_post_paper_page_square_table_scaffold(
             .is_some_and(para_has_visible_text)
 }
 
-fn columndef_separator_between_floating_overlays(
-    para_idx: usize,
-    paragraphs: &[Paragraph],
-) -> bool {
+fn columndef_separator_between_floating_overlays(para_idx: usize, paragraphs: &Body) -> bool {
     let prev_overlay = (0..para_idx).rev().find_map(|idx| {
         let para = paragraphs.get(idx)?;
         if para.text.trim().is_empty()
@@ -1435,15 +1430,13 @@ fn endnote_first_local_paras(
 }
 
 fn paragraph_by_global_index<'a>(
-    body_paragraphs: &'a [Paragraph],
+    body_paragraphs: &'a Body,
     endnote_paragraphs: &'a [Paragraph],
     para_index: usize,
 ) -> Option<&'a Paragraph> {
-    if para_index < body_paragraphs.len() {
-        body_paragraphs.get(para_index)
-    } else {
-        endnote_paragraphs.get(para_index - body_paragraphs.len())
-    }
+    body_paragraphs
+        .get(para_index)
+        .or_else(|| endnote_paragraphs.get(para_index - body_paragraphs.len()))
 }
 
 fn page_item_para_index(item: &PageItem) -> Option<usize> {
@@ -1457,7 +1450,7 @@ fn page_item_para_index(item: &PageItem) -> Option<usize> {
     }
 }
 
-pub(super) fn page_item_vpos_base(item: &PageItem, paragraphs: &[Paragraph]) -> Option<i32> {
+pub(super) fn page_item_vpos_base(item: &PageItem, paragraphs: &Body) -> Option<i32> {
     match item {
         PageItem::PartialParagraph {
             para_index,
@@ -1499,7 +1492,7 @@ fn square_picture_right_lane_matches(
 
 fn square_picture_wrap_anchor_for_para(
     st: &TypesetState,
-    body_paragraphs: &[Paragraph],
+    body_paragraphs: &Body,
     para: &Paragraph,
     page_def: &PageDef,
 ) -> Option<crate::renderer::pagination::WrapAnchorRef> {
@@ -1567,7 +1560,7 @@ fn square_picture_wrap_anchor_for_para(
 
 fn maybe_register_square_picture_wrap_anchor(
     st: &mut TypesetState,
-    body_paragraphs: &[Paragraph],
+    body_paragraphs: &Body,
     para: &Paragraph,
     para_index: usize,
     page_def: &PageDef,
@@ -1972,7 +1965,7 @@ fn native_hwp5_text_reset_before_large_tac_topbottom_picture_break_line(
     st: &TypesetState,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     dpi: f64,
 ) -> Option<usize> {
@@ -3008,13 +3001,13 @@ fn stored_vpos_restarts_near_body_top(para: &Paragraph) -> bool {
 /// 앞쪽은 한/글도 거기서 끊고(정본 14쪽이 `최종안 제시 및 보고 자료` 로 시작), 뒤쪽은
 /// 한/글이 쪽 중간에 둔다. 허용치는 그 문단 자신의 줄 전진폭이라 글꼴·크기에 따라 같이 큰다.
 fn stored_rewind_boundary_matches_current_flow(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     current_items: &[PageItem],
     current_height_px: f64,
     dpi: f64,
 ) -> bool {
-    let Some((owner, (stored_end_hu, advance_hu))) = paragraphs[..para_idx.min(paragraphs.len())]
+    let Some((owner, (stored_end_hu, advance_hu))) = paragraphs[..paragraphs.count_to(para_idx)]
         .iter()
         .enumerate()
         .rev()
@@ -3028,7 +3021,7 @@ fn stored_rewind_boundary_matches_current_flow(
     // 흐름 위치는 그 문단들의 재조판 높이를 담는다. 저장 끝은 그 앞 지점이라 같은 경계를
     // 가리키지 않는다(36431892 2쪽: 저장 끝 문단 15 = 817.9px, 재조판 문단 16·17 소비 뒤
     // 흐름 838.6px 이 한 줄 반 허용치 안에서 우연히 맞아 낡은 되감김이 쪽을 끊었다).
-    if paragraphs[owner + 1..para_idx.min(paragraphs.len())]
+    if paragraphs[owner + 1..paragraphs.count_to(para_idx)]
         .iter()
         .any(|between| {
             !between.line_segs.is_empty() && crate::renderer::para_has_no_stored_line_segs(between)
@@ -3053,22 +3046,14 @@ fn stored_rewind_boundary_matches_current_flow(
 }
 
 /// 값이 있는 가장 가까운 앞 문단의 마지막 저장 줄 `(vpos, vpos + line_height)`.
-fn preceding_stored_line_span(paragraphs: &[Paragraph], para_idx: usize) -> Option<(i32, i32)> {
-    paragraphs[..para_idx.min(paragraphs.len())]
-        .iter()
-        .rev()
-        .find_map(|p| {
-            p.line_segs
-                .iter()
-                .rev()
-                .find(|s| !is_synthetic_line_seg(s))
-                .map(|s| {
-                    (
-                        s.vertical_pos,
-                        s.vertical_pos.saturating_add(s.line_height.max(0)),
-                    )
-                })
-        })
+fn preceding_stored_line_span(paragraphs: &Body, para_idx: usize) -> Option<(i32, i32)> {
+    let paragraph = paragraphs.last_with_saved_lines(para_idx)?;
+    let mut lines = paragraph.line_segs.iter().rev();
+    let line = lines.find(|line| !is_synthetic_line_seg(line))?;
+    Some((
+        line.vertical_pos,
+        line.vertical_pos.saturating_add(line.line_height.max(0)),
+    ))
 }
 
 fn last_stored_vpos(para: &Paragraph) -> Option<i32> {
@@ -3081,11 +3066,8 @@ fn last_stored_vpos(para: &Paragraph) -> Option<i32> {
 
 /// 값이 있는 가장 가까운 앞 문단의 마지막 저장 `vpos` — 직전 문단이 비어 line_segs 가
 /// 없을 수 있다.
-fn preceding_stored_vpos(paragraphs: &[Paragraph], para_idx: usize) -> Option<i32> {
-    paragraphs[..para_idx.min(paragraphs.len())]
-        .iter()
-        .rev()
-        .find_map(last_stored_vpos)
+fn preceding_stored_vpos(paragraphs: &Body, para_idx: usize) -> Option<i32> {
+    last_stored_vpos(paragraphs.last_with_saved_lines(para_idx)?)
 }
 
 /// 단일 개체 줄의 단 원점은 바로 앞 문단의 유효한 저장 줄과 대조한다.
@@ -3135,7 +3117,7 @@ fn stored_vpos_rewinds_below_bottom(prev_line: Option<(i32, i32)>, para: &Paragr
 /// 제한하며, 저장 줄 하단이 본문의 85%에 못 미치거나 다음 줄이 정확히 0에서 시작하지
 /// 않으면 기존 top-fit 동작을 유지한다.
 fn stored_zero_vpos_after_near_full_line(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     body_height_hu: i32,
 ) -> bool {
@@ -3151,7 +3133,7 @@ fn stored_zero_vpos_after_near_full_line(
         return false;
     }
 
-    paragraphs[..para_idx.min(paragraphs.len())]
+    paragraphs[..paragraphs.count_to(para_idx)]
         .iter()
         .rev()
         .find_map(|para| {
@@ -3213,7 +3195,7 @@ fn paragraph_forces_page_boundary_after(
 fn empty_table_carrier_column_break_before_page_table(
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
 ) -> bool {
     if para_idx == 0
         || para.column_type != ColumnBreakType::Column
@@ -3564,7 +3546,7 @@ fn paragraph_text_looks_like_list_continuation_tail(para: &Paragraph) -> bool {
 /// 어느 증거도 없이 다음 vpos 가 증가 지속하면(예: 결재문서 36371084 pi18→pi19)
 /// 저장 vpos 로 페이지를 알 수 없으므로 신뢰하지 않는다 — 누적높이 판정으로 복귀해
 /// 쪽 경계 overfill 을 막는다.
-fn saved_flow_marks_page_last(paragraphs: &[Paragraph], para_idx: usize) -> bool {
+fn saved_flow_marks_page_last(paragraphs: &Body, para_idx: usize) -> bool {
     let curr_vpos = match paragraphs
         .get(para_idx)
         .and_then(|p| p.line_segs.iter().find(|ls| !is_synthetic_line_seg(ls)))
@@ -3607,9 +3589,9 @@ fn positive_vpos_end_before_negative_wrap(para: &Paragraph) -> Option<i32> {
         .max()
 }
 
-fn para_near_rowbreak_table(paragraphs: &[Paragraph], para_idx: usize) -> bool {
+fn para_near_rowbreak_table(paragraphs: &Body, para_idx: usize) -> bool {
     let start = para_idx.saturating_sub(1);
-    let end = (para_idx + 3).min(paragraphs.len());
+    let end = paragraphs.count_to(para_idx + 3);
     paragraphs[start..end].iter().any(|para| {
         para.controls.iter().any(|control| {
             matches!(
@@ -3626,7 +3608,7 @@ fn para_near_rowbreak_table(paragraphs: &[Paragraph], para_idx: usize) -> bool {
 
 /// #1672 행정업무 편람 계열: raw TABLE attr 상위 바이트가 비어 있는 RowBreak 표는
 /// 기존 4px 안전마진만으로도 페이지가 누적 과분할된다.
-fn section_has_zero_high_attr_rowbreak_table(paragraphs: &[Paragraph]) -> bool {
+fn section_has_zero_high_attr_rowbreak_table(paragraphs: &Body) -> bool {
     paragraphs.iter().any(|para| {
         para.controls.iter().any(|control| {
             matches!(
@@ -3663,6 +3645,8 @@ pub use notes::endnotes::replay_resume::{extent_replay_verdict, ExtentReplayProb
 mod paragraph;
 mod section;
 pub(crate) use section::{SectionLayoutCheckpoint, SectionLayoutCursor, SectionLayoutInput};
+pub(crate) use state::moved::{same_pages, Moved, StateNotes};
+pub(crate) use state::shared::{SharedCount, SharedLayout};
 mod state;
 mod stored_reset_ownership;
 mod stored_table_frame;
@@ -3953,7 +3937,7 @@ impl TypesetEngine {
         &self,
         st: &TypesetState,
         target_para_idx: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
         column_width: Option<f64>,
@@ -4015,7 +3999,12 @@ impl TypesetEngine {
             let Some(local) = lookup_local(pi, &local_indices) else {
                 continue;
             };
-            y = hc.vpos_adjust(y, local, &local_paras, styles);
+            y = hc.vpos_adjust(
+                y,
+                local,
+                crate::renderer::watched::Body::new(&local_paras),
+                styles,
+            );
             let item_para = &local_paras[local];
             let item_composed =
                 crate::renderer::composer::compose_paragraph_in_context(item_para, styles);
@@ -4095,7 +4084,12 @@ impl TypesetEngine {
         }
 
         let local = lookup_local(target_para_idx, &local_indices)?;
-        Some(hc.vpos_adjust(y, local, &local_paras, styles))
+        Some(hc.vpos_adjust(
+            y,
+            local,
+            crate::renderer::watched::Body::new(&local_paras),
+            styles,
+        ))
     }
 
     /// 구역의 문단 목록을 조판한다 (단일 패스).
@@ -4143,8 +4137,8 @@ impl TypesetEngine {
         st: &mut TypesetState,
         page_def: &PageDef,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         para_idx: usize,
         has_table: bool,
@@ -4170,7 +4164,7 @@ impl TypesetEngine {
         st: &TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         ctrl: &Control,
         styles: &ResolvedStyleSet,
     ) -> Option<(Vec<usize>, crate::renderer::pagination::WrapAnchorRef)> {
@@ -4193,7 +4187,7 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
         has_table: bool,
         page_def: &PageDef,
@@ -4400,7 +4394,7 @@ impl TypesetEngine {
         para_idx: usize,
         para: &Paragraph,
         fmt: &FormattedParagraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         is_last_in_section: bool,
     ) {
@@ -4425,7 +4419,7 @@ impl TypesetEngine {
         para_idx: usize,
         para: &Paragraph,
         fmt: &FormattedParagraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         is_last_in_section: bool,
         storage: &S,
@@ -4535,8 +4529,8 @@ impl TypesetEngine {
     fn flush_deferred_table_controls(
         &self,
         st: &mut TypesetState,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
         flush_point: DeferredTableFlushPoint,
@@ -4559,8 +4553,8 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         deferred: DeferredTableControl,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
     ) {
@@ -4589,8 +4583,8 @@ impl TypesetEngine {
         measured_tables: &[MeasuredTable],
         _page_def: &PageDef,
         // [Task #1753] 지연 이월 표의 후속 문단 prefill 용 전체 슬라이스.
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
     ) {
         match self.typeset_table_paragraph_with_storage(
             st,
@@ -4621,8 +4615,8 @@ impl TypesetEngine {
         measured_tables: &[MeasuredTable],
         _page_def: &PageDef,
         // [Task #1753] 지연 이월 표의 후속 문단 prefill 용 전체 슬라이스.
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         storage: &S,
     ) -> Result<(), S::Error> {
         controls::paragraph_flow::place_with_storage(
@@ -4659,7 +4653,7 @@ impl TypesetEngine {
         styles: &ResolvedStyleSet,
         para_start_height: f64,
         lanes: &mut FloatLaneSet,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) -> bool {
         if self.stored_cell_page_frames_require_split(table, styles) {
             return false;
@@ -7493,7 +7487,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        composed_all: &[ComposedParagraph],
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
         moved_table: Option<&crate::model::table::Table>,
     ) -> bool {
@@ -7534,7 +7528,7 @@ impl TypesetEngine {
         ctrl_idx: usize,
         para: &Paragraph,
         table: &crate::model::table::Table,
-        composed_all: &[ComposedParagraph],
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
         host_push: f64,
     ) -> bool {
@@ -7633,8 +7627,8 @@ impl TypesetEngine {
         para_idx: usize,
         para: &Paragraph,
         table: &crate::model::table::Table,
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         styles: &ResolvedStyleSet,
         defer_only_cell: bool,
     ) {
@@ -7743,7 +7737,7 @@ impl TypesetEngine {
         if !pre_emit_before_vpos_check && !pre_emit_host(self, st) {
             return;
         }
-        let end = paragraphs_all.len().min(para_idx + 1 + MAX_PREFILL);
+        let end = paragraphs_all.count_to(para_idx + 1 + MAX_PREFILL);
         for next_idx in (para_idx + 1)..end {
             let next = &paragraphs_all[next_idx];
             if !next.controls.is_empty() {
@@ -8580,7 +8574,7 @@ mod tests {
         };
         let mut paragraphs = vec![previous, current.clone()];
 
-        let previous_vpos = preceding_stored_vpos(&paragraphs, 1);
+        let previous_vpos = preceding_stored_vpos(Body::new(&paragraphs), 1);
         assert_eq!(previous_vpos, Some(41_645));
         assert!(stored_vpos_rewinds(previous_vpos, &current));
 
@@ -9126,15 +9120,15 @@ mod tests {
     fn test_saved_flow_marks_page_last() {
         // (a) 다음 실줄 없음(문서 끝) — 신뢰 (fe6de3ef 합성 테스트 보호 케이스)
         let doc_end = vec![para_at_vpos(0), para_at_vpos(72626)];
-        assert!(saved_flow_marks_page_last(&doc_end, 1));
+        assert!(saved_flow_marks_page_last(Body::new(&doc_end), 1));
 
         // (b) 다음 줄 vpos 리셋(새 쪽) — 신뢰
         let reset = vec![para_at_vpos(72626), para_at_vpos(700)];
-        assert!(saved_flow_marks_page_last(&reset, 0));
+        assert!(saved_flow_marks_page_last(Body::new(&reset), 0));
 
         // (c) 누적좌표(다음 vpos 증가 지속) — 불신 (36371084 pi18→pi19)
         let cumulative = vec![para_at_vpos(72626), para_at_vpos(74902)];
-        assert!(!saved_flow_marks_page_last(&cumulative, 0));
+        assert!(!saved_flow_marks_page_last(Body::new(&cumulative), 0));
 
         // (d) 빈 line_segs 문단 건너뛰고 다음 실줄로 판정
         let with_empty = vec![
@@ -9142,14 +9136,17 @@ mod tests {
             Paragraph::default(),
             para_at_vpos(74902),
         ];
-        assert!(!saved_flow_marks_page_last(&with_empty, 0));
+        assert!(!saved_flow_marks_page_last(Body::new(&with_empty), 0));
 
         // (e) 누적좌표라도 다음 문단이 명시적 쪽나누기면 페이지-마지막 증거로 신뢰
         //     (36375752 pi26→pi27 [쪽나누기]: vpos 137484→140204 리셋 없음)
         let mut page_break_next = para_at_vpos(140204);
         page_break_next.column_type = ColumnBreakType::Page;
         let cumulative_with_break = vec![para_at_vpos(137484), page_break_next];
-        assert!(saved_flow_marks_page_last(&cumulative_with_break, 0));
+        assert!(saved_flow_marks_page_last(
+            Body::new(&cumulative_with_break),
+            0
+        ));
     }
 
     fn page_with_items(items: Vec<PageItem>) -> PageContent {
@@ -10783,7 +10780,7 @@ mod tests {
 
         assert_eq!(
             controls::deferred_picture::square_picture_wrap_band_target_paragraphs(
-                &paragraphs,
+                Body::new(&paragraphs),
                 0,
                 0,
                 23231,

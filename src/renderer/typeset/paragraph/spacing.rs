@@ -2,12 +2,10 @@
 
 use super::metrics::FormattedParagraph;
 use crate::model::{control::Control, paragraph::Paragraph};
+use crate::renderer::watched::Body;
 use crate::renderer::{pagination::PageItem, typeset::TypesetState};
 
-fn computed_fragment_host<'a>(
-    st: &TypesetState,
-    paragraphs: &'a [Paragraph],
-) -> Option<&'a Paragraph> {
+fn computed_fragment_host<'a>(st: &TypesetState, paragraphs: &'a Body) -> Option<&'a Paragraph> {
     let PageItem::PartialTable {
         para_index,
         control_index,
@@ -30,7 +28,7 @@ pub(super) fn confirm_split_successor(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
 ) {
     if st.prefilled_line_prefixes.contains_key(&para_idx) {
         return;
@@ -55,7 +53,7 @@ pub(super) fn confirmed_format(
     st: &TypesetState,
     para_idx: usize,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
 ) -> Option<FormattedParagraph> {
     computed_fragment_host(st, paragraphs)?;
     let before = st.float_pushed_line_spacings.get(&para_idx)?.spacing_before;

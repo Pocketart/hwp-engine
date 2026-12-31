@@ -227,7 +227,7 @@ impl TypesetEngine {
             self.predict_current_column_para_y(
                 &st,
                 en_para_idx,
-                paragraphs,
+                crate::renderer::watched::Body::new(paragraphs),
                 &styles,
                 measured_tables,
                 Some(en_col_w),

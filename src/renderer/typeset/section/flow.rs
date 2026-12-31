@@ -6,13 +6,14 @@ use crate::renderer::typeset::{
     Control, Issue2424TypesetProfile, MeasuredTable, PageDef, PageItem, Paragraph,
     ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 /// A blank following a page-anchored table still needs a physical writing
 /// lane. The saved host does not reserve a table placed near the column bottom.
 /// Use the measured table frame when neither side can hold even one glyph.
 pub(super) fn trailing_blank_after_full_column_square_table(
     st: &TypesetState,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     measured: &[MeasuredTable],
     dpi: f64,
 ) -> Option<f64> {
@@ -98,8 +99,8 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         measured_tables: &[MeasuredTable],
         page_def: &PageDef,
@@ -288,7 +289,7 @@ impl TypesetEngine {
             }
             native_hwp5_footnote_break =
                 native_hwp5_first_footnote_overlap_break_line(&st, para, &formatted, self.dpi);
-            let is_last_in_section = para_idx + 1 == paragraphs.len();
+            let is_last_in_section = !paragraphs.has(para_idx + 1);
             // [Task #1027 Stage D] fit 직전 vpos 스냅으로 누적 drift 제거 (렌더러 정합).
             self.vpos_snap_current_height_with_storage(
                 st,

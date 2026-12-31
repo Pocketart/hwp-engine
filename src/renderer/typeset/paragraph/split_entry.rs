@@ -5,6 +5,7 @@ use super::super::{
 };
 use super::metrics::FormattedParagraph;
 use crate::model::{paragraph::Paragraph, provenance::LayoutCompatibilityProfile};
+use crate::renderer::watched::Body;
 use crate::renderer::{pagination::PageItem, style_resolver::ResolvedStyleSet};
 
 pub(in crate::renderer::typeset) struct SplitEntryPage<'a> {
@@ -51,7 +52,7 @@ pub(super) fn stored_first_line_bottom_outside_body(
 pub(in crate::renderer::typeset) fn inspect_entry(
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     para_idx: usize,
     line_count: usize,

@@ -6,6 +6,7 @@ use crate::model::paragraph::Paragraph;
 use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::typeset::para_is_page_bottom_fixed_table_anchor;
 use crate::renderer::typeset::paragraph::metrics::FormattedParagraph;
+use crate::renderer::watched::Body;
 
 pub(in crate::renderer::typeset) struct WrapPrefix {
     pub len: usize,
@@ -78,7 +79,7 @@ impl WrapPrefix {
 /// 밴드 종료 후에만 호출한다. 가용 높이는 조회하지 않는다.
 pub(in crate::renderer::typeset) fn mismatch_starts_new_page(
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     has_items: bool,
     col_count: u16,

@@ -3,6 +3,7 @@ use crate::renderer::typeset::{
     is_synthetic_line_seg, para_has_visible_text, positive_vpos_end_before_negative_wrap, Control,
     Paragraph, ResolvedStyleSet, TypesetEngine,
 };
+use crate::renderer::watched::Body;
 impl TypesetEngine {
     /// [Task #2094] HWP3 변환본 vpos 리셋 쪽나눔 판정 — 소스분기(is_hwp3_variant)는
     /// caller 유지, 본 함수는 판정 본체만 담당한다 (원본 무변경 이동).
@@ -10,7 +11,7 @@ impl TypesetEngine {
     pub(in crate::renderer::typeset) fn judge_hwp3_variant_vpos_reset_break(
         &self,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
         para_idx: usize,
         body_height_hu_for_variant: i32,

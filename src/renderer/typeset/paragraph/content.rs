@@ -4,6 +4,7 @@ use super::metrics::FormattedParagraph;
 use super::{Paragraph, ResolvedStyleSet, TypesetState};
 use crate::model::control::Control;
 use crate::model::paragraph::LineSeg;
+use crate::renderer::watched::Body;
 use crate::renderer::{hwpunit_to_px, pagination::PageItem};
 
 /// 단의 원본 글줄 축과 구성 메트릭이 그대로일 때의 실제 하단.
@@ -14,7 +15,7 @@ pub(super) fn stored_content_bottom(
     st: &TypesetState,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     dpi: f64,
 ) -> Option<f64> {
@@ -139,7 +140,7 @@ pub(super) fn stored_content_bottom(
 
 /// 표와 별도로 수용한 첫 본문 조각도 자기 원점과 저장 축을 소유한다.
 /// 현재 단의 다른 축이나 재조판 결과로 이를 덮어쓰지 않는다.
-fn accepted_first_text_frame(st: &TypesetState, paragraphs: &[Paragraph]) -> Option<(i32, f64)> {
+fn accepted_first_text_frame(st: &TypesetState, paragraphs: &Body) -> Option<(i32, f64)> {
     let (owner, end_line) = match st.current_items.first()? {
         PageItem::FullParagraph { para_index } => {
             (*para_index, paragraphs.get(*para_index)?.line_segs.len())
@@ -170,7 +171,7 @@ fn accepted_first_text_frame(st: &TypesetState, paragraphs: &[Paragraph]) -> Opt
 fn accepted_preceding_tac_frame(
     st: &TypesetState,
     current: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     dpi: f64,
 ) -> Option<(i32, f64)> {
     let current_top = current.line_segs.first()?.vertical_pos;
@@ -213,7 +214,7 @@ fn accepted_preceding_tac_frame(
 /// 표 뒤의 단순 cursor 추정이나 선언 높이만으로 초기 축을 되살리지 않는다.
 fn accepted_tac_column_frame(
     st: &TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     dpi: f64,
 ) -> Option<(i32, f64)> {
@@ -314,7 +315,7 @@ fn accepted_tac_column_frame(
 pub(super) fn stored_overlay_guide_advance(
     st: &TypesetState,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     index: usize,
 ) -> Option<f64> {
     ((st.profile.hwp5_stored_pagination_layout() || st.profile.hwpx_stored_layout())
@@ -332,7 +333,7 @@ fn stored_multicolumn_tac_successor_flow(
     st: &TypesetState,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     next: &Paragraph,
     styles: &ResolvedStyleSet,
     dpi: f64,
@@ -384,7 +385,7 @@ pub(super) fn stored_successor_flow(
     st: &TypesetState,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     para_idx: usize,
     dpi: f64,
@@ -439,7 +440,7 @@ pub(super) fn stored_successor_flow(
 pub(in crate::renderer::typeset) fn initialize_first_paragraph_origin(
     st: &mut TypesetState,
     para_idx: usize,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     dpi: f64,
 ) -> Option<f64> {
@@ -567,7 +568,7 @@ pub(in crate::renderer::typeset) fn initialize_first_paragraph_origin(
 pub(super) fn record_first_fragment_origin(
     st: &mut TypesetState,
     item: &crate::renderer::pagination::PageItem,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
 ) {
     if st.current_items.is_empty() {
         let origin = st.vpos_stored_column_origin.or_else(|| {

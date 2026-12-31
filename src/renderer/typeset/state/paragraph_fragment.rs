@@ -34,7 +34,7 @@ impl TypesetState {
         let (content_height, advance) = fmt.host_text_bounds(para, range.clone(), dpi);
         let stored_frame = self.host_fragment_stored_frame(range.clone(), para, fmt, dpi);
         let current_height = self.data.current_height;
-        self.data.paragraph_fragment_content_bottoms.insert(
+        let recorded = self.data.paragraph_fragment_content_bottoms.insert(
             (owner, range.end),
             ParagraphFragmentBounds {
                 content_bottom: current_height + content_height,
@@ -42,7 +42,12 @@ impl TypesetState {
                 last_line_spacing: fmt.line_tail_spacing(range.end),
                 stored_frame,
             },
+            &crate::storage::Unbounded,
         );
+        match recorded {
+            Ok(()) => {}
+            Err(never) => match never {},
+        }
     }
 
     /// 실제 배치가 소비한 줄과 저장 줄의 기하가 같은 경우에만 평행 이동 축을 발행한다.

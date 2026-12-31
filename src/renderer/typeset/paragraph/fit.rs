@@ -5,8 +5,9 @@ use super::super::{
 };
 use super::metrics::FormattedParagraph;
 use crate::model::paragraph::Paragraph;
+use crate::renderer::watched::Body;
 
-pub(in crate::renderer::typeset) fn layout_drift_safety_px(_paragraphs: &[Paragraph]) -> f64 {
+pub(in crate::renderer::typeset) fn layout_drift_safety_px(_paragraphs: &Body) -> f64 {
     // Fit uses the accepted line/object footprint. An unrelated margin cannot
     // reject content which fits inside the physical column; any discrepancy
     // with paint must be corrected in the shared footprint or origin instead.
@@ -22,7 +23,7 @@ pub(in crate::renderer::typeset) fn layout_drift_safety_px(_paragraphs: &[Paragr
 /// 다섯 줄 문단의 마지막 줄(968.4px)을 한/글은 그 쪽에 두는데 4px 마진 예산
 /// 967.3px 에 걸려 다음 쪽으로 넘어갔다. 한/글 저장 줄이 있는 문단은 종전대로다.
 pub(in crate::renderer::typeset) fn paragraph_layout_drift_safety_px(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para: &Paragraph,
 ) -> f64 {
     let synthesized_lines_only = !para.line_segs.is_empty()

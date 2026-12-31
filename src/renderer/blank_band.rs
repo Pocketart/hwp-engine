@@ -11,7 +11,7 @@ use crate::renderer::{hwpunit_to_px, pagination::PageItem};
 pub(crate) fn stored_blank_tail_spacing(
     profile: LayoutCompatibilityProfile,
     items: &[PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     dpi: f64,
 ) -> Option<f64> {
     if !(profile.hwp5_stored_pagination_layout() || profile.hwpx_stored_layout())

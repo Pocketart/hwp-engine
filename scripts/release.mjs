@@ -78,6 +78,9 @@ for (const name of NAMES) {
   console.log(`${name}.wasm.br: ${packed.length} bytes, unpacked ${data.length}`)
 }
 execFileSync('node', [path.join(programs, 'licences.mjs'), path.join(OUT, 'LICENCES.txt')], { cwd: WORK, stdio: 'inherit' })
+// Hancom requires this sentence in each program that follows its published documents.
+const notice = fs.readFileSync(path.join(ROOT, 'src/lib.rs'), 'utf8').match(/HANCOM_NOTICE: &str =\s*"([^"]+)"/)[1]
+fs.appendFileSync(path.join(OUT, 'LICENCES.txt'), `\n${notice}\n`)
 for (const name of ['LICENCES.txt', 'Cargo.lock']) fs.copyFileSync(path.join(name === 'Cargo.lock' ? WORK : OUT, name), path.join(OUT, 'ntocc', name))
 const from = 'https://github.com/Pocketart/rocket-hwp/releases/download/TAG/'
 fs.writeFileSync(path.join(OUT, 'ntocc/engine.json'), `${JSON.stringify({ from, files }, null, 2)}\n`)

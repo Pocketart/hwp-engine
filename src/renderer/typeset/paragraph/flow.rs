@@ -7,12 +7,13 @@ use crate::renderer::pagination::PageItem;
 use crate::renderer::style_resolver::ResolvedStyleSet;
 use crate::renderer::typeset::paragraph::{self, metrics::FormattedParagraph};
 use crate::renderer::typeset::{TypesetEngine, TypesetState};
+use crate::renderer::watched::Body;
 
 pub(in crate::renderer::typeset) struct ParagraphFlowInput<'a> {
     pub para_idx: usize,
     pub para: &'a Paragraph,
     pub fmt: &'a FormattedParagraph,
-    pub paragraphs: &'a [Paragraph],
+    pub paragraphs: &'a Body,
     pub styles: &'a ResolvedStyleSet,
     pub is_last_in_section: bool,
 }

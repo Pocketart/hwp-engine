@@ -4,6 +4,7 @@ use crate::renderer::typeset::{
     DeferredSquarePictureControl, EndnoteRef, HeaderFooterApply, HeaderFooterRef, PageItem,
     PaginationResult, Paragraph, VisibleFloatExclusion,
 };
+use crate::renderer::watched::Body;
 
 impl TypesetState {
     pub(in crate::renderer::typeset) fn set_hidden_line_reflow_active(&mut self, active: bool) {
@@ -43,7 +44,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn consume_pending_table_terminal_gap(
         &mut self,
         para_index: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
         dpi: f64,
     ) {
@@ -92,7 +93,7 @@ impl TypesetState {
         &mut self,
         paragraphs: &[Paragraph],
     ) {
-        super::finalize::discard_terminal_blank_only_page(&mut self.data.pages, paragraphs);
+        super::finalize::discard_terminal_blank_only_page(self.data.pages.at_the_end(), paragraphs);
     }
     pub(in crate::renderer::typeset) fn finalize_pages(
         &mut self,
@@ -100,7 +101,7 @@ impl TypesetState {
         number: &Option<crate::model::control::PageNumberPos>,
         paragraphs: &[Paragraph],
     ) {
-        super::finalize::finalize_pages(&mut self.data.pages, entries, number, paragraphs);
+        super::finalize::finalize_pages(self.data.pages.at_the_end(), entries, number, paragraphs);
     }
     pub(in crate::renderer::typeset) fn finalize_pages_with_storage<S: crate::storage::Storage>(
         &mut self,
@@ -110,7 +111,7 @@ impl TypesetState {
         storage: &S,
     ) -> Result<(), S::Error> {
         super::finalize::finalize_pages_with_storage(
-            &mut self.data.pages,
+            self.data.pages.at_the_end(),
             entries,
             number,
             paragraphs,
@@ -934,18 +935,13 @@ impl TypesetState {
         storage: &S,
     ) -> Result<(), S::Error> {
         let data = &mut *self.data;
-        storage.insert_map(
-            &mut data.paragraph_fragment_content_bottoms,
-            key,
-            super::paragraph_fragment::ParagraphFragmentBounds {
-                content_bottom: data.current_height + content_height,
-                flow_end: data.current_height + flow_advance,
-                last_line_spacing,
-                stored_frame: None,
-            },
-        )?;
-
-        Ok(())
+        let bounds = super::paragraph_fragment::ParagraphFragmentBounds {
+            content_bottom: data.current_height + content_height,
+            flow_end: data.current_height + flow_advance,
+            last_line_spacing,
+            stored_frame: None,
+        };
+        (data.paragraph_fragment_content_bottoms).insert(key, bounds, storage)
     }
     pub(in crate::renderer::typeset) fn append_endnote_paragraph(
         &mut self,
@@ -1189,7 +1185,7 @@ impl TypesetState {
 
     pub(in crate::renderer::typeset) fn attach_pending_behind_absorptions(&mut self) {
         for wrap in std::mem::take(&mut self.data.behind_pending_absorbs) {
-            let pages = &mut self.data.pages;
+            let pages = self.data.pages.at_the_end();
             if let Some(col) = Self::behind_anchor_in_pages(pages, wrap.table_para_index) {
                 col.wrap_around_paras.push(wrap);
             } else if let Some(col) = pages.last_mut().and_then(|p| p.column_contents.last_mut()) {
@@ -1202,9 +1198,9 @@ impl TypesetState {
     ) -> crate::renderer::pagination::PaginationResult {
         let data = self.data.value;
         PaginationResult {
-            pages: data.pages,
+            pages: data.pages.into_vec(),
             wrap_around_paras: Vec::new(),
-            hidden_empty_paras: data.hidden_empty_paras,
+            hidden_empty_paras: data.hidden_empty_paras.into_set(),
             pre_emitted_host_paras: data.pre_emitted_host_paras,
             pre_emitted_host_heights: data.pre_emitted_host_heights,
             pre_emitted_host_content_heights: data.pre_emitted_host_content_heights,

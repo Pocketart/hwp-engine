@@ -2,6 +2,7 @@
    하단 상태 바 — 한컴 웹기안기 #status_bar 패턴
    ================================================================ */
 #status-bar {
+  position: relative;
   display: flex;
   align-items: center;
   height: 22px;
@@ -98,6 +99,50 @@
   flex-shrink: 0;
   margin-left: auto;
   flex-wrap: nowrap;
+}
+
+/* The credits stay quiet: a small sign in the color of a hint, and a card above it. */
+.stb-credits {
+  position: relative;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-hint);
+  font: inherit;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.stb-credits:focus-visible {
+  outline: 1px solid var(--accent-primary);
+  outline-offset: -1px;
+}
+
+.stb-credits-card {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 6px);
+  z-index: 1000;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-dropdown);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s 0.25s, visibility 0s 0.37s;
+}
+
+.stb-credits:hover + .stb-credits-card,
+.stb-credits:focus-visible + .stb-credits-card,
+.stb-credits-card:hover {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.12s 0.25s, visibility 0s 0.25s;
 }
 
 /* 한컴 2024 상황 선: 맞춤 뒤에 축소-슬라이더-확대-배율 메뉴를 잇는다. */

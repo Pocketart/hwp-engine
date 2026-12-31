@@ -160,7 +160,7 @@ pub(super) fn closed_before_host_flow(
                 .get(paragraph.para_shape_id as usize)?
                 .spacing_before;
             let frame = stored_table_before_host_frame(
-                paragraphs,
+                crate::renderer::watched::Body::new(paragraphs),
                 pi,
                 table,
                 ci,

@@ -3,6 +3,12 @@
 #[cfg(feature = "wasm-api")]
 use wasm_bindgen::prelude::*;
 
+/// Hancom requires this exact sentence in the user interface, the manual, the help and the source of a program that
+/// follows its published documents: <https://www.hancom.com/support/downloadCenter/hwpOwpml>.
+/// Do not change it, and do not remove it from one of these places.
+pub const HANCOM_NOTICE: &str =
+    "본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.";
+
 pub mod agent;
 pub mod agent_seal;
 pub mod capabilities_schema;

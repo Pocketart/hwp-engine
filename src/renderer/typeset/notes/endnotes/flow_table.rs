@@ -145,7 +145,10 @@ impl TypesetEngine {
                     styles,
                     paint_composed.get(para_index),
                     paint_paragraphs.get(para_index + 1),
-                    crate::renderer::typeset::preceding_stored_vpos(&paint_paragraphs, para_index),
+                    crate::renderer::typeset::preceding_stored_vpos(
+                        crate::renderer::watched::Body::new(&paint_paragraphs),
+                        para_index,
+                    ),
                 );
                 continue;
             }
@@ -177,8 +180,8 @@ impl TypesetEngine {
                 origin,
                 control_index == 0,
                 control_index + 1 == paragraph.controls.len(),
-                &paint_paragraphs,
-                &paint_composed,
+                crate::renderer::watched::Body::new(&paint_paragraphs),
+                crate::renderer::watched::ComposedBody::new(&paint_composed),
                 false,
             );
             // 분할·이월은 기존 표 경로가 소유한다. 현재 단에 통째 방출된 표만

@@ -144,7 +144,7 @@ pub(crate) fn accepted_opening_origin(
 pub(crate) fn accepted_column_origin(
     items: &[PageItem],
     placements: &HashMap<(usize, usize), InlineBoxPlacement>,
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     styles: &ResolvedStyleSet,
     dpi: f64,
 ) -> Option<(usize, i32)> {

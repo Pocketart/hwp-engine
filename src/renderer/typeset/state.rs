@@ -10,6 +10,7 @@
 //! 표 소유 문단의 진입 진단·배타 영역 소비 후 너비·배치 전 흐름 관측도 담당한다.
 //! 상태 데이터는 private이며 관측면에는 DerefMut을 제공하지 않는다.
 
+use self::shared::{SharedCount, SharedLayout};
 use super::controls::decoration_table::OverlayContinuation;
 use super::controls::deferred::DeferredTableControl;
 use super::controls::empty_float::{EmptyFloatPage, EmptyFloatPlacement};
@@ -26,6 +27,7 @@ use super::paragraph::overflow::OverflowPage;
 use super::paragraph::placement::ParagraphFragment;
 use super::paragraph::scan::LineScanPage;
 use super::paragraph::split_entry::SplitEntryPage;
+use crate::renderer::watched::Body;
 
 use crate::model::{control::Control, paragraph::Paragraph};
 use crate::renderer::float_placement::FloatLaneSet;
@@ -45,7 +47,7 @@ impl TypesetState {
             && host.controls.iter().enumerate().all(|(index, control)| {
                 index == current_control
                     || matches!(control, Control::Table(table) if table.common.treat_as_char
-                        && self.data.pages.iter().filter(|page| page.section_index == self.data.section_index)
+                        && self.data.pages.in_search_of_a_placed_paragraph().iter().filter(|page| page.section_index == self.data.section_index)
                             .flat_map(|page| &page.column_contents)
                             .flat_map(|column| &column.items)
                             .any(|item| matches!(item, PageItem::Table { para_index, control_index }
@@ -56,7 +58,7 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn table_flow_successor<'a>(
         &self,
         host_index: usize,
-        paragraphs: &'a [crate::model::paragraph::Paragraph],
+        paragraphs: &'a Body,
     ) -> Option<(usize, &'a crate::model::paragraph::Paragraph)> {
         paragraphs
             .iter()
@@ -246,13 +248,11 @@ impl TypesetState {
             _ => false,
         };
         if !self.data.current_items.iter().any(is_first_fragment) {
-            for page in self.data.pages.iter_mut() {
-                for col in page.column_contents.iter_mut() {
-                    if col.items.iter().any(is_first_fragment) {
-                        col.wrap_around_paras.push(wrap_para);
-                        return;
-                    }
-                }
+            let first = (self.data.pages)
+                .first_column_mut(|column| column.items.iter().any(is_first_fragment));
+            if let Some(column) = first {
+                column.wrap_around_paras.push(wrap_para);
+                return;
             }
         }
         self.data.current_column_wrap_around_paras.push(wrap_para);
@@ -276,7 +276,7 @@ impl TypesetState {
         S: crate::storage::Storage,
     >(
         &mut self,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
         index: usize,
         dpi: f64,
@@ -298,7 +298,7 @@ impl TypesetState {
                 if *para_index > anchor && *para_index < index &&
                     paragraphs.get(*para_index).is_some_and(|p| p.controls.is_empty()
                         && p.text.chars().all(char::is_whitespace)))
-        }) || !self.pages.iter().rev().nth(1).is_some_and(|previous| {
+        }) || !self.pages.newest_first().nth(1).is_some_and(|previous| {
             previous.column_contents.iter().flat_map(|column| &column.items).any(|item| {
                 matches!(item, PageItem::PartialTable { para_index, control_index: owner, is_continuation: false, .. }
                     if *para_index == anchor && *owner == control_index)
@@ -722,21 +722,13 @@ impl TypesetState {
         else {
             return Ok(false);
         };
-        let section = self.data.section_index;
-        let first_column = self
-            .data
-            .pages
-            .iter_mut()
-            .rev()
-            .take_while(|page| page.section_index == section)
-            .flat_map(|page| &mut page.column_contents)
-            .find(|column| {
-                column.items.iter().any(|item| {
-                    matches!(item, PageItem::PartialTable {
+        let first_column = self.data.pages.newest_column_mut(|column| {
+            column.items.iter().any(|item| {
+                matches!(item, PageItem::PartialTable {
                     para_index, control_index, is_continuation: false, ..
                 } if *para_index == para_idx && *control_index == table_control)
-                })
-            });
+            })
+        });
         if let Some(column) = first_column {
             storage.push(
                 &mut column.items,
@@ -850,11 +842,7 @@ impl TypesetState {
 
     /// The place of the saved position 0 on this page, in pixels from the top of the column. The text after
     /// a table comes from the same origin, so a table with another one leaves an empty space.
-    fn saved_zero(
-        &self,
-        paragraphs: &[crate::model::paragraph::Paragraph],
-        para_index: usize,
-    ) -> f64 {
+    fn saved_zero(&self, paragraphs: &Body, para_index: usize) -> f64 {
         let px = |origin| crate::renderer::hwpunit_to_px(origin, self.data.layout.dpi);
         super::stored_reset_ownership::accepted_source_prefix_origin(self, paragraphs, para_index)
             .map(|origin| -px(origin))
@@ -867,7 +855,7 @@ impl TypesetState {
     /// Lane 조회용 페이지 관측값. 예산은 별도 지연 조회로 제공한다.
     pub(super) fn empty_float_page(
         &self,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
         para_index: usize,
     ) -> EmptyFloatPage<'_> {
         EmptyFloatPage {
@@ -1009,13 +997,13 @@ impl TypesetState {
         }
     }
 
-    /// hide_empty_line 경로에 진입했을 때만 페이지별 횟수를 초기화한다.
-    pub(super) fn begin_empty_paragraph_page(&mut self) {
-        let current_page_idx = self.data.pages.len();
-        if current_page_idx != self.data.hidden_empty_page_idx {
-            self.data.hidden_empty_lines = 0;
-            self.data.hidden_empty_page_idx = current_page_idx;
-        }
+    fn open_page<S: crate::storage::Storage>(
+        &mut self,
+        page: PageContent,
+        storage: &S,
+    ) -> Result<(), S::Error> {
+        self.data.hidden_empty_lines = 0;
+        self.data.pages.push(page, storage)
     }
 
     /// guide와 앞선 빈 문단 drift 경로: 항목·높이·횟수는 변경하지 않는다.
@@ -1031,7 +1019,7 @@ impl TypesetState {
         para_idx: usize,
         storage: &S,
     ) -> Result<(), S::Error> {
-        storage.insert_set(&mut self.data.hidden_empty_paras, para_idx)?;
+        self.data.hidden_empty_paras.insert(para_idx, storage)?;
 
         Ok(())
     }
@@ -1052,7 +1040,7 @@ impl TypesetState {
         storage: &S,
     ) -> Result<(), S::Error> {
         self.data.hidden_empty_lines += 1;
-        storage.insert_set(&mut self.data.hidden_empty_paras, para_idx)?;
+        self.data.hidden_empty_paras.insert(para_idx, storage)?;
         // height=0 으로 page 진행 — fit 분기에서 추가 처리하지 않음
         storage.push(
             &mut self.data.current_items,
@@ -1190,7 +1178,7 @@ impl TypesetState {
     /// 선언된 나누기와 다른 실내용이 소비된 쪽의 경계는 유지한다.
     pub(super) fn stored_paragraph_boundary_already_open(
         &self,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
     ) -> bool {
         let Some((owner, cut)) = self.data.stored_paragraph_boundary_carry else {
@@ -1222,7 +1210,7 @@ impl TypesetState {
     /// 2쪽으로 넘어간 뒤, 저장상 2쪽 첫 문단 `vpos=0` 에서 3쪽을 또 열었다. 한/글은 2쪽).
     pub(super) fn stored_boundary_crossed_by_overflow(
         &self,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         para_idx: usize,
         dpi: f64,
     ) -> bool {
@@ -1280,8 +1268,7 @@ impl TypesetState {
         let Some(previous_start) = self
             .data
             .pages
-            .iter()
-            .rev()
+            .newest_first()
             .nth(1)
             .and_then(|page| page.column_contents.first())
             .and_then(|column| column.items.first())
@@ -1810,8 +1797,11 @@ mod endnote_paragraphs;
 pub(super) mod finalize;
 mod footnote_frames;
 mod mixed_host_line;
+pub(in crate::renderer) mod moved;
 mod notes;
+mod pages;
 mod paragraph_fragment;
+pub(in crate::renderer) mod shared;
 mod stored_tac;
 mod transition;
 mod whole_float_successor;
@@ -1830,15 +1820,36 @@ impl std::ops::Deref for TypesetState {
 impl TypesetState {
     /// Store the live page separately from the immutable section prefix. Repeated
     /// checkpoints on the same revision copy each completed page to the prefix once.
-    pub(super) fn checkpoint(&mut self, closed: usize, raw_prefix: &mut Vec<PageContent>) -> Self {
-        raw_prefix.extend_from_slice(&self.data.pages[raw_prefix.len()..closed]);
-        self.snapshot_tail(closed)
+    pub(super) fn checkpoint(&mut self, closed: usize, shared: &mut SharedLayout) -> Self {
+        self.copy_shared(closed, shared);
+        let fragments = std::mem::take(&mut self.data.paragraph_fragment_content_bottoms);
+        let hidden = std::mem::take(&mut self.data.hidden_empty_paras);
+        let snapshot = self.snapshot_tail(closed);
+        self.data.paragraph_fragment_content_bottoms = fragments;
+        self.data.hidden_empty_paras = hidden;
+        snapshot
+    }
+
+    pub(super) fn copy_shared(&self, closed: usize, shared: &mut SharedLayout) {
+        shared.extend(
+            &self.data.pages.to_copy()[..closed],
+            &self.data.paragraph_fragment_content_bottoms,
+            &self.data.hidden_empty_paras,
+        );
+    }
+
+    pub(super) fn restore(&self, shared: &SharedLayout, count: SharedCount) -> Option<Self> {
+        let (pages, fragments, hidden) = shared.get(count)?;
+        let mut restored = self.restore_checkpoint(pages);
+        restored.data.hidden_empty_paras = hidden;
+        restored.data.paragraph_fragment_content_bottoms = fragments;
+        Some(restored)
     }
 
     pub(super) fn snapshot_tail(&mut self, closed: usize) -> Self {
         let all = std::mem::take(&mut self.data.pages);
         let mut snapshot = self.data.value.clone();
-        snapshot.pages.extend_from_slice(&all[closed..]);
+        snapshot.pages = all.to_copy()[closed..].to_vec().into();
         self.data.pages = all;
         Self {
             data: Revised::new(snapshot),
@@ -1849,8 +1860,8 @@ impl TypesetState {
         let mut snapshot = self.data.value.clone();
         let mut pages = Vec::with_capacity(prefix.len() + snapshot.pages.len());
         pages.extend_from_slice(prefix);
-        pages.append(&mut snapshot.pages);
-        snapshot.pages = pages;
+        pages.append(&mut std::mem::take(&mut snapshot.pages).into_vec());
+        snapshot.pages = pages.into();
         Self {
             data: Revised::new(snapshot),
         }

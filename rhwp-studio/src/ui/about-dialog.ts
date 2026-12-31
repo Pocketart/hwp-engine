@@ -3,6 +3,7 @@
  *
  * 사용된 외부 크레이트의 오픈소스 라이선스 목록도 표시한다.
  */
+import { createCredits } from './credits';
 import { ModalDialog } from './dialog';
 
 import { t } from '../i18n/index.ts';
@@ -96,11 +97,7 @@ export class AboutDialog extends ModalDialog {
       t('dialog.about.licenseNote.text');
     body.appendChild(licenseNote);
 
-    // 저작권
-    const copyright = document.createElement('div');
-    copyright.className = 'about-copyright';
-    copyright.textContent = '\u00A9 2025\u20132026 Edward Kim (rhwp), \u00A9 2026 Shaun "Hoseong" Cheon (rocket-hwp)';
-    body.appendChild(copyright);
+    body.appendChild(createCredits('about-copyright'));
 
     return body;
   }

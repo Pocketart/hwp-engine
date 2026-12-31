@@ -36,7 +36,7 @@ pub(in crate::renderer::typeset) fn endnote_column_starts_at_stored_break(
     if pi < paragraphs.len() {
         return true;
     }
-    let Some(para) = paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi) else {
+    let Some(para) = paragraph_by_global_index(crate::renderer::watched::Body::new(paragraphs), &st.endnote_paragraphs, pi) else {
         return true;
     };
     if let PageItem::PartialParagraph { start_line, .. } = first {
@@ -53,7 +53,7 @@ pub(in crate::renderer::typeset) fn endnote_column_starts_at_stored_break(
     if pi == paragraphs.len() {
         return true;
     }
-    let Some(prev) = paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi - 1) else {
+    let Some(prev) = paragraph_by_global_index(crate::renderer::watched::Body::new(paragraphs), &st.endnote_paragraphs, pi - 1) else {
         return true;
     };
     match (prev.line_segs.last(), para.line_segs.first()) {
@@ -85,7 +85,7 @@ pub(super) fn stored_endnote_column_cut(
     {
         return None;
     }
-    let para = paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, para_index)?;
+    let para = paragraph_by_global_index(crate::renderer::watched::Body::new(paragraphs), &st.endnote_paragraphs, para_index)?;
     if para.stored_text_partition_is_dirty()
         || para.line_segs.iter().any(|line| {
             line.vertical_pos < 0
@@ -190,7 +190,7 @@ impl TypesetEngine {
         // 같은 저장 단의 구성이 유지되면 물리 여유만으로 다음 단의 소속을 지우지 않는다.
         // 앞 줄의 실제 감소량이 뒤 조각의 전진을 회수한 경우만 전체 수용을 재검증한다.
         let reissued_column = stored_cut.is_some_and(|cut| {
-            paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, en_para_idx).is_some_and(
+            paragraph_by_global_index(crate::renderer::watched::Body::new(paragraphs), &st.endnote_paragraphs, en_para_idx).is_some_and(
                 |paragraph| {
                     self.endnote_column_reclaims_saved_tail(st, paragraphs, styles, paragraph, cut)
                 },
@@ -307,7 +307,7 @@ impl TypesetEngine {
                 Some(endnote_local) => st.endnote_paragraphs.version(endnote_local),
             };
             if let (Some(p), Some(version)) = (
-                paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi),
+                paragraph_by_global_index(crate::renderer::watched::Body::new(paragraphs), &st.endnote_paragraphs, pi),
                 version,
             ) {
                 let local = local_placed.len();

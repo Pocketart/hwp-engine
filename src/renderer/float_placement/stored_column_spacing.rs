@@ -65,7 +65,7 @@ pub(super) fn closed_inline_object_line(para: &Paragraph) -> bool {
 /// section coordinate with a page coordinate. The caller already reserved
 /// `spacing_before`; a closed source boundary proves that paint must keep it.
 pub(crate) fn stored_column_top_spacing_before(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     index: usize,
     spacing_before: f64,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,

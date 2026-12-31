@@ -5,6 +5,7 @@
 use super::super::{notes, TypesetEngine, TypesetState};
 use super::deferred::{CoanchoredTableQuery, DeferredTableControl};
 use crate::model::{control::Control, paragraph::Paragraph};
+use crate::renderer::watched::{Body, ComposedBody};
 use crate::renderer::{
     composer::ComposedParagraph, height_measurer::MeasuredTable, style_resolver::ResolvedStyleSet,
 };
@@ -13,8 +14,8 @@ pub(in crate::renderer::typeset) fn place(
     engine: &TypesetEngine,
     st: &mut TypesetState,
     deferred: DeferredTableControl,
-    paragraphs: &[Paragraph],
-    composed: &[ComposedParagraph],
+    paragraphs: &Body,
+    composed: &ComposedBody,
     styles: &ResolvedStyleSet,
     measured_tables: &[MeasuredTable],
 ) {

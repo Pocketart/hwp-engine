@@ -55,10 +55,10 @@ The same edits in milliseconds, also in Hancom's own program:
   <img src="docs/charts/program-waste-light.svg" alt="Times of common edits in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
 </picture>
 
-A letter takes less than half the time that HWP needs, in plain text and in a table. A new table takes a sixth. HWP is still faster for new
-paragraphs and bold letters. These are the next targets.
+A letter takes less than half the time that HWP needs, in plain text and in a table. A new row takes a quarter, and a new table a twelfth.
+A new paragraph and bold letters take 10 ms, and 14 to 16 ms in HWP. HWP is still faster in one giant table, and for the undo of a large paste.
 
-The time of a letter depends on its place. The median of 34 pages of this plan is 16 ms in rhwp and 6.2 ms here.
+The time of a letter depends on its place. The median of the pages of this plan is 15 ms in rhwp and 5.6 ms here.
 
 The engines ran in a browser, and all pages are correct after each edit. For HWP it is the processor time of the full program, so compare
 only large differences.
@@ -68,17 +68,17 @@ Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" 
 <!-- table speed -->
 | ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
 | --- | ---: | ---: | ---: |
-| Open the document | 80 → **48** | 168 → **88** | 327 → **208** |
-| Open it and show page 1 | 139 → **101** | 184 → **105** | 336 → **215** |
-| A letter in plain text, visible | 17 → **16** | 1.2 → **1.0** | 6.2 → 6.4 |
-| A letter in plain text, with all pages | 27 → **18** | 47 → **19** | 50 → **6.4** |
-| A letter in a long table, visible | 22 → 21 | 7.7 → **6.3** | 9.8 → **8.4** |
-| A letter in a long table, with all pages | 27 → **21** | 59 → **6.3** | 54 → **25** |
-| A letter in a table in a table, visible | 52 → **44** | 52 → **3.9** | – |
-| A letter in a table in a table, with all pages | 53 → **46** | 52 → **3.9** | – |
-| A new row in a table | 17 → **8.6** | 149 → **23** | 176 → **25** |
-| Paint a page | 11 → 11 | 0.6 → **0.5** | 3.3 → 3.4 |
-| Paint one line of a page | 3.8 → 3.7 | 0.1 → 0.1 | 2.2 → 2.3 |
+| Open the document | 81 → **48** | 167 → **89** | 329 → **209** |
+| Open it and show page 1 | 141 → **102** | 184 → **105** | 338 → **217** |
+| A letter in plain text, visible | 17 → **16** | 1.1 → **0.5** | 6.3 → 6.2 |
+| A letter in plain text, with all pages | 27 → **18** | 48 → **0.5** | 50 → **6.2** |
+| A letter in a long table, visible | 23 → **22** | 7.6 → **6.2** | 9.9 → **8.4** |
+| A letter in a long table, with all pages | 27 → **22** | 59 → **6.2** | 54 → **13** |
+| A letter in a table in a table, visible | 53 → **44** | 52 → **3.7** | – |
+| A letter in a table in a table, with all pages | 53 → **46** | 53 → **3.7** | – |
+| A new row in a table | 17 → **9.0** | 151 → **12** | 178 → **14** |
+| Paint a page | 11 → 11 | 0.6 → 0.7 | 3.5 → 3.5 |
+| Paint one line of a page | 4.0 → 4.0 | 0.2 → **0.1** | 2.5 → **2.3** |
 <!-- end -->
 
 ### Formats of letters
@@ -90,8 +90,8 @@ Bold, italic, underline, strikethrough, highlight, color, size, font and more, i
   <img src="docs/charts/formats-faster-light.svg" alt="How many times faster than rhwp this fork is for 14 formats of letters in a plan with 252 pages" width="100%">
 </picture>
 
-A format that moves no letter takes 0.2 ms, also in a table cell: underline, strikethrough, highlight and color. All others take about 20 ms, and
-about 190 ms in rhwp. HWP takes 14 to 18 ms. [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-formats-of-letters) has the times for three documents.
+A format that moves no letter takes 0.2 ms, also in a table cell: underline, strikethrough, highlight and color. All others take about 5 ms, and
+about 180 ms in rhwp. HWP takes 14 to 18 ms. [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-formats-of-letters) has the times for three documents.
 
 ### Many edits, and several people
 
@@ -114,8 +114,8 @@ Twenty people edit the same document in turns. They type, make tables and pictur
   <img src="docs/charts/people-waste-faster-light.svg" alt="How many times faster than rhwp this fork is when 20 people edit a plan with 252 pages" width="100%">
 </picture>
 
-The full work of these 20 people takes 4.3 seconds, and 37 seconds in rhwp. In one batch it takes 0.18 seconds, and 4.8 seconds in rhwp. Words in
-plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms if it adds no line, and about 20 ms if it adds one.
+The full work of these 20 people takes 1.9 seconds, and 37 seconds in rhwp. In one batch it takes 0.19 seconds, and 4.8 seconds in rhwp. Words in
+plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms if it adds no line, and about 5 ms if it adds one.
 
 **These parts fail or are not supported.** They are targets for later work, not promises:
 
@@ -126,7 +126,7 @@ plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms
 - **Not supported:** undo for one person. A saved state restores the full document, so it also removes the later work of others.
 - **Not supported:** two different edits of the same place are not merged. The program around the engine must put them in an order.
 
-All values are medians, measured on 31 December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `69396ef40`.
+All values are medians, measured on 31 December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `5e7cb7f3c`.
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md) has all documents, all numbers and the test conditions.
 
 ## Layout
@@ -285,4 +285,4 @@ If you copy this software or a large part of it, keep both copyright lines and t
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) lists the other software and the fonts in this repository.
 
 This fork is not the original, and it has no connection with Hancom. "Hancom", "Hangul", "HWP" and "HWPX" are names of Hancom
-Inc.
+Inc. The engine follows the format documents that Hancom publishes: "본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다."

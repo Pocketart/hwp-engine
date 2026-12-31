@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="582" viewBox="0 0 960 582" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
 <title>An agent edits a document of 20 pages. Milliseconds on a logarithmic scale. Shorter is better.</title>
-<desc>1,000 × a word in text: rhwp 202 ms, rocket-hwp 68 ms. 1,000 × a word in a cell: rhwp 907 ms, rocket-hwp 64 ms. 1,000 × bold letters: rhwp 874 ms, rocket-hwp 52 ms. 1,000 × formats: rhwp 2,080 ms, rocket-hwp 82 ms</desc>
+<desc>1,000 × a word in text: rhwp 202 ms, rocket-hwp 72 ms. 1,000 × a word in a cell: rhwp 907 ms, rocket-hwp 68 ms. 1,000 × bold letters: rhwp 874 ms, rocket-hwp 54 ms. 1,000 × formats: rhwp 2,080 ms, rocket-hwp 86 ms</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="582" rx="28" fill="#000000"/>
 <text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">An agent edits a document of 20 pages.</text>
@@ -20,30 +20,30 @@
 <path d="M314 76h236.5a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="571.5" y="92.0" font-size="17" fill="#98989d" font-weight="500">202</text>
 <text x="571.5" y="92.0" font-size="17" fill="#98989d" font-weight="500">202</text>
-<path d="M314 101h147.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="482.3" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">68</text>
-<text x="482.3" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">68</text>
+<path d="M314 101h152.1a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="487.1" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">72</text>
+<text x="487.1" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">72</text>
 <text x="52.0" y="181.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × a word in a cell</text>
 <path d="M314 152h360.0a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="695.0" y="168.0" font-size="17" fill="#98989d" font-weight="500">907</text>
 <text x="695.0" y="168.0" font-size="17" fill="#98989d" font-weight="500">907</text>
-<path d="M314 177h141.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="476.7" y="193.0" font-size="17" fill="#f5f5f7" font-weight="700">64</text>
-<text x="476.7" y="193.0" font-size="17" fill="#f5f5f7" font-weight="700">64</text>
+<path d="M314 177h147.8a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="482.8" y="193.0" font-size="17" fill="#f5f5f7" font-weight="700">68</text>
+<text x="482.8" y="193.0" font-size="17" fill="#f5f5f7" font-weight="700">68</text>
 <text x="52.0" y="257.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × bold letters</text>
 <path d="M314 228h356.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="691.8" y="244.0" font-size="17" fill="#98989d" font-weight="500">874</text>
 <text x="691.8" y="244.0" font-size="17" fill="#98989d" font-weight="500">874</text>
-<path d="M314 253h125.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="460.3" y="269.0" font-size="17" fill="#f5f5f7" font-weight="700">52</text>
-<text x="460.3" y="269.0" font-size="17" fill="#f5f5f7" font-weight="700">52</text>
+<path d="M314 253h127.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="462.7" y="269.0" font-size="17" fill="#f5f5f7" font-weight="700">54</text>
+<text x="462.7" y="269.0" font-size="17" fill="#f5f5f7" font-weight="700">54</text>
 <text x="52.0" y="333.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × formats</text>
 <path d="M314 304h428.0a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="763.0" y="320.0" font-size="17" fill="#98989d" font-weight="500">2,080</text>
 <text x="763.0" y="320.0" font-size="17" fill="#98989d" font-weight="500">2,080</text>
-<path d="M314 329h162.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="497.3" y="345.0" font-size="17" fill="#f5f5f7" font-weight="700">82</text>
-<text x="497.3" y="345.0" font-size="17" fill="#f5f5f7" font-weight="700">82</text>
+<path d="M314 329h166.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="501.4" y="345.0" font-size="17" fill="#f5f5f7" font-weight="700">86</text>
+<text x="501.4" y="345.0" font-size="17" fill="#f5f5f7" font-weight="700">86</text>
 </g>
 <text x="52.0" y="546.0" font-size="13.5" fill="#98989d" >Korean exam. Medians, measured in Node.js. All edits are in one batch, and the time is for the full batch.</text>
 </svg>

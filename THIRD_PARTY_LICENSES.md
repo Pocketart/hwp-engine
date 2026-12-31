@@ -452,6 +452,18 @@ Apache-2.0 라이선스 고지 의무는 본 문서, 관련 기술 문서, 그�
 
 ---
 
+## Format documents of Hancom
+
+The engine follows the format documents of HWP that Hancom publishes. Hancom permits everybody to use them, on one condition.
+The user interface, the manual, the help and the source must have this sentence:
+
+> 본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+
+The condition is on the [page of the documents](https://www.hancom.com/support/downloadCenter/hwpOwpml) and in each document.
+It says nothing about the size or the place of the sentence.
+
+---
+
 ## 라이선스 호환성
 
 rhwp는 **MIT 라이선스**로 배포된다.

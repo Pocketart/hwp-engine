@@ -11,12 +11,13 @@ use crate::renderer::typeset::{
     BlockTableContinuationPreparedState, BlockTableContinuationSource, CaptionDirection, Control,
     PageItem, TypesetEngine, TypesetState, MIN_TOP_KEEP_PX, SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
 };
+use crate::renderer::watched::Body;
 
 use super::{BlockTableInput, SplitTableEntry};
 
 /// 앞 쪽의 빈 줄 뒤에 새 쪽으로 이월한 표의 저장 끝이 이어지는지 확인한다.
 fn deferred_table_previous_page_blanks(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     table: &crate::model::table::Table,
 ) -> Option<std::ops::Range<usize>> {

@@ -348,9 +348,13 @@ impl TypesetEngine {
                 .iter()
                 .filter_map(page_item_para_index)
                 .find_map(|pi| {
-                    paragraph_by_global_index(paragraphs, &st.endnote_paragraphs, pi)
-                        .and_then(|p| p.line_segs.first())
-                        .map(|s| s.vertical_pos)
+                    paragraph_by_global_index(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        &st.endnote_paragraphs,
+                        pi,
+                    )
+                    .and_then(|p| p.line_segs.first())
+                    .map(|s| s.vertical_pos)
                 })
                 .and_then(|base_vpos| {
                     this_first_offset.map(|first_vpos| {

@@ -1359,7 +1359,7 @@ fn para_has_visible_text(para: &Paragraph) -> bool {
 /// The first empty host owns the column origin and its saved successor owns
 /// the entire outer height of a paragraph-relative top/bottom table.
 pub(crate) fn stored_leading_topbottom_advance(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     owner: usize,
     table: &crate::model::table::Table,
 ) -> Option<i32> {
@@ -3832,7 +3832,7 @@ pub(crate) fn control_line_seg_index_with_storage<S: crate::storage::Storage>(
 /// 의미를 알 수 없으므로 원점을 바꾸지 않는다. vpos 가 간격을 담는 경우는
 /// `stored_first_margin_is_page_relative` 가 먼저 원점 0 으로 처리한다.
 pub(crate) fn unstored_first_margin_hu(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     index: usize,
     styles: &ResolvedStyleSet,
     dpi: f64,
@@ -3968,7 +3968,7 @@ pub(crate) fn stored_carried_first_line_margin(
 /// 아니며 명시적 쪽·단 나눔, 저장 줄의 되감김·무효화에서 탐색을 끝낸다.
 /// #7699 의 상단 예약(`stored_square_top_band`)이 맡는 표는 뺀다.
 pub(crate) fn stored_page_square_preserves_source_origin(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     first_index: usize,
     layout: &PageLayoutInfo,
     dpi: f64,
@@ -7929,7 +7929,7 @@ impl LayoutEngine {
             if is_new_zone {
                 prev_zone_y_end -= super::parallel_blank_tail_spacing_excess_px(
                     &page_content.column_contents[zone_start_col_idx..col_content_idx],
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     self.dpi,
                 );
                 zone_start_col_idx = col_content_idx;
@@ -8049,7 +8049,12 @@ impl LayoutEngine {
                         .get()
                         .is_some_and(|gap| gap >= 0)
                     && new_zone_first_para
-                        .and_then(|index| super::inline_heading_boundary(paragraphs, index))
+                        .and_then(|index| {
+                            super::inline_heading_boundary(
+                                crate::renderer::watched::Body::new(paragraphs),
+                                index,
+                            )
+                        })
                         .is_some();
                 if col_content.zone_y_offset > 0.0 && owns_narrative_boundary {
                     // 소유한 경계는 쪽 수용 단계에서 확정한 단 원점을 그대로 사용한다.
@@ -8080,7 +8085,7 @@ impl LayoutEngine {
                     if let Some(owner) = new_zone_first_para {
                         if let Some(para) = paragraphs.get(owner) {
                             if para.controls.iter().any(|control| matches!(control,
-                                Control::Table(table) if stored_leading_topbottom_advance(paragraphs, owner, table).is_some()))
+                                Control::Table(table) if stored_leading_topbottom_advance(crate::renderer::watched::Body::new(paragraphs), owner, table).is_some()))
                             {
                                 if let Some((_, bottom)) = body_wide_reserved.iter().find(|(pi, _)| *pi == owner) {
                                     prev_zone_sep_y_start = prev_zone_sep_y_start.max(*bottom);
@@ -8167,7 +8172,7 @@ impl LayoutEngine {
                     super::blank_band::stored_blank_tail_spacing(
                         self.profile.get(),
                         &col_content.items,
-                        paragraphs,
+                        crate::renderer::watched::Body::new(paragraphs),
                         self.dpi,
                     )
                 })
@@ -8185,7 +8190,7 @@ impl LayoutEngine {
             let last_para_trailing_ls =
                 last_para_trailing_ls.max(super::solo_zone_trailing_spacing_px(
                     &col_content.items,
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     zone_layout.column_areas.len(),
                     self.dpi,
                 ));
@@ -8212,9 +8217,12 @@ impl LayoutEngine {
                         _ => return None,
                     };
                     if !super::plain_text_column_zone(
-                        paragraphs,
+                        crate::renderer::watched::Body::new(paragraphs),
                         next_para,
-                        super::declared_column_type_at(paragraphs, *para_index),
+                        super::declared_column_type_at(
+                            crate::renderer::watched::Body::new(paragraphs),
+                            *para_index,
+                        ),
                         styles,
                     ) {
                         return None;
@@ -9211,7 +9219,7 @@ impl LayoutEngine {
                     para.controls.iter().any(|control| {
                         matches!(control,
                         Control::Table(table) if signed_hwpunit(table.common.vertical_offset) < 0
-                            && stored_leading_topbottom_advance(paragraphs, pi, table).is_some())
+                            && stored_leading_topbottom_advance(crate::renderer::watched::Body::new(paragraphs), pi, table).is_some())
                     })
                 });
                 if stored_opening || bottom_y > existing.1 {
@@ -9281,8 +9289,12 @@ impl LayoutEngine {
                 let Control::Table(table) = para.controls.get(*control_index)? else {
                     return None;
                 };
-                stored_leading_topbottom_advance(paragraphs, owner, table)
-                    .map(|advance| (owner, advance))
+                stored_leading_topbottom_advance(
+                    crate::renderer::watched::Body::new(paragraphs),
+                    owner,
+                    table,
+                )
+                .map(|advance| (owner, advance))
             })
         });
         // body_area 전체에 걸치는 개체: 단 시작 y_offset을 개체 하단 아래로 초기화
@@ -9462,7 +9474,12 @@ impl LayoutEngine {
                     _ => None,
                 })
                 .is_some_and(|first| {
-                    stored_page_square_preserves_source_origin(paragraphs, first, layout, self.dpi)
+                    stored_page_square_preserves_source_origin(
+                        crate::renderer::watched::Body::new(paragraphs),
+                        first,
+                        layout,
+                        self.dpi,
+                    )
                 });
         let opening_tac_origin = (col_content.start_height == 0.0
             && !col_content.endnote_flow
@@ -9473,7 +9490,7 @@ impl LayoutEngine {
             super::float_placement::restarted_tac::accepted_column_origin(
                 &col_content.items,
                 &col_content.inline_placements,
-                paragraphs,
+                crate::renderer::watched::Body::new(paragraphs),
                 styles,
                 self.dpi,
             )
@@ -9555,7 +9572,7 @@ impl LayoutEngine {
             .and_then(|item| {
                 match item {
                     PageItem::FullParagraph { .. } | PageItem::PartialParagraph { .. } => {
-                        super::typeset::page_item_vpos_base(item, paragraphs)
+                        super::typeset::page_item_vpos_base(item, crate::renderer::watched::Body::new(paragraphs))
                     }
                     PageItem::Table {
                         para_index,
@@ -9615,7 +9632,7 @@ impl LayoutEngine {
                     frame.source_origin_hu
                 } else if let Some(PageItem::FullParagraph { para_index }) = first_flow_item {
                     let margin =
-                        unstored_first_margin_hu(paragraphs, *para_index, styles, self.dpi);
+                        unstored_first_margin_hu(crate::renderer::watched::Body::new(paragraphs), *para_index, styles, self.dpi);
                     base - margin
                 } else {
                     base
@@ -10421,7 +10438,11 @@ impl LayoutEngine {
                         .stored_successor_line_origin
                         .filter(|&origin| {
                             super::height_cursor::stored_frame_successor(
-                                *owner, item_para, paragraphs, origin, self.dpi,
+                                *owner,
+                                item_para,
+                                crate::renderer::watched::Body::new(paragraphs),
+                                origin,
+                                self.dpi,
                             )
                         })
                         .map(|origin| col_area.y + origin)
@@ -10519,7 +10540,7 @@ impl LayoutEngine {
                 if let Some(start) = hcursor.bind_stored_frame_successor(
                     y_offset,
                     item_para,
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     styles,
                     &col_content.paragraph_float_placements,
                 ) {
@@ -10527,11 +10548,16 @@ impl LayoutEngine {
                 } else if !hcursor.bind_computed_paragraph_successor(
                     y_offset,
                     item_para,
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     styles,
                     &col_content.paragraph_origins,
                 ) {
-                    y_offset = hcursor.vpos_adjust(y_offset, item_para, paragraphs, styles);
+                    y_offset = hcursor.vpos_adjust(
+                        y_offset,
+                        item_para,
+                        crate::renderer::watched::Body::new(paragraphs),
+                        styles,
+                    );
                 }
                 hcursor.curr_item_is_table_fragment = false;
             } // !shape_jumped
@@ -11784,7 +11810,7 @@ impl LayoutEngine {
                 } else {
                     crate::renderer::float_placement::stored_visible_host_successor_spacing(
                         &col_content.items[..item_ordinal],
-                        paragraphs,
+                        crate::renderer::watched::Body::new(paragraphs),
                         item_para,
                         spacing_before,
                         (self.profile.get().hwpx_stored_layout()
@@ -11805,7 +11831,7 @@ impl LayoutEngine {
                             item_ordinal
                                 .checked_sub(1)
                                 .and_then(|index| col_content.items.get(index)),
-                            paragraphs,
+                            crate::renderer::watched::Body::new(paragraphs),
                             item_para,
                             spacing_before,
                             (self.profile.get().hwpx_stored_layout()

@@ -114,6 +114,7 @@ export function textPanel(services: CommandServices, dispatch: (command: string)
   const paragraphTab = () => {
     const align = switchRow(t('ui.textPanel.align'), ALIGNMENTS.map(([name, key]) => ({ name, text: t(`dialog.paraShape.label${key}`), icon: `align-${name}` })),
       (name) => dispatch(`format:align-${name}`));
+    align.element.classList.add('sp-align');
     const length = (key: 'marginLeft' | 'marginRight' | 'spacingBefore' | 'spacingAfter') => numberField({
       label: t(`ui.textPanel.${key}`), unit: 'pt', max: 999, step: 1, onChange: (pt) => setParagraph({ [key]: paragraphLengthFromPt(pt) }),
     });

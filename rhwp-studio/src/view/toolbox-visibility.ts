@@ -7,7 +7,9 @@
  * The document is an argument, so that a test can use its own.
  */
 
+import { keyLabel } from '../command/hancom-keys.ts';
 import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
+import { keysInText } from '../ui/direction.ts';
 import { t } from '../i18n/index.ts';
 
 /** 도구 상자 표시 상태 (기본/서식) */
@@ -76,7 +78,7 @@ export function applyToolboxVisibility(dom: ToolboxDom, visibility: ToolboxVisib
           : t('ui.toolbox.expandLabel', { p1: t(target.nameKey) });
         item.setAttribute('aria-expanded', String(visible));
         item.setAttribute('aria-label', label);
-        item.setAttribute('title', target.shortcut ? `${label} (${formatShortcutLabel(target.shortcut)})` : label);
+        item.setAttribute('title', target.shortcut ? `${label} (${keysInText(formatShortcutLabel(keyLabel(target.cmd, target.shortcut)!))})` : label);
       } else {
         item.setAttribute('aria-checked', String(visible));
       }

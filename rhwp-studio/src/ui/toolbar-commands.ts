@@ -2,6 +2,7 @@
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { EventBus } from '@/core/event-bus';
 import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
+import { keysInText } from './direction.ts';
 import { DropDown, moveWithArrows } from './drop-down.ts';
 
 /** The buttons whose state changes with each edit. The dispatcher refuses all others itself. */
@@ -44,9 +45,9 @@ export function initToolbarCommands(
     moveWithArrows(toolbar, event, { next: ['ArrowRight'], previous: ['ArrowLeft'] });
   });
 
-  // "Bold (Ctrl+B)" is "Bold (⌘B)" on a Mac, as in the menus. The top bar has such buttons too.
-  for (const element of document.querySelectorAll<HTMLElement>('[data-i18n-title][title*="("]')) {
-    element.title = element.title.replace(/\(([^)]+)\)$/, (_, keys: string) => `(${formatShortcutLabel(keys)})`);
+  // "Bold (Ctrl+B)" is "Bold (⌘B)" on a Mac, as in the menus. The top bar has such buttons too. The button for the toolbox writes its own.
+  for (const element of document.querySelectorAll<HTMLElement>('[data-i18n-title][title*="("]:not(#toolbox-basic-toggle)')) {
+    element.title = element.title.replace(/\(([^)]+)\)$/, (_, keys: string) => `(${keysInText(formatShortcutLabel(keys))})`);
   }
 
   const changing = CAN_CHANGE.map((command) => ({ command, button: toolbar.querySelector(`[data-cmd="${command}"]`)! }));

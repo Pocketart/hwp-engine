@@ -5,6 +5,7 @@ import { formatShortcutLabel } from '../src/engine/navigation-keymap.ts';
 import { getLocale, loadCatalog } from '../src/i18n/index.ts';
 import { setLocale } from '../src/i18n/core.ts';
 import { languages, readCatalog } from '../texts.mjs';
+import { keysInText } from '../src/ui/direction.ts';
 import { zoomPercentShortcutTitle } from '../src/view/zoom-status-controls.ts';
 
 type Catalog = Record<string, string>;
@@ -45,4 +46,9 @@ test('no German, French or Spanish text has the English name of a key', async ()
     const wrong = Object.entries(await readCatalog(language) as Catalog).filter(([, text]) => names.test(text)).map(([key, text]) => `${key}: ${text}`);
     assert.deepEqual(wrong, [], language);
   }
+});
+
+test('the signs of a key keep their order in a tooltip from right to left', () => {
+  assert.equal(keysInText('Ctrl+/', false), 'Ctrl+/');
+  assert.equal(keysInText('Ctrl+/', true), '\u2066Ctrl+/\u2069');
 });

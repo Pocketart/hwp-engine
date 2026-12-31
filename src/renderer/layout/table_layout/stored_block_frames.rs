@@ -662,11 +662,14 @@ impl LayoutEngine {
                     .then_some((stop, start, index, units, cell))
             })
             .collect();
-        spans.sort_by_key(|&(stop, start, index, ..)| (stop, start, index));
+        spans.sort_by_key(|&(stop, start, index, ..)| (stop, std::cmp::Reverse(start), index));
         let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
         for (stop, start, _, units, cell) in spans {
             let merged_only = (start..stop).rfind(|&row| !owns_cell[row]);
-            let Some(row) = merged_only else { continue };
+            let Some(row) = merged_only.or_else(|| (start..stop).rfind(|&row| rows[row] > 0.0))
+            else {
+                continue;
+            };
             let required = self.cell_cut_visible_height(cell, table, styles, 0, units);
             let occupied = rows[start..stop].iter().filter(|&&height| height > 0.0);
             let gaps = occupied
@@ -676,6 +679,38 @@ impl LayoutEngine {
             let missing = required - occupied.sum::<f64>() - spacing * gaps as f64;
             if missing > super::ROW_CUT_CAPACITY_FP_EPSILON_PX {
                 rows[row] += missing;
+            }
+        }
+    }
+
+    /// The height of a whole row comes from its own cells. If a merged cell ends in this row and all
+    /// its rows are in this part, the row can be too low for the text of the merged cell. It gets the
+    /// missing height, but not more than the measured height, which the page division counts.
+    pub(crate) fn give_merged_cells_their_rows(
+        &self,
+        table: &Table,
+        rows: &mut [f64],
+        measured: &[f64],
+        (first, end): (usize, usize),
+        (start_cut, end_cut): (&[usize], &[usize]),
+        styles: &ResolvedStyleSet,
+    ) {
+        let first = first + usize::from(!start_cut.is_empty());
+        let end = end
+            .saturating_sub(usize::from(!end_cut.is_empty()))
+            .min(rows.len());
+        let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
+        for cell in table.cells.iter().filter(|cell| cell.row_span > 1) {
+            let top = usize::from(cell.row);
+            let stop = top + usize::from(cell.row_span);
+            if top < first || stop > end {
+                continue;
+            }
+            let have = rows[top..stop].iter().sum::<f64>() + spacing * (stop - top - 1) as f64;
+            let missing = self.cell_cut_visible_height(cell, table, styles, 0, usize::MAX) - have;
+            let last = stop - 1;
+            if missing > 0.5 {
+                rows[last] += missing.min((measured[last] - rows[last]).max(0.0));
             }
         }
     }
@@ -704,7 +739,8 @@ impl LayoutEngine {
             })
             .collect();
         // 먼저 끝나는 셀에 배정한 공간은 뒤에서 끝나는 겹친 셀도 사용할 수 있다.
-        spans.sort_by_key(|&(stop, start, index, _)| (stop, start, index));
+        // If two cells end in the same row, the shorter one comes first. The longer one can use its rows.
+        spans.sort_by_key(|&(stop, start, index, _)| (stop, std::cmp::Reverse(start), index));
         let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
         // 이 조각에서 처음 열리는 행: 그 행에서 시작하는 칸이 아직 한 유닛도 소비하지 않았다.
         let opened_rows: Vec<bool> = (0..rows.len())

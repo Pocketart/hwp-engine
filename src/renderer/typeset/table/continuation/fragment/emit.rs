@@ -1388,8 +1388,14 @@ impl TypesetEngine {
             // 글줄을 예약할 때 배치가 같은 자리에서 시작하도록 넘긴다.
             let mut terminal_host_push = 0.0f64;
             let mut flow_after_terminal_advance = f64::NAN;
+            // The painting of a whole table stretches its rows to the declared height of the table.
+            // If only this height goes below the page, the table stays a part with the height of
+            // its text.
+            let stretched_rows_leave_the_page = partial_height <= avail_for_rows
+                && mt.row_heights.iter().sum::<f64>() > avail_for_rows + MIN_TOP_KEEP_PX;
             if cursor_row == 0
                 && !is_continuation
+                && !stretched_rows_leave_the_page
                 && start_cut.is_empty()
                 // 마지막 행의 물리 높이를 바꾼 결과는 조각 배치에서 소비한다.
                 // 통째 표로 되돌리면 원래 행 높이가 복원되어 예약 하단을 넘는다.

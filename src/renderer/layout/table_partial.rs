@@ -1,5 +1,6 @@
 //! 페이지 분할 표 레이아웃 (layout_partial_table)
 
+mod lower_whole_rows;
 mod nested_row_trims;
 mod row_band;
 mod tail_alignment;
@@ -126,6 +127,8 @@ struct PartialTableHostContext<'a> {
     resolved_table_top: Option<f64>,
     resolved_table_left: Option<f64>,
     predecessor_flow_bottom: Option<f64>,
+    /// Where the next lines of the page start, if this is the last part of the table.
+    next_lines_top: Option<f64>,
     end_row_owns_stored_frame: bool,
     /// 현재 호스트의 확정된 줄·표 계획에서 온 물리 조각 상자다.
     computed_fragment_frame: bool,
@@ -1332,10 +1335,12 @@ impl LayoutEngine {
             // 재렌더(중복)된다. 높이 기반 유닛 컷으로 가시 줄 범위를 제한한다.
             let straddles_fragment_start = cell_row < start_row && cell_end_row > start_row;
             let straddles_fragment_end = cell_crosses_fragment_end(cell, render_range_end, end_cut)
-                || (cell_row < render_range_end
-                    && cell_row + usize::from(cell.row_span) == render_range_end
-                    && end_row_height_override.is_some()
-                    && self.cell_uses_plain_reflow_units(cell, table))
+                || self.ending_span_is_cut_by_height(
+                    table,
+                    cell,
+                    render_range_end,
+                    end_row_height_override,
+                )
                 || self
                     .stored_ending_span_closes_at_line(
                         table,
@@ -6141,6 +6146,7 @@ cell_y + pad_top + match cell.vertical_align {
                                                 pre_emitted_host_content_height: 0.0,
                                                 host_line_spacing: 0.0,
                                                 predecessor_flow_bottom: None,
+                                                next_lines_top: None,
                                                 resolved_table_left: reflow_block_origin
                                                     .and_then(|origin| origin.0)
                                                     .or(stored_inline_left)
@@ -7152,6 +7158,8 @@ cell_y + pad_top + match cell.vertical_align {
         resolved_table_top: Option<f64>,
         resolved_table_left: Option<f64>,
         predecessor_flow_bottom: Option<f64>,
+        // The end of the space that the page division gives this part.
+        accepted_bottom: Option<f64>,
     ) -> f64 {
         let para = match paragraphs.get(para_index) {
             Some(p) => p,
@@ -7219,6 +7227,12 @@ cell_y + pad_top + match cell.vertical_align {
                 resolved_table_top,
                 resolved_table_left,
                 predecessor_flow_bottom,
+                next_lines_top: accepted_bottom.filter(|_| {
+                    !row_cursor_is_nested
+                        && end_cut.is_empty()
+                        && end_row >= usize::from(outer_table.row_count)
+                        && !crate::renderer::typeset::para_has_visible_text(para)
+                }),
                 end_row_owns_stored_frame,
                 computed_fragment_frame,
                 remaining_child_row,
@@ -7299,6 +7313,7 @@ cell_y + pad_top + match cell.vertical_align {
             resolved_table_top,
             resolved_table_left,
             predecessor_flow_bottom,
+            next_lines_top,
             end_row_owns_stored_frame,
             computed_fragment_frame,
             remaining_child_row,
@@ -7863,6 +7878,19 @@ cell_y + pad_top + match cell.vertical_align {
                 }
             }
         }
+        // The rows that the parts before used up have no height here. A merged cell must not move
+        // their part of its saved height to the rows that are left.
+        if let Some(measured) = measured_table.filter(|_| start_cut_is_block) {
+            let (first, end) = rowspan_block_range(table, start_row);
+            if measured.row_heights.get(first) == Some(&0.0) {
+                for (height, limit) in row_heights[first..end]
+                    .iter_mut()
+                    .zip(&measured.row_heights[first..end])
+                {
+                    *height = height.min(*limit);
+                }
+            }
+        }
         // [Task #1748] 컷 걸침 rowspan 셀의 이전 프래그먼트 소비 높이 재계산용 —
         // 2b 컷 오버라이드 이전의 원본 행 높이 (프래그먼트 무관 값).
         let resolved_row_heights = row_heights.clone();
@@ -8164,7 +8192,16 @@ cell_y + pad_top + match cell.vertical_align {
                         // RowScanQuery::whole_row_height와 같이 현재 컷의 내용과
                         // 유효 여백을 보존한다. 이 조각을 다시 자른 경우에는 아래
                         // end_row_height_override가 수용한 컷의 정확한 높이를 소유한다.
-                        row_heights[start_row] = row_heights[start_row].max(limit.max(0.0));
+                        // A row that has only merged cells has no cut. The height that the last
+                        // part left is all that it has here.
+                        row_heights[start_row] = Self::carried_span_row_physical_height(
+                            table,
+                            start_row,
+                            start_cut,
+                            start_cut_is_block,
+                            Some(limit),
+                        )
+                        .unwrap_or(row_heights[start_row].max(limit.max(0.0)));
                     }
                 }
 
@@ -8183,8 +8220,11 @@ cell_y + pad_top + match cell.vertical_align {
                 // `선언문 작성` 이 11.4px 밖으로 나가 사라졌다.
                 //
                 // 요구 높이는 조판과 **같은 출처**(`straddle_continuation_demand`)에서 낸다.
-                if !start_cut_is_block && !is_block_split {
-                    for r in start_row..end_row.min(row_count) {
+                // The rows before a block that the end cut divides are whole rows. A merged cell that
+                // ends in one of them shows the rest of its text here.
+                if !start_cut_is_block {
+                    let whole_end = end_block.map_or(end_row, |(first, _)| first.min(end_row));
+                    for r in start_row..whole_end.min(row_count) {
                         let Some(need) = self.straddle_continuation_demand(
                             table,
                             r,
@@ -8724,6 +8764,30 @@ cell_y + pad_top + match cell.vertical_align {
             if stored_cell_spans_page_box && pinned_height > row_heights[last] + 0.5 {
                 pinned_end_row = Some((last, row_heights[last]));
                 row_heights[last] = pinned_height;
+            }
+        }
+        // The rows have the space to the end of the page if a row divides here, or else to the next
+        // lines. At the end of the page, only the space after the last line can go over the border.
+        let divides_a_row = end_cut.iter().any(|&unit| unit > 0);
+        let (room, slack) = if divides_a_row {
+            let room = self.column_flow_bottom(col_area) - y_start;
+            (Some(room), hwpunit_to_px(1000, self.dpi))
+        } else {
+            let room = next_lines_top.map(|top| top - resolved_table_top.unwrap_or(y_start));
+            (room, 0.5)
+        };
+        if let Some(room) = room.filter(|_| {
+            enclosing_cell_ctx.is_none()
+                && header_rows.is_empty()
+                && !is_block_split
+                && !start_cut_is_block
+        }) {
+            let end = end_row.min(row_count);
+            let over = row_heights[start_row.min(end)..end].iter().sum::<f64>() - room;
+            if over > slack {
+                let whole = start_row + usize::from(!start_cut.is_empty())
+                    ..end.saturating_sub(usize::from(divides_a_row));
+                self.lower_whole_rows(table, &mut row_heights, whole, over, styles);
             }
         }
         let mut render_rows: Vec<usize> = Vec::new();

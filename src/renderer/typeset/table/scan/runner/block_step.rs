@@ -317,12 +317,22 @@ impl TypesetEngine {
                     consumed += cs_before + before_last + band;
                     return false;
                 }
+                let split_total =
+                    selected.occupied_height(&block_query, &block, blk_start_cut, end_row);
+                // A cut always takes the first unit of a cell. If this unit is a nested table that
+                // is higher than the space here, the lines below the page end are lost. The rows
+                // start on the next page if the unit fits there.
+                if r > cursor_row
+                    && split_total > budget + MIN_TOP_KEEP_PX
+                    && split_total <= st.base_available_height() - header_overhead
+                {
+                    end_row = r;
+                    return false;
+                }
                 split_end_cut = selected.cut_res.end_cut.clone();
                 split_end_limit = selected.cut_res.consumed_height;
                 split_end_reserved = 0.0;
                 split_block_start = Some(b_start);
-                let split_total =
-                    selected.occupied_height(&block_query, &block, blk_start_cut, end_row);
                 split_block_physical_height = Some(split_total);
                 consumed += cs_before + split_total;
                 return false;

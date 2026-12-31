@@ -3,6 +3,7 @@
 //! 페이지네이션 전에 각 콘텐츠의 실제 렌더링 높이를 측정한다.
 //! LayoutEngine과 동일한 계산 로직을 사용하여 정확한 높이를 산출한다.
 
+mod page_high_rows;
 mod reflow_cell_frames;
 mod rowspan_block;
 mod table_wrapper;
@@ -3943,6 +3944,7 @@ impl HeightMeasurer {
                 }
                 let line = hwpunit_to_px(para_max_lh, self.dpi);
                 let mut occupied = 0.0f64;
+                let mut counted = 0.0f64;
                 let excess: f64 = p
                     .controls
                     .iter()
@@ -3973,6 +3975,8 @@ impl HeightMeasurer {
                             + hwpunit_to_px(nested.outer_margin_bottom as i32, self.dpi);
                         let needed = mt.total_height.max(declared) + om;
                         occupied = occupied.max(needed);
+                        let grown = mt.total_height - line;
+                        counted += if grown > 0.5 { grown } else { 0.0 };
                         Ok((needed > line + 0.5).then_some(needed - line))
                     })
                     .try_fold(0.0_f64, |sum, value| -> Result<f64, S::Error> {
@@ -3981,6 +3985,13 @@ impl HeightMeasurer {
                 if excess <= 0.0 {
                     return Ok(0.0);
                 }
+                // `unabsorbed_nested_tables_height` already has the growth over a line that no
+                // program saved. Without this, the table counts twice.
+                let excess = if crate::renderer::para_has_no_stored_line_segs(p) {
+                    (excess - counted).max(0.0)
+                } else {
+                    excess
+                };
                 // 낡은 host 줄의 저장 줄간격은 생성기 값이다(표 선언 높이의 비율). 한/글은
                 // 그 줄을 다시 조판하므로 줄 뒤 간격도 저장 줄 없는 host 와 같은 글자 크기
                 // 기준 값으로 바꾼다. `text_height` 가 칸의 마지막 문단이 아닌 줄에만 저장
@@ -4319,6 +4330,23 @@ let body_height=match nested_body_heights
                     return Ok(frame.occupied_bottom);
                 }
                 let para_top_hu = p.line_segs.first().map_or(0, |s| s.vertical_pos);
+                // No program saved the line of this table. It starts below the saved lines before it.
+                let saved_lines_end = if p.line_segs.is_empty() {
+                    paragraphs[..pidx]
+                        .iter()
+                        .flat_map(|before| before.line_segs.last())
+                        .map(|line| {
+                            hwpunit_to_px(
+                                line.vertical_pos
+                                    .saturating_add(line.line_height)
+                                    .saturating_add(line.line_spacing),
+                                self.dpi,
+                            )
+                        })
+                        .fold(0.0, f64::max)
+                } else {
+                    0.0
+                };
                 let stored_line_lead =
                     crate::renderer::float_placement::nested_overlay_stored_line_lead(
                         p,
@@ -4355,7 +4383,7 @@ let body_height=match nested_body_heights
                         .line_segs
                         .first()
                         .map(|s| hwpunit_to_px(s.vertical_pos, self.dpi))
-                        .unwrap_or(0.0);
+                        .unwrap_or(saved_lines_end);
                     // 절대배치의 직접 증거는 "표의 공간이 호스트 줄 **위**에 이미
                     // 예약됨"이다 — 직전 저장 줄 끝→호스트 vpos 갭이 표 높이만큼
                     // 벌어진다(기장군 612 vs 표 598 · 수면 작성례 563 vs 536.5 —
@@ -7306,6 +7334,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
             mt,
             prev,
             cell_spacing,
+            f64::INFINITY,
             &crate::storage::Unbounded,
         ) {
             Ok(value) => value,
@@ -7317,6 +7346,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         mt: &mut MeasuredTable,
         prev: &MeasuredTable,
         cell_spacing: f64,
+        highest: f64,
         storage: &S,
     ) -> Result<(), S::Error> {
         // 하한 기준은 직전 측정이 아니라 **로드 시점 배분**이다 — 직전 측정을
@@ -7349,7 +7379,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         let mut changed = false;
         for (row, (h, b)) in mt.row_heights.iter_mut().zip(baseline.iter()).enumerate() {
             let floor = b - declared_shrink(row);
-            if *h + 0.05 < floor {
+            if *h + 0.05 < floor && *b <= highest {
                 *h = floor;
                 changed = true;
             }
@@ -7409,6 +7439,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         column_width_px: Option<f64>,
         storage: &S,
     ) -> Result<MeasuredSection, S::Error> {
+        let highest = page_high_rows::highest_kept_row(paragraphs, self.dpi);
         let mut measured_paras = storage.vec(paragraphs.len())?;
         let mut measured_tables = Vec::new();
 
@@ -7453,6 +7484,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
                                 &mut measured_table,
                                 prev,
                                 cs,
+                                highest,
                                 storage,
                             )?;
                         }
@@ -7518,6 +7550,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
             }
         };
 
+        let highest = page_high_rows::highest_kept_row(paragraphs, self.dpi);
         let mut measured_paras = storage.vec(paragraphs.len())?;
         let mut measured_tables = Vec::new();
 
@@ -7599,7 +7632,9 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
                     if self.session_edited {
                         if let Some(prev) = prev_measured.get_measured_table(para_idx, ctrl_idx) {
                             let cs = hwpunit_to_px(table.cell_spacing as i32, self.dpi);
-                            Self::floor_rows_to_prev_with_storage(&mut mt, prev, cs, storage)?;
+                            Self::floor_rows_to_prev_with_storage(
+                                &mut mt, prev, cs, highest, storage,
+                            )?;
                         }
                     }
                     storage.push(&mut measured_tables, mt)?;

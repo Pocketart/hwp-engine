@@ -16171,6 +16171,15 @@ content_cell_y + pad_top + match cell.vertical_align {
         if self.merged_row_is_spent(table, &cells, row, start, styles) {
             return false;
         }
+        // The cut decides the height of a row that has only merged cells. The measured height can be
+        // higher than the space that the page has.
+        if !end.is_empty()
+            && !cells
+                .iter()
+                .any(|cell| usize::from(cell.row) == row && cell.row_span == 1)
+        {
+            return false;
+        }
         // 그림 앵커의 일부가 남아도 온전히 소비한 형제 행의 빈 공간은 사라지지 않는다.
         // 같은 저장 사다리의 선택 유닛이 그 행들의 물리 띠 안에 들어갈 때만 보존한다.
         let picture_band_height = (bs..be).try_fold(0.0, |sum, band_row| {
@@ -31875,6 +31884,17 @@ content_cell_y + pad_top + match cell.vertical_align {
             && !cut.is_block_split
             && !cut.start_cut_is_block;
         let mut complete_rows = complete_frame.then(|| Vec::with_capacity(cut.end_row));
+        let header = physical;
+        let continues_a_merged_cell = |row: usize| {
+            !cut.is_block_split
+                && !cut.start_cut_is_block
+                && (cut.start_row > 0 || !cut.start_cut.is_empty())
+                && child.cells.iter().any(|cell| {
+                    cell.row_span > 1
+                        && usize::from(cell.row) <= cut.start_row
+                        && usize::from(cell.row) + usize::from(cell.row_span) == row + 1
+                })
+        };
         for row in cut.start_row..cut.end_row {
             let start_cut = if row == cut.start_row {
                 cut.start_cut.as_slice()
@@ -31903,6 +31923,23 @@ content_cell_y + pad_top + match cell.vertical_align {
                 content
             };
             physical += row_height;
+            // The painter gives the last row of a merged cell the space for the rest of the cell.
+            if continues_a_merged_cell(row) {
+                if let Some(need) = self.straddle_continuation_demand(
+                    child,
+                    row,
+                    cut.start_row,
+                    &cut.start_cut,
+                    cut.start_cut_is_block,
+                    None,
+                    &resolved_rows,
+                    &[],
+                    styles,
+                    (cut.end_row, cut.end_cut.is_empty()),
+                ) {
+                    physical = physical.max(header + need.required());
+                }
+            }
             if let Some(rows) = complete_rows.as_mut() {
                 rows.push(row_height);
             }
@@ -32635,7 +32672,13 @@ content_cell_y + pad_top + match cell.vertical_align {
 
         // 빈 꼬리 밴드도 이 조각의 실제 행 높이다. 걸침 셀 요구와 비교하기
         // 전에 적용해 typeset의 누적 예약과 같은 높이 공간을 사용한다.
-        if let Some(limit) = start_row_height_override {
+        // If this part cuts the same row again, the row has only the height of its cut. The rest of a
+        // merged cell can be higher than a page, and it goes on in the next parts.
+        let cut_again = start_row + 1 == end_row
+            && !start_cut.is_empty()
+            && !end_cut.is_empty()
+            && end_row_height_override.is_none();
+        if let Some(limit) = start_row_height_override.filter(|_| !cut_again) {
             if start_row < row_count {
                 // 일반 셀의 내용 컷은 남은 내용 최소를 유지한다. 일반 컷을 적을
                 // 슬롯이 없는 병합 행은 전달된 실제 잔여 행 상자를 소비한다.
@@ -32697,6 +32740,14 @@ content_cell_y + pad_top + match cell.vertical_align {
                 }
             }
         }
+        self.give_merged_cells_their_rows(
+            table,
+            &mut row_heights,
+            resolved_row_heights,
+            (start_row, end_row),
+            (start_cut, end_cut),
+            styles,
+        );
         if let Some(limit) = end_row_height_override {
             if let Some(last) = end_row.checked_sub(1).filter(|r| *r < row_count) {
                 row_heights[last] = limit.max(0.0);

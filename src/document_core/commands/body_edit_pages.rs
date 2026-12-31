@@ -3,7 +3,40 @@
 use super::super::queries::rendering::{FocusedPageTreePatch, PageBeforeEdit};
 use super::text_editing::line_seg_metrics_match_ignoring_text_start;
 use crate::document_core::DocumentCore;
+use crate::model::control::Control;
 use crate::model::paragraph::LineSeg;
+
+/// The layout reads only the line and the page of this control. The new lines of the paragraph contain its width.
+///
+/// A table, a picture, a shape or an equation has its own place on the page, and the text can go around it.
+fn only_needs_its_line(control: &Control) -> bool {
+    match control {
+        Control::SectionDef(_)
+        | Control::ColumnDef(_)
+        | Control::Header(_)
+        | Control::Footer(_)
+        | Control::Footnote(_)
+        | Control::Endnote(_)
+        | Control::NewNumber(_)
+        | Control::PageNumberPos(_)
+        | Control::PageNumCtrl(_)
+        | Control::PageHide(_)
+        | Control::Bookmark(_)
+        | Control::IndexMark(_)
+        | Control::Field(_) => true,
+        Control::Table(_)
+        | Control::Shape(_)
+        | Control::Picture(_)
+        | Control::Equation(_)
+        | Control::AutoNumber(_)
+        | Control::Ruby(_)
+        | Control::CharOverlap(_)
+        | Control::Hyperlink(_)
+        | Control::HiddenComment(_)
+        | Control::Form(_)
+        | Control::Unknown(_) => false,
+    }
+}
 
 /// The pages of a paragraph before an edit of its text. If the edit keeps the place and the size of
 /// each line, and the place of the following paragraph, then all pages keep their breaks.
@@ -12,6 +45,8 @@ pub(super) struct BodyEditPages {
     /// A changed profile can affect every page, even with equal lines.
     profile: crate::model::provenance::LayoutCompatibilityProfile,
     lines: Vec<LineSeg>,
+    /// Removed text can contain controls.
+    controls: usize,
     following: Option<(usize, i32)>,
     kept: Option<PageBeforeEdit>,
 }
@@ -27,6 +62,7 @@ impl BodyEditPages {
         let paragraphs = &core.document.sections[section_idx].paragraphs;
         let lines = &paragraphs[para_idx].line_segs;
         self.profile == core.effective_layout_profile()
+            && paragraphs[para_idx].controls.len() == self.controls
             && lines.len() == self.lines.len()
             && lines
                 .iter()
@@ -59,7 +95,6 @@ impl DocumentCore {
         delete_count: usize,
         text: &str,
     ) -> Option<BodyEditPages> {
-        use crate::model::paragraph::ColumnBreakType;
         use crate::renderer::pagination::PageItem;
         use crate::renderer::typeset::TypesetEngine;
 
@@ -76,12 +111,12 @@ impl DocumentCore {
             || self
                 .effective_layout_profile()
                 .legacy_hwp3_stored_geometry()
-            || para.column_type != ColumnBreakType::None
             || para.line_segs.is_empty()
             || para.stored_text_partition_is_dirty()
-            || !para.controls.is_empty()
+            || !para.controls.iter().all(only_needs_its_line)
             || !para.title_marks.is_empty()
             || !para.orphan_field_ends.is_empty()
+            || !para.layout_field_values.is_empty()
             || para.layout_only_fill_lines != 0
             || para.hwpx_axis_shift != 0
             || (delete_count == 0 && text.is_empty())
@@ -109,7 +144,9 @@ impl DocumentCore {
             .map(|result| result.pages.len())
             .sum::<usize>();
         let pagination = &self.pagination[section_idx];
+        // A header, a note or a new page number belongs to the page of its line, and a letter can move it to the next line.
         if pages.is_empty()
+            || (pages.len() > 1 && !para.controls.is_empty())
             || pagination.hidden_empty_paras.contains(&para_idx)
             || pagination.pre_emitted_host_paras.contains(&para_idx)
             || pagination
@@ -173,6 +210,7 @@ impl DocumentCore {
             pages,
             profile: self.effective_layout_profile(),
             lines: para.line_segs.clone(),
+            controls: para.controls.len(),
             following,
             kept,
         })

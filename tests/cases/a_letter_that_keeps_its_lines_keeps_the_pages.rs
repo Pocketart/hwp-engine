@@ -5,7 +5,8 @@ use rhwp::diagnostics::perf_counters::{
     mixed_nested_units_scanned, thread_paragraphs_normalized, thread_styles_resolved,
     thread_tables_measured, WorkCounters,
 };
-use rhwp::model::control::Control;
+use rhwp::model::control::{Control, FieldType};
+use rhwp::model::paragraph::{ColumnBreakType, Paragraph};
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::DocumentCore;
 use std::mem::{discriminant, Discriminant};
@@ -129,6 +130,206 @@ fn a_letter_in_the_text_of_a_long_plan_makes_no_page_layout() {
 #[test]
 fn a_letter_in_the_text_of_a_long_report_makes_no_page_layout() {
     letters_in_the_text(TAXI);
+}
+
+/// The paragraph with this property that is the nearest to the middle of the document. Its last line has space.
+fn place_near_the_middle(
+    doc: &DocumentCore,
+    path: &str,
+    wanted: impl Fn(&Paragraph) -> bool,
+) -> (usize, usize) {
+    let places: Vec<_> = (doc.document().sections.iter().enumerate())
+        .flat_map(|(s, section)| (0..section.paragraphs.len()).map(move |p| (s, p)))
+        .collect();
+    let mut order: Vec<_> = (0..places.len()).collect();
+    order.sort_by_key(|index| index.abs_diff(places.len() / 2));
+    (order.into_iter().map(|index| places[index]))
+        .find(|&(s, p)| {
+            let paragraph = &doc.document().sections[s].paragraphs[p];
+            let length = paragraph.text.chars().count() as u32;
+            let last_line = paragraph.line_segs.last().map_or(0, |line| line.text_start);
+            paragraph.text.trim().chars().count() > 3
+                && length.saturating_sub(last_line) < 25
+                && wanted(paragraph)
+        })
+        .unwrap_or_else(|| panic!("{path} has no such paragraph"))
+}
+
+/// The work for a letter, for the same letter in the editor and for a removed letter.
+fn letters_after_the_first_edits(doc: &mut DocumentCore, (s, p): (usize, usize)) -> [[u64; 4]; 3] {
+    let at = 1
+        + (doc.document().sections[s].paragraphs[p].text.chars())
+            .position(|letter| !letter.is_whitespace())
+            .unwrap();
+    // The first edits after a document is opened change the rules for its saved lines.
+    for letter in ["가", "나"] {
+        doc.insert_text_native(s, p, at, letter).unwrap();
+    }
+    let letter = work(|| {
+        doc.insert_text_native(s, p, at, ".").unwrap();
+    });
+    let local = work(|| {
+        doc.replace_body_text_local_native(s, p, at, 0, ".")
+            .unwrap();
+        doc.flush_deferred_pagination();
+    });
+    let erase = work(|| {
+        doc.delete_text_native(s, p, at, 1).unwrap();
+    });
+    [letter, local, erase]
+}
+
+fn letters_after_a_page_break(path: &str) {
+    let mut doc = open(path);
+    let place = place_near_the_middle(&doc, path, |paragraph| {
+        paragraph.column_type == ColumnBreakType::Page && paragraph.controls.is_empty()
+    });
+    assert_eq!(letters_after_the_first_edits(&mut doc, place), [[0; 4]; 3]);
+    assert_pages_of_a_full_layout(&doc, path);
+}
+
+#[test]
+fn a_letter_after_a_page_break_of_a_long_plan_makes_no_page_layout() {
+    letters_after_a_page_break(WASTE);
+}
+
+#[test]
+fn a_letter_after_a_page_break_of_a_long_report_makes_no_page_layout() {
+    letters_after_a_page_break(TAXI);
+}
+
+#[test]
+fn a_letter_after_a_page_break_of_a_regulation_makes_no_page_layout() {
+    letters_after_a_page_break("samples/76076_regulatory_analysis.hwp");
+}
+
+#[test]
+fn a_letter_after_a_column_break_makes_no_page_layout() {
+    let path = "samples/exam_kor.hwp";
+    let mut doc = open(path);
+    let place = place_near_the_middle(&doc, path, |paragraph| {
+        paragraph.column_type == ColumnBreakType::Column && paragraph.controls.is_empty()
+    });
+    assert_eq!(letters_after_the_first_edits(&mut doc, place), [[0; 4]; 3]);
+    assert_pages_of_a_full_layout(&doc, path);
+}
+
+/// The kinds of controls in a paragraph.
+fn kinds(paragraph: &Paragraph) -> Vec<&'static str> {
+    (paragraph.controls.iter())
+        .map(|control| match control {
+            Control::SectionDef(_) => "section",
+            Control::ColumnDef(_) => "columns",
+            Control::Header(_) => "header",
+            Control::Footer(_) => "footer",
+            Control::Footnote(_) => "footnote",
+            Control::Endnote(_) => "endnote",
+            Control::NewNumber(_) => "new number",
+            Control::PageNumberPos(_) => "place of the page number",
+            Control::PageNumCtrl(_) => "odd or even page",
+            Control::PageHide(_) => "hidden page number",
+            Control::Bookmark(_) => "bookmark",
+            Control::IndexMark(_) => "index mark",
+            Control::Field(field) => match field.field_type {
+                FieldType::Memo => "memo",
+                FieldType::Hyperlink => "link",
+                FieldType::ClickHere => "form field",
+                _ => "other field",
+            },
+            Control::Table(_) => "TABLE",
+            Control::Shape(_) => "SHAPE",
+            Control::Picture(_) => "PICTURE",
+            Control::Equation(_) => "EQUATION",
+            Control::Ruby(_) => "TEXT ABOVE TEXT",
+            Control::CharOverlap(_) => "LETTERS ON EACH OTHER",
+            _ => "OTHER",
+        })
+        .collect()
+}
+
+#[test]
+fn a_letter_beside_a_note_a_mark_or_a_field_makes_no_page_layout() {
+    let two_sections = "samples/semanticist21-20261124-rework/two-sections-2020.hwp";
+    let law = "samples/issue8641/labor_standards_report.hwp";
+    let speech = "samples/issue8468/156454114-p4g-opening-remarks.hwp";
+    let exam = "samples/hwpx/korean-public-institutions/seoul-south-exam-accommodation-2026.hwpx";
+    let charter = "samples/issue10242/ulsan_edu_service_charter.hwp";
+    let mut slow = Vec::new();
+    for (kind, path) in [
+        (
+            "section",
+            "samples/task2093/saved_single_line_spacing_after.hwpx",
+        ),
+        ("columns", "samples/task2136/neartop_reset_sb2500.hwpx"),
+        ("header", two_sections),
+        ("footer", two_sections),
+        ("footnote", "samples/footnote-01.hwp"),
+        ("endnote", "samples/endnote-01.hwp"),
+        ("new number", TAXI),
+        ("place of the page number", two_sections),
+        ("odd or even page", law),
+        ("hidden page number", speech),
+        ("bookmark", exam),
+        ("index mark", "samples/HWP5-nopassword-123456.hwp"),
+        ("memo", "samples/basic/english.hwp"),
+        ("link", charter),
+        ("form field", "samples/issue7793/7793-body.hwpx"),
+    ] {
+        let mut doc = open(path);
+        let place = place_near_the_middle(&doc, path, |paragraph| {
+            let kinds = kinds(paragraph);
+            kinds.contains(&kind) && kinds.iter().all(|kind| *kind != kind.to_uppercase())
+        });
+        let work = letters_after_the_first_edits(&mut doc, place);
+        if work != [[0; 4]; 3] {
+            slow.push(format!("{kind}: {place:?} {work:?}"));
+        }
+        assert_pages_of_a_full_layout(&doc, kind);
+    }
+    assert!(slow.is_empty(), "{slow:#?}");
+}
+
+#[test]
+fn a_letter_beside_an_object_makes_a_page_layout() {
+    for (kind, path) in [
+        (
+            "TABLE",
+            "samples/anchor_char_line_height/anchor_char_height.hwpx",
+        ),
+        ("SHAPE", "samples/issue8167/tac_rectangle_inline.hwpx"),
+        ("PICTURE", "samples/issue7484/wrap-repro.hwpx"),
+        ("EQUATION", "samples/issue10149/paren-control.hwpx"),
+        ("TEXT ABOVE TEXT", "samples/dutmal/hancom-mac-dutmal.hwp"),
+        (
+            "LETTERS ON EACH OTHER",
+            "samples/issue1880_anchor_stack_sb_convert.hwpx",
+        ),
+    ] {
+        let mut doc = open(path);
+        let place = place_near_the_middle(&doc, path, |paragraph| kinds(paragraph).contains(&kind));
+        let work = letters_after_the_first_edits(&mut doc, place);
+        assert!(
+            work.iter().all(|[typeset, ..]| *typeset > 0),
+            "{kind}: {work:?}"
+        );
+        assert_pages_of_a_full_layout(&doc, kind);
+    }
+}
+
+#[test]
+fn a_memo_that_goes_with_its_text_makes_a_page_layout() {
+    let path = "samples/basic/english.hwp";
+    let mut doc = open(path);
+    let (s, p) = place_near_the_middle(&doc, path, |paragraph| kinds(paragraph) == ["memo"]);
+    letters_after_the_first_edits(&mut doc, (s, p));
+    let range = &doc.document().sections[s].paragraphs[p].field_ranges[0];
+    let (start, end) = (range.start_char_idx, range.end_char_idx);
+    let [typeset, ..] = work(|| {
+        doc.delete_text_native(s, p, start, end - start).unwrap();
+    });
+    assert!(doc.document().sections[s].paragraphs[p].controls.is_empty());
+    assert!(typeset > 0);
+    assert_pages_of_a_full_layout(&doc, path);
 }
 
 /// Section, paragraph, control and cell of a cell with short text, near the middle of the document.

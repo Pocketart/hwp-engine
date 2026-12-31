@@ -8,7 +8,7 @@ draws its window too, and it can draw several letters at once. So a comparison w
 The terminal needs the macOS permission "Accessibility". Close all documents in Hancom's program first. The script starts the program
 again before each round, because it becomes slower with each document that it opened. Its window must stay in front:
 the script stops when another program comes to the front. It works with a copy of each document. Without a DOCUMENT it takes those
-of measure/program.mjs. `--only` measures some steps again and keeps the other times in OUT.json. `--pictures` saves a picture of
+of measure/cases/program.mjs. `--only` measures some steps again and keeps the other times in OUT.json. `--pictures` saves a picture of
 the window at the place of the edits, after the copy, in the table and after the new rows. Its lowest line shows the page and the
 number of copied letters: check both.
 Strikethrough and highlight have no key in this program, so there is no time for them.
@@ -37,7 +37,7 @@ def two(first, second):
 
 
 # The place is the middle of the document. Each step has a name, the keys for one time, and the number of times.
-# The names of the formats are those of measure/formats.mjs. After each format the letters look as before.
+# The names of the formats are those of measure/cases/formats.mjs. After each format the letters look as before.
 FORMATS = {
     'Italic': ('keystroke "i" using command down', 20),
     'Underline': ('keystroke "u" using command down', 20),

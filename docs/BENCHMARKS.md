@@ -18,8 +18,8 @@ For the changes that made this fork faster, see [FORK.md](../FORK.md#speed).
 | Builds | WebAssembly packages for release. rhwp uses Rust 1.93.1, and this fork uses Rust 1.101.0 |
 | Browser | Google Chrome 159.0.8154.113, without a window |
 
-- The two versions of the engine take turns, so a slower moment of the computer reaches both.
-- In sections 4 and 5, the times of rhwp are from an earlier run of the same day. rhwp does not change, so nobody measures it again.
+- The times of rhwp and HWP are saved from earlier runs on the same computer. Those programs do not change, so nobody measures them again.
+- Each time is the median of three rounds or more. Each round starts the engine again.
 - All charts have a logarithmic scale with labels: the same distance is always the same factor. In "2.8x faster", the scale starts at rhwp (1x). The
   bars of the times make large differences look smaller than they are, so read the numbers beside them.
 - Programs of the desktop stayed open. No build and no test ran.
@@ -47,24 +47,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-exam -->
 | Korean exam, 20 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 401 | 300 | 473 |
-| A letter | 27 | 17 | 11 |
+| Open the document | 401 | 305 | 473 |
+| A letter | 27 | 18 | 11 |
 | A new paragraph | 26 | 17 | 14 |
-| Undo the new paragraph | 26 | 16 | 23 |
+| Undo the new paragraph | 26 | 17 | 23 |
 | Bold, 3 letters | 43 | 17 | 14 |
-| Paste about two pages | 39 | 21 | 38 |
-| Undo the paste | 60 | 17 | 45 |
+| Paste about two pages | 39 | 22 | 38 |
+| Undo the paste | 60 | 19 | 45 |
 | A letter in a table | 27 | 17 | 12 |
 | Bold in a table, 3 letters | 42 | 17 | 16 |
-| Underline in a table, 3 letters | 42 | 15 | 15 |
-| Larger letters in a table, 3 letters | 41 | 15 | 23 |
-| A new row | 39 | 14 | 32 |
-| Delete the row | 39 | 13 | 29 |
+| Underline in a table, 3 letters | 42 | 16 | 15 |
+| Larger letters in a table, 3 letters | 41 | 16 | 23 |
+| A new row | 39 | 13 | 32 |
+| Delete the row | 39 | 14 | 29 |
 | A new table, 8 × 4 | 39 | 14 | 124 |
 | Undo the new table | 56 | 13 | 103 |
 | Save as HWP | 18 | 10 | 791 |
 | Save as HWPX | 422 | 22 | – |
-| Draw all pages as SVG | 1,432 | 822 | – |
+| Draw all pages as SVG | 1,432 | 841 | – |
 <!-- end -->
 
 <picture>
@@ -75,24 +75,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-water -->
 | K-water request, 27 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 125 | 106 | 384 |
-| A letter | 8.5 | 7.1 | 11 |
-| A new paragraph | 17 | 8.0 | 13 |
+| Open the document | 125 | 111 | 384 |
+| A letter | 8.5 | 7.3 | 11 |
+| A new paragraph | 17 | 8.3 | 13 |
 | Undo the new paragraph | 20 | 11 | 21 |
 | Bold, 3 letters | 37 | 11 | 13 |
 | Paste about two pages | 21 | 13 | 51 |
-| Undo the paste | 37 | 13 | 38 |
-| A letter in a table | 26 | 9.1 | 12 |
+| Undo the paste | 37 | 14 | 38 |
+| A letter in a table | 26 | 9.2 | 12 |
 | Bold in a table, 3 letters | 39 | 13 | 16 |
-| Underline in a table, 3 letters | 39 | 8.9 | 16 |
+| Underline in a table, 3 letters | 39 | 9.0 | 16 |
 | Larger letters in a table, 3 letters | 40 | 13 | 25 |
 | A new row | 42 | 13 | 31 |
 | Delete the row | 42 | 13 | 28 |
-| A new table, 8 × 4 | 34 | 7.8 | 114 |
+| A new table, 8 × 4 | 34 | 8.1 | 114 |
 | Undo the new table | 37 | 10 | 94 |
-| Save as HWP | 11 | 7.8 | 324 |
+| Save as HWP | 11 | 7.7 | 324 |
 | Save as HWPX | 87 | 17 | – |
-| Draw all pages as SVG | 334 | 237 | – |
+| Draw all pages as SVG | 334 | 239 | – |
 <!-- end -->
 
 <picture>
@@ -103,24 +103,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-taxi -->
 | Taxi report, 173 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 404 | 290 | 633 |
-| A letter | 34 | 4.3 | 12 |
-| A new paragraph | 45 | 9.0 | 14 |
-| Undo the new paragraph | 44 | 9.0 | 23 |
-| Bold, 3 letters | 149 | 8.5 | 14 |
+| Open the document | 404 | 296 | 633 |
+| A letter | 34 | 4.4 | 12 |
+| A new paragraph | 45 | 9.2 | 14 |
+| Undo the new paragraph | 44 | 9.2 | 23 |
+| Bold, 3 letters | 149 | 8.7 | 14 |
 | Paste about two pages | 49 | 34 | 53 |
-| Undo the paste | 143 | 47 | 46 |
+| Undo the paste | 143 | 49 | 46 |
 | A letter in a table | 39 | 7.4 | 12 |
 | Bold in a table, 3 letters | 152 | 12 | 16 |
-| Underline in a table, 3 letters | 153 | 7.3 | 16 |
-| Larger letters in a table, 3 letters | 153 | 11 | 26 |
-| A new row | 150 | 9.8 | 34 |
+| Underline in a table, 3 letters | 153 | 7.6 | 16 |
+| Larger letters in a table, 3 letters | 153 | 12 | 26 |
+| A new row | 150 | 11 | 34 |
 | Delete the row | 149 | 10 | 31 |
-| A new table, 8 × 4 | 147 | 7.7 | 124 |
-| Undo the new table | 152 | 8.0 | 123 |
-| Save as HWP | 43 | 36 | 771 |
-| Save as HWPX | 308 | 97 | – |
-| Draw all pages as SVG | 1,619 | 1,262 | – |
+| A new table, 8 × 4 | 147 | 7.9 | 124 |
+| Undo the new table | 152 | 9.0 | 123 |
+| Save as HWP | 43 | 37 | 771 |
+| Save as HWPX | 308 | 99 | – |
+| Draw all pages as SVG | 1,619 | 1,282 | – |
 <!-- end -->
 
 <picture>
@@ -131,24 +131,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-waste -->
 | Waste plan, 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 401 | 285 | 749 |
+| Open the document | 401 | 291 | 749 |
 | A letter | 50 | 4.1 | 11 |
-| A new paragraph | 55 | 10 | 14 |
-| Undo the new paragraph | 55 | 10 | 26 |
-| Bold, 3 letters | 179 | 10 | 16 |
-| Paste about two pages | 58 | 48 | 53 |
+| A new paragraph | 55 | 11 | 14 |
+| Undo the new paragraph | 55 | 11 | 26 |
+| Bold, 3 letters | 179 | 11 | 16 |
+| Paste about two pages | 58 | 49 | 53 |
 | Undo the paste | 183 | 67 | 48 |
-| A letter in a table | 51 | 5.5 | 13 |
-| Bold in a table, 3 letters | 180 | 9.9 | 15 |
-| Underline in a table, 3 letters | 181 | 5.4 | 15 |
-| Larger letters in a table, 3 letters | 180 | 10 | 25 |
-| A new row | 179 | 9.3 | 34 |
-| Delete the row | 179 | 8.9 | 29 |
-| A new table, 8 × 4 | 179 | 9.9 | 124 |
+| A letter in a table | 51 | 6.1 | 13 |
+| Bold in a table, 3 letters | 180 | 10 | 15 |
+| Underline in a table, 3 letters | 181 | 5.7 | 15 |
+| Larger letters in a table, 3 letters | 180 | 11 | 25 |
+| A new row | 179 | 10 | 34 |
+| Delete the row | 179 | 9.5 | 29 |
+| A new table, 8 × 4 | 179 | 11 | 124 |
 | Undo the new table | 189 | 11 | 114 |
-| Save as HWP | 63 | 52 | 1,395 |
-| Save as HWPX | 481 | 167 | – |
-| Draw all pages as SVG | 2,428 | 1,808 | – |
+| Save as HWP | 63 | 53 | 1,395 |
+| Save as HWPX | 481 | 200 | – |
+| Draw all pages as SVG | 2,428 | 1,887 | – |
 <!-- end -->
 
 <picture>
@@ -159,28 +159,28 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-giant -->
 | One giant table, 115 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 706 | 386 | 543 |
-| A letter | 254 | 6.1 | 20 |
-| A new paragraph | 254 | 70 | 27 |
-| Undo the new paragraph | 252 | 70 | 93 |
-| Bold, 3 letters | 252 | 69 | 27 |
-| Paste about two pages | 266 | 70 | 115 |
-| Undo the paste | 247 | 67 | 105 |
-| Save as HWP | 84 | 31 | 124 |
-| Save as HWPX | 92 | 40 | – |
-| Draw all pages as SVG | 814 | 555 | – |
+| Open the document | 706 | 389 | 543 |
+| A letter | 254 | 6.6 | 20 |
+| A new paragraph | 254 | 72 | 27 |
+| Undo the new paragraph | 252 | 73 | 93 |
+| Bold, 3 letters | 252 | 72 | 27 |
+| Paste about two pages | 266 | 72 | 115 |
+| Undo the paste | 247 | 69 | 105 |
+| Save as HWP | 84 | 32 | 124 |
+| Save as HWPX | 92 | 41 | – |
+| Draw all pages as SVG | 814 | 573 | – |
 <!-- end -->
 
 **What it shows.**
 
 - This fork is faster than rhwp in every row.
-- It is faster than HWP when it opens or saves a document, and when it changes a table. In the waste plan, a new table is about 12 times
-  faster, a letter 2 times or more, an underline in a table 2.8 times and a new row 3.7 times.
+- It is faster than HWP when it opens or saves a document, and when it changes a table. In the waste plan, a new table is more than
+  10 times faster, a letter and an underline in a table more than 2 times, and a new row more than 3 times.
 - In the taxi report and the waste plan, it is also faster than HWP for a new paragraph and bold letters.
 - HWP is faster for these edits in the giant table: 27 ms, and about 70 ms here. This is the next target.
 - HWP is also faster for a letter in the exam paper. The page is full of small letters, and most of the time is for the paint.
 - HWP is faster for the undo of a large paste in the waste plan: 48 ms, and 67 ms here.
-- The first paste after a format measures all tables again: 48 ms in the waste plan.
+- The first paste after a format measures all tables again: about 50 ms in the waste plan.
 
 **The time of a letter depends on its place.** If the letter moves no line, this fork keeps all pages. It makes the pages of the section again
 if a line moves, or if the paragraph has a table, a picture or another object. This table has the first plain text on 40 pages from the start to the end of each document, or on all pages of a shorter one:
@@ -188,10 +188,10 @@ if a line moves, or if the paragraph has a table, a picture or another object. T
 <!-- table letters -->
 | A letter on many pages | Median | 90 % take less than | Slowest | Pages with more than 16.7 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Korean exam, 20 pages | 25 → **18** | 55 → **48** | 169 → **154** | 19 of 20 → 11 of 20 |
-| K-water request, 27 pages | 17 → **5.8** | 22 → **8.4** | 26 → **8.8** | 12 of 24 → 0 of 24 |
-| Taxi report, 173 pages | 36 → **5.6** | 40 → **6.5** | 42 → **9.9** | 25 of 27 → 0 of 29 |
-| Waste plan, 252 pages | 15 → **5.6** | 54 → **8.3** | 57 → **27** | 14 of 34 → 1 of 33 |
+| Korean exam, 20 pages | 25 → **18** | 55 → **50** | 169 → **158** | 19 of 20 → 11 of 20 |
+| K-water request, 27 pages | 17 → **6.0** | 22 → **8.5** | 26 → **9.4** | 11 of 24 → 0 of 24 |
+| Taxi report, 173 pages | 36 → **5.6** | 40 → **7.0** | 42 → **10** | 25 of 27 → 0 of 29 |
+| Waste plan, 252 pages | 15 → **6.0** | 54 → **8.8** | 57 → **28** | 14 of 34 → 1 of 33 |
 <!-- end -->
 
 ## 2. One edit in the editor
@@ -207,16 +207,16 @@ pages" is the time until all page breaks are correct too.
 <!-- table speed -->
 | ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
 | --- | ---: | ---: | ---: |
-| Open the document | 81 → **48** | 167 → **89** | 329 → **209** |
-| Open it and show page 1 | 141 → **102** | 184 → **105** | 338 → **217** |
-| A letter in plain text, visible | 17 → **16** | 1.1 → **0.5** | 6.3 → 6.2 |
-| A letter in plain text, with all pages | 27 → **18** | 48 → **0.5** | 50 → **6.2** |
-| A letter in a long table, visible | 23 → **22** | 7.6 → **6.2** | 9.9 → **8.4** |
-| A letter in a long table, with all pages | 27 → **22** | 59 → **6.2** | 54 → **13** |
-| A letter in a table in a table, visible | 53 → **44** | 52 → **3.7** | – |
-| A letter in a table in a table, with all pages | 53 → **46** | 53 → **3.7** | – |
-| A new row in a table | 17 → **9.0** | 151 → **12** | 178 → **14** |
-| Paint a page | 11 → 11 | 0.6 → 0.7 | 3.5 → 3.5 |
+| Open the document | 81 → **48** | 167 → **88** | 329 → **215** |
+| Open it and show page 1 | 141 → **88** | 184 → **102** | 338 → **225** |
+| A letter in plain text, visible | 17 → 16 | 1.1 → **0.5** | 6.3 → 6.6 |
+| A letter in plain text, with all pages | 27 → **18** | 48 → **0.5** | 50 → **6.6** |
+| A letter in a long table, visible | 23 → **22** | 7.6 → **6.1** | 9.9 → **8.6** |
+| A letter in a long table, with all pages | 27 → **22** | 59 → **6.1** | 54 → **14** |
+| A letter in a table in a table, visible | 53 → **45** | 52 → **3.9** | – |
+| A letter in a table in a table, with all pages | 53 → **47** | 53 → **3.9** | – |
+| A new row in a table | 17 → **9.3** | 151 → **12** | 178 → **15** |
+| Paint a page | 11 → 11 | 0.6 → 0.6 | 3.5 → 3.6 |
 | Paint one line of a page | 4.0 → 4.0 | 0.2 → **0.1** | 2.5 → **2.3** |
 <!-- end -->
 
@@ -242,64 +242,64 @@ times of the engines have no painting. HWP has no key for the formats without a 
 <!-- table formats-exam -->
 | Korean exam, 20 pages | In plain text | In a table cell | HWP for Mac, in plain text |
 | --- | ---: | ---: | ---: |
-| Bold, the first edit after the file is opened | 26 → **4.4** | 10 → **4.3** | – |
-| Bold | 26 → **1.3** | 10.0 → **1.3** | 14 |
-| Italic | 27 → **1.3** | 10 → **1.3** | 14 |
+| Bold, the first edit after the file is opened | 26 → **4.5** | 10 → **3.9** | – |
+| Bold | 26 → **1.4** | 10.0 → **1.4** | 14 |
+| Italic | 27 → **1.3** | 10 → **1.4** | 14 |
 | Underline | 27 → **0.1** | 10.0 → **0.1** | 13 |
 | Strikethrough | 27 → **0.1** | 10 → **0.09** | – |
 | Highlight | 27 → **0.1** | 10 → **0.09** | – |
 | Color of the text | 27 → **0.1** | 10 → **0.09** | 16 |
-| Larger letters | 28 → **1.5** | 11 → **2.7** | 15 |
-| Smaller letters | 28 → **1.4** | 11 → **2.6** | 14 |
-| A font of the document | 27 → **1.3** | 10 → **1.3** | – |
+| Larger letters | 28 → **1.5** | 11 → **2.8** | 15 |
+| Smaller letters | 28 → **1.5** | 11 → **2.7** | 14 |
+| A font of the document | 27 → **1.4** | 10 → **1.3** | – |
 | A new font | 28 → **1.4** | 11 → **1.5** | 13 |
-| Superscript | 27 → **1.3** | 10 → **1.3** | 14 |
-| Narrow letters | 28 → **1.3** | 11 → **1.4** | 13 |
-| More space between letters | 28 → **1.4** | 11 → **1.3** | 12 |
-| Plain letters again | 27 → **1.3** | 10 → **1.3** | – |
-| 1,000 formats of all types in one batch | 2,076 → **82** | 2,136 → **63** | – |
+| Superscript | 27 → **1.4** | 10 → **1.3** | 14 |
+| Narrow letters | 28 → **1.4** | 11 → **1.4** | 13 |
+| More space between letters | 28 → **1.4** | 11 → **1.4** | 12 |
+| Plain letters again | 27 → **1.4** | 10 → **1.3** | – |
+| 1,000 formats of all types in one batch | 2,076 → **93** | 2,136 → **64** | – |
 <!-- end -->
 
 <!-- table formats-analysis -->
 | Analysis with long tables, 82 pages | In plain text | In a table cell |
 | --- | ---: | ---: |
-| Bold, the first edit after the file is opened | 139 → **20** | 140 → **48** |
-| Bold | 138 → **1.3** | 139 → **1.8** |
-| Italic | 138 → **1.0** | 139 → **3.4** |
-| Underline | 139 → **1.0** | 139 → **3.3** |
-| Strikethrough | 139 → **1.1** | 139 → **3.4** |
-| Highlight | 139 → **1.0** | 139 → **3.4** |
-| Color of the text | 139 → **1.0** | 139 → **3.4** |
-| Larger letters | 139 → **1.1** | 139 → **3.4** |
-| Smaller letters | 139 → **1.9** | 139 → **3.5** |
-| A font of the document | 139 → **1.0** | 139 → **3.4** |
-| A new font | 139 → **1.1** | 140 → **3.6** |
-| Superscript | 139 → **1.0** | 140 → **3.5** |
-| Narrow letters | 139 → **1.1** | 140 → **3.5** |
-| More space between letters | 140 → **1.1** | 140 → **3.6** |
-| Plain letters again | 139 → **1.0** | 139 → **3.5** |
-| 1,000 formats of all types in one batch | 1,550 → **78** | 1,835 → **106** |
+| Bold, the first edit after the file is opened | 139 → **22** | 140 → **51** |
+| Bold | 138 → **1.3** | 139 → **2.0** |
+| Italic | 138 → **1.1** | 139 → **3.7** |
+| Underline | 139 → **1.2** | 139 → **3.4** |
+| Strikethrough | 139 → **1.2** | 139 → **3.6** |
+| Highlight | 139 → **1.1** | 139 → **3.6** |
+| Color of the text | 139 → **1.1** | 139 → **3.5** |
+| Larger letters | 139 → **1.1** | 139 → **3.7** |
+| Smaller letters | 139 → **2.0** | 139 → **3.8** |
+| A font of the document | 139 → **1.1** | 139 → **3.7** |
+| A new font | 140 → **1.2** | 140 → **3.9** |
+| Superscript | 139 → **1.2** | 140 → **3.8** |
+| Narrow letters | 139 → **1.1** | 140 → **3.9** |
+| More space between letters | 140 → **1.1** | 140 → **3.7** |
+| Plain letters again | 139 → **1.1** | 139 → **3.6** |
+| 1,000 formats of all types in one batch | 1,550 → **84** | 1,835 → **115** |
 <!-- end -->
 
 <!-- table formats-waste -->
 | Waste plan, 252 pages | In plain text | In a table cell | HWP for Mac, in plain text |
 | --- | ---: | ---: | ---: |
-| Bold, the first edit after the file is opened | 180 → **40** | 177 → **80** | – |
-| Bold | 181 → **4.5** | 181 → **4.6** | 16 |
-| Italic | 180 → **4.5** | 181 → **4.6** | 15 |
+| Bold, the first edit after the file is opened | 181 → **44** | 177 → **85** | – |
+| Bold | 181 → **5.1** | 181 → **5.1** | 16 |
+| Italic | 181 → **4.8** | 181 → **4.9** | 15 |
 | Underline | 181 → **0.2** | 180 → **0.2** | 15 |
-| Strikethrough | 181 → **0.2** | 179 → **0.1** | – |
-| Highlight | 180 → **0.2** | 180 → **0.1** | – |
-| Color of the text | 180 → **0.2** | 180 → **0.1** | 18 |
-| Larger letters | 180 → **4.7** | 180 → **4.9** | 18 |
-| Smaller letters | 180 → **4.8** | 180 → **4.9** | 17 |
-| A font of the document | 180 → **4.5** | 179 → **4.8** | – |
-| A new font | 182 → **4.6** | 180 → **5.1** | 14 |
-| Superscript | 179 → **4.6** | 179 → **4.9** | 16 |
-| Narrow letters | 180 → **4.6** | 180 → **5.0** | 14 |
-| More space between letters | 179 → **4.6** | 180 → **5.0** | 15 |
-| Plain letters again | 179 → **4.5** | 179 → **4.8** | – |
-| 1,000 formats of all types in one batch | 2,115 → **174** | 2,027 → **207** | – |
+| Strikethrough | 181 → **0.2** | 179 → **0.2** | – |
+| Highlight | 180 → **0.2** | 180 → **0.2** | – |
+| Color of the text | 180 → **0.2** | 180 → **0.2** | 18 |
+| Larger letters | 181 → **5.1** | 180 → **5.1** | 18 |
+| Smaller letters | 180 → **4.8** | 180 → **5.0** | 17 |
+| A font of the document | 180 → **4.9** | 179 → **5.1** | – |
+| A new font | 182 → **4.9** | 180 → **5.6** | 14 |
+| Superscript | 179 → **4.8** | 179 → **5.3** | 16 |
+| Narrow letters | 180 → **5.1** | 180 → **5.3** | 14 |
+| More space between letters | 179 → **5.0** | 180 → **5.0** | 15 |
+| Plain letters again | 179 → **4.9** | 179 → **5.1** | – |
+| 1,000 formats of all types in one batch | 2,115 → **187** | 2,027 → **222** | – |
 <!-- end -->
 
 **What it shows.** In the waste plan, a format takes about 5 ms, and about 180 ms in rhwp. An underline, a strikethrough, a highlight or a color
@@ -308,8 +308,8 @@ rounds the width of each group of letters. HWP takes 14 to 18 ms for each format
 
 ## 4. An agent that makes many edits
 
-The edits lie evenly in the document. They were measured in Node.js, as on a server. "One edit" has correct pages after each edit. The batch
-makes the pages one time at the end. Single edits stop after 5 seconds for each case.
+The edits lie evenly in the document. They were measured in Node.js, as on a server. "One edit" has correct pages after each of 100 edits. The
+batch makes the pages one time at the end.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/agent-exam-faster-dark.svg">
@@ -317,20 +317,12 @@ makes the pages one time at the end. Single edits stop after 5 seconds for each 
 </picture>
 
 <!-- table agent-exam -->
-| Korean exam, 20 pages | One edit, all pages correct | Slowest edit | All edits in one batch | For each edit of the batch |
-| --- | ---: | ---: | ---: | ---: |
-| 100 × a word in plain text | 9.9 → **1.3** | 11 → **6.5** | 35 → **17** | 0.4 → **0.2** |
-| 1,000 × a word in plain text | 11 → **0.6** | 34 → **6.5** | 202 → **72** | 0.2 → **0.07** |
-| 10,000 × a word in plain text | 11 → **0.05** | 34 → **6.5** | 2,176 → **551** | 0.2 → **0.06** |
-| 100 × a word in a table cell | 8.1 → **1.4** | 22 → **7.8** | 129 → **28** | 1.3 → **0.3** |
-| 1,000 × a word in a table cell | 5.4 → **0.2** | 23 → **7.9** | 907 → **68** | 0.9 → **0.07** |
-| 10,000 × a word in a table cell | 5.4 → **0.2** | 23 → **7.6** | 13,238 → **1,027** | 1.3 → **0.1** |
-| 100 × bold letters | 26 → **1.3** | 28 → **6.5** | 94 → **16** | 0.9 → **0.2** |
-| 1,000 × bold letters | 27 → **1.3** | 28 → **7.0** | 874 → **54** | 0.9 → **0.05** |
-| 10,000 × bold letters | 27 → **1.3** | 28 → **7.0** | 8,891 → **430** | 0.9 → **0.04** |
-| 100 × formats of all types | 27 → **1.4** | 29 → **4.7** | 137 → **21** | 1.4 → **0.2** |
-| 1,000 × formats of all types | 27 → **1.3** | 30 → **7.0** | 2,080 → **86** | 2.1 → **0.09** |
-| 10,000 × formats of all types | 27 → **1.2** | 30 → **7.1** | 55,753 → **809** | 5.6 → **0.08** |
+| Korean exam, 20 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A word in plain text | 9.9 → **1.3** | 11 → **6.8** | 35 → **17** | 202 → **70** | 2,176 → **515** |
+| A word in a table cell | 8.1 → **1.4** | 22 → **7.7** | 129 → **29** | 908 → **65** | 13,240 → **858** |
+| Bold letters | 26 → **1.2** | 28 → **6.4** | 94 → **16** | 874 → **53** | 8,891 → **414** |
+| Formats of all types | 27 → **1.3** | 29 → **4.5** | 137 → **21** | 2,080 → **84** | 55,750 → **776** |
 <!-- end -->
 
 <picture>
@@ -339,20 +331,12 @@ makes the pages one time at the end. Single edits stop after 5 seconds for each 
 </picture>
 
 <!-- table agent-analysis -->
-| Analysis with long tables, 82 pages | One edit, all pages correct | Slowest edit | All edits in one batch | For each edit of the batch |
-| --- | ---: | ---: | ---: | ---: |
-| 100 × a word in plain text | 49 → **1.4** | 50 → **20** | 57 → **26** | 0.6 → **0.3** |
-| 1,000 × a word in plain text | 48 → **0.04** | 50 → **26** | 121 → **49** | 0.1 → **0.05** |
-| 10,000 × a word in plain text | 47 → **0.03** | 50 → **29** | 1,093 → **333** | 0.1 → **0.03** |
-| 100 × a word in a table cell | 50 → **2.5** | 95 → **49** | 221 → **74** | 2.2 → **0.7** |
-| 1,000 × a word in a table cell | 50 → **2.0** | 97 → **51** | 750 → **107** | 0.8 → **0.1** |
-| 10,000 × a word in a table cell | 51 → **1.6** | 97 → **49** | 6,135 → **450** | 0.6 → **0.04** |
-| 100 × bold letters | 140 → **1.4** | 144 → **21** | 118 → **26** | 1.2 → **0.3** |
-| 1,000 × bold letters | 141 → **1.4** | 145 → **21** | 761 → **57** | 0.8 → **0.06** |
-| 10,000 × bold letters | 141 → **1.4** | 159 → **21** | 7,027 → **370** | 0.7 → **0.04** |
-| 100 × formats of all types | 141 → **1.5** | 150 → **21** | 149 → **30** | 1.5 → **0.3** |
-| 1,000 × formats of all types | 143 → **1.6** | 146 → **27** | 1,347 → **79** | 1.3 → **0.08** |
-| 10,000 × formats of all types | 142 → **1.5** | 161 → **26** | 13,761 → **521** | 1.4 → **0.05** |
+| Analysis with long tables, 82 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A word in plain text | 49 → **1.4** | 50 → **20** | 57 → **24** | 121 → **48** | 1,093 → **318** |
+| A word in a table cell | 50 → **2.4** | 95 → **50** | 221 → **72** | 751 → **106** | 6,135 → **427** |
+| Bold letters | 140 → **1.5** | 144 → **20** | 118 → **27** | 761 → **56** | 7,027 → **344** |
+| Formats of all types | 141 → **1.5** | 150 → **21** | 149 → **29** | 1,347 → **75** | 13,760 → **483** |
 <!-- end -->
 
 <picture>
@@ -361,23 +345,15 @@ makes the pages one time at the end. Single edits stop after 5 seconds for each 
 </picture>
 
 <!-- table agent-waste -->
-| Waste plan, 252 pages | One edit, all pages correct | Slowest edit | All edits in one batch | For each edit of the batch |
-| --- | ---: | ---: | ---: | ---: |
-| 100 × a word in plain text | 46 → **0.06** | 49 → **42** | 58 → **49** | 0.6 → **0.5** |
-| 1,000 × a word in plain text | 46 → **0.06** | 49 → **42** | 143 → **97** | 0.1 → **0.1** |
-| 10,000 × a word in plain text | 47 → **0.03** | 51 → **47** | 927 → **404** | 0.09 → **0.04** |
-| 100 × a word in a table cell | 49 → **5.2** | 102 → **84** | 267 → **124** | 2.7 → **1.2** |
-| 1,000 × a word in a table cell | 49 → **5.2** | 53 → 84 | 1,142 → **209** | 1.1 → **0.2** |
-| 10,000 × a word in a table cell | 48 → **5.4** | 97 → 108 | 9,567 → **948** | 1.0 → **0.09** |
-| 100 × bold letters | 182 → **4.8** | 186 → **42** | 174 → **56** | 1.7 → **0.6** |
-| 1,000 × bold letters | 183 → **4.7** | 190 → **42** | 1,349 → **132** | 1.3 → **0.1** |
-| 10,000 × bold letters | 181 → **4.7** | 186 → **42** | 14,214 → **869** | 1.4 → **0.09** |
-| 100 × formats of all types | 182 → **4.8** | 189 → **42** | 220 → **63** | 2.2 → **0.6** |
-| 1,000 × formats of all types | 179 → **4.7** | 215 → **42** | 2,155 → **180** | 2.2 → **0.2** |
-| 10,000 × formats of all types | 180 → **4.7** | 185 → **43** | 49,052 → **1,384** | 4.9 → **0.1** |
+| Waste plan, 252 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A word in plain text | 46 → **0.06** | 49 → **43** | 58 → **49** | 143 → **97** | 928 → **384** |
+| A word in a table cell | 49 → **5.2** | 102 → **83** | 267 → **124** | 1,142 → **206** | 9,567 → **907** |
+| Bold letters | 182 → **4.8** | 186 → **41** | 174 → **56** | 1,349 → **130** | 14,210 → **807** |
+| Formats of all types | 182 → **4.8** | 189 → **42** | 220 → **63** | 2,155 → **176** | 49,050 → **1,317** |
 <!-- end -->
 
-**What it shows.** A batch of 1,000 formats is 12 to 24 times faster than in rhwp. One format takes about 5 ms in the waste plan, and about 180 ms in rhwp. A batch of words in plain text gains least in the waste plan:
+**What it shows.** A batch of 1,000 formats is 12 to 25 times faster than in rhwp. One format takes about 5 ms in the waste plan, and about 180 ms in rhwp. A batch of words in plain text gains least in the waste plan:
 143 → 97 ms. The first edit after the file is opened still measures all tables. So the slowest edit in a cell of the waste plan is not faster.
 
 ## 5. Several people in one document
@@ -389,25 +365,25 @@ One engine holds the document, and the edits of the people arrive in turns. All 
 <!-- table people-exam -->
 | Korean exam, 20 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
-| A letter, all pages correct | 10.0 → **0.06** | 9.6 → **1.2** | 9.8 → **0.04** | 9.8 → **0.04** |
-| The slowest letter | 11 → **4.1** | 11 → **3.9** | 10 → **4.0** | 10 → **4.2** |
-| One letter of each person in one batch | 9.8 → **1.3** | 14 → **2.4** | 17 → **6.0** | 20 → **7.2** |
+| A letter, all pages correct | 10.0 → **0.05** | 9.6 → **1.1** | 9.8 → **0.04** | 9.8 → **0.04** |
+| The slowest letter | 11 → **4.1** | 11 → **3.9** | 10 → **3.9** | 10 → **4.1** |
+| One letter of each person in one batch | 9.8 → **1.3** | 14 → **2.4** | 18 → **5.9** | 20 → **7.1** |
 <!-- end -->
 
 <!-- table people-analysis -->
 | Analysis with long tables, 82 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
-| A letter, all pages correct | 48 → **0.03** | 48 → **0.06** | 48 → **0.01** | 48 → **0.01** |
-| The slowest letter | 53 → **21** | 51 → **21** | 61 → **20** | 53 → **23** |
-| One letter of each person in one batch | 47 → **1.0** | 49 → **12** | 47 → **15** | 52 → **17** |
+| A letter, all pages correct | 48 → **0.03** | 48 → **0.05** | 48 → **0.01** | 48 → **0.02** |
+| The slowest letter | 53 → **20** | 51 → **20** | 61 → **20** | 53 → **24** |
+| One letter of each person in one batch | 47 → **1.1** | 49 → **12** | 47 → **15** | 52 → **17** |
 <!-- end -->
 
 <!-- table people-waste -->
 | Waste plan, 252 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | A letter, all pages correct | 47 → **0.07** | 47 → **0.03** | 48 → **0.03** | 48 → **0.02** |
-| The slowest letter | 50 → **42** | 57 → **42** | 61 → **42** | 57 → **41** |
-| One letter of each person in one batch | 47 → **4.6** | 47 → **26** | 47 → **34** | 50 → **43** |
+| The slowest letter | 50 → **42** | 57 → **41** | 61 → **41** | 57 → **40** |
+| One letter of each person in one batch | 47 → **4.5** | 47 → **27** | 47 → **35** | 50 → **43** |
 <!-- end -->
 
 ### Mixed work
@@ -423,24 +399,24 @@ the document with their tables and deletes them.
 <!-- table mixed-exam -->
 | Korean exam, 20 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
-| Type a letter | 10 → **0.07** | 9.7 → **1.2** | 9.8 → **0.05** | 9.9 → **0.05** |
-| Delete a letter | 10 → **0.1** | 9.7 → **1.2** | 9.8 → **0.05** | 9.8 → **0.04** |
-| Bold letters | 27 → **1.9** | 26 → **3.9** | 26 → **1.3** | 27 → **1.3** |
-| Italic, size, font and others | 26 → **1.3** | 27 → **1.4** | 27 → **0.1** | 27 → **1.3** |
-| A new paragraph | 11 → **1.4** | 9.9 → **1.3** | 9.9 → **1.3** | 10 → **1.3** |
-| Join two paragraphs | 10 → **1.3** | 9.9 → **1.2** | 9.8 → **1.0** | 10 → **1.0** |
-| Make a table, 8 × 4 | 28 → **7.1** | 27 → **6.6** | 27 → **1.9** | 28 → **1.7** |
-| A letter in the new table | 11 → **2.1** | 11 → **1.4** | 11 → **1.2** | 11 → **0.8** |
-| Add a row | 28 → **1.7** | 27 → **1.8** | 27 → **1.5** | 29 → **1.5** |
-| Delete the table | 26 → **1.2** | 26 → **1.2** | 26 → **1.1** | 27 → **0.9** |
-| Put in a picture | 10 → **3.4** | 9.9 → **3.3** | 10.0 → **1.2** | 10 → **1.1** |
-| Delete the picture | 26 → **3.3** | 26 → **3.3** | 27 → **1.2** | 29 → **1.1** |
+| Type a letter | 10 → **0.06** | 9.7 → **1.1** | 9.8 → **0.05** | 9.9 → **0.05** |
+| Delete a letter | 10 → **0.08** | 9.8 → **1.2** | 9.8 → **0.04** | 9.8 → **0.04** |
+| Bold letters | 27 → **1.8** | 26 → **3.7** | 26 → **1.3** | 27 → **1.3** |
+| Italic, size, font and others | 26 → **1.3** | 27 → **1.4** | 27 → **0.1** | 27 → **1.2** |
+| A new paragraph | 11 → **1.3** | 9.9 → **1.3** | 9.9 → **1.3** | 10 → **1.3** |
+| Join two paragraphs | 10 → **1.3** | 9.9 → **1.1** | 9.8 → **1.0** | 10 → **1.0** |
+| Make a table, 8 × 4 | 28 → **7.0** | 27 → **6.4** | 27 → **1.9** | 28 → **1.7** |
+| A letter in the new table | 11 → **2.0** | 11 → **1.3** | 11 → **1.1** | 11 → **0.8** |
+| Add a row | 28 → **1.7** | 27 → **1.7** | 27 → **1.4** | 29 → **1.5** |
+| Delete the table | 26 → **1.3** | 26 → **1.2** | 26 → **1.1** | 27 → **0.9** |
+| Put in a picture | 10 → **3.3** | 9.9 → **3.3** | 10.0 → **1.2** | 10 → **1.1** |
+| Delete the picture | 26 → **3.2** | 26 → **3.2** | 27 → **1.2** | 29 → **1.1** |
 | Copy three pages | 0.2 → **0.1** | 0.1 → **0.09** | 0.09 → 0.09 | 0.1 → 0.1 |
-| Paste three pages | 26 → **9.0** | 25 → **8.7** | 25 → **6.0** | 32 → **7.6** |
+| Paste three pages | 26 → **8.9** | 25 → **8.6** | 25 → **6.0** | 32 → **7.6** |
 | Delete the three pages | 11 → **1.5** | 10 → **1.5** | 11 → **1.4** | 18 → **2.7** |
-| The slowest step | 29 → **9.0** | 27 → **8.7** | 29 → **9.1** | 50 → **9.7** |
-| All steps, one after the other | 335 → **41** | 473 → **73** | 1,279 → **152** | 6,145 → **569** |
-| All steps in one batch | 69 → **14** | 108 → **20** | 266 → **37** | 1,071 → **137** |
+| The slowest step | 29 → **8.9** | 27 → **8.6** | 29 → **9.1** | 50 → **9.9** |
+| All steps, one after the other | 335 → **40** | 473 → **72** | 1,279 → **150** | 6,145 → **570** |
+| All steps in one batch | 69 → **14** | 108 → **20** | 266 → **37** | 1,071 → **129** |
 <!-- end -->
 
 <picture>
@@ -451,24 +427,24 @@ the document with their tables and deletes them.
 <!-- table mixed-analysis -->
 | Analysis with long tables, 82 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
-| Type a letter | 48 → **0.05** | 49 → **0.05** | 48 → **0.02** | 54 → **0.02** |
-| Delete a letter | 47 → **0.06** | 48 → **0.06** | 48 → **0.02** | 49 → **0.01** |
-| Bold letters | 140 → **1.6** | 141 → **17** | 136 → **1.2** | 141 → **1.5** |
-| Italic, size, font and others | 143 → **1.3** | 140 → **1.5** | 135 → **1.1** | 142 → **1.5** |
-| A new paragraph | 49 → **1.1** | 50 → **16** | 47 → **8.3** | 51 → **9.1** |
-| Join two paragraphs | 48 → **1.1** | 48 → **13** | 48 → **6.6** | 53 → **7.7** |
-| Make a table, 8 × 4 | 141 → **50** | 147 → **49** | 139 → **7.0** | 157 → **9.3** |
-| A letter in the new table | 49 → **1.8** | 51 → **1.5** | 49 → **1.2** | 66 → **1.4** |
-| Add a row | 141 → **1.7** | 146 → **15** | 138 → **1.5** | 159 → **2.3** |
-| Delete the table | 142 → **1.0** | 140 → **1.3** | 141 → **1.0** | 151 → **2.4** |
-| Put in a picture | 48 → **17** | 54 → **20** | 49 → **1.2** | 67 → **1.9** |
-| Delete the picture | 143 → **15** | 148 → **17** | 142 → **4.9** | 159 → **2.6** |
-| Copy three pages | 0.1 → **0.08** | 0.04 → **0.03** | 0.04 → **0.03** | 0.03 → **0.03** |
-| Paste three pages | 54 → **3.6** | 53 → **12** | 55 → **9.2** | 69 → **11** |
-| Delete the three pages | 49 → **1.7** | 55 → **15** | 50 → **7.6** | 67 → **10** |
-| The slowest step | 143 → **50** | 150 → **49** | 145 → **50** | 174 → **52** |
-| All steps, one after the other | 1,670 → **126** | 3,439 → **251** | 8,368 → **446** | 37,810 → **1,647** |
-| All steps in one batch | 343 → **52** | 659 → **54** | 1,529 → **60** | 6,282 → **94** |
+| Type a letter | 48 → **0.05** | 49 → **0.06** | 48 → **0.02** | 54 → **0.03** |
+| Delete a letter | 47 → **0.07** | 48 → **0.05** | 48 → **0.02** | 49 → **0.02** |
+| Bold letters | 140 → **1.6** | 141 → **16** | 136 → **1.1** | 141 → **1.5** |
+| Italic, size, font and others | 143 → **1.3** | 140 → **1.5** | 135 → **1.1** | 142 → **1.6** |
+| A new paragraph | 49 → **1.1** | 50 → **16** | 47 → **8.1** | 51 → **8.8** |
+| Join two paragraphs | 48 → **1.1** | 48 → **15** | 48 → **6.7** | 53 → **7.5** |
+| Make a table, 8 × 4 | 141 → **50** | 147 → **50** | 139 → **6.9** | 157 → **9.4** |
+| A letter in the new table | 50 → **1.9** | 51 → **1.4** | 49 → **1.2** | 66 → **1.4** |
+| Add a row | 141 → **1.7** | 146 → **16** | 138 → **1.5** | 159 → **2.2** |
+| Delete the table | 142 → **1.0** | 140 → **1.4** | 141 → **1.0** | 151 → **2.3** |
+| Put in a picture | 48 → **17** | 54 → **20** | 49 → **1.1** | 67 → **2.0** |
+| Delete the picture | 143 → **15** | 148 → **16** | 142 → **4.7** | 159 → **2.5** |
+| Copy three pages | 0.1 → **0.09** | 0.04 → **0.03** | 0.04 → **0.03** | 0.03 → **0.02** |
+| Paste three pages | 54 → **3.6** | 53 → **13** | 55 → **9.1** | 69 → **11** |
+| Delete the three pages | 49 → **1.6** | 55 → **15** | 50 → **7.3** | 67 → **9.9** |
+| The slowest step | 143 → **50** | 150 → **50** | 145 → **49** | 174 → **51** |
+| All steps, one after the other | 1,670 → **124** | 3,439 → **250** | 8,368 → **441** | 37,810 → **1,631** |
+| All steps in one batch | 343 → **52** | 659 → **54** | 1,529 → **60** | 6,282 → **97** |
 <!-- end -->
 
 <picture>
@@ -479,24 +455,24 @@ the document with their tables and deletes them.
 <!-- table mixed-waste -->
 | Waste plan, 252 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
-| Type a letter | 49 → **0.09** | 47 → **0.05** | 48 → **0.04** | 48 → **0.03** |
-| Delete a letter | 48 → **0.1** | 47 → **0.03** | 48 → **0.06** | 47 → **0.03** |
-| Bold letters | 181 → **5.6** | 182 → **27** | 184 → **5.1** | 180 → **4.9** |
-| Italic, size, font and others | 180 → **4.7** | 181 → **4.3** | 185 → **0.2** | 183 → **4.8** |
-| A new paragraph | 51 → **4.9** | 48 → **26** | 48 → **5.0** | 47 → **5.1** |
-| Join two paragraphs | 48 → **5.1** | 47 → **4.7** | 48 → **4.7** | 48 → **4.8** |
-| Make a table, 8 × 4 | 182 → **84** | 185 → **84** | 182 → **6.3** | 182 → **6.6** |
-| A letter in the new table | 48 → **5.7** | 49 → **4.8** | 49 → **5.1** | 49 → **5.4** |
-| Add a row | 183 → **5.1** | 184 → **5.0** | 184 → **5.5** | 186 → **5.7** |
-| Delete the table | 184 → **5.0** | 183 → **4.9** | 185 → **4.8** | 183 → **5.1** |
-| Put in a picture | 49 → **19** | 46 → **20** | 49 → **9.4** | 49 → **9.0** |
-| Delete the picture | 184 → **19** | 182 → **19** | 184 → **7.9** | 184 → **6.2** |
-| Copy three pages | 0.1 → **0.1** | 0.05 → **0.05** | 0.04 → **0.04** | 0.03 → 0.02 |
-| Paste three pages | 55 → **9.0** | 54 → **8.9** | 55 → **8.2** | 64 → **8.6** |
-| Delete the three pages | 49 → **5.7** | 49 → **15** | 50 → **5.9** | 59 → **6.4** |
-| The slowest step | 184 → **84** | 185 → **84** | 190 → **85** | 208 → **87** |
-| All steps, one after the other | 1,820 → **235** | 3,641 → **369** | 9,262 → **690** | 37,446 → **1,908** |
-| All steps in one batch | 293 → **92** | 531 → **96** | 1,258 → **112** | 4,805 → **189** |
+| Type a letter | 49 → **0.1** | 47 → **0.06** | 48 → **0.05** | 48 → **0.03** |
+| Delete a letter | 48 → **0.1** | 47 → **0.03** | 48 → **0.07** | 47 → **0.02** |
+| Bold letters | 181 → **5.6** | 182 → **26** | 184 → **5.1** | 180 → **4.7** |
+| Italic, size, font and others | 180 → **4.5** | 181 → **4.2** | 185 → **0.2** | 183 → **4.7** |
+| A new paragraph | 51 → **4.7** | 48 → **26** | 48 → **5.1** | 47 → **5.0** |
+| Join two paragraphs | 48 → **4.6** | 47 → **4.5** | 49 → **5.1** | 48 → **4.8** |
+| Make a table, 8 × 4 | 182 → **83** | 185 → **81** | 182 → **6.4** | 182 → **6.5** |
+| A letter in the new table | 48 → **5.7** | 49 → **4.5** | 49 → **5.0** | 49 → **5.2** |
+| Add a row | 183 → **4.7** | 184 → **4.9** | 184 → **5.5** | 186 → **5.7** |
+| Delete the table | 185 → **4.7** | 183 → **4.7** | 185 → **4.8** | 183 → **4.9** |
+| Put in a picture | 49 → **18** | 46 → **20** | 49 → **9.6** | 49 → **8.5** |
+| Delete the picture | 184 → **19** | 182 → **19** | 184 → **7.8** | 185 → **6.0** |
+| Copy three pages | 0.1 → **0.1** | 0.05 → **0.05** | 0.04 → **0.04** | 0.03 → **0.02** |
+| Paste three pages | 55 → **9.8** | 54 → **8.9** | 55 → **8.3** | 64 → **8.5** |
+| Delete the three pages | 49 → **5.5** | 49 → **15** | 50 → **6.0** | 59 → **6.3** |
+| The slowest step | 185 → **83** | 185 → **81** | 190 → **84** | 208 → **84** |
+| All steps, one after the other | 1,820 → **227** | 3,641 → **361** | 9,262 → **687** | 37,450 → **1,861** |
+| All steps in one batch | 293 → **89** | 532 → **98** | 1,258 → **111** | 4,805 → **186** |
 <!-- end -->
 
 **What it shows.** Twenty people who do all steps in the waste plan need 37 seconds in rhwp and 1.9 seconds in this fork. In one batch, the same

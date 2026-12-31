@@ -55,10 +55,10 @@ The same edits in milliseconds, also in Hancom's own program:
   <img src="docs/charts/program-waste-light.svg" alt="Times of common edits in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
 </picture>
 
-A letter takes less than half the time that HWP needs, in plain text and in a table. A new row takes a quarter, and a new table a twelfth.
-A new paragraph and bold letters take 10 ms, and 14 to 16 ms in HWP. HWP is still faster in one giant table, and for the undo of a large paste.
+A letter takes less than half the time that HWP needs, in plain text and in a table. A new row takes less than a third, and a new table less
+than a tenth. A new paragraph and bold letters take about 10 ms, and 14 to 16 ms in HWP. HWP is still faster in one giant table, and for the undo of a large paste.
 
-The time of a letter depends on its place. The median of the pages of this plan is 15 ms in rhwp and 5.6 ms here.
+The time of a letter depends on its place. The median of the pages of this plan is 15 ms in rhwp and about 6 ms here.
 
 The engines ran in a browser, and all pages are correct after each edit. For HWP it is the processor time of the full program, so compare
 only large differences.
@@ -68,16 +68,16 @@ Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" 
 <!-- table speed -->
 | ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
 | --- | ---: | ---: | ---: |
-| Open the document | 81 → **48** | 167 → **89** | 329 → **209** |
-| Open it and show page 1 | 141 → **102** | 184 → **105** | 338 → **217** |
-| A letter in plain text, visible | 17 → **16** | 1.1 → **0.5** | 6.3 → 6.2 |
-| A letter in plain text, with all pages | 27 → **18** | 48 → **0.5** | 50 → **6.2** |
-| A letter in a long table, visible | 23 → **22** | 7.6 → **6.2** | 9.9 → **8.4** |
-| A letter in a long table, with all pages | 27 → **22** | 59 → **6.2** | 54 → **13** |
-| A letter in a table in a table, visible | 53 → **44** | 52 → **3.7** | – |
-| A letter in a table in a table, with all pages | 53 → **46** | 53 → **3.7** | – |
-| A new row in a table | 17 → **9.0** | 151 → **12** | 178 → **14** |
-| Paint a page | 11 → 11 | 0.6 → 0.7 | 3.5 → 3.5 |
+| Open the document | 81 → **48** | 167 → **88** | 329 → **215** |
+| Open it and show page 1 | 141 → **88** | 184 → **102** | 338 → **225** |
+| A letter in plain text, visible | 17 → 16 | 1.1 → **0.5** | 6.3 → 6.6 |
+| A letter in plain text, with all pages | 27 → **18** | 48 → **0.5** | 50 → **6.6** |
+| A letter in a long table, visible | 23 → **22** | 7.6 → **6.1** | 9.9 → **8.6** |
+| A letter in a long table, with all pages | 27 → **22** | 59 → **6.1** | 54 → **14** |
+| A letter in a table in a table, visible | 53 → **45** | 52 → **3.9** | – |
+| A letter in a table in a table, with all pages | 53 → **47** | 53 → **3.9** | – |
+| A new row in a table | 17 → **9.3** | 151 → **12** | 178 → **15** |
+| Paint a page | 11 → 11 | 0.6 → 0.6 | 3.5 → 3.6 |
 | Paint one line of a page | 4.0 → 4.0 | 0.2 → **0.1** | 2.5 → **2.3** |
 <!-- end -->
 
@@ -160,17 +160,11 @@ fonts of Hancom were not installed.
 
 ## Repeat the measurements
 
-Build both versions as in [docs/BUILDING.md](docs/BUILDING.md). Then run:
+Build this fork as in [docs/BUILDING.md](docs/BUILDING.md). Then run:
 
 ```bash
-# Speed: the WebAssembly packages, in Chromium
-CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5
-# Common edits, beside the saved times of HWP for Mac
-CHROME=/usr/bin/chromium node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg
-# Formats of letters
-node measure/formats.mjs rhwp=OLD/pkg rocket-hwp=pkg
-# Many edits in one batch, and several people
-node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg
+# Speed, beside the saved times of rhwp and HWP for Mac. It takes about 4 minutes, and with --quick less than one
+node measure/run.mjs pkg
 # Layout: the programs. Leave out --all for a result in about a minute
 python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine rocket-hwp=target/release/rhwp --all
 # Long tables: make the documents, then count the lines

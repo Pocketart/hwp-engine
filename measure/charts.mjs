@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 // Makes the charts of README.md and docs/BENCHMARKS.md from the saved results. Never change a chart by hand.
 //
-//   node measure/speed.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 5 --out measure/results/speed.json
-//   node measure/batch.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/batch.json
-//   node measure/program.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/program.json
-//   node measure/formats.mjs rhwp=OLD/pkg rocket-hwp=pkg --rounds 3 --out measure/results/formats.json
+//   node measure/run.mjs pkg --save   # measures, and makes the charts too
 //   node measure/charts.mjs            # writes docs/charts/*.svg, one for a light page and one for a dark page
 //
 // Each result has two charts: the times in ms, and NAME-faster with "2.8x faster" for each step. The owner wants both, in the
@@ -17,9 +14,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FORMATS } from './formats.mjs'
+import { ROOT } from './browser.mjs'
+import { FORMATS } from './cases/formats.mjs'
+import { median } from './engine.mjs'
+import { read } from './report.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FOLDER = 'docs/charts'
 /** This fork has the colors of the brand. The other programs are gray, so the eye goes to the result. */
 export const LOOK = {
@@ -30,7 +29,6 @@ const FIRE = ['#ff3b2f', '#ff7a1a', '#ffb52e']
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'
 const [WIDTH, EDGE, LEFT] = [960, 52, 314]
 
-const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
 const number = (value) => (value < 0.095 ? value.toFixed(2) : value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const words = (x, y, content, size, fill, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${escape(content)}</text>`
@@ -140,11 +138,6 @@ export function faster({ title, what = title, where, programs, rows }, look) {
     parts, first + (all.length + 1) * row - 8, look)
 }
 
-const read = (name) => {
-  const file = path.join(ROOT, 'measure/results', name)
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
-}
-
 /** The charts for the results that are there. */
 export function charts(speed, batch, program, formats) {
   const all = {}
@@ -155,13 +148,13 @@ export function charts(speed, batch, program, formats) {
     const names = { open: 'Open the document', text: 'Letter, shown', textAll: 'Letter, all pages', table: 'Letter in a long table',
       nested: 'Letter in a nested table', row: 'New table row' }
     for (const [d, one] of speed.documents.entries()) {
-      const rows = Object.entries(names).map(([key, name]) => ({ name, values: speed.times[d].map((of) => of[key] && median(of[key])) }))
+      const rows = Object.entries(names).map(([key, name]) => ({ name, values: speed.results[d].map((rounds) => rounds[0][key] && median(rounds.map((x) => x[key]))) }))
       all[`speed-${one.name}`] = { title: `${one.title}, ${page(one.spots.pages)}`, note: ['Medians, measured in a browser.'], where: 'Medians, measured in a browser.',
         unit: 'ms', programs: programs(speed), rows: rows.filter((x) => x.values.some((v) => v !== undefined)) }
     }
   }
   if (batch) {
-    const where = batch.browserMode ? 'in a browser' : 'in Node.js'
+    const where = 'in Node.js'
     const take = (d, find) => batch.results[d].map((rounds) => {
       const values = rounds.map(find)
       return values.includes(undefined) ? undefined : median(values)

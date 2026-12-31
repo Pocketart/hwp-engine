@@ -165,15 +165,16 @@ Each change of the engine is one commit with a test that fails without it. The f
 | --- | --- | --- | --- |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
-| Measurements of speed and layout: [measure](measure) | Done | `measure/speed.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |
+| Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |
 | A public module that paints pages in a worker, without the editor | Done | `d501bbf4`: `src/viewer.rs`, `a_viewer_paints_without_the_editor.rs` | Not checked |
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
-| Measurements of batch edits, of several people and of HWP for Mac, also for formats of letters and for tables, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/batch.mjs`, `measure/program.mjs`, `measure/charts.mjs` | No |
+| Measurements of batch edits, of several people and of HWP for Mac, also for formats of letters and for tables, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/cases/batch.mjs`, `measure/cases/program.mjs`, `measure/charts.mjs` | No |
 | After a changed line, the build and the run of all 15,275 engine tests are faster: 579 → 299 seconds. The build alone: 348 → 22 seconds | Done | `Cargo.toml`: `[profile.release-test]` | No |
 | A check that types a letter, then compares the screen with the saved file and with the page after an undo. It found the faults of tables above. 5,912 letters need about one minute | Done | `fbded9cb4f`: `measure/saved_letters.rs` | No |
-| Tests and measurements of 14 formats of letters, for example italic, underline, highlight, size and font. Random edits of all types are compared with a full layout | Done | `43d6e000b7` `83a9aad7e3`: `each_letter_format_is_shown_saved_and_undone.rs`, `edits_of_all_types_give_the_pages_of_a_full_layout.rs`, `measure/edits.rs`, `measure/formats.mjs` | No |
+| Tests and measurements of 14 formats of letters, for example italic, underline, highlight, size and font. Random edits of all types are compared with a full layout | Done | `43d6e000b7` `83a9aad7e3`: `each_letter_format_is_shown_saved_and_undone.rs`, `edits_of_all_types_give_the_pages_of_a_full_layout.rs`, `measure/edits.rs`, `measure/cases/formats.mjs` | No |
 | One command for all browser tests of the editor, on each computer with Chrome. 41 of 204 failed on a Mac before | Done | `50a4d885`: `rhwp-studio/e2e/run.mjs` | No |
 | The browser tests can use the KoPub fonts and the other fonts of `ttfs/redistributable`, and nobody installs a font on the Mac. One test more passes | Done | `rhwp-studio/e2e/test-fonts.mjs`, `local-font-partial-enumeration-issue4741.test.mjs` | No |
+| One command measures the speed, and it uses the saved times of rhwp and HWP. A full run: about 50 → 4 minutes. With the longest document only: 25 seconds | Done | `measure/run.mjs`, `measure/cases` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
 
 ## What this fork does not have

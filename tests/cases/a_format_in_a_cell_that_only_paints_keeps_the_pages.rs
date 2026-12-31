@@ -237,6 +237,36 @@ fn beside_a_table_in_the_cell_of_a_plan() {
 }
 
 #[test]
+fn an_undo_of_paint_on_letters_with_two_sizes() {
+    let mut doc = open(TAXI);
+    let larger = r#"{"fontSize":1300}"#;
+    let places = cells(&doc, 1);
+    let (s, p, cell) = &places[places.len() / 2];
+    let is_text = |text: &Paragraph| text.controls.is_empty() && text.text.trim().len() > 30;
+    let q = (doc.document().sections[*s].paragraphs.iter())
+        .position(is_text)
+        .unwrap();
+    doc.apply_char_format_in_cell_by_path(*s, *p, cell, 0, 1, larger)
+        .unwrap();
+    doc.apply_char_format_native(*s, q, 0, 1, larger).unwrap();
+    let in_cell = (doc.get_char_shape_runs_in_cell_by_path_native(*s, *p, cell, 0, 3)).unwrap();
+    let in_text = doc.get_char_shape_runs_native(*s, q, 0, 3).unwrap();
+    for format in PAINT {
+        doc.apply_char_format_in_cell_by_path(*s, *p, cell, 0, 3, format)
+            .unwrap();
+        doc.apply_char_format_native(*s, q, 0, 3, format).unwrap();
+        let undo = work(|| {
+            doc.set_char_shape_runs_in_cell_by_path_native(*s, *p, cell, 0, 3, &in_cell)
+                .unwrap();
+            doc.set_char_shape_runs_native(*s, q, 0, 3, &in_text)
+                .unwrap();
+        });
+        assert_eq!(undo, [0; 2], "{format}");
+    }
+    assert_pages_of_a_full_layout(&doc, TAXI);
+}
+
+#[test]
 fn after_a_letter_in_the_same_cell() {
     let mut doc = open(TAXI);
     let places = cells(&doc, 1);

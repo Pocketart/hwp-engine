@@ -1317,7 +1317,7 @@ impl DocumentCore {
             start_offset,
             end_offset,
         );
-        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let only_paint = self.char_shape_only_paints(&old, char_shape_id);
         let mut change = self.before_format(sec_idx);
         let stored_end = paragraph_flow_end(&self.document.sections[sec_idx].paragraphs[para_idx]);
         let styles = self.edit_styles();
@@ -1677,7 +1677,7 @@ impl DocumentCore {
             old
         };
         let outer_ctrl = path[0].0;
-        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let only_paint = self.char_shape_only_paints(&old, char_shape_id);
         if !only_paint {
             // [#2755] 깊이 ≥ 2 중첩 셀도 최내곽 셀 폭으로 재래핑한다(복원 대상 모양의 내용을 알 수
             // 없으므로 flat set_char_shape_id_in_cell_native 처럼 무조건).
@@ -1741,7 +1741,7 @@ impl DocumentCore {
             cell_para.apply_char_shape_range(start_offset, end_offset, char_shape_id);
             old
         };
-        let only_paint = self.char_shapes_only_paint(&old, &[char_shape_id]);
+        let only_paint = self.char_shape_only_paints(&old, char_shape_id);
         if !only_paint {
             self.reflow_cell_paragraph(
                 sec_idx,

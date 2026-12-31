@@ -4483,14 +4483,23 @@ impl Paragraph {
             )))
     }
 
-    /// [#6788] 선택과 겹치는 원본 ID를 변경 전에 수집한다. 중복 ID는 호출자가 재사용한다.
+    /// The shapes of the selection before an edit. One shape can occur more than one time.
     pub(crate) fn char_shape_ids_in_range(&self, start: usize, end: usize) -> Vec<u32> {
+        let shapes = self.char_shapes_in_range(start, end);
+        shapes.iter().map(|shape| shape.char_shape_id).collect()
+    }
+
+    /// The same, with the start of each shape in the selection.
+    pub(crate) fn char_shapes_in_range(&self, start: usize, end: usize) -> Vec<CharShapeRef> {
         let Some((utf16_start, utf16_end, _)) = self.char_shape_range_bounds(start, end) else {
             return Vec::new();
         };
         self.char_shape_segments(utf16_start, utf16_end)
             .filter(|(_, _, overlaps)| *overlaps)
-            .map(|(shape, _, _)| shape.char_shape_id)
+            .map(|(mut shape, _, _)| {
+                shape.start_pos = shape.start_pos.max(utf16_start);
+                shape
+            })
             .collect()
     }
 

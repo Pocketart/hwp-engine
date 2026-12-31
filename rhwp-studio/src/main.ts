@@ -126,6 +126,8 @@ import type { EmbedRendererRuntimeRequestV1 } from '@/embed/rpc-router';
 import { enrichFontDecisionTrace } from '@/core/font-decision-trace';
 import { DocumentAgentController } from '@/document-agent/controller';
 import { initI18n, t } from '@/i18n/index.ts';
+import { LOCALE_QUERY_PARAM } from '@/i18n/resolve.ts';
+import { setLanguageRestart } from '@/ui/language-setting';
 import { SidePanelController, createDomSidePanelView } from '@/view/side-panel-host';
 import { navigateToSearchHit } from '@/ui/find-dialog';
 import { DesktopHost, getDesktopTransport, isDesktopFormat, type DesktopState } from '@/desktop/desktop-host';
@@ -2254,6 +2256,21 @@ async function canReplaceCurrentDocument(skipUnsavedGuard?: boolean): Promise<bo
     // 다이얼로그에서 로컬 저장 선택지를 막고, 버릴지/취소할지는 사용자가 고른다.
     allowLocalSave: chromeMode !== 'embed',
   });
+}
+
+// A new language of the interface needs a restart. The user can save the document first, or keep it open. A desktop program
+// or a page around the editor controls the document itself, so the setting has no button there.
+if (!desktopTransport && chromeMode !== 'embed') {
+  setLanguageRestart(() => void (async () => {
+    if (!await canReplaceCurrentDocument()) return;
+    await autosaveManager.discardCurrentDraft('restart');
+    documentState.markClean('restart');
+    retireViewportSession();
+    const address = new URL(window.location.href);
+    address.searchParams.delete(LOCALE_QUERY_PARAM);
+    window.history.replaceState(null, '', address);
+    window.location.reload();
+  })());
 }
 
 // 커맨드에서 새 문서 생성 호출

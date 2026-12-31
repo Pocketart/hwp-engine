@@ -21,6 +21,8 @@ import type { EventBus } from '@/core/event-bus';
 import type { PdfImportLayout } from '@/core/pdf-import-layout';
 
 import { t as i18nText } from '../i18n/index.ts';
+import { createLanguageSetting } from './language-setting.ts';
+
 export class OptionsDialog extends ModalDialog {
   private showRecentCheck!: HTMLInputElement;
   private recentCountInput!: HTMLInputElement;
@@ -87,6 +89,7 @@ export class OptionsDialog extends ModalDialog {
   private createFontPanel(): HTMLElement {
     const panel = document.createElement('div');
     const fs = userSettings.getFontSettings();
+    panel.appendChild(createLanguageSetting());
 
     // ── 글꼴 보기 섹션 ──
     const viewSection = document.createElement('div');

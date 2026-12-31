@@ -407,6 +407,8 @@ const catalog = {
   "command.table.rowAverage.label": "Average of the row",
   "command.table.rowProduct.label": "Product of the row",
   "command.table.rowSum.label": "Sum of the row",
+  "command.table.separatorAdd.label": "Insert separator",
+  "command.table.separatorRemove.label": "Remove separator",
   "command.table.split.registryLabel": "Split Table",
   "command.table.thousandSep.label": "Thousands separator",
   "command.table.transposeCopy.label": "Copy Transposed",

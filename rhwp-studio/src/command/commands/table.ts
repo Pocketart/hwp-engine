@@ -22,6 +22,7 @@ import { showToast } from '@/ui/toast';
 import { t } from '../../i18n/index.ts';
 import { clampedCellAfterDelete } from '@/engine/table-cell-clamp';
 import { positionInParentCell, withCellPathTarget } from '@/engine/cell-block-format';
+import type { NumberChange } from '@/engine/cell-numbers';
 import { isSameNestedTablePath } from '@/engine/table-bbox-cache';
 import { putCaption } from '../caption-place';
 import type { WasmBridge } from '@/core/wasm-bridge';
@@ -134,6 +135,11 @@ function stub(id: string, label: string, icon?: string, shortcut?: string): Comm
     canExecute: inTable,
     execute() { /* TODO: 후속 타스크에서 구현 */ },
   };
+}
+
+/** Changes the numbers of the selected cells, or of the cell of the caret. */
+function cellNumberCommand(id: string, label: string, change: NumberChange): CommandDef {
+  return { id, label, canExecute: inTable, execute: (services) => services.getInputHandler()?.changeCellNumbers(change) };
 }
 
 function blockCalcCommand(
@@ -1055,146 +1061,9 @@ export const tableCommands: CommandDef[] = [
   easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)', 'Ctrl+Shift+B'),
   easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)', 'Ctrl+Shift+K'),
   easyFormulaCommand('table:column-product', t('command.table.columnProduct.label'), '=PRODUCT(ABOVE)'),
-  {
-    id: 'table:thousand-sep',
-    label: t('command.table.thousandSep.label'),
-    canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      if (isNestedPath(pos.cellPath)) return;
-      const sec = pos.sectionIndex, ppi = pos.parentParaIndex, ci = pos.controlIndex, cei = pos.cellIndex;
-      const cpi = pos.cellParaIndex ?? 0;
-      try {
-        const len = services.wasm.getCellParagraphLength(sec, ppi, ci, cei, cpi);
-        if (len <= 0) return;
-        const text = services.wasm.getTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-        const trimmed = text.trim();
-        if (!trimmed) return;
-        const stripped = trimmed.replace(/,/g, '');
-        const numMatch = stripped.match(/^([+-]?)(\d+)(\.?\d*)$/);
-        if (!numMatch) return;
-        const [, sign, intPart, decPart] = numMatch;
-        let result: string;
-        if (trimmed.includes(',')) {
-          result = sign + intPart + decPart;
-        } else {
-          const formatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-          result = sign + formatted + decPart;
-        }
-        if (result === text) return;
-        // [#2344] delete+insert 를 하나의 snapshot 으로 원자화해 라우팅 — 미기록 시 셀 문자
-        // 수가 바뀌어 후속 undo 오프셋이 오염되고 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67").
-        // 라우터가 refresh 하므로 수동 document-changed emit 은 제거.
-        // [Task #2370] 종전에는 여기를 safeTableOp 으로 한 겹 더 감쌌으나, 이 문장이 바깥
-        // try 의 마지막이라 바깥 catch 는 도달할 수 없었다. 관측 차이는 로그뿐이고 바깥
-        // catch 의 메시지가 더 구체적이므로 한 겹만 남긴다.
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'cellNumberFormat',
-          operation: (wasm) => {
-            wasm.deleteTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-            wasm.insertTextInCell(sec, ppi, ci, cei, cpi, 0, result);
-            return pos;
-          },
-        });
-      } catch (err) {
-        console.warn('[table:thousand-sep] 구분 쉼표 변환 실패:', err);
-      }
-    },
-  },
-  {
-    id: 'table:decimal-add',
-    label: t('command.table.decimalAdd.label'),
-    canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      if (isNestedPath(pos.cellPath)) return;
-      const sec = pos.sectionIndex, ppi = pos.parentParaIndex, ci = pos.controlIndex, cei = pos.cellIndex;
-      const cpi = pos.cellParaIndex ?? 0;
-      try {
-        const len = services.wasm.getCellParagraphLength(sec, ppi, ci, cei, cpi);
-        if (len <= 0) return;
-        const text = services.wasm.getTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-        const trimmed = text.trim();
-        const raw = trimmed.replace(/,/g, '');
-        const match = raw.match(/^([+-]?)(\d+)(\.(\d*))?$/);
-        if (!match) return;
-        const [, sign, intPart, , decimals] = match;
-        const newDecimals = (decimals ?? '') + '0';
-        const hasCommas = trimmed.includes(',');
-        const fmtInt = hasCommas ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : intPart;
-        const result = sign + fmtInt + '.' + newDecimals;
-        if (result === text) return;
-        // [#2344] delete+insert 를 하나의 snapshot 으로 원자화해 라우팅 — 미기록 시 셀 문자
-        // 수가 바뀌어 후속 undo 오프셋이 오염되고 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67").
-        // 라우터가 refresh 하므로 수동 document-changed emit 은 제거.
-        // [Task #2370] 종전에는 여기를 safeTableOp 으로 한 겹 더 감쌌으나, 이 문장이 바깥
-        // try 의 마지막이라 바깥 catch 는 도달할 수 없었다. 관측 차이는 로그뿐이고 바깥
-        // catch 의 메시지가 더 구체적이므로 한 겹만 남긴다.
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'cellNumberFormat',
-          operation: (wasm) => {
-            wasm.deleteTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-            wasm.insertTextInCell(sec, ppi, ci, cei, cpi, 0, result);
-            return pos;
-          },
-        });
-      } catch (err) {
-        console.warn('[table:decimal-add] 자릿점 넣기 실패:', err);
-      }
-    },
-  },
-  {
-    id: 'table:decimal-remove',
-    label: t('command.table.decimalRemove.label'),
-    canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      if (isNestedPath(pos.cellPath)) return;
-      const sec = pos.sectionIndex, ppi = pos.parentParaIndex, ci = pos.controlIndex, cei = pos.cellIndex;
-      const cpi = pos.cellParaIndex ?? 0;
-      try {
-        const len = services.wasm.getCellParagraphLength(sec, ppi, ci, cei, cpi);
-        if (len <= 0) return;
-        const text = services.wasm.getTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-        const trimmed = text.trim();
-        const raw = trimmed.replace(/,/g, '');
-        const match = raw.match(/^([+-]?)(\d+)\.(\d+)$/);
-        if (!match) return;
-        const [, sign, intPart, decimals] = match;
-        const hasCommas = trimmed.includes(',');
-        const fmtInt = hasCommas ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : intPart;
-        const newDecimals = decimals.slice(0, -1);
-        const result = newDecimals ? sign + fmtInt + '.' + newDecimals : sign + fmtInt;
-        if (result === text) return;
-        // [#2344] delete+insert 를 하나의 snapshot 으로 원자화해 라우팅 — 미기록 시 셀 문자
-        // 수가 바뀌어 후속 undo 오프셋이 오염되고 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67").
-        // 라우터가 refresh 하므로 수동 document-changed emit 은 제거.
-        // [Task #2370] 종전에는 여기를 safeTableOp 으로 한 겹 더 감쌌으나, 이 문장이 바깥
-        // try 의 마지막이라 바깥 catch 는 도달할 수 없었다. 관측 차이는 로그뿐이고 바깥
-        // catch 의 메시지가 더 구체적이므로 한 겹만 남긴다.
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'cellNumberFormat',
-          operation: (wasm) => {
-            wasm.deleteTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-            wasm.insertTextInCell(sec, ppi, ci, cei, cpi, 0, result);
-            return pos;
-          },
-        });
-      } catch (err) {
-        console.warn('[table:decimal-remove] 자릿점 빼기 실패:', err);
-      }
-    },
-  },
+  cellNumberCommand('table:thousand-sep', t('command.table.thousandSep.label'), 'separator-toggle'),
+  cellNumberCommand('table:separator-add', t('command.table.separatorAdd.label'), 'separator-add'),
+  cellNumberCommand('table:separator-remove', t('command.table.separatorRemove.label'), 'separator-remove'),
+  cellNumberCommand('table:decimal-add', t('command.table.decimalAdd.label'), 'decimal-add'),
+  cellNumberCommand('table:decimal-remove', t('command.table.decimalRemove.label'), 'decimal-remove'),
 ];

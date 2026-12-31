@@ -59,6 +59,8 @@ const REPLACED: Record<string, string> = {
   'insert:picture-props': 'format:object-properties',
   'insert:endnote-shape': 'insert:footnote-shape',
   'page:hide-current': 'page:hide',
+  // One entry puts the comma in, another one takes it away.
+  'table:thousand-sep': 'table:separator-add',
 };
 /** The old row of formats had these without a command. */
 const OLD_FORMATS = 'bold italic underline strikethrough emboss engrave outline superscript subscript align-split toggle-bullet';

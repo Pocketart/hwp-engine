@@ -173,6 +173,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The interface of the editor has 17 languages. It starts in the language of the system, and in English if it does not have it | Done | `rhwp-studio/tests/i18n-resolve.test.ts`, `i18n-catalogs.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
 | The editor loads only the texts of the language in use | Done | `rhwp-studio/e2e/interface-languages.test.mjs`, `rhwp-studio/tests/i18n-locale-init.test.ts` | No |
 | A setting for the language of the interface, in the options | Done | `rhwp-studio/tests/language-setting.test.ts` | No |
+| The interface goes from right to left in Arabic and Urdu. The page of the document stays as it is | Done | `rhwp-studio/e2e/interface-languages.test.mjs` | No |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |

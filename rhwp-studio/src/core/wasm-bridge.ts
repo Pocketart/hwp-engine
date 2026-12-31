@@ -283,6 +283,9 @@ interface DocumentFontEnvironmentApi {
   setFontEnvironment(environment?: string): boolean;
 }
 
+/** The name of a document that has no file. The document keeps it until the user saves. */
+const newDocumentName = (): string => `${t('ui.newDocument.name')}.hwp`;
+
 export class WasmBridge {
   private openDoc: HwpDocument | null = null;
   /** This document has no pages yet, because its first layout waits for the fonts and the widths of the browser. */
@@ -817,7 +820,7 @@ export class WasmBridge {
     }
     const info: DocumentInfo = JSON.parse(this.doc.createBlankDocument());
     this.ensureParagraphStableIds();
-    this._fileName = '새 문서.hwp';
+    this._fileName = newDocumentName();
     this._currentFileHandle = null;
     this.setRecoveryCipher(null);
     this._pdfImport = null;
@@ -899,7 +902,7 @@ export class WasmBridge {
 
 
   get isNewDocument(): boolean {
-    return this._fileName === '새 문서.hwp';
+    return this._fileName === newDocumentName();
   }
 
   /**

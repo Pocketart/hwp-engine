@@ -1,3 +1,4 @@
+import { describeOpenFailure } from '../core/user-error.ts';
 import {
   canUseOpenFilePicker,
   documentFileInputAccept,
@@ -62,8 +63,6 @@ export async function openDocumentViaPicker(deps: OpenFilePickerDependencies): P
       skipUnsavedGuard: true,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error('[file:open] 열기 실패:', message);
-    deps.alert(`파일 열기에 실패했습니다:\n${message}`);
+    deps.alert(describeOpenFailure(error));
   }
 }

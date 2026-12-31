@@ -1,5 +1,5 @@
 /** Actual paragraph dialog, edit keys, undo/redo and saved final coordinates (#7490). */
-import {runTest, createNewDocument, loadHwpFile, moveCursorTo, screenshot} from './helpers.mjs';
+import {COMMAND_KEY, runTest, createNewDocument, loadHwpFile, moveCursorTo, screenshot} from './helpers.mjs';
 import assert from 'node:assert/strict';
 const TEXT='1) 가나다라마바사아자차카타파하 가나다라마바사아자차카타파하 가나다라마바사아자차카타파하 가나다라마바사아자차카타파하 가나다라마바사아자차카타파하';
 const pause=page=>page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,250)));
@@ -24,15 +24,15 @@ await runTest('edited indent final coordinates through Studio history',async({pa
  const flat=await state(page);assert.ok(flat.starts.length>=2);
  await format(page,'indent',15);const first=await state(page);near(first.starts[0].x-flat.starts[0].x,20,'15pt first-line indent');near(first.starts[1].x,flat.starts[1].x,'following line unchanged');assert.ok(first.undo>flat.undo);
  await keys(page,'Control','KeyZ');const undo=await state(page);near(undo.starts[0].x,flat.starts[0].x,'format undo');
- await keys(page,'Control','KeyY');near((await state(page)).starts[0].x,first.starts[0].x,'format redo');
+ await keys(page,COMMAND_KEY,'KeyY');near((await state(page)).starts[0].x,first.starts[0].x,'format redo');
  await format(page,'hanging',15);const hanging=await state(page);near(hanging.starts[0].x,flat.starts[0].x,'hanging first line');near(hanging.starts[1].x-flat.starts[1].x,20,'hanging continuation');
  await page.keyboard.type('가');await pause(page);const edited=await state(page);near(edited.starts[1].x,hanging.starts[1].x,'typing preserves hanging indent');assert.equal(edited.cursor.charOffset,TEXT.length+1);
- await keys(page,'Control','KeyZ');near((await state(page)).starts[1].x,hanging.starts[1].x,'typing undo preserves indent');await keys(page,'Control','KeyY');near((await state(page)).starts[1].x,hanging.starts[1].x,'typing redo preserves indent');
+ await keys(page,'Control','KeyZ');near((await state(page)).starts[1].x,hanging.starts[1].x,'typing undo preserves indent');await keys(page,COMMAND_KEY,'KeyY');near((await state(page)).starts[1].x,hanging.starts[1].x,'typing redo preserves indent');
  await screenshot(page,'issue-7490-hanging-after-edit');
  await keys(page,'Control','End');await page.keyboard.press('Enter');await page.keyboard.type('다음문단');await pause(page);await format(page,'indent',15);const beforeMerge=await state(page,1);assert.equal(beforeMerge.paragraphs,2);
  await page.keyboard.press('Home');await page.keyboard.press('Backspace');await pause(page);assert.equal((await state(page)).paragraphs,1);
  await keys(page,'Control','KeyZ');const restored=await state(page,1);assert.equal(restored.paragraphs,2);near(restored.starts[0].x,beforeMerge.starts[0].x,'real Backspace merge undo restores indent');
- await keys(page,'Control','KeyY');assert.equal((await state(page)).paragraphs,1);await keys(page,'Control','KeyZ');assert.equal((await state(page)).paragraphs,2);
+ await keys(page,COMMAND_KEY,'KeyY');assert.equal((await state(page)).paragraphs,1);await keys(page,'Control','KeyZ');assert.equal((await state(page)).paragraphs,2);
  const beforeSave=await state(page);
  const roundtrip=await page.evaluate(()=>{const w=window.__wasm;const bytes=w.exportHwp();w.loadDocument(bytes,'edited-indent-saved.hwp');return JSON.parse(w.doc.getPageTextLayout(0));});assert.ok(roundtrip.runs.some(r=>r.paraIdx===1&&r.text.includes('다음')),'saved text remains');
  const savedFirst=await state(page);const savedSecond=await state(page,1);near(savedFirst.starts[0].x,beforeSave.starts[0].x,'saved first line');near(savedFirst.starts[1].x,beforeSave.starts[1].x,'saved hanging continuation');near(savedSecond.starts[0].x,beforeMerge.starts[0].x,'saved restored first-line indent');

@@ -4,7 +4,7 @@
  * Print 대비 Native·fresh WASM 전쪽 100.00%. mydocs/pr/assets/semanticist21-20261124-rework/pages.tsv.
  */
 import assert from 'node:assert/strict';
-import { loadHwpFile, runTest } from './helpers.mjs';
+import { COMMAND_KEY, loadHwpFile, runTest } from './helpers.mjs';
 
 function readLine(nested) {
   const bridge = window.__wasm;
@@ -71,9 +71,9 @@ await runTest('연결선 가운데 손잡이 드래그·되돌리기·저장', a
     await page.keyboard.press('z');
     await page.keyboard.up('Control');
     assert.deepEqual(await page.evaluate(readLine, nested), before, `${sample}: 실행 취소`);
-    await page.keyboard.down('Control');
+    await page.keyboard.down(COMMAND_KEY);
     await page.keyboard.press('y');
-    await page.keyboard.up('Control');
+    await page.keyboard.up(COMMAND_KEY);
     assert.deepEqual(await page.evaluate(readLine, nested), moved, `${sample}: 다시 실행`);
     for (const format of ['Hwp', 'Hwpx']) {
       for (let pass = 0; pass < 2; pass++) {

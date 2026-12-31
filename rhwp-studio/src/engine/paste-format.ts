@@ -25,7 +25,7 @@ export function copyClipboard(from: DataTransfer): DataTransfer {
     const text = from.getData(type);
     if (text) copy.setData(type, text);
   }
-  for (const file of from.files) copy.items.add(file);
+  for (const file of from.files ?? []) copy.items.add(file);
   return copy;
 }
 

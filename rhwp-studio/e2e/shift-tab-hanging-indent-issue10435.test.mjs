@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createNewDocument, moveCursorTo, runTest } from './helpers.mjs';
+import { COMMAND_KEY, createNewDocument, moveCursorTo, runTest } from './helpers.mjs';
 
 // #10435 한컴 2024 자동화(ParagraphShapeIndentAtCaret)로 잰 결과와 같은지 본다.
 // 첫 줄은 제자리에 두고 나머지 줄을 커서 아래에서 시작한다. 첫 줄 들여쓰기는
@@ -78,7 +78,7 @@ await runTest('Shift+Tab 내어쓰기: 들여쓴 첫 줄을 제자리에 두고 
   await page.evaluate(() => window.__inputHandler.focus());
   await chord(page, 'Control', 'KeyZ');
   await expectSaved(page, 2000, 0);
-  await chord(page, 'Control', 'KeyY');
+  await chord(page, COMMAND_KEY, 'KeyY');
   await expectSaved(page, hanging(before.caret - before.first), 2000);
 
   // 왼쪽 여백 10pt + 들여쓰기 5pt → 왼쪽 여백 15pt (한컴: 3000)

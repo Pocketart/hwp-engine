@@ -910,6 +910,7 @@ pub(crate) fn insert_single_field(
     paragraph.shift_for_inline_control_insert(index, start);
     paragraph.char_count += 8;
     paragraph.align_ctrl_data_records();
+    let end_field_id = field.instance_id.unwrap_or(0);
     paragraph.controls.insert(index, Control::Field(field));
     paragraph.ctrl_data_records.insert(index, None);
     paragraph.shift_for_control_slot_insert(end);
@@ -919,7 +920,8 @@ pub(crate) fn insert_single_field(
         end_char_idx: end,
         control_idx: index,
         inner_slot_count,
-        ..Default::default()
+        // In HWPX, the end of a field repeats this number of its start.
+        end_field_id,
     });
     paragraph
         .field_ranges

@@ -1,7 +1,7 @@
 //! Hancom's program (HWP for Mac 12.30.0) made the documents of `samples/contents_and_references`, with a table of
 //! contents from its own dialog. This engine reads the same values and writes the same form.
 #![cfg(not(target_arch = "wasm32"))]
-use rhwp::document_core::ContentsOptions;
+use rhwp::document_core::{ContentsOptions, NewReference, ReferenceInfo, ReferenceTargetAddress};
 use rhwp::model::control::Control;
 use rhwp::model::cross_reference::ReferenceKind;
 use rhwp::model::paragraph::{CharShapeRef, Paragraph};
@@ -281,6 +281,68 @@ fn an_update_of_the_references_of_hancom_changes_nothing() {
         assert_eq!((report.total, report.changed), (26, 0), "{path}");
         assert!(report.unresolved.is_empty(), "{:?}", report.unresolved);
         assert_eq!(doc.cross_references_native(), before, "{path}");
+    }
+}
+
+#[test]
+fn a_new_reference_is_equal_to_the_one_of_hancom() {
+    /// The field, without its own number.
+    fn written(doc: &HwpDocument, reference: &ReferenceInfo) -> String {
+        let paragraph = &paragraphs(doc)[reference.place.para];
+        let Control::Field(field) = &paragraph.controls[reference.control] else {
+            unreachable!()
+        };
+        format!(
+            "{:?} {} {} {} {:?} {:?} {:?} {}",
+            field.field_type,
+            field.command,
+            field.properties,
+            field.extra_properties,
+            field.instance_id,
+            field.parameters,
+            paragraph
+                .field_ranges
+                .iter()
+                .find(|range| range.control_idx == reference.control)
+                .map(|range| range.end_field_id),
+            reference.text
+        )
+    }
+    for path in [HWPX, HWP] {
+        let mut doc = open(path);
+        let hancom = doc.cross_references_native();
+        let wanted: Vec<String> = hancom.iter().map(|r| written(&doc, r)).collect();
+        // Each new reference goes before the one of Hancom's program. From the last one, so that the places stay.
+        for reference in hancom.iter().rev() {
+            let Control::Field(field) =
+                &paragraphs(&doc)[reference.place.para].controls[reference.control]
+            else {
+                unreachable!()
+            };
+            let target = doc.reference_place_native(&field.command).unwrap();
+            let new = NewReference {
+                place: reference.place.clone(),
+                offset: reference.start,
+                at_caret: false,
+                target: ReferenceTargetAddress {
+                    kind: reference.kind.unwrap(),
+                    place: target.place,
+                    control: target.control,
+                },
+                content: reference.content.unwrap(),
+                link: reference.link,
+            };
+            let made = doc.insert_cross_reference_native(&new).unwrap();
+            assert!(made.ok, "{new:?} {made:?}");
+        }
+        let [hwpx, hwp] = saved(&doc);
+        let doc = if path == HWP { hwp } else { hwpx };
+        let both = doc.cross_references_native();
+        assert_eq!(both.len(), 2 * wanted.len());
+        for (pair, wanted) in both.chunks(2).zip(&wanted) {
+            assert_eq!(&written(&doc, &pair[0]), wanted, "{path}");
+            assert_eq!(&written(&doc, &pair[1]), wanted, "{path}");
+        }
     }
 }
 

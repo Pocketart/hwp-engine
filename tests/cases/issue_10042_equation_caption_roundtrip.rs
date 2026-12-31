@@ -89,25 +89,32 @@ fn edited_hwp_record_order() {
     assert_hwp_records(&doc.export_hwp_native().unwrap());
 }
 
-#[test]
-fn equation_captions_survive_two_edited_saves_per_format() {
-    for format in ["export_hwp", "export_hwp_native", "export_hwpx"] {
-        let mut doc = open();
-        for _ in 0..2 {
-            doc.insert_text_native(0, 0, 0, "X").unwrap();
-            let bytes = match format {
-                "export_hwp" => doc.export_hwp().unwrap(),
-                "export_hwp_native" => doc.export_hwp_native().unwrap(),
-                "export_hwpx" => doc.export_hwpx().unwrap(),
-                _ => unreachable!(),
-            };
-            if format != "export_hwpx" {
-                assert_hwp_records(&bytes);
-            }
-            doc = HwpDocument::from_bytes(&bytes).unwrap();
-            assert_model(&doc);
+fn equation_captions_survive_two_edited_saves(save: fn(&HwpDocument) -> Vec<u8>, is_hwp: bool) {
+    let mut doc = open();
+    for _ in 0..2 {
+        doc.insert_text_native(0, 0, 0, "X").unwrap();
+        let bytes = save(&doc);
+        if is_hwp {
+            assert_hwp_records(&bytes);
         }
+        doc = HwpDocument::from_bytes(&bytes).unwrap();
+        assert_model(&doc);
     }
+}
+
+#[test]
+fn equation_captions_survive_two_edited_saves_as_hwp() {
+    equation_captions_survive_two_edited_saves(|doc| doc.export_hwp().unwrap(), true);
+}
+
+#[test]
+fn equation_captions_survive_two_edited_saves_as_native_hwp() {
+    equation_captions_survive_two_edited_saves(|doc| doc.export_hwp_native().unwrap(), true);
+}
+
+#[test]
+fn equation_captions_survive_two_edited_saves_as_hwpx() {
+    equation_captions_survive_two_edited_saves(|doc| doc.export_hwpx().unwrap(), false);
 }
 
 const CAPTIONLESS: &[u8] = include_bytes!("../../samples/equation-lim.hwp");

@@ -12,7 +12,6 @@
 //! Repair the cause of a new case. Change a limit only for a case that Hancom's print also has.
 //!
 //! Each document is opened one time, and each page is made one time. All checks read the same page.
-//! Each test has one thread. nextest starts as many tests as the computer has processors.
 //!
 //! These variables write the numbers of now, one file for each part:
 //! `RHWP_OVERFLOW_CELL_DUMP`, `RHWP_OFF_CANVAS_DUMP`, `RHWP_BODY_OVERFLOW_DUMP`, `RHWP_TEXT_OVERLAP_DUMP`.
@@ -38,6 +37,10 @@ mod retired_exam_baseline_scope {
         "/tests/support/retired_exam_baseline_scope.rs"
     ));
 }
+#[macro_use]
+mod parts {
+    include!("../common/parts.rs");
+}
 mod deferred_visual_regression_scope {
     include!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -54,9 +57,6 @@ use rhwp::document_core::DocumentCore;
 use rhwp::renderer::render_tree::{BoundingBox, RenderLayerInfo, RenderNode, RenderNodeType};
 
 const SAMPLES_ROOT: &str = "samples";
-
-/// More parts than most computers have processors: a long document then stops few others.
-const PARTS: usize = 48;
 
 /// The borders of a table are often 1 px below the body, because of rounding.
 const BELOW_THE_BODY_PX: f64 = 2.0;
@@ -211,29 +211,6 @@ fn samples() -> Vec<Sample> {
         })
         .filter(|sample| !sample.checks.is_empty())
         .collect()
-}
-
-/// The samples of one part. All parts have approximately the same number of bytes.
-fn samples_of_part(part: usize, samples: Vec<Sample>) -> Vec<Sample> {
-    let mut samples: Vec<(u64, Sample)> = samples
-        .into_iter()
-        .map(|sample| {
-            let size = std::fs::metadata(&sample.path).map_or(0, |data| data.len());
-            (size.max(1), sample)
-        })
-        .collect();
-    samples.sort_by(|a, b| (b.0, &a.1.name).cmp(&(a.0, &b.1.name)));
-    let mut sizes = [(0u64, 0usize); PARTS];
-    let mut selected = Vec::new();
-    for (size, sample) in samples {
-        let smallest = (0..PARTS).min_by_key(|&index| sizes[index]).expect("parts");
-        sizes[smallest].0 += size;
-        sizes[smallest].1 += 1;
-        if smallest == part {
-            selected.push(sample);
-        }
-    }
-    selected
 }
 
 /// The limits of a check. A row is left out if the check does not read its document.
@@ -541,7 +518,7 @@ mod photo_stamps {
     }
 }
 
-fn check_part(part: usize) {
+fn no_page_is_worse(part: usize) {
     let samples = samples();
     let names: BTreeSet<&str> = samples.iter().map(|sample| sample.name.as_str()).collect();
     let limits: BTreeMap<Check, BTreeMap<String, u64>> =
@@ -557,8 +534,7 @@ fn check_part(part: usize) {
         }
     }
 
-    let samples = samples_of_part(part, samples);
-    assert!(!samples.is_empty(), "part {part} has no sample");
+    let samples = parts::files_of_part(part, samples, |sample| &sample.path);
     let show_times = std::env::var_os("RHWP_PAGE_LIMITS_TIMES").is_some();
     let mut numbers: BTreeMap<Check, BTreeMap<&str, u64>> =
         CHECKS.map(|check| (check, BTreeMap::new())).into();
@@ -599,7 +575,8 @@ fn check_part(part: usize) {
             .map(|(name, number)| format!("{name}\t{number}\n"))
             .collect();
         if let Ok(file) = std::env::var(check.dump_variable()) {
-            std::fs::write(format!("{file}.part{part:02}-of{PARTS:02}"), rows).expect("write");
+            let part = format!("{file}.part{part:02}-of{}", parts::PARTS);
+            std::fs::write(part, rows).expect("write the numbers");
         }
     }
     assert!(
@@ -609,69 +586,4 @@ fn check_part(part: usize) {
     );
 }
 
-macro_rules! parts {
-    ($($name:ident => $part:expr),+ $(,)?) => {
-        $(
-            #[test]
-            fn $name() {
-                check_part($part);
-            }
-        )+
-
-        #[test]
-        fn each_part_has_a_test() {
-            assert_eq!([$($part),+], std::array::from_fn::<usize, PARTS, _>(|part| part));
-        }
-    };
-}
-
-parts!(
-    no_page_is_worse_part_00 => 0,
-    no_page_is_worse_part_01 => 1,
-    no_page_is_worse_part_02 => 2,
-    no_page_is_worse_part_03 => 3,
-    no_page_is_worse_part_04 => 4,
-    no_page_is_worse_part_05 => 5,
-    no_page_is_worse_part_06 => 6,
-    no_page_is_worse_part_07 => 7,
-    no_page_is_worse_part_08 => 8,
-    no_page_is_worse_part_09 => 9,
-    no_page_is_worse_part_10 => 10,
-    no_page_is_worse_part_11 => 11,
-    no_page_is_worse_part_12 => 12,
-    no_page_is_worse_part_13 => 13,
-    no_page_is_worse_part_14 => 14,
-    no_page_is_worse_part_15 => 15,
-    no_page_is_worse_part_16 => 16,
-    no_page_is_worse_part_17 => 17,
-    no_page_is_worse_part_18 => 18,
-    no_page_is_worse_part_19 => 19,
-    no_page_is_worse_part_20 => 20,
-    no_page_is_worse_part_21 => 21,
-    no_page_is_worse_part_22 => 22,
-    no_page_is_worse_part_23 => 23,
-    no_page_is_worse_part_24 => 24,
-    no_page_is_worse_part_25 => 25,
-    no_page_is_worse_part_26 => 26,
-    no_page_is_worse_part_27 => 27,
-    no_page_is_worse_part_28 => 28,
-    no_page_is_worse_part_29 => 29,
-    no_page_is_worse_part_30 => 30,
-    no_page_is_worse_part_31 => 31,
-    no_page_is_worse_part_32 => 32,
-    no_page_is_worse_part_33 => 33,
-    no_page_is_worse_part_34 => 34,
-    no_page_is_worse_part_35 => 35,
-    no_page_is_worse_part_36 => 36,
-    no_page_is_worse_part_37 => 37,
-    no_page_is_worse_part_38 => 38,
-    no_page_is_worse_part_39 => 39,
-    no_page_is_worse_part_40 => 40,
-    no_page_is_worse_part_41 => 41,
-    no_page_is_worse_part_42 => 42,
-    no_page_is_worse_part_43 => 43,
-    no_page_is_worse_part_44 => 44,
-    no_page_is_worse_part_45 => 45,
-    no_page_is_worse_part_46 => 46,
-    no_page_is_worse_part_47 => 47,
-);
+tests_of_parts!(no_page_is_worse);

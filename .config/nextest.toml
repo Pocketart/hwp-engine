@@ -10,20 +10,19 @@ test(issue_2007_intra_paragraph_saved_frame_break_is_preserved) | test(inflated_
 threads-required = "num-test-threads"
 priority = 100
 
-# The longest tests, more than 30 seconds. At the end of the run, each of them would run alone.
+# The longest tests, more than 20 seconds. At the end of the run, each of them would run alone.
 [[profile.default.overrides]]
 filter = """
 test(/(^|::)(kept_measures_match_a_complete_run|issue_10042_equation_caption_roundtrip)::/)
-| test(/(^|::)an_undo_makes_only_the_changed_paragraphs_again::/)
-| test(ir_field_sweep_does_not_regress) | test(/(^|::)baseline_all_samples_roundtrip_partition_12$/)
+| test(/(^|::)(an_undo_makes_only_the_changed_paragraphs_again|issue_7998_pdf_inferred_gap_tabs)::/)
 """
 priority = 90
 
-# The tests over all samples, and others with more than 10 seconds.
+# The other tests with more than 10 seconds, and the tests of all samples.
 [[profile.default.overrides]]
 filter = """
-test(/baseline_(all|large)_samples_roundtrip|visual_baseline_all_samples|page_counts_do_not_drift/)
-| test(/(^|::)(issue_7998_pdf_inferred_gap_tabs|issue_7755_market_flow_content|verified_prep_bitmap_grid_flow)::/)
+test(/::part_[0-9]{2}$/)
+| test(/(^|::)(issue_7755_market_flow_content|verified_prep_bitmap_grid_flow)::/)
 | test(/(^|::)(issue_8220_pdf_editable_layout|a_letter_keeps_the_lines_of_other_paragraphs|the_public_documents_match_hancom)::/)
 | test(/(^|::)(issue_8996_unedited_hwpx_export_table_heights|issue_6981_split_straddle_row_height)::/)
 | test(/(^|::)(an_edit_in_a_table_keeps_the_pages_before_the_table|an_export_keeps_the_layout_of_the_screen)::/)

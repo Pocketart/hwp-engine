@@ -63,11 +63,15 @@ include!(concat!(
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 use rhwp::document_core::DocumentCore;
 use rhwp::model::document::print_method_implies_nup;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
+
+#[macro_use]
+mod parts {
+    include!("../common/parts.rs");
+}
 
 mod logical_page_reference {
     include!(concat!(
@@ -77,8 +81,6 @@ mod logical_page_reference {
 }
 
 const BASELINE_PATH: &str = "tests/fixtures/oracle_page_count_baseline.tsv";
-const PARTITIONS: usize = 16;
-const SLOW_SAMPLE_LOG_THRESHOLD: Duration = Duration::from_secs(30);
 const DEDICATED_PAGE_COUNT_FIXTURES: &[(&str, &str)] = &[(
     "samples/issue2063_huge_cellbreak_table.hwp",
     "tests/issue_2063.rs::huge_cellbreak_table_paginates_without_quadratic_blowup",
@@ -246,152 +248,46 @@ fn gap(oracle: &[u32], got: u32) -> u32 {
         .expect("정답지 쪽수는 최소 1개")
 }
 
-fn partition_rows(
-    root: &Path,
-    mut rows: Vec<(String, Row)>,
-    partitions: usize,
-) -> Vec<Vec<(String, Row)>> {
-    rows.sort_by_key(|(rel, _)| {
-        let size = std::fs::metadata(root.join(rel))
-            .map(|m| m.len())
-            .unwrap_or(0);
-        (std::cmp::Reverse(size), rel.clone())
-    });
-    let mut buckets: Vec<(u64, Vec<(String, Row)>)> =
-        (0..partitions).map(|_| (0, Vec::new())).collect();
-    for (rel, row) in rows {
-        let size = std::fs::metadata(root.join(&rel))
-            .map(|m| m.len())
-            .unwrap_or(0);
-        let index = buckets
-            .iter()
-            .enumerate()
-            .min_by_key(|(i, (total, rows))| (*total, rows.len(), *i))
-            .map(|(i, _)| i)
-            .expect("partition bucket");
-        buckets[index].0 += size.max(1);
-        buckets[index].1.push((rel, row));
-    }
-    buckets.into_iter().map(|(_, rows)| rows).collect()
-}
-
-fn page_counts_do_not_drift_from_hancom_oracle_partition(part: usize) {
-    let baseline = load_baseline();
+/// No page count is farther from the count of Hancom's PDF than its limit.
+fn the_page_counts_stay_near_hancom(part: usize) {
     let root = repo_root();
     let logical_pages = logical_page_reference::load(&root)
-        .unwrap_or_else(|e| panic!("독립 논리 쪽 참조 검증 실패: {e}"));
-    let buckets = partition_rows(
-        &root,
-        baseline
-            .iter()
-            .filter(|(k, _)| dedicated_page_count_fixture(k).is_none())
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect(),
-        PARTITIONS,
-    );
-    let selected = buckets
+        .unwrap_or_else(|error| panic!("read the references of logical pages: {error}"));
+    let rows: Vec<(PathBuf, String, Row)> = load_baseline()
         .into_iter()
-        .nth(part)
-        .unwrap_or_else(|| panic!("없는 partition: {part}"));
-    assert!(!selected.is_empty(), "oracle partition {part} 이 비어 있음");
-
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .min(8);
-    let queue = std::sync::Mutex::new(selected.iter());
-    let failures = std::sync::Mutex::new(Vec::<String>::new());
-    let stats = std::sync::Mutex::new((0usize, 0usize, 0usize)); // 일치 / 기존격차 / 건너뜀
-
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| loop {
-                let item = { queue.lock().unwrap().next() };
-                let Some((rel, row)) = item else { break };
-                let started = Instant::now();
-                let Some((got, nup)) = measure(&root.join(rel)) else {
-                    stats.lock().unwrap().2 += 1;
-                    continue;
-                };
-                let elapsed = started.elapsed();
-                if elapsed >= SLOW_SAMPLE_LOG_THRESHOLD {
-                    eprintln!(
-                        "oracle page-count slow sample partition {part}/{PARTITIONS}: {:.3}s {rel}",
-                        elapsed.as_secs_f64()
-                    );
-                }
-                if nup && logical_pages.get(rel).is_none_or(|pages| row.oracle != [*pages]) {
-                    // 선언만으로 물리 PDF를 논리 쪽수와 비교하지 않는다.
-                    failures.lock().unwrap().push(format!(
-                        "{rel}: 모아 찍기 선언이 있으며 검증한 독립 1-up 논리 쪽 참조가 없다"
-                    ));
-                    continue;
-                }
-                if row.oracle.contains(&got) {
-                    stats.lock().unwrap().0 += 1;
-                    continue;
-                }
-                let now = gap(&row.oracle, got);
-                let before = gap(&row.oracle, row.baseline);
-                if now > before {
-                    failures.lock().unwrap().push(format!(
-                        "{rel}: 정답지 {:?} 대비 격차가 커졌다 — 기준 {}쪽(차 {}) → 현재 {}쪽(차 {})",
-                        row.oracle, row.baseline, before, got, now
-                    ));
-                } else {
-                    stats.lock().unwrap().1 += 1;
-                }
-            });
+        .filter(|(rel, _)| dedicated_page_count_fixture(rel).is_none())
+        .map(|(rel, row)| (root.join(&rel), rel, row))
+        .collect();
+    let mut failures = Vec::new();
+    for (path, rel, row) in parts::files_of_part(part, rows, |(path, _, _)| path) {
+        let Some((got, nup)) = measure(&path) else {
+            continue;
+        };
+        if nup
+            && logical_pages
+                .get(&rel)
+                .is_none_or(|pages| row.oracle != [*pages])
+        {
+            // A PDF with several pages on one sheet does not have the page count of the document.
+            failures.push(format!(
+                "{rel}: prints several pages on one sheet, and has no reference for its logical pages"
+            ));
+            continue;
         }
-    });
-
-    let (matched, known_gap, skipped) = *stats.lock().unwrap();
-    eprintln!(
-        "정답지 쪽수 대조 partition {part}/{PARTITIONS}: {}개 / 일치 {} / 기존 격차 유지·개선 {} / 건너뜀 {} / 전용 sentinel 제외 {}",
-        selected.len(),
-        matched,
-        known_gap,
-        skipped,
-        DEDICATED_PAGE_COUNT_FIXTURES.len()
-    );
-
-    let failures = failures.into_inner().unwrap();
+        let (now, before) = (gap(&row.oracle, got), gap(&row.oracle, row.baseline));
+        if now > before {
+            failures.push(format!(
+                "{rel}: Hancom has {:?} pages. The engine had {} and now has {got}",
+                row.oracle, row.baseline
+            ));
+        }
+    }
     assert!(
         failures.is_empty(),
-        "한글이 뽑은 쪽수와의 격차가 커졌다.\n\
-         쪽수는 v1.0 \"한컴과 같은 조판\"의 1차 지표다(#5585 와 같은 축).\n\
-         의도된 변화만 기준선에 반영한다 — 재생성:\n\
-         \x20 python tools/oracle_page_count/regenerate.py --rhwp target/release-test/rhwp.exe\n{}",
+        "Page counts are farther from Hancom's. For an intended change, make the limits again:\n\
+         python tools/oracle_page_count/regenerate.py --rhwp target/release-test/rhwp\n{}",
         failures.join("\n")
     );
 }
 
-macro_rules! oracle_partition_tests {
-    ($($name:ident => $part:expr),+ $(,)?) => {
-        $(
-            #[test]
-            fn $name() {
-                page_counts_do_not_drift_from_hancom_oracle_partition($part);
-            }
-        )+
-    };
-}
-
-oracle_partition_tests!(
-    page_counts_do_not_drift_from_hancom_oracle_partition_0 => 0,
-    page_counts_do_not_drift_from_hancom_oracle_partition_1 => 1,
-    page_counts_do_not_drift_from_hancom_oracle_partition_2 => 2,
-    page_counts_do_not_drift_from_hancom_oracle_partition_3 => 3,
-    page_counts_do_not_drift_from_hancom_oracle_partition_4 => 4,
-    page_counts_do_not_drift_from_hancom_oracle_partition_5 => 5,
-    page_counts_do_not_drift_from_hancom_oracle_partition_6 => 6,
-    page_counts_do_not_drift_from_hancom_oracle_partition_7 => 7,
-    page_counts_do_not_drift_from_hancom_oracle_partition_8 => 8,
-    page_counts_do_not_drift_from_hancom_oracle_partition_9 => 9,
-    page_counts_do_not_drift_from_hancom_oracle_partition_10 => 10,
-    page_counts_do_not_drift_from_hancom_oracle_partition_11 => 11,
-    page_counts_do_not_drift_from_hancom_oracle_partition_12 => 12,
-    page_counts_do_not_drift_from_hancom_oracle_partition_13 => 13,
-    page_counts_do_not_drift_from_hancom_oracle_partition_14 => 14,
-    page_counts_do_not_drift_from_hancom_oracle_partition_15 => 15,
-);
+tests_of_parts!(the_page_counts_stay_near_hancom);

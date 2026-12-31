@@ -34,8 +34,10 @@ include!(concat!(
     "/tests/support/exam_fixtures.rs"
 ));
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+#[macro_use]
+mod parts {
+    include!("common/parts.rs");
+}
 
 use rhwp::parser::FileFormat;
 use rhwp::serializer::hwpx::roundtrip::{
@@ -76,13 +78,6 @@ const TOO_SLOW: &[&str] = &[
 /// 50여 건이 지배하므로, 상한을 두면 **문서 수 83%를 유지하면서 실행 시간을 크게 줄인다.**
 /// 상한을 넘는 문서의 저장 손실은 이 게이트가 잡지 못한다 — 별도 스윕 대상이다.
 const SIZE_CAP_BYTES: u64 = 1024 * 1024;
-
-/// 코퍼스를 나눌 조각 수 — nextest 가 조각마다 프로세스를 병렬로 띄운다.
-///
-/// #6360: 16분할 상태에서도 가장 느린 조각이 390초까지 커졌다. 단일 testcase
-/// 시간이 archive wall time 하한이 되므로 더 잘게 나눈다.
-const PARTITIONS: usize = 24;
-const SLOW_SAMPLE_LOG_THRESHOLD: Duration = Duration::from_secs(30);
 
 fn samples_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("samples")
@@ -133,31 +128,6 @@ fn verify_roundtrip(data: &[u8]) -> Option<usize> {
     Some(diff.differences.len())
 }
 
-fn partition_entries(
-    mut entries: Vec<std::path::PathBuf>,
-    partitions: usize,
-) -> Vec<Vec<std::path::PathBuf>> {
-    entries.sort_by_key(|p| {
-        let size = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        (std::cmp::Reverse(size), p.clone())
-    });
-
-    let mut buckets: Vec<(u64, Vec<std::path::PathBuf>)> =
-        (0..partitions).map(|_| (0, Vec::new())).collect();
-    for path in entries {
-        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        let index = buckets
-            .iter()
-            .enumerate()
-            .min_by_key(|(i, (total, paths))| (*total, paths.len(), *i))
-            .map(|(i, _)| i)
-            .expect("partition bucket");
-        buckets[index].0 += size.max(1);
-        buckets[index].1.push(path);
-    }
-    buckets.into_iter().map(|(_, paths)| paths).collect()
-}
-
 fn file_name(path: &std::path::Path) -> String {
     path.file_name()
         .and_then(|s| s.to_str())
@@ -165,12 +135,8 @@ fn file_name(path: &std::path::Path) -> String {
         .to_string()
 }
 
-/// 코퍼스를 `PARTITIONS` 조각으로 나눠 검사한다.
-///
-/// 전수를 한 테스트로 돌리면 415초가 걸려 CI 샤드 하나가 그만큼 길어진다. nextest 는
-/// `#[test]` 단위로 프로세스를 병렬 스케줄하므로, 조각으로 나누면 **같은 커버리지에
-/// 벽시계만 1/N** 이 된다. 나눔 기준은 정렬된 파일 목록의 인덱스라 결정적이다.
-fn run_partition(part: usize) {
+/// Examines the documents of one part.
+fn a_conversion_keeps_the_document(part: usize) {
     let expected: std::collections::BTreeMap<&str, &str> =
         EXPECTED_FAILURES.iter().copied().collect();
     let skip: std::collections::BTreeSet<&str> = TOO_SLOW.iter().copied().collect();
@@ -221,61 +187,24 @@ fn run_partition(part: usize) {
             true
         })
         .collect();
-    let partitions = partition_entries(entries, PARTITIONS);
-    let selected = partitions
-        .into_iter()
-        .nth(part)
-        .unwrap_or_else(|| panic!("없는 partition: {part}"));
-
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .min(8);
-    let queue = std::sync::Mutex::new(selected.into_iter());
-    let failed = std::sync::Mutex::new(std::collections::BTreeMap::<String, usize>::new());
-    let seen = std::sync::Mutex::new(std::collections::BTreeSet::<String>::new());
-    let checked = AtomicUsize::new(0);
-    let unreadable = AtomicUsize::new(0);
-
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| loop {
-                let item = queue.lock().unwrap().next();
-                let Some(path) = item else { break };
-                let name = file_name(&path);
-                let Ok(data) = std::fs::read(&path) else {
-                    continue;
-                };
-                let started = Instant::now();
-                // 암호 문서 등 열 수 없는 표본은 이 게이트의 대상이 아니다.
-                let Some(count) = verify_roundtrip(&data) else {
-                    unreadable.fetch_add(1, Ordering::Relaxed);
-                    continue;
-                };
-                checked.fetch_add(1, Ordering::Relaxed);
-                seen.lock().unwrap().insert(name.clone());
-                if count > 0 {
-                    failed.lock().unwrap().insert(name.clone(), count);
-                }
-                let elapsed = started.elapsed();
-                if elapsed >= SLOW_SAMPLE_LOG_THRESHOLD {
-                    eprintln!(
-                        "convert verify slow sample partition {part}/{PARTITIONS}: {:.3}s {name}",
-                        elapsed.as_secs_f64()
-                    );
-                }
-            });
+    let mut failed = std::collections::BTreeMap::<String, usize>::new();
+    let mut seen = std::collections::BTreeSet::<String>::new();
+    let mut unreadable = 0;
+    for path in parts::files_of_part(part, entries, |path| path) {
+        let name = file_name(&path);
+        let data = std::fs::read(&path).expect("read the sample");
+        // The test does not examine a document that does not open, for example one with a password.
+        let Some(count) = verify_roundtrip(&data) else {
+            unreadable += 1;
+            continue;
+        };
+        seen.insert(name.clone());
+        if count > 0 {
+            failed.insert(name, count);
         }
-    });
-
-    let checked = checked.load(Ordering::Relaxed);
-    let unreadable = unreadable.load(Ordering::Relaxed);
-    let failed = failed.into_inner().unwrap();
-    let seen = seen.into_inner().unwrap();
-    assert!(
-        checked > 0,
-        "조각 {part} 이 검사한 문서가 없다 — 표본 수집이 깨졌는지 확인하라"
-    );
+    }
+    let checked = seen.len();
+    assert!(checked > 0, "part {part} examines no document");
 
     let now: std::collections::BTreeSet<&str> = failed.keys().map(|s| s.as_str()).collect();
     // 이 조각이 실제로 검사한 문서만 비교 대상이다 — 다른 조각의 등재 문서를 여기서
@@ -314,40 +243,4 @@ fn run_partition(part: usize) {
     );
 }
 
-macro_rules! ratchet_partition_tests {
-    ($($name:ident => $part:expr),+ $(,)?) => {
-        $(
-            #[test]
-            fn $name() {
-                run_partition($part);
-            }
-        )+
-    };
-}
-
-ratchet_partition_tests!(
-    ratchet_partition_0 => 0,
-    ratchet_partition_1 => 1,
-    ratchet_partition_2 => 2,
-    ratchet_partition_3 => 3,
-    ratchet_partition_4 => 4,
-    ratchet_partition_5 => 5,
-    ratchet_partition_6 => 6,
-    ratchet_partition_7 => 7,
-    ratchet_partition_8 => 8,
-    ratchet_partition_9 => 9,
-    ratchet_partition_10 => 10,
-    ratchet_partition_11 => 11,
-    ratchet_partition_12 => 12,
-    ratchet_partition_13 => 13,
-    ratchet_partition_14 => 14,
-    ratchet_partition_15 => 15,
-    ratchet_partition_16 => 16,
-    ratchet_partition_17 => 17,
-    ratchet_partition_18 => 18,
-    ratchet_partition_19 => 19,
-    ratchet_partition_20 => 20,
-    ratchet_partition_21 => 21,
-    ratchet_partition_22 => 22,
-    ratchet_partition_23 => 23,
-);
+tests_of_parts!(a_conversion_keeps_the_document);

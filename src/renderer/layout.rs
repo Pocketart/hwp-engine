@@ -16333,10 +16333,18 @@ impl LayoutEngine {
                     let declared_height_px = hwpunit_to_px(t.common.height as i32, self.dpi);
                     let outer_top_px = hwpunit_to_px(t.outer_margin_top as i32, self.dpi);
                     let outer_bottom_px = hwpunit_to_px(t.outer_margin_bottom as i32, self.dpi);
-                    Some(
-                        (table_y_start + declared_height_px + outer_top_px + outer_bottom_px)
-                            .max(table_visual_end - column_top_outer_box_inset_y + outer_bottom_px),
-                    )
+                    let declared_end =
+                        table_y_start + declared_height_px + outer_top_px + outer_bottom_px;
+                    let painted_end =
+                        table_visual_end - column_top_outer_box_inset_y + outer_bottom_px;
+                    // The page division counts the painted height. If only the declared height goes
+                    // below the column, the next lines of this page would be on no page.
+                    let column_end = col_area.y + col_area.height;
+                    Some(if painted_end <= column_end && declared_end > column_end {
+                        painted_end
+                    } else {
+                        declared_end.max(painted_end)
+                    })
                 } else {
                     None
                 };

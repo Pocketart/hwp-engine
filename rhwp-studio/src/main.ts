@@ -26,6 +26,7 @@ import {
   toolbarSplitItems,
 } from '@/ui/toolbar-split-menu';
 import { MenuBar } from '@/ui/menu-bar';
+import { initThemeSwitch } from '@/ui/theme-switch';
 import { loadWebFonts, resolveCanvasKitFontPlan } from '@/core/font-loader';
 import { withCanvasKitSurfaceBlockers } from '@/core/canvaskit-document-preflight';
 import { loadExtensionViewerSettings, type ExtensionViewerSettings } from '@/core/extension-settings';
@@ -73,7 +74,6 @@ import {
 import { initRhwpDev } from '@/core/rhwp-dev';
 import { DocumentDirtyState } from '@/core/document-dirty-state';
 import { initThemeSync, setThemeMode, getThemeMode, getEffectiveTheme } from '@/core/theme';
-import { maybeShowSkinOnboarding } from '@/ui/skin-onboarding-dialog';
 import { analyzeDocumentFonts } from '@/core/document-font-status';
 import { clearDeclaredLocalPrograms } from '@/core/declared-font-environment';
 import { showLocalFontsModalIfNeeded } from '@/ui/local-fonts-modal';
@@ -458,6 +458,8 @@ function pruneEmbedChrome(): void {
   for (const id of [...EMBED_HIDDEN_FILE_COMMAND_IDS, ...EMBED_HIDDEN_EDIT_COMMAND_IDS]) {
     document.querySelectorAll(`[data-cmd="${id}"]`).forEach((item) => item.remove());
   }
+  // The host decides the look of the frame. The menu View > Theme keeps the commands.
+  document.getElementById('theme-switch')?.remove();
   const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
   if (!dropdown) return;
   dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
@@ -471,6 +473,7 @@ function pruneEmbedChrome(): void {
   if (last?.classList.contains('md-sep')) last.remove();
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
+initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
 
 if (chromeMode === 'embed') {
   // 문서 로드 전에는 InputHandler가 없어 shortcut-map 경로가 저장·인쇄 단축키를
@@ -2556,13 +2559,8 @@ if (desktopTransport) {
   });
 }
 
-// 첫 실행이면 스킨 선택을 안내한다 (초기화 성공 후, 임베드 모드 제외).
-// initialize() 는 실패해도 내부에서 삼키고 resolve 하므로, 렌더러가 실제로
-// 준비된 경우에만 띄운다 — 실패 화면 위에 안내가 겹치고 1회성 플래그가
-// 소모되는 것을 막는다.
 void initPromise.then(() => {
   if (!rendererInitialized) return;
-  if (!desktopTransport) maybeShowSkinOnboarding();
   // 내장 AI 도우미. 최상위 창의 studio 에서만 자동으로 올린다 — iframe 으로 넣은 studio 는
   // 호스트가 고른 플러그인만 가진다(`plugins.load('ai-assistant')` 로 직접 올릴 수는 있다).
   // 실패해도 편집기는 그대로 쓸 수 있어야 하므로 로그만 남긴다.

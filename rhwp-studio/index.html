@@ -107,7 +107,7 @@
               <div class="md-item" role="menuitemradio" data-cmd="view:theme-dark" data-theme-mode-choice="dark"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.themeDark.themeModeChoiceDark.label">어둡게</span></div>
               <div class="md-sep"></div>
               <div class="md-item" role="menuitemradio" data-cmd="view:skin-oldschool" data-theme-skin-choice="oldschool"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.skinOldschool.themeSkinChoiceOldschool.label">올드스쿨</span></div>
-              <div class="md-item" role="menuitemradio" data-cmd="view:skin-default" data-theme-skin-choice="default"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.skinDefault.themeSkinChoiceDefault.label">클래식</span></div>
+              <div class="md-item" role="menuitemradio" data-cmd="view:skin-default" data-theme-skin-choice="default"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.skinDefault.themeSkinChoiceDefault.label">기본</span></div>
               <div class="md-item" role="menuitemradio" data-cmd="view:skin-flat" data-theme-skin-choice="flat"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.skinFlat.themeSkinChoiceFlat.label">모던</span></div>
             </div>
           </div>
@@ -427,6 +427,11 @@
         <div class="menu-dropdown">
           <div class="md-item" data-cmd="tool:options"><span class="md-icon"></span><span class="md-label" data-i18n="command.tool.options.label">환경 설정</span></div>
         </div>
+      </div>
+      <div id="theme-switch" role="radiogroup" aria-label="화면 테마" data-i18n-aria-label="ui.themeSwitch.ariaLabel">
+        <button type="button" role="radio" data-cmd="view:theme-system" data-theme-mode-choice="system" title="자동: 시스템 설정을 따름" data-i18n-title="ui.themeSwitch.system.tooltip"><span class="icon icon-theme-system" aria-hidden="true"></span></button>
+        <button type="button" role="radio" data-cmd="view:theme-light" data-theme-mode-choice="light" title="밝은 화면" data-i18n-title="ui.themeSwitch.light.tooltip"><span class="icon icon-theme-light" aria-hidden="true"></span></button>
+        <button type="button" role="radio" data-cmd="view:theme-dark" data-theme-mode-choice="dark" title="어두운 화면" data-i18n-title="ui.themeSwitch.dark.tooltip"><span class="icon icon-theme-dark" aria-hidden="true"></span></button>
       </div>
       <button type="button" id="toolbox-basic-toggle" class="menu-command menu-toolbox-toggle active" data-cmd="view:toolbox-basic" aria-controls="icon-toolbar" aria-expanded="true" aria-label="기본 도구 상자 접기" title="기본 도구 상자 접기 (Ctrl+F1)" data-i18n-aria-label="command.view.toolboxBasic.ariaLabel" data-i18n-title="command.view.toolboxBasic.tooltip"></button>
     </nav>

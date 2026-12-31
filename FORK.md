@@ -175,6 +175,14 @@ Each change of the engine is one commit with a test that fails without it. The f
 | In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 2.0 ms, and 0.2 ms in other documents | Known | | | Not checked |
 | An edit normalizes only the paragraphs near it, also in a document whose saved lines do not start again on each page | Done | A Return, 82 pages, together with the row about the pages after an edit: 16.2 → 1.9 ms. Normalized paragraphs: 839 → 9 | `fde235f4f4`: `an_edit_normalizes_few_paragraphs_without_saved_lines` | Not checked |
 
+## The interface of the editor
+
+The model is a plain word processor in the browser. The names, the menus and the shortcuts of Hancom's program stay.
+
+| What | State | Test | In rhwp |
+| --- | --- | --- | --- |
+| A switch automatic / light / dark in the top bar. All colors, corners and heights are tokens of `base.css` and `brand.css`. The two other skins are only sets of colors now | Done | `e2e/theme-switch.test.mjs`, `tests/theme-skin.test.ts` | In a submenu |
+
 ## Additions
 
 | What | State | Commit | In rhwp |

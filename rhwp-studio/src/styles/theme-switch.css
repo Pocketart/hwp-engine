@@ -1,0 +1,41 @@
+/* The switch automatic / light / dark in the top bar (ui/theme-switch.ts). */
+#theme-switch {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--ui-toolbar);
+}
+
+#theme-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+}
+
+#theme-switch .icon { width: 16px; height: 16px; }
+#theme-switch button:hover { color: var(--ui-text); }
+#theme-switch button.active {
+  background: var(--ui-surface);
+  color: var(--accent-strong);
+  box-shadow: 0 0 0 1px var(--ui-toolbar-line);
+}
+#theme-switch button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+@media (max-width: 599px) {
+  #theme-switch button:not(.active) { display: none; }
+}
+
+/* The menus move sideways below this width (responsive.css). The switch stays at its place. */
+@media (max-width: 479px) {
+  #theme-switch { position: sticky; right: 28px; z-index: 2; box-shadow: 0 0 0 4px var(--ui-bg-light); }
+}

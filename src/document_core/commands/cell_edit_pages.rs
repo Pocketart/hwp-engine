@@ -1,4 +1,5 @@
-//! An edit of plain text in a cell that keeps the place and the size of each line keeps all pages.
+//! An edit of plain text in a cell that keeps the place and the size of each line keeps all pages. The same is true for
+//! a format that only paints.
 
 use super::super::TableTextReflowKey;
 use crate::document_core::DocumentCore;
@@ -23,6 +24,16 @@ pub(crate) struct CellEditPages {
     following: Option<i32>,
     /// The layout knows that the lines of this table are not the saved ones.
     reflowed: bool,
+    /// A format that only paints keeps the saved lines and their rules.
+    only_paints: bool,
+}
+
+/// The state before a format of letters in a cell.
+pub(crate) struct CellBeforeFormat {
+    path: Vec<(usize, usize, usize)>,
+    pages: CellEditPages,
+    /// The section had the bytes of its file, thus the format is its first edit.
+    saved_body: bool,
 }
 
 impl CellEditPages {
@@ -69,10 +80,10 @@ fn innermost_mut<'a>(
     Some(host)
 }
 
-/// Text without objects and fields, with lines that this engine made. The first edit of a saved paragraph changes the
-/// rules for its table.
-fn is_plain(paragraph: &Paragraph) -> bool {
-    paragraph.cell_lines_edited
+/// Text without objects and fields. The first edit of the text of a saved paragraph changes the rules for its table, thus
+/// a letter needs lines that this engine made.
+fn is_plain(paragraph: &Paragraph, only_paints: bool) -> bool {
+    (only_paints || paragraph.cell_lines_edited)
         && !paragraph.cell_format_vpos_dirty
         && !paragraph.stored_text_partition_is_dirty()
         && !paragraph.line_segs.is_empty()
@@ -97,21 +108,68 @@ impl DocumentCore {
         let saved_rules = section.raw_provenance.is_some()
             && (self.render_normalization.edits.get(section_idx))
                 .is_none_or(|known| known.saved_rules);
+        if saved_rules || section.raw_stream.is_some() || text.chars().any(char::is_control) {
+            return None;
+        }
+        self.pages_for_cell_edit(section_idx, para_idx, path, false)
+    }
+
+    /// Call this before a format of letters in a cell. `None` says that the format needs new pages, or that a batch makes
+    /// them later.
+    pub(crate) fn cell_before_format(
+        &self,
+        section_idx: usize,
+        para_idx: usize,
+        path: Path,
+    ) -> Option<CellBeforeFormat> {
+        Some(CellBeforeFormat {
+            path: path.to_vec(),
+            pages: self.pages_for_cell_edit(section_idx, para_idx, path, true)?,
+            saved_body: self.document.sections[section_idx].raw_stream.is_some(),
+        })
+    }
+
+    /// Call this when the document has the new styles, before `end_paint_only_edit`. False: the pages need a new layout.
+    pub(super) fn repaint_formatted_cell(
+        &mut self,
+        section_idx: usize,
+        para_idx: usize,
+        before: CellBeforeFormat,
+    ) -> bool {
+        let CellBeforeFormat {
+            path,
+            pages,
+            saved_body,
+        } = before;
+        let stay = self.paint_only_section == Some(section_idx)
+            && self.pages_of_section_are_ready(section_idx, saved_body)
+            && (self.keep_pages_if_lines_stay(Some(pages), section_idx, para_idx, &path)).is_some();
+        if stay {
+            self.forget_kept_layout();
+        }
+        stay
+    }
+
+    fn pages_for_cell_edit(
+        &self,
+        section_idx: usize,
+        para_idx: usize,
+        path: Path,
+        only_paints: bool,
+    ) -> Option<CellEditPages> {
+        let section = self.document.sections.get(section_idx)?;
         if self.batch_mode
             || self.render_normalization.kept_measures.are_forgotten()
             || !self.pages_are_current()
-            || saved_rules
-            || section.raw_stream.is_some()
             || section.section_def.cell_grid().is_some()
             || (self.effective_layout_profile()).legacy_hwp3_stored_geometry()
-            || text.chars().any(char::is_control)
         {
             return None;
         }
         let (table, cell, paragraph) = innermost(&section.paragraphs, para_idx, path)?;
         let rendered = innermost(self.section_render_paragraphs(section_idx), para_idx, path)?;
         // The normalized copy has the same paragraph. Thus the edit can go into both.
-        if !is_plain(paragraph) || !paragraph.same(rendered.2) {
+        if !is_plain(paragraph, only_paints) || !paragraph.same(rendered.2) {
             return None;
         }
         let pages = self.find_pages_for_paragraph(section_idx, para_idx).ok()?;
@@ -126,6 +184,7 @@ impl DocumentCore {
                 .and_then(|paragraph| paragraph.line_segs.first())
                 .map(|line| line.vertical_pos),
             reflowed: self.is_text_reflowed(outer),
+            only_paints,
         })
     }
 
@@ -147,7 +206,7 @@ impl DocumentCore {
             .map(|line| line.vertical_pos);
         let outer = innermost(&section.paragraphs, para_idx, &path[..1]);
         section.raw_stream.is_none()
-            && is_plain(paragraph)
+            && is_plain(paragraph, before.only_paints)
             && before.profile == self.section_layout_profile(section_idx)
             && before.revision == self.section_revision(section_idx)
             && before.following == following

@@ -180,6 +180,8 @@ impl DocumentCore {
         if start == end {
             return Ok("{\"ok\":true}".into());
         }
+        let before = self.cell_before_format(sec, para, path);
+        let paragraph = self.get_cell_paragraph_mut_by_path(sec, para, path)?;
         let old = shapes_in_lines(paragraph, start, end);
         paragraph.restore_char_shape_runs(start, end, &runs);
         let new = paragraph.char_shape_ids_in_range(start, end);
@@ -202,7 +204,7 @@ impl DocumentCore {
         self.mark_cell_control_dirty(sec, para, path[0].0);
         self.begin_paint_only_edit(sec, only_paint);
         self.document.sections[sec].raw_stream = None;
-        self.rebuild_formatted_cell(sec, para, path[0].0, &[]);
+        self.rebuild_cell_with_formatted_letters(sec, para, path[0].0, before);
         self.end_paint_only_edit();
         self.event_log.push(DocumentEvent::CharFormatChanged {
             section: sec,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isRulerLabelInsidePage } from '../src/view/ruler-label-geometry.ts';
+import { isRulerLabelInsidePage, isRulerTickFree } from '../src/view/ruler-label-geometry.ts';
 
 const PX_PER_MM = 96 / 25.4;
 
@@ -30,4 +30,15 @@ test('잘못된 좌표나 음수 크기는 표시하지 않는다', () => {
   assert.equal(isRulerLabelInsidePage(Number.NaN, 6, 0, 100), false);
   assert.equal(isRulerLabelInsidePage(50, -1, 0, 100), false);
   assert.equal(isRulerLabelInsidePage(50, 6, 0, -1), false);
+});
+
+test('a small line of the ruler never touches a number', () => {
+  const mmPx = 96 / 25.4;
+  assert.equal(isRulerTickFree(1, 10, mmPx), true, 'no number stands at 0');
+  assert.equal(isRulerTickFree(9, 10, mmPx), false);
+  assert.equal(isRulerTickFree(11, 10, mmPx), false);
+  assert.equal(isRulerTickFree(8, 10, mmPx), true);
+  assert.equal(isRulerTickFree(98, 10, mmPx), true, 'two digits also leave the second line');
+  assert.equal(isRulerTickFree(99, 10, mmPx), false);
+  assert.equal(isRulerTickFree(99, 10, mmPx * 3), true, 'a large zoom has room for each line');
 });

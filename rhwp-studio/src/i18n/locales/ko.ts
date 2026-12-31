@@ -1994,6 +1994,7 @@ const catalog = {
   "ui.contextTools.noteLabel": "주석 편집 중",
   "ui.contextTools.picture": "그림 도구",
   "ui.contextTools.previous": "이전 머리말/꼬리말",
+  "ui.contextTools.table": "표 도구",
   "ui.documentName.ariaLabel": "문서 이름",
   "ui.documentName.new": "새 문서",
   "ui.documentName.new.tooltip": "아직 파일이 없는 문서입니다. 저장: Ctrl+S",

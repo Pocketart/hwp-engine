@@ -122,6 +122,13 @@
 #context-tools > .tb-group { padding: 0 2px; }
 #context-tools > .tb-group::before { display: none; }
 
+/* A caret goes in and out of tables all the time. The button of the table tools is so narrow that no tool gives way to
+   it. The most frequent ones have their own buttons only in a window that has room for them. */
+#context-tools > .tb-table-group { padding: 0; }
+@media (max-width: 1679px) {
+  .tb-wide { display: none; }
+}
+
 .tb-context-label {
   padding: 0 8px;
   color: var(--accent-strong);
@@ -174,10 +181,14 @@
 .dd-item > .icon { color: var(--color-text-muted); }
 .dd-item[aria-checked='true'] { background: var(--ui-selected); }
 .dd-item[aria-checked='true'] > .icon { color: var(--accent-strong); }
+.dd-item[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+.dd-item[aria-disabled='true']:hover { background: transparent; }
+.dd-keys { color: var(--color-text-muted); font-size: var(--font-size-base); }
 .dd-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .dd-sep { height: 1px; margin: 6px 0; background: var(--ui-border-subtle); }
 
 #tb-zoom-panel { min-width: 168px; }
+#tb-table-panel { min-width: 212px; }
 /* An item without an icon starts where the texts of the others start. */
 #tb-zoom-panel .dd-item:not(:has(.icon)) { padding-left: 36px; }
 

@@ -1994,6 +1994,7 @@ const catalog = {
   "ui.contextTools.noteLabel": "Editing a note",
   "ui.contextTools.picture": "Picture tools",
   "ui.contextTools.previous": "Previous header or footer",
+  "ui.contextTools.table": "Table tools",
   "ui.documentName.ariaLabel": "Document name",
   "ui.documentName.new": "New document",
   "ui.documentName.new.tooltip": "This document has no file yet. Save: Ctrl+S",

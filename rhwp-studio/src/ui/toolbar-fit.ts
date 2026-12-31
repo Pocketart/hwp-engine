@@ -3,8 +3,13 @@
  *
  * The groups at the right go first. Thus nothing at the left moves when the tools of a context appear. A small window is
  * different: there, the groups with `data-gives-way="first"` go before all others, so that bold and the colors stay.
+ *
+ * A caret goes in and out of tables all the time. A window that is not small thus always keeps the room for the button of
+ * the table tools, and that button never moves another tool.
  */
 const SMALL_WINDOW = '(max-width: 767px)';
+/** The button of the table tools with its margin, in CSS px (toolbar.css) */
+const TABLE_TOOLS_WIDTH = 46;
 
 /** For each group: does it stay in the row? */
 export function fittingGroups(groups: { width: number; first?: boolean }[], room: number, small: boolean): boolean[] {
@@ -45,7 +50,8 @@ export function initToolbarFit(toolbar: HTMLElement | null): void {
     const shown = groups.filter((group) => getComputedStyle(group.home).display !== 'none');
     const contextWidth = parseFloat(getComputedStyle(context).marginLeft)
       + [...context.children].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth, 0);
-    const stays = fittingGroups(shown, inside - more.offsetWidth - contextWidth, small.matches);
+    const contextRoom = small.matches ? contextWidth : Math.max(contextWidth, TABLE_TOOLS_WIDTH);
+    const stays = fittingGroups(shown, inside - more.offsetWidth - contextRoom, small.matches);
     const outside = shown.filter((_, index) => !stays[index]).map((group) => group.element);
     if (outside.length === moved.children.length && outside.every((element, index) => moved.children[index] === element)) return;
 

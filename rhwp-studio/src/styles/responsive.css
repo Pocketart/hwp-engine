@@ -35,21 +35,14 @@
     font-size: var(--font-size-sm);
     padding: 0 4px;
   }
-  .stb-divider { display: none; }
   .stb-message { display: none; }
   /* 모바일 줌: 쪽맞춤 + 통합 배율 메뉴만 표시 */
   #sb-zoom-fit-width { display: none; }
   #sb-zoom-out { display: none; }
   .stb-zoom-range-wrap { display: none; }
   #sb-zoom-in { display: none; }
-  /* 통합 배율 표시를 확대/축소 대화상자 진입점으로 활용 */
-  .stb-zoom-display {
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-  }
-  .stb-zoom-display:active {
-    background: var(--color-hover-bg);
-  }
+  .stb-zoom-display { height: 36px; }
+  .stb-divider { margin: 0 8px; }
   /* 줌 버튼 터치 타겟 확대 */
   .stb-icon-btn {
     width: var(--touch-target-min);
@@ -125,6 +118,11 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+}
+
+/* A very small phone has room for the page number and the zoom only. */
+@media (max-width: 379px) {
+  .stb-divider, #sb-section, #sb-mode { display: none; }
 }
 
 /* ─── 터치 디바이스 공통 (pointer: coarse) ────────────── */

@@ -36,18 +36,22 @@ export function moveWithArrows(root: Element, event: KeyboardEvent, keys: { next
 }
 
 export class DropDown {
+  readonly host: HTMLElement;
   readonly button: HTMLButtonElement;
   readonly panel: HTMLElement;
+  /** Brings the panel up to date before a person sees it. */
+  onOpen?: () => void;
 
   /** `canToggle` returns false if a click on the button has another meaning now. */
-  constructor(readonly host: HTMLElement, private canToggle: () => boolean = () => true) {
+  constructor(host: HTMLElement, canToggle: () => boolean = () => true) {
+    this.host = host;
     this.button = host.querySelector<HTMLButtonElement>(':scope > button')!;
     this.panel = host.querySelector<HTMLElement>(':scope > .dd-panel')!;
     all.push(this);
 
     this.button.addEventListener('mousedown', (event) => event.preventDefault());
     this.button.addEventListener('click', () => {
-      if (this.canToggle()) this.toggle();
+      if (canToggle()) this.toggle();
     });
     this.button.addEventListener('keydown', (event) => {
       if (event.key !== 'ArrowDown') return;
@@ -86,6 +90,7 @@ export class DropDown {
     // A command can open a panel that is in a closed panel, for example the bullets in "More tools" of a small window.
     all.find((other) => other !== this && !other.isOpen() && other.panel.contains(this.host))?.open();
     for (const other of all) if (other !== this && !other.host.contains(this.host)) other.close();
+    this.onOpen?.();
     this.host.classList.add('open');
     this.button.setAttribute('aria-expanded', 'true');
     placeMenu(this.panel, this.button, 'below');

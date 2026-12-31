@@ -48,6 +48,7 @@ import { insertCommands } from '@/command/commands/insert';
 import { tableCommands } from '@/command/commands/table';
 import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
+import { helpCommands } from '@/command/commands/help';
 import { installPwaFileHandling, type FileHandlingWindowLike } from '@/command/pwa-file-handling';
 import {
   isSupportedDocumentFileName,
@@ -297,6 +298,7 @@ function getContext(): EditorContext {
     showControlCodes: wasm.getShowControlCodes(),
     showParagraphMarks: wasm.getShowParagraphMarks(),
     isDirty: documentState.isDirty(),
+    hasPassword: wasm.requiresPasswordForSave,
     sourceFormat: hasDoc ? (wasm.getSourceFormat() as 'hwp' | 'hwpx' | 'hml' | 'pdf') : undefined,
   };
 }
@@ -440,6 +442,7 @@ registry.registerAll(insertCommands);
 registry.registerAll(tableCommands);
 registry.registerAll(pageCommands);
 registry.registerAll(toolCommands);
+registry.registerAll(helpCommands);
 
 /**
  * embed 프로파일의 메뉴·도구막대 정리 — index.html은 그대로 두고 부트 시 런타임에
@@ -457,17 +460,13 @@ function pruneEmbedChrome(): void {
   // The host has the document, its name and the look of the frame. The menu View > Theme keeps the commands.
   for (const id of ['app-icon', 'document-bar', 'theme-switch', 'outline-panel', 'side-rail']) document.getElementById(id)?.remove();
   document.querySelectorAll('[data-cmd="view:outline"], [data-sub="panels"]').forEach((item) => item.remove());
-  const dropdown = document.querySelector('.menu-item[data-menu="file"] .menu-dropdown');
-  if (!dropdown) return;
-  dropdown.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
-  // 고아가 된 구분선 정리: 선행 항목이 없거나 구분선끼리 연속이면 제거하고,
-  // 말단에 남은 구분선도 제거한다.
-  dropdown.querySelectorAll('.md-sep').forEach((sep) => {
-    const prev = sep.previousElementSibling;
-    if (!prev || prev.classList.contains('md-sep')) sep.remove();
+  document.querySelectorAll('.md-sub[data-recent]').forEach((sub) => sub.remove());
+  // A submenu and a menu without a command, and a line without an entry before or after it, go too.
+  for (const sub of [...document.querySelectorAll('#menu-bar .md-sub')].reverse()) if (!sub.querySelector('.md-item')) sub.remove();
+  for (const menu of document.querySelectorAll('#menu-bar .menu-item')) if (!menu.querySelector('.md-item')) menu.remove();
+  document.querySelectorAll('#menu-bar .md-sep').forEach((line) => {
+    if (!line.previousElementSibling || !line.nextElementSibling || line.previousElementSibling.classList.contains('md-sep')) line.remove();
   });
-  const last = dropdown.lastElementChild;
-  if (last?.classList.contains('md-sep')) last.remove();
 }
 if (chromeMode === 'embed') pruneEmbedChrome();
 initThemeSwitch(document.getElementById('theme-switch'), dispatcher);
@@ -870,6 +869,7 @@ async function initialize(): Promise<void> {
     inputHandler.setContextMenu(new ContextMenu(dispatcher, registry));
     const commandPalette = new CommandPalette(registry, dispatcher);
     inputHandler.setCommandPalette(commandPalette);
+    eventBus.on('open-command-search', () => commandPalette.open());
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,

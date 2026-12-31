@@ -112,7 +112,7 @@ runTest('Studio Bridge', async ({ page }) => {
 
   assert(result.mountedInContainer, 'TC1: 지정한 div 안에 심긴다');
   assert(result.commandCount > 100, `TC2: 부모에서 커맨드 질의 (${result.commandCount}개)`);
-  assert(result.menuTop.length === 8, `TC2: 메뉴 모델 (${result.menuTop.join(',')})`);
+  assert(result.menuTop.length === 10, `TC2: 메뉴 모델 (${result.menuTop.join(',')})`);
   assert(result.hasMenuOnlyGap, 'TC2: 메뉴에 없는 커맨드도 목록에 포함');
 
   assert(result.chromeInitial.statusbar === false, 'TC3: chrome 초기값 적용 (statusbar 숨김)');

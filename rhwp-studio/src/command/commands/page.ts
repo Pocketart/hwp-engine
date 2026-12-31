@@ -4,6 +4,7 @@ import { PageSetupDialog } from '@/ui/page-setup-dialog';
 import { PageBorderDialog } from '@/ui/page-border-dialog';
 import { SectionSettingsDialog } from '@/ui/section-settings-dialog';
 import { ColumnSettingsDialog } from '@/ui/column-settings-dialog';
+import { openHeaderFooterDialog } from '@/ui/header-footer-dialog';
 import { NewNumberDialog } from '@/ui/new-number-dialog';
 import { InsertFieldInHeaderFooterCommand, cellParagraphPosition, cellPathForEdit } from '@/engine/command';
 import { emitHeaderFooterModeChanged } from '@/engine/header-footer-mode';
@@ -410,6 +411,17 @@ export const pageCommands: CommandDef[] = [
     execute(services) { insertHfField(services, 3); },
   },
   {
+    id: 'page:header-footer',
+    opensDialog: true,
+    label: t('command.page.headerFooter.registryLabel'),
+    icon: 'icon-header',
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      openHeaderFooterDialog(({ isHeader, applyTo, templateId }) => applyHfTemplate(services, isHeader, applyTo, templateId));
+    },
+  },
+  // ─── 머리말/꼬리말 마당 (템플릿) ─────────────────────
+  {
     id: 'page:apply-hf-template',
     label: t('command.page.applyHfTemplate.registryLabel'),
     canExecute: (ctx) => ctx.hasDocument,
@@ -567,48 +579,6 @@ export const pageCommands: CommandDef[] = [
       }
     },
   })),
-  {
-    id: 'page:col-left',
-    label: t('command.page.colLeft.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getPosition();
-      try {
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'setColumnDef',
-          operation: (wasm) => {
-            wasm.setColumnDef(pos.sectionIndex, 2, 0, 0, 2268);
-            return pos;
-          },
-          meta: { actionId: 'page:col-left', domain: 'page', refresh: 'full', dirtyScope: 'document' },
-        });
-      } catch (err) { console.warn('[page:col-left]', err); }
-    },
-  },
-  {
-    id: 'page:col-right',
-    label: t('command.page.colRight.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getPosition();
-      try {
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'setColumnDef',
-          operation: (wasm) => {
-            wasm.setColumnDef(pos.sectionIndex, 2, 0, 0, 2268);
-            return pos;
-          },
-          meta: { actionId: 'page:col-right', domain: 'page', refresh: 'full', dirtyScope: 'document' },
-        });
-      } catch (err) { console.warn('[page:col-right]', err); }
-    },
-  },
   {
     id: 'page:col-settings',
     opensDialog: true,

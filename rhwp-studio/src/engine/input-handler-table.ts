@@ -18,6 +18,9 @@ import {
   type ResizeArrowKey,
 } from './table-resize-updates';
 import { showToast } from '@/ui/toast';
+import { t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error.ts';
+import { describePictureFile } from '../core/picture-file.ts';
 
 const MIN_TABLE_CELL_SIZE_HWP = 200;
 
@@ -549,7 +552,7 @@ export function finishImagePlacement(this: any, e: MouseEvent): void {
     this.imagePlacementDrag = null;
     this.container.style.cursor = 'crosshair';
     showToast({
-      message: '그림을 넣을 문단을 찾지 못했습니다.\n문서 본문이나 표 셀 안쪽을 다시 클릭하세요.',
+      message: t('error.picture.noParagraph'),
       durationMs: 5000,
     });
     return;
@@ -646,12 +649,11 @@ export function finishImagePlacement(this: any, e: MouseEvent): void {
     }
   } catch { /* 페이지 정보 없으면 그대로 */ }
 
-  // 개체 설명문 생성 (한컴 기본 패턴)
-  const desc = `그림입니다.\r\n원본 그림의 이름: ${imgData.fileName}\r\n원본 그림의 크기: 가로 ${imgData.naturalWidth}pixel, 세로 ${imgData.naturalHeight}pixel`;
+  const desc = describePictureFile({ name: imgData.fileName, naturalWidth: imgData.naturalWidth, naturalHeight: imgData.naturalHeight });
 
-  // WASM 호출 — 스냅샷으로 기록 (Undo 지원, pasteImage 경로와 동일 패턴)
+  // A snapshot, so that Undo removes the picture.
+  let failure: unknown = null;
   try {
-    let insertFailedMsg: string | null = null;
     this.executeOperation({ kind: 'snapshot', operationType: 'insertPicture', operation: (wasm: WasmBridge) => {
       const result = wasm.insertPicture(
         sec, paraIdx, charOffset, cellPathJson, imgData.data,
@@ -659,26 +661,13 @@ export function finishImagePlacement(this: any, e: MouseEvent): void {
         imgData.ext, desc,
         paperOffsetXHu, paperOffsetYHu,
       );
-      if (!result.ok) {
-        insertFailedMsg = (result as any).error || '삽입 위치 또는 이미지 정보를 확인할 수 없습니다.';
-        console.warn('[InputHandler] 그림 삽입 실패:', result);
-      }
+      if (!result.ok) failure = result;
       return this.cursor.getPosition();
     }});
-    if (insertFailedMsg) {
-      showToast({
-        message: `그림 삽입에 실패했습니다.\n${insertFailedMsg}`,
-        durationMs: 6000,
-      });
-    }
-  } catch (err) {
-    console.warn('[InputHandler] 그림 삽입 실패:', err);
-    const msg = err instanceof Error ? err.message : String(err);
-    showToast({
-      message: `그림 삽입에 실패했습니다.\n${msg}`,
-      durationMs: 6000,
-    });
+  } catch (error) {
+    failure = error;
   }
+  if (failure) showToast({ message: describeFailure(t('error.picture.insert'), failure), durationMs: 6000 });
 
   // 모드 종료
   this.imagePlacementMode = false;

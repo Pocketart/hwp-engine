@@ -1,4 +1,5 @@
 import { formatDiffLocationCombined, formatParagraphLocationForSide, isComparePreviewAbsent } from '@/compare/diff-location-label';
+import { changedCellLines, escapeHtml, kindLabel, objectLines } from '@/compare/diff-text';
 import type { CompareSessionStore } from '@/compare/session';
 import type { CompareSession, DiffAnchor, DiffItem } from '@/compare/types';
 import { WasmBridge } from '@/core/wasm-bridge';
@@ -89,8 +90,8 @@ export class CompareResultWindow {
     await this.ensureCompareDocumentsLoaded();
     const locCombined = formatDiffLocationCombined(item);
     this.metaEl.textContent = locCombined
-      ? `[${item.kind}] ${item.title}\n${locCombined}`
-      : `[${item.kind}] ${item.title}`;
+      ? `[${kindLabel(item.kind)}] ${item.title}\n${locCombined}`
+      : `[${kindLabel(item.kind)}] ${item.title}`;
     this.leftPane.innerHTML = this.highlightPreview(item, 'left');
     this.rightPane.innerHTML = this.highlightPreview(item, 'right');
     this.renderRealDocumentPreview(item);
@@ -181,36 +182,23 @@ export class CompareResultWindow {
 
   private highlightPreview(item: DiffItem, side: 'left' | 'right'): string {
     const severity = item.severity;
-    let leftText: string;
-    let rightText: string;
-    if (item.kind === 'table' && severity === 'modified') {
-      const narrowed = this.formatTableCprevChangedCellsOnly(
-        item.leftPreview || '',
-        item.rightPreview || '',
-      );
-      if (narrowed) {
-        leftText = narrowed.left;
-        rightText = narrowed.right;
-      } else {
-        leftText = this.formatInspectorText(item.leftPreview || '(없음)');
-        rightText = this.formatInspectorText(item.rightPreview || '(없음)');
-      }
-    } else {
-      leftText = this.formatInspectorText(item.leftPreview || '(없음)');
-      rightText = this.formatInspectorText(item.rightPreview || '(없음)');
-    }
+    const cells = item.kind === 'table' && severity === 'modified'
+      ? changedCellLines(item.leftPreview || '', item.rightPreview || '')
+      : null;
+    const leftText = cells?.left ?? this.inspectorText(item, item.leftPreview);
+    const rightText = cells?.right ?? this.inspectorText(item, item.rightPreview);
     const raw = side === 'left' ? item.leftPreview : item.rightPreview;
     const text = side === 'left' ? leftText : rightText;
     if (isComparePreviewAbsent(raw)) {
-      return `<pre>${this.escape(text)}</pre>`;
+      return `<pre>${escapeHtml(text)}</pre>`;
     }
     if (severity === 'added' && side === 'right') {
-      return `<pre><mark>${this.escape(text)}</mark></pre>`;
+      return `<pre><mark>${escapeHtml(text)}</mark></pre>`;
     }
     if (severity === 'removed' && side === 'left') {
-      return `<pre><mark>${this.escape(text)}</mark></pre>`;
+      return `<pre><mark>${escapeHtml(text)}</mark></pre>`;
     }
-    if (severity !== 'modified') return `<pre>${this.escape(text)}</pre>`;
+    if (severity !== 'modified') return `<pre>${escapeHtml(text)}</pre>`;
 
     const a = leftText;
     const b = rightText;
@@ -228,130 +216,14 @@ export class CompareResultWindow {
     const before = source.slice(0, start);
     const changed = source.slice(start, end + 1);
     const after = source.slice(end + 1);
-    if (!changed) return `<pre>${this.escape(source)}</pre>`;
+    if (!changed) return `<pre>${escapeHtml(source)}</pre>`;
     return this.renderFocusedDiff(before, changed, after);
   }
 
-  /**
-   * 표 텍스트 변경: `cprev`/`tprev` 셀 맵을 비교해 **값이 달라진 셀만** 좌·우 각각 한 줄씩 만든다.
-   * (기존 `formatInspectorText`는 앞 5셀만 잘라 노이즈가 컸음.)
-   */
-  private formatTableCprevChangedCellsOnly(
-    leftRaw: string,
-    rightRaw: string,
-  ): { left: string; right: string } | null {
-    const lk = this.parseKvSummary(leftRaw);
-    const rk = this.parseKvSummary(rightRaw);
-    const pick = (kv: Record<string, string>) => {
-      const cp = kv.cprev;
-      if (cp && cp !== '(없음)') return cp;
-      const tp = kv.tprev;
-      if (tp && tp !== '(없음)') return tp;
-      return '';
-    };
-    const lc = pick(lk);
-    const rc = pick(rk);
-    if (!lc && !rc) return null;
-    const Lm = this.parseCellPreviewToMap(lc);
-    const Rm = this.parseCellPreviewToMap(rc);
-    if (Lm.size === 0 && Rm.size === 0) return null;
-    const keys = new Set<string>([...Lm.keys(), ...Rm.keys()]);
-    const changed: string[] = [];
-    for (const k of keys) {
-      if ((Lm.get(k) ?? '') !== (Rm.get(k) ?? '')) changed.push(k);
-    }
-    changed.sort((ka, kb) => {
-      const ma = ka.match(/^r(\d+)c(\d+)$/i);
-      const mb = kb.match(/^r(\d+)c(\d+)$/i);
-      if (!ma || !mb) return ka.localeCompare(kb);
-      const ra = Number(ma[1]);
-      const ca = Number(ma[2]);
-      const rb = Number(mb[1]);
-      const cb = Number(mb[2]);
-      return ra !== rb ? ra - rb : ca - cb;
-    });
-    if (changed.length === 0) return { left: '(셀 텍스트 동일)', right: '(셀 텍스트 동일)' };
-    const cellLabel = (k: string) => k.replace(/^r(\d+)c(\d+)$/i, t('dialog.compareResult.formatTableCprevChangedCellsOnly.text'));
-    const left = changed.map((k) => t('dialog.compareResult.formatTableCprevChangedCellsOnly.text.x7b2f84', { p1: cellLabel(k), p2: Lm.get(k) ?? t('dialog.compareResult.formatTableCprevChangedCellsOnly.param.x7c9d8e') })).join('\n');
-    const right = changed.map((k) => t('dialog.compareResult.formatTableCprevChangedCellsOnly.text.x7b2f84', { p1: cellLabel(k), p2: Rm.get(k) ?? t('dialog.compareResult.formatTableCprevChangedCellsOnly.param.x7c9d8e') })).join('\n');
-    return { left, right };
-  }
-
-  private parseCellPreviewToMap(raw: string): Map<string, string> {
-    const m = new Map<string, string>();
-    for (const [k, v] of this.parseCellPreview(raw)) m.set(k, v);
-    return m;
-  }
-
-  private formatInspectorText(raw: string): string {
-    if (!raw) return '(없음)';
-    if (!raw.includes('=')) return raw;
-
-    const kv = this.parseKvSummary(raw);
-    if (Object.keys(kv).length === 0) return raw;
-
-    const lines: string[] = [];
-    const push = (label: string, value?: string) => {
-      if (!value || value === '(없음)' || value === 'nopix' || value === 'nobox') return;
-      lines.push(`${label}: ${value}`);
-    };
-
-    const cprev = kv.cprev;
-    if (cprev && cprev !== '(없음)') {
-      const cells = this.parseCellPreview(cprev);
-      if (cells.length > 0) {
-        for (const [cell, text] of cells.slice(0, 5)) {
-          lines.push(`${cell.replace(/^r(\d+)c(\d+)$/i, '$1행$2열')}: ${text}`);
-        }
-        if (cells.length > 5) lines.push(`... 외 ${cells.length - 5}개 셀`);
-      } else {
-        push('셀 텍스트', cprev);
-      }
-    }
-
-    push('행', kv.r);
-    push('열', kv.c);
-    push('크기', kv.box?.replace(/^(-?\d+)x(-?\d+)$/, '$1px × $2px'));
-    push('텍스트', kv.text);
-    push('자르기', kv.crop);
-    push('효과', kv.effect);
-    push('밝기/대비', kv.bc);
-    push('회전', kv.rot ? `${kv.rot}도` : undefined);
-    push('대칭', kv.flip);
-    push('배치', kv.wrap);
-    push('기준', kv.rel);
-
-    if (lines.length === 0) return raw;
-    return lines.join('\n');
-  }
-
-  private parseKvSummary(summary: string): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const m of summary.matchAll(/([a-z]+)=("([^"]*)"|[^\s]+)/g)) {
-      const raw = m[2] ?? '';
-      const unquoted = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
-      out[m[1]] = unquoted;
-    }
-    return out;
-  }
-
-  private parseCellPreview(raw: string): Array<[string, string]> {
-    const out: Array<[string, string]> = [];
-    const parts = raw.includes('&') ? raw.split('&') : raw.split(';');
-    for (const p of parts) {
-      const part = p.trim();
-      if (!part) continue;
-      const idx = part.indexOf('=');
-      const legacyIdx = part.indexOf(':');
-      const cut = idx > 0 ? idx : legacyIdx;
-      if (cut <= 0) continue;
-      const key = part.slice(0, cut).trim();
-      const valRaw = part.slice(cut + 1).trim();
-      let val = valRaw;
-      try { val = decodeURIComponent(valRaw); } catch { val = valRaw; }
-      out.push([key, val]);
-    }
-    return out;
+  /** The text of a paragraph, or the values of an object, one in each line. */
+  private inspectorText(item: DiffItem, raw: string | undefined): string {
+    if (isComparePreviewAbsent(raw)) return t('compare.noValue');
+    return item.kind === 'text' ? raw! : objectLines(raw!, 5).join('\n') || raw!;
   }
 
   private renderFocusedDiff(before: string, changed: string, after: string): string {
@@ -362,11 +234,7 @@ export class CompareResultWindow {
     const afterSlice = hasAfterTrim ? after.slice(0, sideContext) : after;
     const lead = hasBeforeTrim ? '…' : '';
     const tail = hasAfterTrim ? '…' : '';
-    return `<pre>${this.escape(lead + beforeSlice)}<mark>${this.escape(changed)}</mark>${this.escape(afterSlice + tail)}</pre>`;
-  }
-
-  private escape(text: string): string {
-    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    return `<pre>${escapeHtml(lead + beforeSlice)}<mark>${escapeHtml(changed)}</mark>${escapeHtml(afterSlice + tail)}</pre>`;
   }
 
   private async ensureCompareDocumentsLoaded(): Promise<void> {

@@ -22,6 +22,7 @@ import {
 import { clearObjectEditingPage, summarizeObjectSelection } from './object-selection-page';
 import type { CellPathLike } from '@/core/types';
 import { showToast } from '@/ui/toast';
+import { describeFailure, UserError } from '../core/user-error.ts';
 
 type PictureObjectRef = {
   sec: number;
@@ -177,12 +178,12 @@ export function promptAssignPictureImage(this: any, ref: PictureObjectRef): void
       await new Promise<void>((resolve, reject) => {
         img.onload = () => {
           if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
-            reject(new Error('이미지 크기를 확인할 수 없습니다.'));
+            reject(new UserError(t('error.picture.size')));
             return;
           }
           resolve();
         };
-        img.onerror = () => reject(new Error('브라우저가 이 이미지 파일을 읽지 못했습니다.'));
+        img.onerror = () => reject(new UserError(t('error.picture.read')));
         img.src = objectUrl;
       });
       const cellPathJson = hasCellPath(ref) ? JSON.stringify(ref.cellPath) : '';
@@ -201,10 +202,8 @@ export function promptAssignPictureImage(this: any, ref: PictureObjectRef): void
       }});
       this.textarea.focus();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.warn('[promptAssignPictureImage] 그림 지정 실패:', err);
       showToast({
-        message: `그림을 지정할 수 없습니다.\n${msg}`,
+        message: describeFailure(t('error.picture.assign'), err),
         durationMs: 6000,
       });
     } finally {

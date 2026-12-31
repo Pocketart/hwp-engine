@@ -55,7 +55,9 @@ export function pictureType(data: Uint8Array): { ext: string; mime: string } {
 /** Hancom's program writes this description for a new picture. It has the name of the file. */
 const FILE_NAME_LINE = /원본 그림의 이름: *([^\r\n]+)/;
 
-export const describePictureFile = ({ name, naturalWidth, naturalHeight }: PictureFile): string =>
+export const describePictureFile = (
+  { name, naturalWidth, naturalHeight }: Pick<PictureFile, 'name' | 'naturalWidth' | 'naturalHeight'>,
+): string =>
   `그림입니다.\r\n원본 그림의 이름: ${name}\r\n원본 그림의 크기: 가로 ${naturalWidth}pixel, 세로 ${naturalHeight}pixel`;
 
 /** The name of the file, without its folder and its extension, or `null` if the description has no name. */

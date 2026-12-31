@@ -286,7 +286,7 @@ export class TableCellPropsDialog extends ModalDialog {
     valignRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.xda6f11')));
     const valignGroup = document.createElement('div');
     valignGroup.className = 'dialog-btn-group';
-    this.cellVAlignBtns = ['위쪽', '가운데', '아래쪽'].map((text, i) => {
+    this.cellVAlignBtns = [i18nText('dialog.tableCellProps.buildCellTab.label.xa0991a'), i18nText('dialog.paraShape.buildExtendedPanel.label.x55b22e'), i18nText('dialog.tableCellProps.buildCellTab.label.x5f4a61')].map((text, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = text;
@@ -302,7 +302,7 @@ export class TableCellPropsDialog extends ModalDialog {
     tdirRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.xd15be9')));
     const tdirGroup = document.createElement('div');
     tdirGroup.className = 'dialog-btn-group';
-    this.cellTextDirBtns = ['가로쓰기', '세로쓰기'].map((text, i) => {
+    this.cellTextDirBtns = [i18nText('dialog.tableCellProps.textHorizontal'), i18nText('dialog.tableCellProps.label.label.xd15be9')].map((text, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = text;
@@ -1201,9 +1201,9 @@ export class TableCellPropsDialog extends ModalDialog {
     const gradSelect = document.createElement('select');
     gradSelect.className = 'dialog-select';
     gradSelect.disabled = true;
-    for (const text of ['선형', '방사형', '원뿔형', '사각형']) {
+    for (const kind of ['linear', 'radial', 'conical', 'square']) {
       const opt = document.createElement('option');
-      opt.textContent = text;
+      opt.textContent = i18nText(`dialog.tableCellProps.gradient.${kind}`);
       gradSelect.appendChild(opt);
     }
     gradRow.appendChild(gradSelect);

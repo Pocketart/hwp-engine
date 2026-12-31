@@ -87,10 +87,10 @@ export class TableInsertRowColumnDialog extends ModalDialog {
     const setMode = (value: string) => {
       this.mode = value as TableInsertRowColumnMode;
     };
-    radioGroup.appendChild(createRadio(this.radioName, 'row-above', '위쪽에 줄 추가하기', this.mode === 'row-above', setMode));
-    radioGroup.appendChild(createRadio(this.radioName, 'row-below', '아래쪽에 줄 추가하기', this.mode === 'row-below', setMode));
-    radioGroup.appendChild(createRadio(this.radioName, 'col-left', '왼쪽에 칸 추가하기', this.mode === 'col-left', setMode));
-    radioGroup.appendChild(createRadio(this.radioName, 'col-right', '오른쪽에 칸 추가하기', this.mode === 'col-right', setMode));
+    radioGroup.appendChild(createRadio(this.radioName, 'row-above', t('dialog.tableRowColumn.rowAbove'), this.mode === 'row-above', setMode));
+    radioGroup.appendChild(createRadio(this.radioName, 'row-below', t('dialog.tableRowColumn.rowBelow'), this.mode === 'row-below', setMode));
+    radioGroup.appendChild(createRadio(this.radioName, 'col-left', t('dialog.tableRowColumn.columnLeft'), this.mode === 'col-left', setMode));
+    radioGroup.appendChild(createRadio(this.radioName, 'col-right', t('dialog.tableRowColumn.columnRight'), this.mode === 'col-right', setMode));
     addSection.appendChild(radioGroup);
 
     const countRow = document.createElement('div');
@@ -176,8 +176,8 @@ export class TableDeleteRowColumnDialog extends ModalDialog {
     const setMode = (value: string) => {
       this.mode = value as TableDeleteRowColumnMode;
     };
-    radioGroup.appendChild(createRadio(this.radioName, 'row', '줄', this.mode === 'row', setMode));
-    radioGroup.appendChild(createRadio(this.radioName, 'col', '칸', this.mode === 'col', setMode));
+    radioGroup.appendChild(createRadio(this.radioName, 'row', t('dialog.tableRowColumn.row'), this.mode === 'row', setMode));
+    radioGroup.appendChild(createRadio(this.radioName, 'col', t('dialog.tableRowColumn.column'), this.mode === 'col', setMode));
     delSection.appendChild(radioGroup);
 
     body.appendChild(delSection);

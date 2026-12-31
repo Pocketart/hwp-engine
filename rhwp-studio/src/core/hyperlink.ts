@@ -1,4 +1,6 @@
 import type { DocumentPosition } from './types';
+import { t } from '../i18n/index.ts';
+import { UserError } from './user-error.ts';
 
 export interface HyperlinkTarget {
   section: number;
@@ -28,7 +30,7 @@ export function hyperlinkTarget(pos: DocumentPosition): HyperlinkTarget {
     path.push([pos.controlIndex, pos.cellIndex, pos.cellParaIndex]);
   }
   if (path.length && pos.parentParaIndex === undefined) throw new Error('중첩 셀 위치가 올바르지 않습니다.');
-  if (path.some(p => p[1] === 65534)) throw new Error('캡션의 하이퍼링크 편집은 아직 지원하지 않습니다.');
+  if (path.some(p => p[1] === 65534)) throw new UserError(t('error.link.caption'));
   const target = { section: pos.sectionIndex, para: pos.parentParaIndex ?? pos.paragraphIndex, cellPath: path };
   if (![target.section, target.para, pos.charOffset, ...path.flat()].every(n => Number.isSafeInteger(n) && n >= 0)) {
     throw new Error('하이퍼링크 위치가 올바르지 않습니다.');
@@ -41,7 +43,7 @@ export function hyperlinkRange(pos: DocumentPosition, selection: { start: Docume
   const end = selection?.end ?? pos;
   const target = hyperlinkTarget(start);
   if (JSON.stringify(target) !== JSON.stringify(hyperlinkTarget(end))) {
-    throw new Error('한 문단 안의 글자를 선택해 주세요.');
+    throw new UserError(t('error.link.oneParagraph'));
   }
   return { target, pos: structuredClone(start), start: Math.min(start.charOffset, end.charOffset), end: Math.max(start.charOffset, end.charOffset) };
 }
@@ -52,7 +54,7 @@ export function selectedHyperlink(links: HyperlinkInfo[], start: number, end: nu
     ? l.start <= start && start < l.end
     : start < l.end && l.start < end);
   if (hits.length > 1 || (hits[0] && start !== end && (start < hits[0].start || end > hits[0].end))) {
-    throw new Error('하나의 하이퍼링크 안에서 편집해 주세요.');
+    throw new UserError(t('error.link.oneLink'));
   }
   return hits[0];
 }

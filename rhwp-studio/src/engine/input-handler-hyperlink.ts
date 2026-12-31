@@ -7,6 +7,7 @@ import type { HyperlinkInfo, HyperlinkTarget } from '@/core/hyperlink';
 import type { DocumentPosition, HitTestResult } from '@/core/types';
 import { showToast } from '@/ui/toast';
 import { openDesktopWebLink } from '@/desktop/desktop-host';
+import { t } from '../i18n/index.ts';
 
 type LinkHit = { target: HyperlinkTarget; link: HyperlinkInfo; position: DocumentPosition };
 type PointerHit = { page: number; px: number; py: number; zoom: number; hit: HitTestResult | null };
@@ -117,7 +118,7 @@ export function followHyperlinkClick(self: any, e: MouseEvent): void {
       anchor: name => {
         const bookmark = self.wasm.getBookmarks().find((item: any) => item.name === name);
         if (!bookmark || !self.moveCursorTo({ sectionIndex: bookmark.sec, paragraphIndex: bookmark.para, charOffset: bookmark.charPos })) {
-          showToast({ message: '연결된 문서 책갈피를 찾거나 이동할 수 없습니다.' }); return false;
+          showToast({ message: t('error.link.bookmarkMissing') }); return false;
         }
         return true;
       },
@@ -126,7 +127,7 @@ export function followHyperlinkClick(self: any, e: MouseEvent): void {
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false;
         if (openDesktopWebLink(window, url.href)) return true;
         const opened = window.open('about:blank', '_blank');
-        if (!opened) { showToast({ message: '팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.' }); return false; }
+        if (!opened) { showToast({ message: t('error.link.popupBlocked') }); return false; }
         opened.opener = null; opened.location.replace(url.href); return true;
       },
       mail: uri => { window.location.assign(uri); return true; },

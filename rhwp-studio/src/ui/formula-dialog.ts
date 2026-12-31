@@ -21,30 +21,10 @@ interface FormulaContext {
   cellIndex: number;
 }
 
+/** The functions of the engine. The texts have the keys `dialog.formula.function.NAME`. */
 const FUNCTIONS = [
-  { name: 'SUM', desc: '합계' },
-  { name: 'AVERAGE', desc: '평균' },
-  { name: 'PRODUCT', desc: '곱' },
-  { name: 'MIN', desc: '최소값' },
-  { name: 'MAX', desc: '최대값' },
-  { name: 'COUNT', desc: '개수' },
-  { name: 'ABS', desc: '절대값' },
-  { name: 'SQRT', desc: '제곱근' },
-  { name: 'ROUND', desc: '반올림' },
-  { name: 'CEILING', desc: '올림' },
-  { name: 'FLOOR', desc: '내림' },
-  { name: 'TRUNC', desc: '절삭' },
-  { name: 'MOD', desc: '나머지' },
-  { name: 'IF', desc: '조건' },
-  { name: 'INT', desc: '정수' },
-  { name: 'SIGN', desc: '부호' },
-  { name: 'EXP', desc: 'e 거듭제곱' },
-  { name: 'LN', desc: '자연로그' },
-  { name: 'LOG', desc: '상용로그' },
-  { name: 'LOG10', desc: '상용로그' },
-  { name: 'SIN', desc: '사인' },
-  { name: 'COS', desc: '코사인' },
-  { name: 'TAN', desc: '탄젠트' },
+  'SUM', 'AVERAGE', 'PRODUCT', 'MIN', 'MAX', 'COUNT', 'ABS', 'SQRT', 'ROUND', 'CEILING', 'FLOOR', 'TRUNC', 'MOD', 'IF', 'INT', 'SIGN',
+  'EXP', 'LN', 'LOG', 'LOG10', 'SIN', 'COS', 'TAN',
 ];
 
 const EASY_RANGES = [
@@ -98,7 +78,7 @@ export class FormulaDialog extends ModalDialog {
       this.funcSelect = document.createElement('select');
       this.funcSelect.className = 'formula-select';
       this.funcSelect.appendChild(makeOption('', t('dialog.formula.makeOption.label')));
-      FUNCTIONS.forEach(f => this.funcSelect.appendChild(makeOption(f.name, `${f.name} - ${f.desc}`)));
+      FUNCTIONS.forEach(name => this.funcSelect.appendChild(makeOption(name, `${name} - ${t(`dialog.formula.function.${name === 'LOG10' ? 'LOG' : name}`)}`)));
       this.funcSelect.addEventListener('change', () => {
         const func = this.funcSelect.value;
         if (func) {

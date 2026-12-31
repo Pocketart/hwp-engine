@@ -2377,7 +2377,7 @@ if (desktopTransport) {
       flushDeferredPaginationBeforeExplicitOutput(commandServices, 'desktop-save');
       const artifact = exportDocumentWithReportForFormat(wasm, format);
       if (artifact.contentLoss && artifact.contentLoss.count > 0) {
-        throw new Error(`문서 요소 ${artifact.contentLoss.count}개를 저장 형식에 보존할 수 없습니다.`);
+        throw new UserError(t('error.open.notKept', { p1: artifact.contentLoss.count }));
       }
       return artifact.bytes;
     },
@@ -2398,8 +2398,8 @@ if (desktopTransport) {
       eventBus.emit('command-state-changed');
     },
     lock() {
-      if (documentOpenSession.pending) throw new Error('문서를 여는 중입니다.');
-      if (composing) throw new Error('글자 입력을 마친 뒤 파일 작업을 다시 시도해 주세요.');
+      if (documentOpenSession.pending) throw new UserError(t('desktop.opening'));
+      if (composing) throw new UserError(t('desktop.finishTyping'));
       const focus = document.activeElement;
       const wasInert = document.body.inert;
       const blockShortcuts = (event: KeyboardEvent) => {

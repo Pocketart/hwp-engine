@@ -17,6 +17,7 @@ import type { LineEndpoints as LineEndpointsLike } from './object-drag-record';
 import { setObjectProps, type ObjectPropsRef } from './object-props';
 import { CharFormatError, CharFormatRecoveryError, isCharFormatError } from '../core/char-format-error';
 import type { RollbackOutcome } from '../core/command-error';
+import { t } from '../i18n/index.ts';
 
 /** 편집 명령 공통 인터페이스 */
 export interface EditCommand {
@@ -1459,7 +1460,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       return this.executeFormat(wasm);
     } catch (error) {
       if (isCharFormatError(error)) throw error;
-      throw new CharFormatError('글자 서식을 적용하지 못했습니다.', { cause: error });
+      throw new CharFormatError(t('error.charFormat.failed'), { cause: error });
     }
   }
 
@@ -1535,7 +1536,7 @@ export class ApplyCharFormatCommand implements EditCommand {
       if (this.recoveryNeeded) throw new CharFormatRecoveryError([...applyFailures, ...failures]);
       this.entries = [];
       if (applyFailures.length === 1) throw applyFailures[0];
-      throw new CharFormatError('글자 서식을 적용하지 못했습니다.', { cause: new AggregateError(applyFailures) });
+      throw new CharFormatError(t('error.charFormat.failed'), { cause: new AggregateError(applyFailures) });
     }
     return { ...this.start };
   }

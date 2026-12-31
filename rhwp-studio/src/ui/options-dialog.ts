@@ -456,7 +456,7 @@ function clampInteger(value: string, fallback: number, min: number, max: number)
 
 function formatLocalFontStatus(state: LocalFontState): string {
   if (state.lastError) {
-    return `저장소 접근 실패: ${state.lastError}`;
+    return i18nText('dialog.options.localStatus.storageFailed');
   }
   if (!state.stored) {
     if (state.method === 'font-presence-probe') {
@@ -471,12 +471,14 @@ function formatLocalFontStatus(state: LocalFontState): string {
   const detectedAt = formatDetectedAt(state.detectedAt);
   const dateSuffix = detectedAt ? ` · ${detectedAt}` : '';
   if (state.source === 'font-presence-probe') {
-    return `문서별 확인 결과 저장됨: 사용 가능 ${state.count}개 face / 확인한 글꼴 ${state.checkedFamilies.length}개${dateSuffix}`;
+    return i18nText('dialog.options.localStatus.probed', { p1: state.count, p2: state.checkedFamilies.length }) + dateSuffix;
   }
   if (state.checkedFamilies.length > 0) {
-    return `로컬 글꼴 결과 저장됨: 사용 가능 ${state.count}개 face / 문서 후보 ${state.checkedFamilies.length}개 / 열거 누락 확인 ${state.probedFamilies.length}개${dateSuffix}`;
+    return i18nText('dialog.options.localStatus.checked', {
+      p1: state.count, p2: state.checkedFamilies.length, p3: state.probedFamilies.length,
+    }) + dateSuffix;
   }
-  return `로컬 글꼴 열거 결과 저장됨: ${state.count}개 face · 문서별 누락 후보는 문서를 열 때 추가 확인${dateSuffix}`;
+  return i18nText('dialog.options.localStatus.listed', { p1: state.count }) + dateSuffix;
 }
 
 function formatDetectedAt(value: string | null): string {
@@ -494,7 +496,7 @@ function describeLocalFontDetectionError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const normalized = `${name} ${message}`.toLowerCase();
   if (name === 'NotAllowedError' || normalized.includes('permission') || normalized.includes('denied')) {
-    return '로컬 글꼴 접근 권한이 허용되지 않았습니다. 브라우저 권한 설정에서 허용한 뒤 다시 시도해 주세요.';
+    return i18nText('dialog.options.localError.permission');
   }
-  return '글꼴 감지에 실패했습니다. 웹 대체 글꼴로 계속 사용할 수 있습니다.';
+  return i18nText('dialog.options.localError.failed');
 }

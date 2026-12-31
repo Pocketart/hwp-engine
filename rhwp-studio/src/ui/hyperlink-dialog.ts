@@ -4,6 +4,7 @@ import { openDesktopWebLink } from '@/desktop/desktop-host';
 import './hyperlink-dialog.css';
 
 import { t } from '../i18n/index.ts';
+import { UserError } from '@/core/user-error';
 export type HyperlinkEdit = { kind: 'save'; uri: string; text: string } | { kind: 'remove' };
 
 export class HyperlinkDialog extends ModalDialog {
@@ -50,7 +51,7 @@ export class HyperlinkDialog extends ModalDialog {
     webTab.type = 'button';
     webTab.id = 'hyperlink-web-tab';
     webTab.className = 'dialog-tab active';
-    webTab.textContent = '연결 대상';
+    webTab.textContent = t('dialog.hyperlink.createBody.label');
     webTab.setAttribute('role', 'tab');
     webTab.setAttribute('aria-selected', 'true');
     webTab.setAttribute('aria-controls', 'hyperlink-web-panel');
@@ -63,14 +64,14 @@ export class HyperlinkDialog extends ModalDialog {
     panel.setAttribute('aria-labelledby', webTab.id);
     const webLabel = document.createElement('label');
     webLabel.htmlFor = 'hyperlink-uri';
-    webLabel.textContent = '웹·메일·책갈피·파일·앱 주소';
+    webLabel.textContent = t('dialog.hyperlink.address');
     panel.append(webLabel);
     this.uriInput = document.createElement('input');
     this.uriInput.className = 'dialog-input';
     this.uriInput.id = 'hyperlink-uri';
     this.uriInput.type = 'text';
     this.uriInput.setAttribute('aria-label', t('dialog.hyperlink.createBody.label.x36747b'));
-    this.uriInput.placeholder = 'https://example.com / mailto:... / #책갈피 / 파일 경로';
+    this.uriInput.placeholder = t('dialog.hyperlink.addressPlaceholder');
     this.uriInput.value = this.initial.uri;
     const addressRow = document.createElement('div');
     addressRow.className = 'dialog-row dialog-hyperlink-address';
@@ -85,10 +86,10 @@ export class HyperlinkDialog extends ModalDialog {
     this.previewButton.addEventListener('click', () => {
       try {
         const url = webHyperlinkUrl(this.uriInput.value);
-        if (!url) throw new Error('http:// 또는 https://로 시작하는 웹 주소를 입력해 주세요.');
+        if (!url) throw new UserError(t('error.link.webAddress'));
         if (!openDesktopWebLink(window, url)) {
           const opened = window.open('about:blank', '_blank');
-          if (!opened) throw new Error('팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.');
+          if (!opened) throw new UserError(t('error.link.popupBlocked'));
           opened.opener = null;
           opened.location.replace(url);
         }
@@ -124,7 +125,7 @@ export class HyperlinkDialog extends ModalDialog {
     this.dialog.classList.add('dialog-hyperlink');
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.setAttribute('aria-modal', 'true');
-    this.dialog.setAttribute('aria-label', this.initial.existing ? '하이퍼링크 고치기' : '하이퍼링크');
+    this.dialog.setAttribute('aria-label', this.initial.existing ? t('dialog.hyperlink.title') : t('dialog.hyperlink.title.x7e4b51'));
     const confirm = this.dialog.querySelector<HTMLButtonElement>('.dialog-btn-primary')!;
     confirm.textContent = this.initial.existing ? t('dialog.hyperlink.confirm.text') : t('dialog.hyperlink.confirm.text.x3e7b4d');
     const update = () => {

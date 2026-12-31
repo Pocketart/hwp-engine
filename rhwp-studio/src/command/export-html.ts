@@ -9,6 +9,8 @@
 // 문서"다. 충실도는 HTML 수준(레이아웃/고급 서식 일부 손실)이며, 엔진에
 // docx 직렬화가 없는 상황에서 브라우저만으로 가능한 현실적인 출력이다.
 
+import { t } from '../i18n/index.ts';
+
 /** 내보내기에 필요한 엔진 표면 (WasmBridge 의 부분집합) */
 export interface DocumentHtmlEngine {
   getSectionCount(): number;
@@ -36,7 +38,7 @@ export const HTML_EXPORT_DETAILS: Record<
   { extension: string; mimeType: string; label: string }
 > = {
   html: { extension: 'html', mimeType: 'text/html;charset=utf-8', label: 'HTML' },
-  doc: { extension: 'doc', mimeType: 'application/msword', label: 'Word 문서(.doc)' },
+  doc: { extension: 'doc', mimeType: 'application/msword', label: t('file.type.wordDocument') },
 };
 
 /**
@@ -108,7 +110,7 @@ ${innerHtml}
 
 /** "문서.hwp" → "문서". 이름이 비면 기본값을 쓴다. */
 export function htmlExportBaseName(fileName: string | undefined): string {
-  const name = (fileName ?? '').trim() || '문서';
+  const name = (fileName ?? '').trim() || t('file.name.document');
   return name.replace(/\.(hwpx?|hml|html?|doc)$/i, '');
 }
 

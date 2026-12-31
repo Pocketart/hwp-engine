@@ -56,13 +56,13 @@ export class ViewportDocumentView {
 
   constructor(private readonly options: ViewOptions) {
     this.element.className = 'viewport-document-view';
-    this.element.setAttribute('aria-label', '문서 페이지');
+    this.element.setAttribute('aria-label', t('ui.documentPage.label'));
     this.caret.className = 'viewport-document-caret';
     this.caret.hidden = true;
     this.preedit.className = 'viewport-document-preedit';
     this.preedit.hidden = true;
     this.input.className = 'viewport-document-input';
-    this.input.setAttribute('aria-label', '문서 편집 입력');
+    this.input.setAttribute('aria-label', t('ui.documentInput.label'));
     this.input.spellcheck = false;
     this.sentinel.className = 'viewport-document-sentinel';
     this.element.append(this.input, this.sentinel);
@@ -331,7 +331,7 @@ export class ViewportDocumentView {
       } else if (svg !== undefined && svg !== surface.svg) {
         url = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
         image = new Image();
-        image.alt = (info.pageIndex + 1) + '쪽';
+        image.alt = t('dialog.compareResult.renderSidePage.text.xe4e036', { p1: info.pageIndex + 1 });
         image.draggable = false;
         image.src = url;
         try { await image.decode(); }

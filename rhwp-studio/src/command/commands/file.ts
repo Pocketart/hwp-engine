@@ -299,8 +299,8 @@ async function promptSaveAsOptions(
 
   if (protectedDoc && format === 'hml') {
     const confirmed = await showConfirm(
-      '보호 해제',
-      'HML 형식은 문서 암호를 지원하지 않습니다. 암호 없이 저장하면 보호가 해제됩니다. 계속할까요?',
+      t('dialog.saveAs.removeProtectionTitle'),
+      t('dialog.saveAs.removeProtection'),
     );
     if (!confirmed) return null;
     return { fileName: selection.fileName, password: null };
@@ -512,7 +512,7 @@ export async function confirmSaveBeforeReplacingDocument(
     fileName: services.wasm.fileName,
     canSave: allowLocalSave, // full: HWPX 직접 저장 활성화로 모든 출처 저장 가능
     ...(allowLocalSave ? {} : {
-      saveUnavailableReason: '저장은 호스트 애플리케이션이 담당합니다.',
+      saveUnavailableReason: t('dialog.unsavedChanges.hostSaves'),
     }),
   });
 

@@ -1,14 +1,12 @@
 /**
- * E2E 테스트 — 오른쪽 패널 자리와 내장 AI 도우미 플러그인 (Stage 1)
+ * E2E 테스트 — the place of a panel at the right, and what a plugin can read
  *
  * 검증 항목:
- * 1. 최상위 창에서는 ai-assistant 가 자동으로 올라오고 도구 메뉴에 항목을 심는다
+ * 1. The panel of a plugin starts closed and takes no space
  * 2. 패널을 열면 편집 영역이 좁아지고 눈금자·편집 영역 배치는 유지된다
  * 3. 닫기 단추·Esc 로 닫으면 편집 영역 폭이 원래대로 돌아오고 포커스가 편집 영역으로 간다
  * 4. 끌어서 바꾼 폭을 다시 열 때 기억한다
  * 5. getSelectionText 는 선택 영역 평문을 돌려주고 내부 클립보드를 건드리지 않는다
- *
- * 계획: mydocs/plans/rhwp_studio_ai_chat_p0_impl.md §3.1
  */
 
 import {
@@ -35,26 +33,20 @@ const geometry = (page) => page.evaluate(() => {
 
 runTest('오른쪽 패널 자리', async ({ page }) => {
   await createNewDocument(page);
-  await page.waitForFunction(
-    () => window.rhwpStudio?.plugins?.isLoaded?.('ai-assistant'),
-    { timeout: 10000 },
-  );
 
-  // ── TC1: 자동 로드와 메뉴 항목 ─────────────────────────
-  const loaded = await page.evaluate(() => ({
-    list: window.rhwpStudio.plugins.list().map((p) => p.id),
-    inMenu: !!document.querySelector('.md-item[data-cmd="ext:ai.toggle-panel"]'),
-    open: window.rhwpStudio.plugins.invoke('ai-assistant', 'isPanelOpen', []),
-  }));
-  assert(loaded.list.includes('ai-assistant'), `TC1: ai-assistant 자동 로드 (${loaded.list.join(',')})`);
-  assert(loaded.inMenu, 'TC1: 도구 메뉴에 AI 도우미 항목');
+  // ── TC1: the panel of a plugin is closed ───────────────
+  const loaded = await page.evaluate(async () => {
+    await window.rhwpStudio.plugins.load('dev-probe');
+    window.rhwpStudio.plugins.invoke('dev-probe', 'addPanel', []);
+    return { open: window.rhwpStudio.plugins.invoke('dev-probe', 'isPanelOpen', []) };
+  });
   assert(loaded.open === false, 'TC1: 처음에는 닫혀 있음');
 
   const before = await geometry(page);
   assert(before.panel === null, 'TC2: 닫힌 패널은 자리를 차지하지 않음');
 
   // ── TC2: 열기 — 편집 영역이 좁아지고 배치는 유지 ─────────
-  await page.evaluate(() => window.rhwpStudio.automation.execute('ext:ai.toggle-panel'));
+  await page.evaluate(() => window.rhwpStudio.plugins.invoke('dev-probe', 'togglePanel', [true]));
   await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
   const opened = await geometry(page);
   assert(opened.panel && opened.panel.width >= 260, `TC2: 패널 표시 (${opened.panel?.width}px)`);
@@ -66,8 +58,8 @@ runTest('오른쪽 패널 자리', async ({ page }) => {
   assert(opened.vRuler.top === opened.scroll.top && opened.vRuler.left < opened.scroll.left,
     'TC2: 세로 눈금자는 편집 영역 왼쪽');
   assert(opened.panel.top === opened.hRuler.top, 'TC2: 패널은 눈금자 줄부터 세로 전체');
-  const notice = await page.$eval('#side-panel-host .ai-panel-notice', (el) => el.textContent);
-  assert(notice.length > 0, 'TC2: AI 패널 본문 마운트');
+  const content = await page.$eval('#side-panel-host', (el) => el.textContent);
+  assert(content.includes('Test panel'), 'TC2: the content of the panel is there');
   await screenshot(page, 'side-panel-open');
 
   // ── TC3: 닫기 단추 / Esc ──────────────────────────────
@@ -77,19 +69,19 @@ runTest('오른쪽 패널 자리', async ({ page }) => {
   assert(closed.panel === null, 'TC3: 닫기 단추로 닫힘');
   assert(Math.abs(closed.scroll.width - before.scroll.width) <= 1, 'TC3: 편집 영역 폭 복원');
 
-  await page.evaluate(() => window.rhwpStudio.plugins.invoke('ai-assistant', 'togglePanel', [true]));
+  await page.evaluate(() => window.rhwpStudio.plugins.invoke('dev-probe', 'togglePanel', [true]));
   await page.focus('#side-panel-host .spl-close');
   await page.keyboard.press('Escape');
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
   const afterEsc = await page.evaluate(() => ({
-    open: window.rhwpStudio.plugins.invoke('ai-assistant', 'isPanelOpen', []),
+    open: window.rhwpStudio.plugins.invoke('dev-probe', 'isPanelOpen', []),
     focus: document.activeElement?.id ?? '',
   }));
   assert(afterEsc.open === false, 'TC3: Esc 로 닫힘');
   assert(afterEsc.focus === 'scroll-container', `TC3: 포커스가 편집 영역으로 (${afterEsc.focus})`);
 
   // ── TC4: 끈 폭을 기억 ─────────────────────────────────
-  await page.evaluate(() => window.rhwpStudio.plugins.invoke('ai-assistant', 'togglePanel', [true]));
+  await page.evaluate(() => window.rhwpStudio.plugins.invoke('dev-probe', 'togglePanel', [true]));
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
   const resizer = await page.$eval('#side-panel-host .spl-resizer', (el) => {
     const r = el.getBoundingClientRect();
@@ -100,13 +92,13 @@ runTest('오른쪽 패널 자리', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(resizer.x - 80, resizer.y, { steps: 5 });
   await page.mouse.up();
-  await page.evaluate(() => window.rhwpStudio.plugins.invoke('ai-assistant', 'togglePanel', [false]));
-  await page.evaluate(() => window.rhwpStudio.plugins.invoke('ai-assistant', 'togglePanel', [true]));
+  await page.evaluate(() => window.rhwpStudio.plugins.invoke('dev-probe', 'togglePanel', [false]));
+  await page.evaluate(() => window.rhwpStudio.plugins.invoke('dev-probe', 'togglePanel', [true]));
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
   const widthAfter = (await geometry(page)).panel.width;
   assert(Math.abs(widthAfter - (widthBefore + 80)) <= 2,
     `TC4: 끈 폭을 다시 열 때 유지 (${widthBefore} → ${widthAfter})`);
-  await page.evaluate(() => window.rhwpStudio.plugins.invoke('ai-assistant', 'togglePanel', [false]));
+  await page.evaluate(() => window.rhwpStudio.plugins.invoke('dev-probe', 'togglePanel', [false]));
 
   // ── TC5: 선택 평문 ────────────────────────────────────
   await clickEditArea(page);
@@ -117,7 +109,7 @@ runTest('오른쪽 패널 자리', async ({ page }) => {
   await page.keyboard.up('Shift');
   const clipboardBefore = await page.evaluate(() => window.__wasm.getClipboardText?.() ?? null);
   const text = await page.evaluate(() =>
-    window.rhwpStudio.plugins.invoke('ai-assistant', 'selectionText', []));
+    window.rhwpStudio.plugins.invoke('dev-probe', 'selectionText', []));
   const clipboardAfter = await page.evaluate(() => window.__wasm.getClipboardText?.() ?? null);
   assert(text?.text === '다라마' && text.truncated === false, `TC5: 선택 평문 (${JSON.stringify(text)})`);
   assert(clipboardAfter === clipboardBefore, 'TC5: 내부 클립보드 그대로');

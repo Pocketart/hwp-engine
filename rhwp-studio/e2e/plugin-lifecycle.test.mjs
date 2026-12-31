@@ -36,7 +36,6 @@ runTest('플러그인 호스트', async ({ page }) => {
     return { denied, ok, list: p.list(), ping: p.invoke('dev-probe', 'ping', []) };
   });
   assert(load.denied === 'PLUGIN_NOT_ALLOWED', `TC1: allowlist 밖 거절 (${load.denied})`);
-  // 내장 플러그인(ai-assistant)이 함께 올라와 있을 수 있으므로 개수가 아니라 존재로 본다.
   assert(load.list.some(p => p.id === 'dev-probe'), 'TC1: 로드 목록에 반영');
   assert(load.ping === 'pong', 'TC1: 표면 호출 동작');
   assert(load.ok.methods.includes('appendRuns'), 'TC1: 표면 메서드 노출');

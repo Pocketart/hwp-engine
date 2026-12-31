@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="800" viewBox="0 0 960 800" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 1,700x faster. 20 people edit one document of 252 pages. Compared with rhwp.</title>
+<desc>Type a letter: 1,700x faster. Delete the table: 11x faster. Add a row: 10x faster. Make a table: 9.9x faster. Bold letters: 9.7x faster. Letter in that table: 5.0x faster. Paste three pages: 3.0x faster. Put in a picture: 2.8x faster. Delete three pages: 2.8x faster. New paragraph: 2.5x faster. rhwp is 1x</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="800" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 1,700x faster.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">20 people edit one document of 252 pages. Compared with rhwp.</text>
+<g transform="translate(0 156)">
+<text x="52.0" y="20.5" font-size="19" fill="#f5f5f7" font-weight="600">Type a letter</text>
+<rect x="314" y="0" width="416.0" height="28" rx="14" fill="url(#fire)"/>
+<text x="744.0" y="23" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1,700x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="72.5" font-size="19" fill="#f5f5f7" font-weight="600">Delete the table</text>
+<rect x="314" y="52" width="137.1" height="28" rx="14" fill="url(#fire)"/>
+<text x="465.1" y="75" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">11x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="124.5" font-size="19" fill="#f5f5f7" font-weight="600">Add a row</text>
+<rect x="314" y="104" width="135.9" height="28" rx="14" fill="url(#fire)"/>
+<text x="463.9" y="127" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="176.5" font-size="19" fill="#f5f5f7" font-weight="600">Make a table</text>
+<rect x="314" y="156" width="133.0" height="28" rx="14" fill="url(#fire)"/>
+<text x="461.0" y="179" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="228.5" font-size="19" fill="#f5f5f7" font-weight="600">Bold letters</text>
+<rect x="314" y="208" width="132.3" height="28" rx="14" fill="url(#fire)"/>
+<text x="460.3" y="231" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">9.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="280.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter in that table</text>
+<rect x="314" y="260" width="100.3" height="28" rx="14" fill="url(#fire)"/>
+<text x="428.3" y="283" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">5.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="332.5" font-size="19" fill="#f5f5f7" font-weight="600">Paste three pages</text>
+<rect x="314" y="312" width="77.9" height="28" rx="14" fill="url(#fire)"/>
+<text x="405.9" y="335" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">3.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="384.5" font-size="19" fill="#f5f5f7" font-weight="600">Put in a picture</text>
+<rect x="314" y="364" width="74.8" height="28" rx="14" fill="url(#fire)"/>
+<text x="402.8" y="387" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="436.5" font-size="19" fill="#f5f5f7" font-weight="600">Delete three pages</text>
+<rect x="314" y="416" width="74.8" height="28" rx="14" fill="url(#fire)"/>
+<text x="402.8" y="439" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="488.5" font-size="19" fill="#f5f5f7" font-weight="600">New paragraph</text>
+<rect x="314" y="468" width="69.8" height="28" rx="14" fill="url(#fire)"/>
+<text x="397.8" y="491" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="540.5" font-size="19" fill="#98989d" font-weight="600">rhwp</text>
+<rect x="314" y="520" width="38.6" height="28" rx="14" fill="#6e6e73"/>
+<text x="366.6" y="543" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>
+</g>
+<text x="52.0" y="744.0" font-size="13.5" fill="#98989d" >Waste plan. Medians, measured in Node.js. All pages are correct after each step.</text>
+<text x="52.0" y="764.0" font-size="13.5" fill="#98989d" >The bars are not to scale, so that you can see all of them. The numbers are the measured ones.</text>
+</svg>

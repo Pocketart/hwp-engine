@@ -1,45 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="366" viewBox="0 0 840 366" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
-<title>Waste plan, 252 pages</title>
-<desc>Open the document: rhwp 329 ms, rocket-hwp 242 ms. Letter, shown: rhwp 6.4 ms, rocket-hwp 6.4 ms. Letter, all pages: rhwp 50 ms, rocket-hwp 26 ms. Letter in a long table: rhwp 9.9 ms, rocket-hwp 9.5 ms. New table row: rhwp 178 ms, rocket-hwp 47 ms</desc>
-<text x="0.0" y="20.0" fill="#191919" font-size="17" font-weight="600">Waste plan, 252 pages</text>
-<text x="0.0" y="41.0" fill="#666666">In a browser. Median time in ms, a shorter bar is better.</text>
-<rect x="0" y="57" width="12" height="12" rx="3" fill="#257de0"/>
-<text x="18.0" y="67.5" fill="#191919">rhwp</text>
-<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#f47230"/>
-<text x="87.6" y="67.5" fill="#191919">rocket-hwp</text>
-<line x1="206.0" x2="206.0" y1="88" y2="332" stroke="#c2c2c2"/>
-<text x="206.0" y="350.0" fill="#666666" text-anchor="middle">0 ms</text>
-<line x1="346.0" x2="346.0" y1="88" y2="332" stroke="#e7e7e7"/>
-<text x="346.0" y="350.0" fill="#666666" text-anchor="middle">100</text>
-<line x1="486.0" x2="486.0" y1="88" y2="332" stroke="#e7e7e7"/>
-<text x="486.0" y="350.0" fill="#666666" text-anchor="middle">200</text>
-<line x1="626.0" x2="626.0" y1="88" y2="332" stroke="#e7e7e7"/>
-<text x="626.0" y="350.0" fill="#666666" text-anchor="middle">300</text>
-<line x1="766.0" x2="766.0" y1="88" y2="332" stroke="#e7e7e7"/>
-<text x="766.0" y="350.0" fill="#666666" text-anchor="middle">400</text>
-<text x="194.0" y="119.5" fill="#191919" text-anchor="end">Open the document</text>
-<path d="M206 100h457.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-457.0z" fill="#257de0"/>
-<text x="673.0" y="111.0" fill="#191919" font-size="12">329</text>
-<path d="M206 116h335.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-335.1z" fill="#f47230"/>
-<text x="551.1" y="127.0" fill="#191919" font-size="12">242</text>
-<text x="194.0" y="167.5" fill="#191919" text-anchor="end">Letter, shown</text>
-<path d="M206 148h5.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-5.0z" fill="#257de0"/>
-<text x="221.0" y="159.0" fill="#191919" font-size="12">6.4</text>
-<path d="M206 164h5.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-5.0z" fill="#f47230"/>
-<text x="221.0" y="175.0" fill="#191919" font-size="12">6.4</text>
-<text x="194.0" y="215.5" fill="#191919" text-anchor="end">Letter, all pages</text>
-<path d="M206 196h66.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-66.1z" fill="#257de0"/>
-<text x="282.1" y="207.0" fill="#191919" font-size="12">50</text>
-<path d="M206 212h32.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-32.1z" fill="#f47230"/>
-<text x="248.1" y="223.0" fill="#191919" font-size="12">26</text>
-<text x="194.0" y="263.5" fill="#191919" text-anchor="end">Letter in a long table</text>
-<path d="M206 244h9.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-9.9z" fill="#257de0"/>
-<text x="225.9" y="255.0" fill="#191919" font-size="12">9.9</text>
-<path d="M206 260h9.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-9.3z" fill="#f47230"/>
-<text x="225.3" y="271.0" fill="#191919" font-size="12">9.5</text>
-<text x="194.0" y="311.5" fill="#191919" text-anchor="end">New table row</text>
-<path d="M206 292h244.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-244.9z" fill="#257de0"/>
-<text x="460.9" y="303.0" fill="#191919" font-size="12">178</text>
-<path d="M206 308h62.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-62.1z" fill="#f47230"/>
-<text x="278.1" y="319.0" fill="#191919" font-size="12">47</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="626" viewBox="0 0 960 626" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Waste plan, 252 pages. Milliseconds. Shorter is better.</title>
+<desc>Open the document: rhwp 327 ms, rocket-hwp 208 ms. Letter, shown: rhwp 6.2 ms, rocket-hwp 6.4 ms. Letter, all pages: rhwp 50 ms, rocket-hwp 6.4 ms. Letter in a long table: rhwp 9.8 ms, rocket-hwp 8.4 ms. New table row: rhwp 176 ms, rocket-hwp 25 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="626" rx="28" fill="#f5f5f7"/>
+<text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Waste plan, 252 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#a1a1a6"/>
+<text x="349.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rocket-hwp</text>
+<text x="52.0" y="73.0" font-size="19" fill="#1d1d1f" font-weight="600">Open the document</text>
+<rect x="314" y="44" width="498.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="823.0" y="60.0" font-size="17" fill="#6e6e73" font-weight="500">327</text>
+<rect x="314" y="69" width="315.8" height="20" rx="10" fill="url(#fire)"/>
+<text x="640.8" y="85.0" font-size="17" fill="#1d1d1f" font-weight="700">208</text>
+<text x="52.0" y="149.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter, shown</text>
+<rect x="314" y="120" width="20.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="345.0" y="136.0" font-size="17" fill="#6e6e73" font-weight="500">6.2</text>
+<rect x="314" y="145" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="161.0" font-size="17" fill="#1d1d1f" font-weight="700">6.4</text>
+<text x="52.0" y="225.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter, all pages</text>
+<rect x="314" y="196" width="75.3" height="20" rx="10" fill="#a1a1a6"/>
+<text x="400.3" y="212.0" font-size="17" fill="#6e6e73" font-weight="500">50</text>
+<rect x="314" y="221" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="237.0" font-size="17" fill="#1d1d1f" font-weight="700">6.4</text>
+<text x="52.0" y="301.0" font-size="19" fill="#1d1d1f" font-weight="600">Letter in a long table</text>
+<rect x="314" y="272" width="20.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="345.0" y="288.0" font-size="17" fill="#6e6e73" font-weight="500">9.8</text>
+<rect x="314" y="297" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="313.0" font-size="17" fill="#1d1d1f" font-weight="700">8.4</text>
+<text x="52.0" y="377.0" font-size="19" fill="#1d1d1f" font-weight="600">New table row</text>
+<rect x="314" y="348" width="268.0" height="20" rx="10" fill="#a1a1a6"/>
+<text x="593.0" y="364.0" font-size="17" fill="#6e6e73" font-weight="500">176</text>
+<rect x="314" y="373" width="38.1" height="20" rx="10" fill="url(#fire)"/>
+<text x="363.1" y="389.0" font-size="17" fill="#1d1d1f" font-weight="700">25</text>
+</g>
+<text x="52.0" y="590.0" font-size="13.5" fill="#6e6e73" >Medians, measured in a browser.</text>
 </svg>

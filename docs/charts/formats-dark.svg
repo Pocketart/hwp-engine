@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1310" viewBox="0 0 960 1310" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>14 formats in a document of 252 pages. Milliseconds. Shorter is better.</title>
+<desc>Bold: rhwp 181 ms, rocket-hwp 19 ms. Italic: rhwp 184 ms, rocket-hwp 19 ms. Underline: rhwp 185 ms, rocket-hwp 0.2 ms. Strikethrough: rhwp 182 ms, rocket-hwp 0.2 ms. Highlight: rhwp 187 ms, rocket-hwp 0.2 ms. Color of the text: rhwp 185 ms, rocket-hwp 0.2 ms. Larger letters: rhwp 182 ms, rocket-hwp 19 ms. Smaller letters: rhwp 188 ms, rocket-hwp 19 ms. A font of the document: rhwp 182 ms, rocket-hwp 19 ms. A new font: rhwp 191 ms, rocket-hwp 19 ms. Superscript: rhwp 186 ms, rocket-hwp 19 ms. Narrow letters: rhwp 181 ms, rocket-hwp 19 ms. More space between letters: rhwp 181 ms, rocket-hwp 20 ms. Plain letters again: rhwp 180 ms, rocket-hwp 19 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="1310" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">14 formats in a document of 252 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#6e6e73"/>
+<text x="349.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rocket-hwp</text>
+<text x="52.0" y="73.0" font-size="19" fill="#f5f5f7" font-weight="600">Bold</text>
+<rect x="314" y="44" width="472.9" height="20" rx="10" fill="#6e6e73"/>
+<text x="797.9" y="60.0" font-size="17" fill="#98989d" font-weight="500">181</text>
+<rect x="314" y="69" width="48.5" height="20" rx="10" fill="url(#fire)"/>
+<text x="373.5" y="85.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="149.0" font-size="19" fill="#f5f5f7" font-weight="600">Italic</text>
+<rect x="314" y="120" width="479.7" height="20" rx="10" fill="#6e6e73"/>
+<text x="804.7" y="136.0" font-size="17" fill="#98989d" font-weight="500">184</text>
+<rect x="314" y="145" width="49.3" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.3" y="161.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="225.0" font-size="19" fill="#f5f5f7" font-weight="600">Underline</text>
+<rect x="314" y="196" width="483.3" height="20" rx="10" fill="#6e6e73"/>
+<text x="808.3" y="212.0" font-size="17" fill="#98989d" font-weight="500">185</text>
+<rect x="314" y="221" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="237.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="52.0" y="301.0" font-size="19" fill="#f5f5f7" font-weight="600">Strikethrough</text>
+<rect x="314" y="272" width="476.1" height="20" rx="10" fill="#6e6e73"/>
+<text x="801.1" y="288.0" font-size="17" fill="#98989d" font-weight="500">182</text>
+<rect x="314" y="297" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="313.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="52.0" y="377.0" font-size="19" fill="#f5f5f7" font-weight="600">Highlight</text>
+<rect x="314" y="348" width="487.2" height="20" rx="10" fill="#6e6e73"/>
+<text x="812.2" y="364.0" font-size="17" fill="#98989d" font-weight="500">187</text>
+<rect x="314" y="373" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="389.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="52.0" y="453.0" font-size="19" fill="#f5f5f7" font-weight="600">Color of the text</text>
+<rect x="314" y="424" width="483.3" height="20" rx="10" fill="#6e6e73"/>
+<text x="808.3" y="440.0" font-size="17" fill="#98989d" font-weight="500">185</text>
+<rect x="314" y="449" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="465.0" font-size="17" fill="#f5f5f7" font-weight="700">0.2</text>
+<text x="52.0" y="529.0" font-size="19" fill="#f5f5f7" font-weight="600">Larger letters</text>
+<rect x="314" y="500" width="474.6" height="20" rx="10" fill="#6e6e73"/>
+<text x="799.6" y="516.0" font-size="17" fill="#98989d" font-weight="500">182</text>
+<rect x="314" y="525" width="49.8" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.8" y="541.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="605.0" font-size="19" fill="#f5f5f7" font-weight="600">Smaller letters</text>
+<rect x="314" y="576" width="490.1" height="20" rx="10" fill="#6e6e73"/>
+<text x="815.1" y="592.0" font-size="17" fill="#98989d" font-weight="500">188</text>
+<rect x="314" y="601" width="49.4" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.4" y="617.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="681.0" font-size="19" fill="#f5f5f7" font-weight="600">A font of the document</text>
+<rect x="314" y="652" width="474.5" height="20" rx="10" fill="#6e6e73"/>
+<text x="799.5" y="668.0" font-size="17" fill="#98989d" font-weight="500">182</text>
+<rect x="314" y="677" width="49.3" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.3" y="693.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="757.0" font-size="19" fill="#f5f5f7" font-weight="600">A new font</text>
+<rect x="314" y="728" width="498.0" height="20" rx="10" fill="#6e6e73"/>
+<text x="823.0" y="744.0" font-size="17" fill="#98989d" font-weight="500">191</text>
+<rect x="314" y="753" width="50.5" height="20" rx="10" fill="url(#fire)"/>
+<text x="375.5" y="769.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="833.0" font-size="19" fill="#f5f5f7" font-weight="600">Superscript</text>
+<rect x="314" y="804" width="484.7" height="20" rx="10" fill="#6e6e73"/>
+<text x="809.7" y="820.0" font-size="17" fill="#98989d" font-weight="500">186</text>
+<rect x="314" y="829" width="49.7" height="20" rx="10" fill="url(#fire)"/>
+<text x="374.7" y="845.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="909.0" font-size="19" fill="#f5f5f7" font-weight="600">Narrow letters</text>
+<rect x="314" y="880" width="471.5" height="20" rx="10" fill="#6e6e73"/>
+<text x="796.5" y="896.0" font-size="17" fill="#98989d" font-weight="500">181</text>
+<rect x="314" y="905" width="50.6" height="20" rx="10" fill="url(#fire)"/>
+<text x="375.6" y="921.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+<text x="52.0" y="985.0" font-size="19" fill="#f5f5f7" font-weight="600">More space between letters</text>
+<rect x="314" y="956" width="472.4" height="20" rx="10" fill="#6e6e73"/>
+<text x="797.4" y="972.0" font-size="17" fill="#98989d" font-weight="500">181</text>
+<rect x="314" y="981" width="51.7" height="20" rx="10" fill="url(#fire)"/>
+<text x="376.7" y="997.0" font-size="17" fill="#f5f5f7" font-weight="700">20</text>
+<text x="52.0" y="1061.0" font-size="19" fill="#f5f5f7" font-weight="600">Plain letters again</text>
+<rect x="314" y="1032" width="470.1" height="20" rx="10" fill="#6e6e73"/>
+<text x="795.1" y="1048.0" font-size="17" fill="#98989d" font-weight="500">180</text>
+<rect x="314" y="1057" width="50.5" height="20" rx="10" fill="url(#fire)"/>
+<text x="375.5" y="1073.0" font-size="17" fill="#f5f5f7" font-weight="700">19</text>
+</g>
+<text x="52.0" y="1274.0" font-size="13.5" fill="#98989d" >Waste plan, three letters in plain text. Medians, measured in Node.js. All pages are correct after each format.</text>
+</svg>

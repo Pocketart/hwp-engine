@@ -1,35 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="270" viewBox="0 0 840 270" role="img" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif' font-size="13">
-<title>An agent edits a document of 20 pages</title>
-<desc>1,000 × a word in text: rhwp 201 ms, rocket-hwp 193 ms. 1,000 × a word in a cell: rhwp 895 ms, rocket-hwp 242 ms. 1,000 × bold letters: rhwp 865 ms, rocket-hwp 111 ms</desc>
-<text x="0.0" y="20.0" fill="#efefef" font-size="17" font-weight="600">An agent edits a document of 20 pages</text>
-<text x="0.0" y="41.0" fill="#9c9c9c">Korean exam. In Node.js, all edits in one batch. Median time for the full batch in ms, shorter is better.</text>
-<rect x="0" y="57" width="12" height="12" rx="3" fill="#338ced"/>
-<text x="18.0" y="67.5" fill="#efefef">rhwp</text>
-<rect x="69.6" y="57" width="12" height="12" rx="3" fill="#e76624"/>
-<text x="87.6" y="67.5" fill="#efefef">rocket-hwp</text>
-<line x1="206.0" x2="206.0" y1="88" y2="236" stroke="#474747"/>
-<text x="206.0" y="254.0" fill="#9c9c9c" text-anchor="middle">0 ms</text>
-<line x1="346.0" x2="346.0" y1="88" y2="236" stroke="#303030"/>
-<text x="346.0" y="254.0" fill="#9c9c9c" text-anchor="middle">250</text>
-<line x1="486.0" x2="486.0" y1="88" y2="236" stroke="#303030"/>
-<text x="486.0" y="254.0" fill="#9c9c9c" text-anchor="middle">500</text>
-<line x1="626.0" x2="626.0" y1="88" y2="236" stroke="#303030"/>
-<text x="626.0" y="254.0" fill="#9c9c9c" text-anchor="middle">750</text>
-<line x1="766.0" x2="766.0" y1="88" y2="236" stroke="#303030"/>
-<text x="766.0" y="254.0" fill="#9c9c9c" text-anchor="middle">1,000</text>
-<text x="194.0" y="119.5" fill="#efefef" text-anchor="end">1,000 × a word in text</text>
-<path d="M206 100h108.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-108.7z" fill="#338ced"/>
-<text x="324.7" y="111.0" fill="#efefef" font-size="12">201</text>
-<path d="M206 116h104.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-104.0z" fill="#e76624"/>
-<text x="320.0" y="127.0" fill="#efefef" font-size="12">193</text>
-<text x="194.0" y="167.5" fill="#efefef" text-anchor="end">1,000 × a word in a cell</text>
-<path d="M206 148h497.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-497.2z" fill="#338ced"/>
-<text x="713.2" y="159.0" fill="#efefef" font-size="12">895</text>
-<path d="M206 164h131.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-131.6z" fill="#e76624"/>
-<text x="347.6" y="175.0" fill="#efefef" font-size="12">242</text>
-<text x="194.0" y="215.5" fill="#efefef" text-anchor="end">1,000 × bold letters</text>
-<path d="M206 196h480.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-480.4z" fill="#338ced"/>
-<text x="696.4" y="207.0" fill="#efefef" font-size="12">865</text>
-<path d="M206 212h58.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-58.0z" fill="#e76624"/>
-<text x="274.0" y="223.0" fill="#efefef" font-size="12">111</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="550" viewBox="0 0 960 550" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>An agent edits a document of 20 pages. Milliseconds. Shorter is better.</title>
+<desc>1,000 × a word in text: rhwp 202 ms, rocket-hwp 68 ms. 1,000 × a word in a cell: rhwp 907 ms, rocket-hwp 64 ms. 1,000 × bold letters: rhwp 874 ms, rocket-hwp 52 ms. 1,000 × formats: rhwp 2,080 ms, rocket-hwp 82 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="550" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">An agent edits a document of 20 pages.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Milliseconds. Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#6e6e73"/>
+<text x="349.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rocket-hwp</text>
+<text x="52.0" y="73.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × a word in text</text>
+<rect x="314" y="44" width="48.3" height="20" rx="10" fill="#6e6e73"/>
+<text x="373.3" y="60.0" font-size="17" fill="#98989d" font-weight="500">202</text>
+<rect x="314" y="69" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="85.0" font-size="17" fill="#f5f5f7" font-weight="700">68</text>
+<text x="52.0" y="149.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × a word in a cell</text>
+<rect x="314" y="120" width="217.3" height="20" rx="10" fill="#6e6e73"/>
+<text x="542.3" y="136.0" font-size="17" fill="#98989d" font-weight="500">907</text>
+<rect x="314" y="145" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="161.0" font-size="17" fill="#f5f5f7" font-weight="700">64</text>
+<text x="52.0" y="225.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × bold letters</text>
+<rect x="314" y="196" width="209.2" height="20" rx="10" fill="#6e6e73"/>
+<text x="534.2" y="212.0" font-size="17" fill="#98989d" font-weight="500">874</text>
+<rect x="314" y="221" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="237.0" font-size="17" fill="#f5f5f7" font-weight="700">52</text>
+<text x="52.0" y="301.0" font-size="19" fill="#f5f5f7" font-weight="600">1,000 × formats</text>
+<rect x="314" y="272" width="498.0" height="20" rx="10" fill="#6e6e73"/>
+<text x="823.0" y="288.0" font-size="17" fill="#98989d" font-weight="500">2,080</text>
+<rect x="314" y="297" width="20.0" height="20" rx="10" fill="url(#fire)"/>
+<text x="345.0" y="313.0" font-size="17" fill="#f5f5f7" font-weight="700">82</text>
+</g>
+<text x="52.0" y="514.0" font-size="13.5" fill="#98989d" >Korean exam. Medians, measured in Node.js. All edits are in one batch, and the time is for the full batch.</text>
 </svg>

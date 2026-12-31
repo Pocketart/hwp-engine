@@ -1,7 +1,9 @@
 //! 표/셀 관련 native 명령 (object_ops 분할, #1904).
 
+use super::picture_place::{content_height, PictureCellHeights, SavedLines};
 use super::MIN_SHAPE_SIZE;
 use crate::document_core::helpers::{get_textbox_at, get_textbox_at_mut};
+use crate::document_core::tac_host_rows::move_host_row;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -222,7 +224,12 @@ impl DocumentCore {
         padding_bottom: i16,
         pic: &crate::model::image::Picture,
     ) -> u32 {
-        let vert_offset = (pic.common.vertical_offset as i32).max(0) as u32;
+        // A picture in the text can still have an offset in the file, but its line gives its place.
+        let vert_offset = if pic.common.treat_as_char {
+            0
+        } else {
+            (pic.common.vertical_offset as i32).max(0) as u32
+        };
         let visual_height = if pic.shape_attr.rotation_angle.rem_euclid(360) != 0
             && pic.shape_attr.current_width > 0
             && pic.shape_attr.current_height > 0
@@ -241,11 +248,74 @@ impl DocumentCore {
             .saturating_add(padding_top.max(0) as u32)
             .saturating_add(padding_bottom.max(0) as u32)
     }
+    /// The heights around a picture before its change. A drag changes the size many times, and its start counts.
+    pub(crate) fn picture_cell_heights(
+        &self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        inner_control_idx: usize,
+    ) -> Option<PictureCellHeights> {
+        let &[(table, cell, paragraph)] = path else {
+            return None;
+        };
+        let host = (self.document.sections.get(section_idx))
+            .and_then(|section| section.paragraphs.get(parent_para_idx))?;
+        let Control::Table(table) = host.controls.get(table)? else {
+            return None;
+        };
+        let cell = table.cells.get(cell)?;
+        let para = cell.paragraphs.get(paragraph)?;
+        let Control::Picture(picture) = para.controls.get(inner_control_idx)? else {
+            return None;
+        };
+        let needed = Self::required_cell_height_for_picture(cell, picture);
+        let is_line = picture.common.treat_as_char;
+        let content = content_height(cell, needed, is_line);
+        let set_by_picture = if is_line {
+            cell.height == content || cell.height == needed
+        } else {
+            cell.height <= needed
+        };
+        let own = if set_by_picture { 0 } else { cell.height };
+        let start =
+            self.cell_heights_before_drag(section_idx, parent_para_idx, path, inner_control_idx);
+        let (own, limit) = start.map_or((own, content.max(own)), |start| (start.own, start.limit));
+        Some(PictureCellHeights {
+            cell: cell.height,
+            table: table.common.height,
+            content,
+            own,
+            limit,
+            line: host
+                .line_segs
+                .first()
+                .map_or(0, |line| line.vertical_pos)
+                .saturating_sub(Self::push_of_picture_in_cell(picture).unwrap_or(0)),
+        })
+    }
+
+    /// How far a picture between the lines of a cell pushes the line of the table down. Inside its cell, it does not.
+    fn push_of_picture_in_cell(picture: &crate::model::image::Picture) -> Option<i32> {
+        let offset = Self::take_place_picture_flow_offset(picture)?;
+        Some(if picture.common.flow_with_text {
+            0
+        } else {
+            offset
+        })
+    }
+
+    /// The cell and its table follow the new height of a picture. `before` comes from [`Self::picture_cell_heights`].
+    ///
+    /// The saved height of a table is not always the sum of its rows. Thus it changes by the difference. After
+    /// `flow_changed`, it is the sum again, as Hancom's program saves it.
     fn sync_direct_owner_cell_for_picture(
         section: &mut crate::model::document::Section,
         parent_para_idx: usize,
         path: &[(usize, usize, usize)],
         inner_control_idx: usize,
+        before: Option<PictureCellHeights>,
+        flow_changed: bool,
     ) -> Result<(), HwpError> {
         if path.len() != 1 {
             return Ok(());
@@ -264,10 +334,13 @@ impl DocumentCore {
             Some(Control::Table(table)) => table,
             _ => return Ok(()),
         };
-        let line_height_extra = (existing_line_height - table.common.height as i32).max(0);
+        let old_table_height = table.common.height;
+        let line_height_extra = existing_line_height
+            .saturating_sub(old_table_height as i32)
+            .max(0);
         let mut line_seg_update: Option<(i32, i32)> = None;
 
-        let required_height = {
+        let content = {
             let cell = table.cells.get(cell_idx).ok_or_else(|| {
                 HwpError::RenderError(format!("경로[0]: cells[{}] 범위 초과", cell_idx))
             })?;
@@ -278,40 +351,54 @@ impl DocumentCore {
                 Some(Control::Picture(pic)) => pic,
                 _ => return Ok(()),
             };
-            let take_place_flow_offset = Self::take_place_picture_flow_offset(pic);
             if table.common.treat_as_char {
-                if let Some(flow_offset) = take_place_flow_offset {
-                    let vertical_pos = if pic.common.flow_with_text {
-                        0
-                    } else {
-                        flow_offset
-                    };
-                    line_seg_update = Some((vertical_pos, line_height_extra));
+                if let Some(push) = Self::push_of_picture_in_cell(pic) {
+                    let line = before.map_or(0, |before| before.line);
+                    line_seg_update = Some((line.saturating_add(push).max(0), line_height_extra));
                 }
             }
-            if pic.common.flow_with_text {
-                Some(Self::required_cell_height_for_picture(cell, pic))
-            } else {
-                None
-            }
+            let is_line = pic.common.treat_as_char;
+            (pic.common.flow_with_text || is_line).then(|| {
+                let needed = Self::required_cell_height_for_picture(cell, pic);
+                content_height(cell, needed, is_line)
+            })
         };
 
-        if let (Some(required_height), Some(cell)) =
-            (required_height, table.cells.get_mut(cell_idx))
-        {
-            let synced_height = required_height.max(MIN_SHAPE_SIZE);
-            if cell.height != synced_height {
-                cell.height = synced_height;
-            }
+        if let (Some(content), Some(before)) = (content, before) {
+            let mut rows_with = |height: u32| {
+                table.cells[cell_idx].height = height.max(MIN_SHAPE_SIZE);
+                table.get_row_heights().iter().sum::<u32>()
+            };
+            let old_rows = rows_with(before.cell.max(before.content));
+            let new_rows = rows_with(before.own.max(content));
+            table.cells[cell_idx].height = before.new_cell_height(content).max(MIN_SHAPE_SIZE);
+            table
+                .sync_ctrl_height((before.table.saturating_add(new_rows)).saturating_sub(old_rows));
         }
-        table.update_ctrl_dimensions();
+        if flow_changed {
+            table.update_ctrl_dimensions();
+        }
         let new_table_height = table.common.height as i32;
+        // The saved line of a table in the text, and the text below, follow the new height.
+        let heights = (i64::from(old_table_height), i64::from(new_table_height));
+        let line_follows = move_host_row(
+            &mut section.paragraphs,
+            parent_para_idx,
+            table_ctrl_idx,
+            heights.0,
+            heights.1,
+        )
+        .is_some();
+        let para = &mut section.paragraphs[parent_para_idx];
         if let Some((vertical_pos, line_height_extra)) = line_seg_update {
             if let Some(seg) = para.line_segs.first_mut() {
+                seg.vertical_pos = vertical_pos;
+                if line_follows {
+                    return Ok(());
+                }
                 let line_height = new_table_height
                     .saturating_add(line_height_extra)
                     .max(MIN_SHAPE_SIZE as i32);
-                seg.vertical_pos = vertical_pos;
                 seg.line_height = line_height;
                 seg.text_height = line_height;
                 seg.baseline_distance =
@@ -320,59 +407,39 @@ impl DocumentCore {
         }
         Ok(())
     }
-    fn clamp_direct_owner_cell_picture_offsets(
-        section: &mut crate::model::document::Section,
+    /// The offsets of a picture in a table cell, and the nearest ones with which it does not leave the cell. The answer is
+    /// `None` if the picture may leave it, or if it is in a nested table.
+    fn cell_picture_offsets(
+        section: &crate::model::document::Section,
         parent_para_idx: usize,
         path: &[(usize, usize, usize)],
         inner_control_idx: usize,
-        clamp_horz: bool,
-        clamp_vert: bool,
-    ) -> Result<(), HwpError> {
-        if path.len() != 1 || (!clamp_horz && !clamp_vert) {
-            return Ok(());
-        }
-
-        let (table_ctrl_idx, cell_idx, cell_para_idx) = path[0];
-        let para = section.paragraphs.get_mut(parent_para_idx).ok_or_else(|| {
-            HwpError::RenderError(format!("문단 인덱스 {} 범위 초과", parent_para_idx))
-        })?;
-        let table = match para.controls.get_mut(table_ctrl_idx) {
-            Some(Control::Table(table)) => table,
-            _ => return Ok(()),
+    ) -> Option<([i32; 2], [i32; 2])> {
+        let &[(table_ctrl_idx, cell_idx, cell_para_idx)] = path else {
+            return None;
         };
-        let cell = table.cells.get_mut(cell_idx).ok_or_else(|| {
-            HwpError::RenderError(format!("경로[0]: cells[{}] 범위 초과", cell_idx))
-        })?;
-
-        let inner_width = cell
-            .width
-            .saturating_sub(cell.padding.left.max(0) as u32)
-            .saturating_sub(cell.padding.right.max(0) as u32) as i64;
-        let cell_para = cell.paragraphs.get_mut(cell_para_idx).ok_or_else(|| {
-            HwpError::RenderError(format!("경로[0]: paragraphs[{}] 범위 초과", cell_para_idx))
-        })?;
-        let pic = match cell_para.controls.get_mut(inner_control_idx) {
-            Some(Control::Picture(pic)) => pic,
-            _ => return Ok(()),
+        let para = section.paragraphs.get(parent_para_idx)?;
+        let Control::Table(table) = para.controls.get(table_ctrl_idx)? else {
+            return None;
         };
-
-        if !pic.common.flow_with_text {
-            return Ok(());
+        let cell = table.cells.get(cell_idx)?;
+        let para = cell.paragraphs.get(cell_para_idx)?;
+        let Control::Picture(picture) = para.controls.get(inner_control_idx)? else {
+            return None;
+        };
+        let common = &picture.common;
+        if !common.flow_with_text {
+            return None;
         }
-
-        if clamp_horz {
-            let max_horz = (inner_width - pic.common.width as i64)
-                .max(0)
-                .min(i32::MAX as i64);
-            let horz = (pic.common.horizontal_offset as i32).clamp(0, max_horz as i32);
-            pic.common.horizontal_offset = horz as u32;
-        }
-        if clamp_vert {
-            let vert = (pic.common.vertical_offset as i32).max(0);
-            pic.common.vertical_offset = vert as u32;
-        }
-        Ok(())
+        let room = i64::from(cell.width)
+            - i64::from(cell.padding.left.max(0))
+            - i64::from(cell.padding.right.max(0))
+            - i64::from(common.width);
+        let [x, y] = [common.horizontal_offset, common.vertical_offset].map(|offset| offset as i32);
+        let most = room.clamp(0, i64::from(i32::MAX)) as i32;
+        Some(([x, y], [x.clamp(0, most), y.max(0)]))
     }
+
     /// path 의 마지막 엔트리가 글상자(Shape text_box)를 가리키는지 판정한다.
     ///
     /// 표 셀 picture 삽입은 한컴 정합상 parent paragraph 의 sibling floating
@@ -1721,22 +1788,92 @@ impl DocumentCore {
         inner_control_idx: usize,
         props_json: &str,
     ) -> Result<String, HwpError> {
+        let path = Self::parse_cell_path_json(cell_path_json)?;
+        let now = self.get_cell_picture_properties_by_path_native(
+            section_idx,
+            parent_para_idx,
+            cell_path_json,
+            inner_control_idx,
+        );
+        let address = (parent_para_idx, path.first().map_or(0, |step| step.0));
+        if let Some(done) = self.paint_picture(section_idx, address, now, props_json, |core| {
+            let section = &mut core.document.sections[section_idx];
+            let para = Self::resolve_cell_paragraph_mut(section, parent_para_idx, &path)?;
+            match para.controls.get_mut(inner_control_idx) {
+                Some(Control::Picture(picture)) => Ok(picture),
+                _ => Err(HwpError::RenderError("The picture does not exist".into())),
+            }
+        }) {
+            return Ok(done);
+        }
+        self.begin_paint_only_edit(section_idx, true);
+        let change = |core: &mut Self| {
+            core.change_cell_picture_geometry(
+                section_idx,
+                parent_para_idx,
+                &path,
+                inner_control_idx,
+                props_json,
+            )
+        };
+        let table_before = self.table_line(section_idx, address);
+        // The tables around a nested table get higher too. If not, they cut off its last rows.
+        let done = if path.len() > 1 {
+            self.with_path_heights(section_idx, parent_para_idx, &path, change)
+        } else {
+            change(self)
+        };
+        if done.is_ok() {
+            if (self.table_line(section_idx, address))
+                .is_some_and(|line| !line.follows(table_before))
+            {
+                self.end_paint_only_edit();
+            }
+            self.document.sections[section_idx].raw_stream = None;
+            self.recompose_section(section_idx);
+            self.paginate_if_needed();
+            if !self.shifted_page_starts().is_empty() {
+                // A paragraph went to the next page, but its saved line continues the page before it.
+                self.end_paint_only_edit();
+                self.recompose_section(section_idx);
+                self.paginate_if_needed();
+            }
+            self.invalidate_page_tree_cache();
+            self.event_log.push(DocumentEvent::PictureResized {
+                section: section_idx,
+                para: parent_para_idx,
+                ctrl: path[0].0,
+            });
+        }
+        self.end_paint_only_edit();
+        done.map(|()| "{\"ok\":true}".to_string())
+    }
+
+    /// The changes of [`Self::set_cell_picture_properties_by_path_native`] that can move something.
+    fn change_cell_picture_geometry(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        path: &[(usize, usize, usize)],
+        inner_control_idx: usize,
+        props_json: &str,
+    ) -> Result<(), HwpError> {
         use crate::document_core::helpers::{json_bool, json_i32};
 
-        let path = Self::parse_cell_path_json(cell_path_json)?;
+        let heights =
+            self.picture_cell_heights(section_idx, parent_para_idx, path, inner_control_idx);
+        let offsets_before = (self.document.sections.get(section_idx)).and_then(|section| {
+            Self::cell_picture_offsets(section, parent_para_idx, path, inner_control_idx)
+        });
         let restrict_change = json_bool(props_json, "restrictInPage");
         let restrict_enabled_by_this_call = restrict_change.unwrap_or(false);
-        let clamp_horz =
-            restrict_enabled_by_this_call || json_i32(props_json, "horzOffset").is_some();
-        let clamp_vert =
-            restrict_enabled_by_this_call || json_i32(props_json, "vertOffset").is_some();
         let caption_styles = self.resolve_render_styles();
         let (dpi, hwp3_layout) = (self.dpi, self.document.layout_profile().hwp3_layout());
-        let caption_changed = {
+        let (caption_changed, flow_changed, line_changed, saved_lines) = {
             let section = self.document.sections.get_mut(section_idx).ok_or_else(|| {
                 HwpError::RenderError(format!("구역 인덱스 {} 범위 초과", section_idx))
             })?;
-            let current_para = Self::resolve_cell_paragraph_mut(section, parent_para_idx, &path)?;
+            let current_para = Self::resolve_cell_paragraph_mut(section, parent_para_idx, path)?;
             let ctrl = current_para
                 .controls
                 .get_mut(inner_control_idx)
@@ -1751,6 +1888,12 @@ impl DocumentCore {
                     ))
                 }
             };
+            let line_size = |pic: &crate::model::image::Picture| {
+                (pic.common.treat_as_char)
+                    .then(|| crate::renderer::composer::inline_picture_occupied_size_hu(pic))
+            };
+            let line_before = line_size(pic);
+            let flow_before = pic.common.flow_with_text;
             let had_caption = pic.caption.is_some();
             let caption_width_before = super::picture::picture_caption_text_width(pic);
             let locked = serde_json::from_str::<serde_json::Value>(props_json)
@@ -1767,37 +1910,71 @@ impl DocumentCore {
                 dpi,
                 hwp3_layout,
             );
-            caption_created || (had_caption && pic.caption.is_none())
+            let line_after = line_size(pic);
+            let changed = (
+                caption_created || (had_caption && pic.caption.is_none()),
+                flow_before != pic.common.flow_with_text,
+            );
+            let new_size = line_before != line_after;
+            let is_line = line_before.is_some() && line_after.is_some();
+            let saved_lines = (is_line && new_size)
+                .then(|| SavedLines::of(current_para))
+                .flatten();
+            (changed.0, changed.1, new_size, saved_lines)
         };
+        let paragraph = path.last().map_or(0, |step| step.2);
+        if line_changed {
+            self.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, paragraph);
+            if let Some(saved) = saved_lines {
+                let section = &mut self.document.sections[section_idx];
+                let para = Self::resolve_cell_paragraph_mut(section, parent_para_idx, path)?;
+                saved.restore(para, inner_control_idx);
+            }
+            self.recalculate_cell_paragraph_vpos_by_path(
+                section_idx,
+                parent_para_idx,
+                path,
+                paragraph,
+                None,
+            );
+        }
         if caption_changed {
             crate::parser::assign_auto_numbers(&mut self.document);
         }
         let section = &mut self.document.sections[section_idx];
-        Self::clamp_direct_owner_cell_picture_offsets(
-            section,
-            parent_para_idx,
-            &path,
-            inner_control_idx,
-            clamp_horz,
-            clamp_vert,
-        )?;
+        let offsets_after =
+            Self::cell_picture_offsets(section, parent_para_idx, path, inner_control_idx);
+        if let Some((now, inside)) = offsets_after {
+            // In a file, a picture can be partly outside its cell. It stays there if the change does not move it.
+            let keeps = |axis: usize| {
+                offsets_before.is_some_and(|(before, inside)| {
+                    before[axis] == now[axis] && before[axis] != inside[axis]
+                })
+            };
+            let moves = |axis: usize, key: &str| {
+                restrict_enabled_by_this_call
+                    || (json_i32(props_json, key).is_some() && !keeps(axis))
+            };
+            let moves = [moves(0, "horzOffset"), moves(1, "vertOffset")];
+            let para = Self::resolve_cell_paragraph_mut(section, parent_para_idx, path)?;
+            if let Some(Control::Picture(picture)) = para.controls.get_mut(inner_control_idx) {
+                if moves[0] {
+                    picture.common.horizontal_offset = inside[0] as u32;
+                }
+                if moves[1] {
+                    picture.common.vertical_offset = inside[1] as u32;
+                }
+            }
+        }
         Self::sync_direct_owner_cell_for_picture(
             section,
             parent_para_idx,
-            &path,
+            path,
             inner_control_idx,
+            heights,
+            flow_changed,
         )?;
-        section.raw_stream = None;
-        self.recompose_section(section_idx);
-        self.paginate_if_needed();
-        self.invalidate_page_tree_cache();
-        let outer_table_ctrl = path.first().unwrap().0;
-        self.event_log.push(DocumentEvent::PictureResized {
-            section: section_idx,
-            para: parent_para_idx,
-            ctrl: outer_table_ctrl,
-        });
-        Ok("{\"ok\":true}".to_string())
+        Ok(())
     }
     /// [Task #1171 / PR #1254] 표 셀/글상자 내부 Picture 삭제 (cell_path 기반).
     pub fn delete_cell_picture_control_by_path_native(

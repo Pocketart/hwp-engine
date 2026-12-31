@@ -1,6 +1,7 @@
 //! #6806: 리사이즈 Undo는 원본 변환과 배제 띠가 변경한 저장 줄의 출처도 복원한다.
 //! 문서 전체, 이미지 바이트, 캡션은 보관하지 않는다. TS 선형 히스토리가 ID를 소유한다.
 
+use super::object_ops::PictureCellHeights;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -8,6 +9,7 @@ use crate::model::event::DocumentEvent;
 use crate::model::image::Picture;
 use crate::model::paragraph::{LineSeg, Paragraph, SpaceMetric};
 use crate::model::shape::{CommonObjAttr, ShapeComponentAttr, ShapeObject};
+use crate::model::table::Table;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
@@ -82,6 +84,8 @@ struct PictureBodyRow {
     layout_stored_first_origin: Option<i32>,
     layout_rebased_body_axis: bool,
     stored_text_partition_dirty: bool,
+    stored_flow_shifted: bool,
+    cell_lines_edited: bool,
 }
 
 impl PictureBodyRow {
@@ -100,6 +104,8 @@ impl PictureBodyRow {
             layout_stored_first_origin: para.layout_stored_first_origin,
             layout_rebased_body_axis: para.layout_rebased_body_axis,
             stored_text_partition_dirty: para.stored_text_partition_dirty,
+            stored_flow_shifted: para.stored_flow_shifted,
+            cell_lines_edited: para.cell_lines_edited,
         }
     }
 
@@ -117,6 +123,8 @@ impl PictureBodyRow {
         para.layout_stored_first_origin = self.layout_stored_first_origin;
         para.layout_rebased_body_axis = self.layout_rebased_body_axis;
         para.stored_text_partition_dirty = self.stored_text_partition_dirty;
+        para.stored_flow_shifted = self.stored_flow_shifted;
+        para.cell_lines_edited = self.cell_lines_edited;
     }
 }
 
@@ -160,6 +168,13 @@ enum PictureBodyRows {
 }
 
 impl PictureBodyRows {
+    fn capture(paragraphs: &[Paragraph]) -> Self {
+        Self::Pending {
+            owners: paragraphs.iter().map(body_row_owner).collect(),
+            before: paragraphs.iter().map(PictureBodyRow::capture).collect(),
+        }
+    }
+
     fn seal(&mut self, paragraphs: &[Paragraph]) -> Result<(), HwpError> {
         self.validate(paragraphs)?;
         let Self::Pending { owners, before } = self else {
@@ -229,6 +244,14 @@ pub(crate) struct PictureTransformCapture {
     common: CommonObjAttr,
     shape: ShapeComponentAttr,
     rows: Option<PictureBodyRows>,
+    /// The lines around a picture in a cell, a header or a footer.
+    near_lines: [Option<PictureBodyRows>; 2],
+    /// A higher picture makes its table cell higher. First the heights for this state, then for the other one.
+    cell: [Option<PictureCellHeights>; 2],
+    /// Does the section use the rules for its saved layout? First the answer for this state, then for the other one.
+    saved_rules: [bool; 2],
+    /// The command of the editor is complete. Before that, a drag still changes the size.
+    sealed: bool,
 }
 
 fn error(message: &str) -> HwpError {
@@ -340,15 +363,22 @@ impl DocumentCore {
             shape: picture.shape_attr.clone(),
             target,
             rows: None,
+            near_lines: [None, None],
+            cell: [None, None],
+            saved_rules: [true; 2],
+            sealed: false,
         };
+        capture.saved_rules[1] = self.has_saved_rules(capture.target.sec);
+        capture.cell[1] = self.cell_heights_of(&capture.target);
+        for index in 0..capture.near_lines.len() {
+            let paragraphs = self.near_paragraphs(&capture.target, index);
+            capture.near_lines[index] = paragraphs.map(|lines| PictureBodyRows::capture(lines));
+        }
         let body_target =
             capture.target.header_footer.is_none() && capture.target.cell_path.is_empty();
         if capture.target.preserve_body_rows.unwrap_or(body_target) {
             let paragraphs = &self.document.sections[capture.target.sec].paragraphs;
-            capture.rows = Some(PictureBodyRows::Pending {
-                owners: paragraphs.iter().map(body_row_owner).collect(),
-                before: paragraphs.iter().map(PictureBodyRow::capture).collect(),
-            });
+            capture.rows = Some(PictureBodyRows::capture(paragraphs));
         }
         let id = self.next_picture_transform_id;
         self.next_picture_transform_id = next;
@@ -356,14 +386,17 @@ impl DocumentCore {
         Ok(id)
     }
 
-    /// 명령 확정 시 원래 줄과 달라진 줄만 보존한다. 문서 모델은 변경하지 않는다.
+    /// The command is complete. Only the lines that it changed stay here. The document does not change.
     pub fn seal_picture_transform_native(&mut self, id: u32) -> Result<(), HwpError> {
-        let capture = self
-            .picture_transform_store
-            .iter_mut()
-            .find(|(key, _)| *key == id)
-            .map(|(_, capture)| capture)
+        let index = (self.picture_transform_store.iter())
+            .position(|(key, _)| *key == id)
             .ok_or_else(|| error("그림 변환 보관 ID가 없습니다"))?;
+        let mut capture = self.picture_transform_store[index].1.clone();
+        if !capture.sealed {
+            capture.saved_rules[0] = self.has_saved_rules(capture.target.sec);
+            capture.cell[0] = self.cell_heights_of(&capture.target);
+        }
+        capture.sealed = true;
         if let Some(rows) = capture.rows.as_mut() {
             let section = self
                 .document
@@ -372,17 +405,24 @@ impl DocumentCore {
                 .ok_or_else(|| error("그림 변환 구역이 없습니다"))?;
             rows.seal(&section.paragraphs)?;
         }
+        for (near, rows) in capture.near_lines.iter_mut().enumerate() {
+            let paragraphs = self.near_paragraphs(&capture.target, near);
+            if let (Some(rows), Some(paragraphs)) = (rows, paragraphs) {
+                rows.seal(paragraphs)?;
+            }
+        }
+        self.picture_transform_store[index].1 = capture;
         Ok(())
     }
 
-    /// Undo/Redo 대칭 교환. raw를 JSON 입력으로 받지 않고 코어가 보관한 상태만 사용한다.
+    /// Undo and redo: the document and the journal exchange their states.
     pub fn swap_picture_transform_native(&mut self, id: u32) -> Result<(), HwpError> {
         let index = self
             .picture_transform_store
             .iter()
             .position(|(key, _)| *key == id)
             .ok_or_else(|| error("그림 변환 보관 ID가 없습니다"))?;
-        // 직접 capture/swap을 호출하는 기존 사용자는 첫 교환에서 확정한다.
+        // A caller without a seal completes its command here.
         self.seal_picture_transform_native(id)?;
         let mut capture = self.picture_transform_store[index].1.clone();
         let picture = self.picture_transform_target(&capture.target)?;
@@ -395,9 +435,25 @@ impl DocumentCore {
         if let Some(rows) = capture.rows.as_mut() {
             rows.swap(&mut self.document.sections[target.sec].paragraphs);
         }
+        for (index, rows) in capture.near_lines.iter_mut().enumerate() {
+            if let (Some(rows), Some(paragraphs)) = (rows, self.near_paragraphs(&target, index)) {
+                rows.swap(paragraphs);
+            }
+        }
+        if let Some(heights) = capture.cell[1] {
+            self.set_cell_heights_of(&target, heights);
+        }
+        capture.cell.swap(0, 1);
+        // A different edit since then can have turned the rules off. Then they stay off.
+        let rules = self.has_saved_rules(target.sec);
+        let section = &mut self.document.sections[target.sec];
+        if let Some(seal) = &mut section.raw_provenance {
+            seal.positions_kept = capture.saved_rules[1] && (rules || !capture.saved_rules[0]);
+        }
+        capture.saved_rules.swap(0, 1);
         self.picture_transform_store[index].1 = capture;
         self.document.sections[target.sec].raw_stream = None;
-        self.recompose_section(target.sec);
+        self.recompose_restored_section(target.sec);
         self.paginate_if_needed();
         self.invalidate_page_tree_cache();
         self.event_log.push(DocumentEvent::PictureResized {
@@ -406,6 +462,78 @@ impl DocumentCore {
             ctrl: target.ci,
         });
         Ok(())
+    }
+
+    fn has_saved_rules(&self, section: usize) -> bool {
+        (self.document.sections.get(section)).is_some_and(|section| !section.layout_edited())
+    }
+
+    /// The table and the number of the cell around a picture. A nested table has no height to follow.
+    fn cell_of(&mut self, target: &Target) -> Option<(&mut Table, usize)> {
+        let &[(control, cell, _)] = target.path().as_slice() else {
+            return None;
+        };
+        let section = self.document.sections.get_mut(target.sec)?;
+        match section
+            .paragraphs
+            .get_mut(target.ppi)?
+            .controls
+            .get_mut(control)?
+        {
+            Control::Table(table) if cell < table.cells.len() => Some((table, cell)),
+            _ => None,
+        }
+    }
+
+    /// 0: the paragraph with the table of the picture. 1: the paragraphs in the same cell, header or footer.
+    fn near_paragraphs(&mut self, target: &Target, index: usize) -> Option<&mut [Paragraph]> {
+        if index == 1 && target.header_footer.is_none() {
+            let path = target.path();
+            let cell = self.get_cell_paragraphs_mut_by_path(target.sec, target.ppi, &path);
+            return cell.ok().map(Vec::as_mut_slice);
+        }
+        let paragraphs = &mut self.document.sections.get_mut(target.sec)?.paragraphs;
+        match &target.header_footer {
+            Some(outer) => (paragraphs.get_mut(outer.outer_para_idx)?.controls)
+                .get_mut(outer.outer_control_idx)?
+                .header_footer_paragraphs_mut()
+                .map(Vec::as_mut_slice),
+            None => paragraphs.get_mut(target.ppi).map(std::slice::from_mut),
+        }
+    }
+
+    fn cell_heights_of(&self, target: &Target) -> Option<PictureCellHeights> {
+        if target.header_footer.is_some() {
+            return None;
+        }
+        self.picture_cell_heights(target.sec, target.ppi, &target.path(), target.ci)
+    }
+
+    fn set_cell_heights_of(&mut self, target: &Target, heights: PictureCellHeights) {
+        if let Some((table, cell)) = self.cell_of(target) {
+            table.cells[cell].height = heights.cell;
+            table.sync_ctrl_height(heights.table);
+        }
+    }
+
+    /// The heights at the start of a drag that changes the size of this picture now.
+    pub(crate) fn cell_heights_before_drag(
+        &self,
+        section: usize,
+        paragraph: usize,
+        path: &[(usize, usize, usize)],
+        control: usize,
+    ) -> Option<PictureCellHeights> {
+        let mut captures = (self.picture_transform_store.iter()).map(|(_, capture)| capture);
+        captures
+            .find(|capture| {
+                let target = &capture.target;
+                !capture.sealed
+                    && target.header_footer.is_none()
+                    && (target.sec, target.ppi, target.ci) == (section, paragraph, control)
+                    && target.path() == path
+            })
+            .and_then(|capture| capture.cell[1])
     }
 
     pub fn discard_picture_transform_native(&mut self, id: u32) {

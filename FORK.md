@@ -81,6 +81,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A drag of a corner changed the ratio of a picture. A corner keeps the ratio now, and Shift makes the width and the height free, also in the middle of a drag. Shapes and charts stay free, but not in a selection with a picture | Done | `rhwp-studio/tests/picture-resize.test.ts`, `rhwp-studio/e2e/picture-resize-ratio.test.mjs` | Yes |
 | The frame and the handles of a turned picture did not lie on the picture, and a new size gave it a wrong ratio | Done | `turned_picture_size.rs`, `rhwp-studio/e2e/picture-rotate-selection.test.mjs` | Yes |
 | After a new size of a picture, the file had a scale of 1. A new picture had the number of another one and its shown size as the original size. The file now has the values that Hancom's program writes | Done | `picture_scale_in_file.rs` | Yes |
+| A change of one picture in an opened document moved other text, because the engine did not use the saved positions of the page after it. A cell also lost its own height. Now a change of the look moves nothing, and a new size moves the rest of the page by no more than the change | Done | `picture_settings_keep_places.rs` | Yes |
+| A larger picture in the text of a cell covered the text around it | Done | `picture_settings_keep_places.rs` | Yes |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |

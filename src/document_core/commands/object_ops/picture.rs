@@ -571,6 +571,29 @@ impl DocumentCore {
         control_idx: usize,
         props_json: &str,
     ) -> Result<String, HwpError> {
+        let now = self.get_picture_properties_native(section_idx, parent_para_idx, control_idx);
+        let address = (parent_para_idx, control_idx);
+        if let Some(done) = self.paint_picture(section_idx, address, now, props_json, |core| {
+            core.resolve_picture_control_mut(section_idx, parent_para_idx, control_idx)
+        }) {
+            return Ok(done);
+        }
+        self.begin_paint_only_edit(section_idx, true);
+        let done =
+            self.change_picture_geometry(section_idx, parent_para_idx, control_idx, props_json);
+        self.end_paint_only_edit();
+        done
+    }
+
+    /// The changes of [`Self::set_picture_properties_native`] that can move something.
+    fn change_picture_geometry(
+        &mut self,
+        section_idx: usize,
+        parent_para_idx: usize,
+        control_idx: usize,
+        props_json: &str,
+    ) -> Result<String, HwpError> {
+        let float_before = self.float_above_text(section_idx, parent_para_idx, control_idx);
         let stored_end_before = self
             .document
             .sections
@@ -717,10 +740,12 @@ impl DocumentCore {
                         .then(|| crate::renderer::composer::inline_picture_occupied_size_hu(pic)),
                 )
             });
+        let mut new_band = Ok(false);
         if band_geometry_before != band_geometry_after {
             // 재투영 실패는 이 편집의 실패가 아니다 — 밴드를 만들 수 없는 형상이면
             // 종전대로 recompose 에 맡긴다.
-            let _ = self.apply_body_edit_through_picture_band(section_idx, parent_para_idx, |_| {});
+            new_band =
+                self.apply_body_edit_through_picture_band(section_idx, parent_para_idx, |_| {});
             // TAC 개체의 크기·바깥 여백 편집도 저장 줄을 다시 발행해야 한다.
             // 화면만 recompose하면 이전 줄 높이가 저장되어 재열기와 Print가 갈린다.
             if parent_para_idx < self.document.sections[section_idx].paragraphs.len()
@@ -728,7 +753,16 @@ impl DocumentCore {
                     .resolve_picture_control_ref(section_idx, parent_para_idx, control_idx)
                     .is_ok_and(|picture| picture.common.treat_as_char)
             {
+                let was_line = matches!(&band_geometry_before, Some((_, Some(_))));
+                let para = &self.document.sections[section_idx].paragraphs[parent_para_idx];
+                let saved = was_line
+                    .then(|| super::picture_place::SavedLines::of(para))
+                    .flatten();
                 self.reflow_paragraph(section_idx, parent_para_idx);
+                if let Some(saved) = saved {
+                    let para = &mut self.document.sections[section_idx].paragraphs[parent_para_idx];
+                    saved.restore(para, control_idx);
+                }
                 let hwp3_layout = self.document.layout_profile().hwp3_layout();
                 crate::renderer::composer::recalculate_section_vpos(
                     &mut self.document.sections[section_idx].paragraphs,
@@ -742,6 +776,15 @@ impl DocumentCore {
             }
         }
 
+        if !self.picture_keeps_saved_rules(
+            section_idx,
+            parent_para_idx,
+            control_idx,
+            float_before,
+            matches!(new_band, Ok(true)),
+        ) {
+            self.end_paint_only_edit();
+        }
         // 리플로우
         let section = &mut self.document.sections[section_idx];
         section.raw_stream = None;
@@ -784,6 +827,47 @@ impl DocumentCore {
         outer_control_idx: usize,
         inner_para_idx: usize,
         inner_control_idx: usize,
+        props_json: &str,
+    ) -> Result<String, HwpError> {
+        let now = self.get_header_footer_picture_properties_native(
+            section_idx,
+            outer_para_idx,
+            outer_control_idx,
+            inner_para_idx,
+            inner_control_idx,
+        );
+        let address = (outer_para_idx, outer_control_idx);
+        if let Some(done) = self.paint_picture(section_idx, address, now, props_json, |core| {
+            let paragraphs = core.document.sections[section_idx].paragraphs[outer_para_idx]
+                .controls[outer_control_idx]
+                .header_footer_paragraphs_mut();
+            let control = paragraphs
+                .and_then(|paragraphs| paragraphs.get_mut(inner_para_idx))
+                .and_then(|paragraph| paragraph.controls.get_mut(inner_control_idx));
+            match control {
+                Some(Control::Picture(picture)) => Ok(picture),
+                _ => Err(HwpError::RenderError("The picture does not exist".into())),
+            }
+        }) {
+            return Ok(done);
+        }
+        self.begin_paint_only_edit(section_idx, true);
+        let done = self.change_header_picture_geometry(
+            section_idx,
+            address,
+            (inner_para_idx, inner_control_idx),
+            props_json,
+        );
+        self.end_paint_only_edit();
+        done
+    }
+
+    /// The changes of [`Self::set_header_footer_picture_properties_native`] that can move something.
+    fn change_header_picture_geometry(
+        &mut self,
+        section_idx: usize,
+        (outer_para_idx, outer_control_idx): (usize, usize),
+        (inner_para_idx, inner_control_idx): (usize, usize),
         props_json: &str,
     ) -> Result<String, HwpError> {
         let styles = self.resolve_render_styles();

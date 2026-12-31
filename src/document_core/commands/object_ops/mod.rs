@@ -16,12 +16,15 @@ mod note;
 mod picture;
 mod picture_crop;
 mod picture_inline_migration;
+mod picture_paint;
+mod picture_place;
 /// 개체 속성 JSON 입구 검사 (#9019).
 mod props_check;
 mod shape;
 mod table;
 mod table_creation;
 
+pub(crate) use picture_place::PictureCellHeights;
 pub use table_creation::{TableColumnWidths, TableCreationOptions};
 
 /// 그림 속성을 검사하고 setter에 전달할 정규화 JSON을 반환한다 (#9019).

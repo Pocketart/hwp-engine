@@ -1438,7 +1438,7 @@ const catalog = {
   "dialog.pictureProps.label.label.xd7d028": "끝 색(E):",
   "dialog.pictureProps.label.label.xdcba02": "본문 위치(P):",
   "dialog.pictureProps.label.label.xe59031": "세로",
-  "dialog.pictureProps.label.label.xe61763": "반전 중심(N):",
+  "dialog.pictureProps.label.label.xe61763": "번짐 중심(N):",
   "dialog.pictureProps.label.label.xe66ce3": "밝기(H):",
   "dialog.pictureProps.label.label.xeac67d": "오른쪽(R):",
   "dialog.pictureProps.label.label.xebd232": "거리",

@@ -13,10 +13,15 @@ const WORDS: [RegExp, string][] = [
   [/checkerboard/i, 'Tile'],
   [/\boverwrite\b/i, 'Overtype'],
   [/\bprotect object\b/i, 'Lock object'],
+  [/\bflip center\b/i, 'Blur center'],
 ];
 
 test('the English texts use the words of Word, Google Docs and Hancom\'s program', () => {
   const wrong = Object.entries(en).flatMap(([key, text]) =>
     WORDS.filter(([word]) => word.test(text)).map(([, right]) => `${key}: "${text}", better: ${right}`));
   assert.deepEqual(wrong, []);
+});
+
+test('a table at a page border can split, as in Hancom\'s program', () => {
+  assert.equal(en['dialog.tableCellProps.selectOptions.label'], 'Split');
 });

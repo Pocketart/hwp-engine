@@ -24,8 +24,6 @@
   --ui-toolbar: #edf0f7;
   --ui-toolbar-hover: #dfe4ef;
   --ui-toolbar-line: #cdd3e0;
-  --ui-toolbar-bg-start: #edf0f7;
-  --ui-toolbar-bg-end: #edf0f7;
   --ui-note-bg: #f5f6fa;
   --ui-note-border: #d0d4e2;
   --ui-note-text: #444444;
@@ -170,8 +168,6 @@
   --ui-toolbar: #22252e;
   --ui-toolbar-hover: #323744;
   --ui-toolbar-line: #434a59;
-  --ui-toolbar-bg-start: #22252e;
-  --ui-toolbar-bg-end: #22252e;
   --ui-note-bg: #2d3440;
   --ui-note-border: #465065;
   --ui-note-text: #d8dee7;

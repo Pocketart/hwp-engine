@@ -34,7 +34,7 @@ test('백분율이 아닌 줄 간격에서는 툴바 목록을 비운다', () =>
 test('백분율 갈래가 비우기 갈래로 흘러내리지 않는다', () => {
   // return 이 없으면 방금 맞춘 백분율 값을 곧바로 -1 로 지워 목록이 항상 비어 버린다.
   const body = updateParaStateBody();
-  assert.match(body, /this\.lsSelect\.value = String\(val\);\s*\n\s*return;/,
+  assert.match(body, /this\.lsSelect\.value = String\(val\);\s*\n\s*this\.lineSpacing = String\(val\);\s*\n\s*return;/,
     '백분율 갈래에 return 이 없다');
 });
 

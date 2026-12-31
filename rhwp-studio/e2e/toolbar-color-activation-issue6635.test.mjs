@@ -10,6 +10,7 @@ import {
 const OTHER = '#highlight-palette button:nth-of-type(2)';
 const NONE = '#highlight-palette button:first-of-type';
 const PICKER = '#highlight-palette input[type="color"]';
+const OTHER_TEXT = '#text-color-palette button:nth-of-type(2)';
 
 async function tabTo(page, selector) {
   await page.click('#font-size');
@@ -22,6 +23,10 @@ async function tabTo(page, selector) {
 
 async function isOpen(page) {
   return page.$eval('#highlight-dropdown', element => element.classList.contains('open'));
+}
+
+async function isTextOpen(page) {
+  return page.$eval('#text-color-dropdown', element => element.classList.contains('open'));
 }
 
 async function openPalette(page) {
@@ -105,6 +110,14 @@ runTest('색상 버튼 표준 활성화와 선택 보존 (#6635)', async ({ page
   for (const key of ['Enter', 'Space']) {
     setTestCase(`${key}: Tab으로 이동한 세 버튼의 표준 활성화`);
     await tabTo(page, '#btn-text-color');
+    await page.keyboard.press(key);
+    assert(await isTextOpen(page), `${key}: The palette of the letters opens.`);
+    await page.keyboard.press(key);
+    assert(!await isTextOpen(page), `${key}: The same key closes it.`);
+    await page.keyboard.press(key);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert(await page.$eval(OTHER_TEXT, element => element === document.activeElement), 'The focus is on "Other color".');
     const beforeText = await page.evaluate(() => window.__colorPickerClicks.text);
     await page.keyboard.press(key);
     assert(await page.evaluate(() => window.__colorPickerClicks.text) === beforeText + 1,
@@ -132,8 +145,9 @@ runTest('색상 버튼 표준 활성화와 선택 보존 (#6635)', async ({ page
   }
 
   setTestCase('마우스 활성화와 유효한 색상 input 구조');
-  for (const [button, counter] of [['#btn-text-color', 'text'], [OTHER, 'highlight']]) {
+  for (const [button, counter] of [[OTHER_TEXT, 'text'], [OTHER, 'highlight']]) {
     if (counter === 'highlight') await openPalette(page);
+    else if (!await isTextOpen(page)) await page.click('#btn-text-color');
     const before = await page.evaluate(name => window.__colorPickerClicks[name], counter);
     await page.click(button);
     assert(await page.evaluate(name => window.__colorPickerClicks[name], counter) === before + 1,
@@ -184,6 +198,8 @@ runTest('색상 버튼 표준 활성화와 선택 보존 (#6635)', async ({ page
   });
   assert((await properties(page)).textColor === '#ff0000', '선택한 글자에 글자색이 적용된다');
   assert(await selection(page) === selected, '글자색 적용 후 선택 범위가 보존된다');
+  assert(await page.$eval('#color-bar', bar => getComputedStyle(bar).backgroundColor) === 'rgb(255, 0, 0)',
+    'The button shows the color of the letters.');
   await page.evaluate(() => window.__inputHandler.performUndo());
   assert((await properties(page)).textColor === before.textColor, 'undo로 원래 글자색이 복원된다');
 });

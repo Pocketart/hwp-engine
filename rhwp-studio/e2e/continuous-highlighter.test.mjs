@@ -66,7 +66,7 @@ async function dragChars(page, from, to) {
 
 async function pickSwatch(page, index = 4) {
   if (!await isOpen(page)) await page.click('#btn-highlight');
-  const swatches = await page.$$('.sb-hl-swatch');
+  const swatches = await page.$$('#highlight-palette .sb-hl-swatch');
   await swatches[index].click(); // 첫 행: 4 = #00ff00, 2 = #ffff00
 }
 

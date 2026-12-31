@@ -93,6 +93,8 @@
 .icon-select-all { mask-image: url('../icons/select-all.svg'); }
 .icon-shape { mask-image: url('../icons/shape.svg'); }
 .icon-strike { mask-image: url('../icons/strike.svg'); }
+.icon-subscript { mask-image: url('../icons/subscript.svg'); }
+.icon-superscript { mask-image: url('../icons/superscript.svg'); }
 .icon-symbols { mask-image: url('../icons/symbols.svg'); }
 .icon-table { mask-image: url('../icons/table.svg'); }
 .icon-text-color { mask-image: url('../icons/text-color.svg'); }

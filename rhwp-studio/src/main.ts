@@ -17,14 +17,8 @@ import { assertRemoteDocumentBytes } from '@/core/document-signature';
 import { CanvasView } from '@/view/canvas-view';
 import { InputHandler } from '@/engine/input-handler';
 import { Toolbar } from '@/ui/toolbar';
-import { initIconToolbarScroller } from '@/ui/icon-toolbar-scroller';
-import { initStyleToolbarOverflow } from '@/ui/style-toolbar-overflow';
-import {
-  closeToolbarSplitMenus,
-  moveToolbarSplitFocus,
-  setToolbarSplitOpen,
-  toolbarSplitItems,
-} from '@/ui/toolbar-split-menu';
+import { initToolbarFit } from '@/ui/toolbar-fit';
+import { initToolbarCommands } from '@/ui/toolbar-commands';
 import { MenuBar } from '@/ui/menu-bar';
 import { initThemeSwitch } from '@/ui/theme-switch';
 import { initDocumentName } from '@/ui/document-name';
@@ -172,8 +166,7 @@ initThemeSync((effective, mode) => {
 // 저장된 도구 상자(기본/서식) 보이기·숨기기 복원 — 문서 로드와 무관하고, WASM 초기화보다
 // 먼저 반영해야 숨긴 도구 모음이 잠깐 보였다 사라지지 않는다(모듈 스크립트라 DOM 은 이미 파싱됨).
 syncToolboxMenu();
-const iconToolbarScroller = initIconToolbarScroller(document.getElementById('icon-toolbar'));
-initStyleToolbarOverflow(document.getElementById('style-bar'));
+initToolbarFit(document.getElementById('toolbar'));
 
 /**
  * 호스트 저장 완료 통지 (#2660).
@@ -864,13 +857,14 @@ async function initialize(): Promise<void> {
       );
     };
 
-    toolbar = new Toolbar(document.getElementById('style-bar')!, wasm, eventBus, dispatcher);
+    toolbar = new Toolbar(document.getElementById('toolbar')!, wasm, eventBus, dispatcher);
     toolbar.setEnabled(false);
 
     // InputHandler에 커맨드 디스패처 및 컨텍스트 메뉴 주입
     inputHandler.setDispatcher(dispatcher);
     inputHandler.setContextMenu(new ContextMenu(dispatcher, registry));
-    inputHandler.setCommandPalette(new CommandPalette(registry, dispatcher));
+    const commandPalette = new CommandPalette(registry, dispatcher);
+    inputHandler.setCommandPalette(commandPalette);
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,
@@ -894,84 +888,7 @@ async function initialize(): Promise<void> {
       },
     });
 
-    // 툴바 내 data-cmd 버튼 클릭 → 커맨드 디스패치
-    document.querySelectorAll('.tb-btn[data-cmd]').forEach(btn => {
-      btn.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        const cmd = (btn as HTMLElement).dataset.cmd;
-        if (cmd) dispatcher.dispatch(cmd, { anchorEl: btn as HTMLElement });
-      });
-      btn.addEventListener('click', (event) => {
-        if ((event as MouseEvent).detail !== 0) return;
-        const cmd = (btn as HTMLElement).dataset.cmd;
-        if (cmd) dispatcher.dispatch(cmd, { anchorEl: btn as HTMLElement });
-      });
-    });
-
-    document.querySelectorAll('.tb-split').forEach(split => {
-      const arrow = split.querySelector<HTMLButtonElement>('.tb-split-arrow');
-      const menu = split.querySelector<HTMLElement>('.tb-split-menu');
-      if (arrow) {
-        arrow.setAttribute('aria-haspopup', 'menu');
-        arrow.setAttribute('aria-expanded', 'false');
-        arrow.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          closeToolbarSplitMenus(document, split);
-          const open = !split.classList.contains('open');
-          setToolbarSplitOpen(split, open, {
-            focus: open && (e as MouseEvent).detail === 0 ? 'first' : undefined,
-          });
-        });
-        arrow.addEventListener('keydown', (event) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-          event.preventDefault();
-          closeToolbarSplitMenus(document, split);
-          setToolbarSplitOpen(split, true, {
-            focus: event.key === 'ArrowDown' ? 'first' : 'last',
-          });
-        });
-      }
-      split.querySelectorAll('.tb-split-item[data-cmd]').forEach(item => {
-        item.addEventListener('click', (e) => {
-          e.preventDefault();
-          setToolbarSplitOpen(split, false, { returnFocus: (e as MouseEvent).detail === 0 });
-          const cmd = (item as HTMLElement).dataset.cmd;
-          if (cmd) dispatcher.dispatch(cmd, { anchorEl: item as HTMLElement });
-        });
-      });
-      menu?.addEventListener('keydown', (event) => {
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          setToolbarSplitOpen(split, false, { returnFocus: true });
-        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          moveToolbarSplitFocus(split, target, event.key === 'ArrowDown' ? 1 : -1);
-        } else if (event.key === 'Home' || event.key === 'End') {
-          event.preventDefault();
-          const items = toolbarSplitItems(split);
-          (event.key === 'Home' ? items[0] : items.at(-1))?.focus({ preventScroll: true });
-        }
-      });
-    });
-    // 외부 클릭 시 스플릿 메뉴 닫기
-    document.addEventListener('mousedown', () => {
-      closeToolbarSplitMenus(document);
-    });
-
-    // #780: 도구 모음/서식 도구 모음 영역 mousedown 시 focus 이동 방지
-    // — 편집 영역의 텍스트 선택(cursor.anchor)이 보존되어야 서식 적용이 동작함
-    for (const id of ['icon-toolbar', 'style-bar']) {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('mousedown', (e) => {
-        if ((e.target as HTMLElement).tagName !== 'INPUT' && (e.target as HTMLElement).tagName !== 'SELECT') {
-          e.preventDefault();
-        }
-      });
-    }
+    initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor));
 
     setupFileInput();
     setupZoomControls();
@@ -1358,6 +1275,7 @@ function setupEventListeners(): void {
   eventBus.on('zoom-level-display', (zoom) => {
     const percent = Math.round((zoom as number) * 100);
     sbZoomVal().textContent = `${percent}%`;
+    document.getElementById('tb-zoom-value')!.textContent = `${percent}%`;
     const range = document.getElementById('sb-zoom-range') as HTMLInputElement | null;
     if (range) {
       range.value = String(percentToZoomSliderPosition(percent));
@@ -1526,16 +1444,13 @@ function setupEventListeners(): void {
   const hfGroup = document.querySelector('.tb-headerfooter-group') as HTMLElement | null;
   const hfLabel = hfGroup?.querySelector('.tb-hf-label') as HTMLElement | null;
   const noteGroup = document.querySelector('.tb-note-group') as HTMLElement | null;
-  const defaultTbGroups = document.querySelectorAll('#icon-toolbar .tb-scroll-track > .tb-group:not(.tb-headerfooter-group):not(.tb-note-group):not(.tb-rotate-group), #icon-toolbar .tb-scroll-track > .tb-sep');
   const scrollContainer = document.getElementById('scroll-container');
-  const styleBar = document.getElementById('style-bar');
 
   const hfLiveStatus = document.getElementById('hf-edit-status-live');
   eventBus.on('headerFooterModeChanged', (payload) => {
     const state = parseHeaderFooterModeChanged(payload);
     const isActive = state !== 'none';
     headerFooterToolbarActive = isActive;
-    iconToolbarScroller?.resetToStart();
     // 도구상자 전환
     if (hfGroup) {
       hfGroup.hidden = !isActive;
@@ -1552,11 +1467,7 @@ function setupEventListeners(): void {
           : t('ui.hfLiveStatus.editing', { p1: kind, p2: target, p3: state.sectionIdx + 1 });
       }
     }
-    defaultTbGroups.forEach((el) => {
-      (el as HTMLElement).hidden = isActive;
-    });
     syncRotateGroup();
-    // 서식 도구 모음은 머리말/꼬리말 편집 시에도 유지 (문단/글자 모양 설정 필요)
     // 본문 dimming
     if (scrollContainer) {
       if (isActive) {
@@ -1570,13 +1481,9 @@ function setupEventListeners(): void {
   eventBus.on('footnoteModeChanged', (active) => {
     const isActive = active as boolean;
     noteToolbarActive = isActive;
-    iconToolbarScroller?.resetToStart();
     if (noteGroup) {
       noteGroup.hidden = !isActive;
     }
-    defaultTbGroups.forEach((el) => {
-      (el as HTMLElement).hidden = isActive;
-    });
     syncRotateGroup();
   });
 }

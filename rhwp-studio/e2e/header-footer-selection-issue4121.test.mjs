@@ -862,7 +862,7 @@ runTest('#4121 HF 선택 반복 페이지 scroll-in 투영', async ({ page }) =>
     const handler = window.__inputHandler;
     return handler.wasm.getHeaderFooterEditTarget(handler.cursor.hfPreviewPage, false);
   });
-  await page.click('[data-cmd="page:headerfooter-close"]');
+  await page.click('#context-tools [data-cmd="page:headerfooter-close"]');
   await settle(page, 250);
   const exited = await page.evaluate(() => {
     const handler = window.__inputHandler;

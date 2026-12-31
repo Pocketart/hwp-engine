@@ -4694,8 +4694,8 @@ pub use table_layout::para_relative_float_table_lead;
 pub(crate) use utils::{
     default_outline_numbering, drawing_to_line_style, drawing_to_shape_style,
     expand_numbering_format, find_bin_data, find_bin_data_bytes, find_bin_data_index,
-    format_page_number, layout_rect_to_bbox, picture_display_size_hu, picture_flow_frame_size_hu,
-    resolve_numbering_id,
+    format_page_number, layout_rect_to_bbox, picture_content_inset, picture_data_is_unusable,
+    picture_display_size_hu, picture_flow_frame_size_hu, resolve_numbering_id,
 };
 
 #[cfg(test)]

@@ -1,0 +1,89 @@
+/* The crop mode of a picture. The layer is in #scroll-content, above the page and the selection. */
+.picture-crop {
+  position: absolute;
+  z-index: 11;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.picture-crop-full {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.picture-crop-full img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* The shadow covers all that the crop cuts away. */
+.picture-crop-window {
+  position: absolute;
+  box-shadow: 0 0 0 100000px rgb(32 32 32 / 60%);
+  outline: 1px solid rgb(255 255 255 / 90%);
+}
+
+/* The handle itself is the area for the pointer. The bars in it are the mark. */
+.picture-crop-handle {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.picture-crop-handle::before,
+.picture-crop-handle::after {
+  content: "";
+  position: absolute;
+  background: #111;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.picture-crop-handle::before { width: 18px; height: 4px; }
+.picture-crop-handle::after { width: 4px; height: 18px; }
+
+/* A corner is two bars that lie on the border of the visible part. */
+.picture-crop-nw::before,
+.picture-crop-sw::before,
+.picture-crop-nw::after,
+.picture-crop-sw::after { left: 10px; }
+.picture-crop-ne::before,
+.picture-crop-se::before,
+.picture-crop-ne::after,
+.picture-crop-se::after { right: 10px; }
+.picture-crop-nw::before,
+.picture-crop-ne::before,
+.picture-crop-nw::after,
+.picture-crop-ne::after { top: 10px; }
+.picture-crop-sw::before,
+.picture-crop-se::before,
+.picture-crop-sw::after,
+.picture-crop-se::after { bottom: 10px; }
+
+/* The second bar covers the white border of the first bar in the corner. */
+.picture-crop-nw::after { clip-path: inset(4px -1px -1px -1px); }
+.picture-crop-ne::after { clip-path: inset(4px -1px -1px -1px); }
+.picture-crop-sw::after { clip-path: inset(-1px -1px 4px -1px); }
+.picture-crop-se::after { clip-path: inset(-1px -1px 4px -1px); }
+
+/* A side is one bar. */
+.picture-crop-n::after,
+.picture-crop-s::after,
+.picture-crop-e::before,
+.picture-crop-w::before { display: none; }
+.picture-crop-n::before,
+.picture-crop-s::before { left: 5px; }
+.picture-crop-e::after,
+.picture-crop-w::after { top: 5px; }
+.picture-crop-n::before { top: 10px; }
+.picture-crop-s::before { bottom: 10px; }
+.picture-crop-w::after { left: 10px; }
+.picture-crop-e::after { right: 10px; }

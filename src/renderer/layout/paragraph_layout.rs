@@ -830,9 +830,8 @@ pub(crate) fn numbering_head_text(
 /// 줄 나눔은 문단 하나만 보고 줄을 채우므로 계수기를 가질 수 없다. 쪽 나누기 전에 여기서
 /// 번호를 정해 두면 줄 나눔(마커 폭)과 배치(그리는 번호)가 같은 문자열을 쓴다.
 ///
-/// 순서는 구역 → 문단 → 그 문단의 표 칸·머리말·꼬리말 문단(재귀)이다. 계수기는 구역을 넘어
-/// 이어진다(배치의 쪽별 재생과 같은 연속). 빈 기본 표 앵커 문단은 배치가 계수기를 진행하지 않으므로
-/// 여기서도 건너뛴다.
+/// The order is section, paragraph, then the paragraphs in its cells, text boxes, notes, headers and footers. The numbers
+/// go on in the next section. An empty paragraph that only holds a table has no number, because the layout gives it none.
 ///
 /// Returns the section and the body paragraph of each marker that is new.
 pub(crate) fn assign_numbering_markers(
@@ -840,62 +839,6 @@ pub(crate) fn assign_numbering_markers(
     styles: &ResolvedStyleSet,
 ) -> Vec<(usize, usize)> {
     let mut changed = Vec::new();
-    // 글상자는 본문의 번호 계수기를 진행하지 않는 별도 흐름이다. 다만 명시된
-    // 빈 머리도 본문 거리를 갖는다. 표시 번호를 합성하거나 본문 계수기를 바꾸지
-    // 않고 이 경우의 공통 머리 기하만 저장 줄 없는 글상자에 미리 전달한다.
-    fn visit_textbox(para: &mut Paragraph, styles: &ResolvedStyleSet, outline_id: u16) {
-        if para.line_segs.is_empty() {
-            if let Some(style) = styles.para_styles.get(para.para_shape_id as usize) {
-                if matches!(style.head_type, HeadType::Number | HeadType::Outline) {
-                    let id = resolve_numbering_id(style.head_type, style.numbering_id, outline_id);
-                    let level = usize::from(style.para_level)
-                        .min(crate::model::style::NUMBERING_LEVELS - 1);
-                    let empty_format = id
-                        .checked_sub(1)
-                        .and_then(|id| styles.numberings.get(usize::from(id)))
-                        .is_some_and(|numbering| numbering.level_formats[level].is_empty());
-                    if empty_format {
-                        if let Some((text, head)) = numbering_head_text(
-                            para,
-                            style,
-                            styles,
-                            outline_id,
-                            &mut super::NumberingState::default(),
-                        ) {
-                            para.numbering_marker = NumberingMarker::Text(text, head);
-                        }
-                    }
-                }
-            }
-        }
-        for control in &mut para.controls {
-            match control {
-                Control::Table(table) => {
-                    for cell in &mut table.cells {
-                        for child in &mut cell.paragraphs {
-                            visit_textbox(child, styles, outline_id);
-                        }
-                    }
-                }
-                Control::Shape(shape) => visit_shape(shape, styles, outline_id),
-                _ => {}
-            }
-        }
-    }
-    fn visit_shape(shape: &mut ShapeObject, styles: &ResolvedStyleSet, outline_id: u16) {
-        if let ShapeObject::Group(group) = shape {
-            for child in &mut group.children {
-                visit_shape(child, styles, outline_id);
-            }
-        } else if let Some(textbox) = shape
-            .drawing_mut()
-            .and_then(|drawing| drawing.text_box.as_mut())
-        {
-            for para in &mut textbox.paragraphs {
-                visit_textbox(para, styles, outline_id);
-            }
-        }
-    }
     let mut state = super::NumberingState::default();
     for (section_index, section) in sections.iter_mut().enumerate() {
         let outline_numbering_id = section.section_def.outline_numbering_id;
@@ -929,11 +872,6 @@ pub(crate) fn assign_numbering_markers(
                     para.numbering_marker = marker;
                     if changed.last() != Some(&(section_index, root_index)) {
                         changed.push((section_index, root_index));
-                    }
-                }
-                for control in &mut para.controls {
-                    if let Control::Shape(shape) = control {
-                        visit_shape(shape, styles, outline_numbering_id);
                     }
                 }
             });

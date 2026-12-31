@@ -1,7 +1,7 @@
 import { memoCommand, memoInsertCommand } from './memo';
 import type { CommandDef } from '../types';
 import { hyperlinkCommand, editHyperlinkCommand, removeHyperlinkCommand } from './hyperlink';
-import { PicturePropsDialog } from '@/ui/picture-props-dialog';
+import { askObjectDescription, PicturePropsDialog } from '@/ui/picture-props-dialog';
 import { ChartDataDialog } from '@/ui/chart-data-dialog';
 import { chartTargetFromSelection, matchChartRef } from '@/core/chart-data-target';
 import { EquationEditorDialog } from '@/ui/equation-editor-dialog';
@@ -25,6 +25,9 @@ import type { WasmBridge } from '@/core/wasm-bridge';
 import type { InputHandler } from '@/engine/input-handler';
 import { SetObjectPropsCommand, SetZOrderCommand, type RefreshPolicy } from '@/engine/command';
 import { getObjectProps, setObjectProps, type ObjectPropsRef } from '@/engine/object-props';
+import { setPictureWrap, type PictureWrap } from '@/engine/picture-wrap';
+import { downloadBlob } from '@/core/download';
+import { choosePictureFile, describePictureFile, pictureNameIn, pictureType, readPictureFile } from '@/core/picture-file';
 
 import { t } from '../../i18n/index.ts';
 /** 스텁 커맨드 생성 헬퍼 */
@@ -110,10 +113,8 @@ export const insertCommands: CommandDef[] = [
     label: t('command.insert.shape.label'),
     icon: 'icon-shape',
     canExecute: (ctx) => ctx.hasDocument,
-    execute(services) {
-      const anchor = document.getElementById('tb-shape');
-      if (!anchor) return;
-      showShapePicker(anchor, {
+    execute(services, params) {
+      showShapePicker(params?.anchorEl as HTMLElement | undefined, {
         onSelect(type: ShapeType) {
           const ih = services.getInputHandler();
           if (ih) ih.enterShapePlacementMode(type);
@@ -123,52 +124,14 @@ export const insertCommands: CommandDef[] = [
   },
   {
     id: 'insert:image',
+    opensDialog: true,
     label: t('command.insert.image.label'),
     icon: 'icon-image',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'image/png,image/jpeg,image/gif,image/bmp,image/webp';
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        let objectUrl = '';
-        try {
-          const data = new Uint8Array(await file.arrayBuffer());
-          const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
-          const img = new Image();
-          objectUrl = URL.createObjectURL(file);
-          await new Promise<void>((resolve, reject) => {
-            img.onload = () => {
-              if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
-                reject(new Error('이미지 크기를 확인할 수 없습니다.'));
-                return;
-              }
-              resolve();
-            };
-            img.onerror = () => reject(new Error('브라우저가 이 이미지 파일을 읽지 못했습니다.'));
-            img.src = objectUrl;
-          });
-          ih.enterImagePlacementMode(data, ext, img.naturalWidth, img.naturalHeight, file.name);
-          showToast({
-            message: t('command.insert.execute.message'),
-            durationMs: 3500,
-          });
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          console.warn('[insert:image] 이미지 준비 실패:', err);
-          showToast({
-            message: t('command.insert.execute.message.x56c45a', { p1: msg }),
-            durationMs: 6000,
-          });
-        } finally {
-          if (objectUrl) URL.revokeObjectURL(objectUrl);
-        }
-      };
-      input.click();
+      choosePictureFile((file) => void insertPictureFile(ih, file));
     },
   },
   {
@@ -305,7 +268,7 @@ export const insertCommands: CommandDef[] = [
     id: 'insert:note-close',
     label: t('command.insert.noteClose.registryLabel'),
     icon: 'icon-delete',
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: (ctx) => ctx.hasDocument && ctx.inNote !== false,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
@@ -494,14 +457,11 @@ export const insertCommands: CommandDef[] = [
           captionSpacing: Math.round(3 * 283.46),
           captionIncludeMargin: false,
         };
-        let result: any;
-        // [Task #3230] `setProps` 래퍼가 사라져 공유 라우팅을 직접 부른다. 이 경로는 종전부터
-        // 라우터를 거치지 않고 직접 적용하고 `document-changed` 를 스스로 emit 한다 —
-        // 회전/대칭과 달리 이번 변경 대상이 아니라 종전 동작 그대로 둔다.
-        result = setObjectProps(services.wasm, ref, captionProps);
-        // "그림 N " 끝 위치를 Rust가 반환
-        charOffset = result?.captionCharOffset ?? 4;
-        services.eventBus.emit('document-changed');
+        recordObjectMutation(ih, 'addCaption', (wasm) => {
+          // The engine gives the end of the first text of the caption, for example "그림 1 ".
+          const result = setObjectProps(wasm, ref, captionProps) as { captionCharOffset?: number } | undefined;
+          charOffset = result?.captionCharOffset ?? 4;
+        });
       } else {
         // 이미 캡션이 있으면 캡션 텍스트 끝에 캐럿
         try {
@@ -522,7 +482,7 @@ export const insertCommands: CommandDef[] = [
       const ih = services.getInputHandler();
       if (!ih) return;
       const ref = ih.getSelectedPictureRef();
-      if (!ref || ref.type !== 'shape') return;
+      if (!ref || !hasOrder(services, ref)) return;
       changeZOrder(ih, ref, 'front');
     },
   },
@@ -534,7 +494,7 @@ export const insertCommands: CommandDef[] = [
       const ih = services.getInputHandler();
       if (!ih) return;
       const ref = ih.getSelectedPictureRef();
-      if (!ref || ref.type !== 'shape') return;
+      if (!ref || !hasOrder(services, ref)) return;
       changeZOrder(ih, ref, 'forward');
     },
   },
@@ -546,7 +506,7 @@ export const insertCommands: CommandDef[] = [
       const ih = services.getInputHandler();
       if (!ih) return;
       const ref = ih.getSelectedPictureRef();
-      if (!ref || ref.type !== 'shape') return;
+      if (!ref || !hasOrder(services, ref)) return;
       changeZOrder(ih, ref, 'backward');
     },
   },
@@ -558,7 +518,7 @@ export const insertCommands: CommandDef[] = [
       const ih = services.getInputHandler();
       if (!ih) return;
       const ref = ih.getSelectedPictureRef();
-      if (!ref || ref.type !== 'shape') return;
+      if (!ref || !hasOrder(services, ref)) return;
       changeZOrder(ih, ref, 'back');
     },
   },
@@ -630,6 +590,80 @@ export const insertCommands: CommandDef[] = [
       } catch (err) {
         console.warn('[ungroup-shapes] 개체 풀기 실패:', err);
       }
+    },
+  },
+  {
+    id: 'insert:picture-crop',
+    label: t('command.insert.pictureCrop.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      services.getInputHandler()?.pictureCrop.toggle();
+    },
+  },
+  {
+    id: 'insert:picture-crop-reset',
+    label: t('command.insert.pictureCropReset.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      services.getInputHandler()?.pictureCrop.reset();
+    },
+  },
+  {
+    id: 'insert:picture-wrap',
+    label: t('menu.context.pictureWrap'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services, params) {
+      const ih = services.getInputHandler();
+      const ref = ih?.getSelectedPictureRef();
+      if (!ih || ref?.type !== 'image') return;
+      recordObjectMutation(ih, 'wrapPicture', (wasm) =>
+        setPictureWrap(wasm, ref, params?.wrap as PictureWrap, () => ih.getObjectBox(ref)));
+    },
+  },
+  {
+    id: 'insert:picture-replace',
+    opensDialog: true,
+    label: t('command.insert.pictureReplace.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      const ih = services.getInputHandler();
+      const ref = ih?.getSelectedPictureRef();
+      if (!ih || ref?.type !== 'image') return;
+      choosePictureFile((file) => void replacePicture(services, ih, ref, file));
+    },
+  },
+  {
+    id: 'insert:picture-save',
+    label: t('command.insert.pictureSave.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      const ref = services.getInputHandler()?.getSelectedPictureRef();
+      if (ref?.type !== 'image') return;
+      try {
+        const data = new Uint8Array(services.wasm.getPictureCropImage(ref));
+        const { ext, mime } = pictureType(data);
+        const name = pictureNameIn(String(getProps(services, ref).description ?? ''));
+        downloadBlob(new Blob([data], { type: mime }), `${name ?? t('command.insert.pictureSave.fileName')}.${ext}`);
+      } catch (err) {
+        console.warn('[insert:picture-save]', err);
+        showToast({ message: t('command.insert.pictureSave.noData'), durationMs: 6000 });
+      }
+    },
+  },
+  {
+    id: 'insert:picture-description',
+    opensDialog: true,
+    label: t('command.insert.pictureDescription.label'),
+    canExecute: (ctx) => ctx.inPictureObjectSelection,
+    execute(services) {
+      const ih = services.getInputHandler();
+      const ref = ih?.getSelectedPictureRef();
+      if (!ih || ref?.type !== 'image') return;
+      const before = String(getProps(services, ref).description ?? '');
+      askObjectDescription(before, (description) => {
+        if (description === before) return;
+        recordObjectMutation(ih, 'describePicture', (wasm) => { setObjectProps(wasm, ref, { description }); });
+      });
     },
   },
   // ─── 회전/대칭 ──────────────────────────────────
@@ -828,6 +862,47 @@ function applyRotationDelta(services: import('../types').CommandServices, delta:
   applyAbsolutePropChange(
     services, ih, ref, 'rotateObject', { rotationAngle: cur }, { rotationAngle: next },
   );
+}
+
+/** Puts a picture file at the cursor. In a header or a footer, the user chooses the place with the mouse. */
+async function insertPictureFile(ih: InputHandler, file: File): Promise<void> {
+  try {
+    const picture = await readPictureFile(file);
+    if (ih.insertPictureAtCursor({ ...picture, description: describePictureFile(picture) })) return;
+    ih.enterImagePlacementMode(picture.data, picture.ext, picture.naturalWidth, picture.naturalHeight, picture.name);
+    showToast({ message: t('command.insert.execute.message'), durationMs: 3500 });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    console.warn('[insert:image]', err);
+    showToast({ message: t('command.insert.execute.message.x56c45a', { p1: reason }), durationMs: 6000 });
+  }
+}
+
+/** Puts another file into a picture. The description stays if the user wrote it. */
+async function replacePicture(
+  services: import('../types').CommandServices, ih: InputHandler, ref: PictureRef, file: File,
+): Promise<void> {
+  try {
+    const picture = await readPictureFile(file);
+    const before = String(getProps(services, ref).description ?? '');
+    const automatic = !before || pictureNameIn(before) !== null;
+    recordObjectMutation(ih, 'replacePicture', (wasm) => {
+      wasm.replacePicture(ref, picture.data, {
+        width: picture.naturalWidth, height: picture.naturalHeight, extension: picture.ext,
+        ...(automatic ? { description: describePictureFile(picture) } : {}),
+      });
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn('[insert:picture-replace]', err);
+    showToast({ message: t('command.insert.execute.message.x56c45a', { p1: message }), durationMs: 6000 });
+  }
+}
+
+/** Shapes and the floating pictures of the body have a place in the order of the objects. */
+function hasOrder(services: import('../types').CommandServices, ref: PictureRef): boolean {
+  if (ref.type === 'shape') return true;
+  return ref.type === 'image' && !ref.cellPath?.length && !ref.headerFooter && !getProps(services, ref).treatAsChar;
 }
 
 /** horzFlip/vertFlip을 토글한다 (shape + image 지원). */

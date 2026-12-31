@@ -23,25 +23,25 @@
 #scroll-container { grid-column: 2; grid-row: 2; }
 
 /* 눈금자 교차 코너 (좌상단) */
-#ruler-corner {
-  background: var(--ruler-bg);
-  border-right: 1px solid var(--ui-border-strong);
-  border-bottom: 1px solid var(--ui-border-strong);
-}
+#ruler-corner { background: var(--doc-workspace); }
 
 /* 가로 눈금자 */
 #h-ruler {
   display: block;
-  border-bottom: 1px solid var(--ui-border-strong);
-  background: var(--ruler-bg);
+  position: relative;
+  z-index: 1;
+  background: var(--doc-workspace);
+  box-shadow: 0 1px 0 var(--ruler-line);
   cursor: default;
 }
 
 /* 세로 눈금자 */
 #v-ruler {
   display: block;
-  border-right: 1px solid var(--ui-border-strong);
-  background: var(--ruler-bg);
+  position: relative;
+  z-index: 1;
+  background: var(--doc-workspace);
+  box-shadow: 1px 0 0 var(--ruler-line);
   cursor: default;
 }
 
@@ -83,8 +83,9 @@
 #scroll-content canvas.document-page-canvas,
 #scroll-content .page-placeholder {
   box-shadow:
-    0 0 0 1px var(--ui-border-strong),
-    0 1px 4px var(--overlay-bg);
+    0 0 0 1px var(--doc-page-line),
+    0 1px 3px var(--doc-shadow),
+    0 6px 20px -8px var(--doc-shadow);
 }
 
 /* Drag & Drop */
@@ -92,11 +93,6 @@
   background: var(--ui-selected);
   outline: 3px dashed var(--focus-ring);
   outline-offset: -3px;
-}
-
-/* 머리말/꼬리말 편집 모드: 본문 영역 dimming */
-#scroll-container.hf-editing {
-  background: var(--ui-active);
 }
 
 /* HF 대표 편집: 구역 첫 쪽은 강조하고, 실제 적용 쪽은 연관 영역으로 표시한다. */

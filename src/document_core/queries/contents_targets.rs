@@ -2,15 +2,18 @@
 
 use std::collections::HashMap;
 
-use crate::document_core::queries::bookmark_query::BookmarkPlace;
+use crate::document_core::queries::bookmark_query::{BookmarkHeaderFooter, BookmarkPlace};
 use crate::document_core::DocumentCore;
 use crate::model::control::{AutoNumberType, Control, FieldType};
-use crate::model::document::Document;
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::{Caption, ObjectNumberingType};
 use crate::model::style::HeadType;
-use crate::parser::{object_category, AutoNumberCounters};
-use crate::renderer::pagination::PageItem;
+use crate::parser::{object_category, AutoNumberCounters, FileFormat};
+use crate::renderer::pagination::{FootnoteSource, PageItem};
+
+/// The two special spaces of Hancom's program, as the text of a paragraph contains them.
+const NO_BREAK_SPACE: char = '\u{a0}';
+const FIXED_SPACE: char = '\u{2007}';
 
 /// The deepest table in a table that this looks at. The outline navigation uses the same number.
 const MAX_NEST_DEPTH: usize = 8;
@@ -38,9 +41,10 @@ pub struct ContentsTarget {
     pub text: String,
     /// The number of an object. An object without a category has none.
     pub number: Option<u16>,
-    /// The spaces after the text. Hancom's program writes them into a line too. An object without a caption has one.
-    pub(crate) spaces: String,
-    /// A line can link to it. Hancom's program makes no link to a heading without an outline level.
+    /// [`Self::text`] with the spaces around it. Hancom's program writes them into a line too.
+    pub(crate) raw: String,
+    /// A line can link to it. Hancom's program makes no link to a heading without an outline level, and none to a
+    /// heading that is in the list because of its code.
     pub linked: bool,
     /// The paragraph of the heading, or the paragraph that contains the object.
     pub place: BookmarkPlace,
@@ -64,7 +68,11 @@ impl ContentsTarget {
 
     /// The text before the tab of a line.
     pub(crate) fn line_before_tab(&self) -> String {
-        self.line() + &self.spaces
+        if self.marker.is_empty() {
+            self.raw.clone()
+        } else {
+            format!("{} {}", self.marker, self.raw)
+        }
     }
 }
 
@@ -83,6 +91,8 @@ pub struct HeadingFilter {
 pub(crate) struct ShownPages {
     paragraphs: HashMap<(usize, usize), u32>,
     rows: HashMap<(usize, usize, usize), Vec<(usize, usize, u32)>>,
+    /// The first page of each footnote of the body: section, paragraph and control.
+    notes: HashMap<(usize, usize, usize), u32>,
     numbers: Vec<u32>,
 }
 
@@ -95,7 +105,25 @@ impl ShownPages {
 
 impl DocumentCore {
     pub(crate) fn shown_pages(&self) -> ShownPages {
+        let mut notes = HashMap::new();
+        for (section, result) in self.pagination.iter().enumerate() {
+            let base = self.global_page_base_for_section(section);
+            for (page, content) in result.pages.iter().enumerate() {
+                for note in &content.footnotes {
+                    if let FootnoteSource::Body {
+                        para_index,
+                        control_index,
+                    } = note.source
+                    {
+                        notes
+                            .entry((section, para_index, control_index))
+                            .or_insert(base + page as u32);
+                    }
+                }
+            }
+        }
         ShownPages {
+            notes,
             paragraphs: self.build_paragraph_page_index(),
             rows: self.build_table_row_page_index(),
             numbers: self
@@ -113,7 +141,14 @@ impl DocumentCore {
         place: &BookmarkPlace,
         control: Option<usize>,
     ) -> u32 {
-        let (section, para) = (place.section, place.para);
+        let section = place.section;
+        if let Some(header) = place.header_footer {
+            // As in Hancom's program: the page of the paragraph that contains the header.
+            let host = self.header_footer_path(place, header).ok();
+            let page = host.and_then(|(host, _)| pages.paragraphs.get(&(section, host)));
+            return pages.number(page.copied());
+        }
+        let para = place.para;
         let host = pages.paragraphs.get(&(section, para)).copied();
         let Some(&(outer, cell, cell_para)) = place.cell_path.first() else {
             let own = control.and_then(|control| {
@@ -123,6 +158,10 @@ impl DocumentCore {
             });
             return pages.number(own.or(host));
         };
+        // A footnote can be on the page after its mark.
+        if let Some(page) = pages.notes.get(&(section, para, outer)) {
+            return pages.number(Some(*page));
+        }
         let row = match self.document.sections[section].paragraphs[para]
             .controls
             .get(outer)
@@ -206,9 +245,7 @@ impl DocumentCore {
     /// each table of contents, empty headings, and paragraphs with the code "hide in the table of contents".
     ///
     /// As in Hancom's program, the category of an object decides its list, and an object without a caption is in the
-    /// list too.
-    ///
-    /// Headings come from the text and from table cells, not from text boxes, headers or notes.
+    /// list too. Headings and objects in text boxes, headers, footers and notes are in the lists.
     pub(crate) fn contents_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
         let mut found = self.collect_targets(filter);
         let pages = self.shown_pages();
@@ -221,7 +258,7 @@ impl DocumentCore {
     /// The targets of [`Self::contents_targets`] without their pages.
     pub(crate) fn collect_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
         let mut walk = Walk {
-            document: &self.document,
+            core: self,
             filter,
             numbers: AutoNumberCounters::of_objects(&self.document),
             found: Vec::new(),
@@ -234,21 +271,21 @@ impl DocumentCore {
                 cell_path: Vec::new(),
                 header_footer: None,
             };
-            walk.list(&content.paragraphs, &first, true);
+            walk.list(&content.paragraphs, &first);
         }
         walk.found
     }
 }
 
 struct Walk<'a> {
-    document: &'a Document,
+    core: &'a DocumentCore,
     filter: &'a HeadingFilter,
     numbers: AutoNumberCounters,
     found: Vec<ContentsTarget>,
 }
 
 impl Walk<'_> {
-    fn list(&mut self, paragraphs: &[Paragraph], first: &BookmarkPlace, headings: bool) {
+    fn list(&mut self, paragraphs: &[Paragraph], first: &BookmarkPlace) {
         let inside = lines_of_contents(paragraphs);
         for (index, paragraph) in paragraphs.iter().enumerate() {
             let mut place = first.clone();
@@ -256,17 +293,18 @@ impl Walk<'_> {
                 Some(entry) => entry.2 = index,
                 None => place.para = index,
             }
-            if headings && !inside[index] {
+            if !inside[index] {
                 self.heading(paragraph, &place);
             }
             for (control_index, control) in paragraph.controls.iter().enumerate() {
-                self.control(control, &place, control_index, headings);
+                self.control(control, &place, control_index);
             }
         }
     }
 
     fn heading(&mut self, paragraph: &Paragraph, place: &BookmarkPlace) {
         let shape = self
+            .core
             .document
             .doc_info
             .para_shapes
@@ -276,13 +314,16 @@ impl Walk<'_> {
             .map(|shape| shape.para_level.saturating_add(1));
         // `ignore` is true for the code "show" and false for the code "hide".
         let hidden = paragraph.title_marks.iter().any(|mark| !mark.ignore);
+        let marked =
+            self.filter.title_marks && paragraph.title_marks.iter().any(|mark| mark.ignore);
         let wanted = outline.is_some_and(|level| level <= self.filter.outline_levels)
             || self.filter.styles.contains(&paragraph.style_id)
-            || (self.filter.title_marks && paragraph.title_marks.iter().any(|mark| mark.ignore));
+            || marked;
         if hidden || !wanted {
             return;
         }
-        let (text, spaces) = text_and_spaces(paragraph);
+        let raw = heading_text(paragraph);
+        let text = raw.trim().to_string();
         if text.is_empty() {
             return;
         }
@@ -299,8 +340,8 @@ impl Walk<'_> {
             marker: marker.trim().to_string(),
             text,
             number: None,
-            spaces,
-            linked: outline.is_some(),
+            raw,
+            linked: outline.is_some() && !marked,
             place: place.clone(),
             control: None,
             id: paragraph.instance_id(),
@@ -308,24 +349,21 @@ impl Walk<'_> {
         });
     }
 
-    fn control(
-        &mut self,
-        control: &Control,
-        place: &BookmarkPlace,
-        control_index: usize,
-        headings: bool,
-    ) {
+    fn control(&mut self, control: &Control, place: &BookmarkPlace, control_index: usize) {
         let number = self.numbers.enter_object(control);
         self.object(control, number, place, control_index);
         if place.cell_path.len() >= MAX_NEST_DEPTH {
             return self.count_inside(control);
         }
+        let inside = |cell: usize| {
+            let mut inner = place.clone();
+            inner.cell_path.push((control_index, cell, 0));
+            inner
+        };
         match control {
             Control::Table(table) => {
                 for (cell, content) in table.cells.iter().enumerate() {
-                    let mut inner = place.clone();
-                    inner.cell_path.push((control_index, cell, 0));
-                    self.list(&content.paragraphs, &inner, headings);
+                    self.list(&content.paragraphs, &inside(cell));
                 }
                 self.count_caption(control);
             }
@@ -334,11 +372,35 @@ impl Walk<'_> {
                 for index in 0..shape.textbox_shape_count() {
                     let text_box = crate::document_core::helpers::get_textbox_at(shape, index);
                     if let Some(text_box) = text_box {
-                        let mut inner = place.clone();
-                        inner.cell_path.push((control_index, index, 0));
-                        self.list(&text_box.paragraphs, &inner, false);
+                        self.list(&text_box.paragraphs, &inside(index));
                     }
                 }
+            }
+            Control::Footnote(note) => self.list(&note.paragraphs, &inside(0)),
+            Control::Endnote(note) => self.list(&note.paragraphs, &inside(0)),
+            Control::Header(_) | Control::Footer(_) => {
+                let (is_header, apply_to, paragraphs) = match control {
+                    Control::Header(header) => (true, header.apply_to, &header.paragraphs),
+                    Control::Footer(footer) => (false, footer.apply_to, &footer.paragraphs),
+                    _ => unreachable!(),
+                };
+                let own = (place.para, control_index);
+                let found =
+                    self.core
+                        .find_header_footer_control(place.section, is_header, apply_to);
+                // The first header of each type has its own address.
+                let first = if place.cell_path.is_empty() && found == Some(own) {
+                    BookmarkPlace {
+                        header_footer: Some(BookmarkHeaderFooter {
+                            is_header,
+                            apply_to: crate::document_core::header_footer_apply_to_u8(apply_to),
+                        }),
+                        ..place.clone()
+                    }
+                } else {
+                    inside(0)
+                };
+                self.list(paragraphs, &first);
             }
             _ => self.count_inside(control),
         }
@@ -354,35 +416,37 @@ impl Walk<'_> {
         let Some((own, caption, id)) = object_parts(control) else {
             return;
         };
-        let text = caption
+        let raw = caption
             .into_iter()
             .flat_map(|caption| &caption.paragraphs)
-            .map(text_and_spaces)
-            .find(|(text, _)| !text.is_empty());
+            .map(|paragraph| one_line(paragraph, true))
+            .find(|text| !text.trim().is_empty());
         let kind = match object_category(control) {
             Some(ObjectNumberingType::Table) => TargetKind::Table,
             Some(ObjectNumberingType::Picture) => TargetKind::Picture,
             Some(ObjectNumberingType::Equation) => TargetKind::Equation,
-            // An object without a category has no number of its own. Its caption can have one, as in HWP 3 documents.
-            _ if text.is_some() => caption.and_then(number_kind).unwrap_or(own),
+            // An object of an HWP 3 document has no category. The number in its caption decides.
+            _ if raw.is_some() && self.core.source_format == FileFormat::Hwp3 => {
+                caption.and_then(number_kind).unwrap_or(own)
+            }
             _ => return,
         };
-        let (text, spaces) = text.unwrap_or_else(|| {
+        let raw = raw.unwrap_or_else(|| {
             let name = match kind {
                 TargetKind::Equation => "수식",
                 TargetKind::Picture => "그림",
                 _ => "표",
             };
-            (format!("{name} {}", number.unwrap_or(1)), " ".into())
+            format!("{name} {} ", number.unwrap_or(1))
         });
         self.found.push(ContentsTarget {
             kind,
             level: 1,
             style: 0,
             marker: String::new(),
-            text,
+            text: raw.trim().to_string(),
             number: number.filter(|_| object_category(control) != Some(ObjectNumberingType::None)),
-            spaces,
+            raw,
             linked: true,
             place: place.clone(),
             control: Some(control_index),
@@ -512,13 +576,14 @@ fn lines_of_contents(paragraphs: &[Paragraph]) -> Vec<bool> {
         .collect()
 }
 
-/// The text of a paragraph on one line, with the values of its automatic numbers and the text of its equations.
-pub(crate) fn shown_text(paragraph: &Paragraph) -> String {
-    text_and_spaces(paragraph).0
+/// The text of a heading as Hancom's program writes it into a line or a reference, without automatic numbers.
+pub(crate) fn heading_text(paragraph: &Paragraph) -> String {
+    one_line(paragraph, false)
 }
 
-/// The text of [`shown_text`] and the spaces after it.
-fn text_and_spaces(paragraph: &Paragraph) -> (String, String) {
+/// The text of a paragraph on one line, with the text of its equations, and with its automatic numbers if `numbers` is
+/// true. As in Hancom's program, a line break becomes a space. Tabs and special spaces go away.
+fn one_line(paragraph: &Paragraph, numbers: bool) -> String {
     let mut chars: Vec<String> = paragraph.text.chars().map(String::from).collect();
     chars.push(String::new());
     let mut before = vec![String::new(); chars.len()];
@@ -529,7 +594,11 @@ fn text_and_spaces(paragraph: &Paragraph) -> (String, String) {
     {
         let text = match control {
             Control::AutoNumber(number) => {
-                crate::renderer::composer::auto_number_projection::label(number)
+                if numbers {
+                    crate::renderer::composer::auto_number_projection::label(number)
+                } else {
+                    String::new()
+                }
             }
             Control::Equation(equation) => format!(" {} ", equation.script.trim()),
             _ => continue,
@@ -541,16 +610,11 @@ fn text_and_spaces(paragraph: &Paragraph) -> (String, String) {
             before[at].push_str(&text);
         }
     }
-    let line: String = before
+    before
         .iter()
         .zip(&chars)
         .flat_map(|(before, ch)| before.chars().chain(ch.chars()))
-        .map(|ch| match ch {
-            '\t' | '\n' | '\r' => ' ',
-            _ => ch,
-        })
-        .filter(|ch| !ch.is_control() && *ch != '\u{fffc}')
-        .collect();
-    let text = line.trim_end();
-    (text.trim_start().into(), line[text.len()..].into())
+        .map(|ch| if ch == '\n' { ' ' } else { ch })
+        .filter(|ch| !ch.is_control() && !matches!(*ch, '\u{fffc}' | NO_BREAK_SPACE | FIXED_SPACE))
+        .collect()
 }

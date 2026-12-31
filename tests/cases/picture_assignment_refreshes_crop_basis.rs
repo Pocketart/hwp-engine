@@ -109,12 +109,8 @@ fn assignment_sets_full_replacement_crop_without_resizing_the_frame() {
                     assert_eq!(&after_tail[..9], &before_tail[..9]);
                     assert_eq!(&after_tail[17..], &before_tail[17..]);
                 }
-                let mut expected = geometry(to_w, to_h);
-                if source_format == "hwpx" && format == "hwp" {
-                    // The HWPX-to-HWP adapter deliberately emits the HWP zero
-                    // size sentinel. The full replacement crop must still survive.
-                    expected.1 = None;
-                }
+                // HWP gets the full size too. Without it, the next program has no scale for the crop.
+                let expected = geometry(to_w, to_h);
                 assert_eq!(picture(&reopened), expected, "{source_format} → {format}");
                 assert_eq!(
                     reopened

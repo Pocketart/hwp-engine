@@ -1,4 +1,4 @@
-import type { CommandDef } from '../types';
+import type { CommandDef, EditorContext } from '../types';
 import type { DocumentPosition } from '@/core/types';
 import { PageSetupDialog } from '@/ui/page-setup-dialog';
 import { PageBorderDialog } from '@/ui/page-border-dialog';
@@ -217,6 +217,9 @@ function applyHfTemplate(
   setTimeout(() => textarea?.focus(), 50);
 }
 
+/** A host without this value in its context keeps the command. */
+const inHeaderFooter = (ctx: EditorContext) => ctx.hasDocument && ctx.inHeaderFooter !== false;
+
 export const pageCommands: CommandDef[] = [
   {
     id: 'page:setup',
@@ -268,7 +271,7 @@ export const pageCommands: CommandDef[] = [
   {
     id: 'page:headerfooter-close',
     label: t('command.page.headerfooterClose.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
@@ -296,7 +299,7 @@ export const pageCommands: CommandDef[] = [
   {
     id: 'page:headerfooter-delete',
     label: t('command.page.headerfooterDelete.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
@@ -327,7 +330,7 @@ export const pageCommands: CommandDef[] = [
   {
     id: 'page:headerfooter-prev',
     label: t('command.page.headerfooterPrev.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) {
       navigateHeaderFooter(services, -1);
     },
@@ -335,7 +338,7 @@ export const pageCommands: CommandDef[] = [
   {
     id: 'page:headerfooter-next',
     label: t('command.page.headerfooterNext.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) {
       navigateHeaderFooter(services, 1);
     },
@@ -423,19 +426,19 @@ export const pageCommands: CommandDef[] = [
   {
     id: 'page:insert-field-pagenum',
     label: t('command.page.insertFieldPagenum.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) { insertHfField(services, 1); },
   },
   {
     id: 'page:insert-field-totalpage',
     label: t('command.page.insertFieldTotalpage.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) { insertHfField(services, 2); },
   },
   {
     id: 'page:insert-field-filename',
     label: t('command.page.insertFieldFilename.registryLabel'),
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: inHeaderFooter,
     execute(services) { insertHfField(services, 3); },
   },
   // ─── 머리말/꼬리말 마당 (템플릿) ─────────────────────

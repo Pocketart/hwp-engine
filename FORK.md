@@ -83,12 +83,25 @@ Each change of the engine is one commit with a test that fails without it. The f
 | After a Return or a page break before a heading, the links and the cross references to it named the empty line before it | Done | `f3b47c9ef7`: `a_heading_keeps_its_references_after_a_return_before_it` | Not checked |
 | The number in the caption of an equation was 0 after a save as HWP | Done | `f92f652f44`: `the_caption_of_an_equation_has_its_number` | Not checked |
 | New objects and paragraphs had the numbers 1 to 8. The dialog for cross references in Hancom's program does not accept a target with such a number | Done | `e6dd6f3fce`: `new_numbers_are_large_enough_for_hancom` | Not checked |
+| A heading in a text box, a footnote or an endnote did not count, so the numbers after it were too low. A text box did not show the number of a heading | Done | `9a674254c3`: `a_heading_in_a_text_box_has_its_number_and_the_next_one_goes_on` | Not checked |
+| A drag of a corner changed the ratio of a picture. A corner keeps the ratio now, and Shift makes the width and the height free, also in the middle of a drag. Shapes and charts stay free, but not in a selection with a picture | Done | `rhwp-studio/tests/picture-resize.test.ts`, `rhwp-studio/e2e/picture-resize-ratio.test.mjs` | Yes |
+| The frame and the handles of a turned picture did not lie on the picture, and a new size gave it a wrong ratio | Done | `turned_picture_size.rs`, `rhwp-studio/e2e/picture-rotate-selection.test.mjs` | Yes |
+| After a new size of a picture, the file had a scale of 1. A new picture had the number of another one and its shown size as the original size. The file now has the values that Hancom's program writes | Done | `picture_scale_in_file.rs` | Yes |
+| A change of one picture in an opened document moved other text, because the engine did not use the saved positions of the page after it. A cell also lost its own height. Now a change of the look moves nothing, and a new size moves the rest of the page by no more than the change | Done | `picture_settings_keep_places.rs` | Yes |
+| A larger picture in the text of a cell covered the text around it | Done | `picture_settings_keep_places.rs` | Yes |
+| Pictures behind the text and in front of it were painted in the order of the text, not in the order that the file stores | Done | `picture_order_and_replace.rs` | Yes |
+| If a new table was longer than a page, its last rows were on no page. A new table continues on the next page now | Done | `new_table_page_break.rs` | Yes |
+| A picture with the wrap "square" moves no text if its place is on the paper and not at its paragraph | Known | | No |
+| A picture that left the text with the wrap "top and bottom" covered a line of its paragraph | Done | `picture_between_lines.rs` | Yes |
+| In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
+| A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
 | In 2 of 5,000 random documents with long tables, 6 of 848,729 lines are on no page. In one more, a line is on top of another line | Known | | Not checked |
 | In 138 of these 5,000 documents, 449 lines are at the end of a page and again at the start of the next page | Known | | Not checked |
 | In Chrome on macOS, Korean letters lose their top strokes if the font file `HBatang.TTF` of Hancom is installed. The file stores wrong boxes for 10,749 of 11,172 letters, and Chrome cuts each letter to its box. The engine uses this font if the font of a document is missing. `HDotum.TTF` has the same wrong boxes | Known | | Not checked |
+| The number of a paragraph in a footnote or an endnote counts, but the page does not show it | Known | | Not checked |
 | A row that is not higher than a page keeps its height after most of its text was deleted. The table can then have too many pages | Known | | Not checked |
 | After an edit in a cell, some pages differ from those of a full layout. In 27,340 random edits of short samples, 1,513 in 197 documents do. In 10 documents, the number of pages is different | Known | | Not checked |
 | One letter at the start gives some documents one page more. 34 of 88 sample documents have the page count of Hancom's program after it. Before the repairs there were 26 | Known | | Not checked |
@@ -169,6 +182,19 @@ Each change of the engine is one commit with a test that fails without it. The f
 | In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 2.0 ms, and 0.2 ms in other documents | Known | | | Not checked |
 | An edit normalizes only the paragraphs near it, also in a document whose saved lines do not start again on each page | Done | A Return, 82 pages, together with the row about the pages after an edit: 16.2 → 1.9 ms. Normalized paragraphs: 839 → 9 | `fde235f4f4`: `an_edit_normalizes_few_paragraphs_without_saved_lines` | Not checked |
 
+## The interface of the editor
+
+The model is a plain word processor in the browser. The names, the menus and the shortcuts of Hancom's program stay.
+
+| What | State | Test | In rhwp |
+| --- | --- | --- | --- |
+| A switch automatic / light / dark in the top bar. All colors, corners and heights are tokens of `base.css` and `brand.css`. The two other skins are only sets of colors now | Done | `e2e/theme-switch.test.mjs`, `tests/theme-skin.test.ts` | In a submenu |
+| The name of the document above the menus. A click changes it, and the text beside it says if the document is saved. The menus work with F10 and the arrow keys, and each command is in a menu. All icons are our own drawings in `src/icons` | Done | `e2e/top-bar.test.mjs`, `tests/every-command-stays.test.ts`, `tests/menu-position.test.ts`, `tests/document-name.test.ts` | No name, no keys. The icons were like those of Hancom's program |
+| One toolbar in place of two rows, from the search of the menus to "clear format". It has the style, the script, the font, the size and the line spacing in percent. What does not fit goes into the panel "More tools". New: indent, clear format, a palette for the letters and any line spacing | Done | `e2e/toolbar.test.mjs`, `tests/toolbar-layout.test.ts`, `e2e/responsive.test.mjs` | Two rows with buttons to scroll |
+| A panel at the left with the headings of the document. Most real documents have no outline styles. For them, the panel finds signs such as "제1장", "Ⅰ.", "□" and numbers in small tables: 229 headings of 252 pages in 11 ms. It reads the document only after a pause in the edits | Done | `e2e/outline-panel.test.mjs`, `tests/document-outline.test.ts` | No |
+| The tools of a table show only while the caret is in a table, and no other tool moves. The rulers, the border of the page and the status bar are quiet. A ruler shows only the page, and its numbers stand between the lines | Done | `e2e/context-tools.test.mjs`, `tests/context-tools.test.ts`, `tests/ruler-label-geometry.test.ts` | No table tools. Dark lines around the rulers |
+| The dark theme is near black, and its greys have no tint. Each text has the contrast of WCAG AA on each surface. The dialogs have the same quiet frame as the panels, without a colored title | Done | `tests/dark-theme.test.ts` | No |
+
 ## Additions
 
 | What | State | Commit | In rhwp |
@@ -189,8 +215,16 @@ Each change of the engine is one commit with a test that fails without it. The f
 | One command measures the speed, and it uses the saved times of rhwp and HWP. A full run: about 50 → 4 minutes. With the longest document only: 25 seconds | Done | `measure/run.mjs`, `measure/cases` | No |
 | The comparison of all pages with the PDFs of Hancom, for two builds: about 15 → 3 minutes, with the same results. It leaves out the names of fonts before it searches a page, and it keeps the result of each page that does not change | Done | `measure/layout.py` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
-| A table of contents from the headings, and lists of the tables, pictures and equations. An update keeps the place and the format. It is equal to the one of HWP for Mac 12.30.0 in four of its files, and in a report of 120 pages with 178 lines | Done | `cb6869d06f` `af9adf7b52` `1f0f5aad10`: `table_of_contents.rs`, `contents_and_references_of_hancom.rs` | Not checked |
+| A table of contents from the headings, and lists of the tables, pictures and equations. An update keeps the place and the format. The lists also have the headings and objects in cells, text boxes, headers and notes. The result is equal to the one of HWP for Mac 12.30.0 in seven of its files, and in a report of 120 pages with 178 lines | Done | `cb6869d06f` `af9adf7b52` `1f0f5aad10` `df6d39cc64` `3783b287dc`: `table_of_contents.rs`, `contents_and_references_of_hancom.rs` | Not checked |
 | Cross references to headings, tables, pictures, equations, notes and bookmarks: the page, the number, the text, or above and below. An update of all references of a document. 26 new references are equal to those of HWP for Mac 12.30.0, one for each choice in its window | Done | `bce216f6fa` `9caa46ad28` `499746a57e`: `cross_references.rs`, `contents_and_references_of_hancom.rs`, `contents-and-references.test.mjs` | Not checked |
+| Crop of a picture in the editor (`자르기`), also in cells, text boxes, headers and footers. The file keeps the full picture, so that a crop can become larger again | Done | `picture_crop.rs`, `rhwp-studio/e2e/picture-crop.test.mjs`, `picture-crop-places.test.mjs` | No |
+| A pasted, dropped or inserted picture goes into the text at the cursor, also in a table cell. `insertPicture` does the same if it gets no place on the paper | Done | `inline_picture.rs`, `rhwp-studio/e2e/picture-in-text.test.mjs` | No, it floats |
+| A right-click menu for pictures: crop, replace, save, text wrap, order, rotation, caption and description. The paste command of the menus works in a web page | Done | `picture_order_and_replace.rs`, `rhwp-studio/e2e/picture-context-menu.test.mjs` | No |
+| The text that other programs get from a copy did not have the text in tables, text boxes and captions. A selected table gave only the word `[표]`. The text has all of it now, with a tab between two cells | Done | `copied_text_has_objects.rs` | Yes |
+| Copy without formatting (Ctrl+Shift+C) and paste without formatting (Ctrl+Shift+V), in the Edit menu and in the right-click menus. The pasted text gets the format of its place, in one step of the history. Hancom's program has no command for the copy | Done | `rhwp-studio/e2e/plain-text-clipboard.test.mjs` | No |
+| Text that a user pasted while the cursor was in a footnote went into the body. It goes into the footnote now, without its format | Done | `rhwp-studio/e2e/paste-in-footnote.test.mjs` | Yes |
+| If the user made or opened a document while the cursor was in a footnote, a header or a footer, the text that the user typed went nowhere | Done | `rhwp-studio/e2e/new-document-leaves-the-footnote.test.mjs` | Yes |
+| New documents, tables, text boxes, headers and footers are left-aligned, not justified. The text of an opened document does not change. `setNewTextAlignment("")` gives the way of Hancom's program | Done | `new_text_alignment.rs`, `rhwp-studio/e2e/new-text-alignment.test.mjs` | No |
 
 ## What this fork does not have
 
@@ -204,5 +238,7 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - The parts of the PDF package `pdf_oxide` that the import does not use: the converters for Office files, the writer, the
   signatures, and the interfaces for C, Python and JavaScript. An old `zip` package with known security problems went with them.
 - The module `render_backend`, a common interface for the drawing code that nothing used.
+- The AI panel of the editor, which sent parts of a document to a provider with the key of the user. The editor deletes a key
+  that the panel stored in the browser (`tests/no-ai-panel.test.ts`).
 
 If you need one of these, use [rhwp](https://github.com/edwardkim/rhwp).

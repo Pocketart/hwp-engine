@@ -524,6 +524,42 @@ const fixtures: PatchFixture[] = [
     },
   },
   {
+    name: 'a crop makes the frame smaller and keeps the scale',
+    objectType: 'image',
+    props: pictureProps({ width: 12000, height: 6000, originalWidth: 12000, originalHeight: 6000 }),
+    update(form) {
+      form.common.width = '42.33';
+      form.common.height = '21.17';
+      form.image = {
+        ...form.image,
+        scale: { x: '100.00', y: '100.00' },
+        fullSize: { width: 24000, height: 12000 },
+        // 6000 of 24000 units from the left. The top and the bottom stay.
+        crop: { left: '21.17', top: '0.00', right: '0.00', bottom: '0.00' },
+      };
+    },
+    expected: { cropLeft: 6001, width: 9000 },
+  },
+  {
+    name: 'an unchanged crop with values between two hundredths of a millimetre stays as it is',
+    objectType: 'image',
+    props: pictureProps({
+      width: 7501, height: 2249, originalWidth: 12000, originalHeight: 6000,
+      cropLeft: 6001, cropTop: 1499, cropRight: 3001, cropBottom: 6001,
+    }),
+    update(form) {
+      form.common.width = '26.46';
+      form.common.height = '7.93';
+      form.image = {
+        ...form.image,
+        scale: { x: '62.51', y: '37.48' },
+        fullSize: { width: 24000, height: 12000 },
+        crop: { left: '21.17', top: '5.29', right: '10.59', bottom: '21.17' },
+      };
+    },
+    expected: {},
+  },
+  {
     name: 'Original picture effect normalizes to existing RealPic without a diff',
     objectType: 'image',
     update(form) {

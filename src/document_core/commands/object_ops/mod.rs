@@ -11,15 +11,21 @@ mod connector;
 mod equation;
 /// 각주 모양 탭의 조회·적용과 각주 번호 맞추기.
 mod footnote_shape;
+mod inline_picture;
 mod note;
 mod picture;
+mod picture_crop;
 mod picture_inline_migration;
+mod picture_paint;
+mod picture_place;
+mod picture_replace;
 /// 개체 속성 JSON 입구 검사 (#9019).
 mod props_check;
 mod shape;
 mod table;
 mod table_creation;
 
+pub(crate) use picture_place::PictureCellHeights;
 pub use table_creation::{TableColumnWidths, TableCreationOptions};
 
 /// 그림 속성을 검사하고 setter에 전달할 정규화 JSON을 반환한다 (#9019).

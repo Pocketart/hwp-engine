@@ -2,6 +2,7 @@
 
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
+use crate::model::shape::{CommonObjAttr, TextWrap, VertRelTo};
 use crate::model::{control::Control, paragraph::Paragraph, shape::ShapeObject};
 use crate::renderer::composer::{reflow_line_segs, ParagraphBox};
 use crate::renderer::style_resolver::ResolvedStyleSet;
@@ -15,6 +16,38 @@ pub(super) fn reflow_text_host(
     // 개체의 줄 참여가 바뀌었으므로 이전 줄 소속도 현재 입력의 캐시가 아니다.
     para.invalidate_layout_inputs();
     reflow_line_segs(para, frame, styles, dpi);
+}
+
+/// Does this picture push the lines of its own paragraph down?
+pub(super) fn pushes_own_lines(common: &CommonObjAttr) -> bool {
+    !common.treat_as_char
+        && common.text_wrap == TextWrap::TopAndBottom
+        && common.vert_rel_to == VertRelTo::Para
+}
+
+/// Moves the mark of a picture to the start of its paragraph. The answer says if it was at another place.
+///
+/// A picture with the wrap "top and bottom" pushes only the lines after its mark down. It covers a line before it.
+pub(super) fn move_mark_to_start(para: &mut Paragraph, control_idx: usize) -> bool {
+    let places = para.control_text_positions();
+    let Some((&place, before)) = places.get(..=control_idx).and_then(<[usize]>::split_last) else {
+        return false;
+    };
+    // An object before it in the text would change its number. The numbers name objects for the callers.
+    if place == 0 || before.iter().any(|&place| place > 0) || !para.field_ranges.is_empty() {
+        return false;
+    }
+    para.align_ctrl_data_records();
+    let data = para.ctrl_data_records[control_idx].take();
+    let picture = para.remove_control(control_idx);
+    let bit = para.control_mask;
+    para.controls.insert(control_idx, picture);
+    para.ctrl_data_records.insert(control_idx, data);
+    para.shift_for_inline_control_insert(control_idx, 0);
+    para.char_count += 8;
+    para.control_mask = bit | 1 << 11;
+    para.has_para_text = true;
+    true
 }
 
 impl DocumentCore {

@@ -1,11 +1,8 @@
-/* ── /커맨드 팔레트 ─────────────────────────────────── */
-
+/* The search of all commands (ui/command-palette.ts) */
 .cp-overlay {
   position: fixed;
   inset: 0;
   z-index: 9000;
-  /* 배경 클릭으로 닫기 전용 — 반투명하지 않음 */
-  background: transparent;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -13,98 +10,86 @@
 }
 
 .cp-panel {
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border-light);
-  border-radius: 8px;
-  box-shadow: var(--shadow-dialog);
-  width: 480px;
-  max-height: 420px;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 16px));
+  max-height: min(460px, calc(100vh - 96px));
   overflow: hidden;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--ui-surface);
+  box-shadow: var(--shadow-dialog);
 }
 
-/* 입력 영역 */
+.cp-overlay.at-button > .cp-panel { position: absolute; }
+
 .cp-input-wrap {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--ui-border-subtle);
-  background: var(--ui-surface-raised);
-}
-
-.cp-slash {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-text-hint);
-  user-select: none;
-  flex-shrink: 0;
+  color: var(--color-text-muted);
 }
 
 .cp-input {
   flex: 1;
+  min-width: 0;
+  padding: 0;
   border: none;
   outline: none;
   background: transparent;
-  font-size: 14px;
   color: var(--color-text);
-  padding: 0;
-  min-width: 0;
+  font: inherit;
+  font-size: var(--font-size-lg);
 }
 
-.cp-input::placeholder {
-  color: var(--color-text-placeholder);
-}
+.cp-input::placeholder { color: var(--color-text-placeholder); }
 
-/* 결과 목록 */
-.cp-list {
-  overflow-y: auto;
-  max-height: 360px;
-  padding: 4px 0;
-}
+.cp-list { padding: 6px; overflow-y: auto; scrollbar-width: thin; }
 
 .cp-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 7px 14px;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-md);
   cursor: pointer;
-  gap: 12px;
-  border-radius: 4px;
-  margin: 0 4px;
 }
 
-.cp-item:hover,
-.cp-item--selected {
-  background: var(--ui-selected);
-}
+.cp-item > .icon { color: var(--color-text-muted); }
+/* A command without an icon keeps the place of one. */
+.cp-item > .icon:not([class*='icon-']) { background: none; }
+.cp-item--selected { background: var(--ui-hover); }
+.cp-item[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 
 .cp-item-label {
-  font-size: 13px;
-  color: var(--color-text);
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  color: var(--color-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.cp-item-place,
 .cp-item-shortcut {
-  font-size: 11px;
+  flex: none;
   color: var(--color-text-hint);
-  background: var(--ui-surface-raised);
-  border: 1px solid var(--ui-border-light);
-  border-radius: 3px;
-  padding: 1px 5px;
+  font-size: var(--font-size-base);
   white-space: nowrap;
-  flex-shrink: 0;
-  font-family: 'Consolas', 'Menlo', monospace;
 }
+
+.cp-item-shortcut { min-width: 40px; text-align: right; }
 
 .cp-empty {
   padding: 16px 14px;
-  font-size: 13px;
-  color: var(--color-text-placeholder);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
   text-align: center;
 }

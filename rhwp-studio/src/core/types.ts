@@ -590,6 +590,9 @@ export interface ControlLayoutItem {
   y: number;
   w: number;
   h: number;
+  /** The size of a turned picture before its rotation. `x`, `y`, `w` and `h` are then the box around it. */
+  unrotatedW?: number;
+  unrotatedH?: number;
   secIdx?: number;
   paraIdx?: number;
   controlIdx?: number;

@@ -1012,6 +1012,23 @@ impl HwpDocument {
         HwpDocument { core }
     }
 
+    /// The alignment of the text in a new document, table, text box, header and footer: `left` (the default), `justify`,
+    /// `center` or `right`. An empty string is the way of Hancom's program: a new document is justified, and a new
+    /// object takes the alignment of the paragraph at the cursor.
+    #[wasm_bindgen(js_name = setNewTextAlignment)]
+    pub fn set_new_text_alignment(&mut self, alignment: &str) -> Result<(), JsValue> {
+        use crate::model::style::Alignment;
+        self.set_new_text_alignment_native(match alignment {
+            "" => None,
+            "left" => Some(Alignment::Left),
+            "justify" => Some(Alignment::Justify),
+            "center" => Some(Alignment::Center),
+            "right" => Some(Alignment::Right),
+            _ => return Err(JsValue::from_str("The alignment is not known")),
+        });
+        Ok(())
+    }
+
     /// 내장 템플릿에서 빈 문서를 생성한다.
     ///
     /// saved/blank2010.hwp를 WASM 바이너리에 포함하여 유효한 HWP 문서를 즉시 생성.
@@ -5771,23 +5788,16 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
-    /// 커서 위치에 그림을 삽입한다.
+    /// Inserts a picture. `cell_path_json` names a table cell or a text box, and `[]` is the body.
     ///
-    /// image_data: 이미지 바이너리 데이터 (PNG/JPG/GIF/BMP 등)
-    /// width, height: HWPUNIT 단위 크기
-    /// extension: 파일 확장자 (jpg, png 등)
+    /// Without a place on the page, the picture goes into the text at `char_offset`, as one large letter. This is
+    /// also so in a table cell. The result is `{"ok":true,"paraIdx":N,"controlIdx":N,"logicalOffset":N}`. In a cell,
+    /// `controlIdx` is the number in the paragraph of the cell, for `setCellPicturePropertiesByPath`.
     ///
-    /// 반환:
-    /// - 본문 inline: `{"ok":true,"paraIdx":<N>,"controlIdx":0}`
-    /// - 셀 floating (#1151): `{"ok":true,"paraIdx":<table_para>,"controlIdx":<new_sibling_idx>}`
+    /// `paper_offset_x_hu` and `paper_offset_y_hu` give a place on the paper. Then the picture floats there, also over a
+    /// table. The result is `{"ok":true,"paraIdx":N,"controlIdx":N}` with the paragraph in the body.
     ///
-    /// `cell_path_json` 이 빈 문자열 또는 `"[]"` 면 본문 inline 삽입. 그 외에는
-    /// 표 셀 영역에 floating picture (한컴 정합) 로 삽입한다.
-    /// 예: `[{"controlIndex":0,"cellIndex":2,"cellParaIndex":0}]`
-    /// [Task #1151 v8 결함 C] `paper_offset_x_hu / paper_offset_y_hu` 는 사용자가 셀 안에
-    /// 클릭/드래그한 위치 (paper-relative HU). studio 의 finishImagePlacement 가 drag 좌표를
-    /// 변환하여 전달. JS 측에서 `undefined` 전달 시 (또는 음수) wasm 이 셀 좌상단을 default 사용
-    /// — 기존 동작 호환.
+    /// `width` and `height` are in HWPUNIT, `extension` is that of the file, for example `png`.
     #[wasm_bindgen(js_name = insertPicture)]
     #[allow(clippy::too_many_arguments)]
     pub fn insert_picture(
@@ -5812,6 +5822,21 @@ impl HwpDocument {
             } else {
                 DocumentCore::parse_cell_path(cell_path_json).map_err(JsValue::from)?
             };
+        if paper_offset_x_hu.is_none() && paper_offset_y_hu.is_none() {
+            return self
+                .insert_picture_in_text_native(
+                    section_idx as usize,
+                    para_idx as usize,
+                    &cell_path,
+                    char_offset as usize,
+                    image_data,
+                    (width, height),
+                    (natural_width_px, natural_height_px),
+                    extension,
+                    description,
+                )
+                .map_err(|e| e.into());
+        }
         self.insert_picture_native(
             section_idx as usize,
             para_idx as usize,
@@ -5936,21 +5961,15 @@ impl HwpDocument {
         let natural_height_px = json_u32(options_json, "naturalHeightPx").unwrap_or(0);
         let extension = json_str(options_json, "extension").unwrap_or_default();
         let description = json_str(options_json, "description").unwrap_or_default();
-        // paperOffset 은 키 부재 시 None(셀 좌상단 default) — positional 의 Option 동작과 동일.
+        // Without these keys, the picture goes into the text, as with `insertPicture`.
         let paper_offset_x_hu = json_i32(options_json, "paperOffsetXHu");
         let paper_offset_y_hu = json_i32(options_json, "paperOffsetYHu");
 
-        let cell_path: Vec<(usize, usize, usize)> =
-            if cell_path_json.is_empty() || cell_path_json == "[]" {
-                Vec::new()
-            } else {
-                DocumentCore::parse_cell_path(&cell_path_json).map_err(JsValue::from)?
-            };
-        self.insert_picture_native(
-            section_idx as usize,
-            para_idx as usize,
-            char_offset as usize,
-            &cell_path,
+        self.insert_picture(
+            section_idx,
+            para_idx,
+            char_offset,
+            &cell_path_json,
             image_data,
             width,
             height,
@@ -5961,7 +5980,6 @@ impl HwpDocument {
             paper_offset_x_hu,
             paper_offset_y_hu,
         )
-        .map_err(|e| e.into())
     }
 
     /// [Task #2230] 기존 Picture 컨트롤에 이미지를 지정한다 — 그림 미지정
@@ -6741,7 +6759,7 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
-    /// Shape z-order 변경
+    /// Moves a shape or a floating picture of the body in the order of the objects.
     /// operation: "front" | "back" | "forward" | "backward"
     /// 반환: `{"ok":true,"zOrder":N,"moves":[{"ppi","ci","before","after"}...]}`
     /// [#5769 후속] moves 는 실제로 대입된 (대상+교환 이웃) before/after 쌍이다 —
@@ -9815,6 +9833,96 @@ impl HwpDocument {
     #[wasm_bindgen(js_name = discardPictureTransform)]
     pub fn discard_picture_transform(&mut self, id: u32) {
         self.discard_picture_transform_native(id);
+    }
+
+    /// The full size and the crop of a picture as JSON, or the `reason` why it cannot get a crop.
+    #[wasm_bindgen(js_name = getPictureCrop)]
+    pub fn get_picture_crop(&self, target_json: &str) -> Result<String, JsValue> {
+        self.get_picture_crop_native(target_json)
+            .map_err(|e| e.into())
+    }
+
+    /// The full picture, also its cropped parts, in a format that a browser can show.
+    #[wasm_bindgen(js_name = getPictureCropImage)]
+    pub fn get_picture_crop_image(&self, target_json: &str) -> Result<Vec<u8>, JsValue> {
+        self.get_picture_crop_image_native(target_json)
+            .map_err(|e| e.into())
+    }
+
+    /// Cuts a picture. The visible part keeps its scale and its place, and the file keeps the full picture.
+    #[wasm_bindgen(js_name = cropPicture)]
+    pub fn crop_picture(&mut self, target_json: &str, crop_json: &str) -> Result<String, JsValue> {
+        self.crop_picture_native(target_json, crop_json)
+            .map_err(|e| e.into())
+    }
+
+    /// Puts another image into a picture. The new image keeps its ratio and fits in the old frame.
+    ///
+    /// `image_json`: `{"width","height"}` in pixels, `"extension"` and, if it changes, `"description"`.
+    #[wasm_bindgen(js_name = replacePicture)]
+    pub fn replace_picture(
+        &mut self,
+        target_json: &str,
+        image_json: &str,
+        image: &[u8],
+    ) -> Result<String, JsValue> {
+        self.replace_picture_native(target_json, image_json, image)
+            .map_err(|e| e.into())
+    }
+
+    /// Puts a picture into the text at the caret, as one large letter. `path_json` names the cell or the text box,
+    /// and `[]` is the body. `caret` counts letters and inline objects.
+    ///
+    /// The picture gets smaller if the line or the page has no room for its own size.
+    /// Returns `{"ok":true,"paraIdx":N,"controlIdx":N,"logicalOffset":N}`, with the caret after the picture.
+    #[wasm_bindgen(js_name = insertInlinePicture)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_inline_picture(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        path_json: &str,
+        caret: u32,
+        image: &[u8],
+        natural_width_px: u32,
+        natural_height_px: u32,
+        extension: &str,
+        description: &str,
+    ) -> Result<String, JsValue> {
+        let path = parse_cell_path_arg(path_json)?;
+        self.insert_inline_picture_native(
+            section_idx as usize,
+            para_idx as usize,
+            &path,
+            caret as usize,
+            image,
+            (natural_width_px, natural_height_px),
+            extension,
+            description,
+        )
+        .map_err(|e| e.into())
+    }
+
+    /// Puts the copied picture into the text at the caret, with its crop and its other settings. The arguments
+    /// and the result are as in `insertInlinePicture`.
+    ///
+    /// Returns `{"ok":false}` if no picture was copied, or if a floating picture goes to the body.
+    #[wasm_bindgen(js_name = pastePictureInText)]
+    pub fn paste_picture_in_text(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        path_json: &str,
+        caret: u32,
+    ) -> Result<String, JsValue> {
+        let path = parse_cell_path_arg(path_json)?;
+        self.paste_picture_in_text_native(
+            section_idx as usize,
+            para_idx as usize,
+            &path,
+            caret as usize,
+        )
+        .map_err(|e| e.into())
     }
 
     /// 캡처한 구역 raw 를 되돌린다 — old 속성 재적용(재무효화) **뒤** 에 불린다 (#5769 Stage 4).

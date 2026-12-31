@@ -183,12 +183,8 @@ async function getParaShapeStyles(page) {
 }
 
 async function openBulletPopup(page) {
-  await page.evaluate(() => {
-    const button = document.getElementById('tb-bullet');
-    if (!button) throw new Error('글머리표 toolbar 버튼을 찾을 수 없습니다');
-    button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-  });
-  await delay(150);
+  await page.click('#tb-bullet');
+  await page.waitForSelector('.bullet-popup button', { visible: true, timeout: 5000 });
 }
 
 async function getBulletPopupStyles(page) {
@@ -210,16 +206,12 @@ async function getBulletPopupStyles(page) {
 }
 
 async function closeBulletPopup(page) {
-  await page.evaluate(() => document.querySelector('.bullet-popup')?.remove());
+  await page.click('#tb-bullet');
   await delay(100);
 }
 
 async function openTableQuickGrid(page) {
-  await page.evaluate(() => {
-    const button = document.querySelector('button[data-cmd="table:create"]');
-    if (!button) throw new Error('표 만들기 toolbar 버튼을 찾을 수 없습니다');
-    button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-  });
+  await page.click('#toolbar [data-cmd="table:create"]');
   await delay(150);
 }
 

@@ -4751,8 +4751,24 @@ pub(crate) fn compute_image_crop_src(
             return (0.0, 0.0, img_w_px, img_h_px);
         }
     }
+    let (scale_x, scale_y) = image_crop_scale(crop_hu, crop_reference_size, img_w_px, img_h_px);
+    let src_x = cl as f64 / scale_x;
+    let src_y = ct as f64 / scale_y;
+    let src_w = (cr - cl) as f64 / scale_x;
+    let src_h = (cb - ct) as f64 / scale_y;
+    (src_x, src_y, src_w, src_h)
+}
+
+/// The crop units for one pixel of the picture, for the width and for the height.
+pub(crate) fn image_crop_scale(
+    crop_hu: (i32, i32, i32, i32),
+    crop_reference_size: Option<(u32, u32)>,
+    img_w_px: f64,
+    img_h_px: f64,
+) -> (f64, f64) {
+    let (cl, ct, cr, cb) = crop_hu;
     const HU_PER_PX: f64 = 75.0;
-    let (scale_x, scale_y) = crop_reference_size
+    crop_reference_size
         .filter(|(w, h)| *w > 0 && *h > 0 && img_w_px > 0.0 && img_h_px > 0.0)
         .map(|(w, h)| (w as f64 / img_w_px, h as f64 / img_h_px))
         .filter(|(sx, sy)| sx.is_finite() && sy.is_finite() && *sx > 0.0 && *sy > 0.0)
@@ -4783,12 +4799,7 @@ pub(crate) fn compute_image_crop_src(
             let within = |end: i32, img_px: f64| f64::from(end) / scale <= img_px + 1.0;
             (within(cr, img_w_px) && within(cb, img_h_px)).then_some((scale, scale))
         })
-        .unwrap_or((HU_PER_PX, HU_PER_PX));
-    let src_x = cl as f64 / scale_x;
-    let src_y = ct as f64 / scale_y;
-    let src_w = (cr - cl) as f64 / scale_x;
-    let src_h = (cb - ct) as f64 / scale_y;
-    (src_x, src_y, src_w, src_h)
+        .unwrap_or((HU_PER_PX, HU_PER_PX))
 }
 
 pub(crate) fn parse_image_dimensions(data: &[u8]) -> Option<(u32, u32)> {

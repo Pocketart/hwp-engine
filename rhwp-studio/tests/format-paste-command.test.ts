@@ -55,5 +55,6 @@ test('모양 붙여넣기 UI와 컨텍스트 상태 경로가 유지되어야 �
   assert.match(inputHandler, /hasCopiedFormat\(\):\s*boolean/);
   assert.match(inputHandler, /performFormatPaste\(\):\s*void/);
   assert.equal((inputHandler.match(/commandId:\s*'edit:format-paste'/g) ?? []).length, 2);
-  assert.match(commandPalette, /hasCopiedFormat:\s*false/);
+  // The search asks the dispatcher, which knows if there is a copied format.
+  assert.match(commandPalette, /dispatcher\.isEnabled\(/);
 });

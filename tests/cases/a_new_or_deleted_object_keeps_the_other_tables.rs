@@ -1,4 +1,4 @@
-//! A new, changed or deleted table or picture gives work only for its own paragraph and for paragraphs that move.
+//! A new, changed or deleted table, picture or table of contents gives work only for its own paragraph and for paragraphs that move.
 //! The other tables of a long document keep their measurements. The oracle for the pages is a full layout.
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -6,7 +6,9 @@ use random_edits::{full, is_same, page};
 use rhwp::diagnostics::perf_counters::{
     thread_body_paragraphs_composed, thread_tables_measured, WorkCounters,
 };
+use rhwp::document_core::ContentsOptions;
 use rhwp::model::control::Control;
+use rhwp::model::style::HeadType;
 use rhwp::DocumentCore;
 
 #[path = "../../measure/random_edits.rs"]
@@ -95,6 +97,16 @@ fn insert_picture(doc: &mut DocumentCore, (s, p): (usize, usize)) {
     .unwrap();
 }
 
+/// Puts a picture into the text, as one large letter.
+fn insert_picture_in_text(doc: &mut DocumentCore, (s, p): (usize, usize)) {
+    let picture = std::fs::read("samples/images/san-serif.jpg").unwrap();
+    let size = (14_000, 9_000);
+    let text = &doc.document().sections[s].paragraphs[p].text;
+    let offset = text.chars().count().min(2);
+    doc.insert_picture_in_text_native(s, p, &[], offset, &picture, size, (700, 450), "jpg", "")
+        .unwrap();
+}
+
 #[test]
 fn one_edit_in_a_long_document() {
     let mut doc = open("samples/issue10455/cheonan-waste-plan-full-252p.hwp");
@@ -128,6 +140,13 @@ fn one_edit_in_a_long_document() {
         doc.delete_picture_control_native(s, host, control).unwrap();
     });
     assert_eq!(deleted, [1, 0], "a deleted picture");
+
+    let [composed, tables] = work(&mut doc, |doc| insert_picture_in_text(doc, place));
+    assert!(
+        composed <= 20,
+        "a picture in the text composes {composed} paragraphs"
+    );
+    assert_eq!(tables, 0, "a picture in the text measures no table");
 }
 
 #[test]
@@ -196,4 +215,91 @@ fn a_new_table_in_different_documents() {
             assert_full_layout(&doc, &format!("{path}: a deleted table near paragraph {p}"));
         }
     }
+}
+
+#[test]
+fn a_picture_in_the_text_of_different_documents() {
+    for path in [
+        REPORT,
+        "samples/issue8080/overlay_table_beside_title.hwp",
+        "samples/issue10142/donghae_collection_deferral_notice.hwp",
+        "samples/issue8435/156618114-logo-textbox-offset.hwpx",
+        "samples/k-water-rfp-2024.hwp",
+    ] {
+        let mut doc = open(path);
+        for place @ (_, p) in plain(&doc, 3) {
+            insert_picture_in_text(&mut doc, place);
+            assert_full_layout(&doc, &format!("{path}: a picture near paragraph {p}"));
+        }
+        let mut doc = open(path);
+        let places = plain(&doc, 3);
+        doc.begin_batch_native().unwrap();
+        for place in places {
+            insert_picture_in_text(&mut doc, place);
+        }
+        doc.end_batch_native().unwrap();
+        assert_full_layout(&doc, &format!("{path}: pictures in a batch"));
+    }
+}
+
+#[test]
+fn a_table_of_contents_in_a_long_document() {
+    let mut doc = open("samples/issue8483/report.hwp");
+    let all = ContentsOptions {
+        tables: true,
+        pictures: true,
+        equations: true,
+        ..ContentsOptions::default()
+    };
+    let last = doc.document().sections[0].paragraphs.len() - 1;
+    for para in [last, 0] {
+        let mut lines = 0;
+        let [composed, tables] = work(&mut doc, |doc| {
+            let made = doc
+                .create_table_of_contents_native(0, para, 0, &all)
+                .unwrap();
+            lines = (made.end_para - made.para) as u64;
+        });
+        assert!(
+            composed <= lines + 20,
+            "{lines} lines compose {composed} paragraphs"
+        );
+        assert_eq!(tables, 0, "a table of contents measures no table");
+        assert_full_layout(&doc, "a new table of contents");
+    }
+
+    let shapes = &doc.document().doc_info.para_shapes;
+    let headings: Vec<usize> = doc.document().sections[0]
+        .paragraphs
+        .iter()
+        .enumerate()
+        .filter(|(_, paragraph)| {
+            let shape = &shapes[paragraph.para_shape_id as usize];
+            shape.head_type == HeadType::Outline && paragraph.text.chars().count() > 2
+        })
+        .map(|(index, _)| index)
+        .collect();
+    let heading = headings[headings.len() / 2];
+    let field = doc.tables_of_contents_native()[0].field_id;
+    let update = |doc: &mut DocumentCore, changed: usize, added: usize| {
+        work(doc, |doc| {
+            let report = doc.update_table_of_contents_native(field).unwrap();
+            assert_eq!(
+                (report.changed, report.added.len()),
+                (changed, added),
+                "{report:?}"
+            );
+        })
+    };
+    assert_eq!(update(&mut doc, 0, 0), [0, 0], "no change");
+    doc.insert_text_native(0, heading, 1, "새").unwrap();
+    assert_eq!(update(&mut doc, 1, 0), [1, 0], "another text");
+    assert_full_layout(&doc, "another text");
+    doc.split_paragraph_native(0, heading, 1, None).unwrap();
+    let [composed, tables] = update(&mut doc, 1, 1);
+    assert!(
+        composed <= 240 && tables == 0,
+        "one more line: {composed} paragraphs, {tables} tables"
+    );
+    assert_full_layout(&doc, "one more line");
 }

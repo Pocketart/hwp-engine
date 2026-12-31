@@ -2,205 +2,325 @@ import type { EventBus } from '@/core/event-bus';
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { CommandRegistry } from '@/command/registry';
 import { syncMenuShortcutLabels } from './menu-shortcut-labels';
+import { placeMenu } from './menu-position';
 
-/**
- * 메뉴바 드롭다운 컨트롤러
- *
- * - 메뉴 타이틀 클릭 → 드롭다운 토글
- * - 열린 상태에서 다른 메뉴 hover → 자동 전환
- * - 바깥 클릭 / Escape → 닫기
- * - 항목 클릭 → CommandDispatcher 경유 실행
- * - 드롭다운 열릴 때 컨텍스트 감응 활성/비활성 갱신
- */
 /** MenuBar 옵션 */
 export interface MenuBarOptions {
   /** 드롭다운 메뉴가 열릴 때 호출 (동적 하위 항목 렌더 등). menuName = data-menu 값. */
   onMenuOpen?: (menuName: string, menuEl: HTMLElement) => void;
 }
 
+const ITEMS = ':scope > .md-item, :scope > .md-sub';
+/** A submenu stays open for this time after the pointer leaves it, so that a diagonal movement reaches it. */
+const SUBMENU_DELAY = 160;
+
+/**
+ * The menus of the top bar. index.html declares them, and this class gives them their behavior:
+ *
+ * - The mouse opens a menu, and the pointer changes to the next one. The text keeps its focus and its selection.
+ * - F10 goes to the menus. Arrow keys, Enter, Escape and the first letter of an item work as in a program of the system.
+ *   While a menu is open, no key reaches the text.
+ * - A command that is not possible now is gray.
+ */
 export class MenuBar {
-  private menuItems: HTMLElement[];
+  private readonly menus: HTMLElement[];
   private openMenu: HTMLElement | null = null;
-  private onMenuOpen?: (menuName: string, menuEl: HTMLElement) => void;
+  private returnFocus: HTMLElement | null = null;
+  private submenuTimer = 0;
 
   constructor(
     private container: HTMLElement,
     private eventBus: EventBus,
     private dispatcher: CommandDispatcher,
     registry: CommandRegistry,
-    options: MenuBarOptions = {},
+    private options: MenuBarOptions = {},
   ) {
-    this.onMenuOpen = options.onMenuOpen;
-    this.menuItems = Array.from(container.querySelectorAll('.menu-item'));
+    this.menus = Array.from(container.querySelectorAll<HTMLElement>('.menu-item'));
     syncMenuShortcutLabels(container, registry);
-    this.setupTitleClicks();
-    this.setupTitleHover();
-    this.setupSubmenuHover();
-    this.setupItemClicks();
-    this.setupOutsideClose();
-    this.setupKeyboardClose();
+    this.setupRoles();
+    this.setupPointer();
+    document.addEventListener('keydown', (event) => this.onKeyDown(event), true);
+    window.addEventListener('resize', () => this.closeAll());
   }
 
-  /** 메뉴 타이틀 클릭 → 드롭다운 토글 */
-  private setupTitleClicks(): void {
-    for (const item of this.menuItems) {
-      const title = item.querySelector('.menu-title') as HTMLElement;
-      if (!title) continue;
-      title.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        if (this.openMenu === item) {
-          this.closeAll();
-        } else {
-          this.closeAll();
-          item.classList.add('open');
-          this.openMenu = item;
-          this.updateMenuStates(item);
-          this.onMenuOpen?.(item.dataset.menu ?? '', item);
-        }
+  private setupRoles(): void {
+    this.container.querySelector('.menu-list')?.setAttribute('role', 'menubar');
+    this.menus.forEach((menu, index) => {
+      const title = titleOf(menu);
+      title.setAttribute('role', 'menuitem');
+      title.setAttribute('aria-haspopup', 'menu');
+      title.setAttribute('aria-expanded', 'false');
+      title.tabIndex = index === 0 ? 0 : -1;
+      prepare(menu.querySelector<HTMLElement>('.menu-dropdown'), title.textContent);
+    });
+  }
+
+  private setupPointer(): void {
+    for (const menu of this.menus) {
+      const title = titleOf(menu);
+      title.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        if (this.openMenu === menu) this.closeAll();
+        else this.open(menu);
       });
-    }
-  }
-
-  /** 열린 상태에서 다른 메뉴 hover → 자동 전환 */
-  private setupTitleHover(): void {
-    for (const item of this.menuItems) {
-      const title = item.querySelector('.menu-title') as HTMLElement;
-      if (!title) continue;
       title.addEventListener('mouseenter', () => {
-        if (this.openMenu && this.openMenu !== item) {
-          this.closeAll();
-          item.classList.add('open');
-          this.openMenu = item;
-          this.updateMenuStates(item);
-          this.onMenuOpen?.(item.dataset.menu ?? '', item);
-        }
+        if (this.openMenu && this.openMenu !== menu) this.open(menu);
       });
     }
-  }
-
-  private setupSubmenuHover(): void {
-    for (const submenu of this.container.querySelectorAll<HTMLDetailsElement>('details.md-sub')) {
-      let openedByHover = false;
-      submenu.addEventListener('pointerenter', event => {
-        if (event.pointerType !== 'mouse' || submenu.open || submenu.classList.contains('disabled')) return;
-        openedByHover = true;
-        submenu.open = true;
-      });
-      submenu.addEventListener('pointerleave', event => {
-        if (event.pointerType !== 'mouse' || !openedByHover) return;
-        openedByHover = false;
-        if (!submenu.querySelector(':focus-visible')) submenu.open = false;
-      });
-      submenu.querySelector('summary')?.addEventListener('click', event => {
-        // 마우스로 이미 펼친 항목을 클릭해도 닫히지 않는다. 터치와 키보드는 기본 동작을 쓴다.
-        if (submenu.classList.contains('disabled') || (event.detail > 0 && openedByHover && submenu.open)) {
-          event.preventDefault();
-        } else {
-          openedByHover = false;
-        }
-      });
-    }
-  }
-
-  /** 드롭다운 항목·메뉴바 직접 버튼 클릭 → 커맨드 디스패치 + 닫기 */
-  private setupItemClicks(): void {
-    this.container.addEventListener('click', (e) => {
-      const target = (e.target as HTMLElement).closest(
-        '.md-item[data-cmd], .menu-command[data-cmd]',
-      ) as HTMLElement;
-      if (!target) return;
-      if (target.classList.contains('disabled')) return;
-
-      const cmd = target.dataset.cmd;
-      if (cmd) {
-        // data-* 속성을 params로 변환 (data-cmd 제외)
-        const params: Record<string, unknown> = { anchorEl: target };
-        for (const [key, val] of Object.entries(target.dataset)) {
-          if (key !== 'cmd') params[key] = val;
-        }
-        this.dispatcher.dispatch(cmd, params);
-      }
-      this.closeAll();
+    // The text keeps the focus, also after a click on a line between two items.
+    this.container.addEventListener('mousedown', (event) => event.preventDefault());
+    this.container.addEventListener('pointerover', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      const item = (event.target as Element).closest<HTMLElement>('.md-item, .md-sub');
+      if (item) this.pointAt(item);
     });
-  }
-
-  /** 바깥 클릭 → 닫기 */
-  private setupOutsideClose(): void {
-    document.addEventListener('mousedown', (e) => {
-      if (!this.openMenu) return;
-      if (!this.container.contains(e.target as Node)) {
-        this.closeAll();
-      }
-    });
-  }
-
-  /** 메뉴 열린 상태 키보드 처리: Escape 닫기 + 단일 키 hotkey 항목 활성 (#792) */
-  private setupKeyboardClose(): void {
-    document.addEventListener('keydown', (e) => {
-      if (!this.openMenu) return;
-      if (e.key === 'Escape') {
-        this.closeAll();
+    this.container.addEventListener('click', (event) => {
+      const target = event.target as Element;
+      const item = target.closest<HTMLElement>('.md-item');
+      if (item) {
+        if (item.dataset.cmd) this.run(item);
         return;
       }
-      // 메뉴 열린 상태에서 단일 키 (modifier 없음) → shortcutLabel 매칭
-      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-      if (e.key.length !== 1) return;
-      const key = e.key.toUpperCase();
-      const items = this.openMenu.querySelectorAll('.md-item[data-cmd]:not(.disabled)');
-      for (const item of items) {
-        const shortcut = item.querySelector('.md-shortcut');
-        if (shortcut && shortcut.textContent?.toUpperCase() === key) {
-          e.preventDefault();
-          const el = item as HTMLElement;
-          const cmd = el.dataset.cmd;
-          if (cmd) {
-            const params: Record<string, unknown> = { anchorEl: item };
-            for (const [k, v] of Object.entries(el.dataset)) {
-              if (k !== 'cmd') params[k] = v;
-            }
-            this.dispatcher.dispatch(cmd, params);
-          }
-          this.closeAll();
-          return;
-        }
-      }
+      const sub = target.closest<HTMLElement>('.md-sub');
+      if (!sub || target.closest('.md-sub-panel') !== sub.closest('.md-sub-panel')) return;
+      const byMouse = (event as PointerEvent).pointerType === 'mouse';
+      if (sub.classList.contains('open') && !byMouse) this.closeSubmenus(sub);
+      else this.openSubmenu(sub);
+    });
+    document.addEventListener('mousedown', (event) => {
+      if (this.openMenu && !this.container.contains(event.target as Node)) this.closeAll();
     });
   }
 
-  /** 드롭다운 열릴 때 항목별 활성/비활성 상태를 컨텍스트 기반으로 갱신 */
-  private updateMenuStates(menuElement: HTMLElement): void {
-    // 일반 항목
-    const items = menuElement.querySelectorAll('.md-item[data-cmd]');
-    for (const item of items) {
-      const el = item as HTMLElement;
-      const cmdId = el.dataset.cmd!;
-      const enabled = this.dispatcher.isEnabled(cmdId);
-      el.classList.toggle('disabled', !enabled);
-      if (el instanceof HTMLButtonElement) el.disabled = !enabled;
-      if (cmdId === 'file:save') {
-        el.removeAttribute('title');
-      }
+  /** Opens the submenu under the pointer, and closes the others of the same menu after a short time. */
+  private pointAt(item: HTMLElement): void {
+    window.clearTimeout(this.submenuTimer);
+    if (item.classList.contains('md-sub') && !item.classList.contains('disabled')) {
+      this.openSubmenu(item);
+      return;
     }
-    // 서브메뉴 컨테이너: 하위 항목 중 활성이 하나라도 있으면 서브메뉴도 활성
-    const subs = menuElement.querySelectorAll('.md-sub');
-    for (const sub of subs) {
-      const subItems = sub.querySelectorAll('.md-item[data-cmd]');
-      let anyEnabled = false;
-      for (const si of subItems) {
-        if (!si.classList.contains('disabled')) {
-          anyEnabled = true;
-          break;
-        }
-      }
-      sub.classList.toggle('disabled', !anyEnabled);
+    const others = item.parentElement?.querySelectorAll<HTMLElement>(':scope > .md-sub.open') ?? [];
+    this.submenuTimer = window.setTimeout(() => others.forEach((sub) => this.closeSubmenus(sub)), SUBMENU_DELAY);
+  }
+
+  private open(menu: HTMLElement): void {
+    this.closeAll();
+    this.openMenu = menu;
+    menu.classList.add('open');
+    titleOf(menu).setAttribute('aria-expanded', 'true');
+    this.updateMenuStates(menu);
+    this.options.onMenuOpen?.(menu.dataset.menu ?? '', menu);
+    placeMenu(menu.querySelector<HTMLElement>('.menu-dropdown')!, titleOf(menu), 'below');
+  }
+
+  private openSubmenu(sub: HTMLElement): void {
+    if (sub.classList.contains('disabled') || sub.classList.contains('open')) return;
+    sub.parentElement?.querySelectorAll<HTMLElement>(':scope > .md-sub.open').forEach((other) => this.closeSubmenus(other));
+    const panel = panelOf(sub);
+    prepare(panel, sub.querySelector('.md-label')?.textContent);
+    sub.classList.add('open');
+    sub.setAttribute('aria-expanded', 'true');
+    if (panel) placeMenu(panel, sub, 'beside');
+  }
+
+  private closeSubmenus(root: HTMLElement): void {
+    for (const sub of [root, ...root.querySelectorAll<HTMLElement>('.md-sub.open')]) {
+      if (!sub.classList.contains('md-sub')) continue;
+      sub.classList.remove('open');
+      sub.setAttribute('aria-expanded', 'false');
     }
   }
 
   private closeAll(): void {
-    this.openMenu?.querySelectorAll<HTMLDetailsElement>('details.md-sub[open]').forEach(sub => {
-      sub.open = false;
-    });
-    this.openMenu?.classList.remove('open');
+    window.clearTimeout(this.submenuTimer);
+    if (!this.openMenu) return;
+    this.closeSubmenus(this.openMenu);
+    this.openMenu.classList.remove('open');
+    titleOf(this.openMenu).setAttribute('aria-expanded', 'false');
     this.openMenu = null;
   }
+
+  private run(item: HTMLElement, byKey = false): void {
+    if (item.classList.contains('disabled')) return;
+    const { cmd, ...data } = item.dataset;
+    if (byKey) this.leave();
+    if (cmd) this.dispatcher.dispatch(cmd, { anchorEl: item, ...data });
+    else item.click();
+    this.closeAll();
+  }
+
+  /** Gives the focus back to the place that had it before F10, for example the text. */
+  private leave(): void {
+    if (this.container.contains(document.activeElement)) {
+      if (this.returnFocus?.isConnected) this.returnFocus.focus({ preventScroll: true });
+      else (document.activeElement as HTMLElement).blur();
+    }
+    this.returnFocus = null;
+  }
+
+  private focus(item: HTMLElement | null | undefined): void {
+    if (!item) return;
+    if (!this.container.contains(document.activeElement)) {
+      this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    if (item.classList.contains('menu-title')) {
+      for (const menu of this.menus) titleOf(menu).tabIndex = titleOf(menu) === item ? 0 : -1;
+    }
+    item.focus({ preventScroll: true });
+    if (!item.classList.contains('menu-title')) item.scrollIntoView({ block: 'nearest' });
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    const inBar = this.container.contains(document.activeElement);
+    if (!this.openMenu && !inBar) {
+      if (event.key !== 'F10' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (document.querySelector('.modal-overlay') || this.container.offsetParent === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.focus(titleOf(this.menus[0]));
+      return;
+    }
+    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (this.handleKey(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  /** Returns true if the menus used the key. */
+  private handleKey(key: string): boolean {
+    const active = document.activeElement as HTMLElement | null;
+    const item = active?.closest<HTMLElement>('.md-item, .md-sub') ?? null;
+    const panel = item?.parentElement ?? this.openMenu?.querySelector<HTMLElement>('.menu-dropdown') ?? null;
+    const atTitle = this.menus.find((menu) => titleOf(menu) === active);
+    const current = this.openMenu ?? atTitle ?? this.menus[0];
+
+    if (key === 'Tab') {
+      this.closeAll();
+      this.leave();
+      return true;
+    }
+    if (key === 'Escape' || key === 'F10') {
+      const sub = item?.closest<HTMLElement>('.md-sub-panel')?.closest<HTMLElement>('.md-sub');
+      if (sub && key === 'Escape') {
+        this.closeSubmenus(sub);
+        this.focus(sub);
+      } else {
+        this.closeAll();
+        this.leave();
+      }
+      return true;
+    }
+    if (!this.openMenu) {
+      if (key === 'ArrowRight' || key === 'ArrowLeft') this.focus(titleOf(this.neighbor(current, key === 'ArrowRight' ? 1 : -1)));
+      else if (key === 'Home') this.focus(titleOf(this.menus[0]));
+      else if (key === 'End') this.focus(titleOf(this.menus[this.menus.length - 1]));
+      else if (key === 'ArrowDown' || key === 'Enter' || key === ' ') this.openWithFocus(current, 0);
+      else if (key === 'ArrowUp') this.openWithFocus(current, -1);
+      else return false;
+      return true;
+    }
+
+    const items = panel ? usableItems(panel) : [];
+    const index = item ? items.indexOf(item) : -1;
+    if (key === 'ArrowDown') this.focus(items[(index + 1) % items.length]);
+    else if (key === 'ArrowUp') this.focus(items.at(Math.max(index, 0) - 1));
+    else if (key === 'Home') this.focus(items[0]);
+    else if (key === 'End') this.focus(items[items.length - 1]);
+    else if (key === 'ArrowRight') {
+      if (item?.classList.contains('md-sub')) this.enterSubmenu(item);
+      else this.openWithFocus(this.neighbor(current, 1), item ? 0 : null);
+    } else if (key === 'ArrowLeft') {
+      const sub = panel?.closest<HTMLElement>('.md-sub');
+      if (sub) {
+        this.closeSubmenus(sub);
+        this.focus(sub);
+      } else this.openWithFocus(this.neighbor(current, -1), item ? 0 : null);
+    } else if (key === 'Enter' || key === ' ') {
+      if (!item) return false;
+      if (item.classList.contains('md-sub')) this.enterSubmenu(item);
+      else this.run(item, true);
+    } else if (key.length === 1) return this.handleLetter(key, items, index);
+    else return false;
+    return true;
+  }
+
+  /** A letter that is the shortcut of an item runs it (S divides a cell). Another letter goes to the next item with it. */
+  private handleLetter(key: string, items: HTMLElement[], index: number): boolean {
+    const letter = key.toUpperCase();
+    const all = this.openMenu!.querySelectorAll<HTMLElement>('.md-item[data-cmd]:not(.disabled)');
+    const byShortcut = Array.from(all).find((item) => item.querySelector('.md-shortcut')?.textContent?.toUpperCase() === letter);
+    if (byShortcut) {
+      this.run(byShortcut, true);
+      return true;
+    }
+    if (index < 0) return false;
+    const after = [...items.slice(index + 1), ...items.slice(0, index + 1)];
+    this.focus(after.find((item) => {
+      const label = item.querySelector('.md-label')?.textContent?.trim().toUpperCase() ?? '';
+      return label.startsWith(letter) || label.includes(`(${letter})`);
+    }));
+    return true;
+  }
+
+  private neighbor(menu: HTMLElement, step: number): HTMLElement {
+    return this.menus[(this.menus.indexOf(menu) + step + this.menus.length) % this.menus.length];
+  }
+
+  private openWithFocus(menu: HTMLElement, position: number | null): void {
+    this.open(menu);
+    if (position === null) return;
+    this.focus(titleOf(menu));
+    this.focus(usableItems(menu.querySelector<HTMLElement>('.menu-dropdown')!).at(position));
+  }
+
+  private enterSubmenu(sub: HTMLElement): void {
+    this.openSubmenu(sub);
+    const panel = panelOf(sub);
+    if (panel) this.focus(usableItems(panel)[0]);
+  }
+
+  /** 드롭다운 열릴 때 항목별 활성/비활성 상태를 컨텍스트 기반으로 갱신 */
+  private updateMenuStates(menu: HTMLElement): void {
+    prepare(menu.querySelector<HTMLElement>('.menu-dropdown'), titleOf(menu).textContent);
+    for (const item of menu.querySelectorAll<HTMLElement>('.md-item[data-cmd]')) {
+      setEnabled(item, this.dispatcher.isEnabled(item.dataset.cmd!));
+    }
+    // 서브메뉴 컨테이너: 하위 항목 중 활성이 하나라도 있으면 서브메뉴도 활성
+    for (const sub of menu.querySelectorAll<HTMLElement>('.md-sub')) {
+      setEnabled(sub, sub.querySelector('.md-item[data-cmd]:not(.disabled)') !== null);
+    }
+  }
+}
+
+function titleOf(menu: HTMLElement): HTMLElement {
+  return menu.querySelector<HTMLElement>('.menu-title')!;
+}
+
+function panelOf(sub: HTMLElement): HTMLElement | null {
+  return sub.querySelector<HTMLElement>(':scope > .md-sub-panel');
+}
+
+function usableItems(panel: HTMLElement): HTMLElement[] {
+  return Array.from(panel.querySelectorAll<HTMLElement>(ITEMS)).filter((item) => !item.classList.contains('disabled'));
+}
+
+function setEnabled(item: HTMLElement, enabled: boolean): void {
+  item.classList.toggle('disabled', !enabled);
+  item.setAttribute('aria-disabled', String(!enabled));
+}
+
+/** Roles for assistive technology. The code can add items later, so each open does this again. */
+function prepare(panel: HTMLElement | null, name: string | null | undefined): void {
+  if (!panel) return;
+  panel.setAttribute('role', 'menu');
+  if (name) panel.setAttribute('aria-label', name.trim());
+  for (const item of panel.querySelectorAll<HTMLElement>(ITEMS)) {
+    if (!item.hasAttribute('role')) item.setAttribute('role', 'menuitem');
+    item.tabIndex = -1;
+    if (!item.classList.contains('md-sub')) continue;
+    item.setAttribute('aria-haspopup', 'menu');
+    if (!item.hasAttribute('aria-expanded')) item.setAttribute('aria-expanded', 'false');
+  }
+  panel.querySelectorAll(':scope > .md-sep').forEach((line) => line.setAttribute('role', 'separator'));
 }

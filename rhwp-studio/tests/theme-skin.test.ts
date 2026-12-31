@@ -61,7 +61,7 @@ for (const { skin, file } of OPT_IN_SKINS) {
   });
 }
 
-test('보기 메뉴는 기본(클래식) 스킨 항목을 노출한다', () => {
+test('보기 메뉴는 기본 스킨 항목을 노출한다', () => {
   const html = source('index.html');
   assert.match(html, /data-cmd="view:skin-default"[^>]*data-theme-skin-choice="default"/);
 });
@@ -86,24 +86,20 @@ test('스킨 CSS 는 하드코딩 색 폴백 없이 토큰만 참조한다 (다�
   }
 });
 
-test('올드스쿨 스킨은 다크 모드용 베벨 토큰을 별도로 정의한다', () => {
-  const css = source('src/styles/theme-oldschool.css');
-  const darkBlock = css.match(
-    /:root\[data-theme-skin="oldschool"\]\[data-theme-effective="dark"\]\s*\{([\s\S]*?)\}/,
-  );
-  assert.ok(darkBlock, '다크 전용 --os-* 블록이 있어야 한다');
-  // 라이트 블록이 정의한 스킨 로컬 토큰은 다크에서도 모두 정의되어야 한다.
-  for (const token of ['--os-chrome', '--os-bevel-light', '--os-bevel-dark', '--os-bevel-darker']) {
-    assert.match(darkBlock[1], new RegExp(`${token}\\s*:`), `다크 블록에 ${token} 누락`);
+test('a skin is a set of colors: each rule is for :root and sets tokens only', () => {
+  for (const { file } of OPT_IN_SKINS) {
+    const css = source(file).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      assert.match(selector.trim(), /^:root\S*$/, `${file}: a rule for one control`);
+      for (const line of body.split(';').map((part) => part.trim()).filter(Boolean)) {
+        assert.match(line, /^--[a-z0-9-]+:/, `${file}: ${line}`);
+      }
+    }
   }
 });
 
-test('올드스쿨 스킨의 단일 행 서식 바는 양쪽 베벨을 포함해 36px을 유지한다', () => {
-  const oldschool = source('src/styles/theme-oldschool.css');
-  const styleBar = source('src/styles/style-bar.css');
-  assert.match(oldschool, /--style-bar-full-padding-top:\s*2px/);
-  assert.match(
-    styleBar,
-    /@media \(min-width: 808px\)[\s\S]*padding:\s*var\(--style-bar-full-padding-top, 3px\) 8px 3px 14px/,
-  );
+test('the colors that theme-init.js gives to the browser before the first paint are those of the tokens', () => {
+  const [light, dark] = source('src/styles/base.css').split(':root[data-theme-effective="dark"]');
+  const token = (css: string) => css.match(/--ui-bg-light:\s*(#[0-9a-f]{6})/)?.[1];
+  assert.match(source('public/theme-init.js'), new RegExp(`'dark' \\? '${token(dark)}' : '${token(light)}'`));
 });

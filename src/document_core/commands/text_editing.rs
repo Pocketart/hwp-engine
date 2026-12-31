@@ -1149,7 +1149,6 @@ impl DocumentCore {
         self.measured_sections = std::mem::take(&mut staged.measured_sections);
         self.dirty_paragraphs = std::mem::take(&mut staged.dirty_paragraphs);
         self.para_column_map = std::mem::take(&mut staged.para_column_map);
-        self.para_offset = std::mem::take(&mut staged.para_offset);
         self.pending_pagination_job = None;
         self.deferred_pagination_descriptor = None;
         self.invalidate_page_tree_cache();

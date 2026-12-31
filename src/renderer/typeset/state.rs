@@ -842,11 +842,7 @@ impl TypesetState {
 
     /// The place of the saved position 0 on this page, in pixels from the top of the column. The text after
     /// a table comes from the same origin, so a table with another one leaves an empty space.
-    fn saved_zero(
-        &self,
-        paragraphs: &[crate::model::paragraph::Paragraph],
-        para_index: usize,
-    ) -> f64 {
+    fn saved_zero(&self, paragraphs: &Body, para_index: usize) -> f64 {
         let px = |origin| crate::renderer::hwpunit_to_px(origin, self.data.layout.dpi);
         super::stored_reset_ownership::accepted_source_prefix_origin(self, paragraphs, para_index)
             .map(|origin| -px(origin))

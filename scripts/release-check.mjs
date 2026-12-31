@@ -2,11 +2,12 @@
 // Opens documents in Chrome with the files that scripts/release.mjs made, as Ntocc does it: in ordinary workers.
 //
 //   (cd rhwp-studio && npm ci)      # once, for puppeteer-core
-//   node scripts/release-check.mjs [--old FOLDER] [--every N] [--save FILE]
+//   node scripts/release-check.mjs [--old FOLDER] [--every N | --only TEXT] [--save FILE] [--jobs N]
 //
-// It opens each Nth document in `samples`, else each 20th. It counts the pages, paints the first and the last page, and reads
-// the text. FOLDER has the files of the last release and their viewer.js and reader.js. Then it shows the documents that are
-// different. FILE gets all answers as JSON. CHROME is the program of Chrome, if it is not in the usual place.
+// It opens each Nth document in `samples`, else each 20th, or all documents with TEXT in their name. 4 documents are open at
+// the same time, or N. It counts the pages, paints the first and the last page, and reads the text. FOLDER has the files of
+// the last release and their viewer.js and reader.js. Then it shows the documents that are different. FILE gets all answers
+// as JSON. CHROME is the program of Chrome, if it is not in the usual place.
 // It fails if the engine stops, or if one of its answers to a good document is an error that the last release did not have.
 import fs from 'node:fs'
 import http from 'node:http'
@@ -18,7 +19,8 @@ import { brotliDecompressSync } from 'node:zlib'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const option = (name, other) => { const i = process.argv.indexOf(name); return i < 0 ? other : process.argv[i + 1] }
 const folders = { now: path.join(ROOT, 'output/release'), old: option('--old') }
-const every = Number(option('--every', 20))
+const only = option('--only')?.normalize('NFC')
+const every = Number(option('--every', only ? 1 : 20))
 
 /** Runs in a worker after the JavaScript of the viewer or the reader. */
 function work() {
@@ -87,29 +89,35 @@ const executablePath = process.env.CHROME ?? '/Applications/Google Chrome.app/Co
 const puppeteer = createRequire(path.join(ROOT, 'rhwp-studio/package.json'))('puppeteer-core')
 const browser = await puppeteer.launch({ executablePath, headless: true, protocolTimeout: 600000 })
 const samples = fs.readdirSync(path.join(ROOT, 'samples'), { recursive: true }).filter((f) => /\.hwpx?$/i.test(f)).sort()
-  .filter((_, i) => i % every === 0).map((f) => `samples/${f}`)
+  .filter((f) => !only || f.normalize('NFC').includes(only)).filter((_, i) => i % every === 0).map((f) => `samples/${f}`)
 const wrong = []
 const answers = {}
 const count = { documents: samples.length, pages: 0, opened: 0, refused: 0, different: 0 }
 const time = { now: 0, old: 0 }
-try {
-  const page = await browser.newPage()
-  await page.goto(`http://127.0.0.1:${server.address().port}`)
-  for (const file of samples) for (const name of ['viewer', 'reader']) {
-    const now = await page.evaluate(open, { which: 'now', name, file })
-    const old = folders.old ? await page.evaluate(open, { which: 'old', name, file }) : undefined
-    const { ms, ...result } = now
-    answers[`${file}, ${name}`] = now
-    const { ms: before, ...last } = old ?? {}
-    if (ms && before) { time.now += ms; time.old += before }
-    if (name === 'viewer') { count.pages += now.pages ?? 0; count[now.error ? 'refused' : 'opened'] += 1 }
-    if (now.error?.startsWith('STOPPED') || (now.error && old && !old.error)) wrong.push(`${file}, ${name}: ${now.error}`)
-    if (old && JSON.stringify(result) !== JSON.stringify(last)) {
-      count.different += 1
-      const short = (one) => (one.text ? `text of ${one.text.length}` : JSON.stringify(one)).slice(0, 160)
-      console.log(`${file}, ${name}: ${short(last)} -> ${short(result)}`)
-    }
+/** Opens one document with the new files, and with the old ones. */
+const check = async (page, file, name) => {
+  const now = await page.evaluate(open, { which: 'now', name, file })
+  const old = folders.old ? await page.evaluate(open, { which: 'old', name, file }) : undefined
+  const { ms, ...result } = now
+  answers[`${file}, ${name}`] = now
+  const { ms: before, ...last } = old ?? {}
+  if (ms && before) { time.now += ms; time.old += before }
+  if (name === 'viewer') { count.pages += now.pages ?? 0; count[now.error ? 'refused' : 'opened'] += 1 }
+  if (now.error?.startsWith('STOPPED') || (now.error && old && !old.error)) wrong.push(`${file}, ${name}: ${now.error}`)
+  if (old && JSON.stringify(result) !== JSON.stringify(last)) {
+    count.different += 1
+    const short = (one) => (one.text ? `text of ${one.text.length}` : JSON.stringify(one)).slice(0, 160)
+    console.log(`${file}, ${name}: ${short(last)} -> ${short(result)}`)
   }
+}
+try {
+  const next = samples.values()
+  const lane = async () => {
+    const page = await browser.newPage()
+    await page.goto(`http://127.0.0.1:${server.address().port}`)
+    for (const file of next) for (const name of ['viewer', 'reader']) await check(page, file, name)
+  }
+  await Promise.all(Array.from({ length: Number(option('--jobs', 4)) }, lane))
 } finally {
   await browser.close()
   server.close()

@@ -187,8 +187,10 @@ Each release has three files. Ntocc loads the first two, so a release without th
 3. Load the files of the last release into a folder, with `viewer.js` and `reader.js` of Ntocc. Then open documents with both:
 
    ```bash
-   node scripts/release-check.mjs --old LAST_RELEASE
+   node scripts/release-check.mjs --old LAST_RELEASE --every 12
    ```
+
+   `--only TEXT` opens all documents with this text in their name. Use it for a document that must change.
 
 4. Look at each difference. Then publish the three files as the next `viewer-N`, with the same text as the last release.
 5. Give Ntocc the files in `output/release/ntocc`. Its JavaScript must come from the same build as the two files.

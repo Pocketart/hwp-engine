@@ -1525,7 +1525,7 @@ impl TypesetEngine {
             );
             // 행 스캐너가 이 쪽 남은 공간에서 첫 행에 만드는 실제 컷이 공간 안에 드는가.
             // 첫 유닛 강제 전진은 컷을 만들어도 공간 수용의 증거가 아니므로 높이로 다시 잰다.
-            let first_row_cut_fits_here = {
+            let (first_row_cut_fits_here, first_cut_height) = {
                 let (res, _) = layout_engine.advance_row_cut_for_physical_band(
                     row_geometry_table,
                     0,
@@ -1533,11 +1533,11 @@ impl TypesetEngine {
                     remaining_on_page_for_first_unit,
                     styles,
                 );
-                !res.end_cut.is_empty()
-                    && layout_engine.row_content_fits_page_rest(
-                        res.consumed_height + mt.max_padding_for_row(0),
-                        remaining_on_page_for_first_unit,
-                    )
+                let height = res.consumed_height + mt.max_padding_for_row(0);
+                let fits = !res.end_cut.is_empty()
+                    && layout_engine
+                        .row_content_fits_page_rest(height, remaining_on_page_for_first_unit);
+                (fits, height)
             };
             let first_row_content_fits_here = mt.allows_row_break_split()
                 && matches!(
@@ -1576,6 +1576,14 @@ impl TypesetEngine {
                 && !st.current_items.is_empty()
                 && !host_starts_new_stored_page
                 && !first_row_cut_fits_here;
+            // The first cut always contains the first unit of a cell. If this unit is a nested table
+            // that is higher than the space here, the lines below the page end are lost. The table
+            // starts on the next page if the unit fits there.
+            let first_unit_fits_only_a_new_page = first_row_splittable
+                && !st.current_items.is_empty()
+                && !first_row_cut_fits_here
+                && first_cut_height > remaining_on_page_for_first_unit
+                && first_cut_height <= fresh_row_budget;
             let multirow_clean_defer = !first_row_splittable
                 && row_count > 1
                 && first_block_end < row_count
@@ -1629,6 +1637,7 @@ impl TypesetEngine {
                 || (remaining_on_page_for_first_unit < min_content && !opening_unit_fits_here)
                 || multirow_clean_defer
                 || single_row_cut_cannot_start_here
+                || first_unit_fits_only_a_new_page
                 || (successor_restarts_below_whole_table && !st.current_items.is_empty())
             {
                 // [#8652] 저장 vpos 가 되감긴 호스트(`host_starts_new_stored_page`)는 한/글이

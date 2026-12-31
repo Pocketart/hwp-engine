@@ -17,6 +17,7 @@ enum ZOrderControlKind {
     #[default]
     Shape,
     Equation,
+    Picture,
 }
 
 #[derive(serde::Deserialize)]
@@ -37,6 +38,7 @@ impl ZOrderControlKind {
         match (self, control) {
             (Self::Shape, Control::Shape(_)) => true,
             (Self::Equation, Control::Equation(equation)) => !equation.common.treat_as_char,
+            (Self::Picture, Control::Picture(picture)) => !picture.common.treat_as_char,
             _ => false,
         }
     }
@@ -1218,6 +1220,11 @@ impl DocumentCore {
         let current_para = &self.document.sections[section_idx].paragraphs[para_idx];
         let default_char_shape_id: u32 = current_para.char_shape_id_at(char_offset).unwrap_or(0);
         let default_para_shape_id: u16 = current_para.para_shape_id;
+        let inner_para_shape_id = if shape_type == "textbox" {
+            self.para_shape_of_new_text(default_para_shape_id)
+        } else {
+            default_para_shape_id
+        };
 
         // 편집 영역 폭
         let pd = &self.document.sections[section_idx].section_def.page_def;
@@ -1248,7 +1255,7 @@ impl DocumentCore {
             char_count: 1,
             char_count_msb: true,
             control_mask: 0,
-            para_shape_id: default_para_shape_id,
+            para_shape_id: inner_para_shape_id,
             style_id: 0,
             char_shapes: vec![CharShapeRef {
                 start_pos: 0,
@@ -1643,32 +1650,38 @@ impl DocumentCore {
             insert_para_idx, insert_ctrl_idx
         )))
     }
-    /// 실제 편집 쪽에서 같은 표시 층의 부동 수식과 도형을 찾는다.
-    fn floating_equation_order_group(
+    /// Finds the floating objects on the page and on the plane of the object that moves.
+    ///
+    /// For a picture, these are pictures, shapes and equations. For a shape, these are shapes and equations, and
+    /// there is a group only if it has an equation.
+    fn floating_order_group(
         &self,
         section_idx: usize,
         target: (usize, usize),
     ) -> Result<Option<Vec<OrderedControl>>, HwpError> {
         let section = &self.document.sections[section_idx];
-        let Some(Control::Shape(shape)) = section
+        let (moved, of_picture) = match section
             .paragraphs
             .get(target.0)
             .and_then(|para| para.controls.get(target.1))
-        else {
-            return Ok(None);
+        {
+            Some(Control::Shape(shape)) => (shape.common(), false),
+            Some(Control::Picture(picture)) => (&picture.common, true),
+            _ => return Ok(None),
         };
-        if shape.common().treat_as_char {
+        if moved.treat_as_char {
             return Ok(None);
         }
-        let plane = z_order_plane(shape.common().text_wrap);
+        let plane = z_order_plane(moved.text_wrap);
         let same_plane = |common: &crate::model::shape::CommonObjAttr| {
             !common.treat_as_char && z_order_plane(common.text_wrap) == plane
         };
-        if !section
-            .paragraphs
-            .iter()
-            .flat_map(|p| &p.controls)
-            .any(|c| matches!(c, Control::Equation(eq) if same_plane(&eq.common)))
+        if !of_picture
+            && !section
+                .paragraphs
+                .iter()
+                .flat_map(|p| &p.controls)
+                .any(|c| matches!(c, Control::Equation(eq) if same_plane(&eq.common)))
         {
             return Ok(None);
         }
@@ -1716,6 +1729,9 @@ impl DocumentCore {
                 let (kind, common) = match control {
                     Control::Shape(shape) => (ZOrderControlKind::Shape, shape.common()),
                     Control::Equation(eq) => (ZOrderControlKind::Equation, &eq.common),
+                    Control::Picture(picture) if of_picture => {
+                        (ZOrderControlKind::Picture, &picture.common)
+                    }
                     _ => continue,
                 };
                 if same_plane(common) {
@@ -1728,9 +1744,10 @@ impl DocumentCore {
                 }
             }
             if controls.iter().any(|entry| entry.address() == target) {
-                if !controls
-                    .iter()
-                    .any(|entry| matches!(entry.kind, ZOrderControlKind::Equation))
+                if !of_picture
+                    && !controls
+                        .iter()
+                        .any(|entry| matches!(entry.kind, ZOrderControlKind::Equation))
                 {
                     return Ok(None);
                 }
@@ -1742,7 +1759,7 @@ impl DocumentCore {
         Ok(None)
     }
 
-    fn change_floating_equation_group_order(
+    fn change_floating_group_order(
         &mut self,
         section_idx: usize,
         target: (usize, usize),
@@ -1801,8 +1818,10 @@ impl DocumentCore {
             let mut movement = serde_json::json!({
                 "ppi":ppi, "ci":ci, "before":entry.rank, "after":rank,
             });
-            if matches!(entry.kind, ZOrderControlKind::Equation) {
-                movement["kind"] = "equation".into();
+            match entry.kind {
+                ZOrderControlKind::Shape => {}
+                ZOrderControlKind::Equation => movement["kind"] = "equation".into(),
+                ZOrderControlKind::Picture => movement["kind"] = "picture".into(),
             }
             moves.push(movement);
             pairs.push(ZOrderPair::Object {
@@ -1816,7 +1835,7 @@ impl DocumentCore {
         Ok(serde_json::json!({"ok":true, "zOrder":ranks[next], "moves":moves}).to_string())
     }
 
-    /// 글상자(Shape) z-order 변경 (네이티브).
+    /// Moves a shape or a floating picture of the body in the order of the objects.
     /// operation: "front" | "back" | "forward" | "backward"
     pub fn change_shape_z_order_native(
         &mut self,
@@ -1830,13 +1849,8 @@ impl DocumentCore {
         })?;
 
         let target = (para_idx, control_idx);
-        if let Some(controls) = self.floating_equation_order_group(section_idx, target)? {
-            return self.change_floating_equation_group_order(
-                section_idx,
-                target,
-                operation,
-                controls,
-            );
+        if let Some(controls) = self.floating_order_group(section_idx, target)? {
+            return self.change_floating_group_order(section_idx, target, operation, controls);
         }
 
         // 구역 내 모든 Shape의 (z_order, para_idx, ctrl_idx) 수집
@@ -2025,14 +2039,11 @@ impl DocumentCore {
         Ok(serde_json::json!({"ok": true, "zOrder": rank, "moves": moves}).to_string())
     }
 
-    /// [#5769 후속] z 순서 절대 대입 — `SetZOrderCommand` 의 undo/redo 가 쓴다.
+    /// Writes absolute places in the order of the objects. Undo and redo of the editor use it.
     ///
-    /// pairs_json: `[{"ppi":N,"ci":N,"z":N},...]`. 부동 수식에는 `"kind":"equation"`을 명시한다.
-    /// 상대 연산(front/forward/…)과 달리 값
-    /// 자체를 복원하므로 [`Self::change_shape_z_order_native`] 이 남긴 `moves` 를 뒤집어
-    /// 넣으면 정확한 역연산이다 — Shape z 대입에는 대입 외 부작용이 없다(#5769 선결 규약).
-    /// 적용 후 passthrough 무효화·파생 상태 재구성 후처리는 상대 연산과 동일하다. 하나라도
-    /// 검증에 어긋나면 아무것도 적용하지 않고 거절한다 — 부분 적용은 undo 도중의 문서 오염이다.
+    /// pairs_json: `[{"ppi":N,"ci":N,"z":N},...]`. A floating equation also has `"kind":"equation"`, and a
+    /// floating picture has `"kind":"picture"`. The `moves` of [`Self::change_shape_z_order_native`] have the
+    /// values before and after a change. If one address is not correct, the function changes nothing.
     pub fn apply_shape_z_order_pairs_native(
         &mut self,
         section_idx: usize,
@@ -2074,6 +2085,7 @@ impl DocumentCore {
             let common = match control {
                 Control::Shape(shape) => shape.common_mut(),
                 Control::Equation(equation) => &mut equation.common,
+                Control::Picture(picture) => &mut picture.common,
                 _ => unreachable!("개체 주소와 종류를 먼저 검증함"),
             };
             common.z_order = z;

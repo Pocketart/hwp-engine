@@ -75,7 +75,7 @@ runTest('undo/redo 후 개체 선택 stale ref 해제 (Task #2303)', async ({ pa
       return ih.getCursorPosition();
     } });
     ih.executeOperation({ kind: 'snapshot', operationType: 'insertPicture', operation: () => {
-      const ret = window.__wasm.insertPicture(0, 0, 0, '[]', new Uint8Array(png), 9000, 9000, 100, 100, 'png', '', null, null);
+      const ret = window.__wasm.insertPicture(0, 0, 0, '[]', new Uint8Array(png), 9000, 9000, 100, 100, 'png', '', 0, 0);
       const info = typeof ret === 'string' ? JSON.parse(ret) : ret;
       window.__wasm.setPictureProperties(0, info.paraIdx, info.controlIdx, { treatAsChar: false });
       return ih.getCursorPosition();

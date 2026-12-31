@@ -300,3 +300,14 @@
 .icon-zoom-in        { background-position: -40px -960px; }
 .icon-zoom-fit-width { background-position: -80px -960px; }
 .icon-zoom-fit       { background-position: -120px -960px; }
+
+/* What the keys do in a drag of a handle or in a crop. The text gives way before the zoom does. */
+.stb-object-hint {
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 12px;
+  color: var(--accent-primary);
+}
+
+.stb-object-hint[hidden] { display: none; }

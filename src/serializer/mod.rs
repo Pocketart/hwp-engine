@@ -39,6 +39,7 @@ pub use hwpx::{
     serialize_hwpx, serialize_hwpx_with_password, serialize_hwpx_with_password_and_report,
     serialize_hwpx_with_report,
 };
+pub(crate) use shape_rendering::shape_scale_matrix;
 
 /// 직렬화 에러 (HWP + HWPX 공용)
 #[derive(Debug)]

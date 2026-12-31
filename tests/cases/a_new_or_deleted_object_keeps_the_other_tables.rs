@@ -95,6 +95,16 @@ fn insert_picture(doc: &mut DocumentCore, (s, p): (usize, usize)) {
     .unwrap();
 }
 
+/// Puts a picture into the text, as one large letter.
+fn insert_picture_in_text(doc: &mut DocumentCore, (s, p): (usize, usize)) {
+    let picture = std::fs::read("samples/images/san-serif.jpg").unwrap();
+    let size = (14_000, 9_000);
+    let text = &doc.document().sections[s].paragraphs[p].text;
+    let offset = text.chars().count().min(2);
+    doc.insert_picture_in_text_native(s, p, &[], offset, &picture, size, (700, 450), "jpg", "")
+        .unwrap();
+}
+
 #[test]
 fn one_edit_in_a_long_document() {
     let mut doc = open("samples/issue10455/cheonan-waste-plan-full-252p.hwp");
@@ -128,6 +138,13 @@ fn one_edit_in_a_long_document() {
         doc.delete_picture_control_native(s, host, control).unwrap();
     });
     assert_eq!(deleted, [1, 0], "a deleted picture");
+
+    let [composed, tables] = work(&mut doc, |doc| insert_picture_in_text(doc, place));
+    assert!(
+        composed <= 20,
+        "a picture in the text composes {composed} paragraphs"
+    );
+    assert_eq!(tables, 0, "a picture in the text measures no table");
 }
 
 #[test]
@@ -195,5 +212,30 @@ fn a_new_table_in_different_documents() {
             doc.delete_table_control_native(s, host, control).unwrap();
             assert_full_layout(&doc, &format!("{path}: a deleted table near paragraph {p}"));
         }
+    }
+}
+
+#[test]
+fn a_picture_in_the_text_of_different_documents() {
+    for path in [
+        REPORT,
+        "samples/issue8080/overlay_table_beside_title.hwp",
+        "samples/issue10142/donghae_collection_deferral_notice.hwp",
+        "samples/issue8435/156618114-logo-textbox-offset.hwpx",
+        "samples/k-water-rfp-2024.hwp",
+    ] {
+        let mut doc = open(path);
+        for place @ (_, p) in plain(&doc, 3) {
+            insert_picture_in_text(&mut doc, place);
+            assert_full_layout(&doc, &format!("{path}: a picture near paragraph {p}"));
+        }
+        let mut doc = open(path);
+        let places = plain(&doc, 3);
+        doc.begin_batch_native().unwrap();
+        for place in places {
+            insert_picture_in_text(&mut doc, place);
+        }
+        doc.end_batch_native().unwrap();
+        assert_full_layout(&doc, &format!("{path}: pictures in a batch"));
     }
 }

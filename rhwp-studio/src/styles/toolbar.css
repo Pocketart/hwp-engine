@@ -218,6 +218,14 @@
   border-color: var(--ui-border-light);
 }
 
+.tb-btn[aria-pressed="true"] {
+  background: var(--ui-hover-strong);
+  border-color: var(--accent-primary);
+}
+
+/* `display: flex` of the buttons wins over the attribute `hidden`. */
+.tb-btn[hidden] { display: none; }
+
 /* 한컴 SVG 스프라이트 아이콘 시스템 */
 .tb-sprite {
   display: block;

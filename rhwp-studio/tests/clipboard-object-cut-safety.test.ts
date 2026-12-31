@@ -119,6 +119,7 @@ function fixture(keyboard: any, picture: any, tableObjectClipboardTarget: any, m
     focusTextarea: () => calls.push('focus'),
     flushDeferredPaginationIfNeeded: noop, cancelDeferredPaginationFlush: noop,
     resetRawTextMutationEffects: noop, stopTextSelectionDragAutoScroll: noop,
+    pictureCrop: { cancel: noop },
     deferredPaginationRunner: { cancel: noop }, caretLayoutReveal: { clear: noop },
     _compositionFragment: null, _imeNavigationGuard: { reset: noop }, _cellBlockLetterImeGuard: { reset: noop, consume: () => false },
     caret: disposable, fieldMarker: disposable, selectionRenderer: disposable,

@@ -14,6 +14,8 @@ export interface PasteSource {
   at: DocumentPosition;
   /** The text that the paste replaced. */
   replaced: { start: DocumentPosition; end: DocumentPosition } | null;
+  /** The paste in the list of the undo steps. After another edit, the last step is another one. */
+  step?: unknown;
 }
 
 const TYPES = ['text/plain', 'text/html', 'text/rtf'];
@@ -92,7 +94,7 @@ export function takePlaceFormat(wasm: WasmBridge, start: DocumentPosition, end: 
 /** Takes back the last paste, and pastes the same content in another way. */
 export function repaste(this: any, mode: PasteMode): void {
   const source: PasteSource | null = this.pasteSource;
-  if (!source) return;
+  if (!source || this.history.peekUndoTop() !== source.step) return;
   this.performUndo();
   this.cursor.clearSelection();
   this.cursor.moveTo(source.replaced?.start ?? source.at);

@@ -200,6 +200,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | After a change of the size or of the alignment, the caret stayed at its old place on the page | Done | `e2e/panels.test.mjs` | No |
 | The status bar showed the name of the file and the first number of pages all the time. It shows only short messages now, such as the progress of a file, a save or a fault, and each one goes away after 5 seconds | Done | `e2e/status-message.test.mjs` | No |
 | Pasted content can keep its format, take the format of its place, or be text only. A small button at its end, the paste button of the toolbar and `골라 붙이기` offer the three choices. The toolbar also has a button for one, two or three columns | Done | `e2e/paste-choices.test.mjs` | No |
+| Another way to paste changes only the paste. Before, it could take back an edit that came directly after the paste | Done | `e2e/late-edits-keep-text.test.mjs` | No |
 
 ## Additions
 

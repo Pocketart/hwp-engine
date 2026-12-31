@@ -8,6 +8,7 @@ import type { CommandServices } from '@/command/types';
 import type { BorderLineProps, PageBorderFillSettings, PageDef } from '@/core/types';
 import type { PluginSidePanelSpec } from '@/plugin/types';
 import { hwpunitToMm, mmToHwpunit, PAPER_SIZES, paperOf } from '../core/paper.ts';
+import { LINE_KINDS, LINE_WIDTHS } from '../core/line-choices.ts';
 import { planPageBorder, planPageDef, sectionsOf, type PageChange, type PageScope } from '../core/page-scope.ts';
 import { livePanel } from './live-panel.ts';
 import { checkField, choiceField, colorField, grid, lengthField, make, section, selectField, switchRow, tabbed } from './panel-controls.ts';
@@ -24,8 +25,6 @@ const MARGIN_SETS: Record<string, readonly number[]> = {
 const SIDES = ['Left', 'Right', 'Top', 'Bottom'] as const;
 type Side = (typeof SIDES)[number];
 /** The number of a line in the document, and its name. */
-const LINES = [['0', 'none'], ['1', 'solid'], ['2', 'dash'], ['3', 'dot'], ['4', 'dashDot'], ['5', 'dashDotDot'], ['6', 'longDash'], ['8', 'double'], ['12', 'wave']] as const;
-const LINE_WIDTHS = [0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 1, 1.5, 2, 3, 4, 5];
 const PATTERNS = ['none', 'horizontal', 'vertical', 'backslash', 'slash', 'cross', 'diagonalCross'] as const;
 const MAX_SPACING_MM = 25;
 
@@ -187,7 +186,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
     };
     const kind = selectField<string>({
       label: t('ui.pagePanel.line.kind'),
-      choices: LINES.map(([value, name]) => [value, t(`ui.pagePanel.line.${name}`)] as const),
+      choices: LINE_KINDS.map(([value, name]) => [value, t(`ui.pagePanel.line.${name}`)] as const),
       onChange: (value) => setLine({ type: Number(value) }),
     });
     const thickness = selectField({

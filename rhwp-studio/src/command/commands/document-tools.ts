@@ -8,6 +8,7 @@ import { downloadBlob } from '@/core/download';
 import { openOverlapDialog, openRubyDialog, type OverlapChoice, type RubyChoice } from '@/ui/compose-dialogs';
 import { openDocumentInfoDialog } from '@/ui/document-info-dialog';
 import { openEraseCodesDialog } from '@/ui/erase-codes-dialog';
+import { openMemoShapeDialog } from '@/ui/memo-shape-dialog';
 import { showToast } from '@/ui/toast';
 import { textRange } from '../text-place';
 import { insertHfField } from './page';
@@ -85,16 +86,18 @@ const pageCode = (id: string, label: string, kind: 'current' | 'total'): Command
   },
 });
 
-/** Types text at the caret or over a short selection. */
-function typeText(services: CommandServices, actionId: string, text: string): void {
+/** Types text at the caret or over a short selection. `code` makes it a code: Hancom's program writes such a text again when it changes. */
+function typeText(services: CommandServices, actionId: string, text: string, code?: 'date' | 'fileName'): void {
   const range = textRange(services);
   if (!range) { showToast({ message: t('toast.oneParagraph') }); return; }
   change(services, actionId, (wasm) => {
     const { section, para, path, offset } = range.place;
+    const length = [...text].length;
     range.remove(wasm);
     if (path) wasm.insertTextInCellByPath(section, para, path, offset, text);
     else wasm.insertText(section, para, offset, text);
-    return { ...range.start, charOffset: range.start.charOffset + [...text].length };
+    if (code) wasm.addCodeField(range.place, length, code);
+    return { ...range.start, charOffset: range.start.charOffset + length };
   });
 }
 
@@ -162,7 +165,7 @@ export const documentToolCommands: CommandDef[] = [
     canExecute: (ctx) => ctx.hasDocument && (ctx.inHeaderFooter || inText(ctx)),
     execute(services) {
       if (services.getContext().inHeaderFooter) insertHfField(services, 3);
-      else typeText(services, 'insert:file-name', services.wasm.fileName);
+      else typeText(services, 'insert:file-name', services.wasm.fileName, 'fileName');
     },
   },
   {
@@ -170,5 +173,37 @@ export const documentToolCommands: CommandDef[] = [
     label: t('command.insert.dateText.label'),
     canExecute: inText,
     execute: (services) => typeText(services, 'insert:date-text', new Intl.DateTimeFormat(getLocale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date())),
+  },
+  {
+    id: 'insert:date-code',
+    label: t('command.insert.dateCode.label'),
+    canExecute: inText,
+    execute(services) {
+      // The code has this form of the date in its command.
+      const today = new Date();
+      typeText(services, 'insert:date-code', `${today.getFullYear()}년 ${today.getMonth() + 1}월 ${today.getDate()}일`, 'date');
+    },
+  },
+  {
+    id: 'insert:memo-shape',
+    opensDialog: true,
+    label: t('command.insert.memoShape.label'),
+    canExecute: (ctx) => ctx.hasDocument && ctx.isEditable && !ctx.isFormMode,
+    execute(services) {
+      const { wasm } = services;
+      const input = services.getInputHandler();
+      if (!input) return;
+      const { sectionIndex } = input.getCursorPosition();
+      openMemoShapeDialog({
+        shape: wasm.getMemoShape(sectionIndex),
+        sectionIndex,
+        sections: wasm.getSectionCount(),
+        apply: (shape, scope) => change(services, 'insert:memo-shape', (doc) => {
+          const at = input.getCursorPosition();
+          doc.setMemoShape(scope === 'document' ? null : sectionIndex, shape);
+          return at;
+        }),
+      });
+    },
   },
 ];

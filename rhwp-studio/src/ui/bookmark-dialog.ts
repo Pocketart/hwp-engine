@@ -5,6 +5,8 @@
  */
 import type { CommandServices } from '@/command/types';
 import type { BookmarkInfo } from '@/core/types';
+import { selectedBlock } from '@/core/bookmark-place';
+import { hyperlinkTarget } from '@/core/hyperlink';
 import { enableDialogDrag } from './dialog-drag';
 
 import { t } from '../i18n/index.ts';
@@ -249,7 +251,7 @@ export class BookmarkDialog {
       nameSpan.textContent = bm.name || t('dialog.bookmark.nameSpan.text');
       const typeSpan = document.createElement('span');
       typeSpan.className = 'bm-item-type';
-      typeSpan.textContent = t('dialog.bookmark.typeSpan.text');
+      typeSpan.textContent = t(bm.kind === 'block' ? 'dialog.bookmark.typeSpan.block' : 'dialog.bookmark.typeSpan.text');
       row.appendChild(nameSpan);
       row.appendChild(typeSpan);
       row.addEventListener('click', () => this.selectItem(i));
@@ -296,15 +298,19 @@ export class BookmarkDialog {
     const ih = this.services.getInputHandler();
     if (!ih) return;
     const pos = ih.getCursorPosition();
+    const selection = ih.hasSelection() ? structuredClone(ih.getSelection()) : null;
 
-    // [책갈피 이관] 추가를 snapshot 으로 라우팅해 undo 가능(기존 emit-only → 되돌릴 수 없었음).
     let ok = false;
     let errMsg: string | undefined;
     ih.executeOperation({
       kind: 'snapshot',
       operationType: 'addBookmark',
       operation: (wasm) => {
-        const r = wasm.addBookmark(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, name, true);
+        // With selected text, the bookmark holds this text.
+        const block = selectedBlock(selection);
+        const r = block ? wasm.addBookmarkIn(block, name)
+          : pos.parentParaIndex !== undefined ? wasm.addBookmarkIn({ place: hyperlinkTarget(pos), start: pos.charOffset }, name)
+          : wasm.addBookmark(pos.sectionIndex, pos.paragraphIndex, pos.charOffset, name, true);
         ok = r.ok;
         errMsg = r.error;
         return pos;
@@ -324,6 +330,11 @@ export class BookmarkDialog {
     const bm = this.bookmarks[this.selectedIdx];
     const ih = this.services.getInputHandler();
     if (!ih) return;
+    const target = this.services.wasm.getBookmarkTarget(bm);
+    if (target && ih.focusMemoRange(target.start, target.end, target.rect)) {
+      this.hide();
+      return;
+    }
 
     const tryMove = (s: number, p: number, o: number) =>
       ih.moveCursorTo({ sectionIndex: s, paragraphIndex: p, charOffset: o });
@@ -353,7 +364,7 @@ export class BookmarkDialog {
       kind: 'snapshot',
       operationType: 'deleteBookmark',
       operation: (wasm) => {
-        ok = wasm.deleteBookmark(bm.sec, bm.para, bm.ctrlIdx).ok;
+        ok = wasm.deleteBookmark(bm).ok;
         return ih.getCursorPosition();
       },
     });
@@ -382,7 +393,7 @@ export class BookmarkDialog {
       kind: 'snapshot',
       operationType: 'renameBookmark',
       operation: (wasm) => {
-        const r = wasm.renameBookmark(bm.sec, bm.para, bm.ctrlIdx, newName.trim());
+        const r = wasm.renameBookmark(bm, newName.trim());
         ok = r.ok;
         errMsg = r.error;
         return ih.getCursorPosition();

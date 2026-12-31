@@ -970,9 +970,19 @@ export interface NearestControl {
 export interface BookmarkInfo {
   name: string;
   sec: number;
+  /** The paragraph of the body text, also for a bookmark in a table that is in this paragraph. */
   para: number;
   ctrlIdx: number;
   charPos: number;
+  /** A block bookmark holds a part of the text. */
+  kind: 'point' | 'block';
+  place: ControlPlace & { headerFooter?: { isHeader: boolean; applyTo: number } };
+  /** What each part of the path is: `table`, `textBox`, `caption`, `footnote` and so on. */
+  areas: string[];
+  /** The place in the paragraph, and for a block the paragraph and the place of its end. */
+  start: number;
+  endPara?: number;
+  end?: number;
 }
 
 export type LayerRenderProfile = 'fastPreview' | 'screen' | 'print' | 'highQuality';

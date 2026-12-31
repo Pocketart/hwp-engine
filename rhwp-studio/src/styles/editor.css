@@ -155,7 +155,8 @@
   grid-row: 1 / -1;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  width: clamp(116px, 24vw, 250px);
+  /* The text here is larger than on the page, so the comments are a little wider than in the document. */
+  width: clamp(116px, calc(var(--memo-width, 208px) * 1.2), 24vw);
   border-left: 1px solid var(--ui-border);
   background: var(--ui-bg-light);
   color: var(--ui-text);
@@ -184,15 +185,18 @@
   padding: 7px 8px;
   overflow-wrap: anywhere;
 }
+.memo-card {
+  background: color-mix(in srgb, var(--ui-note-bg), var(--memo-fill) var(--ui-memo-share));
+  border: var(--memo-border) color-mix(in srgb, var(--ui-note-border), var(--memo-line) var(--ui-memo-line-share));
+}
 .memo-card, .memo-draft {
   position: absolute;
   inset-inline: 2px 6px;
 }
 .memo-draft { top: 4px; }
-.memo-card.is-active, .memo-draft {
-  background: var(--ui-memo-active);
-  border-color: var(--doc-memo-guide);
-}
+.memo-card.is-active { background: color-mix(in srgb, var(--ui-note-bg), var(--memo-active) var(--ui-memo-share)); }
+.memo-draft { background: var(--ui-memo-active); }
+.memo-card.is-active, .memo-draft { border-color: var(--doc-memo-guide); }
 .memo-card header { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; }
 .memo-card header > * { min-width: 0; }
 .memo-card time { font-variant-numeric: tabular-nums; }

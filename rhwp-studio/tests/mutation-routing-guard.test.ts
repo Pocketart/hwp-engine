@@ -58,7 +58,7 @@ function bridgePublicMethods(): string[] {
 // 문서 변경을 시사하는 동사 접두어. MUTATING_METHODS 의 모든 이름을 커버해야
 // 하며(아래 자기정합 단언이 강제), 그래야 새 브리지 뮤테이터가 drift 에 걸린다.
 // find* 는 쿼리(findNextEditableControl 등)가 많아 findOrCreate 로 좁힌다.
-const MUTATING_VERB = /^(insert|delete|create|crop|apply|add|remove|move|resize|merge|split|update|toggle|replace|paste|assign|group|ungroup|change|clear|evaluate|transpose|promote|ensure|findOrCreate|reflow|setPage|setSection|setColumn|setCell|setTable|setPicture|setShape|setEquation|setNote|setChar|setPara|setField|setForm|setNumbering|setHeaderFooter|setActiveField|renameBookmark|relocate|scaleTable|setDocumentSummary|erase)/;
+const MUTATING_VERB = /^(insert|delete|create|crop|apply|add|remove|move|resize|merge|split|update|toggle|replace|paste|assign|group|ungroup|change|clear|evaluate|transpose|promote|ensure|findOrCreate|reflow|setPage|setSection|setColumn|setCell|setTable|setPicture|setShape|setEquation|setNote|setChar|setPara|setField|setForm|setNumbering|setMemo|setHeaderFooter|setActiveField|renameBookmark|relocate|scaleTable|setDocumentSummary|erase)/;
 
 test('MUTATING_VERB 는 MUTATING_METHODS 전 항목을 커버한다(drift 사각 방지)', () => {
   // 목록에 있으나 동사 패턴에 안 걸리는 이름이 있으면, 그 계열의 신규 브리지
@@ -244,7 +244,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/command/commands/hyperlink.ts': 7, // #6963: 삽입·주소/표시 문자열 수정·해제 및 본문/셀 글자 삽입 모두 executeOperation snapshot 내부
   'src/command/commands/edit.ts': 1,
   'src/command/caption-place.ts': 2, // A caption gets a place or goes away: both calls are inside an executeOperation snapshot.
-  'src/command/commands/document-tools.ts': 7, // One helper, `change`, puts each of them into an executeOperation snapshot.
+  'src/command/commands/document-tools.ts': 9, // One helper, `change`, puts each of them into an executeOperation snapshot.
   'src/command/text-place.ts': 2, // Removes the selected text. The callers are inside the snapshot of document-tools.ts.
   'src/command/page-hide.ts': 1, // What a page hides, inside an executeOperation snapshot.
   'src/command/para-band.ts': 2, // The line across the paragraph and its look, in one executeOperation snapshot.
@@ -252,7 +252,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/command/commands/insert.ts': 16, // -3: z순서 4 호출부를 changeZOrder 헬퍼 1곳으로 합침(#2370 A)
   'src/command/commands/page.ts': 14, // +1 [#9747]: 셀 안 단 나누기 insertColumnBreakByPath — 본문 단 나누기와 같은 executeOperation snapshot 안 (undo 기록됨)
   'src/command/commands/table.ts': 41, // +1 [#8262]: 칸 안 표 만들기 createTableInCellByPath — 본문 생성과 같은 executeOperation snapshot 안 (undo 기록됨) / +1: 블록계산 이관 시 evaluateTableFormula dry-run(write=false, 검증) 추가 / +2: 표 나누기·붙이기(splitTable·mergeTableWithNext) — 둘 다 executeOperation snapshot 으로 라우팅 (undo 기록됨) / +2 [#9146]: 중첩 표 구조·병합·분할·삭제 ByPath 분기 추가(중복 평면 6곳 헬퍼 통합 상쇄, 모두 기존 executeOperation snapshot 내부에서 평면과 배타 실행) / +2 [#9146]: 중첩 표 나누기·붙이기 splitTableByPath·mergeTableWithNextByPath 분기 (기존 executeOperation snapshot 안, 평면 호출과 배타)
-  'src/ui/bookmark-dialog.ts': 3,
+  'src/ui/bookmark-dialog.ts': 5, // A new bookmark is at the caret of the body, at the caret of a cell, or around the selected text. All are in one snapshot.
   'src/ui/cell-border-bg-dialog.ts': 5,
   'src/ui/chart-data-dialog.ts': 3, // [#4694] dryRun 선검증 1 + snapshot 라우팅 실쓰기 1 + services 미주입 폴백 1
   'src/ui/column-settings-dialog.ts': 1,
@@ -261,7 +261,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/ui/equation-props-dialog.ts': 2,
   'src/ui/find-dialog.ts': 4,
   'src/ui/formula-dialog.ts': 4, // +1: [#2367] 쉼표 포맷이 원시 결과 위에 겹치지 않도록 deleteTextInCell 추가(commit() snapshot 내부 — 라우팅 유지)
-  'src/ui/new-number-dialog.ts': 2, // +1 [#9747]: 셀 새 번호 insertNewNumberByPath — 본문과 같은 applyThroughRouter snapshot 안 (undo 기록됨)
+  'src/ui/new-number-dialog.ts': 1,
   'src/ui/numbering-dialog.ts': 1,
   'src/ui/page-border-dialog.ts': 1,
   'src/ui/picture-props-dialog.ts': 5,

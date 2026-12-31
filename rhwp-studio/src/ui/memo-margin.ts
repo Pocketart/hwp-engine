@@ -1,6 +1,7 @@
 import type { EventBus } from '@/core/event-bus';
 import type { MemoActionRequest, MemoComposeRequest, MemoInfo } from '@/core/memo-editor';
 import { formatMemoDate } from '@/core/memo-editor';
+import { memoBorder, type MemoShape } from '@/core/memo-shape';
 import { userSettings } from '@/core/user-settings';
 import { t } from '../i18n/index.ts';
 import { LocalContextMenu } from './local-context-menu';
@@ -15,11 +16,22 @@ export interface LocatedAnchor {
 export interface LocatedMemo extends LocatedAnchor {
   memo: MemoInfo;
   replies: MemoInfo[];
+  shape: MemoShape;
 }
 
 export type MemoAction = (id: number, action?: 'update' | 'reply' | 'remove') => void;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+/** The line of a document without its own look of the comments. It is too light for the guide on the gray ground. */
+const PLAIN_LINE = '#B6D7AE';
+
+/** The colors and the border of the document. editor.css mixes them with the ground of the dark mode. */
+function paint(card: HTMLElement, shape: MemoShape): void {
+  const { style, width } = memoBorder(shape);
+  for (const [name, value] of [['fill', shape.fillColor], ['active', shape.activeColor], ['line', shape.lineColor], ['border', `${width}px ${style}`]]) {
+    card.style.setProperty(`--memo-${name}`, value);
+  }
+}
 
 function action(label: string, invoke: () => void, className = ''): HTMLButtonElement {
   const button = document.createElement('button');
@@ -375,7 +387,7 @@ export class MemoMargin {
     const inView = ({ y }: LocatedAnchor) => contentRect.top + y >= viewRect.top
       && contentRect.top + y <= viewRect.bottom;
     const visible = located.filter(inView).sort((a, b) => a.y - b.y);
-    const guide = (anchor: LocatedAnchor, toY: number, active: boolean, isDraft = false) => {
+    const guide = (anchor: LocatedAnchor, toY: number, active: boolean, isDraft = false, color = PLAIN_LINE) => {
       const fromX = contentRect.left + anchor.x;
       const fromY = contentRect.top + anchor.y;
       if (!this.connected || toY < railRect.top || toY > railRect.bottom
@@ -385,9 +397,11 @@ export class MemoMargin {
       const line = document.createElementNS(SVG_NS, 'polyline');
       line.classList.toggle('is-active', active);
       if (isDraft) line.classList.add('is-draft');
+      if (color !== PLAIN_LINE) line.style.stroke = color;
       line.setAttribute('points', [point(fromX, fromY), point(elbow, fromY), point(railRect.left, toY)].join(' '));
       this.guides.append(line);
     };
+    if (visible.length > 0) this.panel.style.setProperty('--memo-width', `${visible[0].shape.width / 75}px`);
     const ids = new Set(visible.map(({ memo }) => memo.id));
     for (const [id, { card }] of this.entries) {
       if (ids.has(id) || this.composer?.form.parentElement === card) continue;
@@ -410,7 +424,7 @@ export class MemoMargin {
     }
     let next = 4;
     for (const anchor of visible) {
-      const { memo, replies, y } = anchor;
+      const { memo, replies, shape, y } = anchor;
       const signature = JSON.stringify([memo, replies]);
       let entry = this.entries.get(memo.id);
       if (!entry || (entry.signature !== signature && this.composer?.form.parentElement !== entry.card)) {
@@ -426,6 +440,7 @@ export class MemoMargin {
       const { card } = entry;
       const active = this.active === memo.id;
       card.classList.toggle('is-active', active);
+      paint(card, shape);
       const fromY = contentRect.top + y;
       const height = card.offsetHeight;
       const preferred = fromY - railRect.top - height / 2;
@@ -435,7 +450,7 @@ export class MemoMargin {
       }
       card.style.top = String(top) + 'px';
       next = top + height + 7;
-      guide(anchor, railRect.top + top + Math.min(height / 2, 32) - scrolling, active);
+      guide(anchor, railRect.top + top + Math.min(height / 2, 32) - scrolling, active, false, shape.lineColor);
     }
   }
 }

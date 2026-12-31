@@ -34,11 +34,7 @@ runTest('상태 표시줄 쪽 표시', async ({ page }) => {
     `TC1: 상태 표시줄이 물리 순번과 같음 (${before.statusBar})`);
 
   // ── TC2: 새 번호로 시작을 넣으면 그 번호를 따른다 ──────────
-  const inserted = await page.evaluate(() => {
-    const res = window.__wasm.insertNewNumber(0, 0, 0, 7);
-    return typeof res === 'string' ? res.slice(0, 80) : String(res);
-  });
-  assert(inserted.includes('"ok":true'), `TC2: 새 번호 삽입 (${inserted})`);
+  await page.evaluate(() => window.__wasm.insertNewNumberOfKind(0, 0, [], 0, 7, 'page'));
 
   const after = await page.evaluate(readStatus, 0);
   assert(after.pageNumber === 7,

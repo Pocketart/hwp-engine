@@ -34,7 +34,7 @@ for (const caret of [0, 2, 3, 7, 10]) {
   const before = controlsThere();
   assert.ok(wasm.addBookmark(0, 0, caret, 'mark', true).ok);
   assert.equal(wasm.getBookmarks()[0].charPos, expected, `bookmark at caret ${caret}`);
-  assert.ok(JSON.parse(wasm.insertNewNumber(0, 0, caret, 5)).ok);
+  wasm.insertNewNumberOfKind(0, 0, [], caret, 5, 'page');
   assert.equal(controlsThere(), before + 2, `the bookmark and the number at caret ${caret}`);
   assert.equal(textWithObjects(wasm), '둘째* 문단 second words');
   wasm.doc.free();

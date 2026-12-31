@@ -11,7 +11,9 @@ import { NewNumberDialog } from '@/ui/new-number-dialog';
 import { InsertFieldInHeaderFooterCommand, cellParagraphPosition, cellPathForEdit } from '@/engine/command';
 import { emitHeaderFooterModeChanged } from '@/engine/header-footer-mode';
 
+import { COLUMN_GAP, COLUMN_PRESETS, presetColumns } from '@/core/column-layout';
 import { toggledPageHide } from '@/core/page-hide';
+import { COLUMN_COMMANDS } from '../columns';
 import { caretRect, changePageHide } from '../page-hide';
 
 import { t } from '../../i18n/index.ts';
@@ -576,32 +578,28 @@ export const pageCommands: CommandDef[] = [
       }
     },
   },
-  // 다단 프리셋 — ColumnDef 컨트롤 수정 (SectionDef와 독립)
-  ...[
-    { id: 'page:col-1', label: t('command.page.col1.registryLabel'), cols: 1 },
-    { id: 'page:col-2', label: t('command.page.col2.registryLabel'), cols: 2 },
-    { id: 'page:col-3', label: t('command.page.col3.registryLabel'), cols: 3 },
-  ].map((def): CommandDef => ({
-    id: def.id,
-    label: def.label,
+  // The columns that a person chooses with one click. Direction and line stay.
+  ...COLUMN_PRESETS.map((preset): CommandDef => ({
+    id: COLUMN_COMMANDS[preset],
+    label: t(`command.page.columns.${preset}`),
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
       const pos = ih.getPosition();
       try {
-        // 일반 다단(0), 같은 너비(1), 간격 8mm=2268HU. snapshot 으로 라우팅해 undo 가능.
         ih.executeOperation({
           kind: 'snapshot',
           operationType: 'setColumnDef',
           operation: (wasm) => {
-            wasm.setColumnDef(pos.sectionIndex, def.cols, 0, 1, 2268);
+            const { columns, sameWidth } = presetColumns(preset, wasm.getColumnDef(pos.sectionIndex).bodyWidth);
+            wasm.setColumnLayout(pos.sectionIndex, { columnCount: columns.length, columnType: 0, spacing: COLUMN_GAP, ...(sameWidth ? {} : { columns }) });
             return pos;
           },
-          meta: { actionId: def.id, domain: 'page', refresh: 'full', dirtyScope: 'document' },
+          meta: { actionId: COLUMN_COMMANDS[preset], domain: 'page', refresh: 'full', dirtyScope: 'document' },
         });
-      } catch (err) {
-        console.warn(`[${def.id}] 다단 설정 실패:`, err);
+      } catch (error) {
+        console.warn(`[${COLUMN_COMMANDS[preset]}]`, error);
       }
     },
   })),

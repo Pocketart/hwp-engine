@@ -2,118 +2,217 @@ import { ModalDialog } from './dialog';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
+import { COLUMN_GAP, COLUMN_PRESETS, evenColumns, LEAST_COLUMN, mostColumns, presetColumns, presetOf, withGap, withSameWidth, withWidth,
+  type ColumnLayout, type ColumnPreset } from '@/core/column-layout';
+import { hwpunitToMm, mmToHwpunit } from '@/core/paper';
+import { sectionsOf, type PageScope } from '@/core/page-scope';
 import { applyThroughRouter } from './dialog-apply';
-
+import { LINE_WIDTHS } from '@/core/line-choices';
+import { checkField, choiceField, colorField, grid, lengthField, make, numberField, section, selectField } from './panel-controls';
 import { t } from '../i18n/index.ts';
-const HWPUNIT_PER_MM = 7200 / 25.4;
 
-function hwpunitToMm(hu: number): number {
-  return Math.round(hu / HWPUNIT_PER_MM * 10) / 10;
-}
+const PRESET_ICONS: Record<ColumnPreset, string> = { one: 'columns-1', two: 'columns-2', three: 'columns-3', left: 'columns-left', right: 'columns-right' };
+/** Hancom's program offers these lines between columns. */
+const LINE_KINDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
+/** The line that a person gets first */
+const FIRST_LINE = { separatorType: 1, separatorWidth: 1 };
 
-function mmToHwpunit(mm: number): number {
-  return Math.round(mm * HWPUNIT_PER_MM);
-}
-
-const LABEL_MIN_W = '80px';
-
+/** 단 설정: number, widths, gaps, direction and the line of the columns. The document changes with OK. */
 export class ColumnSettingsDialog extends ModalDialog {
-  private wasm: WasmBridge;
-  private eventBus: EventBus;
-  private sectionIdx: number;
+  private layout!: ColumnLayout;
+  private scope: PageScope = 'section';
+  private refresh = (): void => {};
+  private readonly message = make('p', 'form-dialog-error');
 
-  private countInput!: HTMLInputElement;
-  private typeSelect!: HTMLSelectElement;
-  private sameWidthCheck!: HTMLInputElement;
-  private spacingInput!: HTMLInputElement;
-
-  constructor(wasm: WasmBridge, eventBus: EventBus, sectionIdx: number, private services?: CommandServices) {
-    super(t('dialog.columnSettings.mmToHwpunit.title'), 360);
-    this.wasm = wasm;
-    this.eventBus = eventBus;
-    this.sectionIdx = sectionIdx;
-  }
-
-  show(): void {
-    super.show();
-    this.populateFields();
+  constructor(private readonly wasm: WasmBridge, private readonly eventBus: EventBus, private readonly sectionIdx: number, private readonly services?: CommandServices) {
+    super(t('command.page.colSettings.label').replace(/\.+$/, ''), 420);
   }
 
   protected createBody(): HTMLElement {
-    const body = document.createElement('div');
-
-    const addRow = (label: string): HTMLElement => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;margin-bottom:10px;gap:8px;';
-      const lbl = document.createElement('label');
-      lbl.textContent = label;
-      lbl.style.cssText = `min-width:${LABEL_MIN_W};font-size:13px;`;
-      row.appendChild(lbl);
-      body.appendChild(row);
-      return row;
+    this.layout = this.wasm.getColumnDef(this.sectionIdx);
+    this.message.setAttribute('role', 'alert');
+    const change = (values: Partial<ColumnLayout>): void => {
+      Object.assign(this.layout, values);
+      this.layout.columnCount = this.layout.columns.length;
+      this.message.textContent = '';
+      this.refresh();
     };
 
-    // 단 수
-    const countRow = addRow(t('dialog.columnSettings.addRow.label'));
-    this.countInput = document.createElement('input');
-    this.countInput.type = 'number';
-    this.countInput.min = '1';
-    this.countInput.max = '8';
-    this.countInput.style.cssText = 'width:60px;padding:4px 6px;font-size:13px;';
-    countRow.appendChild(this.countInput);
+    const preset = choiceField<ColumnPreset>({
+      label: t('dialog.columnSettings.presets'),
+      choices: COLUMN_PRESETS.map((value) => ({ value, text: t(`dialog.columnSettings.preset.${value}`), icon: PRESET_ICONS[value] })),
+      onChange: (value) => change(presetColumns(value, this.layout.bodyWidth)),
+    });
+    const count = numberField({
+      label: t('dialog.columnSettings.count'), min: 1, max: mostColumns(this.layout.bodyWidth), step: 1, digits: 0,
+      onChange: (value) => change({ columns: evenColumns(Math.round(value), this.layout.columns[0].gap || COLUMN_GAP, this.layout.bodyWidth), sameWidth: true }),
+    });
+    const kind = selectField({
+      label: t('dialog.columnSettings.type'),
+      choices: (['normal', 'balanced', 'parallel'] as const).map((name, index) => [String(index), t(`dialog.columnSettings.type.${name}`)] as const),
+      onChange: (value) => change({ columnType: Number(value) }),
+    });
+    const direction = selectField({
+      label: t('dialog.columnSettings.direction'),
+      choices: (['left', 'right', 'mirror'] as const).map((name, index) => [String(index), t(`dialog.columnSettings.direction.${name}`)] as const),
+      onChange: (value) => change({ direction: Number(value) }),
+    });
 
-    // 단 종류
-    const typeRow = addRow(t('dialog.columnSettings.addRow.label.x2ec5ae'));
-    this.typeSelect = document.createElement('select');
-    this.typeSelect.style.cssText = 'width:120px;padding:4px;font-size:13px;';
-    for (const [val, text] of [['0', t('dialog.columnSettings.createBody.label')], ['1', t('dialog.columnSettings.createBody.label.x88b36c')], ['2', t('dialog.columnSettings.createBody.label.xb86927')]]) {
-      const opt = document.createElement('option');
-      opt.value = val;
-      opt.textContent = text;
-      this.typeSelect.appendChild(opt);
-    }
-    typeRow.appendChild(this.typeSelect);
+    const line = checkField({
+      label: t('dialog.columnSettings.separator'),
+      onChange: (on) => change(on ? FIRST_LINE : { separatorType: 0 }),
+    });
+    const lineKind = selectField({
+      label: t('ui.pagePanel.line.kind'),
+      choices: LINE_KINDS.map((value) => [value, t(`option.diagonalLineTypeOptions.${value}`)] as const),
+      onChange: (value) => change({ separatorType: Number(value) }),
+    });
+    const lineWidth = selectField({
+      label: t('ui.pagePanel.line.width'),
+      choices: LINE_WIDTHS.map((mm, index) => [String(index), `${mm} mm`] as const),
+      onChange: (value) => change({ separatorWidth: Number(value) }),
+    });
+    const lineColor = colorField({ label: t('ui.pagePanel.line.color'), onChange: (color) => change({ separatorColor: color ?? '#000000' }) });
+    const lineParts = grid(lineKind.element, lineWidth.element, lineColor.element);
 
-    // 너비 동일
-    const sameRow = addRow(t('dialog.columnSettings.addRow.label.x1ce391'));
-    this.sameWidthCheck = document.createElement('input');
-    this.sameWidthCheck.type = 'checkbox';
-    sameRow.appendChild(this.sameWidthCheck);
+    const same = checkField({
+      label: t('dialog.columnSettings.sameWidth'),
+      onChange: (on) => change(on
+        ? { sameWidth: true, columns: evenColumns(this.layout.columnCount, this.layout.columns[0].gap, this.layout.bodyWidth) }
+        : { sameWidth: false }),
+    });
+    const sizes = make('div', 'column-sizes');
+    const showSizes = (): void => {
+      const { columns, sameWidth } = this.layout;
+      const rows = sameWidth ? 1 : columns.length;
+      if (sizes.childElementCount !== rows || sizes.dataset.same !== String(sameWidth)) {
+        sizes.dataset.same = String(sameWidth);
+        sizes.replaceChildren(...Array.from({ length: rows }, (_, index) => this.sizeRow(index, change)));
+      }
+      for (const field of this.sizeFields) field();
+    };
 
-    // 단 간격
-    const spacingRow = addRow(t('dialog.columnSettings.addRow.label.x35c51a'));
-    this.spacingInput = document.createElement('input');
-    this.spacingInput.type = 'number';
-    this.spacingInput.min = '0';
-    this.spacingInput.step = '0.5';
-    this.spacingInput.style.cssText = 'width:80px;padding:4px 6px;font-size:13px;';
-    spacingRow.appendChild(this.spacingInput);
+    const preview = make('div', 'column-preview');
+    preview.setAttribute('aria-hidden', 'true');
+    const showPreview = (): void => {
+      const { columns, separatorType, separatorColor } = this.layout;
+      preview.replaceChildren(...columns.flatMap(({ width, gap }) => {
+        const text = make('span', 'column-preview-text');
+        text.style.flexGrow = String(width);
+        const space = make('span', 'column-preview-gap');
+        space.style.flexGrow = String(gap);
+        if (separatorType !== 0) {
+          const between = make('span', 'column-preview-line');
+          between.style.background = separatorColor;
+          space.append(between);
+        }
+        return gap || separatorType !== 0 ? [text, space] : [text];
+      }));
+      if (columns.length > 0 && preview.lastElementChild?.className === 'column-preview-gap') preview.lastElementChild.remove();
+    };
 
+    const sections = this.wasm.getSectionCount();
+    const scope = selectField<PageScope>({
+      label: t('ui.pagePanel.scope'),
+      choices: [
+        ['section', t('ui.pagePanel.scope.section', { p1: this.sectionIdx + 1, p2: sections })],
+        ['document', t('ui.pagePanel.scope.document')],
+      ],
+      onChange: (value) => { this.scope = value; },
+    });
+    scope.set(this.scope);
+
+    this.refresh = () => {
+      const { layout } = this;
+      const single = layout.columnCount < 2;
+      preset.set(presetOf(layout) as ColumnPreset);
+      count.set(layout.columnCount);
+      kind.set(String(layout.columnType));
+      direction.set(String(layout.direction));
+      line.set(layout.separatorType !== 0);
+      lineKind.set(String(layout.separatorType || FIRST_LINE.separatorType));
+      lineWidth.set(String(layout.separatorWidth));
+      lineColor.set(layout.separatorColor);
+      same.set(layout.sameWidth);
+      lineParts.hidden = layout.separatorType === 0;
+      for (const { select } of [kind, direction]) select.disabled = single;
+      for (const { element } of [line, same]) element.querySelector('input')!.disabled = single;
+      sizes.hidden = single;
+      showSizes();
+      showPreview();
+    };
+    this.refresh();
+
+    const body = make('div', 'form-dialog column-dialog');
+    body.append(
+      section(t('dialog.columnSettings.presets'), preset.element, preview),
+      grid(count.element, kind.element, direction.element),
+      section(t('dialog.columnSettings.sizes'), same.element, sizes),
+      section(t('dialog.columnSettings.separatorPart'), line.element, lineParts),
+      ...(sections > 1 ? [scope.element] : []),
+      this.message,
+    );
     return body;
   }
 
-  private populateFields(): void {
-    try {
-      const def = this.wasm.getColumnDef(this.sectionIdx);
-      this.countInput.value = String(Math.max(def.columnCount, 1));
-      this.typeSelect.value = String(def.columnType);
-      this.sameWidthCheck.checked = def.sameWidth;
-      this.spacingInput.value = String(hwpunitToMm(def.spacing));
-    } catch {
-      this.countInput.value = '1';
-      this.typeSelect.value = '0';
-      this.sameWidthCheck.checked = true;
-      this.spacingInput.value = '8';
+  /** Each entry shows one value of the document in its field. */
+  private sizeFields: (() => void)[] = [];
+
+  /** Width and gap of one column, or of all columns if they have the same width. */
+  private sizeRow(index: number, change: (values: Partial<ColumnLayout>) => void): HTMLElement {
+    if (index === 0) this.sizeFields = [];
+    const { layout } = this;
+    const row = make('div', 'column-size');
+    if (!layout.sameWidth) row.append(make('span', 'column-size-name', t('dialog.columnSettings.column', { p1: index + 1 })));
+    const most = hwpunitToMm(layout.bodyWidth);
+    const width = lengthField({
+      label: t('dialog.columnSettings.width'), max: most,
+      onChange: (mm) => change({
+        columns: layout.sameWidth
+          ? withSameWidth(layout.columnCount, mmToHwpunit(mm), layout.bodyWidth)
+          : withWidth(layout.columns, index, mmToHwpunit(mm)),
+      }),
+    });
+    this.sizeFields.push(() => width.set(hwpunitToMm(layout.columns[index].width)));
+    row.append(width.element);
+    if (index < layout.columns.length - 1) {
+      const gap = lengthField({
+        label: t('dialog.columnSettings.gap'), max: most,
+        onChange: (mm) => change({
+          columns: layout.sameWidth
+            ? evenColumns(layout.columnCount, mmToHwpunit(mm), layout.bodyWidth)
+            : withGap(layout.columns, index, mmToHwpunit(mm)),
+        }),
+      });
+      this.sizeFields.push(() => gap.set(hwpunitToMm(layout.columns[index].gap)));
+      row.append(gap.element);
     }
+    return row;
   }
 
   protected onConfirm(): boolean {
-    const count = Math.max(1, Math.min(8, parseInt(this.countInput.value, 10) || 1));
-    const type = Math.max(0, Math.min(2, parseInt(this.typeSelect.value, 10) || 0));
-    const sameWidth = this.sameWidthCheck.checked ? 1 : 0;
-    const spacingHu = Math.max(0, Math.min(32767, mmToHwpunit(parseFloat(this.spacingInput.value) || 0)));
-    // [다단 설정 이관] snapshot 으로 라우팅(#2077 동형). services 미주입 시 직접 적용 fallback.
-    const apply = () => this.wasm.setColumnDef(this.sectionIdx, count, type, sameWidth, spacingHu);
+    const { columns, sameWidth, columnCount, columnType, direction, separatorType, separatorWidth, separatorColor } = this.layout;
+    const single = columnCount < 2;
+    const targets = sectionsOf(this.wasm, this.sectionIdx, this.scope);
+    const spacing = single ? this.layout.spacing : columns[0].gap;
+    const whole = columns.reduce((sum, column) => sum + column.width + column.gap, 0);
+    const narrow = targets.find((target) => {
+      const { bodyWidth } = this.wasm.getColumnDef(target);
+      const least = sameWidth
+        ? (bodyWidth - spacing * (columnCount - 1)) / columnCount
+        : Math.min(...columns.map(({ width }) => width * bodyWidth / whole));
+      return !single && least < LEAST_COLUMN;
+    });
+    if (narrow !== undefined) {
+      this.message.textContent = t('dialog.columnSettings.tooNarrow', { p1: narrow + 1 });
+      return false;
+    }
+    const settings = {
+      columnCount, columnType, direction, spacing, separatorColor, separatorWidth,
+      separatorType: single ? 0 : separatorType,
+      ...(sameWidth || single ? {} : { columns }),
+    };
+    const apply = () => this.wasm.runInBatch(() => { for (const target of targets) this.wasm.setColumnLayout(target, settings); });
     return applyThroughRouter({
       services: this.services,
       label: 'ColumnSettingsDialog',

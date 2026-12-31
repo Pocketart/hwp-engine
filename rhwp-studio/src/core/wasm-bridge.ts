@@ -25,6 +25,10 @@ import { hasPdfImportCapability } from './pdf-import-capability';
 import { createDocumentForBytes } from './pdf-import-layout';
 import { userSettings } from './user-settings';
 import { pageHideOf, type PageHide } from './page-hide';
+import type { ColumnLayout } from './column-layout.ts';
+import type { MemoShape } from './memo-shape.ts';
+import type { NewNumberKind } from './new-number-kinds.ts';
+import { bookmarkRange, type TextBlock } from './bookmark-place.ts';
 import type { CropCuts, PictureCropValues } from '../engine/picture-crop.ts';
 import type { ObjectPropsRef } from '../engine/object-props';
 import { blake3 } from '@noble/hashes/blake3.js';
@@ -82,6 +86,8 @@ export type RemovedParaMeta = Record<string, unknown>;
 function serializeParaMeta(meta: RemovedParaMeta | undefined): string | undefined {
   return meta && JSON.stringify(meta);
 }
+
+interface BookmarkResult { ok: boolean; error?: string }
 
 /** HWPX 비표준 감지 경고 리포트 (#177). */
 export interface ValidationReport {
@@ -1845,22 +1851,21 @@ export class WasmBridge {
     return (this.doc as any).insertColumnBreakByPath(sec, parentPara, pathJson, charOffset);
   }
 
-  getColumnDef(sec: number): { columnCount: number; columnType: number; sameWidth: boolean; spacing: number } {
+  getColumnDef(sec: number): ColumnLayout {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    return JSON.parse((this.doc as any).getColumnDef(sec));
+    return JSON.parse(this.doc.getColumnDef(sec));
   }
 
-  /** `charOffset` is a caret offset, as in `insertNewNumberByPath`. It also counts inline objects. */
-  insertNewNumber(sec: number, para: number, charOffset: number, startNum: number): string {
+  /** A value that is not there stays. Without `columns`, all columns have the same width. */
+  setColumnLayout(sec: number, layout: Partial<ColumnLayout>): void {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    if (this.hasBodyInlineCaretSlots(sec, para)) return this.doc.insertNewNumberLogical(sec, para, charOffset, startNum);
-    return (this.doc as any).insertNewNumber(sec, para, charOffset, startNum);
+    this.doc.setColumnLayout(sec, JSON.stringify(layout));
   }
 
-  /** 표 셀(중첩 포함) 문단 새 번호(쪽 번호)(#9747). `charOffset` 은 캐럿 자리(인라인 개체도 한 칸). 반환 `{ok, controlIdx}`. */
-  insertNewNumberByPath(sec: number, parentPara: number, pathJson: string, charOffset: number, startNum: number): string {
+  /** The numbers of one kind start again at the caret. `cellPath` is empty in the body text. */
+  insertNewNumberOfKind(sec: number, para: number, cellPath: CellPathEntry[], caret: number, start: number, kind: NewNumberKind): void {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    return (this.doc as any).insertNewNumberByPath(sec, parentPara, pathJson, charOffset, startNum);
+    this.doc.insertNewNumberOfKind(sec, para, JSON.stringify(cellPath), caret, start, kind);
   }
 
   setColumnDef(sec: number, columnCount: number, columnType: number, sameWidth: number, spacingHu: number): string {
@@ -5169,7 +5174,7 @@ export class WasmBridge {
     } catch { return []; }
   }
 
-  addBookmark(sec: number, para: number, charOffset: number, name: string, atCaret = false): { ok: boolean; error?: string } {
+  addBookmark(sec: number, para: number, charOffset: number, name: string, atCaret = false): BookmarkResult {
     if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
     try {
       const json = atCaret && this.hasBodyInlineCaretSlots(sec, para)
@@ -5179,20 +5184,68 @@ export class WasmBridge {
     } catch (e) { return { ok: false, error: String(e) }; }
   }
 
-  deleteBookmark(sec: number, para: number, ctrlIdx: number): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
-    try {
-      const json = (this.doc as any).deleteBookmark(sec, para, ctrlIdx);
-      return typeof json === 'string' ? JSON.parse(json) : json;
-    } catch (e) { return { ok: false, error: String(e) }; }
+  /** A bookmark at the caret in a cell or a text box, or a bookmark that holds a part of the text. */
+  addBookmarkIn(target: TextBlock | { place: ControlPlace; start: number }, name: string): BookmarkResult {
+    const { place, start } = target;
+    const textOffset = (para: number, caret: number): number => {
+      const path = place.cellPath.map(([controlIndex, cellIndex, cellParaIndex], index) =>
+        ({ controlIndex, cellIndex, cellParaIndex: index === place.cellPath.length - 1 ? para : cellParaIndex }));
+      return path.length > 0
+        ? this.textOffsetAtCaret(place.section, place.para, caret, JSON.stringify(path))
+        : this.textOffsetAtCaret(place.section, para, caret);
+    };
+    const first = place.cellPath.at(-1)?.[2] ?? place.para;
+    return this.bookmarkResult((doc) => ('end' in target
+      ? doc.addBlockBookmark(JSON.stringify(place), textOffset(first, start), target.endPara, textOffset(target.endPara, target.end), name)
+      : doc.addBookmarkAt(JSON.stringify(place), textOffset(first, start), name)));
   }
 
-  renameBookmark(sec: number, para: number, ctrlIdx: number, newName: string): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+  /** The start and the end of a bookmark for the caret, and the place of its start on the page. Null if the caret cannot go there. */
+  getBookmarkTarget(bookmark: BookmarkInfo): { start: DocumentPosition; end: DocumentPosition; rect: CursorRect } | null {
+    const range = bookmarkRange(bookmark);
+    if (!range) return null;
     try {
-      const json = (this.doc as any).renameBookmark(sec, para, ctrlIdx, newName);
-      return typeof json === 'string' ? JSON.parse(json) : json;
-    } catch (e) { return { ok: false, error: String(e) }; }
+      const [start, end] = [range.start, range.end].map((at) => (at.cellPath ? at
+        : { ...at, charOffset: this.textToLogicalOffset(at.sectionIndex, at.paragraphIndex, at.charOffset) }));
+      const rect = start.cellPath
+        ? this.getCursorRectByPath(start.sectionIndex, start.parentParaIndex!, JSON.stringify(start.cellPath), start.charOffset)
+        : this.getCursorRect(start.sectionIndex, start.paragraphIndex, start.charOffset);
+      return { start, end, rect };
+    } catch { return null; }
+  }
+
+  /** The text of a block bookmark stays. */
+  deleteBookmark({ place, ctrlIdx }: BookmarkInfo): BookmarkResult {
+    return this.bookmarkResult((doc) => doc.deleteBookmarkAt(JSON.stringify(place), ctrlIdx));
+  }
+
+  renameBookmark({ place, ctrlIdx }: BookmarkInfo, name: string): BookmarkResult {
+    return this.bookmarkResult((doc) => doc.renameBookmarkAt(JSON.stringify(place), ctrlIdx, name));
+  }
+
+  private bookmarkResult(work: (doc: HwpDocument) => string): BookmarkResult {
+    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    try { return JSON.parse(work(this.doc)); } catch (error) { return { ok: false, error: String(error) }; }
+  }
+
+  /** Makes text a code. Hancom's program writes the date or the name of the file there again when it changes. */
+  addCodeField(at: TextPlace, length: number, kind: 'date' | 'fileName'): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    const cellPath = at.path ? (JSON.parse(at.path) as CellPathEntry[]).map((entry) => [entry.controlIndex, entry.cellIndex, entry.cellParaIndex]) : [];
+    const result = JSON.parse(this.doc.addCodeField(JSON.stringify({ section: at.section, para: at.para, cellPath }), at.offset, at.offset + length, kind));
+    if (!result.ok) throw new Error(result.error);
+  }
+
+  /** The look of the comments of a section */
+  getMemoShape(section: number): MemoShape {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getMemoShape(section));
+  }
+
+  /** `null`: all sections */
+  setMemoShape(section: number | null, shape: MemoShape): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setMemoShape(section ?? -1, JSON.stringify(shape));
   }
 
 }

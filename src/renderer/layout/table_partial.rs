@@ -7878,6 +7878,19 @@ cell_y + pad_top + match cell.vertical_align {
                 }
             }
         }
+        // The rows that the parts before used up have no height here. A merged cell must not move
+        // their part of its saved height to the rows that are left.
+        if let Some(measured) = measured_table.filter(|_| start_cut_is_block) {
+            let (first, end) = rowspan_block_range(table, start_row);
+            if measured.row_heights.get(first) == Some(&0.0) {
+                for (height, limit) in row_heights[first..end]
+                    .iter_mut()
+                    .zip(&measured.row_heights[first..end])
+                {
+                    *height = height.min(*limit);
+                }
+            }
+        }
         // [Task #1748] 컷 걸침 rowspan 셀의 이전 프래그먼트 소비 높이 재계산용 —
         // 2b 컷 오버라이드 이전의 원본 행 높이 (프래그먼트 무관 값).
         let resolved_row_heights = row_heights.clone();

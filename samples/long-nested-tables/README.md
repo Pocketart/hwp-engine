@@ -42,3 +42,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `merged-cell-beside-rows-156` | A merged cell needs more height than its rows, and each of them has text of its own. |
 | `merged-cells-with-one-end-338` | Two merged cells end in the same row. One of them starts lower. |
 | `merged-cell-before-divided-rows-319` | A merged cell continues on a page where other rows divide after it. |
+| `ended-rows-98` | Rows that ended on page 2 took a part of the height of a merged cell on page 3. |

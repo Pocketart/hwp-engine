@@ -488,8 +488,7 @@ pub struct DocumentCore {
     /// 현재 활성 필드 위치 (커서가 진입한 누름틀 — 안내문 렌더링 스킵용)
     /// (section_idx, para_idx, field_control_idx)
     pub(crate) active_field: Option<ActiveFieldInfo>,
-    /// 구역별 문단 인덱스 오프셋 (삽입=+N, 삭제=-N, 페이지네이션 수렴 감지용)
-    /// paginate() 후 리셋.
+    /// Nothing uses this. `text_editing.rs` moves it with the other fields.
     pub(crate) para_offset: Vec<i32>,
     /// 원본 파일 형식 — 저장 시 형식 분기용
     pub(crate) source_format: crate::parser::FileFormat,

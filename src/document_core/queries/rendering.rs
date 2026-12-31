@@ -5370,11 +5370,6 @@ impl DocumentCore {
                 bits[para_idx - 1] = true;
             }
         }
-        // para_offset 누적 (수렴 감지용)
-        while self.para_offset.len() <= section_idx {
-            self.para_offset.push(0);
-        }
-        self.para_offset[section_idx] += 1;
     }
 
     /// Call this after an edit removed this paragraph.
@@ -5403,11 +5398,6 @@ impl DocumentCore {
                 bits[para_idx - 1] = true;
             }
         }
-        // para_offset 누적 (수렴 감지용)
-        while self.para_offset.len() <= section_idx {
-            self.para_offset.push(0);
-        }
-        self.para_offset[section_idx] -= 1;
     }
 
     /// Call this after an undo put the paragraphs `new` in the place of the paragraphs `old`.
@@ -5962,9 +5952,6 @@ impl DocumentCore {
         self.para_column_map
             .resize_with(self.document.sections.len(), Vec::new);
         self.para_column_map[section_index] = vec![0; paragraph_count];
-        for offset in &mut self.para_offset {
-            *offset = 0;
-        }
         self.deferred_pagination_descriptor = None;
         self.invalidate_page_tree_cache();
         self.body_page_field_error = None;
@@ -6872,60 +6859,6 @@ impl DocumentCore {
             }
             self.measured_sections[idx] = measured;
 
-            // ── 수렴 감지: 이전 페이지네이션과 비교하여 변경 흡수 지점 탐색 ──
-            // 판단 후 검증: 수렴으로 복사한 결과를 full pagination과 비교하여 정합성 확인
-            let offset = self.para_offset.get(idx).copied().unwrap_or(0);
-            if offset != 0 {
-                let old_result = &self.pagination[idx];
-                if let Some(converge_page) = result.find_convergence(old_result, offset) {
-                    let new_page_count = result.pages.len();
-                    let old_page_count = old_result.pages.len();
-                    if converge_page > 0
-                        && converge_page < new_page_count
-                        && converge_page < old_page_count
-                    {
-                        // 검증: full pagination에서 수렴 이후 페이지가 old+offset와 일치하는지 확인
-                        let mut verified = true;
-                        let check_end = result.pages.len().min(old_page_count);
-                        for pi in converge_page..check_end {
-                            let new_page = &result.pages[pi];
-                            let old_page = &old_result.pages[pi];
-                            let new_items: Vec<usize> = storage.collect(
-                                new_page
-                                    .column_contents
-                                    .iter()
-                                    .flat_map(|cc| cc.items.iter().map(|it| it.para_index())),
-                            )?;
-                            let old_items: Vec<usize> = storage.collect(
-                                old_page.column_contents.iter().flat_map(|cc| {
-                                    cc.items
-                                        .iter()
-                                        .map(|it| (it.para_index() as i64 + offset as i64) as usize)
-                                }),
-                            )?;
-                            if new_items != old_items {
-                                eprintln!("CONVERGENCE_VERIFY_FAIL: sec{} page {} new={:?} old+offset={:?}",
-                                    idx, pi + 1, new_items, old_items);
-                                verified = false;
-                                break;
-                            }
-                        }
-                        if result.pages.len() != old_page_count {
-                            verified = false;
-                        }
-
-                        if verified {
-                            eprintln!(
-                                "CONVERGENCE: sec{} page {} 수렴 확인 ({}페이지 재사용 가능)",
-                                idx,
-                                converge_page + 1,
-                                old_page_count - converge_page
-                            );
-                        }
-                    }
-                }
-            }
-
             // [#5802] 이 구역 정의가 반영되기 **전**의 carry 스냅샷 — 아래 재선택
             // 블록의 슬롯(종류×홀짝) 단위 상속 폴백이 쓴다. 현재 구역 정의까지 섞인
             // carry 로 폴백하면 정의 문단 앞 쪽들이 자기 구역의 (나중) 정의를 미리
@@ -7256,11 +7189,6 @@ impl DocumentCore {
         }
 
         let issue2424_cleanup_started = issue2424_profile_enabled.then(std::time::Instant::now);
-        // para_offset 리셋 (수렴 감지 완료)
-        for off in &mut self.para_offset {
-            *off = 0;
-        }
-
         let issue2424_cleanup_elapsed = issue2424_cleanup_started
             .map(|started| started.elapsed())
             .unwrap_or_default();

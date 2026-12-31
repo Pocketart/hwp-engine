@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const toolbar = readFileSync(new URL('../src/ui/toolbar.ts', import.meta.url), 'utf8');
 
-test('툴바 줄 간격 직접입력/증가버튼은 format:line-spacing-increase 커맨드와 동일하게 500%로 clamp한다', () => {
+test('The line spacing that a person types has the limit of format:line-spacing-increase: 500 %', () => {
   assert.match(codeOnly(toolbar), /const clamped = Math\.min\(500, num\);/);
-  assert.match(codeOnly(toolbar), /const next = Math\.min\(500, cur \+ 5\);/);
+  const format = readFileSync(new URL('../src/command/commands/format.ts', import.meta.url), 'utf8');
+  assert.match(codeOnly(format), /const newValue = Math\.min\(500, current \+ 10\);/);
 });

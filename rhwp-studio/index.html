@@ -231,6 +231,7 @@
               <div class="md-item" data-cmd="format:font-size-decrease"><span class="md-icon"></span><span class="md-label" data-i18n="command.format.fontSizeDecrease.label">글자 크기 작게</span><span class="md-shortcut">Alt+Shift+R</span></div>
             </div>
           </div>
+          <div class="md-item" data-cmd="format:clear"><span class="md-icon icon-clear-format"></span><span class="md-label" data-i18n="command.format.clear.label">글자 서식 지우기</span></div>
           <div class="md-sep"></div>
           <div class="md-sub">
             <span class="md-icon icon-align-left"></span><span class="md-label" data-i18n="menu.format.align">정렬</span><span class="md-arrow">▶</span>
@@ -243,6 +244,8 @@
               <div class="md-item" data-cmd="format:align-split"><span class="md-icon icon-align-split"></span><span class="md-label" data-i18n="command.format.alignSplit.registryLabel">나눔 정렬</span></div>
             </div>
           </div>
+          <div class="md-item" data-cmd="format:indent-increase"><span class="md-icon icon-indent-more"></span><span class="md-label" data-i18n="command.format.indentIncrease.label">왼쪽 여백 늘리기</span></div>
+          <div class="md-item" data-cmd="format:indent-decrease"><span class="md-icon icon-indent-less"></span><span class="md-label" data-i18n="command.format.indentDecrease.label">왼쪽 여백 줄이기</span></div>
           <div class="md-sub">
             <span class="md-icon icon-line-spacing"></span><span class="md-label" data-i18n="menu.format.lineSpacing">줄 간격</span><span class="md-arrow">▶</span>
             <div class="md-sub-panel">
@@ -495,257 +498,214 @@
     </div>
 
     <!-- 아이콘 툴바 -->
-    <div id="icon-toolbar" role="region" aria-label="기본 도구 상자" data-i18n-aria-label="ui.iconToolbar.ariaLabel">
-      <button type="button" id="icon-toolbar-prev" class="tb-scroll-nav" aria-controls="icon-toolbar-viewport" aria-label="이전 도구 그룹" title="이전 도구 그룹" hidden aria-disabled="true" aria-hidden="true" tabindex="-1" data-i18n-aria-label="ui.iconToolbarPrev.ariaLabel" data-i18n-title="ui.iconToolbarPrev.tooltip">
-        <span class="tb-scroll-nav-icon" aria-hidden="true">«</span>
-      </button>
-      <div id="icon-toolbar-viewport" class="tb-scroll-viewport" role="group" aria-label="기본 도구 상자 명령" tabindex="0" data-i18n-aria-label="ui.iconToolbarViewport.ariaLabel.x772688">
-        <div class="tb-scroll-track">
-      <div class="tb-group">
-        <button class="tb-btn" title="오려두기 (Ctrl+X)" data-i18n-title="ui.iconToolbarViewport.tooltip.x408313"><span class="tb-sprite icon-cut"></span><span class="tb-label" data-i18n-lines="ui.iconToolbarViewport.toolbarLabel.x05c63e">오려<br/>두기</span></button>
-        <button class="tb-btn" title="복사하기 (Ctrl+C)" data-i18n-title="ui.iconToolbarViewport.tooltip.xfbf194"><span class="tb-sprite icon-copy"></span><span class="tb-label" data-i18n-lines="ui.iconToolbarViewport.toolbarLabel.x06e1ec">복사<br/>하기</span></button>
-        <button class="tb-btn tb-paste" title="붙이기 (Ctrl+V)" data-i18n-title="ui.iconToolbarViewport.tooltip.x0821b2">
-          <span class="tb-sprite icon-paste"></span><span class="tb-label" data-i18n="ui.iconToolbarViewport.toolbarLabel.x5d1ad0">붙이기</span>
-        </button>
-        <button class="tb-btn" data-cmd="edit:format-copy" title="모양 복사 (Alt+C)" data-i18n-title="command.edit.formatCopy.tooltip"><span class="tb-sprite icon-format-copy"></span><span class="tb-label" data-i18n-lines="command.edit.formatCopy.toolbarLabel">모양<br/>복사</span></button>
-      </div>
-      <span class="tb-sep"></span>
-      <div class="tb-group">
-        <button class="tb-btn" data-cmd="view:ctrl-mark" title="조판 부호" data-i18n-title="command.view.ctrlMark.tooltip"><span class="tb-sprite icon-ctrl-mark"></span><span class="tb-label" data-i18n-lines="command.view.ctrlMark.toolbarLabel">조판<br/>부호</span></button>
-        <button class="tb-btn" data-cmd="view:para-mark" title="문단 부호" data-i18n-title="command.view.paraMark.tooltip"><span class="tb-sprite icon-para-mark"></span><span class="tb-label" data-i18n-lines="command.view.paraMark.toolbarLabel">문단<br/>부호</span></button>
-        <button class="tb-btn" data-cmd="view:toggle-grid" title="격자 보기" data-i18n-title="command.view.toggleGrid.tooltip"><span class="tb-sprite icon-grid"></span><span class="tb-label" data-i18n-lines="command.view.toggleGrid.toolbarLabel">격자<br/>보기</span></button>
-      </div>
-      <span class="tb-sep"></span>
-      <div class="tb-group">
-        <button class="tb-btn" id="tb-char-format" data-cmd="format:char-shape" title="글자 모양" data-i18n-title="command.format.charShape.tooltip"><span class="tb-sprite icon-char-shape"></span><span class="tb-label" data-i18n-lines="command.format.charShape.toolbarLabel">글자<br/>모양</span></button>
-        <button class="tb-btn" data-cmd="format:para-shape" title="문단 모양" data-i18n-title="command.format.paraShape.tooltip"><span class="tb-sprite icon-para-shape"></span><span class="tb-label" data-i18n-lines="command.format.paraShape.toolbarLabel">문단<br/>모양</span></button>
-      </div>
-      <span class="tb-sep"></span>
-      <div class="tb-group">
-        <button class="tb-btn" id="tb-numbering" data-cmd="format:toggle-numbering" title="문단 번호" data-i18n-title="command.format.toggleNumbering.tooltip"><span class="tb-icon-text">1.</span><span class="tb-label" data-i18n-lines="command.format.toggleNumbering.toolbarLabel">문단<br/>번호</span></button>
-        <button class="tb-btn" id="tb-bullet" title="글머리표" data-i18n-title="ui.tbBullet.tooltip"><span class="tb-icon-text">●</span><span class="tb-label" data-i18n-lines="ui.tbBullet.toolbarLabel">글머리<br/>표</span></button>
-        <button class="tb-btn" id="tb-level-up" data-cmd="format:level-increase" title="한 수준 증가" data-i18n-title="command.format.levelIncrease.tooltip"><span class="tb-icon-text">⇤</span><span class="tb-label" data-i18n="command.format.levelIncrease.toolbarLabel">수준▲</span></button>
-        <button class="tb-btn" id="tb-level-down" data-cmd="format:level-decrease" title="한 수준 감소" data-i18n-title="command.format.levelDecrease.tooltip"><span class="tb-icon-text">⇥</span><span class="tb-label" data-i18n="command.format.levelDecrease.toolbarLabel">수준▼</span></button>
-      </div>
-      <span class="tb-sep"></span>
-      <div class="tb-group">
-        <button class="tb-btn" data-cmd="table:create" title="표" data-i18n-title="command.table.create.tooltip"><span class="tb-sprite icon-table"></span><span class="tb-label" data-i18n="command.table.create.toolbarLabel">표 ▾</span></button>
-        <button class="tb-btn" id="tb-shape" data-cmd="insert:shape" title="도형" data-i18n-title="command.insert.shape.tooltip"><span class="tb-sprite icon-shape"></span><span class="tb-label" data-i18n="command.insert.shape.toolbarLabel">도형 ▾</span></button>
-        <button class="tb-btn" data-cmd="insert:image" title="그림" data-i18n-title="command.insert.image.tooltip"><span class="tb-sprite icon-image"></span><span class="tb-label" data-i18n="command.insert.image.toolbarLabel">그림</span></button>
-      </div>
-      <span class="tb-sep"></span>
-      <div class="tb-group">
-        <button class="tb-btn" title="개체 속성 (P)" data-cmd="format:object-properties" data-i18n-title="command.format.objectProperties.tooltip"><span class="tb-sprite icon-obj-props"></span><span class="tb-label" data-i18n-lines="command.format.objectProperties.toolbarLabel">개체<br/>속성</span></button>
-        <button class="tb-btn" title="문자표 (Alt+F10)" data-cmd="insert:symbols" data-i18n-title="command.insert.symbols.tooltip"><span class="tb-sprite icon-symbols"></span><span class="tb-label" data-i18n="command.insert.symbols.toolbarLabel">문자표</span></button>
-        <button class="tb-btn" data-cmd="insert:hyperlink" title="하이퍼링크" data-i18n-title="command.insert.hyperlink.tooltip"><span class="tb-sprite icon-hyperlink"></span><span class="tb-label" data-i18n-lines="command.insert.hyperlink.toolbarLabel">하이퍼<br/>링크</span></button>
-      </div>
-      <span class="tb-sep"></span>
-      <div class="tb-group tb-rotate-group" hidden>
-        <button class="tb-btn tb-picture-only" data-cmd="insert:picture-crop" title="자르기" aria-pressed="false" data-i18n-title="command.insert.pictureCrop.tooltip"><span class="tb-icon-text"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 1v12h12M1 5h12v12"/></svg></span><span class="tb-label" data-i18n="command.insert.pictureCrop.toolbarLabel">자르기</span></button>
-        <button class="tb-btn tb-picture-only" data-cmd="insert:picture-crop-reset" title="자르기 초기화" data-i18n-title="command.insert.pictureCropReset.tooltip"><span class="tb-icon-text"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6V2.5H6M12 2.5h3.5V6M15.5 12v3.5H12M6 15.5H2.5V12M6.5 9h5M9 6.5v5"/></svg></span><span class="tb-label" data-i18n-lines="command.insert.pictureCropReset.toolbarLabel">자르기<br/>초기화</span></button>
-        <button class="tb-btn" data-cmd="insert:rotate-ccw" title="왼쪽 90° 회전" data-i18n-title="command.insert.rotateCcw.tooltip"><span class="tb-icon-text">&#x21B6;</span><span class="tb-label" data-i18n-lines="command.insert.rotateCcw.toolbarLabel">왼쪽<br/>회전</span></button>
-        <button class="tb-btn" data-cmd="insert:rotate-cw" title="오른쪽 90° 회전" data-i18n-title="command.insert.rotateCw.tooltip"><span class="tb-icon-text">&#x21B7;</span><span class="tb-label" data-i18n-lines="command.insert.rotateCw.toolbarLabel">오른쪽<br/>회전</span></button>
-        <button class="tb-btn" data-cmd="insert:flip-horz" title="좌우 대칭" data-i18n-title="command.insert.flipHorz.tooltip"><span class="tb-icon-text">&#x21C4;</span><span class="tb-label" data-i18n-lines="command.insert.flipHorz.toolbarLabel">좌우<br/>대칭</span></button>
-        <button class="tb-btn" data-cmd="insert:flip-vert" title="상하 대칭" data-i18n-title="command.insert.flipVert.tooltip"><span class="tb-icon-text">&#x21C5;</span><span class="tb-label" data-i18n-lines="command.insert.flipVert.toolbarLabel">상하<br/>대칭</span></button>
-        <span class="tb-sep"></span>
-      </div>
-      <div class="tb-group">
-        <button class="tb-btn" data-cmd="page:header-create" title="머리말" data-i18n-title="command.page.headerCreate.tooltip"><span class="tb-sprite icon-header"></span><span class="tb-label" data-i18n="command.page.headerCreate.toolbarLabel">머리말</span></button>
-        <button class="tb-btn" data-cmd="page:footer-create" title="꼬리말" data-i18n-title="command.page.footerCreate.tooltip"><span class="tb-sprite icon-footer"></span><span class="tb-label" data-i18n="command.page.footerCreate.toolbarLabel">꼬리말</span></button>
-        <button class="tb-btn" data-cmd="insert:footnote" title="각주" data-i18n-title="command.insert.footnote.tooltip.x195a3d"><span class="tb-sprite icon-footnote"></span><span class="tb-label" data-i18n="command.insert.footnote.toolbarLabel.x195a3d">각주</span></button>
-        <button class="tb-btn" data-cmd="insert:endnote" title="미주" data-i18n-title="command.insert.endnote.tooltip.x25a949"><span class="tb-sprite icon-endnote"></span><span class="tb-label" data-i18n="command.insert.endnote.toolbarLabel.x25a949">미주</span></button>
-        <div class="tb-split">
-          <button class="tb-btn tb-split-main" title="찾기 (Ctrl+F)" data-cmd="edit:find" data-i18n-title="command.edit.find.tooltip"><span class="tb-sprite icon-find"></span><span class="tb-label" data-i18n="command.edit.find.toolbarLabel">찾기</span></button>
-          <button class="tb-btn tb-split-arrow" title="찾기 메뉴" aria-haspopup="menu" aria-expanded="false" data-i18n-title="ui.iconToolbarViewport.tooltip.xbaf454"><span class="tb-arrow-icon">▾</span></button>
-          <div class="tb-split-menu" role="menu" aria-label="찾기 메뉴" data-i18n-aria-label="ui.iconToolbarViewport.ariaLabel.xbaf454">
-            <button type="button" class="tb-split-item" role="menuitem" data-cmd="edit:find" data-i18n="command.edit.find.splitLabel">찾기(F) <span class="tb-split-shortcut">Ctrl+F</span></button>
-            <button type="button" class="tb-split-item" role="menuitem" data-cmd="edit:compare-documents" data-i18n="command.edit.compareDocuments.splitLabel">문서 비교 <span class="tb-split-shortcut">Alt+Shift+V</span></button>
-            <button type="button" class="tb-split-item" role="menuitem" data-cmd="edit:document-history" data-i18n="command.edit.documentHistory.splitLabel">문서 이력 관리 <span class="tb-split-shortcut">Ctrl+Shift+H</span></button>
-            <button type="button" class="tb-split-item" role="menuitem" data-cmd="edit:find-replace" data-i18n="command.edit.findReplace.splitLabel">찾아 바꾸기(E) <span class="tb-split-shortcut">Ctrl+F2</span></button>
-            <button type="button" class="tb-split-item" role="menuitem" data-cmd="edit:find-again" data-i18n="command.edit.findAgain.splitLabel">다시 찾기(X) <span class="tb-split-shortcut">Ctrl+L</span></button>
-            <div class="tb-split-sep" role="separator"></div>
-            <button type="button" class="tb-split-item" role="menuitem" data-cmd="edit:goto" data-i18n="command.edit.goto.splitLabel">찾아가기(G) <span class="tb-split-shortcut">Alt+G</span></button>
-          </div>
+    <!-- The toolbar is one row. ui/toolbar-fit.ts moves the groups that do not fit into the panel of #tb-more. -->
+    <div id="toolbar" role="toolbar" aria-label="도구 모음" data-i18n-aria-label="ui.toolbar.ariaLabel">
+      <div id="icon-toolbar" data-toolbar-part role="group" aria-label="기본 도구 상자" data-i18n-aria-label="ui.iconToolbar.ariaLabel">
+        <div class="tb-group">
+          <button type="button" id="tb-search" class="tb-btn" title="메뉴 찾기 (Ctrl+/)" data-i18n-title="ui.tbSearch.tooltip"><span class="icon icon-find" aria-hidden="true"></span><span class="tb-text" data-i18n="ui.tbSearch.label">메뉴 찾기</span></button>
         </div>
-        <button class="tb-btn" data-cmd="edit:document-history" title="문서 이력 관리 (Ctrl+Shift+H)" data-i18n-title="command.edit.documentHistory.tooltip"><span class="tb-icon-text">⧉</span><span class="tb-label" data-i18n-lines="command.edit.documentHistory.toolbarLabel">이력<br/>관리</span></button>
-        <button class="tb-btn" data-cmd="edit:compare-documents" title="문서 비교 (Alt+Shift+V)" data-i18n-title="command.edit.compareDocuments.tooltip"><span class="tb-icon-text">≍</span><span class="tb-label" data-i18n-lines="command.edit.compareDocuments.toolbarLabel">문서<br/>비교</span></button>
-      </div>
-      <!-- 머리말/꼬리말 편집 모드 전용 도구상자 (숨김) -->
-      <div class="tb-group tb-headerfooter-group" hidden>
-        <span class="tb-hf-label" data-i18n="ui.iconToolbarViewport.toolbarLabel.xa76ec3">머리말</span>
-        <span id="hf-edit-status-live" class="visually-hidden" aria-live="polite"></span>
-        <span class="tb-sep"></span>
-        <button class="tb-btn" data-cmd="page:headerfooter-prev" title="이전" data-i18n-title="command.page.headerfooterPrev.tooltip"><span class="tb-icon-text">◀</span><span class="tb-label" data-i18n="command.page.headerfooterPrev.toolbarLabel">이전</span></button>
-        <button class="tb-btn" data-cmd="page:headerfooter-next" title="다음" data-i18n-title="command.page.headerfooterNext.tooltip"><span class="tb-icon-text">▶</span><span class="tb-label" data-i18n="command.page.headerfooterNext.toolbarLabel">다음</span></button>
-        <span class="tb-sep"></span>
-        <button class="tb-btn" data-cmd="page:headerfooter-close" title="닫기" data-i18n-title="command.page.headerfooterClose.tooltip"><span class="tb-icon-text">✕</span><span class="tb-label" data-i18n="command.page.headerfooterClose.toolbarLabel">닫기</span></button>
-        <button class="tb-btn tb-hf-delete" data-cmd="page:headerfooter-delete" title="지우기" data-i18n-title="command.page.headerfooterDelete.tooltip"><span class="tb-icon-text">🗑</span><span class="tb-label" data-i18n="command.page.headerfooterDelete.toolbarLabel">지우기</span></button>
-        <span class="tb-sep"></span>
-        <button class="tb-btn" data-cmd="page:insert-field-pagenum" title="쪽 번호 삽입" data-i18n-title="command.page.insertFieldPagenum.tooltip"><span class="tb-icon-text">#</span><span class="tb-label" data-i18n="command.page.insertFieldPagenum.toolbarLabel">쪽번호</span></button>
-        <button class="tb-btn" data-cmd="page:insert-field-totalpage" title="총 쪽수 삽입" data-i18n-title="command.page.insertFieldTotalpage.tooltip"><span class="tb-icon-text">##</span><span class="tb-label" data-i18n="command.page.insertFieldTotalpage.toolbarLabel">총쪽수</span></button>
-        <button class="tb-btn" data-cmd="page:insert-field-filename" title="파일 이름 삽입" data-i18n-title="command.page.insertFieldFilename.tooltip"><span class="tb-icon-text">F</span><span class="tb-label" data-i18n="command.page.insertFieldFilename.toolbarLabel">파일명</span></button>
-      </div>
-      <!-- 주석 편집 모드 전용 도구상자 (숨김) -->
-      <div class="tb-group tb-mode-group tb-note-group" hidden>
-        <span class="tb-note-label" data-i18n="ui.iconToolbarViewport.toolbarLabel.x30a9c4">주석</span>
-        <span class="tb-sep"></span>
-        <button class="tb-btn" data-cmd="insert:footnote" title="각주" data-i18n-title="command.insert.footnote.tooltip.x195a3d"><span class="tb-sprite icon-footnote"></span><span class="tb-label" data-i18n="command.insert.footnote.toolbarLabel.x195a3d">각주</span></button>
-        <button class="tb-btn" data-cmd="insert:endnote" title="미주" data-i18n-title="command.insert.endnote.tooltip.x25a949"><span class="tb-sprite icon-endnote"></span><span class="tb-label" data-i18n="command.insert.endnote.toolbarLabel.x25a949">미주</span></button>
-        <button class="tb-btn" data-cmd="insert:endnote-shape" title="각주/미주 모양" data-i18n-title="command.insert.endnoteShape.tooltip"><span class="tb-sprite icon-endnote"></span><span class="tb-label" data-i18n-lines="command.insert.endnoteShape.toolbarLabel">각주/미주<br/>모양</span></button>
-        <span class="tb-sep"></span>
-        <button class="tb-btn tb-note-close" data-cmd="insert:note-close" title="닫기 (Shift+Esc)" data-i18n-title="command.insert.noteClose.tooltip"><span class="tb-icon-text">×</span><span class="tb-label" data-i18n="command.insert.noteClose.toolbarLabel">닫기</span></button>
-      </div>
+        <div class="tb-group">
+          <button type="button" class="tb-btn" data-cmd="edit:undo" title="되돌리기 (Ctrl+Z)" data-i18n-title="ui.tbUndo.tooltip"><span class="icon icon-undo" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="edit:redo" title="다시 실행 (Ctrl+Shift+Z)" data-i18n-title="ui.tbRedo.tooltip"><span class="icon icon-redo" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group" data-gives-way="first">
+          <button type="button" class="tb-btn" data-cmd="file:print" title="인쇄 (Ctrl+P)" data-i18n-title="ui.tbPrint.tooltip"><span class="icon icon-print" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="edit:format-copy" title="모양 복사 (Alt+C)" data-i18n-title="command.edit.formatCopy.tooltip" aria-pressed="false"><span class="icon icon-format-copy" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group" data-gives-way="first">
+          <span class="drop-down">
+            <button type="button" id="btn-tb-zoom" class="tb-btn tb-value" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-zoom-panel" title="화면 확대/축소" data-i18n-title="ui.tbZoom.tooltip"><span id="tb-zoom-value">100%</span><span class="tb-arrow" aria-hidden="true"></span></button>
+            <div id="tb-zoom-panel" class="dd-panel" role="menu" aria-label="화면 확대/축소" data-i18n-aria-label="ui.tbZoom.tooltip">
+            <button type="button" class="dd-item" data-cmd="view:zoom-fit-width" data-closes role="menuitem"><span class="icon icon-zoom-fit-width" aria-hidden="true"></span><span class="dd-label" data-i18n="command.view.zoomFitWidth.label">폭 맞춤</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-fit-page" data-closes role="menuitem"><span class="icon icon-zoom-fit" aria-hidden="true"></span><span class="dd-label" data-i18n="command.view.zoomFitPage.label">쪽 맞춤</span></button>
+            <div class="dd-sep" role="separator"></div>
+            <button type="button" class="dd-item" data-cmd="view:zoom-50" data-closes role="menuitem"><span class="dd-label">50%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-75" data-closes role="menuitem"><span class="dd-label">75%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-100" data-closes role="menuitem"><span class="dd-label">100%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-125" data-closes role="menuitem"><span class="dd-label">125%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-150" data-closes role="menuitem"><span class="dd-label">150%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-200" data-closes role="menuitem"><span class="dd-label">200%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-300" data-closes role="menuitem"><span class="dd-label">300%</span></button>
+            <button type="button" class="dd-item" data-cmd="view:zoom-500" data-closes role="menuitem"><span class="dd-label">500%</span></button>
+            <div class="dd-sep" role="separator"></div>
+            <button type="button" class="dd-item" data-cmd="view:zoom-dialog" data-closes role="menuitem"><span class="dd-label" data-i18n="command.view.zoomDialog.label">화면 확대/축소...</span></button>
+            </div>
+          </span>
         </div>
       </div>
-      <button type="button" id="icon-toolbar-next" class="tb-scroll-nav" aria-controls="icon-toolbar-viewport" aria-label="다음 도구 그룹" title="다음 도구 그룹" hidden aria-disabled="true" aria-hidden="true" tabindex="-1" data-i18n-aria-label="ui.iconToolbarNext.ariaLabel" data-i18n-title="ui.iconToolbarNext.tooltip">
-        <span class="tb-scroll-nav-icon" aria-hidden="true">»</span>
-      </button>
-      <!-- 파일 열기 (숨김) -->
-      <input type="file" id="file-input" accept=".hwp,.hwpx,.hml,application/xml,text/xml" style="display:none" />
-    </div>
 
-    <!-- 서식 도구 모음 (style bar) -->
-    <div id="style-bar">
-      <div class="sb-ribbon-group sb-field-ribbon-group">
-        <div class="sb-field-grid">
-          <!-- 스타일 -->
+      <div id="style-bar" data-toolbar-part role="group" aria-label="서식 도구 상자" data-i18n-aria-label="ui.toolbox.format">
+        <div class="tb-group" data-gives-way="first">
           <span class="sb-field">
             <label class="sb-field-label" for="style-name" data-i18n="ui.styleBar.fieldLabel.x9c591b">스타일</label>
             <select id="style-name" class="sb-combo" title="스타일" data-i18n-title="ui.styleName.tooltip">
               <option value="0" data-i18n="ui.styleName.option.0">바탕글</option>
             </select>
           </span>
-          <!-- 글꼴 언어 카테고리 -->
+        </div>
+        <div class="tb-group" data-gives-way="first">
           <span class="sb-field">
             <label class="sb-field-label" for="font-lang" data-i18n="ui.styleBar.fieldLabel.xbf869c">언어</label>
-            <select id="font-lang" class="sb-combo sb-font-lang" title="글꼴 적용 언어" data-i18n-title="ui.fontLang.tooltip">
-              <option value="all" data-i18n="ui.fontLang.option.all">대표</option>
-              <option value="0" data-i18n="ui.fontLang.option.0">한글</option>
-              <option value="1" data-i18n="ui.fontLang.option.1">영문</option>
-              <option value="2" data-i18n="ui.fontLang.option.2">한자</option>
-              <option value="3" data-i18n="ui.fontLang.option.3">일어</option>
-              <option value="4" data-i18n="ui.fontLang.option.4">외국어</option>
-              <option value="5" data-i18n="ui.fontLang.option.5">기호</option>
-              <option value="6" data-i18n="ui.fontLang.option.6">사용자</option>
+            <select id="font-lang" class="sb-combo" title="글꼴 적용 언어" data-i18n-title="ui.fontLang.tooltip">
+                <option value="all" data-i18n="ui.fontLang.option.all">대표</option>
+                <option value="0" data-i18n="ui.fontLang.option.0">한글</option>
+                <option value="1" data-i18n="ui.fontLang.option.1">영문</option>
+                <option value="2" data-i18n="ui.fontLang.option.2">한자</option>
+                <option value="3" data-i18n="ui.fontLang.option.3">일어</option>
+                <option value="4" data-i18n="ui.fontLang.option.4">외국어</option>
+                <option value="5" data-i18n="ui.fontLang.option.5">기호</option>
+                <option value="6" data-i18n="ui.fontLang.option.6">사용자</option>
             </select>
           </span>
-          <!-- 글꼴 -->
           <span class="sb-field">
             <label class="sb-field-label" for="font-name" data-i18n="ui.styleBar.fieldLabel.x7c16df">글꼴</label>
-            <select id="font-name" class="sb-combo sb-font" title="글꼴" data-i18n-title="ui.fontName.tooltip">
-              <option value="함초롬바탕">함초롬바탕</option>
-              <option value="함초롬돋움">함초롬돋움</option>
-              <option value="맑은 고딕">맑은 고딕</option>
-              <option value="나눔고딕">나눔고딕</option>
-              <option value="바탕">바탕</option>
-              <option value="돋움">돋움</option>
-              <option value="궁서">궁서</option>
+            <select id="font-name" class="sb-combo" title="글꼴" data-i18n-title="ui.fontName.tooltip">
+                <option value="함초롬바탕">함초롬바탕</option>
+                <option value="함초롬돋움">함초롬돋움</option>
+                <option value="맑은 고딕">맑은 고딕</option>
+                <option value="나눔고딕">나눔고딕</option>
+                <option value="바탕">바탕</option>
+                <option value="돋움">돋움</option>
+                <option value="궁서">궁서</option>
             </select>
           </span>
-          <!-- 글자 크기 -->
-          <span class="sb-field">
-            <label class="sb-field-label" for="font-size" data-i18n="ui.styleBar.fieldLabel.x76905b">크기</label>
-            <span class="sb-size-group">
-              <input id="font-size" type="text" class="sb-size" title="글자 크기 (pt)" value="10.0" data-i18n-title="ui.fontSize.tooltip" />
-              <span class="sb-size-unit">pt</span>
-              <span class="sb-size-arrows">
-                <button id="btn-size-up" class="sb-arrow" title="크기 크게" data-i18n-title="ui.btnSizeUp.tooltip">▲</button>
-                <button id="btn-size-down" class="sb-arrow" title="크기 작게" data-i18n-title="ui.btnSizeDown.tooltip">▼</button>
-              </span>
-            </span>
+        </div>
+        <div class="tb-group" data-gives-way="first">
+          <button type="button" id="btn-size-down" class="tb-btn" title="크기 작게" data-i18n-title="ui.btnSizeDown.tooltip"><span class="icon icon-minus" aria-hidden="true"></span></button>
+          <label class="sb-field-label" for="font-size" data-i18n="ui.styleBar.fieldLabel.x76905b">크기</label>
+          <input id="font-size" type="text" inputmode="decimal" class="sb-size" value="10.0" title="글자 크기 (pt)" data-i18n-title="ui.fontSize.tooltip" />
+          <button type="button" id="btn-size-up" class="tb-btn" title="크기 크게" data-i18n-title="ui.btnSizeUp.tooltip"><span class="icon icon-plus" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group">
+          <button type="button" id="btn-bold" class="tb-btn" data-cmd="format:bold" title="굵게 (Ctrl+B)" data-i18n-title="ui.btnBold.tooltip" aria-pressed="false"><span class="icon icon-bold" aria-hidden="true"></span></button>
+          <button type="button" id="btn-italic" class="tb-btn" data-cmd="format:italic" title="기울임 (Ctrl+I)" data-i18n-title="ui.btnItalic.tooltip" aria-pressed="false"><span class="icon icon-italic" aria-hidden="true"></span></button>
+          <button type="button" id="btn-underline" class="tb-btn" data-cmd="format:underline" title="밑줄 (Ctrl+U)" data-i18n-title="ui.btnUnderline.tooltip" aria-pressed="false"><span class="icon icon-underline" aria-hidden="true"></span></button>
+          <span id="text-color-dropdown" class="drop-down">
+            <button type="button" id="btn-text-color" class="tb-btn tb-color" aria-haspopup="true" aria-expanded="false" aria-controls="text-color-palette" title="글자 색" data-i18n-title="ui.btnTextColor.tooltip"><span class="icon icon-text-color" aria-hidden="true"></span><span id="color-bar" aria-hidden="true"></span></button>
+            <div id="text-color-palette" class="dd-panel sb-palette" role="group" aria-label="글자 색" data-i18n-aria-label="ui.btnTextColor.tooltip">
+              <input id="text-color-picker" type="color" value="#000000" tabindex="-1" aria-label="글자 색 선택" data-i18n-aria-label="ui.textColorPicker.ariaLabel" />
+            </div>
           </span>
-          <!-- 줄 간격 -->
-          <span class="sb-field">
+          <span id="highlight-dropdown" class="drop-down">
+            <button type="button" id="btn-highlight" class="tb-btn tb-color" aria-haspopup="true" aria-expanded="false" aria-controls="highlight-palette" title="형광펜" data-i18n-title="ui.btnHighlight.tooltip"><span class="icon icon-highlight" aria-hidden="true"></span><span id="highlight-bar" aria-hidden="true"></span></button>
+            <div id="highlight-palette" class="dd-panel sb-palette" role="group" aria-label="형광펜" data-i18n-aria-label="ui.btnHighlight.tooltip"></div>
+          </span>
+        </div>
+        <div class="tb-group">
+          <button type="button" class="tb-btn" data-cmd="insert:hyperlink" title="하이퍼링크" data-i18n-title="command.insert.hyperlink.tooltip"><span class="icon icon-hyperlink" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:memo-here" title="메모 넣기" data-i18n-title="ui.tbComment.tooltip"><span class="icon icon-comment" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:image" title="그림" data-i18n-title="command.insert.image.tooltip"><span class="icon icon-image" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="table:create" title="표" data-i18n-title="command.table.create.tooltip"><span class="icon icon-table" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group">
+          <span id="align-dropdown" class="drop-down">
+            <button type="button" id="btn-align" class="tb-btn tb-with-arrow" aria-haspopup="true" aria-expanded="false" aria-controls="align-panel" title="문단 정렬" data-i18n-title="ui.styleOverflowPanel.ariaLabel"><span id="align-current" class="icon icon-align-justify" aria-hidden="true"></span><span class="tb-arrow" aria-hidden="true"></span></button>
+            <div id="align-panel" class="dd-panel dd-row" role="group" aria-label="문단 정렬" data-i18n-aria-label="ui.styleOverflowPanel.ariaLabel">
+              <button type="button" id="btn-align-left" class="tb-btn" data-cmd="format:align-left" data-closes aria-pressed="false" title="왼쪽 정렬" data-i18n-title="ui.btnAlignLeft.tooltip"><span class="icon icon-align-left" aria-hidden="true"></span></button>
+              <button type="button" id="btn-align-center" class="tb-btn" data-cmd="format:align-center" data-closes aria-pressed="false" title="가운데 정렬" data-i18n-title="ui.btnAlignCenter.tooltip"><span class="icon icon-align-center" aria-hidden="true"></span></button>
+              <button type="button" id="btn-align-right" class="tb-btn" data-cmd="format:align-right" data-closes aria-pressed="false" title="오른쪽 정렬" data-i18n-title="ui.btnAlignRight.tooltip"><span class="icon icon-align-right" aria-hidden="true"></span></button>
+              <button type="button" id="btn-align-justify" class="tb-btn" data-cmd="format:align-justify" data-closes aria-pressed="false" title="양쪽 정렬" data-i18n-title="ui.btnAlignJustify.tooltip"><span class="icon icon-align-justify" aria-hidden="true"></span></button>
+              <button type="button" id="btn-align-distribute" class="tb-btn" data-cmd="format:align-distribute" data-closes aria-pressed="false" title="배분 정렬" data-i18n-title="ui.btnAlignDistribute.tooltip"><span class="icon icon-align-distribute" aria-hidden="true"></span></button>
+              <button type="button" id="btn-align-split" class="tb-btn" data-cmd="format:align-split" data-closes aria-pressed="false" title="나눔 정렬" data-i18n-title="ui.btnAlignSplit.tooltip"><span class="icon icon-align-split" aria-hidden="true"></span></button>
+            </div>
+          </span>
+        </div>
+        <div class="tb-group">
+          <span class="sb-field sb-field-icon" id="linespacing-group">
+            <span class="icon icon-line-spacing" aria-hidden="true"></span>
             <label class="sb-field-label" for="linespacing-select" data-i18n="ui.styleBar.fieldLabel.xb3e0f6">줄 간격</label>
-            <span class="sb-ls-group" id="linespacing-group">
-              <select id="linespacing-select" class="sb-ls-select" title="줄 간격" data-i18n-title="ui.linespacingSelect.tooltip">
+            <select id="linespacing-select" class="sb-combo sb-ls-select" title="줄 간격" data-i18n-title="ui.linespacingSelect.tooltip">
                 <option value="100">100 %</option>
                 <option value="130">130 %</option>
                 <option value="160" selected>160 %</option>
                 <option value="180">180 %</option>
                 <option value="200">200 %</option>
                 <option value="300">300 %</option>
-              </select>
-              <span class="sb-ls-arrows">
-                <button id="btn-ls-up" class="sb-arrow" title="줄 간격 증가 (+5%)" data-i18n-title="ui.btnLsUp.tooltip">▲</button>
-                <button id="btn-ls-down" class="sb-arrow" title="줄 간격 감소 (-5%)" data-i18n-title="ui.btnLsDown.tooltip">▼</button>
-              </span>
-            </span>
+                <option value="custom" data-i18n="ui.linespacingSelect.custom">직접 입력...</option>
+            </select>
           </span>
         </div>
-        <span class="sb-ribbon-label" data-i18n="ui.styleBar.ribbonLabel.xf113f8">글꼴 및 간격</span>
+        <div class="tb-group">
+          <button type="button" id="tb-numbering" class="tb-btn" data-cmd="format:toggle-numbering" title="문단 번호" data-i18n-title="command.format.toggleNumbering.tooltip" aria-pressed="false"><span class="icon icon-numbering" aria-hidden="true"></span></button>
+          <span id="bullet-dropdown" class="drop-down">
+            <button type="button" id="tb-bullet" class="tb-btn tb-with-arrow" aria-haspopup="true" aria-expanded="false" aria-controls="bullet-popup" title="글머리표" data-i18n-title="ui.tbBullet.tooltip"><span class="icon icon-bullets" aria-hidden="true"></span><span class="tb-arrow" aria-hidden="true"></span></button>
+            <div id="bullet-popup" class="dd-panel bullet-popup" role="group" aria-label="글머리표" data-i18n-aria-label="ui.tbBullet.tooltip"></div>
+          </span>
+        </div>
+        <div class="tb-group">
+          <button type="button" class="tb-btn" data-cmd="format:indent-decrease" title="왼쪽 여백 줄이기" data-i18n-title="command.format.indentDecrease.label"><span class="icon icon-indent-less" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="format:indent-increase" title="왼쪽 여백 늘리기" data-i18n-title="command.format.indentIncrease.label"><span class="icon icon-indent-more" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group">
+          <button type="button" class="tb-btn" data-cmd="format:clear" title="글자 서식 지우기" data-i18n-title="command.format.clear.label"><span class="icon icon-clear-format" aria-hidden="true"></span></button>
+        </div>
       </div>
 
-      <div class="sb-command-track">
-        <div class="sb-command-band sb-character-band">
-          <div class="sb-ribbon-group sb-character-ribbon-group">
-            <div class="sb-command-group sb-character-group">
-              <!-- 글자 서식 -->
-              <button id="btn-bold" class="sb-btn" title="굵게 (Ctrl+B)" data-i18n-title="ui.btnBold.tooltip"><span class="sb-ga sb-bold" data-i18n="ui.btnBold.sample">가</span></button>
-              <button id="btn-italic" class="sb-btn" title="기울임 (Ctrl+I)" data-i18n-title="ui.btnItalic.tooltip"><span class="sb-ga sb-italic" data-i18n="ui.btnItalic.sample">가</span></button>
-              <button id="btn-underline" class="sb-btn" title="밑줄 (Ctrl+U)" data-i18n-title="ui.btnUnderline.tooltip"><span class="sb-ga sb-underline" data-i18n="ui.btnUnderline.sample">간</span></button>
-              <button id="btn-strike" class="sb-btn" title="취소선" data-i18n-title="ui.btnStrike.tooltip"><span class="sb-ga sb-strike" data-i18n="ui.btnStrike.sample">가</span></button>
-              <div class="sb-dropdown" id="charfx-dropdown">
-                <button class="sb-btn sb-has-arrow" id="btn-charfx" title="글자 효과" data-i18n-title="ui.btnCharfx.tooltip">
-                  <span class="sb-ga sb-effect-icon" id="charfx-icon" data-i18n="ui.charfxIcon.sample">가</span><span class="sb-dd">▾</span>
-                </button>
-                <div class="sb-dropdown-menu" id="charfx-menu">
-                  <button class="sb-dropdown-item" data-format="emboss" data-i18n="ui.charfxMenu.label.xfe6257"><span class="sb-ga sb-emboss" data-i18n="ui.charfxMenu.sample.x8c1197">가</span>양각</button>
-                  <button class="sb-dropdown-item" data-format="engrave" data-i18n="ui.charfxMenu.label.xa4c413"><span class="sb-ga sb-engrave" data-i18n="ui.charfxMenu.sample.x8c1197">가</span>음각</button>
-                  <button class="sb-dropdown-item" data-format="outline" data-i18n="ui.charfxMenu.label.x5d725b"><span class="sb-ga sb-outline" data-i18n="ui.charfxMenu.sample.x8c1197">가</span>외곽선</button>
-                  <button class="sb-dropdown-item" data-format="superscript" data-i18n="ui.charfxMenu.label.x29b381"><span class="sb-ga sb-sup" data-i18n="ui.charfxMenu.sample.x8c1197">가</span>위 첨자</button>
-                  <button class="sb-dropdown-item" data-format="subscript" data-i18n="ui.charfxMenu.label.x6f4624"><span class="sb-ga sb-sub" data-i18n="ui.charfxMenu.sample.x8c1197">가</span>아래 첨자</button>
-                  </div>
-                </div>
-            </div>
-            <span class="sb-ribbon-label" data-i18n="ui.styleBar.ribbonLabel.x683107">글자 모양</span>
-          </div>
-          <div class="sb-ribbon-group sb-color-ribbon-group">
-            <div class="sb-command-group sb-color-group">
-              <!-- 글자색 -->
-              <span class="sb-color-wrap">
-                <button id="btn-text-color" class="sb-btn sb-has-arrow" title="글자 색" data-i18n-title="ui.btnTextColor.tooltip">
-                  <span class="sb-color-visual"><span class="sb-ga" data-i18n="ui.btnTextColor.sample">가</span><span id="color-bar"></span></span>
-                  <span class="sb-dd">▾</span>
-                </button>
-                <input id="text-color-picker" type="color" value="#000000" tabindex="-1" aria-label="글자 색 선택" data-i18n-aria-label="ui.textColorPicker.ariaLabel" />
-              </span>
-              <!-- 형광펜 -->
-              <span id="highlight-dropdown" class="sb-dropdown">
-                <button id="btn-highlight" class="sb-btn sb-has-arrow" title="형광펜" data-i18n-title="ui.btnHighlight.tooltip">
-                  <span class="sb-highlight-visual"><span class="sb-highlight-icon">✏</span><span id="highlight-bar"></span></span>
-                  <span class="sb-dd">▾</span>
-                </button>
-                <div id="highlight-palette" class="sb-hl-palette"></div>
-              </span>
-            </div>
-            <span class="sb-ribbon-label" data-i18n="ui.styleBar.ribbonLabel.xa002ac">색</span>
-          </div>
+      <!-- The tools of one context: a picture, a header or footer, or a note. main.ts shows one group at a time. -->
+      <div id="context-tools">
+        <div class="tb-group tb-rotate-group" role="group" aria-label="그림 도구" data-i18n-aria-label="ui.contextTools.picture" hidden>
+          <button type="button" class="tb-btn tb-picture-only" data-cmd="insert:picture-crop" title="그림 자르기 (Enter: 적용, Esc: 취소)" data-i18n-title="command.insert.pictureCrop.tooltip" aria-pressed="false"><span class="icon icon-crop" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-picture-only" data-cmd="insert:picture-crop-reset" title="잘라 낸 부분을 되돌려 전체 그림 보이기" data-i18n-title="command.insert.pictureCropReset.tooltip"><span class="icon icon-crop-reset" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:rotate-ccw" title="왼쪽 90° 회전" data-i18n-title="command.insert.rotateCcw.tooltip"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:rotate-cw" title="오른쪽 90° 회전" data-i18n-title="command.insert.rotateCw.tooltip"><span class="icon icon-rotate-cw" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:flip-horz" title="좌우 대칭" data-i18n-title="command.insert.flipHorz.tooltip"><span class="icon icon-flip-horz" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:flip-vert" title="상하 대칭" data-i18n-title="command.insert.flipVert.tooltip"><span class="icon icon-flip-vert" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="format:object-properties" title="개체 속성 (P)" data-i18n-title="command.format.objectProperties.tooltip"><span class="icon icon-obj-props" aria-hidden="true"></span></button>
         </div>
+        <div class="tb-group tb-headerfooter-group" role="group" aria-label="머리말과 꼬리말 도구" data-i18n-aria-label="ui.contextTools.headerFooter" hidden>
+          <span class="tb-hf-label tb-context-label" data-i18n="ui.tbHfLabel.header">머리말</span>
+          <span id="hf-edit-status-live" class="visually-hidden" aria-live="polite"></span>
+          <button type="button" class="tb-btn" data-cmd="page:headerfooter-prev" title="이전 머리말/꼬리말" data-i18n-title="ui.contextTools.previous"><span class="icon icon-chevron-left" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:headerfooter-next" title="다음 머리말/꼬리말" data-i18n-title="ui.contextTools.next"><span class="icon icon-chevron-right" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:insert-field-pagenum" title="쪽 번호 삽입" data-i18n-title="command.page.insertFieldPagenum.tooltip"><span class="icon icon-page-number" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:insert-field-totalpage" title="총 쪽수 삽입" data-i18n-title="command.page.insertFieldTotalpage.tooltip"><span class="icon icon-page-count" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:insert-field-filename" title="파일 이름 삽입" data-i18n-title="command.page.insertFieldFilename.tooltip"><span class="icon icon-file" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-hf-delete" data-cmd="page:headerfooter-delete" title="머리말/꼬리말 지우기" data-i18n-title="ui.contextTools.delete"><span class="icon icon-delete" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="page:headerfooter-close" title="본문으로 돌아가기 (Shift+Esc)" data-i18n-title="ui.contextTools.close"><span class="icon icon-close" aria-hidden="true"></span></button>
+        </div>
+        <div class="tb-group tb-note-group" role="group" aria-label="주석 도구" data-i18n-aria-label="ui.contextTools.note" hidden>
+          <span class="tb-context-label" data-i18n="ui.contextTools.noteLabel">주석 편집 중</span>
+          <button type="button" class="tb-btn" data-cmd="insert:footnote" title="각주" data-i18n-title="command.insert.footnote.tooltip.x195a3d"><span class="icon icon-footnote" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:endnote" title="미주" data-i18n-title="command.insert.endnote.tooltip.x25a949"><span class="icon icon-endnote" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn" data-cmd="insert:endnote-shape" title="각주/미주 모양" data-i18n-title="command.insert.endnoteShape.tooltip"><span class="icon icon-obj-props" aria-hidden="true"></span></button>
+          <button type="button" class="tb-btn tb-note-close" data-cmd="insert:note-close" title="본문으로 돌아가기 (Shift+Esc)" data-i18n-title="ui.contextTools.close"><span class="icon icon-close" aria-hidden="true"></span></button>
+        </div>
+      </div>
 
-        <div class="sb-overflow-host">
-          <button type="button" id="btn-style-overflow" class="sb-btn sb-has-arrow" aria-controls="style-overflow-panel" aria-expanded="false" aria-label="문단 정렬 더보기" title="문단 정렬 더보기" data-i18n-aria-label="ui.btnStyleOverflow.ariaLabel" data-i18n-title="ui.btnStyleOverflow.tooltip">
-            <span id="style-overflow-current-icon" class="sb-align sb-al-left sb-overflow-current-icon" aria-hidden="true"></span><span class="sb-dd" aria-hidden="true">▾</span>
-          </button>
-          <div id="style-overflow-panel" class="sb-overflow-panel" role="group" aria-label="문단 정렬" data-i18n-aria-label="ui.styleOverflowPanel.ariaLabel">
-            <div class="sb-command-band sb-paragraph-band">
-              <div class="sb-ribbon-group sb-paragraph-ribbon-group">
-                <div class="sb-command-group sb-align-group">
-                  <!-- 문단 정렬 -->
-                  <button id="btn-align-left" class="sb-btn" title="왼쪽 정렬" data-i18n-title="ui.btnAlignLeft.tooltip"><span class="sb-align sb-al-left"></span></button>
-                  <button id="btn-align-center" class="sb-btn" title="가운데 정렬" data-i18n-title="ui.btnAlignCenter.tooltip"><span class="sb-align sb-al-center"></span></button>
-                  <button id="btn-align-right" class="sb-btn" title="오른쪽 정렬" data-i18n-title="ui.btnAlignRight.tooltip"><span class="sb-align sb-al-right"></span></button>
-                  <button id="btn-align-justify" class="sb-btn" title="양쪽 정렬" data-i18n-title="ui.btnAlignJustify.tooltip"><span class="sb-align sb-al-justify"></span></button>
-                  <button id="btn-align-distribute" class="sb-btn" title="배분 정렬" data-i18n-title="ui.btnAlignDistribute.tooltip"><span class="sb-align sb-al-distribute"></span></button>
-                  <button id="btn-align-split" class="sb-btn" title="나눔 정렬" data-i18n-title="ui.btnAlignSplit.tooltip"><span class="sb-align sb-al-split"></span></button>
-                </div>
-                <span class="sb-ribbon-label" data-i18n="ui.styleOverflowPanel.ribbonLabel">문단</span>
-              </div>
-            </div>
+      <div id="tb-more" class="drop-down">
+        <button type="button" id="btn-tb-more" class="tb-btn" aria-haspopup="true" aria-expanded="false" aria-controls="tb-more-panel" title="도구 더 보기" data-i18n-title="ui.tbMore.tooltip"><span class="icon icon-more" aria-hidden="true"></span></button>
+        <div id="tb-more-panel" class="dd-panel" role="group" aria-label="도구 더 보기" data-i18n-aria-label="ui.tbMore.tooltip">
+          <div id="tb-moved"></div>
+          <div class="tb-more-row" role="group" aria-label="글자 효과" data-i18n-aria-label="ui.btnCharfx.tooltip" data-needs-document>
+            <button type="button" id="btn-strike" class="tb-btn" data-cmd="format:strikethrough" aria-pressed="false" title="취소선" data-i18n-title="ui.btnStrike.tooltip"><span class="icon icon-strike" aria-hidden="true"></span></button>
+            <button type="button" class="tb-btn" data-cmd="format:superscript" title="위 첨자" data-i18n-title="ui.charfxMenu.label.x29b381" data-format="superscript" aria-pressed="false"><span class="icon icon-superscript" aria-hidden="true"></span></button>
+            <button type="button" class="tb-btn" data-cmd="format:subscript" title="아래 첨자" data-i18n-title="ui.charfxMenu.label.x6f4624" data-format="subscript" aria-pressed="false"><span class="icon icon-subscript" aria-hidden="true"></span></button>
+            <button type="button" class="tb-btn" data-cmd="format:outline" data-format="outline" aria-pressed="false" title="외곽선" data-i18n-title="ui.charfxMenu.label.x5d725b"><span class="sb-ga sb-outline" aria-hidden="true">가</span></button>
+            <button type="button" class="tb-btn" data-cmd="format:emboss" data-format="emboss" aria-pressed="false" title="양각" data-i18n-title="ui.charfxMenu.label.xfe6257"><span class="sb-ga sb-emboss" aria-hidden="true">가</span></button>
+            <button type="button" class="tb-btn" data-cmd="format:engrave" data-format="engrave" aria-pressed="false" title="음각" data-i18n-title="ui.charfxMenu.label.xa4c413"><span class="sb-ga sb-engrave" aria-hidden="true">가</span></button>
+          </div>
+          <div class="tb-more-list">
+            <button type="button" class="dd-item" data-cmd="format:char-shape" data-closes><span class="icon icon-char-shape" aria-hidden="true"></span><span class="dd-label" data-i18n="command.format.charShape.label">글자 모양</span></button>
+            <button type="button" class="dd-item" data-cmd="format:para-shape" data-closes><span class="icon icon-para-shape" aria-hidden="true"></span><span class="dd-label" data-i18n="command.format.paraShape.label">문단 모양</span></button>
+            <button type="button" class="dd-item" data-cmd="format:style-dialog" data-closes><span class="icon icon-text-effects" aria-hidden="true"></span><span class="dd-label" data-i18n="command.format.styleDialog.label">스타일</span></button>
+            <button type="button" class="dd-item" data-cmd="format:object-properties" data-closes><span class="icon icon-obj-props" aria-hidden="true"></span><span class="dd-label" data-i18n="command.format.objectProperties.label">개체 속성</span></button>
+            <button type="button" class="dd-item" data-cmd="insert:shape" data-closes><span class="icon icon-shape" aria-hidden="true"></span><span class="dd-label" data-i18n="command.insert.shape.tooltip">도형</span></button>
+            <button type="button" class="dd-item" data-cmd="insert:symbols" data-closes><span class="icon icon-symbols" aria-hidden="true"></span><span class="dd-label" data-i18n="command.insert.symbols.toolbarLabel">문자표</span></button>
+            <button type="button" class="dd-item" data-cmd="insert:footnote" data-closes><span class="icon icon-footnote" aria-hidden="true"></span><span class="dd-label" data-i18n="command.insert.footnote.tooltip.x195a3d">각주</span></button>
+            <button type="button" class="dd-item" data-cmd="insert:endnote" data-closes><span class="icon icon-endnote" aria-hidden="true"></span><span class="dd-label" data-i18n="command.insert.endnote.tooltip.x25a949">미주</span></button>
+            <button type="button" class="dd-item" data-cmd="page:header-create" data-closes><span class="icon icon-header" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.headerCreate.tooltip">머리말</span></button>
+            <button type="button" class="dd-item" data-cmd="page:footer-create" data-closes><span class="icon icon-footer" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.footerCreate.tooltip">꼬리말</span></button>
+            <button type="button" class="dd-item" data-cmd="view:ctrl-mark" data-closes role="menuitemcheckbox" aria-checked="false"><span class="icon icon-ctrl-mark" aria-hidden="true"></span><span class="dd-label" data-i18n="command.view.ctrlMark.tooltip">조판 부호</span></button>
+            <button type="button" class="dd-item" data-cmd="view:para-mark" data-closes role="menuitemcheckbox" aria-checked="false"><span class="icon icon-para-mark" aria-hidden="true"></span><span class="dd-label" data-i18n="command.view.paraMark.tooltip">문단 부호</span></button>
+            <button type="button" class="dd-item" data-cmd="view:toggle-grid" data-closes><span class="icon icon-grid" aria-hidden="true"></span><span class="dd-label" data-i18n="command.view.toggleGrid.tooltip">격자 보기</span></button>
+            <button type="button" class="dd-item" data-cmd="edit:find" data-closes><span class="icon icon-find" aria-hidden="true"></span><span class="dd-label" data-i18n="ui.tbFind.label">본문에서 찾기</span></button>
+            <button type="button" class="dd-item" data-cmd="edit:document-history" data-closes><span class="icon icon-history" aria-hidden="true"></span><span class="dd-label" data-i18n="ui.tbHistory.label">문서 이력 관리</span></button>
+            <button type="button" class="dd-item" data-cmd="edit:compare-documents" data-closes><span class="icon icon-compare" aria-hidden="true"></span><span class="dd-label" data-i18n="ui.tbCompare.label">문서 비교</span></button>
           </div>
         </div>
       </div>
     </div>
+    <input type="file" id="file-input" accept=".hwp,.hwpx,.hml,application/xml,text/xml" style="display:none" />
     </header>
 
     <!-- 에디터 영역 (눈금자 포함) -->

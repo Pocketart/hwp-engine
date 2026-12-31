@@ -31,7 +31,7 @@
 
   /* ── 상태 표시줄: 최소 정보 ── */
   #status-bar {
-    height: 32px;
+    height: 37px;
     font-size: var(--font-size-sm);
     padding: 0 4px;
   }
@@ -53,7 +53,7 @@
   /* 줌 버튼 터치 타겟 확대 */
   .stb-icon-btn {
     width: var(--touch-target-min);
-    height: 32px;
+    height: 36px;
   }
 
   /* ── 대화상자: 풀스크린 시트 ── */
@@ -130,33 +130,24 @@
 /* ─── 터치 디바이스 공통 (pointer: coarse) ────────────── */
 @media (pointer: coarse) {
   /* 모든 클릭 가능 요소의 최소 터치 타겟 */
-  .tb-btn, .stb-icon-btn {
+  .stb-icon-btn {
     min-height: 36px;
   }
   .dialog-btn, .dialog-close {
     min-height: var(--touch-target-min);
   }
-
-  /* 스크롤바 숨김 (터치 스크롤 사용) */
-  #style-bar::-webkit-scrollbar {
-    display: none;
-  }
-  #style-bar {
-    scrollbar-width: none;
-  }
 }
 
-/* ─── 가상 키보드 대응 ───────────────────────────────── */
+/* ─── The keyboard of a phone is open: the text gets the room, and the toolbar stays ─── */
 @media (max-height: 500px) and (max-width: 767px) {
-  /* 키보드가 올라온 상태: 도구 영역 최소화 */
   #app-bar { display: none; }
-  #style-bar { display: none; }
   #status-bar { display: none; }
+  #toolbar { margin-top: 6px; }
 }
 
 /* ─── 인쇄 ──────────────────────────────────────────── */
 @media print {
-  #app-bar, #icon-toolbar, #style-bar, #status-bar,
+  #app-bar, #toolbar, #status-bar,
   #ruler-corner, #h-ruler, #v-ruler {
     display: none !important;
   }

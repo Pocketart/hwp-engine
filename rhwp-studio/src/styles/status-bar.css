@@ -5,7 +5,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 22px;
+  height: 26px;
   padding: 0 10px;
   background: var(--color-surface-raised);
   border-top: 1px solid var(--ui-border-strong);
@@ -18,7 +18,7 @@
 
 /* 좌측 항목 — 한컴 .status_bar .inline_panel */
 .stb-item {
-  line-height: 22px;
+  line-height: 24px;
   white-space: nowrap;
   flex-shrink: 0;
   flex-basis: auto;

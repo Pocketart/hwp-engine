@@ -113,7 +113,7 @@ async function openObjectPropsDialog(page) {
   const dispatched = await page.evaluate(() => {
     const btn = document.querySelector('.tb-btn[data-cmd="format:object-properties"]');
     if (!btn) return false;
-    btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    btn.click();
     return true;
   });
   if (!dispatched) throw new Error('개체 속성 툴바 버튼을 찾지 못함');

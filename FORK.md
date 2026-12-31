@@ -204,6 +204,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | The dialogs of recovery, comparison, history, PDF import, chart data, equation, hyperlink and print, the descriptions of the functions, and the messages for the desktop program have texts in the language of the interface | Done | `rhwp-studio/tests/compare-texts.test.ts`, `rhwp-studio/tests/recovery-ui.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
 | If an action does not work, the user reads which one in the language of the interface, and the reason only if it helps. The text of the engine goes to the console. This is also true for the commands of a table and of a menu, which said nothing before | Done | `rhwp-studio/tests/user-error.test.ts` | No |
 | A test refuses Korean texts in the code of the editor outside the language files, so that no new text shows in Korean only | Done | `rhwp-studio/tests/korean-texts-in-code.test.ts` | No |
+| In Arabic and Urdu, a comparison keeps the left document at the left, and the mark of a change is at its place in the page | Done | `rhwp-studio/e2e/interface-languages.test.mjs` | No |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |

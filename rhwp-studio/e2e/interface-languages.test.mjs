@@ -97,6 +97,23 @@ runTest('Languages of the interface', async ({ browser }) => {
       return name.getBoundingClientRect().left - text.getBoundingClientRect().right;
     }));
   assert(gaps.length > 5 && Math.min(...gaps) >= 28, `the keys are at the left of the names, with a space: ${gaps.map(Math.round)}`);
+
+  setTestCase('An Arabic comparison');
+  const comparison = await arabic.page.evaluate(async () => {
+    const { CompareResultWindow } = await import('/src/ui/compare-result-window.ts');
+    const result = new CompareResultWindow();
+    result.show({ left: { name: 'before.hwp' }, right: { name: 'after.hwp' }, diffItems: [], currentDiffIndex: 0 }, null);
+    const [left, right] = [...document.querySelectorAll('.compare-inspector-pane')].map((pane) => ({
+      x: pane.getBoundingClientRect().x, title: pane.querySelector('h4').textContent,
+      text: getComputedStyle(pane.querySelector('h4')).direction,
+      page: getComputedStyle(pane.querySelector('.compare-inspector-canvas-wrap')).direction,
+    }));
+    result.hide();
+    return { left, right };
+  });
+  assert(comparison.left.title.includes('before.hwp') && comparison.left.x < comparison.right.x,
+    `the left document is at the left: ${JSON.stringify(comparison)}`);
+  assert(comparison.left.text === 'rtl' && comparison.left.page === 'ltr', 'its name goes from right to left, and its page does not');
   await closePage(arabic.page);
 
   setTestCase('The options');

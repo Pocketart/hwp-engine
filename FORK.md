@@ -182,6 +182,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | What | State | Test | In rhwp |
 | --- | --- | --- | --- |
 | A switch automatic / light / dark in the top bar. All colors, corners and heights are tokens of `base.css` and `brand.css`. The two other skins are only sets of colors now | Done | `e2e/theme-switch.test.mjs`, `tests/theme-skin.test.ts` | In a submenu |
+| The name of the document above the menus. A click changes it, and the text beside it says if the document is saved. The menus work with F10 and the arrow keys, and each command is in a menu. All icons are our own drawings in `src/icons` | Done | `e2e/top-bar.test.mjs`, `tests/every-command-stays.test.ts`, `tests/menu-position.test.ts`, `tests/document-name.test.ts` | No name, no keys. The icons were like those of Hancom's program |
 
 ## Additions
 

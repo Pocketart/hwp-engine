@@ -270,7 +270,7 @@ export const insertCommands: CommandDef[] = [
     id: 'insert:note-close',
     label: t('command.insert.noteClose.registryLabel'),
     icon: 'icon-delete',
-    canExecute: (ctx) => ctx.hasDocument,
+    canExecute: (ctx) => ctx.hasDocument && ctx.inNote !== false,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;

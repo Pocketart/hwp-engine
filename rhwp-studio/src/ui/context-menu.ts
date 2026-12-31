@@ -1,6 +1,7 @@
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { CommandRegistry } from '@/command/registry';
 import { formatShortcutLabel } from '@/engine/navigation-keymap';
+import { placeMenu } from './menu-position';
 
 /** 컨텍스트 메뉴 항목 정의 */
 export interface ContextMenuItem {
@@ -89,9 +90,15 @@ export class ContextMenu {
       if (item.type === 'command' && !def) continue;
 
       const row = document.createElement('div');
-      row.append(item.label ?? def?.label ?? '');
+      const label = document.createElement('span');
+      label.className = 'md-label';
+      label.textContent = item.label ?? def?.label ?? '';
       const disabled = item.disabled || (def && !this.dispatcher.isEnabled(def.id));
       row.classList.toggle('disabled', !!disabled);
+      // The check mark takes the place of the icon.
+      const icon = document.createElement('span');
+      icon.className = def?.icon && !item.checked ? `md-icon ${def.icon}` : 'md-icon';
+      row.append(label, icon);
       menu.appendChild(row);
       if (item.type === 'submenu') {
         this.addSubmenu(row, item.items ?? []);
@@ -121,26 +128,19 @@ export class ContextMenu {
     row.classList.add('md-sub');
     const arrow = document.createElement('span');
     arrow.className = 'md-arrow';
-    arrow.textContent = '▶';
     const panel = document.createElement('div');
     panel.className = 'md-sub-panel';
     this.addItems(panel, items);
     row.append(arrow, panel);
 
-    const place = (): void => {
-      panel.style.cssText = '';
-      const box = panel.getBoundingClientRect();
-      if (box.right > window.innerWidth) panel.style.cssText = 'left:auto;right:100%';
-      if (box.bottom > window.innerHeight) panel.style.top = `${window.innerHeight - box.bottom - 6}px`;
-    };
-    row.addEventListener('mouseenter', place);
-    row.addEventListener('mouseleave', () => row.classList.remove('open'));
-    row.addEventListener('click', (e) => {
-      e.stopPropagation();
+    const open = (): void => {
       if (row.classList.contains('disabled')) return;
       row.classList.add('open');
-      place();
-    });
+      placeMenu(panel, row, 'beside');
+    };
+    row.addEventListener('mouseenter', open);
+    row.addEventListener('mouseleave', () => row.classList.remove('open'));
+    row.addEventListener('click', (e) => { e.stopPropagation(); open(); });
   }
 
   /** 메뉴를 닫는다 */

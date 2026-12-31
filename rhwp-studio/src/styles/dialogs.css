@@ -632,11 +632,12 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .context-menu {
   position: fixed;
   min-width: 200px;
+  border: 1px solid var(--ui-border-light);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
-  border: 1px solid var(--ui-border);
   box-shadow: var(--shadow-dropdown);
   z-index: 20000;
-  padding: 4px 0;
+  padding: 6px 0;
   font-size: var(--font-size-base);
 }
 

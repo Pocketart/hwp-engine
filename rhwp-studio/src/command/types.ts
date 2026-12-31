@@ -26,6 +26,9 @@ export interface EditorContext {
   inTableObjectSelection: boolean;
   /** 그림 객체 선택 모드인가? */
   inPictureObjectSelection: boolean;
+  /** Is the caret in a header or a footer, or in a footnote or an endnote? */
+  inHeaderFooter?: boolean;
+  inNote?: boolean;
   /** 커서가 누름틀 필드 내부인가? */
   inField: boolean;
   /** 편집 가능 모드인가? (vs 읽기 전용) */

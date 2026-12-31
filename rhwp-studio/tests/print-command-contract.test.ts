@@ -16,8 +16,8 @@ const printSurfaceSource = readFileSync(
   new URL('../src/command/print-surface.ts', import.meta.url),
   'utf8',
 );
-const toolbarCss = readFileSync(
-  new URL('../src/styles/toolbar.css', import.meta.url),
+const iconsCss = readFileSync(
+  new URL('../src/styles/icons.css', import.meta.url),
   'utf8',
 );
 const pdfDialogSource = readFileSync(
@@ -68,8 +68,8 @@ test('파일 메뉴는 별도 PDF 진입점과 브라우저의 남은 단계를 
     /data-cmd="file:print-to-pdf"[^>]*>.*class="md-icon icon-pdf"/,
   );
   assert.match(
-    toolbarCss,
-    /\.icon-pdf\s*\{\s*background-position:\s*calc\(-40px \* 3\) calc\(-40px \* 0\);\s*\}/,
+    iconsCss,
+    /\.icon-pdf\s*\{\s*mask-image:\s*url\('\.\.\/icons\/pdf\.svg'\);\s*\}/,
   );
   assert.match(indexHtml, /data-cmd="file:print"/);
 });

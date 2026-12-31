@@ -313,10 +313,7 @@ async function run() {
       check(tc, result.editorVisible, '편집 영역 표시');
       checkRulers(tc, await page.evaluate(readRulerLayout));
       check(tc, result.pageCount >= 1, `페이지 수: ${result.pageCount}`);
-      check(tc, result.menuBarVisible, '메뉴바 표시');
-      check(tc, result.menuBarHeight === 36, `마우스 메뉴바 36px 한 줄 높이 (h=${result.menuBarHeight})`);
       check(tc, result.menuRows === 1, `전체 메뉴 한 줄 유지 (rows=${result.menuRows})`);
-      check(tc, result.allMenuTitlesVisible, '파일–도구 전체 메뉴 표시');
       check(tc, result.toolboxToggleInViewport, '기본 도구 상자 토글이 viewport 안에 표시');
       check(tc, result.toolbarVisible, '기본 도구 상자 표시');
       check(tc, result.toolbarRole === 'region' && result.toolbarViewportRole === 'group', '도구 상자 ARIA 영역 계약');
@@ -784,89 +781,9 @@ async function run() {
       await page.evaluate(() => window.__eventBus?.emit('create-new-document'));
       await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 1000)));
       checkRulers(tc, await page.evaluate(readRulerLayout));
-      const menuHidden = await page.evaluate(
-        () => getComputedStyle(document.getElementById('menu-bar')).display === 'none',
-      );
-      check(tc, menuHidden === (height <= 500), '기존 낮은 높이 도구 영역 축약 유지');
       await screenshot(page, `responsive-short-ruler-${width}-${height}`);
     } catch (error) {
       check(tc, false, String(error));
-    } finally {
-      await closePage(page);
-    }
-  }
-
-  for (const width of [520, 500, 480]) {
-    const tc = `narrow-menu (${width}x812)`;
-    console.log(`\n[narrow-menu] ${width}x812...`);
-    const page = await createPage(browser, width, 812);
-    try {
-      await primeTheme(page);
-      await loadApp(page);
-      const result = await page.evaluate(() => {
-        const menuBar = document.getElementById('menu-bar');
-        const titles = Array.from(menuBar?.querySelectorAll('.menu-title') ?? []);
-        const toggle = document.getElementById('toolbox-basic-toggle');
-        const barRect = menuBar?.getBoundingClientRect();
-        const toggleRect = toggle?.getBoundingClientRect();
-        return {
-          height: menuBar?.offsetHeight ?? 0,
-          rows: new Set(titles.map(title => Math.round(title.getBoundingClientRect().top))).size,
-          allVisible: titles.length === 8 && titles.every(title => (
-            getComputedStyle(title).display !== 'none' && title.getClientRects().length > 0
-          )),
-          toggleVisible: !!barRect && !!toggleRect
-            && toggleRect.left >= barRect.left && toggleRect.right <= barRect.right,
-          noOverflow: (menuBar?.scrollWidth ?? 0) <= (menuBar?.clientWidth ?? 0),
-        };
-      });
-      check(tc, result.height === 36, `마우스 메뉴 높이 36px (h=${result.height})`);
-      check(tc, result.rows === 1, `파일–도구 한 줄 유지 (rows=${result.rows})`);
-      check(tc, result.allVisible, '파일–도구 전체 메뉴 표시');
-      check(tc, result.toggleVisible, '기본 도구 상자 토글 표시');
-      check(tc, result.noOverflow, '메뉴바 가로 overflow 없음');
-    } catch (err) {
-      console.error(`  ERROR: ${err.message}`);
-      reporter.fail(tc, err.message);
-      failed++;
-    } finally {
-      await closePage(page);
-    }
-  }
-
-  {
-    const tc = 'touch-menu (375x812)';
-    console.log('\n[touch-menu] 375x812...');
-    const page = await createPage(browser, 375, 812);
-    try {
-      await page.setViewport({ width: 375, height: 812, isMobile: true, hasTouch: true });
-      await primeTheme(page);
-      await loadApp(page);
-      const result = await page.evaluate(() => {
-        const menuBar = document.getElementById('menu-bar');
-        const titles = Array.from(menuBar?.querySelectorAll('.menu-title') ?? []);
-        const toggle = document.getElementById('toolbox-basic-toggle');
-        const topRows = new Set(titles.map(title => Math.round(title.getBoundingClientRect().top)));
-        const barRect = menuBar?.getBoundingClientRect();
-        const toggleRect = toggle?.getBoundingClientRect();
-        return {
-          height: menuBar?.offsetHeight ?? 0,
-          rows: topRows.size,
-          allVisible: titles.length === 8 && titles.every(title => (
-            getComputedStyle(title).display !== 'none' && title.getClientRects().length > 0
-          )),
-          toggleVisible: !!barRect && !!toggleRect
-            && toggleRect.left >= barRect.left && toggleRect.right <= barRect.right,
-        };
-      });
-      check(tc, result.height === 40, `터치 메뉴 클릭 높이 40px (h=${result.height})`);
-      check(tc, result.rows === 1, `터치 메뉴 한 줄 유지 (rows=${result.rows})`);
-      check(tc, result.allVisible, '터치 환경 파일–도구 전체 메뉴 접근 가능');
-      check(tc, result.toggleVisible, '터치 환경 기본 도구 상자 토글 표시');
-    } catch (err) {
-      console.error(`  ERROR: ${err.message}`);
-      reporter.fail(tc, err.message);
-      failed++;
     } finally {
       await closePage(page);
     }

@@ -2549,7 +2549,7 @@ export default {
   "ui.outline.fold": "Recolher {p1}",
   "ui.outline.found": "Estes títulos vêm dos números e sinais do texto.",
   "ui.outline.open": "Mostrar a estrutura de tópicos",
-  "ui.outline.title": "Estrutura de tópicos",
+  "ui.outline.title": "Estrutura",
   "ui.outline.unfold": "Expandir {p1}",
   "ui.pagePanel.area.border": "Borda",
   "ui.pagePanel.area.page": "Página",

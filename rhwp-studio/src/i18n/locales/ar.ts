@@ -2382,7 +2382,7 @@ export default {
   "ui.appSave.tooltip": "حفظ (Ctrl+S)",
   "ui.bookmarks.edit": "تحرير الإشارات المرجعية",
   "ui.bookmarks.none": "لا توجد إشارات مرجعية",
-  "ui.bookmarks.title": "الإشارات المرجعية",
+  "ui.bookmarks.title": "إشارات مرجعية",
   "ui.btnAlignCenter.tooltip": "توسيط",
   "ui.btnAlignDistribute.tooltip": "توزيع",
   "ui.btnAlignJustify.tooltip": "ضبط",

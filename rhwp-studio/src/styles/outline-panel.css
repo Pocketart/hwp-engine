@@ -12,7 +12,9 @@
   flex: none;
   flex-direction: column;
   box-sizing: border-box;
-  width: 256px;
+  /* The names of the tabs are longer in some languages. */
+  width: min-content;
+  min-width: 256px;
   background: var(--outline-bg);
   color: var(--color-text);
   font-size: var(--font-size-md);
@@ -181,7 +183,8 @@
     inset-block: 0;
     inset-inline: 0 auto;
     z-index: 30;
-    width: min(304px, 86vw);
+    min-width: min(304px, 86vw);
+    max-width: 86vw;
     border-inline-end: 1px solid var(--ui-border-subtle);
     background: var(--color-surface);
     box-shadow: var(--shadow-dropdown);

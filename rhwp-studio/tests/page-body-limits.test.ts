@@ -1,7 +1,9 @@
+import './support/korean-system.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MIN_BODY_MM, pageBodyViolation, pageBodySize } from '../src/core/page-body-limits.ts';
+import '../src/i18n/index.ts';
 import type { PageDef } from '../src/core/types.ts';
 
 // [#4973] 마주보는 여백의 합이 용지를 넘으면 본문이 소멸하고, 렌더러가 용지 5% 여백으로

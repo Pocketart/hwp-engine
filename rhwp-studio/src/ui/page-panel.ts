@@ -22,10 +22,10 @@ const MARGIN_SETS: Record<string, readonly number[]> = {
 };
 const SIDES = ['Left', 'Right', 'Top', 'Bottom'] as const;
 type Side = (typeof SIDES)[number];
-/** The number of a line in the document, and its name. */
-const LINES = [['0', 'none'], ['1', 'solid'], ['2', 'dash'], ['3', 'dot'], ['4', 'dashDot'], ['5', 'dashDotDot'], ['6', 'longDash'], ['8', 'double'], ['12', 'wave']] as const;
+/** The number of a line in the document, and its name. The dialog of the page border has the same choices. */
+export const PAGE_LINES = [['0', 'none'], ['1', 'solid'], ['2', 'dash'], ['3', 'dot'], ['4', 'dashDot'], ['5', 'dashDotDot'], ['6', 'longDash'], ['8', 'double'], ['12', 'wave']] as const;
 const LINE_WIDTHS = [0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 1, 1.5, 2, 3, 4, 5];
-const PATTERNS = ['none', 'horizontal', 'vertical', 'backslash', 'slash', 'cross', 'diagonalCross'] as const;
+export const PAGE_PATTERNS = [['-1', 'none'], ['0', 'horizontal'], ['1', 'vertical'], ['2', 'backslash'], ['3', 'slash'], ['4', 'cross'], ['5', 'diagonalCross']] as const;
 const MAX_SPACING_MM = 25;
 
 export const PAGE_PANEL_ID = 'page';
@@ -138,9 +138,9 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
       none: t('ui.pagePanel.fill.none'),
       onChange: (value) => setBorder(value ? { fillType: 'solid', fillColor: value } : { fillType: 'none', patternType: -1 }),
     });
-    const pattern = selectField({
+    const pattern = selectField<string>({
       label: t('ui.pagePanel.fill.pattern'),
-      choices: PATTERNS.map((name, index) => [String(index - 1), t(`ui.pagePanel.pattern.${name}`)] as const),
+      choices: PAGE_PATTERNS.map(([value, name]) => [value, t(`ui.pagePanel.pattern.${name}`)] as const),
       // A pattern is on a color. Without a color it is on white.
       onChange: (value) => setBorder({ patternType: Number(value), ...(border?.fillType === 'solid' ? {} : { fillType: 'solid', fillColor: '#ffffff' }) }),
     });
@@ -189,7 +189,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
     };
     const kind = selectField<string>({
       label: t('ui.pagePanel.line.kind'),
-      choices: LINES.map(([value, name]) => [value, t(`ui.pagePanel.line.${name}`)] as const),
+      choices: PAGE_LINES.map(([value, name]) => [value, t(`ui.pagePanel.line.${name}`)] as const),
       onChange: (value) => setLine({ type: Number(value) }),
     });
     const thickness = selectField({

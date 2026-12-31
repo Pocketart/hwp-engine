@@ -23,9 +23,6 @@ const EXCEPTIONS: [reason: string, files: string[]][] = [
     'src/core/picture-file.ts', 'src/engine/input-handler.ts', 'src/engine/input-handler-keyboard.ts',
     'src/engine/plain-text-clipboard.ts', 'src/ui/numbering-dialog.ts', 'src/ui/page-number-dialog.ts',
   ]],
-  ['dialogs that get their texts with their new form', [
-    'src/core/page-body-limits.ts', 'src/ui/page-border-dialog.ts', 'src/ui/page-setup-dialog.ts',
-  ]],
   ['tools for developers, and the functions of the control of Hancom', [
     'src/core/rhwp-dev.ts', 'src/core/subsecond-runtime.ts', 'src/dev/**', 'src/hwpctl/**', 'src/plugin/dev-probe-plugin.ts',
   ]],

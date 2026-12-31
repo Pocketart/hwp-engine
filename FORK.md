@@ -80,6 +80,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | After a letter in the paragraph of a table, the saved positions had no place for the table. An undo did not give the first page again | Done | `4f2784c869`: the same test file, with a file that Hancom's program saved | Not checked |
 | A save as HWPX gave each paragraph a new number. A link in a table of contents and a cross reference then named no heading | Done | `adad2aeb2f`: `a_save_keeps_the_number_of_a_paragraph_that_a_link_names` | Not checked |
 | A save from HWP to HWPX or back lost the properties of a table of contents and the parameters of its links | Done | `d4e18dc46f`: `a_table_of_contents_keeps_its_properties_in_both_formats` | Not checked |
+| After a Return or a page break before a heading, the links and the cross references to it named the empty line before it | Done | `f3b47c9ef7`: `a_heading_keeps_its_references_after_a_return_before_it` | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |
@@ -187,6 +188,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The comparison of all pages with the PDFs of Hancom, for two builds: about 15 → 3 minutes, with the same results. It leaves out the names of fonts before it searches a page, and it keeps the result of each page that does not change | Done | `measure/layout.py` | No |
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
 | A table of contents from the headings, and lists of the tables, pictures and equations. An update keeps the place and the format | Done | `cb6869d06f`: `table_of_contents.rs` | Not checked |
+| Cross references to headings, tables, pictures, equations, notes and bookmarks: the page, the number, the text, or above and below. An update of all references of a document. In five documents from Hancom's program, it gives the same values | Done | `bce216f6fa`: `cross_references.rs`, `contents-and-references.test.mjs` | Not checked |
 
 ## What this fork does not have
 

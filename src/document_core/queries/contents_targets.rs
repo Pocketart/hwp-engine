@@ -37,6 +37,8 @@ pub struct ContentsTarget {
     pub text: String,
     /// The spaces after the text. Hancom's program writes them into a line too. An object without a caption has one.
     pub(crate) spaces: String,
+    /// A line can link to it. Hancom's program makes no link to a heading without an outline level.
+    pub linked: bool,
     /// The paragraph of the heading, or the paragraph that contains the object.
     pub place: BookmarkPlace,
     /// The object in that paragraph.
@@ -237,6 +239,7 @@ impl Walk<'_> {
             marker: marker.trim().to_string(),
             text,
             spaces,
+            linked: outline.is_some(),
             place: place.clone(),
             control: None,
             id: paragraph.instance_id(),
@@ -318,6 +321,7 @@ impl Walk<'_> {
             marker: String::new(),
             text,
             spaces,
+            linked: true,
             place: place.clone(),
             control: Some(control_index),
             id: (id != 0).then_some(id),

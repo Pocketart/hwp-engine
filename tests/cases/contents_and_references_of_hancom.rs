@@ -3,7 +3,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 use rhwp::document_core::ContentsOptions;
 use rhwp::model::control::Control;
-use rhwp::model::paragraph::Paragraph;
+use rhwp::model::paragraph::{CharShapeRef, Paragraph};
 use rhwp::wasm_api::HwpDocument;
 
 const HWPX: &str = "samples/contents_and_references/hancom-mac.hwpx";
@@ -54,8 +54,146 @@ fn the_caption_of_an_equation_has_its_number() {
     }
 }
 
+/// Hancom's own tables of contents: all lists, headings of an outline level and of a style, and an automatic tab.
+const CONTENTS: [&str; 4] = [
+    HWPX,
+    HWP,
+    "samples/contents_and_references/hancom-mac-styles.hwpx",
+    "samples/contents_and_references/hancom-mac-automatic-tab.hwpx",
+];
+
 fn texts(doc: &HwpDocument) -> Vec<&str> {
     paragraphs(doc).iter().map(|p| p.text.as_str()).collect()
+}
+
+/// The options of the dialog that made this table of contents.
+fn options(doc: &HwpDocument) -> ContentsOptions {
+    let info = &doc.tables_of_contents_native()[0];
+    ContentsOptions {
+        headings: info.headings,
+        outline: info.outline,
+        levels: info.levels,
+        styles: info.styles.clone(),
+        title_marks: info.title_marks,
+        tables: info.tables,
+        pictures: info.pictures,
+        equations: info.equations,
+        leader: info.leader,
+        auto_tab_right: info.auto_tab_right,
+        links: info.links,
+        titles: true,
+    }
+}
+
+/// All that a table of contents writes into the file: for each paragraph its style, its format with the tabs, the format
+/// of each letter, and the fields.
+fn written(doc: &HwpDocument) -> Vec<String> {
+    let info = &doc.document().doc_info;
+    let contents = &doc.tables_of_contents_native()[0];
+    paragraphs(doc)[contents.place.para..=contents.end_para]
+        .iter()
+        .map(|paragraph| {
+            let style = &info.styles[paragraph.style_id as usize].local_name;
+            let mut shape = info.para_shapes[paragraph.para_shape_id as usize].clone();
+            let tab = &info.tab_defs[shape.tab_def_id as usize];
+            let tab = format!(
+                "{} {} {:?}",
+                tab.auto_tab_left, tab.auto_tab_right, tab.tabs
+            );
+            (shape.raw_data, shape.tab_def_id) = (None, 0);
+            let letters: Vec<String> = (0..paragraph.text.chars().count())
+                .map(|at| {
+                    let id = paragraph.char_shape_id_at(at).unwrap();
+                    let mut letters = info.char_shapes[id as usize].clone();
+                    letters.raw_data = None;
+                    format!("{letters:?}")
+                })
+                .collect();
+            let changes: Vec<(usize, &String)> = letters
+                .iter()
+                .enumerate()
+                .filter(|(at, letter)| *at == 0 || letters[at - 1] != **letter)
+                .collect();
+            let fields: Vec<String> = paragraph
+                .controls
+                .iter()
+                .map(|control| match control {
+                    Control::Field(field) => format!(
+                        "{:?} {} {} {} {:?} {:?}",
+                        field.field_type,
+                        field.command,
+                        field.properties,
+                        field.extra_properties,
+                        field.instance_id,
+                        field.parameters
+                    ),
+                    other => panic!("{other:?}"),
+                })
+                .collect();
+            let ranges: Vec<(usize, usize)> = paragraph
+                .field_ranges
+                .iter()
+                .map(|range| (range.start_char_idx, range.end_char_idx))
+                .collect();
+            let ends = paragraph.orphan_field_ends.len();
+            format!(
+                "{:?}\n{style}\n{shape:?}\n{tab}\n{changes:#?}\n{fields:#?}\n{ranges:?} {ends}",
+                paragraph.text
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn an_update_of_the_contents_of_hancom_changes_nothing() {
+    for path in CONTENTS {
+        let mut doc = open(path);
+        let before = written(&doc);
+        let id = doc.tables_of_contents_native()[0].field_id;
+        let report = doc.update_table_of_contents_native(id).unwrap();
+        assert!(report.ok && report.skipped.is_empty(), "{path}: {report:?}");
+        assert!(
+            report.added.is_empty() && report.removed.is_empty(),
+            "{path}: {report:?}"
+        );
+        assert_eq!(report.changed, 0, "{path}: {:#?}", texts(&doc));
+        assert_eq!(written(&doc), before, "{path}");
+    }
+}
+
+#[test]
+fn a_new_table_of_contents_is_equal_to_the_one_of_hancom() {
+    for path in CONTENTS {
+        let mut doc = open(path);
+        let hancom = written(&doc);
+        let options = options(&doc);
+        let old = doc.tables_of_contents_native()[0].clone();
+        let (first, last) = (old.place.para, old.end_para);
+        // The caret of the author was in an empty paragraph with the first style.
+        let mut before = doc.document().clone();
+        let style = &before.doc_info.styles[0];
+        let mut caret = Paragraph::new_empty();
+        caret.para_shape_id = style.para_shape_id;
+        caret.char_shapes = vec![CharShapeRef {
+            start_pos: 0,
+            char_shape_id: u32::from(style.char_shape_id),
+        }];
+        let section = &mut before.sections[0];
+        section.paragraphs.splice(first..=last, [caret]);
+        section.raw_stream = None;
+        doc.set_document(before);
+        let made = doc
+            .create_table_of_contents_native(0, first, 0, &options)
+            .unwrap();
+        assert!(made.ok, "{path}: {made:?}");
+        // A file in the same format, because each format has some values that the other one does not have.
+        let [hwpx, hwp] = saved(&doc);
+        let ours = written(if path == HWP { &hwp } else { &hwpx });
+        assert_eq!(ours.len(), hancom.len(), "{path}");
+        for (ours, hancom) in ours.iter().zip(&hancom) {
+            assert_eq!(ours, hancom, "{path}");
+        }
+    }
 }
 
 /// `issue8483-report.txt` has the lines that Hancom's program wrote into this report of 120 pages, with its page
@@ -77,4 +215,16 @@ fn a_long_report_has_the_lines_and_the_pages_of_hancom() {
         .unwrap();
     let ours = texts(&doc)[made.para..=made.end_para].join("\n") + "\n";
     assert_eq!(ours, hancom);
+    let info = &doc.document().doc_info;
+    for line in &paragraphs(&doc)[made.para..=made.end_para] {
+        let shape = &info.para_shapes[line.para_shape_id as usize];
+        assert_eq!((line.style_id, shape.margin_left, shape.indent), (0, 0, 0));
+        let tab = &info.tab_defs[shape.tab_def_id as usize];
+        assert!(!tab.auto_tab_left);
+        let stop = &tab.tabs[0];
+        assert_eq!(
+            (stop.position, stop.tab_type, stop.fill_type),
+            (90708, 1, 3)
+        );
+    }
 }

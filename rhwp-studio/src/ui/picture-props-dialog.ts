@@ -667,7 +667,7 @@ export class PicturePropsDialog {
     this.vertFlipCheck.disabled = true;
     const vertLabel = this.label(i18nText('dialog.pictureProps.label.label.x441a72'));
     vertLabel.style.cursor = 'pointer';
-    vertLabel.style.marginLeft = '12px';
+    vertLabel.style.marginInlineStart = '12px';
     vertLabel.prepend(this.vertFlipCheck);
     flipRow.appendChild(vertLabel);
     rotFs.appendChild(flipRow);
@@ -1598,7 +1598,7 @@ export class PicturePropsDialog {
     const resetBtn = document.createElement('button');
     resetBtn.className = 'dialog-btn';
     resetBtn.textContent = i18nText('dialog.pictureProps.resetBtn.text');
-    resetBtn.style.marginLeft = '12px';
+    resetBtn.style.marginInlineStart = '12px';
     resetBtn.addEventListener('click', () => {
       this.picScaleXInput.value = '100';
       this.picScaleYInput.value = '100';

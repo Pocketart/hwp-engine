@@ -93,7 +93,7 @@ export class AutomationHost implements StudioAutomation {
       return {
         ok: false,
         reason: 'needs-dialog',
-        message: `대화상자를 여는 커맨드입니다. 띄우려면 allowDialog 를 지정하세요: ${id}`,
+        message: `This command opens a dialog. Set allowDialog to open it: ${id}`,
       };
     }
     return this.options.dispatcher.dispatchWithResult(id, params);

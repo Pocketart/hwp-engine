@@ -14,6 +14,8 @@ const saved = await editor.exportHwpx()
 **Set `studioUrl`.** It is the address of your own build of `rhwp-studio`. Without it, the package opens the public editor
 of rhwp, which does not have the changes of this fork.
 
+The interface has the language of the user's system. To set another one, add it to the address, for example `?lang=ko`.
+
 [index.d.ts](index.d.ts) describes all methods. This page describes only the one with a result that needs an explanation.
 
 ### editor.getHmlSaveState()

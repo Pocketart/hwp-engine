@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.ts';
+
 export interface PrintPageInfo {
   width: number;
   height: number;
@@ -13,12 +15,11 @@ export interface PrintPage {
 
 export type PrintIntent = 'print' | 'pdf';
 
-export const PDF_PRINT_GUIDANCE =
-  '브라우저 인쇄 창에서 ‘대상 → PDF로 저장’을 선택합니다.';
+export const pdfPrintGuidance = (): string => t('print.pdfGuidance');
 
 export function pdfPrintTitle(fileName: string): string {
   const baseName = fileName.trim().replace(/\.(hwp|hwpx|hml)$/i, '').trim();
-  return baseName || '문서';
+  return baseName || t('file.name.document');
 }
 
 export function printProgressText(
@@ -26,14 +27,11 @@ export function printProgressText(
   currentPage: number,
   pageCount: number,
 ): string {
-  const label = intent === 'pdf' ? 'PDF 준비 중…' : '인쇄 준비 중…';
-  return `${label} (${currentPage}/${pageCount})`;
+  return t(intent === 'pdf' ? 'print.preparingPdf' : 'print.preparing', { p1: currentPage, p2: pageCount });
 }
 
 export function printReadyText(intent: PrintIntent): string {
-  return intent === 'pdf'
-    ? `PDF 준비 완료 — ${PDF_PRINT_GUIDANCE}`
-    : '인쇄 미리보기 준비 완료';
+  return intent === 'pdf' ? `${t('print.pdfReady')} ${pdfPrintGuidance()}` : t('print.ready');
 }
 
 // 표준 판형의 변 길이(mm): A3~A5 · JIS B4/B5 · Letter · Legal · Tabloid.

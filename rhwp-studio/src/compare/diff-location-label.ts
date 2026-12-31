@@ -1,9 +1,11 @@
-import type { DiffItem } from './types';
+import { t } from '../i18n/index.ts';
+import { NO_VALUE } from './diff-text.ts';
+import type { DiffItem } from './types.ts';
 
-/** 미리보기에 쓰이는 문자열이 “변경 내용 없음”으로 간주되는지 */
+/** Tells if one side has no text or value for a change. */
 export function isComparePreviewAbsent(raw: string | undefined): boolean {
-  const t = (raw ?? '').trim();
-  return t === '' || t === '(없음)';
+  const text = (raw ?? '').trim();
+  return text === '' || text === NO_VALUE;
 }
 
 /**
@@ -27,13 +29,13 @@ export function formatParagraphLocationForSide(item: DiffItem, side: 'left' | 'r
 
   const sectionPage = side === 'left' ? item.leftSectionPage : item.rightSectionPage;
   if (sectionPage !== undefined && sectionPage > 0) {
-    return `제 ${sec + 1}구역, ${sectionPage}쪽`;
+    return t('compare.location.page', { p1: sec + 1, p2: sectionPage });
   }
 
   const anchor = side === 'left' ? item.leftAnchor : item.rightAnchor;
-  if (anchor) return `제 ${sec + 1}구역, ${anchor.pageIndex + 1}쪽`;
+  if (anchor) return t('compare.location.page', { p1: sec + 1, p2: anchor.pageIndex + 1 });
 
-  return `제 ${sec + 1}구역`;
+  return t('compare.location.section', { p1: sec + 1 });
 }
 
 /** 비교 결과 목록·요약 줄 (좌/우 각각 채워지면 둘 다 표시) */
@@ -41,6 +43,6 @@ export function formatDiffLocationCombined(item: DiffItem): string | null {
   const L = formatParagraphLocationForSide(item, 'left');
   const R = formatParagraphLocationForSide(item, 'right');
   if (!L && !R) return null;
-  if (L && R) return `좌 ${L}, 우 ${R}`;
+  if (L && R) return t('compare.location.both', { p1: L, p2: R });
   return L ?? R;
 }

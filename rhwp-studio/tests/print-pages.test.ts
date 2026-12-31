@@ -1,3 +1,4 @@
+import './support/korean-system.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -5,7 +6,7 @@ import {
   buildPrintStyleText,
   createPrintPage,
   namespaceSvgReferenceValue,
-  PDF_PRINT_GUIDANCE,
+  pdfPrintGuidance,
   pdfPrintTitle,
   printProgressText,
   printReadyText,
@@ -112,9 +113,9 @@ test('PDF 인쇄 의도는 준비 상태와 남은 브라우저 단계를 명확
   assert.equal(printProgressText('pdf', 2, 7), 'PDF 준비 중… (2/7)');
   assert.equal(
     printReadyText('pdf'),
-    `PDF 준비 완료 — ${PDF_PRINT_GUIDANCE}`,
+    `PDF 준비 완료. ${pdfPrintGuidance()}`,
   );
-  assert.match(PDF_PRINT_GUIDANCE, /대상 → PDF로 저장/);
+  assert.match(pdfPrintGuidance(), /대상 → PDF로 저장/);
 });
 
 test('PDF 기본 파일명은 원본 문서 이름을 보존하고 HWP 계열 확장자를 제거한다', () => {
@@ -127,5 +128,5 @@ test('PDF 기본 파일명은 원본 문서 이름을 보존하고 HWP 계열 �
 
 test('일반 인쇄는 같은 진행 helper를 쓰되 PDF 안내를 표시하지 않는다', () => {
   assert.equal(printProgressText('print', 1, 3), '인쇄 준비 중… (1/3)');
-  assert.equal(printReadyText('print'), '인쇄 미리보기 준비 완료');
+  assert.equal(printReadyText('print'), '인쇄 미리 보기 준비 완료');
 });

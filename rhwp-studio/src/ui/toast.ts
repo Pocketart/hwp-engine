@@ -40,7 +40,7 @@ function ensureContainer(): HTMLElement {
   container.id = CONTAINER_ID;
   container.style.position = 'fixed';
   container.style.bottom = '44px'; // above the status bar
-  container.style.left = '16px';
+  container.style.insetInlineStart = '16px';
   container.style.zIndex = '21000';  // 모달 (10000~20000) 보다 위
   container.style.display = 'flex';
   container.style.flexDirection = 'column';

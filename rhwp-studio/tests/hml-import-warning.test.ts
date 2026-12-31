@@ -1,3 +1,4 @@
+import './support/korean-system.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -24,7 +25,7 @@ test('HML 저장 가능 문서는 재저장 가능 안내와 warning path를 함
   assert.match(message, /바이트/);
   assert.doesNotMatch(message, /HML로는 저장할 수 없습니다/);
   assert.match(message, /\/HWPML\/TAIL\/SCRIPTCODE/);
-  assert.match(message, /1건/);
+  assert.match(message, /요소: 1개/);
 });
 
 test('HML 저장 불가 문서는 저장 차단 안내와 HWP/HWPX 대안을 표시한다', () => {

@@ -5,6 +5,7 @@
  * A narrow window shows only the current choice. A click on it then takes the next one.
  */
 import type { CommandDispatcher } from '@/command/dispatcher';
+import { readingKey } from './direction.ts';
 
 export function initThemeSwitch(root: HTMLElement | null, dispatcher: Pick<CommandDispatcher, 'dispatch'>): void {
   if (!root) return;
@@ -26,7 +27,7 @@ export function initThemeSwitch(root: HTMLElement | null, dispatcher: Pick<Comma
     select(showsOnlyCurrent ? index + 1 : index);
   });
   root.addEventListener('keydown', (event) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[readingKey(event.key)];
     if (!step) return;
     event.preventDefault();
     select(current() + step, true);

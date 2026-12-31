@@ -5,7 +5,7 @@ import { compareFontNames } from '../core/font-name-order.ts';
  * 이름 입력 + 7개 언어별 글꼴 드롭다운
  */
 import { ModalDialog } from './dialog';
-import { LANG_LABELS } from '@/core/user-settings';
+import { fontLanguageLabels } from '@/core/user-settings';
 import type { FontSet } from '@/core/user-settings';
 import { REGISTERED_FONTS } from '@/core/font-loader';
 import { getLocalFonts } from '@/core/local-fonts';
@@ -64,7 +64,7 @@ export class FontSetEditDialog extends ModalDialog {
     body.appendChild(sep);
 
     // 7개 언어별 글꼴 선택
-    LANG_LABELS.forEach((label, i) => {
+    fontLanguageLabels().forEach((label, i) => {
       const row = document.createElement('div');
       row.className = 'dialog-row fse-row';
 
@@ -77,7 +77,7 @@ export class FontSetEditDialog extends ModalDialog {
 
       // 웹폰트 optgroup
       const webGroup = document.createElement('optgroup');
-      webGroup.label = '웹 글꼴';
+      webGroup.label = t('dialog.font.webFonts');
       for (const fontName of webFonts) {
         const opt = document.createElement('option');
         opt.value = fontName;
@@ -89,7 +89,7 @@ export class FontSetEditDialog extends ModalDialog {
       // 로컬 글꼴 optgroup (감지된 경우에만)
       if (localFonts.length > 0) {
         const localGroup = document.createElement('optgroup');
-        localGroup.label = '로컬 글꼴';
+        localGroup.label = t('dialog.options.localTitle.text');
         for (const fontName of localFonts) {
           const opt = document.createElement('option');
           opt.value = fontName;

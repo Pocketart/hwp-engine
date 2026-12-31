@@ -30,7 +30,7 @@ async function checkChoice(page) {
     status: document.querySelector('#sb-message').textContent}));
   assert.equal(state.busy, false, 'PDF 사용자 선택 중 전역 busy 해제');
   assert.ok(state.cursors.every(c => c !== 'wait'), '선택·확인·취소는 일반 커서');
-  assert.doesNotMatch(state.status, /파일 로딩|파싱|쪽 계산/, '미실행 작업의 진행률을 표시하지 않음');
+  assert.doesNotMatch(state.status, /불러오는 중|쪽 계산/, '미실행 작업의 진행률을 표시하지 않음');
   console.log('PASS: PDF 선택 대기 커서·상태 표시');
 }
 async function snapshot(page) {

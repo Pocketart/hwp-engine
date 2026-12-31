@@ -33,13 +33,13 @@ runTest('미지원 HWPML 오류 알림 후 정상 문서 로드', async ({ page 
 
   assert(!unsupportedLoadResult.error, unsupportedLoadResult.error || '미지원 파일 입력 이벤트 처리');
   assert(
-    unsupportedLoadResult.statusText.includes('파일 로드 실패')
-      && unsupportedLoadResult.statusText.includes('지원하지 않는 HWPML 버전')
+    unsupportedLoadResult.statusText.includes('파일을 열지 못했습니다')
+      && unsupportedLoadResult.statusText.includes('HWPML 1.0 버전은 지원하지 않습니다')
       && unsupportedLoadResult.statusText.includes('1.0'),
     `상태 표시줄 오류 알림 (${unsupportedLoadResult.statusText})`,
   );
   assert(
-    unsupportedLoadResult.toastText.includes('지원하지 않는 HWPML 버전')
+    unsupportedLoadResult.toastText.includes('HWPML 1.0 버전은 지원하지 않습니다')
       && unsupportedLoadResult.toastText.includes('1.0'),
     `토스트 오류 알림 (${unsupportedLoadResult.toastText})`,
   );

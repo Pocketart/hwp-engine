@@ -10,7 +10,7 @@ import { PageSetupDialog } from '@/ui/page-setup-dialog';
 import { AboutDialog } from '@/ui/about-dialog';
 import { showSaveAs } from '@/ui/save-as-dialog';
 import { showConfirm } from '@/ui/confirm-dialog';
-import { showHwpSavePasswordDialog } from '@/ui/hwp-password-dialog';
+import { askPasswordChange, showHwpSavePasswordDialog } from '@/ui/hwp-password-dialog';
 import { showUnsavedChangesDialog } from '@/ui/unsaved-changes-dialog';
 import { showHmlSaveFormatDialog } from '@/ui/hml-save-format-dialog';
 import { showPdfSaveFormatDialog } from '@/ui/pdf-save-format-dialog';
@@ -71,7 +71,8 @@ import { addRecentDoc, clearRecentDocs, listRecentDocs, removeRecentDoc } from '
 import { openRecentEntry } from '@/recent/recent-open';
 import { isDesktopFormat } from '@/desktop/desktop-host';
 
-import { t } from '../../i18n/index.ts';
+import { getLocale, t } from '../../i18n/index.ts';
+import { describeFailure } from '@/core/user-error';
 /**
  * 파일 열기 대화상자(File System Access picker, 미지원 시 숨김 input 폴백)를 열어
  * 문서를 로드한다. `file:open` 커맨드와 "최근 문서" 메타-only 항목 재열기가 공유한다.
@@ -261,8 +262,7 @@ function exportHtmlBasedFile(services: CommandServices, format: HtmlExportFormat
     const file = buildHtmlExportFile(services.wasm, format, services.wasm.fileName);
     downloadBlob(new Blob([file.content], { type: file.mimeType }), file.fileName);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    alert(t('command.file.exportHtmlBasedFile.message', { p1: label, p2: message }));
+    alert(describeFailure(t('error.export.failed', { p1: label }), error));
   }
 }
 
@@ -299,8 +299,8 @@ async function promptSaveAsOptions(
 
   if (protectedDoc && format === 'hml') {
     const confirmed = await showConfirm(
-      '보호 해제',
-      'HML 형식은 문서 암호를 지원하지 않습니다. 암호 없이 저장하면 보호가 해제됩니다. 계속할까요?',
+      t('dialog.saveAs.removeProtectionTitle'),
+      t('dialog.saveAs.removeProtection'),
     );
     if (!confirmed) return null;
     return { fileName: selection.fileName, password: null };
@@ -315,13 +315,13 @@ async function promptSaveAsOptions(
   return { fileName: selection.fileName, password };
 }
 
-async function saveAsFormat(services: CommandServices, format: SaveFormat): Promise<void> {
+async function saveAsFormat(services: CommandServices, format: SaveFormat, ask = promptSaveAsOptions): Promise<void> {
   let password: string | null = null;
   let recoveryCipher: RecoveryCipher | null = null;
   const generation = services.wasm.documentGeneration;
   try {
     const sourceFormat = services.wasm.getSourceFormat();
-    const options = await promptSaveAsOptions(services, format);
+    const options = await ask(services, format);
     if (options === null) return;
     password = options.password;
     if (services.desktopFiles && password === null && isDesktopFormat(format)
@@ -391,10 +391,22 @@ async function saveAsFormat(services: CommandServices, format: SaveFormat): Prom
   }
 }
 
+/** 보안 > 문서 암호 설정, 문서 암호 변경 및 해제. The document is saved at once, because only a file has a password. */
+function savePassword(services: CommandServices, change: boolean): Promise<void> {
+  const format = services.wasm.getSourceFormat() === 'hwpx' ? 'hwpx' : 'hwp';
+  return saveAsFormat(services, format, async () => {
+    const fileName = fileNameForFormat(services.wasm.fileName, format);
+    const answer = change ? await askPasswordChange() : 'new';
+    if (answer === null) return null;
+    if (answer === 'remove') return { fileName, password: null };
+    const password = await showHwpSavePasswordDialog(fileName);
+    return password === null ? null : { fileName, password };
+  });
+}
+
 function reportSaveError(scope: string, error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`[${scope}] 저장 실패:`, message);
-  alert(t('command.file.reportSaveError.message', { p1: message }));
+  console.error(`[${scope}] The document was not saved.`);
+  alert(describeFailure(t('error.save.failed'), error));
 }
 
 export type SaveCurrentDocumentResult = 'saved' | 'cancelled' | 'failed' | 'unsupported';
@@ -512,7 +524,7 @@ export async function confirmSaveBeforeReplacingDocument(
     fileName: services.wasm.fileName,
     canSave: allowLocalSave, // full: HWPX 직접 저장 활성화로 모든 출처 저장 가능
     ...(allowLocalSave ? {} : {
-      saveUnavailableReason: '저장은 호스트 애플리케이션이 담당합니다.',
+      saveUnavailableReason: t('dialog.unsavedChanges.hostSaves'),
     }),
   });
 
@@ -607,7 +619,7 @@ function appendPrintPreviewBar(
         feedback.textContent = '';
         printButton.disabled = false;
       } catch (error) {
-        feedback.textContent = String(error);
+        feedback.textContent = describeFailure(t('error.print.preview'), error);
         printButton.disabled = true;
       }
     });
@@ -631,6 +643,8 @@ function setPrintPreviewLoading(
   surface: PrintPreviewSurface,
   message: string,
 ): void {
+  surface.document.documentElement.lang = getLocale();
+  surface.document.title = message;
   const loadingMessage = surface.document.getElementById('print-loading-message');
   if (loadingMessage) loadingMessage.textContent = message;
 }
@@ -734,14 +748,10 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
     surface.window.print();
   } catch (err) {
     restoreStatus = false;
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('[file:print-to-pdf]', msg);
-    if (statusEl) statusEl.textContent = t('command.file.statusEl.text', { p1: msg });
-    if (dialogVisible && dialog) {
-      dialog.showError(msg);
-    } else {
-      showToast({ message: t('command.file.runPdfPrint.message', { p1: msg }), durationMs: 5000 });
-    }
+    const message = describeFailure(t('error.print.pdf'), err);
+    if (statusEl) statusEl.textContent = message;
+    if (dialogVisible && dialog) dialog.showError(message);
+    else showToast({ message, durationMs: 5000 });
   } finally {
     if (originalDocumentTitle !== null) {
       document.title = originalDocumentTitle;
@@ -795,13 +805,12 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
     );
   } catch (err) {
     restoreStatus = false;
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('[file:print]', msg);
-    if (statusEl) statusEl.textContent = t('command.file.statusEl.text.x2f5125', { p1: msg });
+    const message = describeFailure(t('error.print.preview'), err);
+    if (statusEl) statusEl.textContent = message;
     if (err instanceof PrintPreviewBlockedError) {
       alert(t('command.file.runPrintPreview.message'));
     } else {
-      showToast({ message: t('command.file.runPrintPreview.message.xc4753b', { p1: msg }), durationMs: 5000 });
+      showToast({ message, durationMs: 5000 });
     }
   } finally {
     if (!keepPreviewOpen) surface?.close();
@@ -905,6 +914,20 @@ export const fileCommands: CommandDef[] = [
     },
   },
   {
+    id: 'file:password',
+    opensDialog: true,
+    label: t('command.file.password.label'),
+    canExecute: (ctx) => ctx.hasDocument && !ctx.hasPassword,
+    execute: (services) => savePassword(services, false),
+  },
+  {
+    id: 'file:password-change',
+    opensDialog: true,
+    label: t('command.file.passwordChange.label'),
+    canExecute: (ctx) => ctx.hasDocument && ctx.hasPassword === true,
+    execute: (services) => savePassword(services, true),
+  },
+  {
     id: 'file:page-setup',
     opensDialog: true,
     label: t('command.file.pageSetup.label'),
@@ -912,7 +935,8 @@ export const fileCommands: CommandDef[] = [
     shortcutLabel: 'F7',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
-      const dialog = new PageSetupDialog(services.wasm, services.eventBus, 0, services);
+      const section = services.getInputHandler()?.getCursorPosition().sectionIndex ?? 0;
+      const dialog = new PageSetupDialog(services.wasm, services.eventBus, section, services);
       dialog.show();
     },
   },

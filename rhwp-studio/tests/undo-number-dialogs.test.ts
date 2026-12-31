@@ -18,7 +18,7 @@ const src = (rel: string): string => readFileSync(join(rootDir, `src/ui/${rel}`)
 
 const DIALOGS: Array<{ file: string; op: string }> = [
   { file: 'new-number-dialog.ts', op: 'insertNewNumber' },
-  { file: 'endnote-shape-dialog.ts', op: 'endnoteShape' },
+  { file: 'endnote-shape-dialog.ts', op: 'noteShape' },
 ];
 
 for (const { file, op } of DIALOGS) {

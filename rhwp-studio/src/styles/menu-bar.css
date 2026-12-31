@@ -1,6 +1,10 @@
 /* The menus of the top bar (ui/menu-bar.ts). ui/menu-position.ts gives each open menu its place. */
+/* If a window is too narrow for all titles, the row moves sideways. An open menu has its own place in the window. */
 #menu-bar {
   min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   font-size: var(--font-size-md);
 }
 
@@ -57,7 +61,8 @@
   display: flex;
   align-items: center;
   min-height: 30px;
-  padding: 0 16px 0 44px;
+  padding-block: 0;
+  padding-inline: 44px 16px;
   color: var(--color-text);
   font-size: var(--font-size-md);
   line-height: 18px;
@@ -67,7 +72,7 @@
 
 .md-icon {
   position: absolute;
-  left: 14px;
+  inset-inline-start: 14px;
   width: 18px;
   height: 18px;
   color: var(--ui-text-muted);
@@ -100,8 +105,8 @@
 }
 
 .md-shortcut {
-  margin-left: auto;
-  padding-left: 32px;
+  margin-inline-start: auto;
+  padding-inline-start: 32px;
   color: var(--color-text-hint);
   font-size: var(--font-size-base);
 }
@@ -115,7 +120,7 @@
 .md-arrow {
   width: 14px;
   height: 14px;
-  margin: 0 -6px 0 auto;
+  margin-inline: auto -6px;
   overflow: hidden;
   background: currentColor;
   color: var(--ui-text-muted);
@@ -127,4 +132,8 @@
   .menu-list { height: 38px; }
   .menu-title { line-height: 36px; }
   .md-item, .md-sub { min-height: 40px; }
+}
+
+@media (max-width: 479px) {
+  .menu-title { padding-inline: 6px; }
 }

@@ -9,6 +9,7 @@ import {
   type ZoomFitMode,
 } from './zoom-fit.ts';
 import type { PageMovementSettings } from './page-movement.ts';
+import { t } from '../i18n/index.ts';
 
 export const ZOOM_PRESET_PERCENTAGES = [100, 125, 150, 200, 300, 500] as const;
 export const MIN_CUSTOM_ZOOM_PERCENT = MIN_DOCUMENT_ZOOM * 100;
@@ -44,20 +45,20 @@ export type CustomZoomValidationResult =
 export function validateCustomZoomPercent(rawValue: string): CustomZoomValidationResult {
   const value = rawValue.trim();
   if (value === '') {
-    return { valid: false, message: '사용자 정의 배율을 입력하세요.' };
+    return { valid: false, message: t('dialog.zoom.error.empty') };
   }
 
   const percent = Number(value);
   if (!Number.isFinite(percent)) {
-    return { valid: false, message: '사용자 정의 배율은 숫자로 입력하세요.' };
+    return { valid: false, message: t('dialog.zoom.error.number') };
   }
   if (!Number.isInteger(percent)) {
-    return { valid: false, message: '사용자 정의 배율은 정수로 입력하세요.' };
+    return { valid: false, message: t('dialog.zoom.error.integer') };
   }
   if (percent < MIN_CUSTOM_ZOOM_PERCENT || percent > MAX_CUSTOM_ZOOM_PERCENT) {
     return {
       valid: false,
-      message: `${MIN_CUSTOM_ZOOM_PERCENT}~${MAX_CUSTOM_ZOOM_PERCENT}% 사이의 배율을 입력하세요.`,
+      message: t('dialog.zoom.error.range', { p1: MIN_CUSTOM_ZOOM_PERCENT, p2: MAX_CUSTOM_ZOOM_PERCENT }),
     };
   }
   return { valid: true, percent };

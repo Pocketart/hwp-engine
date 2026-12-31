@@ -5,7 +5,7 @@
  * 추가/편집/삭제 기능을 제공한다.
  */
 import { ModalDialog } from './dialog';
-import { userSettings, BUILTIN_FONT_SETS, LANG_LABELS } from '@/core/user-settings';
+import { userSettings, BUILTIN_FONT_SETS, fontLanguageLabels } from '@/core/user-settings';
 import type { FontSet } from '@/core/user-settings';
 import { FontSetEditDialog } from './font-set-edit-dialog';
 
@@ -144,7 +144,7 @@ export class FontSetDialog extends ModalDialog {
     name.textContent = fs.name;
     this.infoEl.appendChild(name);
 
-    LANG_LABELS.forEach((label, i) => {
+    fontLanguageLabels().forEach((label, i) => {
       const val = UserSettingsService_getFontByLang(fs, i);
       const row = document.createElement('div');
       row.className = 'fs-info-row';

@@ -4,6 +4,10 @@
 .ps-dialog {
   width: 480px;
 }
+/* The texts of the other languages are longer than the Korean ones. */
+html:not([lang='ko']) .ps-dialog {
+  width: 600px;
+}
 .ps-align-row {
   display: flex;
   gap: 4px;
@@ -67,7 +71,7 @@
   background: var(--color-bg);
   border-bottom: 1px solid var(--ui-border-light);
   padding: 3px 6px;
-  text-align: left;
+  text-align: start;
   font-weight: 500;
   position: sticky;
   top: 0;
@@ -120,5 +124,5 @@
 .ps-spacing-cell .dialog-label {
   display: inline-block;
   min-width: 62px;
-  text-align: right;
+  text-align: end;
 }

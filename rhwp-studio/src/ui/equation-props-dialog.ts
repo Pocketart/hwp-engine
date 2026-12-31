@@ -221,7 +221,7 @@ export class EquationPropertiesDialog {
     panel.appendChild(sizeFs);
 
     const posFs = this.fieldset(t('dialog.equationProps.fieldset.label.x2c24e8'));
-    const treatAsChar = this.checkboxWithInput('글자처럼 취급', true, true);
+    const treatAsChar = this.checkboxWithInput(t('dialog.tableCellProps.checkbox.label.x03a729'), true, true);
     this.treatAsCharInput = treatAsChar.input;
     posFs.appendChild(this.row('', treatAsChar.label));
     posFs.appendChild(this.row(t('dialog.equationProps.row.label.x6f3ec0'), this.wrapButton(), this.wrapButton(), this.wrapButton(), this.wrapButton(), this.label(t('dialog.equationProps.label.label')), this.select([t('dialog.equationProps.buildBasicPanel.label.xac51a1')], true)));
@@ -391,19 +391,14 @@ export class EquationPropertiesDialog {
   }
 
   private captionPositionLabel(): string {
-    if (!this.props?.hasCaption) return '없음';
-    switch (this.props.captionDirection) {
-      case 'Top':
-        return '위';
-      case 'Bottom':
-        return '아래';
-      case 'Left':
-        return '왼쪽';
-      case 'Right':
-        return '오른쪽';
-      default:
-        return '없음';
-    }
+    const labels: Record<string, string> = {
+      Top: 'dialog.equationProps.select.label',
+      Bottom: 'dialog.equationProps.select.label.x313c9d',
+      Left: 'dialog.equationProps.select.label.x8d60c4',
+      Right: 'dialog.equationProps.select.label.x19b0fb',
+    };
+    const label = this.props?.hasCaption ? labels[this.props.captionDirection ?? ''] : undefined;
+    return t(label ?? 'dialog.equationProps.buildMarginCaptionPanel.label');
   }
 
   private panel(): HTMLDivElement {

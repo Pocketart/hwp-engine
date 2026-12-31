@@ -73,7 +73,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 12px;
+  margin-inline-start: 12px;
 }
 
 .tcp-all-spinner .dialog-label {

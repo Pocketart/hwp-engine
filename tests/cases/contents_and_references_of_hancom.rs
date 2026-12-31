@@ -4,6 +4,7 @@
 use rhwp::document_core::ContentsOptions;
 use rhwp::model::control::Control;
 use rhwp::model::paragraph::{CharShapeRef, Paragraph};
+use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
 
 const HWPX: &str = "samples/contents_and_references/hancom-mac.hwpx";
@@ -53,6 +54,9 @@ fn the_caption_of_an_equation_has_its_number() {
         }
     }
 }
+
+/// Headings and captions with a note, a line break, a tab, special spaces and a number, and empty ones.
+const MORE_CASES: &str = "samples/contents_and_references/hancom-mac-cases-2.hwpx";
 
 /// Hancom's own tables of contents: all lists, headings of an outline level and of a style, and an automatic tab.
 const CONTENTS: [&str; 4] = [
@@ -193,6 +197,38 @@ fn a_new_table_of_contents_is_equal_to_the_one_of_hancom() {
         for (ours, hancom) in ours.iter().zip(&hancom) {
             assert_eq!(ours, hancom, "{path}");
         }
+    }
+}
+
+/// The text of the page, without spaces.
+fn page_text(doc: &HwpDocument, page: u32) -> String {
+    fn collect(node: &RenderNode, text: &mut String) {
+        if let RenderNodeType::TextRun(run) = &node.node_type {
+            let letters = run.display_or_text().chars();
+            text.extend(letters.filter(|ch| !ch.is_whitespace()));
+        }
+        node.children.iter().for_each(|child| collect(child, text));
+    }
+    let mut text = String::new();
+    collect(&doc.build_page_render_tree(page).unwrap().root, &mut text);
+    text
+}
+
+/// The header has the first heading, a footnote the second one, and a text box in a cell the third one.
+#[test]
+fn a_heading_in_a_text_box_has_its_number_and_the_next_one_goes_on() {
+    let doc = open(MORE_CASES);
+    let pages: String = (0..doc.page_count())
+        .map(|page| page_text(&doc, page))
+        .collect();
+    for heading in [
+        "1.머리말제목",
+        "3.칸안글상자제목",
+        "6.각주가있는제목",
+        "9.시험의목적",
+        "11.결론",
+    ] {
+        assert!(pages.contains(heading), "{heading}: {pages}");
     }
 }
 

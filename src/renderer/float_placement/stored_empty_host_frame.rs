@@ -362,7 +362,7 @@ impl ParagraphFloatPlacement {
     /// 이어받기 표 옆의 빈 저장 줄 사다리가 본문 끝에서 한 번만 재시작하면
     /// 뒤 본문과 자리차지 표의 첫 줄은 그 새 쪽의 상대 원점을 소유한다.
     pub(crate) fn stored_overlay_guide_successor_origin(
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         anchor: usize,
         successor: usize,
         body_height: f64,
@@ -454,7 +454,7 @@ impl ParagraphFloatPlacement {
     /// 표 이어받기 옆의 빈 저장 줄 사다리가 새 쪽의 앵커 축을 닫는다.
     /// 이전 쪽의 마지막 줄간격은 새 쪽 호스트의 원점에 재가산하지 않는다.
     pub(crate) fn from_stored_overlay_guide_chain(
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         anchor: usize,
         host: usize,
         flow: f64,

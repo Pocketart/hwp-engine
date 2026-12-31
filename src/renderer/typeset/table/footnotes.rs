@@ -5,6 +5,7 @@ use crate::renderer::typeset::{
     FootnoteFragment, FootnoteRef, FootnoteSource, PendingTableFootnoteFragment, TableCellFootnote,
     TableContinuationCursor, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 
 impl TypesetEngine {
     /// fragment queue를 거치지 않는 표 셀 각주 또는 표 host의 Body 형제 각주를
@@ -15,7 +16,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         footnote: &Footnote,
         source: FootnoteSource,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
         styles: &crate::renderer::style_resolver::ResolvedStyleSet,
     ) {
         // [#8685] 글자처럼 취급한 표가 이 쪽에 통째로 놓인 뒤, 셀 각주를 더한 각주 영역의
@@ -135,7 +136,7 @@ impl TypesetEngine {
         &self,
         st: &TypesetState,
         source: &FootnoteSource,
-        paragraphs: &[crate::model::paragraph::Paragraph],
+        paragraphs: &Body,
     ) -> Option<f64> {
         let (para_index, table_control_index) = match source {
             FootnoteSource::TableCell {
@@ -234,7 +235,7 @@ impl TypesetEngine {
         continuation: &mut TableContinuationCursor,
         notes: &[TableCellFootnote],
         table: &crate::model::table::Table,
-        paragraphs_all: &[crate::model::paragraph::Paragraph],
+        paragraphs_all: &Body,
         styles: &crate::renderer::typeset::ResolvedStyleSet,
         layout_engine: &crate::renderer::layout::LayoutEngine,
         end_cut: &[usize],

@@ -5,6 +5,7 @@ use crate::renderer::typeset::{
     FootnoteRef, FootnoteSource, PageItem, Paragraph, ResolvedStyleSet, TypesetEngine,
     TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn place_paragraph_controls(
@@ -12,9 +13,9 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
-        composed: &[crate::renderer::composer::ComposedParagraph],
+        composed: &ComposedBody,
         measured_tables: &[crate::renderer::height_measurer::MeasuredTable],
         section_index: usize,
         has_table: bool,
@@ -45,9 +46,9 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &ResolvedStyleSet,
-        composed: &[crate::renderer::composer::ComposedParagraph],
+        composed: &ComposedBody,
         measured_tables: &[crate::renderer::height_measurer::MeasuredTable],
         section_index: usize,
         has_table: bool,
@@ -466,7 +467,7 @@ impl TypesetEngine {
                                 ctrl,
                             ) {
                                 crate::renderer::pagination::find_inline_control_target_page(
-                                    &st.pages,
+                                    st.pages.in_search_of_a_placed_paragraph(),
                                     &st.current_items,
                                     para_idx,
                                     ctrl_idx,

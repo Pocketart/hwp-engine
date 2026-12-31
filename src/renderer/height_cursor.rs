@@ -156,7 +156,7 @@ pub(crate) fn stored_ladder_omits_spacing_after(
 pub(crate) fn stored_frame_successor(
     owner: usize,
     item_para: usize,
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     origin: f64,
     dpi: f64,
 ) -> bool {
@@ -516,7 +516,7 @@ impl HeightCursor {
         &mut self,
         y_offset: f64,
         item_para: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         styles: &ResolvedStyleSet,
         placements: &std::collections::HashMap<
             (usize, usize),
@@ -573,7 +573,7 @@ impl HeightCursor {
         &mut self,
         y_offset: f64,
         item_para: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         styles: &ResolvedStyleSet,
         origins: &std::collections::HashMap<usize, super::pagination::ParagraphOrigin>,
     ) -> bool {
@@ -648,7 +648,7 @@ impl HeightCursor {
         &mut self,
         y_offset: f64,
         item_para: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         styles: &ResolvedStyleSet,
     ) -> f64 {
         // [#8845] 앞 문단의 줄이 저장되지 않은(파서가 계산한) 줄이면, 이 문단에서 다시 세운
@@ -676,7 +676,7 @@ impl HeightCursor {
         &mut self,
         y_offset: f64,
         item_para: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
         styles: &ResolvedStyleSet,
     ) -> f64 {
         self.last_compacted_endnote_title_gap = false;
@@ -3174,7 +3174,7 @@ impl HeightCursor {
         y: f64,
         current: usize,
         previous: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &crate::renderer::watched::Body,
     ) -> bool {
         let Some(para) = paragraphs.get(current) else {
             return false;
@@ -3315,6 +3315,7 @@ mod tests {
     use super::*;
     use crate::model::paragraph::LineSeg;
     use crate::renderer::style_resolver::ResolvedParaStyle;
+    use crate::renderer::watched::Body;
 
     /// [#4626] 글자처럼 취급하는 도형 하나만 든 문단.
     fn tac_shape_para(text: &str) -> Paragraph {
@@ -3430,7 +3431,7 @@ mod tests {
     fn no_prev_para_passthrough() {
         let mut c = cursor(Some(0));
         let ps = vec![para(0, 2000, 1000, 0, 5000)];
-        assert_eq!(c.vpos_adjust(90.0, 0, &ps, &styles(0.0)), 90.0);
+        assert_eq!(c.vpos_adjust(90.0, 0, Body::new(&ps), &styles(0.0)), 90.0);
     }
 
     /// 같은 문단(item==prev)이면 보정하지 않는다.
@@ -3439,7 +3440,7 @@ mod tests {
         let mut c = cursor(Some(0));
         c.prev_layout_para = Some(1);
         let ps = vec![para(0, 1000, 1000, 0, 5000), para(0, 2000, 1000, 0, 5000)];
-        assert_eq!(c.vpos_adjust(123.0, 1, &ps, &styles(0.0)), 123.0);
+        assert_eq!(c.vpos_adjust(123.0, 1, Body::new(&ps), &styles(0.0)), 123.0);
     }
 
     /// 직전 항목이 분할 표였으면(#991) sequential 신뢰 — 보정 안 함.
@@ -3449,7 +3450,7 @@ mod tests {
         c.prev_layout_para = Some(0);
         c.prev_item_was_partial_table = true;
         let ps = vec![para(0, 1000, 1000, 0, 5000), para(0, 2000, 1000, 0, 5000)];
-        assert_eq!(c.vpos_adjust(90.0, 1, &ps, &styles(0.0)), 90.0);
+        assert_eq!(c.vpos_adjust(90.0, 1, Body::new(&ps), &styles(0.0)), 90.0);
     }
 
     /// 직전 문단의 마지막 seg vpos==0(reset, prev_pi>0)이면 보정 안 함.
@@ -3463,7 +3464,7 @@ mod tests {
             para(0, 0, 1000, 0, 5000), // prev seg vpos==0, prev_pi=2>0
         ];
         // item_para=1: get(1)=일반. prev=2 의 seg.vpos==0 → bypass.
-        assert_eq!(c.vpos_adjust(90.0, 1, &ps, &styles(0.0)), 90.0);
+        assert_eq!(c.vpos_adjust(90.0, 1, Body::new(&ps), &styles(0.0)), 90.0);
     }
 
     /// page_path: end_y = col_anchor_y + (vpos_end - base)*scale, 백워드 허용 내 적용.
@@ -3476,7 +3477,7 @@ mod tests {
             para(0, 2000, 1000, 0, 5000), // curr first vpos=2000 > 1000 → vpos_end=2000
         ];
         // raw_end_y = 100 + (2000-0)/75 = 126.6667, sb=0
-        let got = c.vpos_adjust(90.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(90.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - (100.0 + 2000.0 / 75.0)).abs() < 1e-6, "got={got}");
     }
 
@@ -3487,7 +3488,7 @@ mod tests {
         c.prev_layout_para = Some(0);
         let ps = vec![para(0, 1000, 1000, 0, 5000), para(0, 2000, 1000, 0, 5000)];
         // curr_sb=10px → end_y = max(126.6667 - 10, col_y=100) = 116.6667
-        let got = c.vpos_adjust(90.0, 1, &ps, &styles(10.0));
+        let got = c.vpos_adjust(90.0, 1, Body::new(&ps), &styles(10.0));
         assert!(
             (got - (100.0 + 2000.0 / 75.0 - 10.0)).abs() < 1e-6,
             "got={got}"
@@ -3500,7 +3501,7 @@ mod tests {
         let mut c = hwp3_origin_cursor(Some(0));
         c.prev_layout_para = Some(0);
         let ps = vec![para(0, 1000, 1000, 0, 5000), para(0, 2000, 1000, 0, 5000)];
-        let got = c.vpos_adjust(90.0, 1, &ps, &styles(10.0));
+        let got = c.vpos_adjust(90.0, 1, Body::new(&ps), &styles(10.0));
         assert!((got - (100.0 + 2000.0 / 75.0)).abs() < 1e-6, "got={got}");
     }
 
@@ -3515,7 +3516,7 @@ mod tests {
         ];
         // y_in=120: y_delta_hu=(120-100)*75=1500, lazy_base=2000-1500=500
         // anchor=col_y=100 (lazy): raw_end_y=100+(2200-500)/75=122.6667
-        let got = c.vpos_adjust(120.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(120.0, 1, Body::new(&ps), &styles(0.0));
         assert_eq!(c.vpos_lazy_base, Some(500));
         assert!((got - (100.0 + 1700.0 / 75.0)).abs() < 1e-6, "got={got}");
 
@@ -3526,7 +3527,7 @@ mod tests {
         c.prev_item_flow_line_bottom_y = Some(116.0);
         c.stored_column_origin = Some((800, COL_Y));
         let ps = vec![para(0, 1000, 1000, 600, 5000), para(0, 2600, 1000, 0, 5000)];
-        let got = c.vpos_adjust(124.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(124.0, 1, Body::new(&ps), &styles(0.0));
         assert_eq!(c.vpos_lazy_base, Some(800));
         assert!((got - 124.0).abs() < 1e-6);
 
@@ -3551,7 +3552,7 @@ mod tests {
                 7 => c.stored_column_origin = Some((500, COL_Y)),
                 _ => unreachable!(),
             }
-            let got = c.vpos_adjust(124.0, 1, &ps, &styles(0.0));
+            let got = c.vpos_adjust(124.0, 1, Body::new(&ps), &styles(0.0));
             let expected = match case {
                 // 저장 빈 줄 2600HU를 현재 124px에 연결한다:
                 // 2600-(124-100)*75=800HU. 합성 이전 줄의 간격은 더하지 않는다.
@@ -3580,7 +3581,7 @@ mod tests {
             para(0, 100, 1000, 0, 5000), // curr vpos=100 → end_y≈101.33
         ];
         // y_in=500: end_y=100+100/75=101.33 < 500-8=492 → 미적용
-        assert_eq!(c.vpos_adjust(500.0, 1, &ps, &styles(0.0)), 500.0);
+        assert_eq!(c.vpos_adjust(500.0, 1, Body::new(&ps), &styles(0.0)), 500.0);
     }
 
     /// Compact 미주 하단 rewind가 직전 콘텐츠 하단을 침범하지 않으면 저장 vpos를 존중한다.
@@ -3593,7 +3594,7 @@ mod tests {
             para(0, 45000, 900, 0, 5000),     // rewind → y=700
         ];
 
-        let got = c.vpos_adjust(850.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(850.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 700.0).abs() < 1e-6, "got={got}");
     }
 
@@ -3607,7 +3608,7 @@ mod tests {
             para(0, 45000, 900, 0, 5000), // rewind → y=700, but crosses previous content
         ];
 
-        let got = c.vpos_adjust(850.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(850.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 850.0).abs() < 1e-6, "got={got}");
     }
 
@@ -3621,7 +3622,7 @@ mod tests {
             para(0, 37500, 900, 0, 5000), // rewind → y=600, but above bottom band
         ];
 
-        let got = c.vpos_adjust(700.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(700.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 700.0).abs() < 1e-6, "got={got}");
     }
 
@@ -3635,7 +3636,7 @@ mod tests {
             para(0, 71950, 900, 0, 5000),    // curr advances, but VPOS target is behind y
         ];
 
-        let got = c.vpos_adjust(980.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(980.0, 1, Body::new(&ps), &styles(0.0));
         assert!(
             (got - (100.0 + (71950.0 - 6800.0) / 75.0)).abs() < 1e-6,
             "got={got}"
@@ -3649,7 +3650,7 @@ mod tests {
         c.prev_layout_para = Some(0);
         let ps = vec![para(0, 65000, 2700, 0, 5000), para(0, 66000, 900, 0, 5000)];
 
-        let got = c.vpos_adjust(1005.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1005.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 1005.0).abs() < 1e-6, "got={got}");
     }
 
@@ -3660,7 +3661,7 @@ mod tests {
         c.prev_layout_para = Some(0);
         let ps = vec![para(0, 70100, 2200, 0, 5000), para(0, 70150, 900, 0, 5000)];
 
-        let got = c.vpos_adjust(1030.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1030.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 1030.0).abs() < 1e-6, "got={got}");
     }
 
@@ -3673,7 +3674,7 @@ mod tests {
         ps[1].text = "문11)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(1030.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1030.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 1030.0).abs() < 1e-6, "got={got}");
     }
 
@@ -3691,7 +3692,7 @@ mod tests {
         ps[1].text = "문30)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(980.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(980.0, 1, Body::new(&ps), &styles(0.0));
         assert!(got < 980.0, "got={got}");
     }
 
@@ -3709,7 +3710,7 @@ mod tests {
         ps[1].text = "문29)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(946.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(946.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 100.0 + 62000.0 / 75.0 - 4.0;
 
         assert!(
@@ -3729,7 +3730,7 @@ mod tests {
             para(0, 66000, 900, 452, 5000),
         ];
 
-        let got = c.vpos_adjust(1000.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1000.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 1000.0 - 452.0 / 75.0;
 
         assert!(
@@ -3750,7 +3751,7 @@ mod tests {
         ];
         ps[1].text = "이므로 삼차식".to_string();
 
-        let got = c.vpos_adjust(1000.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1000.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 1000.0 - 452.0 / 75.0;
 
         assert!(
@@ -3771,7 +3772,7 @@ mod tests {
         ps[1].text = "문23)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(980.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(980.0, 1, Body::new(&ps), &styles(0.0));
 
         assert!((got - 980.0).abs() < 1e-6, "got={got}");
     }
@@ -3791,7 +3792,7 @@ mod tests {
         mark_note_first(&mut c, 1);
 
         let y_offset = 961.65;
-        let got = c.vpos_adjust(y_offset, 1, &[prev, curr], &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&[prev, curr]), &styles(0.0));
         let expected = y_offset - 5669.0 / 75.0 - 4.0;
 
         assert!(
@@ -3814,7 +3815,7 @@ mod tests {
         curr.text = "문16)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(950.0, 1, &[prev, curr], &styles(0.0));
+        let got = c.vpos_adjust(950.0, 1, Body::new(&[prev, curr]), &styles(0.0));
         let expected = 930.0;
 
         assert!(
@@ -3838,7 +3839,7 @@ mod tests {
         ps[1].text = "문29)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(650.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(650.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 650.0 + 1984.0 / 75.0 + 40.0;
 
         assert!(
@@ -3861,7 +3862,7 @@ mod tests {
         ps[1].text = "문29)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(120.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(120.0, 1, Body::new(&ps), &styles(0.0));
 
         assert!((got - 120.0).abs() < 1e-6, "got={got}");
     }
@@ -3880,7 +3881,7 @@ mod tests {
         ps[1].text = "문22)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(450.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(450.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 450.0 + 1984.0 / 75.0;
 
         assert!(
@@ -3906,7 +3907,7 @@ mod tests {
 
         let y_offset = 147.19;
         let end_y = COL_Y + (742719.0 - 719467.0) / 75.0;
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
         let expected_base = 719467 + ((end_y - y_offset) / DPI * 7200.0).round() as i32;
 
         assert!(
@@ -3928,7 +3929,7 @@ mod tests {
         ps[1].text = "문19)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(650.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(650.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 650.0 + 1984.0 / 75.0;
 
         assert!(
@@ -3957,7 +3958,7 @@ mod tests {
         mark_note_first(&mut c, 1);
 
         let y_offset = 656.61;
-        let got = c.vpos_adjust(y_offset, 1, &[prev, curr], &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&[prev, curr]), &styles(0.0));
         let expected = y_offset + 1984.0 / 7200.0 * DPI + 18.0;
 
         assert!(
@@ -3980,7 +3981,7 @@ mod tests {
         ps[1].text = "문13)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(500.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(500.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 500.0 - 1984.0 / 75.0 + 10.0;
 
         assert!(
@@ -4003,7 +4004,7 @@ mod tests {
         ps[1].text = "문8)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(500.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(500.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 510.0;
 
         assert!(
@@ -4027,7 +4028,7 @@ mod tests {
         ps[1].text = "문8)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(500.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(500.0, 1, Body::new(&ps), &styles(0.0));
         let expected = 500.0 + 5669.0 / 75.0;
 
         assert!(
@@ -4053,7 +4054,7 @@ mod tests {
         mark_note_first(&mut c, 1);
 
         let y_offset = 419.63;
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
         let expected = y_offset - (1984.0 / 7200.0 * DPI) + 10.0;
 
         assert!(
@@ -4080,7 +4081,7 @@ mod tests {
 
         let y_offset = 639.45;
         let end_y = COL_Y + (773893.0 - 736951.0) / 75.0;
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
         let expected = (y_offset - 41.0).max(y_offset - 1984.0 / 75.0 + 10.0);
         let expected_base = 736951 + ((end_y - expected) / DPI * 7200.0).round() as i32;
 
@@ -4106,7 +4107,7 @@ mod tests {
         mark_note_first(&mut c, 1);
 
         let y_offset = 990.0;
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
         let expected = 980.0;
 
         assert!(
@@ -4130,7 +4131,7 @@ mod tests {
         ps[1].text = "문25)".to_string();
         mark_note_first(&mut c, 1);
 
-        let got = c.vpos_adjust(969.89, 1, &ps, &styles(30.0));
+        let got = c.vpos_adjust(969.89, 1, Body::new(&ps), &styles(30.0));
         let expected = 909.89;
 
         assert!(
@@ -4155,7 +4156,7 @@ mod tests {
 
         let y_offset = 216.0;
         let end_y = COL_Y + (994892.0 - 984738.0) / 7200.0 * DPI;
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
         let expected_base = 984738 + ((end_y - y_offset) / DPI * 7200.0).round() as i32;
 
         assert!(
@@ -4174,7 +4175,7 @@ mod tests {
         ps[0].text = "문11)".to_string();
         mark_note_first(&mut c, 0);
 
-        let got = c.vpos_adjust(1030.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1030.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 1030.0).abs() < 1e-6, "got={got}");
     }
 
@@ -4209,7 +4210,7 @@ mod tests {
             tag: 0,
         });
 
-        let got = c.vpos_adjust(1030.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1030.0, 1, Body::new(&ps), &styles(0.0));
         assert!(got < 1030.0, "got={got}");
         assert!(got >= 1014.0, "backtrack must stay capped: got={got}");
     }
@@ -4221,7 +4222,7 @@ mod tests {
         c.prev_layout_para = Some(0);
         let ps = vec![para(0, 70100, 900, 452, 5000), para(0, 70150, 900, 0, 5000)];
 
-        let got = c.vpos_adjust(1030.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(1030.0, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 1030.0).abs() < 1e-6, "got={got}");
     }
 
@@ -4235,7 +4236,7 @@ mod tests {
             para(0, 19529, 900, 452, 5000),
         ];
 
-        let got = c.vpos_adjust(361.37, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(361.37, 1, Body::new(&ps), &styles(0.0));
         assert!((got - 361.37).abs() < 1e-6, "got={got}");
         assert_eq!(c.vpos_lazy_base, None);
     }
@@ -4251,7 +4252,7 @@ mod tests {
             para(0, 200, 1000, 0, 5000),  // vpos rewind candidate
         ];
 
-        let got = c.vpos_adjust(780.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(780.0, 1, Body::new(&ps), &styles(0.0));
         let expected_end_y = 100.0 + 200.0 / 75.0;
 
         assert!((got - expected_end_y).abs() < 1e-6, "got={got}");
@@ -4283,7 +4284,7 @@ mod tests {
         mark_note_first(&mut c, 1);
         let ps = vec![multiline_prev_with_injected_gap(), curr];
         let y_in = 100.0 + 2800.0 / 75.0; // page_path end_y 와 동일 → stored gap 0
-        let got = c.vpos_adjust(y_in, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_in, 1, Body::new(&ps), &styles(0.0));
         let expected = y_in + 1984.0 / 75.0;
         assert!(
             (got - expected).abs() < 1e-6,
@@ -4302,7 +4303,7 @@ mod tests {
         mark_note_first(&mut c, 1);
         let ps = vec![multiline_prev_with_injected_gap(), curr];
         let y_in = 100.0 + 2800.0 / 75.0;
-        let got = c.vpos_adjust(y_in, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_in, 1, Body::new(&ps), &styles(0.0));
         let expected_end = 100.0 + 3550.0 / 75.0; // 보정 없이 vpos 위치 유지
         assert!(
             (got - expected_end).abs() < 1e-6,
@@ -4322,7 +4323,7 @@ mod tests {
         mark_note_first(&mut c, 1);
         let ps = vec![prev, curr];
         let y_in = 100.0 + 2800.0 / 75.0;
-        let got = c.vpos_adjust(y_in, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_in, 1, Body::new(&ps), &styles(0.0));
         // 단일줄 prev → 보정 없음 (stored gap 0 이어도 lift 안 함)
         assert!((got - y_in).abs() < 1e-6, "got={got} expected={y_in}");
     }
@@ -4341,7 +4342,7 @@ mod tests {
         mark_note_first(&mut c, 1);
 
         let y_in = 831.44;
-        let got = c.vpos_adjust(y_in, 1, &[prev, curr], &styles(0.0));
+        let got = c.vpos_adjust(y_in, 1, Body::new(&[prev, curr]), &styles(0.0));
 
         assert!((got - y_in).abs() < 1e-6, "got={got} expected={y_in}");
     }
@@ -4361,7 +4362,7 @@ mod tests {
         curr.text = "203) 현실에 정면으로 맞서는 삶".to_string();
 
         let y_offset = 118.0;
-        let got = c.vpos_adjust(y_offset, 1, &[prev, curr], &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&[prev, curr]), &styles(0.0));
         let expected_floor = y_offset - 160.0 / 75.0;
         assert!(
             (got - expected_floor).abs() < 1e-6,
@@ -4393,7 +4394,7 @@ mod tests {
         // end_y = 100 + 2800/75 = 137.333. y_offset=160 → safe_backtrack(end_y<y_offset-8,
         // end_y>=prev_content_bottom=160-1984/75=133.55, mid-column) 발동 → 베이스라인 cram.
         let y_offset = 160.0;
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
         assert!(
             (got - y_offset).abs() < 1e-6,
             "y_offset(7mm 포함) 유지해야 함: got={got}"
@@ -4422,7 +4423,7 @@ mod tests {
         let ps = vec![prev, curr];
         let y_offset = 100.0 + 2800.0 / 75.0;
 
-        let got = c.vpos_adjust(y_offset, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(y_offset, 1, Body::new(&ps), &styles(0.0));
 
         assert!(
             (got - y_offset).abs() < 1e-6,
@@ -4450,7 +4451,7 @@ mod tests {
         mark_note_first(&mut c, 1);
         let ps = vec![prev, curr];
         let base_before = c.vpos_page_base;
-        let got = c.vpos_adjust(160.0, 1, &ps, &styles(0.0));
+        let got = c.vpos_adjust(160.0, 1, Body::new(&ps), &styles(0.0));
         // injected_between_notes=false → #1256 분기 미발동. base 무변경.
         assert_eq!(c.vpos_page_base, base_before, "base 무이동");
         // 보정 분기를 타지 않으므로 y_offset 유지(cram 아님) 또는 backtrack — 핵심은 base 무이동.

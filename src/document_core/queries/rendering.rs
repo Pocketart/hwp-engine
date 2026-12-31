@@ -5370,11 +5370,6 @@ impl DocumentCore {
                 bits[para_idx - 1] = true;
             }
         }
-        // para_offset 누적 (수렴 감지용)
-        while self.para_offset.len() <= section_idx {
-            self.para_offset.push(0);
-        }
-        self.para_offset[section_idx] += 1;
     }
 
     /// Call this after an edit removed this paragraph.
@@ -5403,11 +5398,6 @@ impl DocumentCore {
                 bits[para_idx - 1] = true;
             }
         }
-        // para_offset 누적 (수렴 감지용)
-        while self.para_offset.len() <= section_idx {
-            self.para_offset.push(0);
-        }
-        self.para_offset[section_idx] -= 1;
     }
 
     /// Call this after an undo put the paragraphs `new` in the place of the paragraphs `old`.
@@ -5962,9 +5952,6 @@ impl DocumentCore {
         self.para_column_map
             .resize_with(self.document.sections.len(), Vec::new);
         self.para_column_map[section_index] = vec![0; paragraph_count];
-        for offset in &mut self.para_offset {
-            *offset = 0;
-        }
         self.deferred_pagination_descriptor = None;
         self.invalidate_page_tree_cache();
         self.body_page_field_error = None;
@@ -6772,7 +6759,7 @@ impl DocumentCore {
                                 let history = &mut state.checkpoints[idx];
                                 let restored = norm
                                     .is_none()
-                                    .then(|| point.restore(&engine, &cursor, &history.raw_prefix))
+                                    .then(|| point.restore(&engine, &cursor, &history.shared))
                                     .flatten();
                                 if let Some(resumed) = restored {
                                     state.resumed_at = point.next_paragraph();
@@ -6814,8 +6801,7 @@ impl DocumentCore {
                     } else {
                         if norm.is_none() {
                             let history = &mut state.checkpoints[idx];
-                            if let Some(point) = cursor.checkpoint(&engine, &mut history.raw_prefix)
-                            {
+                            if let Some(point) = cursor.checkpoint(&engine, &mut history.shared) {
                                 history.points.push(point);
                             }
                         }
@@ -6827,13 +6813,14 @@ impl DocumentCore {
                     let engine = make_engine();
                     if input.force_break_before.is_empty() {
                         let change = self.render_normalization.edits.known(idx).change;
+                        let change = change
+                            .map(|change| change.and_measured(self.paragraphs_to_measure(idx)));
                         self.render_normalization.restarts.lay_out(
                             &engine,
                             &input,
                             change,
                             norm.is_some(),
                             endnote_deferral,
-                            self.dpi,
                             storage,
                         )?
                     } else {
@@ -6871,60 +6858,6 @@ impl DocumentCore {
                 self.measured_tables[idx].push(crate::storage::try_clone(table, storage)?);
             }
             self.measured_sections[idx] = measured;
-
-            // ── 수렴 감지: 이전 페이지네이션과 비교하여 변경 흡수 지점 탐색 ──
-            // 판단 후 검증: 수렴으로 복사한 결과를 full pagination과 비교하여 정합성 확인
-            let offset = self.para_offset.get(idx).copied().unwrap_or(0);
-            if offset != 0 {
-                let old_result = &self.pagination[idx];
-                if let Some(converge_page) = result.find_convergence(old_result, offset) {
-                    let new_page_count = result.pages.len();
-                    let old_page_count = old_result.pages.len();
-                    if converge_page > 0
-                        && converge_page < new_page_count
-                        && converge_page < old_page_count
-                    {
-                        // 검증: full pagination에서 수렴 이후 페이지가 old+offset와 일치하는지 확인
-                        let mut verified = true;
-                        let check_end = result.pages.len().min(old_page_count);
-                        for pi in converge_page..check_end {
-                            let new_page = &result.pages[pi];
-                            let old_page = &old_result.pages[pi];
-                            let new_items: Vec<usize> = storage.collect(
-                                new_page
-                                    .column_contents
-                                    .iter()
-                                    .flat_map(|cc| cc.items.iter().map(|it| it.para_index())),
-                            )?;
-                            let old_items: Vec<usize> = storage.collect(
-                                old_page.column_contents.iter().flat_map(|cc| {
-                                    cc.items
-                                        .iter()
-                                        .map(|it| (it.para_index() as i64 + offset as i64) as usize)
-                                }),
-                            )?;
-                            if new_items != old_items {
-                                eprintln!("CONVERGENCE_VERIFY_FAIL: sec{} page {} new={:?} old+offset={:?}",
-                                    idx, pi + 1, new_items, old_items);
-                                verified = false;
-                                break;
-                            }
-                        }
-                        if result.pages.len() != old_page_count {
-                            verified = false;
-                        }
-
-                        if verified {
-                            eprintln!(
-                                "CONVERGENCE: sec{} page {} 수렴 확인 ({}페이지 재사용 가능)",
-                                idx,
-                                converge_page + 1,
-                                old_page_count - converge_page
-                            );
-                        }
-                    }
-                }
-            }
 
             // [#5802] 이 구역 정의가 반영되기 **전**의 carry 스냅샷 — 아래 재선택
             // 블록의 슬롯(종류×홀짝) 단위 상속 폴백이 쓴다. 현재 구역 정의까지 섞인
@@ -7256,11 +7189,6 @@ impl DocumentCore {
         }
 
         let issue2424_cleanup_started = issue2424_profile_enabled.then(std::time::Instant::now);
-        // para_offset 리셋 (수렴 감지 완료)
-        for off in &mut self.para_offset {
-            *off = 0;
-        }
-
         let issue2424_cleanup_elapsed = issue2424_cleanup_started
             .map(|started| started.elapsed())
             .unwrap_or_default();
@@ -7582,6 +7510,7 @@ impl DocumentCore {
                     &self.styles,
                     storage,
                 )?;
+            let mut text_metric_paragraphs = storage.vec(0)?;
             let text_metrics = if !profile.hwp3_layout() {
                 let owned_hwp5_cells = rules.owns_line_cache;
                 crate::renderer::render_normalization::stored_text_metrics::normalize_with_storage(
@@ -7594,6 +7523,7 @@ impl DocumentCore {
                     profile.hwpx_stored_layout() && !profile.hwp5_origin_hwpx(),
                     owned_hwp5_cells,
                     profile.hwp5_stored_pagination_layout() && !profile.session_edited(),
+                    &mut text_metric_paragraphs,
                     storage,
                 )?
             } else {
@@ -7742,21 +7672,21 @@ impl DocumentCore {
             // 자기 자리차지 표 띠에 걸친 저장 줄은 한컴이 띠 끝으로 내리고 같은 저장
             // 프레임의 뒤 사다리를 함께 민다. 측정·배치가 같은 사다리를 소비하도록
             // 렌더 사본의 저장 위치를 그 결과로 바꾼다.
-            let crossing = if (profile.hwp5_stored_pagination_layout()
+            let crossings: Vec<usize> = if (profile.hwp5_stored_pagination_layout()
                 || profile.hwpx_stored_layout())
                 && !profile.session_edited()
             {
-                source_paragraphs.iter().enumerate().position(|(index, paragraph)| {
+                storage.collect(source_paragraphs.iter().enumerate().filter(|(index, paragraph)| {
                     crate::renderer::render_normalization::stored_band_crossing_line::band_crossing_line_shift(
                         paragraph,
-                        next_frame_vpos(source_paragraphs, index),
+                        next_frame_vpos(source_paragraphs, *index),
                     )
                     .is_some()
-                })
+                }).map(|(index, _)| index))?
             } else {
-                None
+                Vec::new()
             };
-            let band_crossing = crossing.is_some();
+            let band_crossing = !crossings.is_empty();
             // Without facts, the next edit gives all paragraphs to the steps again. A document
             // that is only opened keeps none.
             let complete = source_revision > 0
@@ -7776,12 +7706,13 @@ impl DocumentCore {
             );
             facts.needs_copy(
                 (matches.iter().chain(&pushed_square_hosts).chain(&widthless))
-                    .chain(&text_metric_changes)
+                    .chain(&text_metric_paragraphs)
                     .copied()
-                    .chain(inline_frames.iter().map(|(index, _)| *index))
-                    .chain(crossing)
                     .chain(cell_stack)
                     .chain(long_tables.iter().copied()),
+            );
+            facts.moves_lines(
+                (inline_frames.iter().map(|(index, _)| *index)).chain(crossings.iter().copied()),
             );
             for (before, after) in [
                 (Some(source_paragraphs), math_tables.as_deref()),

@@ -11,7 +11,7 @@ use crate::renderer::pagination::PageItem;
 /// 저장 표의 전체 바깥 끝, 다음 저장 줄, 실제 흐름 커서가 같은 경우에만 적용한다.
 pub(crate) fn shared_spacing(
     items: &[PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     spacing_before: f64,
     stored_layout: bool,

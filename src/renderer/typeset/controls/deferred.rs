@@ -6,6 +6,7 @@ use super::super::{para_has_visible_text, signed_hwpunit};
 use super::tac_flow::TacFlowQuery;
 use crate::model::{control::Control, paragraph::Paragraph};
 use crate::renderer::pagination::PageItem;
+use crate::renderer::watched::Body;
 
 #[derive(Debug, Clone)]
 pub(in crate::renderer::typeset) struct DeferredTableControl {
@@ -33,11 +34,11 @@ pub(in crate::renderer::typeset) enum DeferredTableFlushPoint {
 }
 
 impl DeferredTableFlushPoint {
-    pub(in crate::renderer::typeset) fn successor_start(self, paragraph_count: usize) -> usize {
+    pub(in crate::renderer::typeset) fn successor_start(self, paragraphs: &Body) -> usize {
         match self {
             Self::BeforeTableParagraph(index) | Self::BeforeOverflowingParagraph(index) => index,
             Self::AfterTableParagraph(index) => index.saturating_add(1),
-            Self::SectionEnd => paragraph_count,
+            Self::SectionEnd => paragraphs.len(),
         }
     }
 
@@ -45,10 +46,10 @@ impl DeferredTableFlushPoint {
     pub(in crate::renderer::typeset) fn keeps_pending(
         self,
         deferred: &DeferredTableControl,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) -> bool {
         if let Some(boundary) = deferred.before_break {
-            return self.successor_start(paragraphs.len()) < boundary
+            return self.successor_start(paragraphs) < boundary
                 || matches!(self, Self::AfterTableParagraph(_));
         }
         match self {

@@ -6750,7 +6750,7 @@ cell_y + pad_top + match cell.vertical_align {
                                     || (!self.profile.get().session_edited()
                                         && !self.render_normalization.borrow().cell_frame_reflowed(table, cell)
                                         && crate::renderer::float_placement::stored_column_top_spacing_before(
-                                            &cell.paragraphs,
+                                            crate::renderer::watched::Body::new(&cell.paragraphs),
                                             wrap_successor.unwrap_or(cp_idx + 1),
                                             styles.para_styles.get(next_para.para_shape_id as usize)
                                                 .map_or(0.0, |style| style.spacing_before),

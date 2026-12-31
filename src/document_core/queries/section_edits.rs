@@ -36,6 +36,8 @@ pub(crate) struct NoCopy {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Change {
     pub first: usize,
+    /// From this paragraph on, nothing changed. A number after the section says: not known.
+    pub end: usize,
     /// The section has as many paragraphs as before.
     pub same_count: bool,
 }
@@ -43,12 +45,41 @@ pub(crate) struct Change {
 impl Change {
     pub(crate) const NOTHING: Self = Self {
         first: usize::MAX,
+        end: 0,
         same_count: true,
     };
 
+    /// If the section has as many paragraphs as before, then only this paragraph changed.
     pub(crate) fn also(&mut self, first: usize, same_count: bool) {
         self.first = self.first.min(first);
+        self.end = match same_count {
+            true => self.end.max(first + 1),
+            false => usize::MAX,
+        };
         self.same_count &= same_count;
+    }
+
+    /// The window has all changes since the window before it.
+    fn also_window(&mut self, window: &CopyWindow) {
+        let (paragraphs, more) = window.change();
+        self.first = self.first.min(paragraphs.start);
+        self.end = (self.end.saturating_add_signed(more.max(0))).max(paragraphs.end);
+        self.same_count &= more == 0;
+    }
+
+    /// The next layout measures these paragraphs, so they are not the same as in the last one.
+    pub(crate) fn and_measured(mut self, dirty: Option<&[bool]>) -> Self {
+        let Some(dirty) = dirty else {
+            self.end = usize::MAX;
+            return self;
+        };
+        if let Some(first) = dirty.iter().position(|dirty| *dirty) {
+            self.first = self.first.min(first);
+        }
+        if let Some(last) = dirty.iter().rposition(|dirty| *dirty) {
+            self.end = self.end.max(last + 1);
+        }
+        self
     }
 }
 
@@ -141,7 +172,7 @@ impl SectionEdits {
             (Some(window), Some(kept)) => {
                 window.replace_facts(kept, facts, source);
                 if let Some(change) = &mut known.change {
-                    change.also(window.first_change(), window.same_count());
+                    change.also_window(window);
                 }
             }
             (_, kept) => {

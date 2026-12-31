@@ -7,6 +7,7 @@ use crate::model::{
 use crate::renderer::typeset::{
     is_synthetic_line_seg, ComposedParagraph, Control, PageItem, Paragraph, TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 use crate::renderer::{
     float_placement::ObjectPlacementFrame, hwpunit_to_px, page_layout::LayoutRect,
 };
@@ -14,8 +15,8 @@ use crate::renderer::{
 pub(super) fn stored_host_origin(
     st: &TypesetState,
     index: usize,
-    paragraphs: &[Paragraph],
-    composed: &[ComposedParagraph],
+    paragraphs: &Body,
+    composed: &ComposedBody,
     dpi: f64,
 ) -> Option<f64> {
     if st.profile.session_edited()

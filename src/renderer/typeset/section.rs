@@ -1,4 +1,6 @@
 //! 구역 수명과 원본 문단 순서의 조정. 실제 상태 쓰기는 state가 소유한다.
+use super::state::moved::{Moved, StateNotes};
+use super::state::shared::{SharedCount, SharedLayout};
 use crate::renderer::typeset::{
     column_def_design_spacing_px, footnote_between_notes_margin_px, footnote_separator_overhead_px,
     hwpunit_to_px, is_synthetic_line_seg, ladder_spacing_omitted_signature,
@@ -7,6 +9,7 @@ use crate::renderer::typeset::{
     Issue2424TypesetProfile, MeasuredTable, PageDef, PageLayoutInfo, PaginationResult, Paragraph,
     ResolvedStyleSet, TypesetEngine, TypesetState, MIN_TOP_KEEP_PX,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
@@ -51,6 +54,8 @@ pub(crate) struct SectionLayoutCursor {
     table_slice: Option<table_slice::TableSlice>,
     state: TypesetState,
     next_paragraph: usize,
+    /// The layout waits before this paragraph, also if the page is not full.
+    pub(crate) stop_before: usize,
     placed_through: Option<usize>,
     variant_prev_para_idx: Option<usize>,
     body_height_hu_for_variant: i32,
@@ -73,7 +78,7 @@ pub(crate) struct SectionLayoutCursor {
 pub(crate) struct SectionLayoutCheckpoint {
     state: TypesetState,
     next_paragraph: usize,
-    closed: usize,
+    shared: SharedCount,
     placed_through: Option<usize>,
     variant_prev_para_idx: Option<usize>,
     initial_column_band: f64,
@@ -87,7 +92,79 @@ impl SectionLayoutCheckpoint {
         self.next_paragraph
     }
     pub(crate) fn closed_page_count(&self) -> usize {
-        self.closed
+        self.shared.pages
+    }
+    pub(crate) fn shared(&self) -> SharedCount {
+        self.shared
+    }
+
+    /// True: the rest of the old layout, from this point on, is also the rest of the new one. The
+    /// caller knows that the rest reads only paragraphs that did not change, and pages after
+    /// this point.
+    pub(crate) fn goes_on_as(
+        &self,
+        new: &SectionLayoutCursor,
+        engine: &TypesetEngine,
+        moved: &Moved,
+    ) -> bool {
+        let Self {
+            state,
+            next_paragraph,
+            shared,
+            placed_through,
+            variant_prev_para_idx,
+            initial_column_band,
+            // The rules ask only if a paragraph comes after this one. No paragraph after this
+            // point changed, so the answer for each of them is the old one.
+            last_content_para_idx: _,
+            uniform_filler_ladder,
+            float_carve,
+        } = self;
+        let paragraph = |old: Option<usize>, new: Option<usize>| match old {
+            Some(old) => new.is_some() && moved.paragraph(old) == new,
+            None => new.is_none(),
+        };
+        new.table_slice.is_none()
+            && paragraph(Some(*next_paragraph), Some(new.next_paragraph))
+            && *shared == moved.old
+            && new.closed_page_count() == moved.new.pages
+            && paragraph(*placed_through, new.placed_ahead())
+            && paragraph(*variant_prev_para_idx, new.variant_prev_para_idx)
+            && initial_column_band.to_bits() == new.initial_column_band.to_bits()
+            && *uniform_filler_ladder == engine.uniform_filler_ladder.get()
+            && *float_carve == *engine.float_carve_evidence.borrow()
+            && state.goes_on_as(&new.state, shared.pages, moved)
+    }
+
+    /// Moves this point to its place after the edit, in the layout of `new`. After `false`, nobody
+    /// can use it.
+    pub(crate) fn follow(&mut self, moved: &Moved, new: &SectionLayoutCursor) -> bool {
+        let Self {
+            state,
+            next_paragraph,
+            shared,
+            placed_through,
+            variant_prev_para_idx,
+            initial_column_band: _,
+            last_content_para_idx,
+            uniform_filler_ladder: _,
+            float_carve: _,
+        } = self;
+        *last_content_para_idx = new.last_content_para_idx;
+        for place in [placed_through, variant_prev_para_idx] {
+            if let Some(old) = *place {
+                *place = moved.paragraph(old);
+                if place.is_none() {
+                    return false;
+                }
+            }
+        }
+        let Some(paragraph) = moved.paragraph(*next_paragraph) else {
+            return false;
+        };
+        *next_paragraph = paragraph;
+        shared.follow(moved);
+        state.follow(moved)
     }
 
     /// The pages count endnote paragraphs from the end of the section.
@@ -108,7 +185,7 @@ impl SectionLayoutCheckpoint {
         &self,
         engine: &TypesetEngine,
         fresh: &SectionLayoutCursor,
-        raw_prefix: &[super::PageContent],
+        shared: &SharedLayout,
     ) -> Option<SectionLayoutCursor> {
         if self.state.section_index != fresh.state.section_index
             || self.state.profile != fresh.state.profile
@@ -123,10 +200,9 @@ impl SectionLayoutCheckpoint {
         }
         Some(SectionLayoutCursor {
             table_slice: None,
-            state: self
-                .state
-                .restore_checkpoint(raw_prefix.get(..self.closed)?),
+            state: self.state.restore(shared, self.shared)?,
             next_paragraph: self.next_paragraph,
+            stop_before: usize::MAX,
             placed_through: self.placed_through,
             variant_prev_para_idx: self.variant_prev_para_idx,
             body_height_hu_for_variant: fresh.body_height_hu_for_variant,
@@ -146,17 +222,29 @@ impl SectionLayoutCursor {
     pub(crate) fn checkpoint(
         &mut self,
         engine: &TypesetEngine,
-        raw_prefix: &mut Vec<super::PageContent>,
+        shared: &mut SharedLayout,
+    ) -> Option<SectionLayoutCheckpoint> {
+        if self.closed_page_count() <= shared.pages.len() {
+            return None;
+        }
+        self.snapshot(engine, shared)
+    }
+
+    /// The same, but it can be on the same page as the last restart point.
+    pub(crate) fn snapshot(
+        &mut self,
+        engine: &TypesetEngine,
+        shared: &mut SharedLayout,
     ) -> Option<SectionLayoutCheckpoint> {
         let closed = self.closed_page_count();
-        if self.table_slice.is_some() || closed <= raw_prefix.len() {
+        if self.table_slice.is_some() || closed < shared.pages.len() {
             return None;
         }
         Some(SectionLayoutCheckpoint {
-            state: self.state.checkpoint(closed, raw_prefix),
+            state: self.state.checkpoint(closed, shared),
             next_paragraph: self.next_paragraph,
-            closed,
-            placed_through: self.placed_through,
+            shared: shared.count(),
+            placed_through: self.placed_ahead(),
             variant_prev_para_idx: self.variant_prev_para_idx,
             initial_column_band: self.initial_column_band,
             last_content_para_idx: self.last_content_para_idx,
@@ -165,8 +253,24 @@ impl SectionLayoutCursor {
         })
     }
 
+    /// The mark for paragraphs that the loop must not place again has no use after them.
+    fn placed_ahead(&self) -> Option<usize> {
+        self.placed_through
+            .filter(|&last| last >= self.next_paragraph)
+    }
+
     pub(crate) fn next_paragraph(&self) -> usize {
         self.next_paragraph
+    }
+
+    /// Adds what this layout made since the last point.
+    pub(crate) fn copy_shared(&self, shared: &mut SharedLayout) {
+        self.state.copy_shared(self.closed_page_count(), shared);
+    }
+
+    /// What the rules used since the last question.
+    pub(crate) fn take_notes(&mut self) -> StateNotes {
+        self.state.take_notes()
     }
 
     /// The active page and a behind-text table still accepting empty lines
@@ -186,7 +290,7 @@ impl SectionLayoutCursor {
         let Some(anchor) = state.behind_float_table_para else {
             return count;
         };
-        state.pages[..count]
+        state.pages.to_copy()[..count]
             .iter()
             .position(|page| TypesetState::behind_anchor_column(page, anchor).is_some())
             .unwrap_or(count)
@@ -235,7 +339,7 @@ impl SectionLayoutCursor {
         let st = self.flow_state();
         let count = self.closed_page_count();
         let mut pages = storage.vec(count)?;
-        for page in &st.pages[..count] {
+        for page in &st.pages.to_copy()[..count] {
             pages.push(try_clone(page, storage)?);
         }
         for wrap in &st.behind_pending_absorbs {
@@ -255,7 +359,7 @@ impl SectionLayoutCursor {
         Ok(PaginationResult {
             pages,
             wrap_around_paras: Vec::new(),
-            hidden_empty_paras: try_clone(&st.hidden_empty_paras, storage)?,
+            hidden_empty_paras: try_clone(st.hidden_empty_paras.set(), storage)?,
             pre_emitted_host_paras: try_clone(&st.pre_emitted_host_paras, storage)?,
             pre_emitted_host_heights: try_clone(&st.pre_emitted_host_heights, storage)?,
             pre_emitted_host_content_heights: try_clone(
@@ -468,6 +572,7 @@ impl TypesetEngine {
             initial_column_band: st.stored_initial_column_band,
             state: st,
             next_paragraph: 0,
+            stop_before: usize::MAX,
             placed_through: None,
             variant_prev_para_idx: None,
             body_height_hu_for_variant,
@@ -514,6 +619,8 @@ impl TypesetEngine {
             force_break_before,
             ..
         } = *input;
+        let count = paragraphs.len();
+        let (paragraphs, composed) = (Body::new(paragraphs), ComposedBody::new(composed));
         if !self.advance_table_slice(cursor, input, paragraph_budget.get(), wanted_closed_pages) {
             return Ok(false);
         }
@@ -528,15 +635,16 @@ impl TypesetEngine {
         let start = cursor.next_paragraph;
         let end = start
             .saturating_add(paragraph_budget.get())
-            .min(paragraphs.len());
+            .min(cursor.stop_before)
+            .min(count);
         let mut next_paragraph = start;
-        for (offset, para) in paragraphs[start..end].iter().enumerate() {
+        for para_idx in start..end {
             if st.pages.len() > wanted_closed_pages
                 && SectionLayoutCursor::closed_pages_in(st) >= wanted_closed_pages
             {
                 break;
             }
-            let para_idx = start + offset;
+            let para = &paragraphs[para_idx];
             next_paragraph = para_idx + 1;
             if placed_through.is_some_and(|last| para_idx <= last) {
                 continue;
@@ -1016,7 +1124,7 @@ impl TypesetEngine {
         if let Some(started) = started {
             cursor.loop_elapsed += started.elapsed();
         }
-        Ok(next_paragraph == paragraphs.len())
+        Ok(next_paragraph == count)
     }
 
     /// Flush the real end of the section exactly once, after every paragraph.
@@ -1097,8 +1205,8 @@ impl TypesetEngine {
         let issue2424_final_flush_started = issue2424_ts_enabled.then(std::time::Instant::now);
         self.flush_deferred_table_controls(
             &mut st,
-            paragraphs,
-            composed,
+            Body::new(paragraphs),
+            ComposedBody::new(composed),
             styles,
             measured_tables,
             DeferredTableFlushPoint::SectionEnd,

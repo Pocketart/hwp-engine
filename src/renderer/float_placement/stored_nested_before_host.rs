@@ -62,7 +62,7 @@ pub(crate) fn stored_nested_before_host_placement(
         return None;
     }
     stored_table_before_host_frame(
-        &cell.paragraphs,
+        crate::renderer::watched::Body::new(&cell.paragraphs),
         para_index,
         table,
         control_index,
@@ -76,7 +76,7 @@ pub(crate) fn stored_nested_before_host_placement(
 /// 셀의 마지막 저장 호스트는 뒤 문단 없이도 앞 줄 끝·표 상자로 인증한다.
 /// 원본 호스트 줄의 점유 끝을 따로 발행해 표 높이로 그 공간을 대신하지 않는다.
 fn terminal_table_before_host_frame(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     table: &Table,
     control_index: usize,
@@ -106,7 +106,7 @@ fn terminal_table_before_host_frame(
 /// 바깥 아래 141) = host 줄 44134, 뒤 문단(쪽 나눔) 줄 1450; 한/글 Print 표 윗변 = 캡션 줄 끝 +
 /// 바깥 위 141HU. 반환하는 `occupied_bottom` 은 host 줄 원점(표 바깥 상자 끝)이다.
 pub(crate) fn stored_table_before_page_closing_host_frame(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     table: &Table,
     control_index: usize,
@@ -142,7 +142,7 @@ pub(crate) fn stored_table_before_page_closing_host_frame(
 }
 
 fn table_before_closing_host_frame(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     table: &Table,
     control_index: usize,
@@ -227,7 +227,7 @@ fn table_before_closing_host_frame(
 /// 측정도 같은 저장 앞·뒤 줄과 표 바깥 상자로 호스트의 줄 소속을 확인한다.
 /// 셀 편집 여부는 셀을 소유한 호출자가, 저장 줄의 유효성은 이 함수가 확인한다.
 pub(crate) fn stored_table_before_host_frame(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     table: &Table,
     control_index: usize,
@@ -276,7 +276,7 @@ pub(crate) fn stored_visible_table_before_host_frame(
         return None;
     }
     stored_table_between_host_frames(
-        &cell.paragraphs,
+        crate::renderer::watched::Body::new(&cell.paragraphs),
         para_index,
         table,
         0,
@@ -300,7 +300,7 @@ fn next_textless_para_float_host(next: &Paragraph, next_table: &Table) -> bool {
 }
 
 fn stored_table_between_host_frames(
-    paragraphs: &[Paragraph],
+    paragraphs: &crate::renderer::watched::Body,
     para_index: usize,
     table: &Table,
     control_index: usize,

@@ -1,12 +1,13 @@
 //! 기존 강제 쪽 경계 판단의 호출 순서와 반환 계약을 보존한다.
 use super::*;
+use crate::renderer::watched::Body;
 
 pub(in crate::renderer::typeset) fn prepare_forced_page_boundary(
     st: &TypesetState,
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     available: f64,
     note_measure: &super::super::notes::footnotes::measure::BodyFootnoteMeasure<'_>,
 ) -> ForcedPageBoundary {

@@ -2,7 +2,7 @@
 //! edits with a fixed seed compare the kept copy with a new copy of the full document.
 #![cfg(not(target_arch = "wasm32"))]
 
-use rhwp::diagnostics::perf_counters::thread_paragraphs_normalized;
+use rhwp::diagnostics::perf_counters::{thread_paragraphs_normalized, thread_tables_measured};
 use rhwp::model::control::Control;
 use rhwp::wasm_api::HwpDocument;
 use rhwp::DocumentCore;
@@ -128,6 +128,10 @@ fn the_kept_copy_is_the_copy_of_the_full_document() {
         "samples/hwpx/issue2019_floating_form_74312.hwpx",
         "samples/issue7536/7536-edited.hwpx",
         "samples/issue1510_coanchored_float_tables.hwp",
+        // In these, a step moves the lines of the paragraphs after an edit.
+        "samples/issue7535/g3_05.hwpx",
+        "samples/issue7536/g3.hwpx",
+        "samples/issue5590_per_row_column_widths.hwpx",
     ] {
         let (_, copies) = random_edits(path, 0x5eed_2026, 60);
         assert!(
@@ -223,6 +227,48 @@ fn a_letter_in_one_section_leaves_the_other_sections_alone() {
         let count = thread_paragraphs_normalized() - before;
         // The first edit makes everything ready for the next ones.
         assert!(letter == 0 || count <= edited as u64, "{count} paragraphs");
+    }
+    let kept = doc.normalized_copies();
+    doc.normalize_all_sections_again();
+    assert_eq!(kept, doc.normalized_copies());
+}
+
+/// Most paragraphs of this document have no saved lines. The lines of the others do not start again
+/// on each page, so no saved line shows where the steps can start or stop.
+#[test]
+fn an_edit_normalizes_few_paragraphs_without_saved_lines() {
+    let mut doc = open("samples/76076_regulatory_analysis.hwp");
+    let count = doc.document().sections[0].paragraphs.len();
+    let middle = (count / 2..count)
+        .find(|&paragraph| is_plain(&doc, 0, paragraph))
+        .unwrap();
+    // The first edit makes everything ready for the next ones.
+    doc.insert_text_native(0, middle, 1, "가").unwrap();
+    let before = doc.save_snapshot_native();
+    let edits: [(&str, &dyn Fn(&mut DocumentCore)); 4] = [
+        ("Return", &|doc| {
+            doc.split_paragraph_native(0, middle, 1, None).unwrap();
+        }),
+        ("join", &|doc| {
+            doc.merge_paragraph_native(0, middle + 1).unwrap();
+        }),
+        ("format", &|doc| {
+            let larger = r#"{"fontSize":2000}"#;
+            doc.apply_char_format_native(0, middle, 0, 1, larger)
+                .unwrap();
+        }),
+        ("undo", &|doc| {
+            doc.restore_snapshot_native(before).unwrap();
+        }),
+    ];
+    for (name, edit) in edits {
+        let before = (thread_paragraphs_normalized(), thread_tables_measured());
+        edit(&mut doc);
+        let paragraphs = thread_paragraphs_normalized() - before.0;
+        let tables = thread_tables_measured() - before.1;
+        println!("{name}: {paragraphs} paragraphs, {tables} tables");
+        assert!(paragraphs <= 20, "{name}: {paragraphs} of {count}");
+        assert_eq!(tables, 0, "{name} measured tables that did not change");
     }
     let kept = doc.normalized_copies();
     doc.normalize_all_sections_again();

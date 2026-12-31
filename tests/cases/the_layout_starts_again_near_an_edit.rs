@@ -161,7 +161,7 @@ fn random_edits_near_notes_give_the_pages_of_a_full_layout() {
 }
 
 #[test]
-fn a_return_near_the_end_lays_out_only_the_end() {
+fn a_return_lays_out_only_the_pages_near_it() {
     let mut doc = open("samples/issue10455/cheonan-waste-plan-full-252p.hwp");
     let sections = &doc.document().sections;
     let section = (0..sections.len())
@@ -180,6 +180,6 @@ fn a_return_near_the_end_lays_out_only_the_end() {
     // The first edit after the start keeps the places where the next one can start.
     share_at(5);
     assert!(share_at(9) < 0.2);
-    assert!(share_at(1) > 0.8, "all pages after an early edit are new");
+    assert!(share_at(1) < 0.1, "the pages after an early edit stay");
     assert!(share_at(9) < 0.2, "an early edit keeps later places");
 }

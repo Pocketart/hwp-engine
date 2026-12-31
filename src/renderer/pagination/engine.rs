@@ -750,7 +750,7 @@ impl Paginator {
                         &hidden_empty_paras,
                         source_context.stored_body_layout
                             && has_two_suppressed_before(
-                                paragraphs,
+                                crate::renderer::watched::Body::new(paragraphs),
                                 para_idx,
                                 super::super::px_to_hwpunit(st.layout.body_area.height, self.dpi),
                             ),

@@ -7,6 +7,7 @@ use crate::model::{
     control::Control, paragraph::Paragraph, provenance::LayoutCompatibilityProfile,
     shape::CaptionDirection,
 };
+use crate::renderer::watched::Body;
 use crate::renderer::{hwpunit_to_px, pagination::PageItem, style_resolver::ResolvedStyleSet};
 
 pub(in crate::renderer::typeset) struct DeferredPicturePage<'a> {
@@ -25,7 +26,7 @@ pub(in crate::renderer::typeset) fn next_page_owner(
     dpi: f64,
     para_idx: usize,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     ctrl: &Control,
     styles: &ResolvedStyleSet,
 ) -> Option<(Vec<usize>, crate::renderer::pagination::WrapAnchorRef)> {
@@ -156,7 +157,7 @@ pub(in crate::renderer::typeset) fn next_page_owner(
 /// 보지 않는다. 그림의 실제 세로 범위를 벗어나거나 cs/sw 계약이 달라지는 첫
 /// 문단에서 멈춰, 뒤 일반 본문으로 어울림 앵커가 전파되지 않게 한다.
 pub(in crate::renderer::typeset) fn square_picture_wrap_band_target_paragraphs(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     first_para_index: usize,
     band_start_vpos: i32,
     band_end_vpos: i32,

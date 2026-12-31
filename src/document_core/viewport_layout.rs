@@ -4,8 +4,9 @@ use std::num::NonZeroUsize;
 
 use crate::diagnostics::open_timings::NativeOpenTimings;
 use crate::renderer::composer::compose_paragraph_with_horizontal_shaping;
-use crate::renderer::pagination::PageContent;
-use crate::renderer::typeset::{SectionLayoutCheckpoint, SectionLayoutCursor, TypesetEngine};
+use crate::renderer::typeset::{
+    SectionLayoutCheckpoint, SectionLayoutCursor, SharedLayout, TypesetEngine,
+};
 
 use super::DocumentCore;
 
@@ -25,7 +26,7 @@ pub(crate) struct ViewportLayout {
 
 #[derive(Default)]
 pub(crate) struct ViewportSectionCheckpoints {
-    pub(crate) raw_prefix: Vec<PageContent>,
+    pub(crate) shared: SharedLayout,
     pub(crate) points: Vec<SectionLayoutCheckpoint>,
 }
 
@@ -205,7 +206,7 @@ impl DocumentCore {
                             usize::MAX,
                         );
                         if read_end <= paragraph {
-                            saved.raw_prefix.truncate(point.closed_page_count());
+                            saved.shared.truncate(point.shared());
                             layout.pending_restart = Some(point);
                             break;
                         }

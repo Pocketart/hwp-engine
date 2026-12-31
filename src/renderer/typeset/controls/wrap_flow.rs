@@ -5,6 +5,7 @@
 use super::super::{TypesetEngine, TypesetState};
 use super::{wrap_absorption, wrap_match, wrap_tail};
 use crate::model::{page::PageDef, paragraph::Paragraph};
+use crate::renderer::watched::Body;
 use crate::renderer::{composer::ComposedParagraph, style_resolver::ResolvedStyleSet};
 
 /// true이면 호출자는 해당 문단의 일반 배치를 건너뛴다.
@@ -13,7 +14,7 @@ pub(in crate::renderer::typeset) fn place(
     engine: &TypesetEngine,
     st: &mut TypesetState,
     para: &Paragraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     has_table: bool,
     page_def: &PageDef,

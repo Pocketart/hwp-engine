@@ -4,6 +4,7 @@ use super::super::{
     para_has_non_whitespace_text, para_has_visible_text, para_is_non_tac_overlay_table_anchor,
 };
 use crate::model::{paragraph::Paragraph, table::Table};
+use crate::renderer::watched::Body;
 use crate::renderer::{
     float_placement::{original_hwpx_infront_para_flow_paginates, signed_hwpunit},
     height_measurer::MeasuredTable,
@@ -65,7 +66,7 @@ pub(super) fn uses_decoration_placement(
     paper_height: f64,
     dpi: f64,
     flow_height: f64,
-    following: &[Paragraph],
+    following: &Body,
     base_available_height: impl FnOnce() -> f64,
     original_hwpx: impl FnOnce() -> bool,
 ) -> bool {
@@ -208,7 +209,7 @@ fn line_flow_continues_under_overlay(
     para: &Paragraph,
     table: &Table,
     next_para: Option<&Paragraph>,
-    following: &[Paragraph],
+    following: &Body,
     measured_height: f64,
     flow_height: f64,
     base_available: f64,
@@ -261,7 +262,7 @@ fn line_flow_continues_under_overlay(
 /// 표가 흐름을 밀든 말든 배치가 같으므로 종전 본문 분할 경로를 둔다.
 fn first_content_overlaps_overlay(
     anchor: &crate::model::paragraph::LineSeg,
-    following: &[Paragraph],
+    following: &Body,
     measured_height: f64,
     tail_height: f64,
     dpi: f64,

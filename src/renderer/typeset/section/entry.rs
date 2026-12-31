@@ -8,6 +8,7 @@ use crate::renderer::typeset::{
     ColumnBreakType, ColumnDef, ColumnType, Control, PageDef, PageItem, PageLayoutInfo, Paragraph,
     ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 pub(super) struct ParagraphBoundary<'a> {
     pub para_style: Option<&'a crate::renderer::style_resolver::ResolvedParaStyle>,
     pub para_style_break: bool,
@@ -22,7 +23,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &'a ResolvedStyleSet,
         page_def: &PageDef,
         column_def: &ColumnDef,
@@ -57,7 +58,7 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         para: &Paragraph,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         styles: &'a ResolvedStyleSet,
         page_def: &PageDef,
         column_def: &ColumnDef,
@@ -91,7 +92,7 @@ impl TypesetEngine {
             })
             .unwrap_or(false);
 
-        let is_terminal_empty_para = para_idx + 1 == paragraphs.len()
+        let is_terminal_empty_para = !paragraphs.has(para_idx + 1)
             && st.col_count == 1
             && !has_diff_col_def
             && para.controls.is_empty()

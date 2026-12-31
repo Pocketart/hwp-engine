@@ -10,6 +10,7 @@ use crate::model::paragraph::{ColumnBreakType, Paragraph};
 use crate::model::shape::{CommonObjAttr, HorzRelTo, TextWrap, VertRelTo};
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::page_layout::PageLayoutInfo;
+use crate::renderer::watched::Body;
 
 /// Beside a frame, text needs more space than this (10 mm).
 const NO_TEXT_BESIDE_HU: i32 = 2835;
@@ -46,7 +47,7 @@ fn starts_page(paragraph: &Paragraph) -> bool {
 
 /// The top and the bottom of the band that starts at `start`. `None` if the band has text or another
 /// kind of object, or if the page continues after it.
-fn last_band(paragraphs: &[Paragraph], start: usize) -> Option<(i32, i32)> {
+fn last_band(paragraphs: &Body, start: usize) -> Option<(i32, i32)> {
     let mut band: Option<(i32, i32)> = None;
     for paragraph in paragraphs.get(start + 1..)? {
         if starts_page(paragraph) {
@@ -69,7 +70,7 @@ fn last_band(paragraphs: &[Paragraph], start: usize) -> Option<(i32, i32)> {
 
 /// `start` is the paragraph that starts the band.
 pub(super) fn needs_new_page(
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     start: usize,
     layout: &PageLayoutInfo,
     dpi: f64,

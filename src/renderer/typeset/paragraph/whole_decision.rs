@@ -1,5 +1,6 @@
 //! 전체 문단 수용과 저장 경계 근거의 조정. 상태 변경은 원래 순서를 유지한다.
 use super::*;
+use crate::renderer::watched::Body;
 
 /// 저장 근거 조회 → 진단 → 빈 문단 spill 기록 → 전체 fit 선택 순서를 보존한다.
 #[allow(clippy::too_many_arguments)]
@@ -8,7 +9,7 @@ pub(in crate::renderer::typeset) fn decide_whole_fit(
     para_idx: usize,
     para: &Paragraph,
     fmt: &FormattedParagraph,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &ResolvedStyleSet,
     strict_after_empty_host_float: bool,
     forced_page_break_line: Option<usize>,

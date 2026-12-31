@@ -338,7 +338,7 @@ impl LayoutEngine {
                             // 표 하단 위에 그려짐).
                             let vpos_accounts_for_height = !self.profile.get().session_edited()
                                 && crate::renderer::stored_gap_holds_own_topbottom_object(
-                                    paragraphs,
+                                    crate::renderer::watched::Body::new(paragraphs),
                                     para_index,
                                     &pic.common,
                                     hwpunit_to_px(pic.common.height as i32, self.dpi),
@@ -364,7 +364,7 @@ impl LayoutEngine {
                                     .first()
                                     .map(|s| s.vertical_pos)
                                     .zip(crate::renderer::stored_previous_flow_end_hu(
-                                        paragraphs, para_index,
+                                        crate::renderer::watched::Body::new(paragraphs), para_index,
                                     ))
                                     .is_some_and(|(line, prev_end)| {
                                         let band =
@@ -396,7 +396,7 @@ impl LayoutEngine {
                                     .first()
                                     .map(|seg| seg.vertical_pos)
                                     .zip(crate::renderer::stored_previous_flow_end_hu(
-                                        paragraphs, para_index,
+                                        crate::renderer::watched::Body::new(paragraphs), para_index,
                                     ))
                                     .map(|(line, prev_end)| {
                                         // 문단 원점은 앞 문단 끝 줄의 줄 뒤 간격까지 지난 자리다.
@@ -689,7 +689,7 @@ impl LayoutEngine {
                                     // 띠가 줄 상자 아래에서 시작하면 줄은 띠 위에 따로 있고,
                                     // 다음 문단은 줄 끝과 띠 끝 중 아래에서 시작한다.
                                     if crate::renderer::textless_host_line_above_topbottom_float(
- paragraphs,
+ crate::renderer::watched::Body::new(paragraphs),
  para_index,
                                         &pic.common,
                                     ) {

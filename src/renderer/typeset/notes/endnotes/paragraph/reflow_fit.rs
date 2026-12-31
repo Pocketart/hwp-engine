@@ -603,7 +603,7 @@ impl TypesetEngine {
                         .checked_sub(paragraphs.len())
                         .and_then(|local| st.endnote_para_sources.get(local));
                     crate::renderer::typeset::paragraph_by_global_index(
-                        paragraphs,
+                        crate::renderer::watched::Body::new(paragraphs),
                         &st.endnote_paragraphs,
                         previous_index,
                     )
@@ -773,7 +773,7 @@ impl TypesetEngine {
             .next()
             .and_then(|index| {
                 crate::renderer::typeset::paragraph_by_global_index(
-                    paragraphs,
+                    crate::renderer::watched::Body::new(paragraphs),
                     &st.endnote_paragraphs,
                     index,
                 )

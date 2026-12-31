@@ -4,12 +4,13 @@ use crate::renderer::typeset::{
     ColumnBreakType, Control, PageDef, PageItem, PageLayoutInfo, Paragraph, ResolvedStyleSet,
     TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 impl TypesetEngine {
     pub(in crate::renderer::typeset) fn process_multicolumn_break(
         &self,
         st: &mut TypesetState,
         para_idx: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         page_def: &PageDef,
         styles: &ResolvedStyleSet,
     ) {
@@ -26,13 +27,8 @@ impl TypesetEngine {
                 crate::renderer::InlineHeadingBoundary::Heading => st.inline_box_flow_bottom,
                 crate::renderer::InlineHeadingBoundary::Notice => st
                     .paragraph_fragment_content_bottoms
-                    .iter()
-                    .filter(|((index, _), _)| {
-                        st.current_items
-                            .iter()
-                            .any(|item| item.para_index() == *index)
-                    })
-                    .map(|(_, bounds)| bounds.content_bottom)
+                    .of(st.current_items.iter().map(PageItem::para_index))
+                    .map(|bounds| bounds.content_bottom)
                     .fold(0.0, f64::max),
                 crate::renderer::InlineHeadingBoundary::StackedColumns => {
                     let zone_offset = st.current_zone_y_offset;
@@ -377,7 +373,7 @@ impl TypesetEngine {
     /// "전부 빈 부동 overlay 앵커 + 직후 Page/Section break" 에만 한정한다.
     pub(in crate::renderer::typeset) fn upcoming_paper_overlay_tail_overflows_page(
         para_idx: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
         layout: &PageLayoutInfo,
         dpi: f64,
     ) -> bool {
@@ -428,7 +424,7 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         para_idx: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) {
         st.finish_deferred_column_shapes();
         st.flush_column();
@@ -494,7 +490,7 @@ impl TypesetEngine {
     /// 떠다니는 개체(글자처럼 취급이 아닌 표/그림/그리기 개체)가 있는지.
     pub(in crate::renderer::typeset) fn upcoming_band_has_floating_object(
         para_idx: usize,
-        paragraphs: &[Paragraph],
+        paragraphs: &Body,
     ) -> bool {
         for (offset, p) in paragraphs[para_idx..].iter().enumerate() {
             if offset > 0

@@ -3,12 +3,13 @@ use crate::renderer::typeset::{
     stored_ladder_encodes_spacing_before, ComposedParagraph, HeightCursor, Paragraph,
     ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 impl TypesetEngine {
     fn source_height_cursor(
         &self,
         st: &TypesetState,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
     ) -> HeightCursor {
         HeightCursor {
             dpi: self.dpi,
@@ -115,8 +116,8 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         para_idx: usize,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
     ) {
         if st.col_count != 1 || !st.profile.hwpx_stored_layout() {
@@ -159,8 +160,8 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         para_idx: usize,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         spacing_before_px: f64,
     ) {
@@ -184,8 +185,8 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         para_idx: usize,
-        paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
+        paragraphs: &Body,
+        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         spacing_before_px: f64,
         storage: &S,

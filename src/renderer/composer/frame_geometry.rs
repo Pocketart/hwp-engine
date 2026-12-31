@@ -13,6 +13,10 @@ pub(crate) struct FrameGeometry {
     pub(super) stored_partition: bool,
 }
 
+crate::model::same::same_struct! {
+    FrameGeometry { line_segs, space_metrics, inline_table_heights, stored_partition }
+}
+
 impl ComposedParagraph {
     pub(crate) fn uses_reflowed_control_lines(&self, para: &Paragraph) -> bool {
         self.frame_geometry

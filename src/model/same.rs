@@ -93,10 +93,10 @@ macro_rules! same_by_eq {
 
 macro_rules! same_struct {
     ($($type:ident { $($field:ident),* $(,)? })*) => {$(
-        impl Same for $type {
+        impl $crate::model::same::Same for $type {
             fn same(&self, other: &Self) -> bool {
                 let Self { $($field),* } = self;
-                $($field.same(&other.$field))&&*
+                $($crate::model::same::Same::same($field, &other.$field))&&*
             }
         }
     )*};
@@ -133,6 +133,8 @@ macro_rules! same_enum {
     )*};
 }
 
+pub(crate) use {same_by_eq, same_struct};
+
 impl Same for f32 {
     fn same(&self, other: &Self) -> bool {
         self.to_bits() == other.to_bits()
@@ -148,6 +150,12 @@ impl Same for f64 {
 impl<T: Same + ?Sized> Same for Box<T> {
     fn same(&self, other: &Self) -> bool {
         (**self).same(&**other)
+    }
+}
+
+impl<T: Same> Same for Arc<T> {
+    fn same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(self, other) || (**self).same(other)
     }
 }
 
@@ -176,6 +184,12 @@ impl<T: Same> Same for Vec<T> {
 impl<T: Same, const N: usize> Same for [T; N] {
     fn same(&self, other: &Self) -> bool {
         self.as_slice().same(other.as_slice())
+    }
+}
+
+impl<A: Same, B: Same, C: Same> Same for (A, B, C) {
+    fn same(&self, other: &Self) -> bool {
+        self.0.same(&other.0) && self.1.same(&other.1) && self.2.same(&other.2)
     }
 }
 

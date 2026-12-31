@@ -8,6 +8,7 @@ use crate::renderer::typeset::{
     saved_bounds_overlap_current_flow, signed_hwpunit, single_line_visible_bounds_px, table,
     Control, PageItem, TypesetEngine, TypesetState, SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
 };
+use crate::renderer::watched::Body;
 
 use super::{BlockTableInput, HostPlacementConstraint, SplitTableEntry};
 
@@ -2374,8 +2375,7 @@ impl TypesetEngine {
             // 표 높이 이상 띄운다. 편집 재계산(`recalculate_section_vpos`)은 표 호스트를 한 줄
             // 높이로만 이으므로, 그보다 좁은 사다리는 저장 프레임이 아니다.
             let mut host_top = 0;
-            for pair in chain.windows(2) {
-                let (host, next) = (&pair[0], &pair[1]);
+            for (host, next) in chain.iter().zip(chain.iter().skip(1)) {
                 let room = i64::from(next.line_segs.first()?.vertical_pos)
                     - i64::from(host_top.min(host.line_segs.first()?.vertical_pos));
                 if host.controls.iter().any(|control| {
@@ -2575,7 +2575,7 @@ impl TypesetEngine {
                 let placement = stored_successor_at_float_bottom(
                     placement,
                     para,
-                    paragraphs_all.get(para_idx + 1..).unwrap_or(&[]),
+                    paragraphs_all.get(para_idx + 1..).unwrap_or(crate::renderer::watched::Body::new(&[])),
                     table,
                     // 쪽 맨 위 호스트의 첫 저장 줄은 쪽 기준 좌표다(성북구 148쪽 문단 1388:
                     // vpos 500HU, 한/글 2020 Print 제목 줄도 본문 위 + 6.7px).
@@ -3862,7 +3862,7 @@ fn stored_successor_proves_paragraph_top_offset(
 fn stored_successor_at_float_bottom(
     mut placement: crate::renderer::float_placement::ParagraphFloatPlacement,
     para: &crate::model::paragraph::Paragraph,
-    following: &[crate::model::paragraph::Paragraph],
+    following: &Body,
     table: &crate::model::table::Table,
     host_text_top: f64,
     available_height: f64,

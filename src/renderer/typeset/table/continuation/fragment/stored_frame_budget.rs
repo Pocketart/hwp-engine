@@ -3,6 +3,7 @@
 use crate::renderer::typeset::{
     hwpunit_to_px, is_synthetic_line_seg, BlockTableRowScan, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::Body;
 
 use super::{FragmentBudget, FragmentInput};
 
@@ -568,7 +569,7 @@ impl TypesetEngine {
 /// 남은 행이 다음 쪽 안에서 끝나는 표에서만 원점이 그 배치를 직접 증언한다.
 #[allow(clippy::too_many_arguments)]
 fn stored_successor_records_carried_row_band(
-    paragraphs: &[crate::model::paragraph::Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     table: &crate::model::table::Table,
     row_heights: &[f64],

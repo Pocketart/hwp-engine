@@ -4,6 +4,7 @@ use crate::renderer::typeset::{
     table, BlockTableContinuationContext, ComposedParagraph, FormattedParagraph, FormattedTable,
     MeasuredTable, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+use crate::renderer::watched::{Body, ComposedBody};
 
 use host_placement::HostPlacementConstraint;
 
@@ -30,8 +31,8 @@ struct BlockTableInput<'a> {
     budget_para_start_height: f64,
     is_first_placed: bool,
     is_last_placed: bool,
-    paragraphs_all: &'a [Paragraph],
-    composed_all: &'a [ComposedParagraph],
+    paragraphs_all: &'a Body,
+    composed_all: &'a ComposedBody,
 }
 
 /// 통째 배치 시도 뒤 분할 준비로 넘기는 값과 저장 프레임의 소유 단 식별자.
@@ -78,8 +79,8 @@ impl TypesetEngine {
         budget_para_start_height: f64,
         is_first_placed: bool,
         is_last_placed: bool,
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         allow_viewport_slice: bool,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
@@ -163,8 +164,8 @@ impl TypesetEngine {
         is_first_placed: bool,
         is_last_placed: bool,
         // [Task #1753] 지연 이월 직전 후속 문단 prefill 용 전체 슬라이스.
-        paragraphs_all: &[Paragraph],
-        composed_all: &[ComposedParagraph],
+        paragraphs_all: &Body,
+        composed_all: &ComposedBody,
         suspend_before_drain: bool,
     ) -> Option<BlockTableContinuationContext> {
         let input = BlockTableInput {

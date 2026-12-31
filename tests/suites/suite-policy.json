@@ -50,6 +50,13 @@
       ]
     },
     {
+      "path": "tests/cases/an_edit_keeps_the_pages_after_it.rs",
+      "allowBlockers": [
+        "path_attr",
+        "root_mod"
+      ]
+    },
+    {
       "path": "tests/cases/edits_of_all_types_give_the_pages_of_a_full_layout.rs",
       "allowBlockers": [
         "path_attr",

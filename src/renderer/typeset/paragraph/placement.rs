@@ -5,6 +5,7 @@ use super::split::SplitBoundary;
 use crate::model::{control::Control, paragraph::Paragraph};
 use crate::renderer::float_placement::empty_offset_float_deferred_text_ladder_hu;
 use crate::renderer::pagination::PageItem;
+use crate::renderer::watched::Body;
 
 /// 기존 컷으로 만든 항목과 그 항목의 흐름 전진량. state는 다시 측정하지 않고 적용한다.
 pub(in crate::renderer::typeset) struct ParagraphFragment {
@@ -112,7 +113,7 @@ pub(in crate::renderer::typeset) fn plan_fragment(
 /// 빈 host의 float 뒤 본문이 표 위 공간을 먼저 채우는 기존 순서를 판정한다.
 pub(in crate::renderer::typeset) fn defer_preceding_float(
     current_items: &[PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para_idx: usize,
     para: &Paragraph,
 ) -> bool {
@@ -135,7 +136,7 @@ pub(in crate::renderer::typeset) fn defer_preceding_float(
 /// 그 차이는 `오프셋 − host 줄 전진` 이다.
 pub(in crate::renderer::typeset) fn deferred_float_flow_floor(
     current_items: &[PageItem],
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     para: &Paragraph,
     dpi: f64,
 ) -> Option<f64> {

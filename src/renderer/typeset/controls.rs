@@ -57,6 +57,7 @@ use crate::renderer::float_placement::FloatLaneSet;
 use crate::renderer::height_measurer::MeasuredTable;
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::style_resolver::ResolvedStyleSet;
+use crate::renderer::watched::Body;
 
 /// 저장 밴드 적용 → 자기 anchor 등록 → 비활성 상태의 유도 lane 준비.
 pub(super) fn prepare_no_table_host_wrap(
@@ -105,7 +106,7 @@ pub(super) fn place_decoration_table(
     para: &Paragraph,
     table: &Table,
     next_para: Option<&Paragraph>,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     dpi: f64,
     anchor_origin: Option<f64>,
     format: impl FnOnce(bool) -> FormattedTable,
@@ -139,7 +140,7 @@ pub(super) fn place_decoration_table_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     table: &Table,
     next_para: Option<&Paragraph>,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     dpi: f64,
     anchor_origin: Option<f64>,
     format: impl FnOnce(bool) -> Result<FormattedTable, S::Error>,
@@ -273,7 +274,7 @@ pub(super) fn prepare_table_control(
     ctrl_idx: usize,
     order_pos: usize,
     next_para: Option<&Paragraph>,
-    following: &[Paragraph],
+    following: &Body,
     measured_tables: &[MeasuredTable],
     has_tac: bool,
     host_col_w: f64,
@@ -309,7 +310,7 @@ pub(super) fn prepare_table_control_with_storage<S: crate::storage::Storage>(
     ctrl_idx: usize,
     order_pos: usize,
     next_para: Option<&Paragraph>,
-    following: &[Paragraph],
+    following: &Body,
     measured_tables: &[MeasuredTable],
     has_tac: bool,
     host_col_w: f64,
@@ -798,7 +799,7 @@ pub(super) fn try_place_empty_para_float_table(
     styles: &ResolvedStyleSet,
     para_start_height: f64,
     lanes: &mut FloatLaneSet,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     table_reflowed: bool,
     preceding_fragment_reflowed: bool,
     dpi: f64,
@@ -855,7 +856,7 @@ pub(super) fn try_place_empty_para_float_table(
 /// 큐 처리 순서만 조정한다. 표 하나의 측정·배치는 기존 엔진 경로가 담당한다.
 pub(super) fn flush_deferred_tables(
     st: &mut TypesetState,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     flush_point: deferred::DeferredTableFlushPoint,
     mut place: impl FnMut(&mut TypesetState, deferred::DeferredTableControl),
 ) {
@@ -872,9 +873,8 @@ pub(super) fn flush_deferred_tables(
         }
         // 지연 표의 원래 host 뒤 문단은 이미 출력됐을 수 있다. 배치 시점의
         // 실제 문단 cursor를 마지막 조각의 후속 줄 조회에 전달한다.
-        let previous = st.replace_deferred_table_successor_start(Some(
-            flush_point.successor_start(paragraphs.len()),
-        ));
+        let previous = st
+            .replace_deferred_table_successor_start(Some(flush_point.successor_start(paragraphs)));
         place(st, deferred);
         st.replace_deferred_table_successor_start(previous);
     }
@@ -916,7 +916,7 @@ pub(super) fn try_place_stored_tac_paragraph(
     fmt: &FormattedParagraph,
     measured_tables: &[MeasuredTable],
     engine: &super::TypesetEngine,
-    paragraphs: &[Paragraph],
+    paragraphs: &Body,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
     composed: Option<&ComposedParagraph>,
 ) -> bool {

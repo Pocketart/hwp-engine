@@ -218,7 +218,7 @@ fn stored_flow_table_sequence_host(host: &Paragraph) -> bool {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn stored_whole_header_next_page_placement(
     host: &Paragraph,
-    following: &[Paragraph],
+    following: &crate::renderer::watched::Body,
     table: &Table,
     measured_height: f64,
     frame_vpos: i32,

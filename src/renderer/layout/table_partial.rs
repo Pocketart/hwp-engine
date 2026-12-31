@@ -8179,7 +8179,16 @@ cell_y + pad_top + match cell.vertical_align {
                         // RowScanQuery::whole_row_height와 같이 현재 컷의 내용과
                         // 유효 여백을 보존한다. 이 조각을 다시 자른 경우에는 아래
                         // end_row_height_override가 수용한 컷의 정확한 높이를 소유한다.
-                        row_heights[start_row] = row_heights[start_row].max(limit.max(0.0));
+                        // A row that has only merged cells has no cut. The height that the last
+                        // part left is all that it has here.
+                        row_heights[start_row] = Self::carried_span_row_physical_height(
+                            table,
+                            start_row,
+                            start_cut,
+                            start_cut_is_block,
+                            Some(limit),
+                        )
+                        .unwrap_or(row_heights[start_row].max(limit.max(0.0)));
                     }
                 }
 

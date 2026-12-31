@@ -150,6 +150,12 @@
   color: var(--color-primary-dark);
 }
 
+.md-item.checked::before {
+  content: '✓';
+  position: absolute;
+  left: 12px;
+}
+
 .md-item.disabled {
   color: var(--color-text-disabled);
   cursor: default;
@@ -240,6 +246,7 @@
   z-index: 1001;
 }
 
+.md-sub.open > .md-sub-panel,
 .md-sub:not(.disabled):hover > .md-sub-panel {
   display: block;
 }

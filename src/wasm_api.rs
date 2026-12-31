@@ -6740,7 +6740,7 @@ impl HwpDocument {
         .map_err(|e| e.into())
     }
 
-    /// Shape z-order 변경
+    /// Moves a shape or a floating picture of the body in the order of the objects.
     /// operation: "front" | "back" | "forward" | "backward"
     /// 반환: `{"ok":true,"zOrder":N,"moves":[{"ppi","ci","before","after"}...]}`
     /// [#5769 후속] moves 는 실제로 대입된 (대상+교환 이웃) before/after 쌍이다 —
@@ -9834,6 +9834,20 @@ impl HwpDocument {
     #[wasm_bindgen(js_name = cropPicture)]
     pub fn crop_picture(&mut self, target_json: &str, crop_json: &str) -> Result<String, JsValue> {
         self.crop_picture_native(target_json, crop_json)
+            .map_err(|e| e.into())
+    }
+
+    /// Puts another image into a picture. The new image keeps its ratio and fits in the old frame.
+    ///
+    /// `image_json`: `{"width","height"}` in pixels, `"extension"` and, if it changes, `"description"`.
+    #[wasm_bindgen(js_name = replacePicture)]
+    pub fn replace_picture(
+        &mut self,
+        target_json: &str,
+        image_json: &str,
+        image: &[u8],
+    ) -> Result<String, JsValue> {
+        self.replace_picture_native(target_json, image_json, image)
             .map_err(|e| e.into())
     }
 

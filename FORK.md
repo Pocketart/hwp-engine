@@ -83,6 +83,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | After a new size of a picture, the file had a scale of 1. A new picture had the number of another one and its shown size as the original size. The file now has the values that Hancom's program writes | Done | `picture_scale_in_file.rs` | Yes |
 | A change of one picture in an opened document moved other text, because the engine did not use the saved positions of the page after it. A cell also lost its own height. Now a change of the look moves nothing, and a new size moves the rest of the page by no more than the change | Done | `picture_settings_keep_places.rs` | Yes |
 | A larger picture in the text of a cell covered the text around it | Done | `picture_settings_keep_places.rs` | Yes |
+| Pictures behind the text and in front of it were painted in the order of the text, not in the order that the file stores | Done | `picture_order_and_replace.rs` | Yes |
+| A picture with the wrap "square" moves no text if its place is on the paper and not at its paragraph | Known | | No |
 | A picture that left the text with the wrap "top and bottom" covered a line of its paragraph | Done | `picture_between_lines.rs` | Yes |
 | In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
@@ -193,6 +195,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | The sentence that Hancom requires from each program that follows its format documents. The status bar shows it with the authors when the pointer is on the ©, and the About window has it as small text | Done | `src/lib.rs`: `hancom_requires_a_sentence.rs`, `rhwp-studio/e2e/credits.test.mjs` | Yes, in a box of the About window |
 | Crop of a picture in the editor (`자르기`), also in cells, text boxes, headers and footers. The file keeps the full picture, so that a crop can become larger again | Done | `picture_crop.rs`, `rhwp-studio/e2e/picture-crop.test.mjs`, `picture-crop-places.test.mjs` | No |
 | A pasted, dropped or inserted picture goes into the text at the cursor, also in a table cell. `insertPicture` does the same if it gets no place on the paper | Done | `inline_picture.rs`, `rhwp-studio/e2e/picture-in-text.test.mjs` | No, it floats |
+| A right-click menu for pictures: crop, replace, save, text wrap, order, rotation, caption and description. The paste command of the menus works in a web page | Done | `picture_order_and_replace.rs`, `rhwp-studio/e2e/picture-context-menu.test.mjs` | No |
 
 ## What this fork does not have
 

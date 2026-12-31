@@ -1245,4 +1245,10 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("set_picture_props_at"),
         "The setter of the picture properties writes the crop and drops the bytes of the section.",
     ),
+    (
+        "commands/object_ops/picture_replace.rs",
+        "replace_picture_native",
+        Exempt::DelegatesTo("set_picture_props_at"),
+        "The setter of the picture properties runs after the change of the image and drops the bytes of the section.",
+    ),
 ];

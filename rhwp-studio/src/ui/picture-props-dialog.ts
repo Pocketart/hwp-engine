@@ -2517,80 +2517,8 @@ export class PicturePropsDialog {
     return row * 3 + col;
   }
 
-  /**
-   * 개체 설명문 서브 대화상자 표시
-   */
   private showDescriptionPrompt(): void {
-    const overlay = document.createElement('div');
-    overlay.className = 'modal-overlay';
-
-    const dlg = document.createElement('div');
-    dlg.className = 'dialog-wrap pp-desc-dialog';
-
-    // 타이틀
-    const titleBar = document.createElement('div');
-    titleBar.className = 'dialog-title';
-    titleBar.textContent = i18nText('dialog.pictureProps.titleBar.text.x334230');
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'dialog-close';
-    closeBtn.textContent = '\u00D7';
-    closeBtn.addEventListener('click', () => overlay.remove());
-    titleBar.appendChild(closeBtn);
-    dlg.appendChild(titleBar);
-
-    // 메인: 좌측(textarea) + 우측(버튼)
-    const mainRow = document.createElement('div');
-    mainRow.className = 'cs-main-row';
-
-    const leftCol = document.createElement('div');
-    leftCol.className = 'cs-left-col';
-    const textarea = document.createElement('textarea');
-    textarea.className = 'pp-desc-textarea';
-    textarea.maxLength = MAX_OBJECT_DESCRIPTION_LEN;
-    textarea.value = this.descInput.value;
-    leftCol.appendChild(textarea);
-
-    const errorLabel = document.createElement('div');
-    errorLabel.className = 'pp-desc-error';
-    errorLabel.style.color = '#c00';
-    errorLabel.style.fontSize = '11px';
-    errorLabel.style.display = 'none';
-    errorLabel.textContent = i18nText('dialog.pictureProps.errorLabel.text', { p1: MAX_OBJECT_DESCRIPTION_LEN });
-    leftCol.appendChild(errorLabel);
-
-    const rightCol = document.createElement('div');
-    rightCol.className = 'cs-right-col';
-    const okBtn = document.createElement('button');
-    okBtn.className = 'dialog-btn dialog-btn-primary';
-    okBtn.textContent = i18nText('dialog.pictureProps.okBtn.text.x46efc8');
-    okBtn.addEventListener('click', () => {
-      if (textarea.value.length > MAX_OBJECT_DESCRIPTION_LEN) {
-        errorLabel.style.display = '';
-        return;
-      }
-      this.descInput.value = textarea.value;
-      overlay.remove();
-    });
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'dialog-btn';
-    cancelBtn.textContent = i18nText('dialog.pictureProps.cancelBtn.text');
-    cancelBtn.addEventListener('click', () => overlay.remove());
-    rightCol.appendChild(okBtn);
-    rightCol.appendChild(cancelBtn);
-
-    mainRow.appendChild(leftCol);
-    mainRow.appendChild(rightCol);
-    dlg.appendChild(mainRow);
-    overlay.appendChild(dlg);
-    enableDialogDrag(dlg, titleBar);
-
-    // Escape
-    overlay.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); overlay.remove(); }
-    });
-
-    document.body.appendChild(overlay);
-    setTimeout(() => textarea.focus(), 50);
+    askObjectDescription(this.descInput.value, (text) => { this.descInput.value = text; });
   }
 
   // ════════════════════════════════════════════════════════
@@ -2680,4 +2608,76 @@ export class PicturePropsDialog {
     lb.appendChild(document.createTextNode(` ${text}`));
     return lb;
   }
+}
+
+/** Asks for the description of an object, which a reader hears who cannot see it. `apply` runs only after OK. */
+export function askObjectDescription(text: string, apply: (text: string) => void): void {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  const dlg = document.createElement('div');
+  dlg.className = 'dialog-wrap pp-desc-dialog';
+
+  // 타이틀
+  const titleBar = document.createElement('div');
+  titleBar.className = 'dialog-title';
+  titleBar.textContent = i18nText('dialog.pictureProps.titleBar.text.x334230');
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'dialog-close';
+  closeBtn.textContent = '\u00D7';
+  closeBtn.addEventListener('click', () => overlay.remove());
+  titleBar.appendChild(closeBtn);
+  dlg.appendChild(titleBar);
+
+  const mainRow = document.createElement('div');
+  mainRow.className = 'cs-main-row';
+
+  const leftCol = document.createElement('div');
+  leftCol.className = 'cs-left-col';
+  const textarea = document.createElement('textarea');
+  textarea.className = 'pp-desc-textarea';
+  textarea.maxLength = MAX_OBJECT_DESCRIPTION_LEN;
+  textarea.value = text;
+  leftCol.appendChild(textarea);
+
+  const errorLabel = document.createElement('div');
+  errorLabel.className = 'pp-desc-error';
+  errorLabel.style.color = '#c00';
+  errorLabel.style.fontSize = '11px';
+  errorLabel.style.display = 'none';
+  errorLabel.textContent = i18nText('dialog.pictureProps.errorLabel.text', { p1: MAX_OBJECT_DESCRIPTION_LEN });
+  leftCol.appendChild(errorLabel);
+
+  const rightCol = document.createElement('div');
+  rightCol.className = 'cs-right-col';
+  const okBtn = document.createElement('button');
+  okBtn.className = 'dialog-btn dialog-btn-primary';
+  okBtn.textContent = i18nText('dialog.pictureProps.okBtn.text.x46efc8');
+  okBtn.addEventListener('click', () => {
+    if (textarea.value.length > MAX_OBJECT_DESCRIPTION_LEN) {
+      errorLabel.style.display = '';
+      return;
+    }
+    apply(textarea.value);
+    overlay.remove();
+  });
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'dialog-btn';
+  cancelBtn.textContent = i18nText('dialog.pictureProps.cancelBtn.text');
+  cancelBtn.addEventListener('click', () => overlay.remove());
+  rightCol.appendChild(okBtn);
+  rightCol.appendChild(cancelBtn);
+
+  mainRow.appendChild(leftCol);
+  mainRow.appendChild(rightCol);
+  dlg.appendChild(mainRow);
+  overlay.appendChild(dlg);
+  enableDialogDrag(dlg, titleBar);
+
+  overlay.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); overlay.remove(); }
+  });
+
+  document.body.appendChild(overlay);
+  setTimeout(() => textarea.focus(), 50);
 }

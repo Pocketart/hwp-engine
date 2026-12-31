@@ -3437,7 +3437,7 @@ export class WasmBridge {
     para: number,
     ci: number,
     operation: string,
-  ): { ok: boolean; zOrder?: number; moves?: { ppi: number; ci: number; before: number; after: number; kind?: 'equation' }[] } {
+  ): { ok: boolean; zOrder?: number; moves?: { ppi: number; ci: number; before: number; after: number; kind?: 'equation' | 'picture' }[] } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.changeShapeZOrder(sec, para, ci, operation));
   }
@@ -4296,6 +4296,16 @@ export class WasmBridge {
   ): { ok: boolean; changed: boolean } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.cropPicture(JSON.stringify(target), JSON.stringify(crop)));
+  }
+
+  /** Gives a picture another image. The new image keeps its ratio and fits in the old frame. */
+  replacePicture(
+    target: ObjectPropsRef,
+    image: Uint8Array,
+    about: { width: number; height: number; extension: string; description?: string },
+  ): { ok: boolean } {
+    if (!this.doc) throw new Error('The document is not open');
+    return JSON.parse(this.doc.replacePicture(JSON.stringify(target), JSON.stringify(about), image));
   }
 
   saveSnapshot(): number {

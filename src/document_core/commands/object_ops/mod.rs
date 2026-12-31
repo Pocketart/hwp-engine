@@ -18,6 +18,7 @@ mod picture_crop;
 mod picture_inline_migration;
 mod picture_paint;
 mod picture_place;
+mod picture_replace;
 /// 개체 속성 JSON 입구 검사 (#9019).
 mod props_check;
 mod shape;

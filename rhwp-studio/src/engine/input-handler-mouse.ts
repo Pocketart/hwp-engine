@@ -1681,11 +1681,47 @@ export function onDblClick(this: any, e: MouseEvent): void {
   }
 }
 
+/** The page below the pointer, and the place on it in pixels of the page. */
+function pagePoint(this: any, e: MouseEvent): { page: number; x: number; y: number } {
+  const content = this.container.querySelector('#scroll-content')!;
+  const box = content.getBoundingClientRect();
+  const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+  const page = this.virtualScroll.getPageAtPoint(x, y);
+  const left = this.virtualScroll.getPageLeftResolved(page, content.clientWidth);
+  const zoom = this.viewportManager.getZoom();
+  return { page, x: (x - left) / zoom, y: (y - this.virtualScroll.getPageOffset(page)) / zoom };
+}
+
+/**
+ * A right click selects the picture below the pointer, as a left click does. A right click beside the selected picture
+ * ends its selection. Selected text, cells, a table and a selection of many objects stay. In a header or a footer, only
+ * its own pictures count.
+ */
+function selectPictureUnderPointer(this: any, e: MouseEvent): void {
+  const { cursor } = this;
+  if (cursor.isMultiPictureSelection() || cursor.hasSelection() || cursor.isInCellSelectionMode()
+    || cursor.isInTableObjectSelection()) return;
+  const { page, x, y } = pagePoint.call(this, e);
+  const hit = this.findPictureAtClick(page, x, y);
+  const below = cursor.isInHeaderFooter() && !hit?.headerFooter ? null : hit;
+  const selected = this.cursor.getSelectedPictureRef();
+  if (selected) {
+    const box = this.findPictureBbox(selected);
+    const isInside = box && box.pageIndex === page
+      && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+    if (isInside || below?.type !== 'image') {
+      if (!isInside && selected.type === 'image') this.exitPictureObjectSelectionIfNeeded();
+      return;
+    }
+  }
+  if (below?.type === 'image') selectPointerObjectFromHit.call(this, below);
+}
+
 export function onContextMenu(this: any, e: MouseEvent): void {
   e.preventDefault();
   if (!this.active || !this.contextMenu) return;
 
-  // 그림 객체 선택 중 우클릭 → 그림 객체 메뉴 표시 (선택 유지)
+  selectPictureUnderPointer.call(this, e);
   if (this.cursor.isInPictureObjectSelection()) {
     this.contextMenu.show(e.clientX, e.clientY, this.getPictureObjectContextMenuItems());
     return;

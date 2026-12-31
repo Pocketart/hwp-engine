@@ -39,9 +39,9 @@ function commandBlocks(): CommandBlock[] {
   return blocks;
 }
 
-/** 정의 본문이 다이얼로그를 여는가. `new *Dialog` 와 `Dialog.` 정적 호출을 본다. */
+/** Does the command wait for the user in a dialog or in a file chooser? */
 function opensDialog(body: string): boolean {
-  return /\bnew [A-Za-z]*Dialog\b|\bDialog\.[a-zA-Z]/.test(body);
+  return /\bnew [A-Za-z]*Dialog\b|\bDialog\.[a-zA-Z]|\b(askObjectDescription|choosePictureFile)\(/.test(body);
 }
 
 test('다이얼로그를 여는 커맨드는 opensDialog 를 표기한다', () => {

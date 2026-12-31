@@ -37,6 +37,9 @@ import type { CommandDispatcher } from '@/command/dispatcher';
 import type { EditorEditMode } from '@/command/types';
 import { matchShortcut, defaultShortcuts } from '@/command/shortcut-map';
 import type { ContextMenu, ContextMenuItem } from '@/ui/context-menu';
+import { pictureMenuItems } from './picture-context-menu';
+import { pictureWrap } from './picture-wrap';
+import type { ObjectPropsRef } from './object-props';
 import type { CommandPalette } from '@/ui/command-palette';
 import type { CellSelectionRenderer } from './cell-selection-renderer';
 import type { TableObjectRenderer } from './table-object-renderer';
@@ -51,6 +54,7 @@ import * as _keyboard from './input-handler-keyboard';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
 import { PictureCropMode } from './picture-crop-mode';
+import { readClipboardAsPaste } from './clipboard-read';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
 import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
@@ -1974,7 +1978,12 @@ export class InputHandler {
     }
   }
 
-  /** 그림 객체 선택 컨텍스트 메뉴 항목 */
+  /** The box of an object on its page, in pixels of the page. */
+  getObjectBox(ref: ObjectPropsRef): { pageIndex: number; x: number; y: number; w: number; h: number } | null {
+    return this.findPictureBbox(ref as Parameters<InputHandler['findPictureBbox']>[0]);
+  }
+
+  /** The context menu of a selected object. */
   private getPictureObjectContextMenuItems(): ContextMenuItem[] {
     const ref = this.cursor.getSelectedPictureRef();
 
@@ -1985,6 +1994,17 @@ export class InputHandler {
         { type: 'separator' },
         { type: 'command', commandId: 'insert:picture-delete', label: t('menu.context.objectDelete') },
       ];
+    }
+
+    if (ref?.type === 'image') {
+      const props = this.getObjectProperties(ref) as Record<string, unknown>;
+      const cuts = ['cropLeft', 'cropTop', 'cropRight', 'cropBottom'];
+      return pictureMenuItems({
+        wrap: pictureWrap(props),
+        cropped: cuts.some((side) => Number(props[side] ?? 0) !== 0),
+        locked: !!props.locked || !!props.sizeProtect,
+        inBody: !ref.cellPath?.length && !ref.headerFooter,
+      });
     }
 
     const items: ContextMenuItem[] = [
@@ -2026,8 +2046,7 @@ export class InputHandler {
         { type: 'separator' },
       );
     }
-    // 그림/도형 객체: 캡션 넣기
-    if (ref?.type === 'image' || ref?.type === 'shape') {
+    if (ref?.type === 'shape') {
       items.push(
         { type: 'command', commandId: 'insert:caption-toggle', label: t('menu.context.caption') },
       );
@@ -5990,11 +6009,15 @@ export class InputHandler {
     return false;
   }
 
-  /** 붙이기 (커맨드 시스템용 — 컨텍스트 메뉴/도구 상자에서 호출) */
-  performPaste(): boolean {
-    if (this.editMode === 'form') return false;
+  /** The paste command of the menus. An extension can start the paste of the browser, a web page reads the clipboard. */
+  performPaste(): void {
+    if (this.editMode === 'form') return;
     this.focusTextarea();
-    return document.execCommand('paste');
+    if (document.execCommand('paste')) return;
+    readClipboardAsPaste(navigator.clipboard).then((event) => this.onPasteBound(event), (err) => {
+      console.warn('[InputHandler] The clipboard cannot be read:', err);
+      showToast({ message: t('command.edit.paste.blocked'), durationMs: 5000 });
+    });
   }
 
   /** 잘라내기 (커맨드 시스템용 — 컨텍스트 메뉴/도구 상자에서 호출) */

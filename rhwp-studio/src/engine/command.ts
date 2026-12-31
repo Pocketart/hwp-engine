@@ -3013,7 +3013,7 @@ export interface ZOrderMove {
   ci: number;
   before: number;
   after: number;
-  kind?: 'equation';
+  kind?: 'equation' | 'picture';
 }
 
 /**

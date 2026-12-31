@@ -666,7 +666,10 @@ impl LayoutEngine {
         let spacing = crate::renderer::hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
         for (stop, start, _, units, cell) in spans {
             let merged_only = (start..stop).rfind(|&row| !owns_cell[row]);
-            let Some(row) = merged_only else { continue };
+            let Some(row) = merged_only.or_else(|| (start..stop).rfind(|&row| rows[row] > 0.0))
+            else {
+                continue;
+            };
             let required = self.cell_cut_visible_height(cell, table, styles, 0, units);
             let occupied = rows[start..stop].iter().filter(|&&height| height > 0.0);
             let gaps = occupied

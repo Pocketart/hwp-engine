@@ -39,3 +39,4 @@ The text of a PDF also has the lines below the end of the paper, up to L0083.
 | `row-on-three-pages-297` | One row starts before a page and ends after it. |
 | `row-of-nested-tables-213` | A row with short text beside nested tables that are higher than a page. |
 | `stretched-whole-table-49` | A table fits on the page with the height of its text, but not with its declared height. |
+| `merged-cell-beside-rows-156` | A merged cell needs more height than its rows, and each of them has text of its own. |

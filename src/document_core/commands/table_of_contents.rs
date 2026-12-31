@@ -1451,7 +1451,7 @@ fn rewrite_line(paragraph: &mut Paragraph, target: &ContentsTarget) -> bool {
                 .iter()
                 .take_while(|ch| ch.is_whitespace())
                 .count();
-            paragraph.replace_text_keeping_slots(lead, tab - lead, &new, None, false);
+            paragraph.replace_field_text(lead, tab - lead, &new, None);
             forget_tab_widths(paragraph);
             changed = true;
         }
@@ -1490,7 +1490,7 @@ fn write_page(paragraph: &mut Paragraph, page: u32) -> bool {
     if old == new {
         return false;
     }
-    paragraph.replace_text_keeping_slots(digits.start, digits.len(), &new, None, false);
+    paragraph.replace_field_text(digits.start, digits.len(), &new, None);
     if old.len() != new.len() {
         forget_tab_widths(paragraph);
     }

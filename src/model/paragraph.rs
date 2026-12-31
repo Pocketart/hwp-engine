@@ -3659,6 +3659,28 @@ impl Paragraph {
         )
     }
 
+    /// [`Self::replace_text_keeping_slots`] for text inside a field: the new text has the letters of the old one, also
+    /// at the end of the field.
+    pub(crate) fn replace_field_text(
+        &mut self,
+        start: usize,
+        count: usize,
+        text: &str,
+        field: Option<usize>,
+    ) {
+        let letters = self.char_shape_id_at(start).filter(|_| count > 0);
+        self.replace_text_keeping_slots(start, count, text, field, false);
+        let end = start + text.chars().count();
+        if let Some(char_shape_id) = letters.filter(|_| end > start) {
+            let run = CharShapeRun {
+                start_offset: start,
+                end_offset: end,
+                char_shape_id,
+            };
+            self.restore_char_shape_runs(start, end, &[run]);
+        }
+    }
+
     pub(crate) fn replace_text_at_control_boundary(
         &mut self,
         char_offset: usize,

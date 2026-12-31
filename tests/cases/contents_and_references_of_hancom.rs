@@ -196,6 +196,33 @@ fn a_new_table_of_contents_is_equal_to_the_one_of_hancom() {
     }
 }
 
+/// The table of contents moves the headings to other pages, so its first page numbers are not correct.
+#[test]
+fn a_changed_page_number_keeps_the_letters_of_its_line() {
+    let mut doc = open(HWP);
+    let headings = 60;
+    for index in 0..headings {
+        doc.split_paragraph_native(0, 0, 0, None).unwrap();
+        doc.apply_style_native(0, 0, 2).unwrap();
+        doc.insert_text_native(0, 0, 0, &format!("제목 {index}"))
+            .unwrap();
+    }
+    let made = doc
+        .create_table_of_contents_native(0, 0, 0, &ContentsOptions::default())
+        .unwrap();
+    assert!(made.ok, "{made:?}");
+    let lines = &paragraphs(&doc)[made.para..made.end_para];
+    for line in lines.iter().filter(|line| line.text.contains('\t')) {
+        let last = line.text.chars().count() - 1;
+        assert_eq!(
+            line.char_shape_id_at(last),
+            line.char_shape_id_at(0),
+            "{}",
+            line.text
+        );
+    }
+}
+
 /// `issue8483-report.txt` has the lines that Hancom's program wrote into this report of 120 pages, with its page
 /// numbers. The report has no style for a table of contents, and most of its tables and pictures have no caption.
 #[test]

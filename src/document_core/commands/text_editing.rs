@@ -2839,7 +2839,7 @@ impl DocumentCore {
             self.compute_render_normalized();
         }
         if stays.is_some() {
-            self.keep_pages_after_cell_edit(section_idx, parent_para_idx, &cell_path);
+            self.keep_pages_after_cell_edit(section_idx, parent_para_idx, &cell_path, false);
         } else if loaded_frame_restored || source_cache_restored {
             self.mark_section_pagination_dirty(section_idx);
         } else {
@@ -3224,7 +3224,7 @@ impl DocumentCore {
             self.compute_render_normalized();
         }
         if stays.is_some() {
-            self.keep_pages_after_cell_edit(section_idx, parent_para_idx, &cell_path);
+            self.keep_pages_after_cell_edit(section_idx, parent_para_idx, &cell_path, false);
         } else if loaded_frame_restored || source_cache_restored {
             self.mark_section_pagination_dirty(section_idx);
         } else {

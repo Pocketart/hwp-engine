@@ -80,16 +80,21 @@ fn innermost_mut<'a>(
     Some(host)
 }
 
-/// Text without objects and fields. The first edit of the text of a saved paragraph changes the rules for its table, thus
-/// a letter needs lines that this engine made.
-fn is_plain(paragraph: &Paragraph, only_paints: bool) -> bool {
-    (only_paints || paragraph.cell_lines_edited)
-        && !paragraph.cell_format_vpos_dirty
-        && !paragraph.stored_text_partition_is_dirty()
-        && !paragraph.line_segs.is_empty()
+/// Text without objects and fields, with lines that this engine made. The first edit of a saved paragraph changes the
+/// rules for its table.
+fn is_plain(paragraph: &Paragraph) -> bool {
+    can_be_painted(paragraph)
+        && paragraph.cell_lines_edited
         && paragraph.controls.is_empty()
         && paragraph.field_ranges.is_empty()
         && paragraph.orphan_field_ends.is_empty()
+}
+
+/// The lines of the paragraph are ready. A format that only paints does not touch its objects and fields.
+fn can_be_painted(paragraph: &Paragraph) -> bool {
+    !paragraph.cell_format_vpos_dirty
+        && !paragraph.stored_text_partition_is_dirty()
+        && !paragraph.line_segs.is_empty()
         && paragraph.title_marks.is_empty()
         && paragraph.layout_only_fill_lines == 0
 }
@@ -166,10 +171,15 @@ impl DocumentCore {
         {
             return None;
         }
+        let fits = if only_paints {
+            can_be_painted
+        } else {
+            is_plain
+        };
         let (table, cell, paragraph) = innermost(&section.paragraphs, para_idx, path)?;
         let rendered = innermost(self.section_render_paragraphs(section_idx), para_idx, path)?;
         // The normalized copy has the same paragraph. Thus the edit can go into both.
-        if !is_plain(paragraph, only_paints) || !paragraph.same(rendered.2) {
+        if !fits(paragraph) || !paragraph.same(rendered.2) {
             return None;
         }
         let pages = self.find_pages_for_paragraph(section_idx, para_idx).ok()?;
@@ -205,8 +215,13 @@ impl DocumentCore {
             .and_then(|paragraph| paragraph.line_segs.first())
             .map(|line| line.vertical_pos);
         let outer = innermost(&section.paragraphs, para_idx, &path[..1]);
+        let fits = if before.only_paints {
+            can_be_painted
+        } else {
+            is_plain
+        };
         section.raw_stream.is_none()
-            && is_plain(paragraph, before.only_paints)
+            && fits(paragraph)
             && before.profile == self.section_layout_profile(section_idx)
             && before.revision == self.section_revision(section_idx)
             && before.following == following
@@ -223,19 +238,21 @@ impl DocumentCore {
         section_idx: usize,
         para_idx: usize,
         path: Path,
+        only_paints: bool,
     ) {
-        let edited = innermost(
-            &self.document.sections[section_idx].paragraphs,
-            para_idx,
-            path,
-        )
-        .map(|found| found.2.clone());
+        let source = &self.document.sections[section_idx].paragraphs;
+        let edited = innermost(source, para_idx, path).map(|found| found.2);
         let copy = (self.render_normalization.sections.get_mut(section_idx))
             .and_then(Option::as_mut)
             .map(|section| Arc::make_mut(&mut section.paragraphs));
         if let (Some(edited), Some(copy)) = (edited, copy) {
-            if let Some(paragraph) = innermost_mut(copy, para_idx, path) {
-                *paragraph = edited;
+            match innermost_mut(copy, para_idx, path) {
+                // The layout knows the tables in the paragraph by their address, thus they stay.
+                Some(paragraph) if only_paints => {
+                    paragraph.char_shapes.clone_from(&edited.char_shapes);
+                }
+                Some(paragraph) => *paragraph = edited.clone(),
+                None => {}
             }
         }
         self.mark_paragraph_dirty(section_idx, para_idx);
@@ -257,7 +274,7 @@ impl DocumentCore {
     ) -> Option<CellEditPages> {
         let before =
             before.filter(|before| self.cell_lines_stay(before, section_idx, para_idx, path))?;
-        self.keep_pages_after_cell_edit(section_idx, para_idx, path);
+        self.keep_pages_after_cell_edit(section_idx, para_idx, path, before.only_paints);
         // These caches know the tables around the cell only by their addresses.
         self.layout_engine.clear_layout_caches();
         self.invalidate_pages_of_cell_edit(&before);

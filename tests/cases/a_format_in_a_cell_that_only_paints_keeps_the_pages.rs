@@ -92,9 +92,23 @@ fn assert_pages_of_a_full_layout(doc: &DocumentCore, name: &str) {
 
 /// All paragraphs of text in the cells of tables, with this number of tables around them.
 fn cells(doc: &DocumentCore, depth: usize) -> Vec<(usize, usize, Path)> {
-    fn walk(paragraph: &Paragraph, depth: usize, path: &mut Path, out: &mut Vec<Path>) {
+    cells_with(doc, depth, |controls| controls.is_empty())
+}
+
+fn cells_with(
+    doc: &DocumentCore,
+    depth: usize,
+    fits: fn(&[Control]) -> bool,
+) -> Vec<(usize, usize, Path)> {
+    fn walk(
+        paragraph: &Paragraph,
+        depth: usize,
+        fits: fn(&[Control]) -> bool,
+        path: &mut Path,
+        out: &mut Vec<Path>,
+    ) {
         if path.len() == depth {
-            if paragraph.controls.is_empty() && paragraph.text.trim().chars().count() > 3 {
+            if fits(&paragraph.controls) && paragraph.text.trim().chars().count() > 3 {
                 out.push(path.clone());
             }
             return;
@@ -106,7 +120,7 @@ fn cells(doc: &DocumentCore, depth: usize) -> Vec<(usize, usize, Path)> {
             for (i, cell) in table.cells.iter().enumerate() {
                 for (p, paragraph) in cell.paragraphs.iter().enumerate() {
                     path.push((c, i, p));
-                    walk(paragraph, depth, path, out);
+                    walk(paragraph, depth, fits, path, out);
                     path.pop();
                 }
             }
@@ -116,7 +130,7 @@ fn cells(doc: &DocumentCore, depth: usize) -> Vec<(usize, usize, Path)> {
     for (s, section) in doc.document().sections.iter().enumerate() {
         for (p, paragraph) in section.paragraphs.iter().enumerate() {
             let mut paths = Vec::new();
-            walk(paragraph, depth, &mut Vec::new(), &mut paths);
+            walk(paragraph, depth, fits, &mut Vec::new(), &mut paths);
             out.extend(paths.into_iter().map(|path| (s, p, path)));
         }
     }
@@ -125,8 +139,12 @@ fn cells(doc: &DocumentCore, depth: usize) -> Vec<(usize, usize, Path)> {
 
 /// Formats in the cell in the middle of the document. The first one is the first edit after the document is opened.
 fn paint(path: &str, depth: usize) {
+    paint_beside(path, depth, |controls| controls.is_empty());
+}
+
+fn paint_beside(path: &str, depth: usize, fits: fn(&[Control]) -> bool) {
     let mut doc = open(path);
-    let places = cells(&doc, depth);
+    let places = cells_with(&doc, depth, fits);
     let (s, p, cell) = &places[places.len() / 2];
     let before: Vec<_> = (0..doc.page_count())
         .map(|number| page(&doc, number))
@@ -190,6 +208,32 @@ fn in_a_cell_of_an_exam_with_two_columns() {
 #[test]
 fn in_a_table_in_a_cell() {
     paint("samples/issue6442/access_pass_form.hwp", 2);
+}
+
+#[test]
+fn beside_an_object_in_the_cell() {
+    let exam = "samples/exam_kor.hwp";
+    paint_beside(exam, 1, |controls| {
+        matches!(controls, [Control::Shape(_) | Control::Picture(_)])
+    });
+}
+
+fn beside_a_table(path: &str) {
+    paint_beside(path, 1, |controls| {
+        controls
+            .iter()
+            .any(|control| matches!(control, Control::Table(_)))
+    });
+}
+
+#[test]
+fn beside_a_table_in_the_cell_of_a_report() {
+    beside_a_table("samples/issue8677/1411000-201000007_final_report.hwp");
+}
+
+#[test]
+fn beside_a_table_in_the_cell_of_a_plan() {
+    beside_a_table("samples/issue8485_police_university_plan.hwp");
 }
 
 #[test]

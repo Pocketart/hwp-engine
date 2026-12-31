@@ -2257,6 +2257,9 @@ impl DocumentCore {
             });
             // The save code writes the section again.
             self.document.sections[section_idx].raw_stream = None;
+            crate::renderer::composer::remember_blank_line(
+                &mut self.document.sections[section_idx].paragraphs[para_idx],
+            );
             apply(&mut self.document.sections[section_idx].paragraphs[para_idx]);
 
             let old_col = self

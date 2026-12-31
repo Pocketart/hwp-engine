@@ -253,6 +253,10 @@ pub struct Paragraph {
     /// 맨 앞이면 저장 사본에만 쪽 원점 vpos를 적는다. 직렬화하지 않는다.
     #[serde(skip_serializing)]
     pub stored_flow_shifted: bool,
+    /// The paragraph had no text, and its line had the width 0. If it is at the top of a table, an edit puts the text
+    /// below the table. If the text goes away again, the line goes back. The files do not contain this.
+    #[serde(skip_serializing)]
+    pub blank_line_in_float: bool,
     /// 이 세션의 편집이 다시 지은 셀 글줄. 파일에서 읽은 줄은 한/글이 쪽 경계에서 나눈
     /// 행의 저장 프레임일 수 있지만, 편집이 지은 줄은 그런 프레임이 아니다. 직렬화하지 않는다.
     #[serde(skip_serializing)]
@@ -3130,6 +3134,7 @@ impl Paragraph {
             layout_rebased_body_axis: false,
             // 갈라진 문단은 앞 문단의 새 저장 줄에 이어 계산된다.
             stored_flow_shifted: false,
+            blank_line_in_float: false,
             cell_lines_edited: false,
             created_table_cell: self.created_table_cell,
             layout_cell_grid: None,

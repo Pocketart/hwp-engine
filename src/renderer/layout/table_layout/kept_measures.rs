@@ -676,6 +676,7 @@ impl Digest<'_> {
             cell_format_vpos_dirty,
             cell_vpos_reset,
             stored_flow_shifted,
+            blank_line_in_float: _,
             cell_lines_edited,
             created_table_cell,
             numbering_marker,

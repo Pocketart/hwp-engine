@@ -8093,7 +8093,7 @@ pub(crate) fn recalculate_section_vpos_with_start(
     is_hwp3_variant: bool,
 ) -> Vec<usize> {
     let mut moved = Vec::new();
-    let start_stored_end = start.stored_end;
+    let mut start_stored_end = start.stored_end;
     if paragraphs.is_empty() || start_para >= paragraphs.len() {
         return moved;
     }
@@ -8218,7 +8218,24 @@ pub(crate) fn recalculate_section_vpos_with_start(
             });
         let retained_start =
             pi == start_para && !is_ignored(pi) && start.retained_origin == Some(current_start);
-        let delta = if is_reset || follows_stored_float || retained_start {
+        // Only an edit gives the end before it. Then the table of the edited paragraph keeps its place above the text.
+        let float_host_move = (pi == start_para
+            && start_stored_end.is_some()
+            && !is_ignored(pi)
+            && !is_ignored(pi + 1)
+            && !is_reset)
+            .then(|| {
+                let flow_start = prev_idx.map(|prev| {
+                    next_vpos.saturating_add(boundary_gap(&paragraphs[prev], &paragraphs[pi]))
+                });
+                let gap_after =
+                    (paragraphs.get(pi + 1)).map_or(0, |next| boundary_gap(&paragraphs[pi], next));
+                super::float_host_line::move_after_edit(paragraphs, pi, flow_start, gap_after)
+            })
+            .flatten();
+        let delta = if let Some(float) = float_host_move {
+            float.line
+        } else if is_reset || follows_stored_float || retained_start {
             // 단/쪽 리셋 또는 편집한 글줄의 표 끝 원점은 저장 좌표를 유지한다.
             0
         } else if skipped_unlined && !para_modified {
@@ -8313,6 +8330,18 @@ pub(crate) fn recalculate_section_vpos_with_start(
         // 다음 문단의 시작 vpos 계산 (이동 후 end = 저장 end + delta)
         if let Some(end) = orig_end {
             next_vpos = end.saturating_add(tail_delta);
+        }
+        if let Some(float) = float_host_move {
+            // The next paragraph was after the table, not after the line. Its distance must not count twice.
+            if float.line > 0 {
+                start_stored_end = Some(current_start.saturating_add(float.line));
+            }
+            if let Some(end) = float.table_end {
+                next_vpos = end;
+                if float.line == 0 {
+                    start_stored_end = Some(end);
+                }
+            }
         }
         orig_prev_first = Some(orig_first);
         orig_prev_end = orig_end;

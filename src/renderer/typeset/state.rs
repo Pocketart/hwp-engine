@@ -848,6 +848,22 @@ impl TypesetState {
         Ok(())
     }
 
+    /// The place of the saved position 0 on this page, in pixels from the top of the column. The text after
+    /// a table comes from the same origin, so a table with another one leaves an empty space.
+    fn saved_zero(
+        &self,
+        paragraphs: &[crate::model::paragraph::Paragraph],
+        para_index: usize,
+    ) -> f64 {
+        let px = |origin| crate::renderer::hwpunit_to_px(origin, self.data.layout.dpi);
+        super::stored_reset_ownership::accepted_source_prefix_origin(self, paragraphs, para_index)
+            .map(|origin| -px(origin))
+            .or_else(|| {
+                (self.data.vpos_page_base).map(|origin| self.data.vpos_col_anchor - px(origin))
+            })
+            .unwrap_or(0.0)
+    }
+
     /// Lane 조회용 페이지 관측값. 예산은 별도 지연 조회로 제공한다.
     pub(super) fn empty_float_page(
         &self,
@@ -861,9 +877,7 @@ impl TypesetState {
             current_height: self.data.current_height,
             current_items: &self.data.current_items,
             visible_float_exclusions: &self.data.visible_float_exclusions,
-            source_prefix_origin_hu: super::stored_reset_ownership::accepted_source_prefix_origin(
-                self, paragraphs, para_index,
-            ),
+            saved_zero: self.saved_zero(paragraphs, para_index),
             // 원본 0 줄이 실제 첫 완전한 본문 항목으로 수용된 단만 원점을
             // 증명한다. 이어받기 조각·첫 표·추가 zone의 raw vpos는 다른 축이다.
             original_column_origin: self.data.current_zone_y_offset == 0.0

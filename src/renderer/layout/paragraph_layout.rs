@@ -6895,12 +6895,20 @@ impl LayoutEngine {
             && spacing_before == 0.0
             && is_column_top
             && para_index == 0
-            // 개체 없는 빈 시작 줄의 양수 좌표는 절단 전 저장 사다리의 원점이다.
-            // 줄 높이·간격은 그대로 소비하지만 그 원점을 빈 여백으로 다시 더하지 않는다.
+            // In the body, the saved position of the first line is the origin of the page. It is an empty
+            // space only if an object of the paragraph pushes the line down. The paragraphs after it use
+            // the same origin, so an added space changes their order. A cell always starts at 0.
             && para.is_some_and(|p| {
-                !p.text.trim().is_empty()
+                (cell_ctx.is_some() && !p.text.trim().is_empty())
                     || p.controls.iter().any(|control| {
-                        matches!(control, Control::Picture(_) | Control::Shape(_) | Control::Equation(_) | Control::Table(_))
+                        let common = match control {
+                            Control::Picture(picture) => &picture.common,
+                            Control::Shape(shape) => shape.common(),
+                            Control::Equation(equation) => &equation.common,
+                            Control::Table(table) => &table.common,
+                            _ => return false,
+                        };
+                        cell_ctx.is_some() || !common.treat_as_char
                     })
             })
             && !has_para_topbottom_float

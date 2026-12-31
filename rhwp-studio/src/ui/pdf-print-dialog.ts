@@ -197,7 +197,7 @@ export class PdfPrintDialog extends ModalDialog {
     if (progress) progress.hidden = true;
 
     this.errorMessage.hidden = false;
-    this.errorMessage.textContent = t('dialog.pdfPrint.errorMessage.text', { p1: message });
+    this.errorMessage.textContent = message;
 
     if (this.confirmButton) this.confirmButton.hidden = true;
     if (this.cancelButton) {

@@ -68,8 +68,7 @@ export function collectDocumentHtml(engine: DocumentHtmlEngine): string {
       const inner = unwrapEngineHtmlFragment(fragment);
       if (inner) parts.push(inner);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`구역 ${section + 1} HTML 변환 실패: ${message}`);
+      throw new Error(`Section ${section + 1} did not become HTML`, { cause: error });
     }
   }
   return parts.join('\n');

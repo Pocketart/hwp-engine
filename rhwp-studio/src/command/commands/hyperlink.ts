@@ -1,7 +1,7 @@
 import type { CommandDef } from '../types';
 import { HyperlinkDialog, confirmHyperlinkEdit } from '@/ui/hyperlink-dialog';
 import { hyperlinkRange, selectedHyperlink, applyHyperlinkFormat } from '@/core/hyperlink';
-import { showToast } from '@/ui/toast';
+import { showFailure } from '@/ui/failure-toast';
 
 import { t } from '../../i18n/index.ts';
 import { UserError } from '@/core/user-error';
@@ -92,7 +92,7 @@ export const hyperlinkCommand: CommandDef = {
       if (existing && params?.action !== 'edit') confirmHyperlinkEdit(open, () => ih.focus());
       else open();
     } catch (error) {
-      showToast({ message: error instanceof Error ? error.message : String(error) });
+      showFailure(t('error.link.failed'), error);
     }
   },
 };

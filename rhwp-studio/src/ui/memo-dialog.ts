@@ -2,6 +2,7 @@ import { ModalDialog } from './dialog';
 import { countMemoReplies, formatMemoDate, type MemoEdit, type MemoInfo } from '@/core/memo-editor';
 import { showConfirm } from './confirm-dialog';
 import { t } from '../i18n/index.ts';
+import { describeReason } from '../core/user-error';
 
 /** 모든 글은 textContent/value로 표시해 문서 메모를 HTML로 해석하지 않는다. */
 export class MemoDialog extends ModalDialog {
@@ -282,7 +283,7 @@ export class MemoDialog extends ModalDialog {
       if (edit.kind === 'remove') this.focusList();
       this.error.textContent = t('dialog.memo.applied');
     } catch (error) {
-      this.error.textContent = error instanceof Error ? error.message : String(error);
+      this.error.textContent = describeReason(t('dialog.memo.failed'), error);
     }
   }
 

@@ -7,6 +7,7 @@ import type { CompareOptions, DiffItem, DiffKind } from '@/compare/types';
 import { CompareResultWindow } from './compare-result-window';
 
 import { t as i18nText } from '../i18n/index.ts';
+import { describeFailure, openFailureReason, UserError } from '../core/user-error';
 const DEFAULT_KINDS: DiffKind[] = ['text', 'table', 'shape', 'image', 'chart'];
 const DEFAULT_COMPARE_OPTS: CompareOptions = {
   caseSensitive: true,
@@ -271,8 +272,7 @@ export class CompareDialog {
         this.compareSessionStore.gotoDiff(0);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      this.resultMetaEl.textContent = i18nText('dialog.compare.resultMetaEl.text.xb10c5b', { p1: msg });
+      this.resultMetaEl.textContent = describeFailure(i18nText('error.compare.failed'), e, openFailureReason(e));
     } finally {
       this.running = false;
       this.runBtn.disabled = false;
@@ -303,11 +303,11 @@ export class CompareDialog {
         if (p.requestId !== requestId) return;
         off();
         if (p.ok) resolve();
-        else reject(new Error(p.error || '오른쪽 문서 로드 실패'));
+        else reject(new UserError(p.error || i18nText('error.open.failed')));
       });
       setTimeout(() => {
         off();
-        reject(new Error('오른쪽 문서 로드 타임아웃'));
+        reject(new UserError(i18nText('error.open.failed')));
       }, 90_000);
     });
     this.services.eventBus.emit('open-document-bytes', {

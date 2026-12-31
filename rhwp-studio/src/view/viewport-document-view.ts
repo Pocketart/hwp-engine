@@ -4,6 +4,7 @@ import {
 } from '../core/viewport-document-client';
 import { t } from '../i18n/index';
 import './viewport-document-view.css';
+import { UserError } from '../core/user-error';
 
 interface PageSurface {
   element: HTMLDivElement;
@@ -115,7 +116,7 @@ export class ViewportDocumentView {
       } else if (event.inputType === 'insertText' && event.data && !/[\r\n]/u.test(event.data)) {
         this.edit({kind: 'replace', text: event.data, deleteCount: 0});
       } else {
-        this.options.error(new Error(t('viewport.fullEditorInput')));
+        this.options.error(new UserError(t('viewport.fullEditorInput')));
       }
     });
     this.input.addEventListener('paste', event => {
@@ -123,7 +124,7 @@ export class ViewportDocumentView {
       event.preventDefault();
       const text = event.clipboardData?.getData('text/plain');
       if (text && !/[\r\n]/u.test(text)) this.edit({kind: 'replace', text, deleteCount: 0});
-      else this.options.error(new Error(t('viewport.fullEditorInput')));
+      else this.options.error(new UserError(t('viewport.fullEditorInput')));
     });
     this.input.addEventListener('keydown', event => {
       if (event.isComposing || this.composing) return;

@@ -1,5 +1,5 @@
 /** Versioned Studio transport shared by native shells. Binary messages use bounded base64 chunks. */
-import { UserError } from '../core/user-error.ts';
+import { describeReason, UserError } from '../core/user-error.ts';
 import { t } from '../i18n/index.ts';
 
 const VERSION = 1;
@@ -127,6 +127,13 @@ export function openDesktopWebLink(window: Window, url: string): boolean {
   return true;
 }
 
+/** The sentence that the desktop program shows if a request does not work. */
+function failureOf(method: string): string {
+  if (method.startsWith('load.')) return t('error.open.failed');
+  if (method.startsWith('export') || method === 'saved') return t('error.save.failed');
+  return t('desktop.failed');
+}
+
 export class DesktopHost implements DesktopFileCommands {
   private nextCommandId = 0;
   private commands = new Map<number, (result: FileResult) => void>();
@@ -195,7 +202,7 @@ export class DesktopHost implements DesktopFileCommands {
       const result = await this.handle(message.method, message.params);
       this.transport.postMessage({ version: VERSION, kind: 'response', id, ok: true, result });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = describeReason(failureOf(message.method), error);
       this.transport.postMessage({ version: VERSION, kind: 'response', id, ok: false, error: detail });
     }
   }

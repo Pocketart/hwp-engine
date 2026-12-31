@@ -73,6 +73,7 @@ import { ImeNavigationGuard } from './ime-navigation-guard';
 import { atOtherSelectedField, fieldInfoAt, selectedFieldAt, type F11Field } from './control-place';
 import { describeFailure } from '@/core/user-error';
 import { describePictureFile } from '@/core/picture-file';
+import { showFailure } from '@/ui/failure-toast';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DRAG_SCROLL_EDGE_PX = 48;
@@ -6770,7 +6771,7 @@ export class InputHandler {
       case 'PushButton': {
         void executeFormButton({ owner: this, wasm: this.wasm, eventBus: this.eventBus,
           executePlan: plan => this.executeFormActionPlan(plan) }, formHit, pageIdx)
-          .catch(error => showToast({ message: String(error) }));
+          .catch(error => showFailure(t('error.action.failed', { p1: formHit.caption || formHit.name || '' }), error));
         break;
       }
       case 'ComboBox': {

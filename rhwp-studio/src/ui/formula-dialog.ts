@@ -14,6 +14,7 @@ import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
 
 import { t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error';
 interface FormulaContext {
   sec: number;
   ppi: number;
@@ -184,7 +185,7 @@ export class FormulaDialog extends ModalDialog {
       const validated = JSON.parse(validateResult);
 
       if (!validated.ok) {
-        this.showError(validated.error || t('dialog.formula.onConfirm.label'));
+        this.showError(describeFailure(t('dialog.formula.onConfirm.label'), validated.error));
         return false;
       }
 
@@ -246,8 +247,8 @@ export class FormulaDialog extends ModalDialog {
         this.eventBus.emit('document-changed');
       }
       return true; // 성공 → 대화상자 닫기
-    } catch (e: any) {
-      this.showError(t('dialog.formula.showError.label.xe4e00d') + (e.message || e));
+    } catch (e) {
+      this.showError(describeFailure(t('error.action.failed', { p1: t('dialog.formula.title') }), e));
       return false; // 실패 → 대화상자 유지
     }
   }

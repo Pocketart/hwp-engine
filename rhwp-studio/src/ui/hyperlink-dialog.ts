@@ -4,7 +4,7 @@ import { openDesktopWebLink } from '@/desktop/desktop-host';
 import './hyperlink-dialog.css';
 
 import { t } from '../i18n/index.ts';
-import { UserError } from '@/core/user-error';
+import { describeReason, UserError } from '@/core/user-error';
 export type HyperlinkEdit = { kind: 'save'; uri: string; text: string } | { kind: 'remove' };
 
 export class HyperlinkDialog extends ModalDialog {
@@ -95,7 +95,7 @@ export class HyperlinkDialog extends ModalDialog {
         }
         this.error.textContent = '';
       } catch (error) {
-        this.error.textContent = error instanceof Error ? error.message : String(error);
+        this.error.textContent = describeReason(t('error.link.openFailed'), error);
       }
     });
     addressRow.append(this.uriInput, this.previewButton);
@@ -115,7 +115,7 @@ export class HyperlinkDialog extends ModalDialog {
       this.apply({ kind: 'save', uri: this.uriInput.value.trim(), text: this.textInput.value });
       return true;
     } catch (error) {
-      this.error.textContent = error instanceof Error ? error.message : String(error);
+      this.error.textContent = describeReason(t('error.link.failed'), error);
       return false;
     }
   }

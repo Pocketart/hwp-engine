@@ -34,6 +34,7 @@ import { clearHistory, deleteHistorySnapshot, getHistoryPayload, listHistoryMeta
 import type { DocHistoryEntryMeta } from '@/history/types';
 
 import { getLocale, t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error';
 const DEFAULT_KINDS: DiffKind[] = ['text', 'table', 'shape', 'image', 'chart', 'paragraphMeta'];
 
 const HISTORY_COMPARE_OPTS: CompareOptions = {
@@ -198,8 +199,7 @@ export class HistoryDialog {
       await this.refreshList();
       this.resultMetaEl.textContent = t('dialog.history.resultMetaEl.text.xf2c8ca');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.resultMetaEl.textContent = t('dialog.history.resultMetaEl.text.xa25915', { p1: msg });
+      this.resultMetaEl.textContent = describeFailure(t('error.history.save'), err);
     }
   }
 
@@ -266,8 +266,7 @@ export class HistoryDialog {
         this.compareSessionStore.gotoDiff(0);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      this.resultMetaEl.textContent = t('dialog.history.resultMetaEl.text.xb10c5b', { p1: msg });
+      this.resultMetaEl.textContent = describeFailure(t('error.compare.failed'), e);
     }
   }
 

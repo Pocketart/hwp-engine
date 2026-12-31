@@ -8,6 +8,7 @@ import type { DocumentPosition, HitTestResult } from '@/core/types';
 import { showToast } from '@/ui/toast';
 import { openDesktopWebLink } from '@/desktop/desktop-host';
 import { t } from '../i18n/index.ts';
+import { showFailure } from '@/ui/failure-toast';
 
 type LinkHit = { target: HyperlinkTarget; link: HyperlinkInfo; position: DocumentPosition };
 type PointerHit = { page: number; px: number; py: number; zoom: number; hit: HitTestResult | null };
@@ -150,8 +151,8 @@ export function followHyperlinkClick(self: any, e: MouseEvent): void {
         return self.cursor.getPosition();
       },
     });
-    }).catch(error => { showToast({ message: error instanceof Error ? error.message : String(error) }); });
+    }).catch(error => { showFailure(t('error.link.openFailed'), error); });
   } catch (error) {
-    showToast({ message: error instanceof Error ? error.message : String(error) });
+    showFailure(t('error.link.openFailed'), error);
   }
 }

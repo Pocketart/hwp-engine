@@ -4,7 +4,7 @@ import type { DocumentPosition } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { OperationDescriptor } from './command';
 import { confirmHyperlinkDelete } from '@/ui/hyperlink-delete-dialog';
-import { showToast } from '@/ui/toast';
+import { showFailure } from '@/ui/failure-toast';
 import { t } from '../i18n/index.ts';
 import { UserError } from '../core/user-error.ts';
 
@@ -61,7 +61,7 @@ export function tryConfirmDeleteHyperlink(
         },
       });
     } catch (error) {
-      showToast({ message: error instanceof Error ? error.message : String(error) });
+      showFailure(t('error.link.failed'), error);
     } finally { finish(); }
   }, finish);
   return true;

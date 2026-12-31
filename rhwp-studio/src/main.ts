@@ -59,6 +59,7 @@ import { CommandPalette } from '@/ui/command-palette';
 import { MODAL_DIALOG_CLOSED_EVENT } from '@/ui/dialog';
 import { showHmlImportWarning } from '@/ui/hml-import-warning';
 import { showToast } from '@/ui/toast';
+import { showFailure } from '@/ui/failure-toast';
 import { addRecentDoc, listRecentDocs } from '@/recent/recent-store';
 import { showDropConfirmDialog } from '@/ui/drop-confirm-dialog';
 import { showHwpPasswordDialog } from '@/ui/hwp-password-dialog';
@@ -1403,6 +1404,10 @@ function setupEventListeners(): void {
     eventBus.emit('document-view-changed');
   });
 
+  eventBus.on('command-failed', (failure) => {
+    const { label, error } = failure as { label: string; error: unknown };
+    showFailure(t('error.action.failed', { p1: label }), error);
+  });
   eventBus.on('document-dirty-changed', () => {
     eventBus.emit('command-state-changed');
   });

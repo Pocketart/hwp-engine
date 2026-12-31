@@ -5,17 +5,29 @@
  * the user the reason or what to do. The program shows it after the name of the action.
  */
 import { t } from '../i18n/index.ts';
+import { StudioCommandError } from './command-error.ts';
 
 /** An error whose message is for the user, and already in the language of the interface. */
 export class UserError extends Error {
   override name = 'UserError';
 }
 
+/** The message for the user, also if the editor took the document back to its former state after the error. */
+function messageForUser(error: unknown): string {
+  const cause = error instanceof StudioCommandError ? error.cause : error;
+  return cause instanceof UserError ? cause.message : '';
+}
+
 /** `action` is a complete sentence, for example `t('error.open.failed')`. */
 export function describeFailure(action: string, error: unknown, reason = ''): string {
   console.error(action, error);
-  const detail = error instanceof UserError ? error.message : reason;
+  const detail = messageForUser(error) || reason;
   return detail ? `${action}\n${detail}` : action;
+}
+
+/** For a place where the user knows the action, for example a dialog: only the reason, if there is one for the user. */
+export function describeReason(action: string, error: unknown): string {
+  return messageForUser(error) || describeFailure(action, error);
 }
 
 /** The reasons of the engine that help a user. Each one is a code or a fixed part of its text. */

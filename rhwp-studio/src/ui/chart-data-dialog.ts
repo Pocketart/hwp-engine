@@ -47,6 +47,7 @@ import {
 } from '@/core/chart-grid-model';
 
 import { t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error';
 /** 주소 동일성 — 재열거 결과에서 같은 차트를 다시 찾는 기준(순번은 흔들려도 주소는 남는다). */
 function sameChartAddress(a: ChartRefJson, b: ChartRefJson): boolean {
   const ac = a.container ?? [];
@@ -370,8 +371,7 @@ export class ChartDataDialog extends ModalDialog {
   }
 
   private showInvalid(invalid: ChartInvalidEntry[] | undefined): void {
-    const lines = (invalid ?? []).map((e) => e.message ?? e.reason);
-    this.showError(lines.length > 0 ? lines.join('\n') : t('dialog.chartData.showInvalid.label'));
+    this.showError(describeFailure(t('dialog.chartData.showInvalid.label'), invalid));
   }
 
   private hideError(): void {

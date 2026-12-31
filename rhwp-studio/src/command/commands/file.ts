@@ -72,6 +72,7 @@ import { openRecentEntry } from '@/recent/recent-open';
 import { isDesktopFormat } from '@/desktop/desktop-host';
 
 import { t } from '../../i18n/index.ts';
+import { describeFailure } from '@/core/user-error';
 /**
  * 파일 열기 대화상자(File System Access picker, 미지원 시 숨김 input 폴백)를 열어
  * 문서를 로드한다. `file:open` 커맨드와 "최근 문서" 메타-only 항목 재열기가 공유한다.
@@ -261,8 +262,7 @@ function exportHtmlBasedFile(services: CommandServices, format: HtmlExportFormat
     const file = buildHtmlExportFile(services.wasm, format, services.wasm.fileName);
     downloadBlob(new Blob([file.content], { type: file.mimeType }), file.fileName);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    alert(t('command.file.exportHtmlBasedFile.message', { p1: label, p2: message }));
+    alert(describeFailure(t('error.export.failed', { p1: label }), error));
   }
 }
 
@@ -392,9 +392,8 @@ async function saveAsFormat(services: CommandServices, format: SaveFormat): Prom
 }
 
 function reportSaveError(scope: string, error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`[${scope}] 저장 실패:`, message);
-  alert(t('command.file.reportSaveError.message', { p1: message }));
+  console.error(`[${scope}] The document was not saved.`);
+  alert(describeFailure(t('error.save.failed'), error));
 }
 
 export type SaveCurrentDocumentResult = 'saved' | 'cancelled' | 'failed' | 'unsupported';
@@ -607,7 +606,7 @@ function appendPrintPreviewBar(
         feedback.textContent = '';
         printButton.disabled = false;
       } catch (error) {
-        feedback.textContent = String(error);
+        feedback.textContent = describeFailure(t('error.print.preview'), error);
         printButton.disabled = true;
       }
     });
@@ -734,14 +733,10 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
     surface.window.print();
   } catch (err) {
     restoreStatus = false;
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('[file:print-to-pdf]', msg);
-    if (statusEl) statusEl.textContent = t('command.file.statusEl.text', { p1: msg });
-    if (dialogVisible && dialog) {
-      dialog.showError(msg);
-    } else {
-      showToast({ message: t('command.file.runPdfPrint.message', { p1: msg }), durationMs: 5000 });
-    }
+    const message = describeFailure(t('error.print.pdf'), err);
+    if (statusEl) statusEl.textContent = message;
+    if (dialogVisible && dialog) dialog.showError(message);
+    else showToast({ message, durationMs: 5000 });
   } finally {
     if (originalDocumentTitle !== null) {
       document.title = originalDocumentTitle;
@@ -795,13 +790,12 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
     );
   } catch (err) {
     restoreStatus = false;
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('[file:print]', msg);
-    if (statusEl) statusEl.textContent = t('command.file.statusEl.text.x2f5125', { p1: msg });
+    const message = describeFailure(t('error.print.preview'), err);
+    if (statusEl) statusEl.textContent = message;
     if (err instanceof PrintPreviewBlockedError) {
       alert(t('command.file.runPrintPreview.message'));
     } else {
-      showToast({ message: t('command.file.runPrintPreview.message.xc4753b', { p1: msg }), durationMs: 5000 });
+      showToast({ message, durationMs: 5000 });
     }
   } finally {
     if (!keepPreviewOpen) surface?.close();

@@ -5,6 +5,7 @@ import type { CompareSession, DiffAnchor, DiffItem } from '@/compare/types';
 import { WasmBridge } from '@/core/wasm-bridge';
 
 import { t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error';
 type CompareSourceDocument = {
   bytes: Uint8Array;
   fileName: string;
@@ -279,9 +280,9 @@ export class CompareResultWindow {
       this.leftStatusEl.textContent = t('dialog.compareResult.leftStatusEl.text.x6941e3');
       this.rightStatusEl.textContent = t('dialog.compareResult.rightStatusEl.text.xf6ad95');
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      this.leftStatusEl.textContent = t('dialog.compareResult.leftStatusEl.text.x822528', { p1: msg });
-      this.rightStatusEl.textContent = t('dialog.compareResult.rightStatusEl.text.x822528', { p1: msg });
+      const message = describeFailure(t('error.compare.page'), e);
+      this.leftStatusEl.textContent = message;
+      this.rightStatusEl.textContent = message;
     }
   }
 
@@ -378,8 +379,7 @@ export class CompareResultWindow {
           statusEl.textContent = t('dialog.compareResult.statusEl.text.x124792', { p1: locShort ? `${locShort} · ` : '', p2: pageLine, p3: contextNote });
           wrap.scrollTop = Math.max(0, marker.offsetTop - Math.floor(wrap.clientHeight * 0.15));
         } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          statusEl.textContent = t('dialog.compareResult.statusEl.text.x85cf7a', { p1: msg });
+          statusEl.textContent = describeFailure(t('error.compare.page'), err);
           marker.style.display = 'none';
         }
       };
@@ -387,8 +387,7 @@ export class CompareResultWindow {
         requestAnimationFrame(draw);
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      statusEl.textContent = t('dialog.compareResult.statusEl.text.x85cf7a', { p1: msg });
+      statusEl.textContent = describeFailure(t('error.compare.page'), e);
       marker.style.display = 'none';
     }
   }

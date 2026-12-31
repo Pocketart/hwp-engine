@@ -24,6 +24,7 @@ import { positionInParentCell, withCellPathTarget } from '@/engine/cell-block-fo
 import { isSameNestedTablePath } from '@/engine/table-bbox-cache';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CellPathEntry, DocumentPosition } from '@/core/types';
+import { showFailure } from '@/ui/failure-toast';
 const inTable = (ctx: EditorContext) => ctx.inTable;
 const inTableOrCellSelection = (ctx: EditorContext) => ctx.inTable || ctx.inCellSelectionMode;
 const hasMultiCellSelection = (ctx: EditorContext) => ctx.hasMultiCellSelection;
@@ -44,7 +45,7 @@ function safeTableOp(fn: () => void, label: string): boolean {
     fn();
     return true;
   } catch (error) {
-    console.error(`[table] ${label} 실패:`, error);
+    showFailure(t('error.action.failed', { p1: label }), error);
     return false;
   }
 }

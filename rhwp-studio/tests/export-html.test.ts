@@ -61,7 +61,7 @@ test('collectDocumentHtml은 한 구역 변환 실패를 전체 내보내기 실
       if (section === 0) throw new Error('section 0 failed');
       return '<p>sec1</p>';
     },
-  })), /구역 1 HTML 변환 실패: section 0 failed/);
+  })), { message: 'Section 1 did not become HTML', cause: new Error('section 0 failed') });
 });
 
 test('collectDocumentHtml은 엔진의 char 단위 문단 길이를 끝 오프셋으로 쓴다', () => {

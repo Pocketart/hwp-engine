@@ -32,12 +32,14 @@ import type {
   FormObjectHitResult,
   LayerNode,
   LayerTextRunOp,
-  PageInfo,
 } from '@/core/types';
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { EditorEditMode } from '@/command/types';
 import { matchShortcut, defaultShortcuts } from '@/command/shortcut-map';
 import type { ContextMenu, ContextMenuItem } from '@/ui/context-menu';
+import { pictureMenuItems } from './picture-context-menu';
+import { pictureWrap } from './picture-wrap';
+import type { ObjectPropsRef } from './object-props';
 import type { CommandPalette } from '@/ui/command-palette';
 import type { CellSelectionRenderer } from './cell-selection-renderer';
 import type { TableObjectRenderer } from './table-object-renderer';
@@ -51,6 +53,10 @@ import * as _table from './input-handler-table';
 import * as _keyboard from './input-handler-keyboard';
 import * as _text from './input-handler-text';
 import * as _picture from './input-handler-picture';
+import { PictureCropMode } from './picture-crop-mode';
+import { readSelectedText, writePlainText } from './plain-text-clipboard';
+import { readClipboardAsPaste } from './clipboard-read';
+import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
 import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
 import type { NavigationKeyInput } from './navigation-keymap';
@@ -70,7 +76,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const DRAG_SCROLL_EDGE_PX = 48;
 const DRAG_SCROLL_MIN_STEP_PX = 2;
 const DRAG_SCROLL_MAX_STEP_PX = 20;
-const PX_TO_HWPUNIT = 75;
+/** The browser has this time to start the paste after its key. A later paste is a usual one. */
+const PLAIN_PASTE_WAIT_MS = 1000;
 const DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS = 120;
 // 최초 입력의 paint 기회를 확보하고 반복 입력이 이 추가 예약 지연을 연장하지 않게 한다.
 const DOCUMENT_PAGINATION_INITIAL_START_DELAY_MS = 100;
@@ -209,48 +216,6 @@ function pickDefined<T extends object, K extends keyof T>(source: T, keys: K[]):
     if (source[key] !== undefined) result[key] = source[key];
   }
   return result;
-}
-
-function availableDropWidthPx(pageInfo: PageInfo, pageX: number): number {
-  const bodyWidth = Math.max(1, pageInfo.bodyRight - pageInfo.bodyLeft);
-  const columns = pageInfo.columns?.filter((column) => column.width > 0) ?? [];
-  if (columns.length === 0) return bodyWidth;
-
-  const containing = columns.find((column) => pageX >= column.x && pageX <= column.x + column.width);
-  if (containing) return Math.min(containing.width, bodyWidth);
-
-  const nearest = columns.reduce((best, column) => {
-    const bestCenter = best.x + best.width / 2;
-    const columnCenter = column.x + column.width / 2;
-    return Math.abs(columnCenter - pageX) < Math.abs(bestCenter - pageX) ? column : best;
-  }, columns[0]);
-  return Math.min(nearest.width, bodyWidth);
-}
-
-function fitDroppedImageSizeRaw(
-  naturalWidth: number,
-  naturalHeight: number,
-  pageInfo: PageInfo | null,
-  pageX: number,
-): { width: number; height: number } {
-  const originalWidth = Math.round(naturalWidth * PX_TO_HWPUNIT);
-  const originalHeight = Math.round(naturalHeight * PX_TO_HWPUNIT);
-  if (!pageInfo || originalWidth <= 0 || originalHeight <= 0) {
-    return { width: originalWidth, height: originalHeight };
-  }
-
-  const maxWidth = Math.floor(availableDropWidthPx(pageInfo, pageX) * PX_TO_HWPUNIT);
-  const maxHeight = Math.floor(
-    Math.max(1, pageInfo.height - pageInfo.marginTop - pageInfo.marginBottom) * PX_TO_HWPUNIT,
-  );
-  const scale = Math.min(1, maxWidth / originalWidth, maxHeight / originalHeight);
-  if (!Number.isFinite(scale) || scale <= 0) {
-    return { width: originalWidth, height: originalHeight };
-  }
-  return {
-    width: Math.max(1, Math.round(originalWidth * scale)),
-    height: Math.max(1, Math.round(originalHeight * scale)),
-  };
 }
 
 function normalizeFormatCopyParaProps(props: Partial<ParaProperties>): Partial<ParaProperties> {
@@ -485,6 +450,9 @@ export class InputHandler {
   private polygonOverlay: HTMLDivElement | null = null;
   private polygonMousePos: { x: number; y: number } | null = null;
 
+  /** The crop of the selected picture. The commands `insert:picture-crop` and `insert:picture-crop-reset` use it. */
+  readonly pictureCrop: PictureCropMode;
+
   // 그림/글상자 핸들 드래그 리사이즈 상태
   private isPictureResizeDragging = false;
   private pictureResizeState: {
@@ -495,6 +463,10 @@ export class InputHandler {
     origHorzOffset?: number;
     origVertOffset?: number;
     pointerMoved?: boolean;
+    /** The last place of the pointer and the state of Shift. */
+    pointer?: _picture.ResizePointer;
+    /** Removes the listeners that follow Shift. */
+    stopShift?: () => void;
     startClientX: number;
     startClientY: number;
     pageIndex: number;
@@ -513,7 +485,9 @@ export class InputHandler {
     startPageY: number;
     grabOffsetX: number;
     grabOffsetY: number;
+    /** The box of the object before its rotation, or the box of the selection. */
     bbox: { x: number; y: number; w: number; h: number };
+    rotationAngle?: number;
     totalDeltaH: number;
     totalDeltaV: number;
     pageIndex: number;
@@ -605,6 +579,8 @@ export class InputHandler {
   private onCompositionEndBound: (event: CompositionEvent) => void;
   private onInputBlurBound: () => void;
   private onCopyBound: (e: ClipboardEvent) => void;
+  /** Until this time, a paste of the browser is one without format. */
+  private plainPasteUntil = 0;
   private onCutBound: (e: ClipboardEvent) => void;
   private onPasteBound: (e: ClipboardEvent) => void;
   private onContextMenuBound: (e: MouseEvent) => void;
@@ -624,6 +600,7 @@ export class InputHandler {
     this.fieldMarker = new FieldMarkerRenderer(container, virtualScroll);
     this.selectionRenderer = new SelectionRenderer(container, virtualScroll);
     this.history = new CommandHistory();
+    this.pictureCrop = this.createPictureCrop();
     this.deferredPaginationRunner = new DeferredPaginationRunner(
       wasm,
       (result) => this.completeResumablePagination(result.pageCount),
@@ -910,6 +887,49 @@ export class InputHandler {
     if (this.cursor.isInTableObjectSelection()) this.renderTableObjectSelection();
   }
 
+  private createPictureCrop(): PictureCropMode {
+    const { container, wasm, eventBus, virtualScroll } = this;
+    const drawSelection = (): void => {
+      if (this.cursor.isInPictureObjectSelection()) this.renderPictureObjectSelection();
+    };
+    const crop = new PictureCropMode({
+      container, wasm, eventBus,
+      zoom: () => this.viewportManager.getZoom(),
+      pageOrigin: (page) => ({
+        x: virtualScroll.getPageLeftResolved(page, container.querySelector('#scroll-content')?.clientWidth ?? 0),
+        y: virtualScroll.getPageOffset(page),
+      }),
+      selectedPicture: () => (this.cursor.isMultiPictureSelection() ? null : this.cursor.getSelectedPictureRef()),
+      boxOf: (ref) => this.findPictureBbox(ref as Parameters<InputHandler['findPictureBbox']>[0]),
+      record: (operationType, change) => {
+        const header = this.cursor.isInHeaderFooter();
+        const inHeader = !!this.cursor.getSelectedPictureRef()?.headerFooter;
+        const position = (inHeader ? null : this.cursor.positionOutsideSelectedPicture()) ?? this.cursor.getPosition();
+        this.executeOperation({
+          kind: 'snapshot',
+          operationType,
+          editContext: header ? {
+            mode: 'headerFooter',
+            sectionIdx: this.cursor.hfSectionIdx,
+            isHeader: this.cursor.headerFooterMode === 'header',
+            applyTo: this.cursor.hfApplyTo,
+            paraIdx: this.cursor.hfParaIdx,
+            charOffset: this.cursor.hfCharOffset,
+            previewPage: this.cursor.hfPreviewPage,
+          } : undefined,
+          operation: (engine) => (change(engine) ? { ...position } : null),
+        });
+      },
+      hideSelection: () => this.pictureObjectRenderer?.clear(),
+      showSelection: drawSelection,
+      focusEditor: () => this.textarea.focus({ preventScroll: true }),
+      sendKey: (event) => { this.textarea.dispatchEvent(new KeyboardEvent(event.type, event)); },
+    });
+    eventBus.on('picture-object-selection-changed', (selected) => { if (!selected) crop.cancel(); });
+    eventBus.on('document-swapped', () => crop.cancel());
+    return crop;
+  }
+
   /** 클릭 이벤트 처리 — hitTest로 커서 배치 */
   private onClick(e: MouseEvent): void {
     this.finishIOSInput();
@@ -989,7 +1009,20 @@ export class InputHandler {
     this.container.style.cursor = 'crosshair';
   }
 
-  /** 외부 파일 드롭 그림 삽입: 한컴처럼 원본 크기, 글자처럼 취급으로 바로 넣는다. */
+  /** Puts a picture into the text at the cursor, instead of the selected text. `false`: the cursor is not in such a text. */
+  insertPictureAtCursor(picture: NewPicture): boolean {
+    if (this.cursor.isInHeaderFooter() || this.cursor.isInFootnote()) return false;
+    this.exitPictureObjectSelectionIfNeeded();
+    const hasSelection = this.cursor.hasSelection();
+    this.executeOperation({ kind: 'snapshot', operationType: 'insertPicture', operation: (wasm: WasmBridge) => {
+      if (hasSelection) this.deleteSelection({ deferRecord: true });
+      return insertPictureInText(wasm, this.cursor.getPosition(), picture);
+    }});
+    this.focusTextarea();
+    return true;
+  }
+
+  /** Puts a picture file into the text at the place where the user drops it, also in a table cell. */
   insertDroppedImageAtClientPoint(
     data: Uint8Array,
     ext: string,
@@ -1017,78 +1050,16 @@ export class InputHandler {
       return { ok: false, error: '그림을 넣을 문단을 찾지 못했습니다.' };
     }
 
-    const sec = hit.sectionIndex;
-    const isTextBoxHit = hit.isTextBox === true;
-    const hasPath = (hit.cellPath?.length ?? 0) > 0 && hit.parentParaIndex !== undefined;
-    const inCell = hasPath && !isTextBoxHit;
-    const inTextBox = hasPath && isTextBoxHit;
-    const paraIdx = (inCell || inTextBox) && hit.parentParaIndex !== undefined
-      ? hit.parentParaIndex
-      : hit.paragraphIndex;
-    const cellPath = (inCell || inTextBox) ? hit.cellPath ?? [] : [];
-    const cellPathJson = cellPath.length > 0 ? JSON.stringify(cellPath) : '';
-    const pageInfo = this.getPageInfoForDrop(pagePoint.pageIdx);
-    const { width, height } = fitDroppedImageSizeRaw(naturalWidth, naturalHeight, pageInfo, pagePoint.pageX);
     const desc =
       `그림입니다.\r\n원본 그림의 이름: ${fileName}\r\n원본 그림의 크기: 가로 ${naturalWidth}pixel, 세로 ${naturalHeight}pixel`;
 
     try {
-      // 삽입 + 인라인 전환을 하나의 스냅샷으로 기록 (Undo 지원, pasteImage 경로와 동일 패턴)
-      let insertError: string | null = null;
+      const picture = { data, ext, naturalWidth, naturalHeight, description: desc };
       this.executeOperation({ kind: 'snapshot', operationType: 'insertPicture', operation: (wasm: WasmBridge) => {
-        const result = wasm.insertPicture(
-          sec,
-          paraIdx,
-          hit.charOffset,
-          cellPathJson,
-          data,
-          width,
-          height,
-          naturalWidth,
-          naturalHeight,
-          ext,
-          desc,
-          undefined,
-          undefined,
-        );
-        if (!result.ok) {
-          insertError = (result as any).error || '삽입 위치 또는 이미지 정보를 확인할 수 없습니다.';
-          return hit;
-        }
-
-        const logicalOffset = typeof result.logicalOffset === 'number'
-          ? result.logicalOffset
-          : hit.charOffset + 1;
-        const cursorAfter: DocumentPosition = inTextBox
-          ? { ...hit, charOffset: logicalOffset }
-          : {
-              sectionIndex: sec,
-              paragraphIndex: result.paraIdx ?? paraIdx,
-              charOffset: logicalOffset,
-            };
-
-        if (inTextBox && cellPath.length > 0) {
-          wasm.setCellPicturePropertiesByPath(
-            sec,
-            paraIdx,
-            cellPath,
-            result.controlIdx,
-            { treatAsChar: true },
-          );
-        } else {
-          wasm.setPictureProperties(
-            sec,
-            result.paraIdx ?? paraIdx,
-            result.controlIdx,
-            { treatAsChar: true },
-          );
-        }
+        const cursorAfter = insertPictureInText(wasm, hit, picture);
         this.cursor.clearSelection();
         return cursorAfter;
       }});
-      if (insertError) {
-        return { ok: false, error: insertError };
-      }
       this.active = true;
       this.focusTextarea();
       return { ok: true };
@@ -1650,14 +1621,6 @@ export class InputHandler {
     return { pageIdx, pageX, pageY };
   }
 
-  private getPageInfoForDrop(pageIdx: number): PageInfo | null {
-    try {
-      return this.wasm.getPageInfo(pageIdx);
-    } catch {
-      return null;
-    }
-  }
-
   /** 화면 좌표에서 각주/미주 내부 hitTest 결과를 반환한다. */
   private footnoteHitTestFromClientPoint(clientX: number, clientY: number): {
     pageIdx: number;
@@ -1996,7 +1959,9 @@ export class InputHandler {
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'separator' },
       { type: 'command', commandId: 'table:caption-toggle', label: t('menu.context.caption') },
       { type: 'separator' },
@@ -2020,7 +1985,12 @@ export class InputHandler {
     }
   }
 
-  /** 그림 객체 선택 컨텍스트 메뉴 항목 */
+  /** The box of an object on its page, in pixels of the page. */
+  getObjectBox(ref: ObjectPropsRef): { pageIndex: number; x: number; y: number; w: number; h: number } | null {
+    return this.findPictureBbox(ref as Parameters<InputHandler['findPictureBbox']>[0]);
+  }
+
+  /** The context menu of a selected object. */
   private getPictureObjectContextMenuItems(): ContextMenuItem[] {
     const ref = this.cursor.getSelectedPictureRef();
 
@@ -2033,10 +2003,23 @@ export class InputHandler {
       ];
     }
 
+    if (ref?.type === 'image') {
+      const props = this.getObjectProperties(ref) as Record<string, unknown>;
+      const cuts = ['cropLeft', 'cropTop', 'cropRight', 'cropBottom'];
+      return pictureMenuItems({
+        wrap: pictureWrap(props),
+        cropped: cuts.some((side) => Number(props[side] ?? 0) !== 0),
+        locked: !!props.locked || !!props.sizeProtect,
+        inBody: !ref.cellPath?.length && !ref.headerFooter,
+      });
+    }
+
     const items: ContextMenuItem[] = [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'separator' },
     ];
     // native 수식과 레거시 hwpeq5 OLE 모두 편집기로 연다. 후자는 클릭 시 native
@@ -2072,8 +2055,7 @@ export class InputHandler {
         { type: 'separator' },
       );
     }
-    // 그림/도형 객체: 캡션 넣기
-    if (ref?.type === 'image' || ref?.type === 'shape') {
+    if (ref?.type === 'shape') {
       items.push(
         { type: 'command', commandId: 'insert:caption-toggle', label: t('menu.context.caption') },
       );
@@ -2091,7 +2073,9 @@ export class InputHandler {
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'command', commandId: 'edit:format-copy' },
       { type: 'command', commandId: 'edit:format-paste' },
       { type: 'separator' },
@@ -2127,7 +2111,9 @@ export class InputHandler {
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
+      { type: 'command', commandId: 'edit:copy-plain' },
       { type: 'command', commandId: 'edit:paste' },
+      { type: 'command', commandId: 'edit:paste-plain' },
       { type: 'command', commandId: 'edit:format-copy' },
       { type: 'command', commandId: 'edit:format-paste' },
       { type: 'command', commandId: 'table:transpose-paste' },
@@ -4648,7 +4634,7 @@ export class InputHandler {
   /** 선택된 그림/글상자의 bbox를 페이지 레이아웃에서 찾는다 */
   private findPictureBbox(
     ref: { sec: number; ppi: number; ci: number; type?: 'image' | 'shape' | 'equation' | 'group' | 'line' | 'ole' },
-  ): { pageIndex: number; x: number; y: number; w: number; h: number } | null {
+  ): { pageIndex: number; x: number; y: number; w: number; h: number; unrotatedW?: number; unrotatedH?: number } | null {
     return _picture.findPictureBbox.call(this, ref);
   }
 
@@ -4693,19 +4679,17 @@ export class InputHandler {
   // ─── 그림 핸들 드래그 리사이즈 ─────────────────────────
 
 
-  /** 드래그 중 실시간 피드백: 핸들 위치를 새 bbox에 맞춰 재렌더 */
-  private updatePictureResizeDrag(e: MouseEvent): void {
+  private schedulePictureResizeDrag(e: _picture.ResizePointer): void {
+    _picture.schedulePictureResizeDrag.call(this, e);
+  }
+
+  private updatePictureResizeDrag(e: _picture.ResizePointer): void {
     _picture.updatePictureResizeDrag.call(this, e);
   }
 
   /** 드래그 완료: 새 크기를 WASM에 반영 */
   private finishPictureResizeDrag(e: MouseEvent): void {
     _picture.finishPictureResizeDrag.call(this, e);
-  }
-
-  /** 드래그 delta로 새 bbox 계산 (page coords) */
-  private calcResizedBbox(e: MouseEvent, zoom: number): { x: number; y: number; width: number; height: number } {
-    return _picture.calcResizedBbox.call(this, e, zoom);
   }
 
   private cleanupPictureResizeDrag(): void {
@@ -4803,9 +4787,19 @@ export class InputHandler {
     }
   }
 
+  /** The new document does not have the header, the footer or the footnote that the user edited. */
+  private leaveSubmodesOfLastDocument(): void {
+    if (this.cursor.isInHeaderFooter()) {
+      this.cursor.exitHeaderFooterMode();
+      emitHeaderFooterModeChanged(this.eventBus, this.cursor);
+    }
+    if (this.cursor.isInFootnote()) this.exitFootnoteModeForBodyNavigation();
+  }
+
   /** 문서 로딩 후 저장된 캐럿 위치에 캐럿을 배치한다 */
   activateWithCaretPosition(): void {
     try {
+      this.leaveSubmodesOfLastDocument();
       const savedPos = this.wasm.getCaretPosition();
       if (savedPos) {
         this.cursor.moveTo(savedPos);
@@ -4850,6 +4844,7 @@ export class InputHandler {
   }
 
   deactivate(): void {
+    this.pictureCrop.cancel();
     this.pointerHover?.reset();
     this.cancelPendingObjectCut?.();
     this.cancelPendingObjectCut = null;
@@ -4903,6 +4898,7 @@ export class InputHandler {
   }
 
   dispose(): void {
+    this.pictureCrop.cancel();
     this.cancelPendingObjectCut?.();
     this.cancelPendingObjectCut = null;
     this.flushDeferredPaginationIfNeeded('before-dispose', false);
@@ -6036,11 +6032,57 @@ export class InputHandler {
     return false;
   }
 
-  /** 붙이기 (커맨드 시스템용 — 컨텍스트 메뉴/도구 상자에서 호출) */
-  performPaste(): boolean {
-    if (this.editMode === 'form') return false;
+  /** Copies the text of the selection without its format. Another copy with a format is then no longer there. */
+  performCopyPlain(): void {
+    const text = readSelectedText.call(this);
+    if (!/[^\t\n]/.test(text)) {
+      showToast({ message: t('command.edit.copyPlain.empty') });
+      return;
+    }
     this.focusTextarea();
-    return document.execCommand('paste');
+    writePlainText(text);
+    this.wasm.clearClipboard();
+  }
+
+  /**
+   * The paste command of the menus. An extension can start the paste of the browser, a web page reads the clipboard.
+   * With `plain`, only the text goes into the document. It gets the format of the text at the caret.
+   */
+  performPaste(plain = false): void {
+    if (this.editMode === 'form') return;
+    this.focusTextarea();
+    this.nextPasteIsPlain(plain);
+    if (document.execCommand('paste')) return;
+    readClipboardAsPaste(navigator.clipboard).then((event) => {
+      this.nextPasteIsPlain(plain);
+      this.onPasteBound(event);
+    }, (err) => {
+      console.warn('[InputHandler] The clipboard cannot be read:', err);
+      showToast({
+        message: t(plain ? 'command.edit.pastePlain.blocked' : 'command.edit.paste.blocked'), durationMs: 5000,
+      });
+    });
+  }
+
+  /** The key of a paste without format. The browser then starts a paste. Safari does not, it has another key for it. */
+  expectPlainPaste(event: KeyboardEvent): void {
+    if (/^Apple/.test(navigator.vendor)) {
+      event.preventDefault();
+      this.performPaste(true);
+      return;
+    }
+    this.nextPasteIsPlain(true);
+  }
+
+  private nextPasteIsPlain(plain: boolean): void {
+    this.plainPasteUntil = plain ? performance.now() + PLAIN_PASTE_WAIT_MS : 0;
+  }
+
+  /** Tells if the paste that comes now is one without format. The next paste is again a usual one. */
+  private takePlainPaste(): boolean {
+    const plain = performance.now() < this.plainPasteUntil;
+    this.plainPasteUntil = 0;
+    return plain;
   }
 
   /** 잘라내기 (커맨드 시스템용 — 컨텍스트 메뉴/도구 상자에서 호출) */

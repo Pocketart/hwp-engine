@@ -10,6 +10,7 @@ mod bullet_create;
 mod cell_background_image;
 mod cell_edit_pages;
 mod clipboard;
+mod clipboard_text;
 mod clone_identity;
 // 덧말·글자 겹침 넣기와 고치기.
 mod compose_controls;
@@ -32,6 +33,7 @@ mod formatting_runs;
 mod header_footer_ops;
 mod html_import;
 mod master_page_ops;
+mod new_text;
 mod numbering_char_shape;
 mod numbering_define;
 mod numbering_restart;

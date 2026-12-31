@@ -4917,9 +4917,24 @@ impl DocumentCore {
                         }
                         None => String::new(),
                     };
+                    // The box of a turned picture is the box around it. The editor also needs the
+                    // size before the rotation, to draw the selection on the picture itself.
+                    let unrotated = if image_node.transform.rotation == 0.0 {
+                        String::new()
+                    } else {
+                        let own = crate::renderer::image_geometry::pre_rotation_bbox(
+                            &node.bbox,
+                            image_node.transform,
+                            image_node.pre_rotation_ratio,
+                        );
+                        format!(
+                            ",\"unrotatedW\":{:.3},\"unrotatedH\":{:.3}",
+                            own.width, own.height
+                        )
+                    };
                     controls.push(format!(
-                        "{{\"type\":\"image\",\"x\":{:.1},\"y\":{:.1},\"w\":{:.1},\"h\":{:.1}{}{}{}{}{}{}{}}}",
-                        node.bbox.x, node.bbox.y, node.bbox.width, node.bbox.height,
+                        "{{\"type\":\"image\",\"x\":{:.1},\"y\":{:.1},\"w\":{:.1},\"h\":{:.1}{}{}{}{}{}{}{}{}}}",
+                        node.bbox.x, node.bbox.y, node.bbox.width, node.bbox.height, unrotated,
                         doc_coords, wrap_str, hf_str, cell_str, outer_table_str, cell_path_str, layer_str
                     ));
                     return;

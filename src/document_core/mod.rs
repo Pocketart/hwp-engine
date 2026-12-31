@@ -391,6 +391,8 @@ pub struct DocumentCore {
     pub(crate) measured_tables: Vec<Vec<MeasuredTable>>,
     /// True for a section that needs new pages.
     pub(crate) dirty_sections: Vec<bool>,
+    /// The alignment of the text in new documents and new objects. It is left. `None`: as Hancom's program does it.
+    pub(crate) new_text_alignment: Option<crate::model::style::Alignment>,
     /// The section of an edit that cannot move text, while this edit runs.
     pub(crate) paint_only_section: Option<usize>,
     /// The layout after an undo. The lines of the snapshot already have the heights of their tables.
@@ -897,6 +899,7 @@ impl DocumentCore {
             print_job_context: None,
             measured_tables: Vec::new(),
             dirty_sections: Vec::new(),
+            new_text_alignment: Some(crate::model::style::Alignment::Left),
             paint_only_section: None,
             restores_snapshot: false,
             section_carries: Default::default(),

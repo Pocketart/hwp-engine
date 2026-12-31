@@ -1,0 +1,81 @@
+/**
+ * No command of the old page is lost, and each one is in a menu.
+ *
+ * The toolbar can change its tools. The menus have all of them, with the names and the keys of Hancom's program.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const html = readFileSync(join(root, 'index.html'), 'utf8');
+const menus = html.slice(html.indexOf('<nav id="menu-bar"'), html.indexOf('</nav>'));
+const commandsOf = (markup: string) => new Set(Array.from(markup.matchAll(/data-cmd="([^"]+)"/g), (match) => match[1]));
+
+/** All commands of the page before the new interface: its menus and both rows of tools. */
+const OLD_PAGE: Record<string, string> = {
+  edit: `
+    compare-documents copy cut delete document-history find find-again find-replace format-copy format-paste
+    goto paste redo select-all undo`,
+  file: `
+    about export-doc export-html new-doc open page-setup print print-to-pdf save save-as save-as-hwp
+    save-as-hwpx`,
+  format: `
+    align-center align-distribute align-justify align-left align-right bold bullet-shape char-shape
+    font-size-decrease font-size-increase italic level-decrease level-increase line-spacing-decrease
+    line-spacing-increase object-properties para-num-shape para-shape style-dialog toggle-numbering underline`,
+  insert: `
+    bookmark caption-bottom caption-lb caption-lm caption-lt caption-none caption-rb caption-rm caption-rt
+    caption-top comment endnote endnote-shape equation field flip-horz flip-vert footnote hyperlink image
+    memo-here note-close para-band picture-crop picture-crop-reset picture-delete picture-props rotate-ccw
+    rotate-cw shape symbols textbox`,
+  page: `
+    apply-hf-template break col-1 col-2 col-3 col-left col-right col-settings column-break footer-create
+    header-create headerfooter-close headerfooter-delete headerfooter-next headerfooter-prev hide-current
+    insert-field-filename insert-field-pagenum insert-field-totalpage new-page-num page-border section-settings
+    setup`,
+  table: `
+    block-avg block-formula block-product block-sum border-each border-one cell-height-equal cell-merge
+    cell-props cell-split cell-width-equal create decimal-add decimal-remove delete-row-col insert-row-col
+    thousand-sep transpose-copy transpose-paste`,
+  tool: `
+    options`,
+  view: `
+    border-transparent ctrl-mark grid-settings memo-guides memo-list memo-visibility para-mark skin-default
+    skin-flat skin-oldschool theme-dark theme-light theme-system toggle-clip toggle-grid toolbox-basic
+    toolbox-format zoom-100 zoom-125 zoom-150 zoom-200 zoom-300 zoom-50 zoom-500 zoom-75 zoom-dialog
+    zoom-fit-page zoom-fit-width zoom-in zoom-out`,
+};
+/** The old row of formats had these without a command. */
+const OLD_FORMATS = 'bold italic underline strikethrough emboss engrave outline superscript subscript align-split toggle-bullet';
+
+test('each command of the old page is in a menu', () => {
+  const now = commandsOf(menus);
+  const old = [
+    ...Object.entries(OLD_PAGE).flatMap(([group, names]) => names.trim().split(/\s+/).map((name) => `${group}:${name}`)),
+    ...OLD_FORMATS.split(' ').map((name) => `format:${name}`),
+  ];
+  assert.equal(new Set(old).size, 153 + 8 /* bold, italic and underline are in both */, 'the list of the old page is complete');
+  assert.deepEqual(old.filter((id) => !now.has(id)), []);
+});
+
+test('each command of the page exists', () => {
+  const folder = join(root, 'src/command/commands');
+  const source = readdirSync(folder).map((file) => readFileSync(join(folder, file), 'utf8')).join('\n');
+  const missing = [...commandsOf(html)].filter((id) => {
+    const [group, name] = id.split(':');
+    // view.ts and table.ts make some commands from a prefix, for example view:zoom-125
+    return !source.includes(`'${id}'`) && !source.includes(`\`${group}:${name.split('-')[0]}-`);
+  });
+  assert.deepEqual(missing, []);
+});
+
+test('each text of the page is in both languages', async () => {
+  const ko = (await import('../src/i18n/locales/ko.ts')).default as Record<string, string>;
+  const en = (await import('../src/i18n/locales/en.ts')).default as Record<string, string>;
+  const keys = Array.from(html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g), (match) => match[1]);
+  assert.deepEqual(keys.filter((key) => !ko[key] || !en[key]), []);
+  assert.deepEqual([...new Set(keys)].filter((key) => /[가-힣]/.test(en[key]) && !/font|sample|Size|Lang/.test(key)), []);
+});

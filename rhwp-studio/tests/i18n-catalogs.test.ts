@@ -35,9 +35,9 @@ test('the check finds each kind of fault', () => {
   assert.deepEqual(missingKeys(original, { a: 'x' }), ['b', 'c']);
 });
 
-test('only samples of letters are Korean in the English catalog', () => {
+test('only samples of letters and the name of a style are Korean in the English catalog', () => {
   const words = Object.values(english).flatMap((text) => text.match(/[\uac00-\ud7a3]{2,}/g) ?? []);
-  assert.deepEqual([...new Set(words)], ['한글']);
+  assert.deepEqual([...new Set(words)], ['한글', '개요']);
 });
 
 test('a catalog imports nothing, because the main file waits for it', () => {

@@ -6,7 +6,7 @@ import en from '../src/i18n/locales/en.ts';
 import ko from '../src/i18n/locales/ko.ts';
 
 // [#5852] 본문 우클릭 메뉴 문구는 커맨드 레지스트리 라벨이나 menu.context.* 키에서만 온다.
-const sources = ['input-handler.ts', 'input-handler-mouse.ts']
+const sources = ['input-handler.ts', 'input-handler-mouse.ts', 'picture-context-menu.ts']
   .map((name) => readFileSync(new URL(`../src/engine/${name}`, import.meta.url), 'utf8'));
 
 test('우클릭 메뉴 label 에 한국어를 직접 쓰지 않는다', () => {

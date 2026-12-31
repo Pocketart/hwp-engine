@@ -15,10 +15,11 @@ const selectMemo = (page, id) => page.click('[data-memo-dialog] [data-memo-choic
 const activeMemo = '[data-memo-dialog] [role="option"][aria-selected="true"]';
 const newMemo = '[data-memo-dialog] [data-memo-choice=""]';
 const deleteMemo = page => page.click('[data-memo-dialog] .memo-delete');
-const memoMenu = '.menu-item[data-menu="view"] .md-memo-sub';
+const memoMenu = '.menu-item[data-menu="view"] .md-sub[data-sub="memo"]';
+const memoMenuOpen = page => page.$eval(memoMenu, menu => menu.classList.contains('open'));
 const openMemoMenu = async page => {
   await page.click('.menu-item[data-menu="view"] .menu-title');
-  await page.hover(memoMenu + ' > summary');
+  await page.hover(memoMenu);
   await page.waitForSelector(memoMenu + ' > .md-sub-panel', { visible: true });
 };
 const toggleMemoView = async (page, cmd) => {
@@ -311,7 +312,7 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   const beforePreview = await saveBytes();
   await page.waitForSelector('.memo-margin', { visible: true });
   await page.waitForFunction(() => document.querySelectorAll('.memo-card').length === 3);
-  assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-pressed')), 'true');
+  assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-checked')), 'true');
   await page.waitForFunction(() => document.querySelectorAll('.memo-margin-guides polyline').length === 3);
   const geometry = () => page.evaluate(() => {
     const viewport = document.querySelector('#scroll-container').getBoundingClientRect();
@@ -332,12 +333,12 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   await page.click('.memo-margin-close');
   await page.waitForSelector('.memo-margin', { hidden: true });
   await page.waitForFunction(() => !document.querySelector('.memo-margin-guides polyline, .memo-highlight-layer span'));
-  assert.equal(await page.$eval('[data-cmd="view:memo-visibility"]', item => item.getAttribute('aria-pressed')), 'false');
-  assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-pressed')), 'true');
+  assert.equal(await page.$eval('[data-cmd="view:memo-visibility"]', item => item.getAttribute('aria-checked')), 'false');
+  assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-checked')), 'true');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'scroll-container');
   await toggleMemoView(page, 'view:memo-visibility');
   await page.waitForFunction(() => document.querySelectorAll('.memo-margin-guides polyline').length === 3);
-  assert.equal(await page.$eval('[data-cmd="view:memo-visibility"]', item => item.getAttribute('aria-pressed')), 'true');
+  assert.equal(await page.$eval('[data-cmd="view:memo-visibility"]', item => item.getAttribute('aria-checked')), 'true');
   await toggleMemoView(page, 'view:memo-guides');
   await toggleMemoView(page, 'view:memo-visibility');
   await page.waitForSelector('.memo-margin', { hidden: true });
@@ -656,6 +657,9 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   assert.equal((await state(page)).length, 3);
   console.log('  빠른 메뉴 본문·셀 위치, 인라인 회신 및 강조·숨기기');
 
+  // The message of an earlier step lies over the lower left corner. A very small window has no other place for it.
+  await page.$$eval('#rhwp-toast-container button', buttons => buttons.forEach(button => button.click()));
+  await page.waitForFunction(() => !document.querySelector('#rhwp-toast-container')?.childElementCount);
   const desktop = page.viewport();
   for (const width of [320, 390, 600]) {
     await page.setViewport({ ...desktop, width, height: 568 });
@@ -663,8 +667,8 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
     const menuGeometry = await page.$eval(memoMenu, menu => {
       const dropdown = menu.closest('.menu-dropdown').getBoundingClientRect();
       const panel = menu.querySelector('.md-sub-panel').getBoundingClientRect();
-      return menu.open && dropdown.left >= 0 && dropdown.right <= innerWidth
-        && dropdown.bottom <= innerHeight && panel.left >= dropdown.left && panel.right <= dropdown.right
+      return menu.classList.contains('open') && [dropdown, panel].every(box => box.left >= 0
+        && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
         && menu.querySelectorAll('[data-cmd]').length === 3;
     });
     assert.equal(menuGeometry, true, width + 'px에서 메모 하위 메뉴가 화면 안에 들어간다');
@@ -695,19 +699,19 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   }
   await page.setViewport(desktop);
   await page.click('.menu-item[data-menu="view"] .menu-title');
-  assert.equal(await page.$eval(memoMenu, menu => menu.open), false);
-  await page.hover(memoMenu + ' > summary');
+  assert.equal(await memoMenuOpen(page), false);
+  await page.hover(memoMenu);
   await page.waitForSelector(memoMenu + ' > .md-sub-panel', { visible: true });
-  await page.click(memoMenu + ' > summary');
+  await page.click(memoMenu + ' > .md-label');
   await page.hover(memoMenu + ' [data-cmd="view:memo-list"]');
-  assert.equal(await page.$eval(memoMenu, menu => menu.open), true, '포인터를 하위 항목으로 옮겨도 열려 있다');
+  assert.equal(await memoMenuOpen(page), true, '포인터를 하위 항목으로 옮겨도 열려 있다');
   await page.hover('.menu-item[data-menu="view"] [data-cmd="view:toggle-clip"]');
   await page.waitForSelector(memoMenu + ' > .md-sub-panel', { hidden: true });
-  await page.focus(memoMenu + ' > summary');
+  await page.focus(memoMenu);
   await page.keyboard.press('Enter');
-  assert.equal(await page.$eval(memoMenu, menu => menu.open), true);
+  assert.equal(await memoMenuOpen(page), true);
   await page.keyboard.press('Escape');
-  assert.equal(await page.$eval(memoMenu, menu => menu.open), false);
+  assert.equal(await memoMenuOpen(page), false);
   console.log('  보기 메모 하위 메뉴, 320·390·600px 목록·카드 줄바꿈, 호버와 키보드 펼치기');
 
   const replyButton = card + ' .memo-reply-open';
@@ -819,7 +823,7 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   await createNewDocument(page);
   await loadApp(page, '?lang=en');
   await createNewDocument(page);
-  assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-pressed')), 'false');
+  assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-checked')), 'false');
   await open(page);
   assert.equal(await page.$eval('[data-cmd="insert:comment"] .md-label', el => el.textContent), 'List of comments');
   assert.equal(await page.$eval('[data-memo-dialog]', el => el.getAttribute('aria-label')), 'Comment');

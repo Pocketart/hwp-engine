@@ -27,6 +27,13 @@ import { sanitizeOfficeHtmlForCore } from './office-html-sanitize';
 import { scrollByPageStep, type PageScrollDirection } from '@/view/page-scroll';
 import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { readTableCellInfosByPath, withCellPathTarget } from './cell-block-format';
+import { insertPictureInText, pasteCopiedPictureInText } from './picture-into-text';
+import { readPictureFile } from '@/core/picture-file';
+import { showToast } from '@/ui/toast';
+import { t } from '@/i18n/index';
+import {
+  pasteTextInFootnote, pasteTextWithoutFormat, textWithoutObjectName,
+} from './plain-text-clipboard';
 
 const RHWP_CLIPBOARD_MARKER_RE = /<!--\s*rhwp-studio-clipboard:([A-Za-z0-9._:-]+)\s*-->/;
 const PAGINATION_BOUNDARY_KEYS = new Set([
@@ -786,6 +793,20 @@ export function onKeyDown(this: any, e: KeyboardEvent): void {
   if (this._imeNavigationGuard?.consume(e)) {
     e.preventDefault();
     return;
+  }
+
+  // These two keys do the same in each mode of the editor, thus before the modes take the key.
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
+    const command = matchShortcut(e, defaultShortcuts);
+    if (command === 'edit:copy-plain') {
+      e.preventDefault();
+      this.dispatcher?.dispatch(command);
+      return;
+    }
+    if (command === 'edit:paste-plain') {
+      this.expectPlainPaste(e);
+      return;
+    }
   }
 
   // 그림 이동 예비선만 움직인 상태는 문서 수정 없이 취소한다.
@@ -2125,10 +2146,17 @@ export function onCut(this: any, e: ClipboardEvent): void {
 
 
 export function onPaste(this: any, e: ClipboardEvent): void {
+  const plain = this.takePlainPaste?.() === true;
   if (!this.active) return;
   e.preventDefault();
   if (this.cursor.hasSelection() && this.canDeleteSelectionInFormMode?.() === false) return;
   if (this.isFormMode?.()) return;
+  const copiedText = e.clipboardData?.getData('text/plain') || '';
+  const text = plain ? textWithoutObjectName(this.wasm, copiedText) : copiedText;
+  if (plain && !text) {
+    showToast({ message: t('command.edit.pastePlain.empty') });
+    return;
+  }
 
   // 개체/표 선택 모드 해제 후 붙여넣기 진행
   if (this.cursor.isInPictureObjectSelection()) {
@@ -2147,7 +2175,6 @@ export function onPaste(this: any, e: ClipboardEvent): void {
   const pos = this.cursor.getPosition();
   const clipboardData = e.clipboardData;
   const html = clipboardData?.getData('text/html') || '';
-  const text = clipboardData?.getData('text/plain') || '';
   const rtf = clipboardData?.getData('text/rtf') || '';
   // HF는 이번 이슈에서 rich clipboard round-trip을 만들지 않는다. 내부 marker/HTML이
   // 있어도 시스템 plain text를 코어의 원자 범위 primitive로 삽입·치환한다.
@@ -2160,12 +2187,22 @@ export function onPaste(this: any, e: ClipboardEvent): void {
     }
     return;
   }
+  // The cursor of the body is not in the footnote, thus the other ways put the text into the body.
+  if (this.cursor.isInFootnote()) {
+    if (text) pasteTextInFootnote.call(this, text);
+    return;
+  }
+  if (plain) {
+    if (this.cursor.isInCellSelectionMode()) this.exitCellSelectionMode();
+    pasteTextWithoutFormat.call(this, text, hasSelection);
+    return;
+  }
   const hasCurrentInternalMarker = hasCurrentRhwpClipboardMarker(this, html);
   const internalClipboardText = this.wasm.getClipboardText?.() || '';
   const hasMatchingInternalControlText =
     this.wasm.clipboardHasControl?.() === true &&
     !!internalClipboardText &&
-    text === internalClipboardText;
+    text.replace(/\r\n/g, '\n') === internalClipboardText;
   const useInternalClipboard =
     this.wasm.hasInternalClipboard() &&
     (!clipboardData || hasCurrentInternalMarker || hasMatchingInternalControlText);
@@ -2174,11 +2211,13 @@ export function onPaste(this: any, e: ClipboardEvent): void {
   // 이미지 컨트롤은 브라우저가 marker 없는 plain text만 paste 이벤트에 넘기는 경우가 있어
   // 현재 내부 컨트롤의 표시 텍스트와 일치하면 같은 rhwp 복사로 판단한다.
   if (useInternalClipboard) {
-    // 컨트롤(개체) 붙여넣기 — 본문에서만 허용
+    // In the body, a copied object gets a paragraph of its own. A picture in the text stays in the text.
     if (this.wasm.clipboardHasControl() && pos.parentParaIndex === undefined) {
       this.executeOperation({ kind: 'snapshot', operationType: 'pasteControl', operation: (wasm: WasmBridge) => {
         if (hasSelection) this.deleteSelection({ deferRecord: true });
         const p = this.cursor.getPosition();
+        const afterPicture = pasteCopiedPictureInText(wasm, p);
+        if (afterPicture) return afterPicture;
         const result = wasm.pasteControl(p.sectionIndex, p.paragraphIndex, p.charOffset);
         const parsed = JSON.parse(result);
         if (parsed.ok) {
@@ -2199,6 +2238,8 @@ export function onPaste(this: any, e: ClipboardEvent): void {
       this.pastedFieldEndOutsidePending = false;
       if (hasSelection) this.deleteSelection({ deferRecord: true });
       const p = this.cursor.getPosition();
+      const afterPicture = pasteCopiedPictureInText(wasm, p);
+      if (afterPicture) return afterPicture;
       let result: string;
       if (isNestedCellPosition(p)) {
         result = wasm.pasteInternalInCellByPath(
@@ -2372,61 +2413,13 @@ function pasteExternalHtml(this: any, html: string, text: string, hasSelection: 
   }
 }
 
-/** 클립보드의 이미지 파일을 커서 위치에 삽입한다. */
+/** Puts the picture of the clipboard into the text at the caret, also in a table cell. */
 async function pasteImageFile(this: any, file: File, hasSelection: boolean): Promise<void> {
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
-    const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-
-    // 이미지 크기 측정
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    try {
-      img.src = url;
-      await img.decode();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-
-    // px → HWPUNIT (1px = 75 HWPUNIT at 96 DPI)
-    let wHwp = Math.round(img.naturalWidth * 75);
-    let hHwp = Math.round(img.naturalHeight * 75);
-
-    // 열 폭 초과 시 비례 축소
-    const pos = this.cursor.getPosition();
-    try {
-      const pageDef = this.wasm.getPageDef(pos.sectionIndex);
-      const colWidth = pageDef.width - pageDef.marginLeft - pageDef.marginRight;
-      if (wHwp > colWidth) {
-        const ratio = colWidth / wHwp;
-        wHwp = Math.round(colWidth);
-        hHwp = Math.round(hHwp * ratio);
-      }
-    } catch { /* 페이지 정보 없으면 그대로 */ }
-
-    const natW = img.naturalWidth;
-    const natH = img.naturalHeight;
-
-    // 스냅샷으로 삽입 (Undo 지원)
+    const picture = await readPictureFile(file);
     this.executeOperation({ kind: 'snapshot', operationType: 'pasteImage', operation: (wasm: WasmBridge) => {
-      if (hasSelection) this.deleteSelection();
-      const p = this.cursor.getPosition();
-      // 표 셀 안 paste (#1151): floating picture 분기 — parentParaIndex + cellPath 전달.
-      const inCell = (p.cellPath?.length ?? 0) > 0 && p.parentParaIndex !== undefined;
-      const paraForCall = inCell ? p.parentParaIndex! : p.paragraphIndex;
-      const cellPathJson = inCell ? JSON.stringify(p.cellPath) : '';
-      const result = wasm.insertPicture(
-        p.sectionIndex, paraForCall, p.charOffset,
-        cellPathJson, data, wHwp, hHwp, natW, natH, ext, '',
-      );
-      if (result.ok) {
-        return {
-          sectionIndex: p.sectionIndex,
-          paragraphIndex: result.paraIdx + 1,
-          charOffset: 0,
-        } as DocumentPosition;
-      }
-      return p;
+      if (hasSelection) this.deleteSelection({ deferRecord: true });
+      return insertPictureInText(wasm, this.cursor.getPosition(), picture);
     }});
   } catch (err) {
     console.warn('[InputHandler] 클립보드 이미지 삽입 실패:', err);

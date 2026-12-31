@@ -23,6 +23,8 @@ import { inspectFontSymbols } from './wasm-font-symbol-coverage';
 import { hasPdfImportCapability } from './pdf-import-capability';
 import { createDocumentForBytes } from './pdf-import-layout';
 import { userSettings } from './user-settings';
+import type { CropCuts, PictureCropValues } from '../engine/picture-crop.ts';
+import type { ObjectPropsRef } from '../engine/object-props';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import type { DocumentInfo, PageInfo, PageDef, SectionDef, PageBorderFillSettings, EndnoteShapeSettings, NoteEditInfo, CursorRect, HitTestResult, BodyFootnoteMarkerHit, FootnoteAtCursorResult, DeleteFootnoteResult, LineInfo, TableDimensions, CellInfo, CellBbox, CellProperties, TableProperties, DocumentPosition, MoveVerticalResult, SelectionRect, CharProperties, ParaProperties, CellPathEntry, CellPathLike, NavContextEntry, FieldInfoResult, BookmarkInfo, ControlPlace, NearestControl, LayerRenderProfile, PageLayerTree, CanvasKitDocumentPreflight } from './types';
@@ -1157,6 +1159,11 @@ export class WasmBridge {
 
   getSectionCount(): number {
     return this.doc?.getSectionCount() ?? 0;
+  }
+
+  /** The headings with an outline number of Hancom's program. Pages count from 1. */
+  getOutlineNavigation(): import('@/view/document-outline').Heading[] {
+    return this.doc ? JSON.parse(this.doc.getOutlineNavigation()).outline : [];
   }
 
   getPageInfo(pageNum: number): PageInfo {
@@ -3097,22 +3104,16 @@ export class WasmBridge {
   }
 
   /**
-   * 커서 위치에 그림을 삽입한다.
+   * Inserts a picture into the text at `charOffset`. With a place on the paper, in HWPUNIT, the picture floats there.
    *
-   * @param cellPathJson 표 셀 안 삽입 시 cellPath JSON (#1151).
-   *   빈 문자열 또는 `'[]'` 면 본문 sibling floating picture 삽입
-   *   (한컴 정합, treat_as_char=false). 비어있지 않으면 셀 영역에 floating
-   *   picture 삽입 (tac=false, wrap=Square, Page-relative offset). 셀 자체는
-   *   비어있는 채로 유지되어 클릭 시 cursor 가 정상 동작한다.
-   *   예: `JSON.stringify([{controlIndex:0, cellIndex:2, cellParaIndex:0}])`
+   * `cellPathJson` names a table cell or a text box, for example `[{"controlIndex":0,"cellIndex":2,"cellParaIndex":0}]`.
+   * An empty string is the body.
    */
   insertPicture(sec: number, paraIdx: number, charOffset: number,
                 cellPathJson: string,
                 imageData: Uint8Array, width: number, height: number,
                 naturalWidthPx: number, naturalHeightPx: number,
                 extension: string, description: string = '',
-                // [Task #1151 v8 결함 C] 사용자 클릭/드래그 paper-relative 좌표 (HU).
-                // 셀 floating 분기에서 사용. undefined 면 셀 좌상단 default (기존 동작).
                 paperOffsetXHu?: number, paperOffsetYHu?: number): { ok: boolean; paraIdx: number; controlIdx: number; logicalOffset?: number } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse((this.doc as any).insertPicture(
@@ -3120,6 +3121,21 @@ export class WasmBridge {
       width, height, naturalWidthPx, naturalHeightPx, extension, description,
       paperOffsetXHu, paperOffsetYHu,
     ));
+  }
+
+  /** Puts a picture into the text at the caret. The path is empty for the body. The result has the caret after it. */
+  insertInlinePicture(sec: number, para: number, cellPath: CellPathLike, caret: number, image: Uint8Array,
+                      naturalWidthPx: number, naturalHeightPx: number, extension: string,
+                      description: string): { ok: boolean; paraIdx: number; controlIdx: number; logicalOffset: number } {
+    if (!this.doc) throw new Error('The document is not open');
+    return JSON.parse(this.doc.insertInlinePicture(
+      sec, para, JSON.stringify(cellPath), caret, image, naturalWidthPx, naturalHeightPx, extension, description));
+  }
+
+  /** Puts the copied picture into the text at the caret. There is no `logicalOffset` in the result if that is not possible. */
+  pastePictureInText(sec: number, para: number, cellPath: CellPathLike, caret: number): { ok: boolean; logicalOffset?: number } {
+    if (!this.doc) throw new Error('The document is not open');
+    return JSON.parse(this.doc.pastePictureInText(sec, para, JSON.stringify(cellPath), caret));
   }
 
   /** 띄운 그림을 다른 문단·셀 문단으로 옮겨 붙인다 (다른 쪽으로 끌어 놓기). 셀 경로 `[]` 는 본문. */
@@ -3426,7 +3442,7 @@ export class WasmBridge {
     para: number,
     ci: number,
     operation: string,
-  ): { ok: boolean; zOrder?: number; moves?: { ppi: number; ci: number; before: number; after: number; kind?: 'equation' }[] } {
+  ): { ok: boolean; zOrder?: number; moves?: { ppi: number; ci: number; before: number; after: number; kind?: 'equation' | 'picture' }[] } {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.changeShapeZOrder(sec, para, ci, operation));
   }
@@ -3780,6 +3796,10 @@ export class WasmBridge {
   hasInternalClipboard(): boolean {
     if (!this.doc) return false;
     return this.doc.hasInternalClipboard();
+  }
+
+  clearClipboard(): void {
+    this.doc?.clearClipboard();
   }
 
   getClipboardText(): string {
@@ -4264,6 +4284,37 @@ export class WasmBridge {
   discardPictureTransform(id: number): void {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     (this.doc as any).discardPictureTransform(id);
+  }
+
+  /** The full size and the crop of a picture, or the reason why it cannot get a crop. */
+  getPictureCrop(target: ObjectPropsRef): PictureCropValues | { reason: string } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getPictureCrop(JSON.stringify(target)));
+  }
+
+  /** The full picture, also its cropped parts, in a format that a browser can show. */
+  getPictureCropImage(target: ObjectPropsRef): Uint8Array {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return this.doc.getPictureCropImage(JSON.stringify(target));
+  }
+
+  /** Cuts a picture. `shownWidth` and `shownHeight` are its size on the page in HWPUNIT. */
+  cropPicture(
+    target: ObjectPropsRef,
+    crop: CropCuts & { shownWidth?: number; shownHeight?: number },
+  ): { ok: boolean; changed: boolean } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.cropPicture(JSON.stringify(target), JSON.stringify(crop)));
+  }
+
+  /** Gives a picture another image. The new image keeps its ratio and fits in the old frame. */
+  replacePicture(
+    target: ObjectPropsRef,
+    image: Uint8Array,
+    about: { width: number; height: number; extension: string; description?: string },
+  ): { ok: boolean } {
+    if (!this.doc) throw new Error('The document is not open');
+    return JSON.parse(this.doc.replacePicture(JSON.stringify(target), JSON.stringify(about), image));
   }
 
   saveSnapshot(): number {

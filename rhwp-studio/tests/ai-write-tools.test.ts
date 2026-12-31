@@ -569,12 +569,12 @@ test('그림: 파일을 받기 전에는 적용하지 않고, 본문 폭 안에�
   assert.throws(() => proposal.apply(), refused(/did not choose/));
   proposal.file!.provide({ name: 'logo.png', bytes: new Uint8Array(10), extension: 'png', naturalWidth: 400, naturalHeight: 200 });
   proposal.apply();
-  assert.deepEqual(d.calls, ['picture 0 9  10B 11339x5670 400x200 png', 'picture-props 0 4 {"treatAsChar":true}']);
+  assert.deepEqual(d.calls, ['picture 0 9  10B 11339x5670 400x200 png']);
   // 너비를 안 주면 원본 크기(400px = 30000 HWPUNIT)가 본문 폭(A4 − 좌우 18mm = 49324)보다 작아 그대로
   const natural = prepareWrite(d.host, call('insert_picture', { position: 'end' }));
   natural.file!.provide({ name: 'a.jpg', bytes: new Uint8Array(5), extension: 'jpg', naturalWidth: 400, naturalHeight: 100 });
   natural.apply();
-  assert.match(d.calls.at(-2)!, / 30000x7500 /);
+  assert.match(d.calls.at(-1)!, / 30000x7500 /);
 });
 
 test('글상자·도형은 앵커 문단 뒤 전용 빈 문단에, 앵커 바로 아래 「위아래」 배치로(글자처럼 두면 엔진이 줄 밖에 그린다)', () => {

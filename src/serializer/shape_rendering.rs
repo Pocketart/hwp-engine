@@ -56,7 +56,8 @@ fn has_explicit_rendering_matrix(attr: &ShapeComponentAttr) -> bool {
         || attr.render_ty.abs() > EPSILON
 }
 
-fn shape_scale_matrix(attr: &ShapeComponentAttr) -> [f64; 6] {
+/// The change from the original size of an object to its shown size, with its flips.
+pub(crate) fn shape_scale_matrix(attr: &ShapeComponentAttr) -> [f64; 6] {
     let sx = if attr.original_width > 0 && attr.current_width > 0 {
         attr.current_width as f64 / attr.original_width as f64
     } else {

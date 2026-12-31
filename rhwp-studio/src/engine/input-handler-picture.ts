@@ -4,8 +4,13 @@
 import { ResizeObjectCommand } from './command';
 import type { ObjectResizeTarget } from './command';
 import { PictureResizeJournal } from './picture-resize-journal';
-import { computeArrowResize, MIN_SIZE_HWP, type ArrowKey } from './picture-resize';
+import {
+  computeArrowResize, dragKeepsRatio, getRotatedCursor, MIN_SIZE_HWP, resizedBox, resizedMemberProps,
+  resizedPictureSize, resizedTurnedPicture, resizeRecord, smallestRatioScale, unrotatedBox,
+  type ArrowKey, type ResizedBox, type ResizedProps,
+} from './picture-resize';
 import { computeRotationRecord } from './object-drag-record';
+import { t } from '../i18n/index.ts';
 import {
   exactSelectedControlLayoutPages,
   isMasterPageDecoration,
@@ -322,7 +327,7 @@ export function findPictureAtClick(this: any,
 /** 선택된 개체의 bbox를 페이지 레이아웃에서 찾는다. */
 export function findPictureBbox(this: any,
   ref: { sec: number; ppi: number; ci: number; type?: 'image' | 'shape' | 'equation' | 'group' | 'line' | 'ole'; cellIdx?: number; cellParaIdx?: number; cellPath?: CellPathLike; noteRef?: any; pageIndex?: number },
-): { pageIndex: number; x: number; y: number; w: number; h: number; x1?: number; y1?: number; x2?: number; y2?: number } | null {
+): { pageIndex: number; x: number; y: number; w: number; h: number; unrotatedW?: number; unrotatedH?: number; x1?: number; y1?: number; x2?: number; y2?: number } | null {
   const matchType = ref.type ?? 'image';
   // line은 shape의 하위 타입 → layout에서 'line'으로 반환됨
   const layoutType = matchType === 'line' ? 'line' : matchType;
@@ -347,6 +352,7 @@ export function findPictureBbox(this: any,
                 nr.innerControlIdx !== ref.noteRef.innerControlIdx) continue;
           }
           return { pageIndex: p, x: ctrl.x, y: ctrl.y, w: ctrl.w, h: ctrl.h,
+            unrotatedW: ctrl.unrotatedW, unrotatedH: ctrl.unrotatedH,
             x1: ctrl.x1, y1: ctrl.y1, x2: ctrl.x2, y2: ctrl.y2 };
         }
       }
@@ -362,6 +368,10 @@ function clearPictureSelectionRender(this: any): void {
 }
 
 export function renderPictureObjectSelection(this: any): void {
+  if (this.pictureCrop?.isActive) {
+    this.pictureCrop.refresh();
+    return;
+  }
   if (!this.pictureObjectRenderer) return;
 
   // 다중 선택: 합산 bbox로 핸들 표시
@@ -456,7 +466,7 @@ export function renderPictureObjectSelection(this: any): void {
             return;
           }
 
-          const bx = ctrl.x, by = ctrl.y, bw = ctrl.w, bh = ctrl.h;
+          const own = unrotatedBox(ctrl);
 
           // 회전각 조회 (shape + image)
           let rotAngle = 0;
@@ -470,7 +480,7 @@ export function renderPictureObjectSelection(this: any): void {
           }
 
           this.pictureObjectRenderer.render(
-            { pageIndex: p, x: bx, y: by, width: bw, height: bh },
+            { pageIndex: p, x: own.x, y: own.y, width: own.w, height: own.h },
             zoom,
             rotAngle,
             locked,
@@ -657,131 +667,89 @@ export function resizeSelectedPicture(this: any, key: ArrowKey): void {
 const PX_TO_HWP = 7200 / 96;
 // MIN_SIZE_HWP 는 picture-resize.ts 에서 import (드래그/키보드 리사이즈 공용 하한)
 
-function isCornerResizeDir(dir: string): boolean {
-  return dir === 'nw' || dir === 'ne' || dir === 'sw' || dir === 'se';
+/** The stored box of a turned picture is the box around it. Shapes store their own box, also if they are turned. */
+function isTurnedPicture(state: any): boolean {
+  return state.ref?.type === 'image' && (state.rotationAngle ?? 0) % 360 !== 0;
 }
 
-function isRotatedImageCornerResize(state: any, angleDeg: number): boolean {
-  const normalized = ((angleDeg % 360) + 360) % 360;
-  return state.ref?.type === 'image' && isCornerResizeDir(state.dir) && normalized !== 0;
+/** The place of the pointer and the state of Shift, of a mouse event or of a key in the middle of a drag. */
+export interface ResizePointer { clientX: number; clientY: number; shiftKey: boolean }
+
+/** The box of the object or of the selection for this place of the pointer, before the rotation. */
+function resizedStateBox(state: any, e: ResizePointer, zoom: number): ResizedBox {
+  const objects = state.multiRefs ?? [state.ref];
+  const keepsRatio = dragKeepsRatio(state.dir, objects.map((r: { type: string }) => r.type), e.shiftKey);
+  const sizes = isTurnedPicture(state) && !state.multiRefs
+    ? [{ origWidth: state.bbox.w * PX_TO_HWP, origHeight: state.bbox.h * PX_TO_HWP }]
+    : state.multiRefs ?? [state];
+  return resizedBox(
+    state.bbox,
+    state.dir,
+    (e.clientX - state.startClientX) / zoom,
+    (e.clientY - state.startClientY) / zoom,
+    state.multiRefs ? 0 : (state.rotationAngle ?? 0),
+    keepsRatio
+      ? smallestRatioScale(sizes.map((r: any) => ({ width: r.origWidth, height: r.origHeight })))
+      : null,
+  );
 }
 
-function usesRotatedPictureFrame(state: any, angleDeg: number): boolean {
-  const normalized = ((angleDeg % 360) + 360) % 360;
-  return state.ref?.type === 'image' && normalized !== 0;
-}
-
-function frameFromActualPictureBbox(
-  bbox: { x: number; y: number; width: number; height: number },
-  angleDeg: number,
-  rotatedFrame: boolean,
-): { width: number; height: number; frameX: number; frameY: number } {
-  const actualW = Math.max(bbox.width, 1);
-  const actualH = Math.max(bbox.height, 1);
-  let frameW = actualW;
-  let frameH = actualH;
-
-  if (rotatedFrame) {
-    const rad = angleDeg * Math.PI / 180;
-    const cosA = Math.abs(Math.cos(rad));
-    const sinA = Math.abs(Math.sin(rad));
-    frameW = actualW * cosA + actualH * sinA;
-    frameH = actualW * sinA + actualH * cosA;
+/** The new size and place of one object. The place is a change of the stored offset, because the page
+ *  position is not the offset of an object in a table cell or in a text box. */
+function resizedObjectProps(state: any, box: ResizedBox): ResizedProps {
+  const hwp = (px: number) => Math.round(px * PX_TO_HWP);
+  const place = {
+    horzOffset: state.origHorzOffset ?? hwp(state.bbox.x),
+    vertOffset: state.origVertOffset ?? hwp(state.bbox.y),
+  };
+  if (isTurnedPicture(state)) {
+    return resizedTurnedPicture(place, state.bbox, box, state.rotationAngle, PX_TO_HWP);
   }
-
+  const size = state.ref.type === 'image'
+    ? resizedPictureSize({ width: state.origWidth, height: state.origHeight }, state.bbox, box, PX_TO_HWP)
+    : { width: Math.max(hwp(box.width), MIN_SIZE_HWP), height: Math.max(hwp(box.height), MIN_SIZE_HWP) };
   return {
-    width: Math.max(Math.round(frameW * PX_TO_HWP), MIN_SIZE_HWP),
-    height: Math.max(Math.round(frameH * PX_TO_HWP), MIN_SIZE_HWP),
-    frameX: bbox.x - Math.max(0, frameW - actualW) / 2,
-    frameY: bbox.y - Math.max(0, frameH - actualH) / 2,
+    ...size,
+    horzOffset: place.horzOffset + hwp(box.x) - hwp(state.bbox.x),
+    vertOffset: place.vertOffset + hwp(box.y) - hwp(state.bbox.y),
   };
 }
 
-function originalFrameTopLeftFromState(
-  state: any,
-  rotatedFrame: boolean,
-): { frameX: number; frameY: number } {
-  if (!rotatedFrame) return { frameX: state.bbox.x, frameY: state.bbox.y };
-
-  const frameW = Math.max((state.origWidth ?? 0) / PX_TO_HWP, state.bbox.w);
-  const frameH = Math.max((state.origHeight ?? 0) / PX_TO_HWP, state.bbox.h);
-  return {
-    frameX: state.bbox.x - Math.max(0, frameW - state.bbox.w) / 2,
-    frameY: state.bbox.y - Math.max(0, frameH - state.bbox.h) / 2,
+/** Shift can go down or up in the middle of a drag. The preview then follows without a mouse movement. */
+function followShiftDuringResize(this: any): void {
+  const state = this.pictureResizeState;
+  const onShift = (event: KeyboardEvent): void => {
+    if (event.key !== 'Shift' || this.pictureResizeState !== state) return;
+    const shiftKey = event.type === 'keydown';
+    if (state.pointer.shiftKey === shiftKey) return;
+    this.schedulePictureResizeDrag({ clientX: state.pointer.clientX, clientY: state.pointer.clientY, shiftKey });
+  };
+  document.addEventListener('keydown', onShift, true);
+  document.addEventListener('keyup', onShift, true);
+  const types = (state.multiRefs ?? [state.ref]).map((r: { type: string }) => r.type);
+  if (dragKeepsRatio(state.dir, types, false)) this.eventBus.emit('object-hint-changed', t('ui.objectResize.hint'));
+  state.stopShift = () => {
+    this.eventBus.emit('object-hint-changed', null);
+    document.removeEventListener('keydown', onShift, true);
+    document.removeEventListener('keyup', onShift, true);
   };
 }
 
-/**
- * 회전각을 반영하여 리사이즈 후 새 bbox(비회전 기준)를 계산한다.
- * - 마우스 delta를 도형 로컬 좌표계로 역변환한다.
- * - 반대편 꼭짓점(pivot)이 page 좌표에서 고정되도록 중심을 재계산한다.
- */
-function calcResizedBboxRotated(
-  state: any,
-  e: MouseEvent,
-  zoom: number,
-): { x: number; y: number; width: number; height: number } {
-  const angleDeg = (state.rotationAngle ?? 0) as number;
-  const rad = angleDeg * Math.PI / 180;
-  const cosA = Math.cos(rad);
-  const sinA = Math.sin(rad);
-
-  const dx = (e.clientX - state.startClientX) / zoom;
-  const dy = (e.clientY - state.startClientY) / zoom;
-
-  // 화면 좌표 delta → 도형 로컬 좌표계로 역변환
-  const localDx = dx * cosA + dy * sinA;
-  const localDy = -dx * sinA + dy * cosA;
-
-  const w0 = state.bbox.w;
-  const h0 = state.bbox.h;
-  const cx0 = state.bbox.x + w0 / 2;
-  const cy0 = state.bbox.y + h0 / 2;
-  const dir: string = state.dir;
-
-  // 크기 제한 없이 마우스 이동 반영 (반대편으로 넘어가면 음수 발생 가능)
-  let valW = w0;
-  let valH = h0;
-  if (dir.includes('e')) valW = w0 + localDx;
-  if (dir.includes('w')) valW = w0 - localDx;
-  if (dir.includes('s')) valH = h0 + localDy;
-  if (dir.includes('n')) valH = h0 - localDy;
-
-  // 최종 출력용 크기는 절대값 사용 (최소 크기는 아주 작게만 제한)
-  const MIN = 1; 
-  if (isRotatedImageCornerResize(state, angleDeg)) {
-    const signX = dir.includes('e') ? 1 : -1;
-    const signY = dir.includes('s') ? 1 : -1;
-    const diagonal = Math.hypot(w0, h0) || 1;
-    const deltaAlongDiagonal = (signX * localDx * w0 + signY * localDy * h0) / diagonal;
-    const minScale = MIN / Math.max(w0, h0, MIN);
-    const scale = Math.max((diagonal + deltaAlongDiagonal) / diagonal, minScale);
-    valW = w0 * scale;
-    valH = h0 * scale;
-  }
-  const newW = Math.max(Math.abs(valW), MIN);
-  const newH = Math.max(Math.abs(valH), MIN);
-
-  // pivot: 드래그하지 않는 반대쪽 로컬 좌표 (원본 크기 기준)
-  const pivotLocalX = dir.includes('e') ? -w0 / 2 : (dir.includes('w') ? w0 / 2 : 0);
-  const pivotLocalY = dir.includes('s') ? -h0 / 2 : (dir.includes('n') ? h0 / 2 : 0);
-
-  // pivot의 page 좌표 (고정)
-  const pivotPageX = cx0 + pivotLocalX * cosA - pivotLocalY * sinA;
-  const pivotPageY = cy0 + pivotLocalX * sinA + pivotLocalY * cosA;
-
-  // 새 크기에서 pivot의 로컬 좌표 (valW/valH가 음수면 pivot 방향이 반전됨)
-  const newPivotLocalX = dir.includes('e') ? -valW / 2 : (dir.includes('w') ? valW / 2 : 0);
-  const newPivotLocalY = dir.includes('s') ? -valH / 2 : (dir.includes('n') ? valH / 2 : 0);
-
-  // pivot 고정 조건으로 새 중심 계산
-  const newCx = pivotPageX - (newPivotLocalX * cosA - newPivotLocalY * sinA);
-  const newCy = pivotPageY - (newPivotLocalX * sinA + newPivotLocalY * cosA);
-
-  return { x: newCx - newW / 2, y: newCy - newH / 2, width: newW, height: newH };
+/** Draws the drag at most one time for each frame, and always for the last place of the pointer. */
+export function schedulePictureResizeDrag(this: any, e: ResizePointer): void {
+  this.pictureResizeState.pointer = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey };
+  if (!this.pictureResizeState.stopShift) followShiftDuringResize.call(this);
+  if (this.dragRafId) return;
+  this.dragRafId = requestAnimationFrame(() => {
+    this.dragRafId = 0;
+    const state = this.pictureResizeState;
+    if (!this.isPictureResizeDragging || !state) return;
+    this.container.style.cursor = getRotatedCursor(state.dir, (state.rotationAngle ?? 0) as number);
+    this.updatePictureResizeDrag(state.pointer);
+  });
 }
 
-export function updatePictureResizeDrag(this: any, e: MouseEvent): void {
+export function updatePictureResizeDrag(this: any, e: ResizePointer): void {
   if (!this.pictureResizeState || !this.pictureObjectRenderer) return;
   const zoom = this.viewportManager.getZoom();
   const state = this.pictureResizeState;
@@ -807,9 +775,7 @@ export function updatePictureResizeDrag(this: any, e: MouseEvent): void {
 
   // 핸들은 고정, 예비 테두리만 갱신
   const rotAngle = (state.rotationAngle ?? 0) as number;
-  const newBbox = state.multiRefs
-    ? this.calcResizedBbox(e, zoom)
-    : calcResizedBboxRotated(state, e, zoom);
+  const newBbox = resizedStateBox(state, e, zoom);
 
   // 모든 경우에 점선 프리뷰만 갱신하여 앵커는 제자리에 머물게 함
   this.pictureObjectRenderer.renderDragPreview(
@@ -825,31 +791,9 @@ export function updatePictureResizeDrag(this: any, e: MouseEvent): void {
       this.renderPictureObjectSelection();
       return;
     }
-    const scaleX = newBbox.width / state.bbox.w;
-    const scaleY = newBbox.height / state.bbox.h;
-    const origX = state.bbox.x;
-    const origY = state.bbox.y;
-    const newOrigX = newBbox.x;
-    const newOrigY = newBbox.y;
-    const PX2HWP = PX_TO_HWP;
-    const isCorner = ['nw', 'ne', 'sw', 'se'].includes(state.dir);
     try {
       for (const r of state.multiRefs) {
-        const relX = r.bboxX - origX;
-        const relY = r.bboxY - origY;
-        // 코너: 자유 리사이즈 (scaleX, scaleY 독립 반영), 측면: 해당 축만
-        const sx = (isCorner || state.dir === 'e' || state.dir === 'w') ? scaleX : 1;
-        const sy = (isCorner || state.dir === 'n' || state.dir === 's') ? scaleY : 1;
-        const newPx = newOrigX + relX * scaleX;
-        const newPy = newOrigY + relY * scaleY;
-        const deltaH = Math.round((newPx - r.bboxX) * PX2HWP);
-        const deltaV = Math.round((newPy - r.bboxY) * PX2HWP);
-        const newW = Math.max(Math.round(r.origWidth * sx), MIN_SIZE_HWP);
-        const newH = Math.max(Math.round(r.origHeight * sy), MIN_SIZE_HWP);
-        const updated: Record<string, unknown> = { width: newW, height: newH };
-        if (deltaH !== 0) updated['horzOffset'] = r.origHorzOffset + deltaH;
-        if (deltaV !== 0) updated['vertOffset'] = r.origVertOffset + deltaV;
-        setObjectProperties.call(this, r, updated);
+        setObjectProperties.call(this, r, resizedMemberProps(r, state.bbox, newBbox, PX_TO_HWP));
       }
       this.eventBus.emit('document-changed');
     } catch { /* ignore */ }
@@ -857,27 +801,8 @@ export function updatePictureResizeDrag(this: any, e: MouseEvent): void {
 
   // 단일 선택 (그룹/shape/image 등): 드래그 중 실시간 크기/위치 반영
   if (!state.multiRefs && state.ref.type !== 'line') {
-    const rotatedFrame = usesRotatedPictureFrame(state, rotAngle);
-    const resizedFrame = frameFromActualPictureBbox(newBbox, rotAngle, rotatedFrame);
-    const originalFrame = originalFrameTopLeftFromState(state, rotatedFrame);
-    const newW = resizedFrame.width;
-    const newH = resizedFrame.height;
-    // offset 은 페이지 절대값이 아니라 "저장 offset + 페이지좌표 델타"로 적용한다.
-    // (중첩 picture 의 offset 은 컨테이너 상대 — 페이지 절대값이면 라이브 드래그 중
-    //  이미지가 예비 테두리에서 벗어나 어긋난다. finishPictureResizeDrag 와 동일 방식.)
-    const newHorzOffset = Math.round(resizedFrame.frameX * PX_TO_HWP);
-    const newVertOffset = Math.round(resizedFrame.frameY * PX_TO_HWP);
-    const origHorzOffset = Math.round(originalFrame.frameX * PX_TO_HWP);
-    const origVertOffset = Math.round(originalFrame.frameY * PX_TO_HWP);
-    const beforeHorzOffset = state.origHorzOffset ?? origHorzOffset;
-    const beforeVertOffset = state.origVertOffset ?? origVertOffset;
     try {
-      setObjectProperties.call(this, state.ref, {
-        width: newW,
-        height: newH,
-        horzOffset: beforeHorzOffset + (newHorzOffset - origHorzOffset),
-        vertOffset: beforeVertOffset + (newVertOffset - origVertOffset),
-      });
+      setObjectProperties.call(this, state.ref, resizedObjectProps(state, newBbox));
       this.eventBus.emit('document-changed');
     } catch { /* ignore */ }
   }
@@ -899,7 +824,6 @@ export function finishPictureResizeDrag(this: any, e: MouseEvent): void {
   }
 
   const zoom = this.viewportManager.getZoom();
-  const PX2HWP = PX_TO_HWP;
 
   try {
     state.resizeTransformJournal ??= PictureResizeJournal.capture(
@@ -913,42 +837,16 @@ export function finishPictureResizeDrag(this: any, e: MouseEvent): void {
 
   // 다중 선택 리사이즈: 드래그 중 실시간 반영 완료 → 최종 확정만
   if (state.multiRefs && state.multiRefs.length > 0) {
-    const newBbox = this.calcResizedBbox(e, zoom);
-    const scaleX = newBbox.width / state.bbox.w;
-    const scaleY = newBbox.height / state.bbox.h;
-    const origX = state.bbox.x;
-    const origY = state.bbox.y;
-    const newOrigX = newBbox.x;
-    const newOrigY = newBbox.y;
-    const isCorner = ['nw', 'ne', 'sw', 'se'].includes(state.dir);
-
+    const newBbox = resizedStateBox(state, e, zoom);
     try {
-      const historyTargets = [];
+      const historyTargets: ObjectResizeTarget[] = [];
       for (const r of state.multiRefs) {
-        const relX = r.bboxX - origX;
-        const relY = r.bboxY - origY;
-        const sx = isCorner ? scaleX : (state.dir === 'n' || state.dir === 's' ? 1 : scaleX);
-        const sy = isCorner ? scaleY : (state.dir === 'e' || state.dir === 'w' ? 1 : scaleY);
-        const newPx = newOrigX + relX * sx;
-        const newPy = newOrigY + relY * sy;
-        const deltaH = Math.round((newPx - r.bboxX) * PX2HWP);
-        const deltaV = Math.round((newPy - r.bboxY) * PX2HWP);
-        const newW = Math.max(Math.round(r.origWidth * sx), MIN_SIZE_HWP);
-        const newH = Math.max(Math.round(r.origHeight * sy), MIN_SIZE_HWP);
-        const updated: Record<string, unknown> = { width: newW, height: newH };
-        const before: Record<string, unknown> = { width: r.origWidth, height: r.origHeight };
-        if (deltaH !== 0) {
-          updated['horzOffset'] = r.origHorzOffset + deltaH;
-          before['horzOffset'] = r.origHorzOffset;
-        }
-        if (deltaV !== 0) {
-          updated['vertOffset'] = r.origVertOffset + deltaV;
-          before['vertOffset'] = r.origVertOffset;
-        }
-        const changed = Object.keys(updated).some(key => updated[key] !== before[key]);
-        if (!changed) continue;
-        setObjectProperties.call(this, r, updated);
-        historyTargets.push({ sec: r.sec, ppi: r.ppi, ci: r.ci, type: r.type, cellPath: r.cellPath, before, after: updated });
+        const props = resizedMemberProps(r, state.bbox, newBbox, PX_TO_HWP);
+        const { before, after, changed } = resizeRecord({
+          width: r.origWidth, height: r.origHeight, horzOffset: r.origHorzOffset, vertOffset: r.origVertOffset,
+        }, props);
+        setObjectProperties.call(this, r, props);
+        if (changed) historyTargets.push({ sec: r.sec, ppi: r.ppi, ci: r.ci, type: r.type, cellPath: r.cellPath, before, after });
       }
       if (historyTargets.length > 0) {
         this.executeOperation({ kind: 'record', command: state.resizeTransformJournal.command(this.wasm, historyTargets) });
@@ -964,94 +862,35 @@ export function finishPictureResizeDrag(this: any, e: MouseEvent): void {
   }
 
   // 단일 선택 리사이즈 (회전 반영: pivot 고정, 위치도 갱신)
-  const newBbox = calcResizedBboxRotated(state, e, zoom);
-  const rotAngle = (state.rotationAngle ?? 0) as number;
-  const rotatedFrame = usesRotatedPictureFrame(state, rotAngle);
-  const resizedFrame = frameFromActualPictureBbox(newBbox, rotAngle, rotatedFrame);
-  const originalFrame = originalFrameTopLeftFromState(state, rotatedFrame);
-  const newW = resizedFrame.width;
-  const newH = resizedFrame.height;
-  const newHorzOffset = Math.round(resizedFrame.frameX * PX2HWP);
-  const newVertOffset = Math.round(resizedFrame.frameY * PX2HWP);
-  const origHorzOffset = Math.round(originalFrame.frameX * PX2HWP);
-  const origVertOffset = Math.round(originalFrame.frameY * PX2HWP);
+  const newBbox = resizedStateBox(state, e, zoom);
 
   try {
-    const updated: Record<string, unknown> = {};
-    const before: Record<string, unknown> = {};
-    if (newW !== state.origWidth) {
-      updated['width'] = newW;
-      before['width'] = state.origWidth;
-    }
-    if (newH !== state.origHeight) {
-      updated['height'] = newH;
-      before['height'] = state.origHeight;
-    }
-    const beforeHorzOffset = state.origHorzOffset ?? origHorzOffset;
-    const beforeVertOffset = state.origVertOffset ?? origVertOffset;
-    // offset 은 페이지 절대값이 아니라 "저장된 offset + 페이지좌표 델타"로 적용한다.
-    // (글상자/셀 중첩 picture 는 offset 이 컨테이너 상대라, 페이지 절대값을 쓰면 밖으로 튕김.
-    //  다중 선택 리사이즈 경로와 동일한 델타 방식 — 본문 그림은 before≈orig 이므로 동작 불변.)
-    const deltaHorz = newHorzOffset - origHorzOffset;
-    const deltaVert = newVertOffset - origVertOffset;
-    if (deltaHorz !== 0) {
-      updated['horzOffset'] = beforeHorzOffset + deltaHorz;
-      before['horzOffset'] = beforeHorzOffset;
-    }
-    if (deltaVert !== 0) {
-      updated['vertOffset'] = beforeVertOffset + deltaVert;
-      before['vertOffset'] = beforeVertOffset;
-    }
-    if (Object.keys(updated).length > 0) {
-      setObjectProperties.call(this, state.ref, updated);
+    const props = resizedObjectProps(state, newBbox);
+    const { before, after, changed } = resizeRecord({
+      width: state.origWidth,
+      height: state.origHeight,
+      horzOffset: state.origHorzOffset ?? props.horzOffset,
+      vertOffset: state.origVertOffset ?? props.vertOffset,
+      ...(isTurnedPicture(state) ? {
+        unrotatedWidth: Math.round(state.bbox.w * PX_TO_HWP),
+        unrotatedHeight: Math.round(state.bbox.h * PX_TO_HWP),
+      } : {}),
+    }, props);
+    // The preview can have other values, because Shift or the last movement came after it.
+    setObjectProperties.call(this, state.ref, props);
+    if (changed) {
       this.executeOperation({
         kind: 'record',
-        command: state.resizeTransformJournal.command(this.wasm, [{ sec: state.ref.sec, ppi: state.ref.ppi, ci: state.ref.ci, type: state.ref.type, cellPath: state.ref.cellPath, before, after: updated }]),
+        command: state.resizeTransformJournal.command(this.wasm, [{ sec: state.ref.sec, ppi: state.ref.ppi, ci: state.ref.ci, type: state.ref.type, cellPath: state.ref.cellPath, before, after }]),
       });
       state.resizeTransformJournal = null;
-      this.eventBus.emit('document-changed');
     }
+    this.eventBus.emit('document-changed');
   } catch (err) {
     console.warn('[InputHandler] 개체 리사이즈 실패:', err);
   }
   this.cleanupPictureResizeDrag();
   this.renderPictureObjectSelection();
-}
-
-export function calcResizedBbox(this: any, e: MouseEvent, zoom: number): { x: number; y: number; width: number; height: number } {
-  const s = this.pictureResizeState!;
-  const dx = (e.clientX - s.startClientX) / zoom; // page px
-  const dy = (e.clientY - s.startClientY) / zoom;
-  const MIN = 1;
-
-  let { x, y, w, h } = s.bbox;
-  const dir = s.dir;
-
-  // 가로 크기 및 위치 계산 (Flip 허용)
-  if (dir.includes('e')) {
-    const valW = s.bbox.w + dx;
-    w = Math.max(Math.abs(valW), MIN);
-    if (valW < 0) x = s.bbox.x + valW; // 반대편으로 넘어가면 시작점 이동
-  } else if (dir.includes('w')) {
-    const valW = s.bbox.w - dx;
-    w = Math.max(Math.abs(valW), MIN);
-    if (valW >= 0) x = s.bbox.x + dx;
-    else x = s.bbox.x + s.bbox.w; // 반대편으로 넘어가면 오른쪽 끝이 시작점
-  }
-
-  // 세로 크기 및 위치 계산 (Flip 허용)
-  if (dir.includes('s')) {
-    const valH = s.bbox.h + dy;
-    h = Math.max(Math.abs(valH), MIN);
-    if (valH < 0) y = s.bbox.y + valH;
-  } else if (dir.includes('n')) {
-    const valH = s.bbox.h - dy;
-    h = Math.max(Math.abs(valH), MIN);
-    if (valH >= 0) y = s.bbox.y + dy;
-    else y = s.bbox.y + s.bbox.h;
-  }
-
-  return { x, y, width: w, height: h };
 }
 
 export function cleanupPictureResizeDrag(this: any): void {
@@ -1062,6 +901,7 @@ export function cleanupPictureResizeDrag(this: any): void {
     catch (error) { console.warn('[InputHandler] 그림 리사이즈 취소 복원 실패:', error); }
   }
   this.isPictureResizeDragging = false;
+  this.pictureResizeState?.stopShift?.();
   this.pictureResizeState = null;
   this.container.style.cursor = '';
   if (this.dragRafId) {
@@ -1098,7 +938,7 @@ export function updatePictureMoveDrag(this: any, e: MouseEvent): void {
     y: state.bbox.y + state.totalDeltaV / 75,
     width: state.bbox.w,
     height: state.bbox.h,
-  }, zoom);
+  }, zoom, state.rotationAngle ?? 0);
 }
 
 export function cancelPictureMoveDrag(this: any): void {

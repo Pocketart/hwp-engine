@@ -7,6 +7,7 @@ import { StyleEditDialog } from '@/ui/style-edit-dialog';
 import { PicturePropsDialog } from '@/ui/picture-props-dialog';
 import { EquationPropertiesDialog } from '@/ui/equation-props-dialog';
 import { TableCellPropsDialog } from '@/ui/table-cell-props-dialog';
+import { changeIndent, clearLetterFormat } from '../letter-format';
 
 import { t } from '../../i18n/index.ts';
 export const formatCommands: CommandDef[] = [
@@ -379,8 +380,7 @@ export const formatCommands: CommandDef[] = [
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       // 글머리표 버튼의 팝업을 프로그래밍적으로 열기
-      const btn = document.getElementById('tb-bullet');
-      if (btn) btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      document.getElementById('tb-bullet')?.click();
     },
   },
   {
@@ -399,6 +399,33 @@ export const formatCommands: CommandDef[] = [
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       services.getInputHandler()?.changeOutlineLevel(1);
+    },
+  },
+  {
+    id: 'format:indent-increase',
+    label: t('command.format.indentIncrease.label'),
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      const ih = services.getInputHandler();
+      if (ih) changeIndent(services, ih, 1);
+    },
+  },
+  {
+    id: 'format:indent-decrease',
+    label: t('command.format.indentDecrease.label'),
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      const ih = services.getInputHandler();
+      if (ih) changeIndent(services, ih, -1);
+    },
+  },
+  {
+    id: 'format:clear',
+    label: t('command.format.clear.label'),
+    canExecute: (ctx) => ctx.hasDocument && !ctx.inHeaderFooter && !ctx.inNote,
+    execute(services) {
+      const ih = services.getInputHandler();
+      if (ih) clearLetterFormat(services, ih);
     },
   },
   // 스타일 대화상자

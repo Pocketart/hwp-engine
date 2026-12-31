@@ -29,7 +29,7 @@
   const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
   if (colorSchemeMeta) colorSchemeMeta.setAttribute('content', scheme);
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeColorMeta) themeColorMeta.setAttribute('content', effective === 'dark' ? '#2b3037' : '#f5f5f5');
+  if (themeColorMeta) themeColorMeta.setAttribute('content', effective === 'dark' ? '#181818' : '#f7f8fb');
 
   // 도구 상자(기본/서식) 숨김도 같은 시점에 찍는다 — 숨기기로 저장해 두면 첫 페인트부터
   // 숨긴 상태로 그려져 도구 모음이 잠깐 보였다 사라지지 않는다.
@@ -47,4 +47,14 @@
   }
   root.dataset.toolboxBasic = toolbarBasic ? 'shown' : 'hidden';
   root.dataset.toolboxFormat = toolbarFormat ? 'shown' : 'hidden';
+
+  // The outline panel has its place from the first paint, so that the page does not move. src/ui/outline-panel.ts has the
+  // same key and the same width. An embedded editor has no panel.
+  if (!/[?&]chrome=embed(&|$)/.test(location.search)) {
+    let outline = window.matchMedia('(min-width: 1100px)').matches;
+    try {
+      if (localStorage.getItem('rhwp-outline') === 'closed') outline = false;
+    } catch { /* The panel opens. */ }
+    root.dataset.outline = outline ? 'open' : 'closed';
+  }
 })();

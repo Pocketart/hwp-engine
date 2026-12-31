@@ -169,7 +169,7 @@ runTest('#4272 3중 중첩 표 객체 Ctrl+C', async ({ page }) => {
   );
   assert.equal(observed.exportCalls[0].containsTable, true);
   assert.ok(observed.exportCalls[0].resultLength > 0);
-  assert.equal(observed.clipboardText, '[표]');
+  assert.match(observed.clipboardText, /^구 분\t접 수\t/, 'the text of the cells');
   assert.equal(observed.hasInternalClipboard, true);
   assert.equal(observed.clipboardHasControl, true);
   assert.deepEqual(consoleMessages, []);

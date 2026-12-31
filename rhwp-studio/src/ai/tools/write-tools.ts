@@ -1911,8 +1911,6 @@ function preparePicture(host: WriteHost, input: Record<string, unknown>): WriteP
           ok?: boolean; paraIdx?: number; controlIdx?: number; error?: string;
         };
         if (!result.ok || result.controlIdx === undefined) throw new WriteRefused(`The picture could not be inserted${result.error ? `: ${result.error}` : ''}.`);
-        // 끌어놓기와 같이 글자처럼 취급해 본문 흐름에 둔다.
-        ok(target.setPictureProperties(spot.section, result.paraIdx ?? spot.paragraph, result.controlIdx, JSON.stringify({ treatAsChar: true })), 'setPictureProperties');
       }),
     };
   });

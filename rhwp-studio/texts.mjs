@@ -3,7 +3,8 @@
  *
  *   npm run texts                 the missing and the faulty texts of each language
  *   node texts.mjs ja             the missing texts of a language, as JSON with the English texts
- *   node texts.mjs ja new.json    adds the translated texts of a JSON file to the language
+ *   node texts.mjs ja new.json    adds the translated texts of a JSON file to the language, and removes the texts that
+ *                                 English does not have now
  *
  * The English catalog decides the keys and their order. English shows where a language has no text.
  */
@@ -57,7 +58,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [language, file] = process.argv.slice(2);
   const english = await readCatalog('en');
   if (file) {
-    const texts = { ...await readCatalog(language), ...JSON.parse(readFileSync(file, 'utf8')) };
+    const known = Object.entries(await readCatalog(language)).filter(([key]) => english[key] !== undefined);
+    const texts = { ...Object.fromEntries(known), ...JSON.parse(readFileSync(file, 'utf8')) };
     const faults = faultsOf(language, english, texts);
     if (faults.length) throw new Error(`Nothing changed.\n${faults.join('\n')}`);
     writeCatalog(language, english, texts);

@@ -2037,6 +2037,7 @@ const catalog = {
   "ui.iconToolbarViewport.tooltip.xfbf194": "복사하기 (Ctrl+C)",
   "ui.linespacingSelect.tooltip": "줄 간격",
   "ui.menuBar.ariaLabel": "주 메뉴",
+  "ui.objectResize.hint": "모서리 끌기: 비율 유지, Shift: 너비와 높이를 자유롭게 조절",
   "ui.sbMessage.editMode": "기본 편집 모드",
   "ui.sbMessage.filePages": "{p1} — {p2}페이지",
   "ui.sbMessage.filePagesTimed": "{p1} — {p2}페이지 ({p3}ms)",

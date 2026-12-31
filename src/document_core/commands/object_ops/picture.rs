@@ -350,6 +350,25 @@ impl DocumentCore {
             pic.shape_attr.current_height = height;
         }
     }
+    /// Sets the size of a picture before its rotation, and the box around it.
+    fn apply_picture_unrotated_size(
+        pic: &mut crate::model::image::Picture,
+        width: Option<u32>,
+        height: Option<u32>,
+    ) {
+        let own = |new: Option<u32>, current: u32, common: u32| {
+            new.unwrap_or(if current > 0 { current } else { common })
+                .max(1)
+        };
+        let shape = &mut pic.shape_attr;
+        shape.current_width = own(width, shape.current_width, pic.common.width);
+        shape.current_height = own(height, shape.current_height, pic.common.height);
+        (pic.common.width, pic.common.height) = Self::picture_rotated_bounds(
+            shape.current_width,
+            shape.current_height,
+            shape.rotation_angle,
+        );
+    }
     /// [Task #825] 머리말/꼬리말 안 그림의 속성 조회.
     /// path: section[si].paragraphs[outer_para].controls[outer_ctrl] = Header/Footer
     ///       → .paragraphs[inner_para].controls[inner_ctrl] = Picture
@@ -1037,6 +1056,12 @@ impl DocumentCore {
             if h != pic.common.height {
                 Self::apply_picture_display_height(pic, h);
             }
+        }
+        // `width` and `height` are the box around a turned picture. These two are its own size.
+        let own_width = json_u32(props_json, "unrotatedWidth");
+        let own_height = json_u32(props_json, "unrotatedHeight");
+        if own_width.is_some() || own_height.is_some() {
+            Self::apply_picture_unrotated_size(pic, own_width, own_height);
         }
 
         // 위치 속성

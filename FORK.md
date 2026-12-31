@@ -78,6 +78,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | If the first line of a page has a large saved position, a table was up to 277 pixels too low. After an edit, a save or an undo, it was at another place. The page is now that of Hancom's program. Example: `issue6190/center_align_first_line_indent.hwp` | Done | `227a571c08`: `a_typed_letter_leaves_the_other_lines_in_place.rs` | Yes |
 | The first paragraph had its saved position as an empty space above it. A letter in it then went below the next paragraphs | Done | `e99a80114b`: the same test file | Yes |
 | After a letter in the paragraph of a table, the saved positions had no place for the table. An undo did not give the first page again | Done | `4f2784c869`: the same test file, with a file that Hancom's program saved | Not checked |
+| A drag of a corner changed the ratio of a picture. A corner keeps the ratio now, and Shift makes the width and the height free, also in the middle of a drag. Shapes and charts stay free, but not in a selection with a picture | Done | `rhwp-studio/tests/picture-resize.test.ts`, `rhwp-studio/e2e/picture-resize-ratio.test.mjs` | Yes |
+| The frame and the handles of a turned picture did not lie on the picture, and a new size gave it a wrong ratio | Done | `turned_picture_size.rs`, `rhwp-studio/e2e/picture-rotate-selection.test.mjs` | Yes |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |

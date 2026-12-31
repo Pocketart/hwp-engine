@@ -2037,6 +2037,7 @@ const catalog = {
   "ui.iconToolbarViewport.tooltip.xfbf194": "Copy (Ctrl+C)",
   "ui.linespacingSelect.tooltip": "Line spacing",
   "ui.menuBar.ariaLabel": "Main menu",
+  "ui.objectResize.hint": "A corner keeps the ratio. Shift: change width and height freely",
   "ui.sbMessage.editMode": "Standard editing mode",
   "ui.sbMessage.filePages": "{p1} — Pages: {p2}",
   "ui.sbMessage.filePagesTimed": "{p1} — Pages: {p2} ({p3}ms)",

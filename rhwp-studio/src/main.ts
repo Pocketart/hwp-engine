@@ -1484,6 +1484,13 @@ function setupEventListeners(): void {
       syncRotateGroup();
     });
   }
+  // What the keys do in a drag of a handle or in a crop.
+  const objectHint = document.getElementById('sb-object-hint');
+  eventBus.on('object-hint-changed', (text) => {
+    if (!objectHint) return;
+    objectHint.textContent = (text as string | null) ?? '';
+    objectHint.hidden = !text;
+  });
 
   // 머리말/꼬리말 편집 모드 시 도구상자 전환 + 본문 dimming
   const hfGroup = document.querySelector('.tb-headerfooter-group') as HTMLElement | null;

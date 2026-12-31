@@ -14,6 +14,7 @@ import { computeLineEndpointRecord } from './object-drag-record';
 import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { cacheTableCellBboxes, ensureTableCellBboxCache } from './table-bbox-cache';
 import { isNestedCellDescendantOfControl } from './picture-hit-policy';
+import { getRotatedCursor, unrotatedBox } from './picture-resize';
 import { shouldStartPersistentTableResize } from './table-resize-updates';
 import {
   isDropInsideView,
@@ -648,7 +649,12 @@ export function onClick(this: any, e: MouseEvent): void {
 
     // 다중 선택 상태: 핸들 리사이즈 + BBOX 내부 이동 드래그
     if (this.cursor.isMultiPictureSelection()) {
-      if (e.button === 0 && !e.shiftKey) {
+      const content = this.container.querySelector('#scroll-content')?.getBoundingClientRect();
+      // Shift adds an object to the selection, but on a handle it makes the resize free.
+      const handle = content
+        ? this.pictureObjectRenderer?.getHandleAtPoint(e.clientX - content.left, e.clientY - content.top)
+        : null;
+      if (e.button === 0 && (!e.shiftKey || (handle && handle !== 'rotate'))) {
         const sc = this.container.querySelector('#scroll-content');
         if (sc) {
           const zoom = this.viewportManager.getZoom();
@@ -843,7 +849,7 @@ export function onClick(this: any, e: MouseEvent): void {
                 startClientX: e.clientX,
                 startClientY: e.clientY,
                 pageIndex: picBbox.pageIndex,
-                bbox: { x: picBbox.x, y: picBbox.y, w: picBbox.w, h: picBbox.h },
+                bbox: unrotatedBox(picBbox),
               };
               document.addEventListener('mouseup', this.onMouseUpBound, { once: true });
               return;
@@ -887,7 +893,8 @@ export function onClick(this: any, e: MouseEvent): void {
                     origVertOffset: props.vertOffset,
                     startPageX: px, startPageY: py,
                     grabOffsetX: px - picBbox.x, grabOffsetY: py - picBbox.y,
-                    bbox: { x: picBbox.x, y: picBbox.y, w: picBbox.w, h: picBbox.h },
+                    bbox: unrotatedBox(picBbox),
+                    rotationAngle: ref.type === 'line' ? 0 : (props.rotationAngle ?? 0),
                     totalDeltaH: 0, totalDeltaV: 0,
                     pageIndex: pi,
                   };
@@ -2035,19 +2042,8 @@ export function onMouseMove(this: any, e: MouseEvent): void {
     return;
   }
 
-  // 그림 리사이즈 드래그 중: 실시간 피드백
   if (this.isPictureResizeDragging && this.pictureResizeState) {
-    if (this.dragRafId) return;
-    this.dragRafId = requestAnimationFrame(() => {
-      this.dragRafId = 0;
-      if (!this.isPictureResizeDragging || !this.pictureResizeState) return;
-      this.updatePictureResizeDrag(e);
-
-      // 드래그 중에도 커서 방향 업데이트 (Flipping 대응)
-      const state = this.pictureResizeState;
-      const angleDeg = (state.rotationAngle ?? 0) as number;
-      this.container.style.cursor = getRotatedCursor(state.dir, angleDeg);
-    });
+    this.schedulePictureResizeDrag(e);
     return;
   }
 
@@ -2111,9 +2107,9 @@ export function onMouseMove(this: any, e: MouseEvent): void {
       if (dir === 'rotate') {
         this.container.style.cursor = 'grab';
       } else {
-        // 회전된 도형의 경우 커서 방향도 회전시켜 표시
+        // The cursor of a handle turns with the object.
         let angleDeg = 0;
-        if (ref && (ref.type === 'shape' || ref.type === 'ole')) {
+        if (ref && ref.type !== 'line' && ref.type !== 'equation' && !this.cursor.isMultiPictureSelection()) {
           try {
             const props = this.getObjectProperties(ref);
             angleDeg = (props.rotationAngle ?? 0) as number;
@@ -2477,23 +2473,4 @@ export function finishLineEndpointDrag(this: any): void {
   this.lineEndpointState = null;
   this.container.style.cursor = '';
   if (this.dragRafId) { cancelAnimationFrame(this.dragRafId); this.dragRafId = 0; }
-}
-
-function getRotatedCursor(dir: string, angleDeg: number): string {
-  const dirs = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
-  const idx = dirs.indexOf(dir);
-  if (idx === -1) return '';
-
-  // 45도 단위로 인덱스 시프트 (회전각 정규화)
-  const normalizedAngle = ((angleDeg % 360) + 360) % 360;
-  const shift = Math.round(normalizedAngle / 45);
-  const rotatedDir = dirs[(idx + shift) % 8];
-
-  const cursorMap: Record<string, string> = {
-    n: 'ns-resize', s: 'ns-resize',
-    e: 'ew-resize', w: 'ew-resize',
-    nw: 'nwse-resize', se: 'nwse-resize',
-    ne: 'nesw-resize', sw: 'nesw-resize',
-  };
-  return cursorMap[rotatedDir] ?? '';
 }

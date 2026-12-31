@@ -452,6 +452,10 @@ export class InputHandler {
     origHorzOffset?: number;
     origVertOffset?: number;
     pointerMoved?: boolean;
+    /** The last place of the pointer and the state of Shift. */
+    pointer?: _picture.ResizePointer;
+    /** Removes the listeners that follow Shift. */
+    stopShift?: () => void;
     startClientX: number;
     startClientY: number;
     pageIndex: number;
@@ -470,7 +474,9 @@ export class InputHandler {
     startPageY: number;
     grabOffsetX: number;
     grabOffsetY: number;
+    /** The box of the object before its rotation, or the box of the selection. */
     bbox: { x: number; y: number; w: number; h: number };
+    rotationAngle?: number;
     totalDeltaH: number;
     totalDeltaV: number;
     pageIndex: number;
@@ -4548,7 +4554,7 @@ export class InputHandler {
   /** 선택된 그림/글상자의 bbox를 페이지 레이아웃에서 찾는다 */
   private findPictureBbox(
     ref: { sec: number; ppi: number; ci: number; type?: 'image' | 'shape' | 'equation' | 'group' | 'line' | 'ole' },
-  ): { pageIndex: number; x: number; y: number; w: number; h: number } | null {
+  ): { pageIndex: number; x: number; y: number; w: number; h: number; unrotatedW?: number; unrotatedH?: number } | null {
     return _picture.findPictureBbox.call(this, ref);
   }
 
@@ -4593,19 +4599,17 @@ export class InputHandler {
   // ─── 그림 핸들 드래그 리사이즈 ─────────────────────────
 
 
-  /** 드래그 중 실시간 피드백: 핸들 위치를 새 bbox에 맞춰 재렌더 */
-  private updatePictureResizeDrag(e: MouseEvent): void {
+  private schedulePictureResizeDrag(e: _picture.ResizePointer): void {
+    _picture.schedulePictureResizeDrag.call(this, e);
+  }
+
+  private updatePictureResizeDrag(e: _picture.ResizePointer): void {
     _picture.updatePictureResizeDrag.call(this, e);
   }
 
   /** 드래그 완료: 새 크기를 WASM에 반영 */
   private finishPictureResizeDrag(e: MouseEvent): void {
     _picture.finishPictureResizeDrag.call(this, e);
-  }
-
-  /** 드래그 delta로 새 bbox 계산 (page coords) */
-  private calcResizedBbox(e: MouseEvent, zoom: number): { x: number; y: number; width: number; height: number } {
-    return _picture.calcResizedBbox.call(this, e, zoom);
   }
 
   private cleanupPictureResizeDrag(): void {

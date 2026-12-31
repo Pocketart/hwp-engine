@@ -67,6 +67,19 @@ runTest('Languages of the interface', async ({ browser }) => {
   assert(japanese.catalogs.join() === 'ja', `only the Japanese catalog loads: ${japanese.catalogs}`);
   await screenshot(japanese.page, 'language-ja');
 
+  setTestCase('The ten menus in a small window');
+  const russian = await open(browser, ['ru']);
+  for (const width of [1100, 1099, 900, 768]) {
+    await russian.page.setViewport({ width, height: 900 });
+    const last = await russian.page.evaluate(() => {
+      const bar = document.querySelector('#menu-bar').getBoundingClientRect();
+      const title = document.querySelector('#menu-bar .menu-item:last-of-type').getBoundingClientRect();
+      return { bar: Math.round(bar.right), title: Math.round(title.right) };
+    });
+    assert(last.title <= last.bar, `${width} px: the last menu is in the window: ${JSON.stringify(last)}`);
+  }
+  await closePage(russian.page);
+
   setTestCase('Arabic');
   const arabic = await open(browser, ['ar-EG']);
   assert(arabic.shown.lang === 'ar' && arabic.shown.dir === 'rtl', `lang=ar dir=rtl: ${JSON.stringify(arabic.shown)}`);

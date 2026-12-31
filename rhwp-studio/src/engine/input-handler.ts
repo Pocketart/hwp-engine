@@ -3520,6 +3520,9 @@ export class InputHandler {
           if (desc.command.type !== 'applyCharFormat' && desc.command.type !== 'applyParaFormat') {
             this.cursor.moveTo(newPos);
             this.cursor.resetPreferredX();
+          } else {
+            // The caret keeps its character, but the letters before it can have another size or place.
+            this.cursor.updateRect();
           }
           // [#4162] 삽입으로 캐럿이 전진한 것은 "이동"이 아니므로 예약을 이어간다.
           if (desc.command.type === 'insertText' || desc.command.type === 'splitParagraph'

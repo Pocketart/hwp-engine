@@ -72,6 +72,9 @@ runTest('Panels', async ({ page }) => {
   await type(page, '자간', '-5');
   now = await letters(page);
   assert(now.spacings[1] === -5 && now.spacings[0] !== -5, `only the letters of English: ${now.spacings}`);
+  const caret = await page.$eval('.caret', (one) => ({ height: parseFloat(one.style.height), left: parseFloat(one.style.left) }));
+  const end = await page.evaluate(() => { const ih = window.__inputHandler; const { x, height } = window.__wasm.getCursorRect(0, 0, 10); return { x, height, drawn: ih.cursor.getRect().x }; });
+  assert(near(caret.height, end.height, 1) && near(end.drawn, end.x, 1), `the caret follows the new size: ${JSON.stringify({ caret, end })}`);
   await screenshot(page, 'panel-text');
   await tab(page, 'paragraph');
   await press(page, '가운데 정렬');

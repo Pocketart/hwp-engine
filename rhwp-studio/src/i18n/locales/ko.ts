@@ -1249,7 +1249,7 @@ const catalog = {
   "menu.file.moreRecent": "{p1}개 더 보기",
   "print.frameTitle": "인쇄 문서",
   "print.pdfGuidance": "브라우저 인쇄 창에서 ‘대상 → PDF로 저장’을 선택합니다.",
-  "print.pdfReady": "PDF 준비 완료",
+  "print.pdfReady": "PDF 준비 완료.",
   "print.preparing": "인쇄 준비 중… ({p1}/{p2})",
   "print.preparingPdf": "PDF 준비 중… ({p1}/{p2})",
   "print.ready": "인쇄 미리 보기 준비 완료",

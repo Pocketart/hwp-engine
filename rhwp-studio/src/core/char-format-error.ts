@@ -1,4 +1,4 @@
-import { t } from '../i18n/index.ts';
+import { t } from '../i18n/core.ts';
 
 /** An error of the character formatting, with a text for the user. Other errors of the editor go on. */
 export class CharFormatError extends Error {}

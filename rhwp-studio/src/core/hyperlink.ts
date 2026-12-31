@@ -1,5 +1,5 @@
 import type { DocumentPosition } from './types';
-import { t } from '../i18n/index.ts';
+import { t } from '../i18n/core.ts';
 import { UserError } from './user-error.ts';
 
 export interface HyperlinkTarget {

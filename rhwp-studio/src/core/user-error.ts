@@ -4,7 +4,7 @@
  * The engine reports in Korean and for developers, so its text goes to the console. A `UserError` has a sentence that tells
  * the user the reason or what to do. The program shows it after the name of the action.
  */
-import { t } from '../i18n/index.ts';
+import { t } from '../i18n/core.ts';
 import { StudioCommandError } from './command-error.ts';
 
 /** An error whose message is for the user, and already in the language of the interface. */

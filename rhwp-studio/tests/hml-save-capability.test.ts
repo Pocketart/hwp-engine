@@ -1,3 +1,4 @@
+import './support/korean-system.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -110,7 +111,7 @@ test('canonical HML save state는 source와 blocker 종류에 관계없이 exact
 });
 
 test('HML 저장 비활성 사유는 capability와 metadata 문제를 구분한다', () => {
-  assert.match(resolveHmlSaveCapability({ hmlSavable: true, saveBlockers: [] }, false).diagnostic ?? '', /WASM/);
+  assert.match(resolveHmlSaveCapability({ hmlSavable: true, saveBlockers: [] }, false).diagnostic ?? '', /HML 저장을 지원하지 않습니다/);
   assert.match(resolveHmlSaveCapability(null, true).diagnostic ?? '', /저장 정보를 확인/);
   assert.match(resolveHmlSaveCapability({ hmlSavable: false, saveBlockers: [] }, true).diagnostic ?? '', /보존할 수 없는/);
 });

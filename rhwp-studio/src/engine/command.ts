@@ -17,7 +17,7 @@ import type { LineEndpoints as LineEndpointsLike } from './object-drag-record';
 import { setObjectProps, type ObjectPropsRef } from './object-props';
 import { CharFormatError, CharFormatRecoveryError, isCharFormatError } from '../core/char-format-error';
 import type { RollbackOutcome } from '../core/command-error';
-import { t } from '../i18n/index.ts';
+import { t } from '../i18n/core.ts';
 
 /** 편집 명령 공통 인터페이스 */
 export interface EditCommand {

@@ -71,7 +71,7 @@ import { addRecentDoc, clearRecentDocs, listRecentDocs, removeRecentDoc } from '
 import { openRecentEntry } from '@/recent/recent-open';
 import { isDesktopFormat } from '@/desktop/desktop-host';
 
-import { t } from '../../i18n/index.ts';
+import { getLocale, t } from '../../i18n/index.ts';
 import { describeFailure } from '@/core/user-error';
 /**
  * 파일 열기 대화상자(File System Access picker, 미지원 시 숨김 input 폴백)를 열어
@@ -630,6 +630,8 @@ function setPrintPreviewLoading(
   surface: PrintPreviewSurface,
   message: string,
 ): void {
+  surface.document.documentElement.lang = getLocale();
+  surface.document.title = message;
   const loadingMessage = surface.document.getElementById('print-loading-message');
   if (loadingMessage) loadingMessage.textContent = message;
 }

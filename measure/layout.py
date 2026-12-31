@@ -4,7 +4,8 @@
     python3 -m venv .venv && .venv/bin/pip install pypdfium2
     .venv/bin/python measure/layout.py --engine rhwp=OLD/rhwp --engine fork=NEW/rhwp --all
 
-Without `--all` it takes each tenth document, which needs about a minute. `--jobs N` sets the number of processes.
+Without `--all` it takes each tenth document. `--jobs N` sets the number of processes.
+`output/layout-cache` keeps the comparison of each document. If an engine draws the same pages again, only the drawing takes time.
 `--public` takes the documents of `samples/public` instead, with the PDFs that HWP for Mac made, and shows a row for each.
 `--stress` does the same with the large documents of `samples/stress`.
 `--made FOLDER` measures something else: which lines of the documents from `measure/tables.mjs` are on no page.
@@ -128,6 +129,8 @@ def select_group(group):
 # --- the engine ------------------------------------------------------------------------------------------------------
 
 TOKEN = re.compile(r'<clipPath id="([^"]+)">(.*?)</clipPath>|<(text|tspan)\b([^>]*)>([^<]*)|</text>|<g\b([^>]*?)(/?)>|(</g>)', re.S)
+# Most of a page: the names of the fonts of each letter, and the pictures.
+UNUSED = re.compile(r' font-family="[^"]*"|(?<=href=")data:[^"]*')
 NUMBER = r'(-?[\d.]+(?:e-?\d+)?)'
 
 
@@ -165,7 +168,7 @@ def value(attributes, name):
 
 def read_svg(path):
     """The lines of one page. Text outside its clipping area is not visible, so it does not count."""
-    svg = open(path, encoding='utf-8').read()
+    svg = UNUSED.sub('', content(path).decode())
     size = re.match(rf'.*?<svg[^>]* width="{NUMBER}" height="{NUMBER}"', svg, re.S)
     clips, chars = {}, []
     for m in TOKEN.finditer(svg):
@@ -206,7 +209,12 @@ def entity(m):
     return names.get(code) or (chr(int(code[2:], 16) if code[1] == 'x' else int(code[1:])) if code[0] == '#' else ' ')
 
 
-def draw(engine, source, limit):
+def pages_of(files):
+    return [read_svg(f) for f in files]
+
+
+def draw(engine, source, limit, read=pages_of):
+    """What `read` makes of the files with the pages of a document, or the reason why there are none."""
     with tempfile.TemporaryDirectory(dir='/dev/shm' if os.path.isdir('/dev/shm') else None) as folder:
         try:
             # A link with a plain name, because the name of the document becomes the name of the pages.
@@ -218,7 +226,7 @@ def draw(engine, source, limit):
         files = sorted(glob.glob(folder + '/out/*.svg'), key=lambda f: int((re.findall(r'(\d+)\.svg$', f) or ['0'])[0]))
         if done.returncode or not files:
             return f'exit {done.returncode}'
-        return [read_svg(f) for f in files]
+        return read(files)
 
 
 # --- the comparison --------------------------------------------------------------------------------------------------
@@ -274,28 +282,55 @@ def compare(pdf, own):
     return count, distances
 
 
+def sha(*parts):
+    found = hashlib.sha1()
+    for part in parts:
+        found.update(f'{len(part)} '.encode())
+        found.update(part)
+    return found.hexdigest()
+
+
+def content(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def kept(name, make):
+    """The value of `make`, from the cache if it is there."""
+    path = os.path.join(CACHE, name)
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    result = make()
+    with open(path + str(os.getpid()), 'w', encoding='utf-8') as f:
+        json.dump(result, f)
+    os.replace(f.name, path)
+    return result
+
+
+# A change of this script can change each result, so it has its own folder.
+CACHE = os.path.join(ROOT, 'output', 'layout-cache', sha(content(os.path.abspath(__file__))))
+
+
 def one(job):
-    (source, path), engines, cache, limit = job
-    kept = os.path.join(cache, hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest())
-    if os.path.exists(kept):
-        pdf = json.load(open(kept, encoding='utf-8'))
-    else:
-        pdf = read_pdf(path)
-        with open(kept + str(os.getpid()), 'w', encoding='utf-8') as f:
-            json.dump(pdf, f)
-        os.replace(f.name, kept)
-    out = {'source': os.path.relpath(source, ROOT), 'pdf': os.path.relpath(path, ROOT)}
-    for name, engine in engines:
-        own = draw(engine, source, limit)
-        if isinstance(own, str):
-            out[name] = {'failed': own, 'pages': len(pdf), 'lines': sum(len(line[0]) > 1 for p in pdf for line in p[2])}
-        elif abs(own[0][0] - pdf[0][0]) > 3 or abs(own[0][1] - pdf[0][1]) > 3:
-            out['paper'] = [own[0][:2], pdf[0][:2]]
-        else:
-            count, distances = compare(pdf, own)
-            out[name] = {**count, 'distances': [round(d, 3) for d in distances],
-                         'hash': hashlib.sha1(repr([p[2] for p in own]).encode()).hexdigest()}
-    return out
+    """The comparison of one document that one engine draws."""
+    (source, path), engine, limit = job
+    paper = sha(content(path))
+
+    def result(files):
+        own = pages_of(files)
+        pdf = kept('pdf-' + paper, lambda: read_pdf(path))
+        if abs(own[0][0] - pdf[0][0]) > 3 or abs(own[0][1] - pdf[0][1]) > 3:
+            return {'paper': [own[0][:2], pdf[0][:2]]}
+        count, distances = compare(pdf, own)
+        return {**count, 'distances': [round(d, 3) for d in distances],
+                'hash': hashlib.sha1(repr([p[2] for p in own]).encode()).hexdigest()}
+
+    own = draw(engine, source, limit, lambda files: kept(sha(paper.encode(), *map(content, files)), lambda: result(files)))
+    if isinstance(own, str):
+        pdf = kept('pdf-' + paper, lambda: read_pdf(path))
+        return {'failed': own, 'pages': len(pdf), 'lines': sum(len(line[0]) > 1 for p in pdf for line in p[2])}
+    return own
 
 
 def made(job):
@@ -368,9 +403,8 @@ def main():
     ask.add_argument('--stress', action='store_const', const='stress', dest='group', help='the documents of samples/stress')
     ask.add_argument('--made', metavar='FOLDER', help='the documents that measure/tables.mjs made')
     ask.add_argument('--only', help='only sources with this text in their path')
-    ask.add_argument('--jobs', type=int, default=8)
+    ask.add_argument('--jobs', type=int, default=os.cpu_count())
     ask.add_argument('--limit', type=int, default=300, help='seconds for one document')
-    ask.add_argument('--cache', default=os.path.join(ROOT, 'output', 'layout-cache'))
     ask.add_argument('--out', help='writes the result of each document into this JSON file')
     ask.add_argument('--list', action='store_true', help='shows the selected documents only')
     say = ask.parse_args()
@@ -384,7 +418,10 @@ def main():
         if say.out:
             json.dump(results, open(say.out, 'w'))
         return
-    os.makedirs(say.cache, exist_ok=True)
+    os.makedirs(CACHE, exist_ok=True)
+    for old in glob.glob(os.path.join(os.path.dirname(CACHE), '*')):
+        if old != CACHE:  # the results of another version of this script
+            shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
     began = time.time()
     pairs = select_group(say.group) if say.group else select()
     print(f'{len(pairs)} documents follow the rule', file=sys.stderr)
@@ -396,10 +433,19 @@ def main():
         for source, path in pairs:
             print(os.path.relpath(source, ROOT), os.path.relpath(path, ROOT), sep='\t')
         return
-    jobs = [(p, engines, say.cache, say.limit) for p in pairs]
-    jobs.sort(key=lambda j: -os.path.getsize(j[0][1]))
+    # Each engine draws each document in its own job. The large documents are first, so none of them runs alone at the end.
+    pairs.sort(key=lambda p: -os.path.getsize(p[1]))
+    jobs = [(p, engine, say.limit) for p in pairs for _, engine in engines]
+    results = []
     with ProcessPoolExecutor(say.jobs) as pool:
-        results = sorted(pool.map(one, jobs), key=lambda r: r['source'])
+        found = pool.map(one, jobs)
+        for source, path in pairs:
+            row = {'source': os.path.relpath(source, ROOT), 'pdf': os.path.relpath(path, ROOT)}
+            for name in names:
+                own = next(found)
+                row.update(own if 'paper' in own else {name: own})
+            results.append(row)
+    results.sort(key=lambda r: r['source'])
     paper = [r for r in results if 'paper' in r]
     results = [r for r in results if 'paper' not in r]
     if say.out:

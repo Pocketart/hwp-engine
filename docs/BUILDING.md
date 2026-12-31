@@ -128,7 +128,8 @@ node measure/charts.mjs && node measure/report.mjs
 node measure/charts.mjs --check && node measure/report.mjs --check
 ```
 
-**Layout**, against PDFs that Hancom's program made. It takes about a minute, and with `--all` about 15 minutes:
+**Layout**, against PDFs that Hancom's program made. It takes about 30 seconds, and with `--all` about
+3 minutes. A second run is faster, because it compares only the pages that changed:
 
 ```bash
 python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=target/release/rhwp

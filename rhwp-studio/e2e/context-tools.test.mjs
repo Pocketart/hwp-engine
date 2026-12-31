@@ -56,7 +56,7 @@ runTest('Tools of a place, rulers and background', async ({ page }) => {
     await loadApp(page, `/?lang=${language}`);
     await createNewDocument(page);
     const table = await makeTable(page);
-    for (const width of [1920, 1680, 1440, 1100, 768]) {
+    for (const width of [1920, 1800, 1680, 1440, 1100, 768]) {
       await page.setViewport({ width, height: 900 });
       await goTo(page);
       await wait(page);
@@ -66,7 +66,7 @@ runTest('Tools of a place, rulers and background', async ({ page }) => {
       const cell = await read(page);
       assert(text.group === '' && cell.group === 'table', `${width} px: the table tools show only in a table (${text.group}, ${cell.group})`);
       assert(cell.inBar && cell.places === text.places, `${width} px: no other tool moves`);
-      assert(cell.buttons === (width >= 1680 ? 7 : 1), `${width} px: ${cell.buttons} buttons for a table`);
+      assert(cell.buttons === (width >= 1800 ? 7 : 1), `${width} px: ${cell.buttons} buttons for a table`);
     }
     await discard(page);
   }

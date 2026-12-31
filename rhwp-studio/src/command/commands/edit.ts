@@ -1,6 +1,7 @@
 import type { CommandDef, CommandServices, EditorContext } from '../types';
 import { FieldEditDialog } from '@/ui/field-edit-dialog';
 import { FindDialog, navigateToSearchHit } from '@/ui/find-dialog';
+import { openPasteSpecialDialog } from '@/ui/paste-choice';
 import { GotoDialog } from '@/ui/goto-dialog';
 import { HistoryDialog } from '@/ui/history-dialog';
 import { CompareDialog } from '@/ui/compare-dialog';
@@ -107,7 +108,28 @@ export const editCommands: CommandDef[] = [
     shortcutLabel: 'Ctrl+Shift+V',
     canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
     execute(services) {
-      services.getInputHandler()?.performPaste(true);
+      services.getInputHandler()?.performPaste('plain');
+    },
+  },
+  {
+    id: 'edit:paste-match',
+    label: t('command.edit.pasteMatch.label'),
+    icon: 'icon-paste-match',
+    shortcutLabel: 'Ctrl+Alt+Shift+V',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
+    execute(services) {
+      services.getInputHandler()?.performPaste('match');
+    },
+  },
+  {
+    id: 'edit:paste-special',
+    opensDialog: true,
+    label: t('command.edit.pasteSpecial.label'),
+    icon: 'icon-paste',
+    shortcutLabel: 'Ctrl+Alt+V',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
+    execute(services) {
+      openPasteSpecialDialog((mode) => services.getInputHandler()?.performPaste(mode));
     },
   },
   {

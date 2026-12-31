@@ -12,8 +12,15 @@ export function initToolbarCommands(
   dispatcher: CommandDispatcher,
   eventBus: EventBus,
   openSearch: (anchor: HTMLElement) => void,
+  columnCommand: () => string | null,
 ): void {
   new DropDown(toolbar.querySelector('#btn-tb-zoom')!.parentElement!);
+  new DropDown(toolbar.querySelector('#paste-dropdown')!);
+  const columns = new DropDown(toolbar.querySelector('#columns-dropdown')!);
+  columns.onOpen = () => {
+    const now = columnCommand();
+    for (const item of columns.panel.querySelectorAll<HTMLElement>('[role="menuitemradio"]')) item.setAttribute('aria-checked', String(item.dataset.cmd === now));
+  };
   const more = new DropDown(toolbar.querySelector('#tb-more')!);
 
   // The selection of the text must stay. Only a text field and a list can take the focus with the mouse.

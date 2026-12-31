@@ -11,6 +11,7 @@ type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'sh
 /** Modifiers in the order of Apple, then the key. If two commands have one key, the first one that can run gets it. */
 export const MAC_KEYS: readonly (readonly [key: string, command: string])[] = [
   ['⌥⌘T', 'view:toolbox-basic'], ['⌥⌘I', 'view:panel-page'], ['⌃⌘F', 'view:full-screen'],
+  ['⌥⌘V', 'edit:paste-special'], ['⌥⇧⌘V', 'edit:paste-match'],
   ['⌃Y', 'edit:delete-line'], ['⌃T', 'edit:delete-word'],
   ['⇧⌘H', 'edit:find-replace'], ['⌘G', 'edit:find-again'], ['⇧⌘G', 'edit:find-previous'],
   ['⌘F10', 'insert:symbols'], ['⌘K', 'insert:hyperlink'],

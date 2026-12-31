@@ -91,6 +91,10 @@
 .tb-value { gap: 2px; min-width: 58px; padding: 0 4px; font-variant-numeric: tabular-nums; }
 .tb-with-arrow { gap: 1px; min-width: 42px; padding: 0 3px 0 5px; }
 
+.tb-only-arrow { min-width: 18px; }
+.tb-split { display: inline-flex; flex: none; border-radius: var(--radius-md); }
+.tb-split:hover { background: var(--ui-toolbar-hover); }
+
 .tb-arrow {
   flex: none;
   width: 12px;
@@ -125,7 +129,7 @@
 /* A caret goes in and out of tables all the time. The button of the table tools is so narrow that no tool gives way to
    it. The most frequent ones have their own buttons only in a window that has room for them. */
 #context-tools > .tb-table-group { padding: 0; }
-@media (max-width: 1679px) {
+@media (max-width: 1799px) {
   .tb-wide { display: none; }
 }
 
@@ -136,6 +140,17 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* The button at the end of pasted content (ui/paste-choice.ts). It is on the page, which stays white in dark mode. */
+.paste-choice {
+  position: absolute;
+  z-index: 11;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-dropdown);
+}
+.paste-choice[hidden] { display: none; }
 
 /* A button with a panel under it (ui/drop-down.ts) */
 .drop-down { position: relative; display: inline-flex; flex: none; }

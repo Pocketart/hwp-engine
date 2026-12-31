@@ -58,6 +58,8 @@ export const defaultShortcuts: [ShortcutDef, string][] = [
   [{ key: 'c', code: 'KeyC', ctrl: true, shift: true }, 'edit:copy-plain'],
   // The key handler lets the browser start the paste, because a page can not read the clipboard without a question.
   [{ key: 'v', code: 'KeyV', ctrl: true, shift: true }, 'edit:paste-plain'],
+  [{ key: 'v', code: 'KeyV', ctrl: true, alt: true }, 'edit:paste-special'],
+  [{ key: 'v', code: 'KeyV', ctrl: true, alt: true, shift: true }, 'edit:paste-match'],
 
   // 파일
   [{ key: 'n', alt: true }, 'file:new-doc'],

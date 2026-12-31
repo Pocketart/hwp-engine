@@ -2079,6 +2079,9 @@ export class InputHandler {
       { type: 'command', commandId: 'edit:format-copy' },
       { type: 'command', commandId: 'edit:format-paste' },
       { type: 'separator' },
+      { type: 'command', commandId: 'format:char-shape' },
+      { type: 'command', commandId: 'format:para-shape' },
+      { type: 'separator' },
       { type: 'command', commandId: 'table:cell-props', label: t('menu.context.cellProperties') },
       { type: 'separator' },
       { type: 'command', commandId: 'table:insert-row-col' },
@@ -2120,8 +2123,12 @@ export class InputHandler {
       { type: 'separator' },
       { type: 'command', commandId: 'format:char-shape' },
       { type: 'command', commandId: 'format:para-shape' },
-      { type: 'separator' },
+      { type: 'command', commandId: 'format:style-dialog' },
       { type: 'command', commandId: 'format:para-num-shape', label: t('menu.context.paraNumShape') },
+      { type: 'separator' },
+      { type: 'command', commandId: 'insert:hyperlink' },
+      { type: 'separator' },
+      { type: 'command', commandId: 'edit:select-all' },
     ];
   }
 

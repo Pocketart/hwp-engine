@@ -9,6 +9,7 @@ import { EquationPropertiesDialog } from '@/ui/equation-props-dialog';
 import { TableCellPropsDialog } from '@/ui/table-cell-props-dialog';
 import { changeIndent, clearLetterFormat } from '../letter-format';
 
+import { cellPathForEdit } from '@/engine/command';
 import { t } from '../../i18n/index.ts';
 export const formatCommands: CommandDef[] = [
   {
@@ -381,6 +382,24 @@ export const formatCommands: CommandDef[] = [
     execute(services) {
       // 글머리표 버튼의 팝업을 프로그래밍적으로 열기
       document.getElementById('tb-bullet')?.click();
+    },
+  },
+  {
+    id: 'format:toggle-outline',
+    label: t('command.format.toggleOutline.label'),
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      const ih = services.getInputHandler();
+      if (!ih) return;
+      const { wasm } = services;
+      const pos = ih.getCursorPosition();
+      const now = pos.parentParaIndex === undefined
+        ? wasm.getStyleAt(pos.sectionIndex, pos.paragraphIndex)
+        : wasm.getCellStyleAtByPath(pos.sectionIndex, pos.parentParaIndex, JSON.stringify(cellPathForEdit(pos)));
+      // The styles of an outline have the names 개요 1 to 개요 7 in each document. The first style is the one of plain text.
+      if (/^개요\s*\d/.test(now.name)) { ih.applyStyle(0); return; }
+      const first = wasm.getStyleList().find((style) => /^개요\s*1$/.test(style.name));
+      if (first) ih.applyStyle(first.id);
     },
   },
   {

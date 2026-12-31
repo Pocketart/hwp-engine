@@ -3,7 +3,7 @@
  * Its new entries work: headers and footers, the password of a document, the search under other names.
  */
 import { runTest, createNewDocument, assert, setTestCase, screenshot } from './helpers.mjs';
-import { settle } from './picture-helpers.mjs';
+import { clickCell, settle } from './picture-helpers.mjs';
 
 const MENUS = '파일 편집 보기 입력 서식 쪽 보안 도구 표 도움말';
 
@@ -83,6 +83,41 @@ runTest('Menu bar', async ({ page }) => {
   await ok(page);
   await page.waitForFunction(() => window.__saved.length === 2);
   assert(await open(null) === 'open', `without its password, the file opens at once: ${await open(null)}`);
+
+  setTestCase('Right-click menus');
+  await page.evaluate(() => window.__documentState?.markClean('test'));
+  await createNewDocument(page);
+  const table = await page.evaluate(() => { const made = window.__wasm.createTable(0, 0, 0, 2, 2); window.__eventBus.emit('document-changed'); return made; });
+  await settle(page);
+  const menuAt = async (x, y) => {
+    await page.mouse.click(x, y, { button: 'right' });
+    await page.waitForSelector('.context-menu');
+    return page.evaluate(() => {
+      const menu = document.querySelector('.context-menu');
+      const labels = [...menu.querySelectorAll('.md-label')].map((one) => one.textContent);
+      menu.scrollTop = 1e6;
+      const [box, last] = [menu, menu.lastElementChild].map((one) => one.getBoundingClientRect());
+      return { labels, fits: box.top >= 0 && last.bottom <= innerHeight };
+    });
+  };
+  const holds = (menu, ...labels) => { for (const label of labels) assert(menu.labels.includes(label), `the menu has ${label}: ${menu.labels}`); };
+  await clickCell(page, table, 1);
+  await page.setViewport({ width: 1280, height: 480 });
+  await settle(page);
+  await page.evaluate(() => window.__inputHandler.updateCaret());
+  await settle(page);
+  const caret = await page.$eval('.caret', (one) => { const { x, y, height } = one.getBoundingClientRect(); return { x: x + 6, y: y + height / 2 }; });
+  const inCell = await menuAt(caret.x, caret.y);
+  holds(inCell, '글자 모양...', '문단 모양...', '셀 합치기', '메모 넣기');
+  assert(inCell.fits, 'a menu that is longer than the window scrolls');
+  await page.keyboard.press('Escape');
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.evaluate(() => window.__documentState?.markClean('test'));
+  await createNewDocument(page);
+  await settle(page);
+  const start = await page.$eval('.caret', (one) => { const { x, y, height } = one.getBoundingClientRect(); return { x: x + 6, y: y + height / 2 }; });
+  holds(await menuAt(start.x, start.y), '스타일...', '하이퍼링크...', '모두 선택', '메모 넣기');
+  await page.keyboard.press('Escape');
 
   setTestCase('Search');
   await settle(page);

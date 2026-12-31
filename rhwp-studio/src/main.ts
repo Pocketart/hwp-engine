@@ -42,12 +42,14 @@ import { handleDocumentSelectAllShortcut, isTextEditingTarget } from '@/command/
 import { confirmSaveBeforeReplacingDocument, fileCommands, flushDeferredPaginationBeforeExplicitOutput } from '@/command/commands/file';
 import { exportDocumentWithReportForFormat } from '@/command/save-document-format';
 import { editCommands } from '@/command/commands/edit';
-import { syncClipMenu, syncTextMarkMenu, syncToolboxMenu, viewCommands } from '@/command/commands/view';
+import { syncClipMenu, syncShowPictures, syncTextMarkMenu, syncToolboxMenu, syncWindowParts, viewCommands } from '@/command/commands/view';
 import { formatCommands } from '@/command/commands/format';
 import { insertCommands } from '@/command/commands/insert';
 import { tableCommands } from '@/command/commands/table';
 import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
+import { documentToolCommands } from '@/command/commands/document-tools';
+import { cellReference } from '@/command/block-calculation-plan';
 import { helpCommands } from '@/command/commands/help';
 import { installPwaFileHandling, type FileHandlingWindowLike } from '@/command/pwa-file-handling';
 import {
@@ -167,6 +169,7 @@ initThemeSync((effective, mode) => {
 // 저장된 도구 상자(기본/서식) 보이기·숨기기 복원 — 문서 로드와 무관하고, WASM 초기화보다
 // 먼저 반영해야 숨긴 도구 모음이 잠깐 보였다 사라지지 않는다(모듈 스크립트라 DOM 은 이미 파싱됨).
 syncToolboxMenu();
+syncWindowParts();
 initToolbarFit(document.getElementById('toolbar'));
 
 /**
@@ -442,6 +445,7 @@ registry.registerAll(insertCommands);
 registry.registerAll(tableCommands);
 registry.registerAll(pageCommands);
 registry.registerAll(toolCommands);
+registry.registerAll(documentToolCommands);
 registry.registerAll(helpCommands);
 
 /**
@@ -1279,6 +1283,28 @@ function setupEventListeners(): void {
   sbPage().addEventListener('click', () => {
     dispatcher.dispatch('edit:goto');
   });
+  sbSection().addEventListener('click', () => { dispatcher.dispatch('edit:goto'); });
+  document.getElementById('sb-mode')!.addEventListener('click', () => {
+    const keys = inputHandler as unknown as { insertMode: boolean } | null;
+    if (!keys) return;
+    keys.insertMode = !keys.insertMode;
+    eventBus.emit('insert-mode-changed', keys.insertMode);
+    inputHandler?.focus();
+  });
+  // Formulas name a cell, for example B3. Nested tables have no such names.
+  const sbCell = document.getElementById('sb-cell')!;
+  eventBus.on('cursor-style-changed', () => {
+    const pos = inputHandler?.getCursorPosition();
+    let name: string | null = null;
+    if (pos && !pos.isTextBox && pos.parentParaIndex !== undefined && pos.cellIndex !== undefined && (pos.cellPath?.length ?? 1) < 2) {
+      try {
+        const cell = wasm.getCellInfo(pos.sectionIndex, pos.parentParaIndex, pos.controlIndex!, pos.cellIndex);
+        name = cellReference(cell.row, cell.col);
+      } catch { /* The caret is in a text box or in a caption. */ }
+    }
+    sbCell.textContent = name ?? '';
+    sbCell.hidden = !name;
+  });
   installCredits(document.getElementById('sb-credits')!, () => dispatcher.dispatch('file:about'));
 
   eventBus.on('current-page-changed', (page, _total) => {
@@ -1487,6 +1513,8 @@ function applySavedTextMarkSettings(): void {
   wasm.setShowControlCodes(view.showControlCodes);
   wasm.setShowParagraphMarks(view.showParagraphMarks);
   syncTextMarkMenu(view.showControlCodes, view.showParagraphMarks);
+  wasm.setShowPictures(true);
+  syncShowPictures(true);
   // #2204: 짤림보기(잘림 보기) 저장 설정 복원. clipView=켜짐 => clip 미적용(clipEnabled=false).
   const clipEnabled = !view.clipView;
   wasm.setClipEnabled(clipEnabled);

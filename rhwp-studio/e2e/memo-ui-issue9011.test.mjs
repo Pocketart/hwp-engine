@@ -29,6 +29,7 @@ const toggleMemoView = async (page, cmd) => {
 const open = async page => {
   await page.click('#menu-bar .menu-item[data-menu="insert"] .menu-title');
   await page.hover('#menu-bar .md-sub:has([data-cmd="insert:comment"])');
+  await page.waitForSelector('#menu-bar .md-item[data-cmd="insert:comment"]', { visible: true });
   await page.click('#menu-bar .md-item[data-cmd="insert:comment"]');
   await page.waitForSelector('#memo-text');
 };
@@ -706,7 +707,7 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   await page.click(memoMenu + ' > .md-label');
   await page.hover(memoMenu + ' [data-cmd="view:memo-list"]');
   assert.equal(await memoMenuOpen(page), true, '포인터를 하위 항목으로 옮겨도 열려 있다');
-  await page.hover('.menu-item[data-menu="view"] [data-cmd="view:toggle-clip"]');
+  await page.hover('.menu-item[data-menu="view"] [data-cmd="view:outline"]');
   await page.waitForSelector(memoMenu + ' > .md-sub-panel', { hidden: true });
   await page.focus(memoMenu);
   await page.keyboard.press('Enter');
@@ -826,11 +827,11 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   await createNewDocument(page);
   assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-checked')), 'false');
   await open(page);
-  assert.equal(await page.$eval('[data-cmd="insert:comment"] .md-label', el => el.textContent), 'Memo list');
-  assert.equal(await page.$eval('[data-memo-dialog]', el => el.getAttribute('aria-label')), 'Memo');
-  assert.equal(await page.$eval('[data-memo-dialog] [role="listbox"]', el => el.getAttribute('aria-label')), 'Document memos');
+  assert.equal(await page.$eval('[data-cmd="insert:comment"] .md-label', el => el.textContent), 'List of comments');
+  assert.equal(await page.$eval('[data-memo-dialog]', el => el.getAttribute('aria-label')), 'Comment');
+  assert.equal(await page.$eval('[data-memo-dialog] [role="listbox"]', el => el.getAttribute('aria-label')), 'Document comments');
   assert.equal(await page.$eval('[data-memo-dialog] .dialog-btn-primary', el => el.textContent), 'Apply');
   await page.click('[data-memo-dialog] .dialog-btn-primary');
-  assert.equal(await page.$eval('[data-memo-dialog] [role="alert"]', el => el.textContent), 'Enter memo text.');
+  assert.equal(await page.$eval('[data-memo-dialog] [role="alert"]', el => el.textContent), 'Enter comment text.');
   await close(page);
 });

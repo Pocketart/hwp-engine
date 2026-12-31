@@ -5,12 +5,14 @@ import { PageBorderDialog } from '@/ui/page-border-dialog';
 import { SectionSettingsDialog } from '@/ui/section-settings-dialog';
 import { ColumnSettingsDialog } from '@/ui/column-settings-dialog';
 import { openHeaderFooterDialog } from '@/ui/header-footer-dialog';
+import { openPageHideDialog } from '@/ui/page-hide-dialog';
+import { openPageNumberDialog } from '@/ui/page-number-dialog';
 import { NewNumberDialog } from '@/ui/new-number-dialog';
 import { InsertFieldInHeaderFooterCommand, cellParagraphPosition, cellPathForEdit } from '@/engine/command';
 import { emitHeaderFooterModeChanged } from '@/engine/header-footer-mode';
 
 import { toggledPageHide } from '@/core/page-hide';
-import { changePageHide } from '../page-hide';
+import { caretRect, changePageHide } from '../page-hide';
 
 import { t } from '../../i18n/index.ts';
 function stub(id: string, label: string, icon?: string, shortcut?: string): CommandDef {
@@ -87,7 +89,8 @@ function enterHeaderFooterEditing(
 }
 
 /** 머리말/꼬리말 편집 중 필드 마커를 삽입하는 공통 함수 */
-function insertHfField(
+/** Puts the page number (1), the number of pages (2) or the name of the file (3) into a header or a footer. */
+export function insertHfField(
   services: Parameters<CommandDef['execute']>[0],
   fieldType: number,
 ): void {
@@ -464,35 +467,58 @@ export const pageCommands: CommandDef[] = [
     },
   },
   {
-    id: 'page:hide',
-    label: t('command.page.hide.registryLabel'),
-    shortcutLabel: 'Ctrl+M,S',
-    canExecute: (ctx) => ctx.hasDocument,
+    id: 'page:section-break',
+    label: t('command.page.sectionBreak.label'),
+    shortcutLabel: 'Alt+Shift+Enter',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.inTable && !ctx.inHeaderFooter && !ctx.inNote,
     execute(services) {
       const ih = services.getInputHandler();
       if (!ih) return;
       const pos = ih.getPosition();
-      try {
-        // 현재 문단의 감추기 상태 조회(읽기) 후 토글값 결정.
-        const cur = JSON.parse((services.wasm as any).doc.getPageHide(pos.sectionIndex, pos.paragraphIndex));
-        // exists → 제거(false), 없음 → 쪽 번호 감추기 적용(true). 나머지 5플래그는 양쪽 모두 false.
-        const applyPageNumHide = !cur.exists;
-        // [page-hide 이관] 문단 감추기 변경을 snapshot 으로 라우팅(기존 emit-only → undo 불가였음).
+      ih.executeOperation({
+        kind: 'snapshot',
+        operationType: 'sectionBreak',
+        operation: (wasm) => {
+          const start = wasm.splitSection(pos.sectionIndex, pos.paragraphIndex, pos.charOffset);
+          return { sectionIndex: start.section, paragraphIndex: start.para, charOffset: start.charOffset };
+        },
+        meta: { actionId: 'page:section-break', domain: 'page', refresh: 'full', dirtyScope: 'document' },
+      });
+    },
+  },
+  {
+    id: 'page:page-number',
+    opensDialog: true,
+    label: t('command.page.pageNumber.label'),
+    icon: 'icon-page-number',
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      const ih = services.getInputHandler();
+      if (!ih) return;
+      const pos = ih.getCursorPosition();
+      const now = services.wasm.getPageNumberPosition(pos.sectionIndex);
+      openPageNumberDialog(now && { ...now }, (next) => {
+        if (now ? now.position === next.position && now.format === next.format && now.dash === next.dash : next.position === 0) return;
         ih.executeOperation({
           kind: 'snapshot',
-          operationType: 'pageHide',
+          operationType: 'pageNumber',
           operation: (wasm) => {
-            (wasm as any).doc.setPageHide(
-              pos.sectionIndex, pos.paragraphIndex,
-              false, false, false, false, false, applyPageNumHide,
-            );
+            wasm.setPageNumberPosition(pos.sectionIndex, next);
             return pos;
           },
-          meta: { actionId: 'page:hide', domain: 'page', refresh: 'full', dirtyScope: 'document' },
+          meta: { actionId: 'page:page-number', domain: 'page', refresh: 'full', dirtyScope: 'document' },
         });
-      } catch (err) {
-        console.warn('[page:hide] 감추기 실패:', err);
-      }
+      });
+    },
+  },
+  {
+    id: 'page:hide',
+    opensDialog: true,
+    label: t('command.page.hide.label'),
+    shortcutLabel: 'Ctrl+M,S',
+    canExecute: (ctx) => ctx.hasDocument,
+    execute(services) {
+      openPageHideDialog(services.wasm.getPageHide(caretRect(services)?.pageIndex ?? 0), (next) => changePageHide(services, () => next));
     },
   },
   {

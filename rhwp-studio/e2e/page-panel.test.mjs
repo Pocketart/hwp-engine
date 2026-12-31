@@ -168,7 +168,11 @@ runTest('Page setup panel', async ({ page }) => {
   await loadApp(page);
   await createNewDocument(page);
   assert(!(await read(page)).rail, 'a small window has no rail');
-  await page.evaluate(() => { document.querySelector('.md-item[data-cmd="view:panel-page"]').click(); });
+  await page.evaluate(() => {
+    const item = document.querySelector('.md-item[data-cmd="view:panel-page"]');
+    item.closest('.menu-item').querySelector('.menu-title').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    item.click();
+  });
   await wait(page);
   now = await read(page);
   const widths = await page.evaluate(() => ['scroll-container', 'side-panel-host'].map((id) => document.getElementById(id).getBoundingClientRect().width));

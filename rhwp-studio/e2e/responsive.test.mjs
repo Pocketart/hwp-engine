@@ -30,7 +30,7 @@ function readFrame() {
       && near(h.width, parts.scroll.clientWidth) && near(v.height, parts.scroll.clientHeight)
       && near(corner.width, 20) && near(corner.height, 20) && near(h.height, 20) && near(v.width, 20),
     overflow: [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight],
-    menus: titles.length === 8 && new Set(titles.map((box) => Math.round(box.top))).size === 1 && titles.every(inWindow),
+    menus: titles.length === 10 && new Set(titles.map((box) => Math.round(box.top))).size === 1 && titles.every(inWindow),
     bars: ['app-bar', 'toolbar', 'status-bar', 'theme-switch', 'toolbox-basic-toggle'].filter((id) => !visible(byId(id)) || !inWindow(byId(id).getBoundingClientRect())),
     page: visible(document.querySelector('#scroll-container canvas')) && scroll.height > 100,
   };
@@ -45,7 +45,7 @@ async function checkFrame(page, where) {
   assert(now.overflow.every((extra) => extra <= 0), `${where}: the window has no scroll bar of its own (${now.overflow})`);
   // On a phone with an open keyboard, the text gets the room. Only the toolbar stays.
   const hidden = width <= 767 && height <= 500 ? 'app-bar,status-bar,theme-switch,toolbox-basic-toggle' : '';
-  assert(hidden || now.menus, `${where}: the 8 menus are in one row`);
+  assert(hidden || now.menus, `${where}: the 10 menus are in one row`);
   assert(now.bars.join() === hidden, `${where}: the bars are in the window, without: ${hidden || 'none'} (${now.bars})`);
   assert(now.page, `${where}: the document has room`);
 }

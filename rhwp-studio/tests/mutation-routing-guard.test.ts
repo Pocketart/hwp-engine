@@ -58,7 +58,7 @@ function bridgePublicMethods(): string[] {
 // 문서 변경을 시사하는 동사 접두어. MUTATING_METHODS 의 모든 이름을 커버해야
 // 하며(아래 자기정합 단언이 강제), 그래야 새 브리지 뮤테이터가 drift 에 걸린다.
 // find* 는 쿼리(findNextEditableControl 등)가 많아 findOrCreate 로 좁힌다.
-const MUTATING_VERB = /^(insert|delete|create|crop|apply|add|remove|move|resize|merge|split|update|toggle|replace|paste|assign|group|ungroup|change|clear|evaluate|transpose|promote|ensure|findOrCreate|reflow|setPage|setSection|setColumn|setCell|setTable|setPicture|setShape|setEquation|setNote|setChar|setPara|setField|setForm|setNumbering|setHeaderFooter|setActiveField|renameBookmark|relocate|scaleTable)/;
+const MUTATING_VERB = /^(insert|delete|create|crop|apply|add|remove|move|resize|merge|split|update|toggle|replace|paste|assign|group|ungroup|change|clear|evaluate|transpose|promote|ensure|findOrCreate|reflow|setPage|setSection|setColumn|setCell|setTable|setPicture|setShape|setEquation|setNote|setChar|setPara|setField|setForm|setNumbering|setHeaderFooter|setActiveField|renameBookmark|relocate|scaleTable|setDocumentSummary|erase)/;
 
 test('MUTATING_VERB 는 MUTATING_METHODS 전 항목을 커버한다(drift 사각 방지)', () => {
   // 목록에 있으나 동사 패턴에 안 걸리는 이름이 있으면, 그 계열의 신규 브리지
@@ -243,6 +243,11 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/command/commands/memo.ts': 4, // #9011: 삽입·본문 수정·삭제 모두 executeOperation snapshot 내부
   'src/command/commands/hyperlink.ts': 7, // #6963: 삽입·주소/표시 문자열 수정·해제 및 본문/셀 글자 삽입 모두 executeOperation snapshot 내부
   'src/command/commands/edit.ts': 1,
+  'src/command/caption-place.ts': 2, // A caption gets a place or goes away: both calls are inside an executeOperation snapshot.
+  'src/command/commands/document-tools.ts': 7, // One helper, `change`, puts each of them into an executeOperation snapshot.
+  'src/command/text-place.ts': 2, // Removes the selected text. The callers are inside the snapshot of document-tools.ts.
+  'src/command/page-hide.ts': 1, // What a page hides, inside an executeOperation snapshot.
+  'src/command/para-band.ts': 2, // The line across the paragraph and its look, in one executeOperation snapshot.
   'src/command/letter-format.ts': 4, // Clear format and indent: all four calls are inside an executeOperation snapshot.
   'src/command/commands/insert.ts': 16, // -3: z순서 4 호출부를 changeZOrder 헬퍼 1곳으로 합침(#2370 A)
   'src/command/commands/page.ts': 14, // +1 [#9747]: 셀 안 단 나누기 insertColumnBreakByPath — 본문 단 나누기와 같은 executeOperation snapshot 안 (undo 기록됨)
@@ -251,7 +256,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/ui/cell-border-bg-dialog.ts': 5,
   'src/ui/chart-data-dialog.ts': 3, // [#4694] dryRun 선검증 1 + snapshot 라우팅 실쓰기 1 + services 미주입 폴백 1
   'src/ui/column-settings-dialog.ts': 1,
-  'src/ui/endnote-shape-dialog.ts': 1,
+  'src/ui/endnote-shape-dialog.ts': 2, // The footnotes and the endnotes, in one snapshot.
   'src/ui/equation-editor-dialog.ts': 2,
   'src/ui/equation-props-dialog.ts': 2,
   'src/ui/find-dialog.ts': 4,

@@ -83,31 +83,23 @@ This repository has no server that runs the checks. The person or agent who push
 
 ## Measure
 
-[measure](../measure) has the scripts. They compare two or more builds. Build the old version in a second folder.
+[measure](../measure) has the scripts. Stop other work on the computer first, because it changes the times.
 
-**Speed**, in Chromium with the WebAssembly packages:
-
-```bash
-CHROME=/usr/bin/chromium node measure/speed.mjs rhwp=OLD/pkg fork=pkg --rounds 5
-```
-
-The builds take turns, and the table shows the median. Stop other work on the computer first, because it changes the times.
-`--public` measures the documents of `samples/public` instead, and `--stress` the large ones of `samples/stress`.
-`--only 15_,24_` takes a part of them. The next command has these options too.
-
-**Many edits**: an agent that makes up to 10,000 edits, and up to 20 people who edit one document in turns. The people type,
-make tables and pictures, delete them, and paste three pages. It runs in Node.js, as on a server, or in Chromium with `--browser`:
+**Speed.** One command measures the WebAssembly packages, in Node.js and in Chromium:
 
 ```bash
-node measure/batch.mjs rhwp=OLD/pkg fork=pkg --rounds 3
+node measure/run.mjs pkg --quick                  # 25 seconds: one round with the longest document
+node measure/run.mjs before=OLD/pkg pkg --quick   # 50 seconds: two builds, and only what changed
+node measure/run.mjs pkg --save                   # 4 minutes: everything, with the results, tables and charts
 ```
 
-**Formats of letters**: 14 formats, such as bold, italic, underline, highlight, size and font, in plain text and in a table cell.
-It runs in Node.js:
-
-```bash
-node measure/formats.mjs rhwp=OLD/pkg fork=pkg --rounds 3
-```
+- While you make the engine faster, use the second command. Before a merge, use the third one.
+- The files of `measure/cases` have the cases: `speed` for the editor, `program` for common edits, `formats` for formats of letters, and
+  `batch` for agents and several people. `--case batch` runs one of them, and `--only waste` one document.
+- `--public` measures the documents of `samples/public` instead, and `--stress` the large ones of `samples/stress`.
+- `CHROME` is the program of Chromium or Chrome, if it is not in a usual place.
+- The times of rhwp and HWP for Mac are saved, because those programs do not change. Do not measure them again. For a new case, measure
+  rhwp one time with `rhwp=OLD/pkg --case NAME --save`.
 
 **One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
 It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line
@@ -125,17 +117,11 @@ cargo run --profile release-test --example edits -- saved 6 samples --pages 12
 
 **HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`
 has the results. They are a fixed baseline for HWP 12.30.0. Repeat them only for a new version of HWP or a new edit, and then with `--only`.
-The script needs the screen and the keyboard for about 25 minutes. This command does the same edits with the engine, in Chromium, and shows
-the times side by side. It also times a letter on 40 pages:
+The script needs the screen and the keyboard for about 25 minutes. The case `program` does the same edits with the engine.
 
-```bash
-node measure/program.mjs rhwp=OLD/pkg fork=pkg --rounds 3
-```
-
-**Charts** for README.md and docs/BENCHMARKS.md. Each result has two: the times in ms, and `NAME-faster` with bars such as "2.8x faster". Both
-have a logarithmic scale with labels, also when all values are near each other. A page that shows new results has both. Name the packages `rhwp` and `rocket-hwp`. Save the results with `--out measure/results/speed.json`,
-`batch.json`, `program.json` and `formats.json` in the same folder. Then make the
-charts and the tables of README.md and docs/BENCHMARKS.md. Never change them by hand. `--check` finds one that does not show the saved results:
+**Tables and charts** of README.md and docs/BENCHMARKS.md. `--save` makes them from the saved results. Never change them by hand. Each result
+has two charts: the times in ms, and `NAME-faster` with bars such as "2.8x faster". Both have a logarithmic scale with labels, also when all
+values are near each other. A page that shows new results has both. These commands make them again, or find one that does not show the results:
 
 ```bash
 node measure/charts.mjs && node measure/report.mjs

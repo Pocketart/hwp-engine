@@ -18,7 +18,6 @@ struct Open {
     path: &'static str,
     section: usize,
     paragraph: usize,
-    checks: u32,
 }
 
 impl Open {
@@ -44,7 +43,6 @@ impl Open {
             path,
             section,
             paragraph,
-            checks: 0,
         }
     }
 
@@ -55,10 +53,9 @@ impl Open {
         WorkCounters::current().since(before).typeset_paragraphs
     }
 
-    /// Compares each fourth page, and other ones the next time.
+    /// Compares every page, because one wrong page can be anywhere after the edit.
     #[track_caller]
-    fn assert_pages_of_a_full_layout(&mut self, after: &str) {
-        self.checks += 1;
+    fn assert_pages_of_a_full_layout(&self, after: &str) {
         let all = full(&self.doc);
         assert_eq!(
             self.doc.page_count(),
@@ -66,7 +63,7 @@ impl Open {
             "{} after {after}",
             self.path
         );
-        for number in (self.checks % 4..all.page_count()).step_by(4) {
+        for number in 0..all.page_count() {
             assert!(
                 is_same(&page(&self.doc, number), &page(&all, number)),
                 "{}: page {number} after {after}",

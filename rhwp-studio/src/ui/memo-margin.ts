@@ -5,6 +5,7 @@ import { userSettings } from '@/core/user-settings';
 import { t } from '../i18n/index.ts';
 import { LocalContextMenu } from './local-context-menu';
 import { MemoSwitchDialog } from './memo-switch-dialog';
+import { describeReason } from '../core/user-error';
 
 export interface LocatedAnchor {
   x: number;
@@ -255,7 +256,7 @@ export class MemoMargin {
         request.submit(author.value, textarea.value);
         return true;
       } catch (reason) {
-        error.textContent = reason instanceof Error ? reason.message : String(reason);
+        error.textContent = describeReason(t('dialog.memo.failed'), reason);
         return false;
       }
     };

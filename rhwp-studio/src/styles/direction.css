@@ -1,0 +1,47 @@
+/*
+ * Arabic and Urdu: the interface goes from right to left, and the page of the document stays as it is.
+ *
+ * `src/i18n/dom.ts` writes `dir` into the root. A flex row, a grid and a text then turn by themselves. The other files use
+ * logical properties, for example `margin-inline-start` instead of `margin-left`. This file has only the exceptions.
+ */
+
+/* The program computes places in the page, the rulers and each picture from the left edge. The previews show the document,
+   and the table of characters has the order of Unicode. */
+#editor-area,
+canvas,
+.ps-preview,
+.cs-preview,
+.sym-char-grid {
+  direction: ltr;
+}
+
+[dir='rtl'] #side-panel-host {
+  direction: rtl;
+}
+
+/* The comparison calls its two documents the left and the right one. The mark of a change has its place from the left edge. */
+.compare-inspector-panes { direction: ltr; }
+[dir='rtl'] .compare-inspector-pane > :not(.compare-inspector-canvas-wrap) { direction: rtl; }
+
+/* The keys of a shortcut keep their order: Ctrl+S. The space between a name and its keys is then at the other side. */
+.md-shortcut,
+.cp-item-shortcut,
+.dd-keys {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir='rtl'] .md-shortcut {
+  margin-inline: 0 auto;
+  padding-inline: 0 32px;
+}
+
+[dir='rtl'] .cp-item-shortcut { text-align: start; }
+
+/* The mark of an item that has the focus of the keys */
+[dir='rtl'] :is(.md-item, .md-sub):focus-visible { box-shadow: inset -3px 0 0 var(--focus-ring); }
+
+/* Arrows to the next and to the previous thing */
+[dir='rtl'] :is(.md-arrow, .icon-chevron-left, .icon-chevron-right) { scale: -1 1; }
+[dir='rtl'] .ol-fold::before { scale: -1 1; }
+[dir='rtl'] .ol-fold[aria-expanded='true']::before { rotate: -90deg; }

@@ -56,7 +56,7 @@ await runTest('PDF 실제 쪽별 진행률·취소·다시 열기 (#8413)', asyn
   const events = await page.evaluate(() => window.__pageProgressEvents);
   assert(events.every(e => e.determinate), '불확정 좌우 이동 바 없음');
   assert(events.some(e => e.value === 100));
-  assert(events.some(e => e.text.includes(`/ ${expected}쪽`) && e.text.includes('%')));
+  assert(events.some(e => e.text.includes(`${expected}쪽 중 `) && e.text.includes('%')));
   assert(events.every((e, i) => i === 0 || e.value >= events[i-1].value), '완료 비율이 역행하지 않음');
   writeFileSync(output+'events.json', JSON.stringify(events, null, 2));
   const generation = await page.evaluate(() => window.__wasm.documentGeneration);

@@ -65,6 +65,8 @@
 import { WasmBridge } from '@/core/wasm-bridge';
 import type { ControlLayoutItem, DocumentInfo, ParaProperties } from '@/core/types';
 import { compareDbg, isCompareDebugEnabled } from './compare-debug';
+import { NO_VALUE } from './diff-text';
+import { t } from '../i18n/index.ts';
 import type {
   CompareAnchorTuning,
   CompareControlSnapshot,
@@ -443,19 +445,19 @@ function charEditOpsHirschberg(a: string, b: string): string {
 function myersCharDiffSummary(left: string, right: string): string {
   if (left.length === 0 && right.length === 0) return '';
   if (left.length + right.length > CHAR_DIFF_TOTAL_MAX) {
-    return `문자 diff 요약 생략(길이: ${left.length}+${right.length})`;
+    return t('compare.charactersSkipped');
   }
   const { a, b } = stripCommonAffixChars(left, right);
   const n = a.length;
   const m = b.length;
   if (n === 0 && m === 0) return '';
   if (n * m > CHAR_DIFF_CELL_HARD) {
-    return `문자 diff 요약 생략(과대: ${n}×${m})`;
+    return t('compare.charactersSkipped');
   }
   const dist = levenshteinDistanceTwoRow(a, b);
   const opStr = charEditOpsHirschberg(a, b);
   const pat = opStr.replace(/=+/g, '·').slice(0, 100);
-  return `편집거리 ${dist} · ${pat}`;
+  return `${t('compare.changedCharacters', { p1: dist })} · ${pat}`;
 }
 
 // ─── 정규화·해시·Diff ID (문단 시그니처·컨트롤 요약에 공통 사용) ───────────────
@@ -529,21 +531,11 @@ function controlSnapshotQuality(c: CompareControlSnapshot): number {
   // 요소별 변경 추적 품질 점수:
   // - 텍스트/픽셀해시/유효 bbox가 있는 스냅샷을 우선 채택해
   //   동일 key 중 더 "정보가 풍부한" 항목을 남긴다.  
-  if (c.summary.includes('text="') && !c.summary.includes('text="(없음)"')) score += 4;
+  if (c.summary.includes('text="') && !c.summary.includes(`text="${NO_VALUE}"`)) score += 4;
   if (!c.summary.includes('pix=nopix')) score += 2;
   if (!c.summary.includes('nobox')) score += 1;
   if (c.type === 'shape') score += 1; // group보다 shape 상세값이 많은 편
   return score;
-}
-
-/** DiffKind → 짧은 한글 제목(컨트롤 추가/삭제 카드 등). UI `kindLabel`과 문구를 맞출 때 동기화 */
-function kindLabel(kind: DiffKind): string {
-  if (kind === 'table') return '표';
-  if (kind === 'shape') return '도형';
-  if (kind === 'image') return '이미지';
-  if (kind === 'chart') return '그래프';
-  if (kind === 'text') return '텍스트';
-  return '메타';
 }
 
 /**
@@ -630,7 +622,7 @@ function buildTableSummary(
   }
   const cellPreview = cellPreviewPairs.join('&');
   const cellHash = cellHashPairs.join('&');
-  return `table r=${dim.rowCount} c=${dim.colCount} tprev="${textPreview || '(없음)'}" cprev="${cellPreview || '(없음)'}" csha="${cellHash || '(없음)'}" txt=${textDigest} props=${propsDigest} box=${bboxDigest} sig=${sigDigest}`;
+  return `table r=${dim.rowCount} c=${dim.colCount} tprev="${textPreview || NO_VALUE}" cprev="${cellPreview || NO_VALUE}" csha="${cellHash || NO_VALUE}" txt=${textDigest} props=${propsDigest} box=${bboxDigest} sig=${sigDigest}`;
 }
 
 // ─── 표 요약 파싱·셀 단위 변경 집계 (buildGranularControlDiffs에서 사용) ───────
@@ -680,7 +672,7 @@ function parseSummaryKV(summary: string): Record<string, string> {
 function countChangedCellsByHash(leftHash: string, rightHash: string): number {
   const parse = (v: string): Map<string, string> => {
     const out = new Map<string, string>();
-    if (!v || v === '(없음)') return out;
+    if (!v || v === NO_VALUE) return out;
     for (const pair of v.split('&')) {
       const i = pair.indexOf('=');
       if (i <= 0) continue;
@@ -714,7 +706,6 @@ function buildGranularControlDiffs(
   const lk = parseSummaryKV(l.summary);
   const rk = parseSummaryKV(r.summary);
   const items: DiffItem[] = [];
-  const label = kindLabel(l.kind);
   const push = (suffix: string, title: string, leftPreview: string, rightPreview: string, force = false) => {
     if (!force && leftPreview === rightPreview) return;
     items.push({
@@ -731,48 +722,41 @@ function buildGranularControlDiffs(
   };
 
   if (l.type === 'table' && r.type === 'table') {
-    const hasCellText =
-      (lk.cprev && lk.cprev !== '(없음)') ||
-      (rk.cprev && rk.cprev !== '(없음)') ||
-      (lk.tprev && lk.tprev !== '(없음)') ||
-      (rk.tprev && rk.tprev !== '(없음)');
-    const tableLabel = hasCellText ? '표' : '테이블';
     const rowsColsChanged = (lk.r ?? '') !== (rk.r ?? '') || (lk.c ?? '') !== (rk.c ?? '');
-    push('rows-cols', `${tableLabel} 행/열 변경`, `r=${lk.r ?? '(없음)'} c=${lk.c ?? '(없음)'}`, `r=${rk.r ?? '(없음)'} c=${rk.c ?? '(없음)'}`);
-    push('size', `${tableLabel} 크기 변경`, `box=${lk.box ?? '(없음)'}`, `box=${rk.box ?? '(없음)'}`);
+    push('rows-cols', t('compare.change.rowsColumns'), `r=${lk.r ?? NO_VALUE} c=${lk.c ?? NO_VALUE}`, `r=${rk.r ?? NO_VALUE} c=${rk.c ?? NO_VALUE}`);
+    push('size', t('compare.change.size'), `box=${lk.box ?? NO_VALUE}`, `box=${rk.box ?? NO_VALUE}`);
     // UI의 행/열별 셀 비교는 cprev(r1c1=...&r1c2=...) 포맷을 기준으로 동작한다.
     // cprev가 없을 때만 tprev로 폴백한다.
-    const lText = `cprev="${lk.cprev ?? lk.tprev ?? '(없음)'}"`;
-    const rText = `cprev="${rk.cprev ?? rk.tprev ?? '(없음)'}"`;
+    const lText = `cprev="${lk.cprev ?? lk.tprev ?? NO_VALUE}"`;
+    const rText = `cprev="${rk.cprev ?? rk.tprev ?? NO_VALUE}"`;
     const tableTextChanged = (lk.txt ?? '') !== (rk.txt ?? '') || lText !== rText;
     const changedCells = countChangedCellsByHash(lk.csha ?? '', rk.csha ?? '');
-    const textTitle = rowsColsChanged
-      ? `${tableLabel} 텍스트 변경(구조변경 동반${changedCells > 0 ? `, ${changedCells}셀` : ''})`
-      : `${tableLabel} 텍스트 변경${changedCells > 0 ? `(${changedCells}셀)` : ''}`;
+    const change = t(rowsColsChanged ? 'compare.change.textAndTable' : 'compare.change.text');
+    const textTitle = changedCells > 0 ? `${change} (${t('compare.changedCells', { p1: changedCells })})` : change;
     push('text', textTitle, lText, rText, tableTextChanged);
     // props= 는 `getTableProperties` 전체 JSON 해시라 조판·저장 경로만 달라도 달라져 노이즈가 크다. UI에는 내리지 않는다.
     return items;
   }
 
   if (l.type === 'image' && r.type === 'image') {
-    push('size', '그림 크기 변경', `box=${lk.box ?? '(없음)'}`, `box=${rk.box ?? '(없음)'}`);
+    push('size', t('compare.change.size'), `box=${lk.box ?? NO_VALUE}`, `box=${rk.box ?? NO_VALUE}`);
     const imageTextChanged = (lk.text ?? '') !== (rk.text ?? '') || ((lk.pix ?? '') !== (rk.pix ?? '') && (lk.text ?? '') === (rk.text ?? ''));
-    push('text', '그림 텍스트 변경', `text="${lk.text ?? '(없음)'}" pix=${lk.pix ?? '(없음)'}`, `text="${rk.text ?? '(없음)'}" pix=${rk.pix ?? '(없음)'}`, imageTextChanged);
-    push('crop', '그림 자르기 변경', `crop=${lk.crop ?? '(없음)'}`, `crop=${rk.crop ?? '(없음)'}`);
-    push('effect', '그림 효과 변경', `effect=${lk.effect ?? '(없음)'} bc=${lk.bc ?? '(없음)'}`, `effect=${rk.effect ?? '(없음)'} bc=${rk.bc ?? '(없음)'}`);
+    push('text', t('compare.change.text'), `text="${lk.text ?? NO_VALUE}" pix=${lk.pix ?? NO_VALUE}`, `text="${rk.text ?? NO_VALUE}" pix=${rk.pix ?? NO_VALUE}`, imageTextChanged);
+    push('crop', t('compare.change.crop'), `crop=${lk.crop ?? NO_VALUE}`, `crop=${rk.crop ?? NO_VALUE}`);
+    push('effect', t('compare.change.effect'), `effect=${lk.effect ?? NO_VALUE} bc=${lk.bc ?? NO_VALUE}`, `effect=${rk.effect ?? NO_VALUE} bc=${rk.bc ?? NO_VALUE}`);
     return items;
   }
 
   if ((l.type === 'shape' || l.type === 'group') && (r.type === 'shape' || r.type === 'group')) {
-    push('size', `${label} 크기 변경`, `box=${lk.box ?? '(없음)'}`, `box=${rk.box ?? '(없음)'}`);
+    push('size', t('compare.change.size'), `box=${lk.box ?? NO_VALUE}`, `box=${rk.box ?? NO_VALUE}`);
     const shapeTextChanged = (lk.text ?? '') !== (rk.text ?? '') || ((lk.pix ?? '') !== (rk.pix ?? '') && (lk.text ?? '') === (rk.text ?? ''));
-    push('text', `${label} 텍스트 변경`, `text="${lk.text ?? '(없음)'}" pix=${lk.pix ?? '(없음)'}`, `text="${rk.text ?? '(없음)'}" pix=${rk.pix ?? '(없음)'}`, shapeTextChanged);
-    push('rotate', `${label} 회전/대칭 변경`, `rot=${lk.rot ?? '(없음)'} flip=${lk.flip ?? '(없음)'}`, `rot=${rk.rot ?? '(없음)'} flip=${rk.flip ?? '(없음)'}`);
-    push('layout', `${label} 배치 변경`, `wrap=${lk.wrap ?? '(없음)'} rel=${lk.rel ?? '(없음)'}`, `wrap=${rk.wrap ?? '(없음)'} rel=${rk.rel ?? '(없음)'}`);
+    push('text', t('compare.change.text'), `text="${lk.text ?? NO_VALUE}" pix=${lk.pix ?? NO_VALUE}`, `text="${rk.text ?? NO_VALUE}" pix=${rk.pix ?? NO_VALUE}`, shapeTextChanged);
+    push('rotate', t('compare.change.rotation'), `rot=${lk.rot ?? NO_VALUE} flip=${lk.flip ?? NO_VALUE}`, `rot=${rk.rot ?? NO_VALUE} flip=${rk.flip ?? NO_VALUE}`);
+    push('layout', t('compare.change.layout'), `wrap=${lk.wrap ?? NO_VALUE} rel=${lk.rel ?? NO_VALUE}`, `wrap=${rk.wrap ?? NO_VALUE} rel=${rk.rel ?? NO_VALUE}`);
     return items;
   }
 
-  push('generic', `${label} 속성 변경`, l.summary, r.summary);
+  push('generic', t('compare.change.properties'), l.summary, r.summary);
   return items;
 }
 
@@ -1072,7 +1056,7 @@ function fillSnapshotFromWasm(
           } catch {
             pix = 'nopix';
           }
-          summary = `image box=${w}x${h} crop=${crop} effect=${effect} bc=${bc} text="${desc || '(없음)'}" pix=${pix}`;
+          summary = `image box=${w}x${h} crop=${crop} effect=${effect} bc=${bc} text="${desc || NO_VALUE}" pix=${pix}`;
         } else if ((item.type === 'shape' || item.type === 'group') && sec >= 0 && para >= 0 && ci >= 0) {
           const props = wasm.getShapeProperties(sec, para, ci);
           const box = `${Math.round(props.width)}x${Math.round(props.height)}`;
@@ -1098,7 +1082,7 @@ function fillSnapshotFromWasm(
           } catch {
             pix = 'nopix';
           }
-          summary = `shape box=${box} rot=${rot} flip=${flip} wrap=${wrap} rel=${rel} text="${desc || '(없음)'}" pix=${pix}`;
+          summary = `shape box=${box} rot=${rot} flip=${flip} wrap=${wrap} rel=${rel} text="${desc || NO_VALUE}" pix=${pix}`;
           shapeDebugRows.push({
             source: 'layout',
             sec,
@@ -1321,7 +1305,7 @@ function stripNoiseOnlyParagraphAlignSteps(steps: ParagraphAlignStep[]): Paragra
 }
 
 function formatParaLocTitle(p: { section: number; paragraph: number }): string {
-  return `구역 ${p.section}, 문단 ${p.paragraph}`;
+  return t('compare.location.paragraph', { p1: p.section + 1, p2: p.paragraph + 1 });
 }
 
 // ─── identity 경로: 이력(동일 혈통)에서 stable_id 기준 O(N) 근사 텍스트 diff ───
@@ -1369,7 +1353,7 @@ function buildIdentityTextDiffs(left: CompareDocumentSnapshot, right: CompareDoc
           kind: 'text',
           severity: 'removed',
           path: { section: l.section, paragraph: l.paragraph },
-          title: '문단 삭제',
+          title: t('compare.change.paragraphRemoved'),
           leftPreview: l.text,
           rightPreview: '',
           leftAnchor: l.anchor,
@@ -1384,7 +1368,7 @@ function buildIdentityTextDiffs(left: CompareDocumentSnapshot, right: CompareDoc
           kind: 'text',
           severity: 'added',
           path: { section: r.section, paragraph: r.paragraph },
-          title: '문단 추가',
+          title: t('compare.change.paragraphAdded'),
           leftPreview: '',
           rightPreview: r.text,
           rightAnchor: r.anchor,
@@ -1400,7 +1384,7 @@ function buildIdentityTextDiffs(left: CompareDocumentSnapshot, right: CompareDoc
         kind: 'text',
         severity: 'modified',
         path: preferRightPath(l, r),
-        title: '텍스트 변경',
+        title: t('compare.change.text'),
         leftPreview: l.text,
         rightPreview: r.text,
         leftAnchor: l.anchor,
@@ -1419,7 +1403,7 @@ function buildIdentityTextDiffs(left: CompareDocumentSnapshot, right: CompareDoc
         kind: 'paragraphMeta',
         severity: 'modified',
         path: preferRightPath(l, r),
-        title: '문단 순서 이동',
+        title: t('compare.change.paragraphMoved'),
         leftPreview: `A idx=${l.globalIndex}`,
         rightPreview: `B idx=${r.globalIndex}`,
         leftAnchor: l.anchor,
@@ -1433,7 +1417,7 @@ function buildIdentityTextDiffs(left: CompareDocumentSnapshot, right: CompareDoc
         kind: 'paragraphMeta',
         severity: 'modified',
         path: preferRightPath(l, r),
-        title: '문단 개체 수 변경',
+        title: t('compare.change.objectCount'),
         leftPreview: `controls=${l.controlCount}`,
         rightPreview: `controls=${r.controlCount}`,
         leftAnchor: l.anchor,
@@ -2278,7 +2262,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'text',
         severity: 'modified',
         path: preferRightPath(s0.l, s1.r),
-        title: `텍스트 변경 (${formatParaLocTitle(s0.l)})`,
+        title: `${t('compare.change.text')} (${formatParaLocTitle(s0.l)})`,
         leftPreview: s0.l.text,
         rightPreview: s1.r.text,
         leftAnchor: s0.l.anchor,
@@ -2293,7 +2277,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'text',
         severity: 'modified',
         path: preferRightPath(s1.l, s0.r),
-        title: `텍스트 변경 (${formatParaLocTitle(s1.l)})`,
+        title: `${t('compare.change.text')} (${formatParaLocTitle(s1.l)})`,
         leftPreview: s1.l.text,
         rightPreview: s0.r.text,
         leftAnchor: s1.l.anchor,
@@ -2310,7 +2294,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'text',
         severity: 'modified',
         path: preferRightPath(s0.l, r2),
-        title: `텍스트 변경 (${formatParaLocTitle(r2)})`,
+        title: `${t('compare.change.text')} (${formatParaLocTitle(r2)})`,
         leftPreview: s0.l.text,
         rightPreview: r2.text,
         leftAnchor: s0.l.anchor,
@@ -2328,7 +2312,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'text',
         severity: 'modified',
         path: preferRightPath(l2, s0.r),
-        title: `텍스트 변경 (${formatParaLocTitle(s0.r)})`,
+        title: `${t('compare.change.text')} (${formatParaLocTitle(s0.r)})`,
         leftPreview: l2.text,
         rightPreview: s0.r.text,
         leftAnchor: l2.anchor,
@@ -2350,7 +2334,7 @@ function cleanupParagraphAlignStepsToDiffItems(
           kind: 'text',
           severity: 'modified',
           path: preferRightPath(L, rHead),
-          title: `텍스트 변경 (${formatParaLocTitle(rHead)})`,
+          title: `${t('compare.change.text')} (${formatParaLocTitle(rHead)})`,
           leftPreview: L.text,
           rightPreview: rHead.text,
           leftAnchor: L.anchor,
@@ -2366,7 +2350,7 @@ function cleanupParagraphAlignStepsToDiffItems(
                 kind: 'text' as const,
                 severity: 'added' as const,
                 path: { section: rTail.section, paragraph: rTail.paragraph },
-                title: `문단 추가 (${formatParaLocTitle(rTail)})`,
+                title: `${t('compare.change.paragraphAdded')} (${formatParaLocTitle(rTail)})`,
                 leftPreview: '',
                 rightPreview: rTail.text,
                 rightAnchor: rTail.anchor,
@@ -2388,7 +2372,7 @@ function cleanupParagraphAlignStepsToDiffItems(
           kind: 'text',
           severity: 'added',
           path: { section: r.section, paragraph: r.paragraph },
-          title: `문단 추가 (${formatParaLocTitle(r)})`,
+          title: `${t('compare.change.paragraphAdded')} (${formatParaLocTitle(r)})`,
           leftPreview: '',
           rightPreview: r.text,
           rightAnchor: r.anchor,
@@ -2408,7 +2392,7 @@ function cleanupParagraphAlignStepsToDiffItems(
           kind: 'text',
           severity: 'removed',
           path: preferRightPath(l, null),
-          title: `문단 삭제 (${formatParaLocTitle(l)})`,
+          title: `${t('compare.change.paragraphRemoved')} (${formatParaLocTitle(l)})`,
           leftPreview: l.text,
           rightPreview: '',
           leftAnchor: l.anchor,
@@ -2428,7 +2412,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'text',
         severity: 'modified',
         path: preferRightPath(l, r),
-        title: `텍스트 변경 (${formatParaLocTitle(l)})`,
+        title: `${t('compare.change.text')} (${formatParaLocTitle(l)})`,
         leftPreview: l.text,
         rightPreview: r.text,
         leftAnchor: l.anchor,
@@ -2442,7 +2426,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'paragraphMeta',
         severity: 'modified',
         path: { section: l.section, paragraph: l.paragraph },
-        title: `문단 이동 감지 (${formatParaLocTitle(l)})`,
+        title: `${t('compare.change.paragraphMoved')} (${formatParaLocTitle(l)})`,
         leftPreview: `A idx=${l.globalIndex}`,
         rightPreview: `B idx=${r.globalIndex}`,
         leftAnchor: l.anchor,
@@ -2456,7 +2440,7 @@ function cleanupParagraphAlignStepsToDiffItems(
         kind: 'paragraphMeta',
         severity: 'modified',
         path: { section: l.section, paragraph: l.paragraph },
-        title: `문단 개체 수 변경 (${formatParaLocTitle(l)})`,
+        title: `${t('compare.change.objectCount')} (${formatParaLocTitle(l)})`,
         leftPreview: `controls=${l.controlCount}`,
         rightPreview: `controls=${r.controlCount}`,
         leftAnchor: l.anchor,
@@ -2752,7 +2736,7 @@ function buildControlDiffs(
       kind: r.kind,
       severity: 'added',
       path: { section: r.section, paragraph: r.paragraph, controlKey: key },
-      title: `${kindLabel(r.kind)} 추가`,
+      title: t('compare.change.added'),
       leftPreview: '',
       rightPreview: r.summary,
       rightAnchor: r.anchor,
@@ -2766,7 +2750,7 @@ function buildControlDiffs(
       kind: l.kind,
       severity: 'removed',
       path: { section: l.section, paragraph: l.paragraph, controlKey: key },
-      title: `${kindLabel(l.kind)} 삭제`,
+      title: t('compare.change.removed'),
       leftPreview: l.summary,
       rightPreview: '',
       leftAnchor: l.anchor,
@@ -2819,9 +2803,9 @@ function tableControlPairContentSimilarity(l: CompareControlSnapshot, r: Compare
 
   const pickCells = (kv: Record<string, string>) => {
     const cp = kv.cprev;
-    if (cp && cp !== '(없음)') return cp;
+    if (cp && cp !== NO_VALUE) return cp;
     const tp = kv.tprev;
-    if (tp && tp !== '(없음)') return tp;
+    if (tp && tp !== NO_VALUE) return tp;
     return kv.txt ?? '';
   };
   const a = pickCells(lk);

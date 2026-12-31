@@ -4,7 +4,9 @@ import type { DocumentPosition } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { OperationDescriptor } from './command';
 import { confirmHyperlinkDelete } from '@/ui/hyperlink-delete-dialog';
-import { showToast } from '@/ui/toast';
+import { showFailure } from '@/ui/failure-toast';
+import { t } from '../i18n/index.ts';
+import { UserError } from '../core/user-error.ts';
 
 type DeleteHost = {
   wasm: WasmBridge;
@@ -40,7 +42,7 @@ export function tryConfirmDeleteHyperlink(
     try {
       if (!canEdit() || self.wasm.documentGeneration !== generation
         || JSON.stringify(self.wasm.getHyperlinkContext(target)) !== before) {
-        throw new Error('편집 상태가 바뀌었습니다. 하이퍼링크를 다시 선택해 주세요.');
+        throw new UserError(t('error.link.documentChanged'));
       }
       self.executeOperation({
         kind: 'snapshot', operationType: 'deleteHyperlink', selectionBefore: null,
@@ -59,7 +61,7 @@ export function tryConfirmDeleteHyperlink(
         },
       });
     } catch (error) {
-      showToast({ message: error instanceof Error ? error.message : String(error) });
+      showFailure(t('error.link.failed'), error);
     } finally { finish(); }
   }, finish);
   return true;

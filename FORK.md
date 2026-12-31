@@ -192,6 +192,19 @@ The model is a plain word processor in the browser. The names, the menus and the
 
 | What | State | Commit | In rhwp |
 | --- | --- | --- | --- |
+| The Korean texts of the editor are the words of Hancom's program, for example `진하게`, `불러오기` and `최근 사용 문서` | Done | `rhwp-studio/tests/i18n-korean-words.test.ts` | No |
+| The English texts of the editor use the words of Word and Google Docs, and those of Hancom for its own features, for example `Comment`, `In line with text` and `Weight` | Done | `rhwp-studio/tests/i18n-english-words.test.ts` | No |
+| The interface of the editor has 17 languages. It starts in the language of the system, and in English if it does not have it | Done | `rhwp-studio/tests/i18n-resolve.test.ts`, `i18n-catalogs.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
+| The editor loads only the texts of the language in use | Done | `rhwp-studio/e2e/interface-languages.test.mjs`, `rhwp-studio/tests/i18n-locale-init.test.ts` | No |
+| A setting for the language of the interface, in the options | Done | `rhwp-studio/tests/language-setting.test.ts` | No |
+| The interface goes from right to left in Arabic and Urdu. The page of the document stays as it is | Done | `rhwp-studio/e2e/interface-languages.test.mjs` | No |
+| The new top bar, toolbar, outline, menus and status bar also have the 17 languages. In Arabic and Urdu they start at the right, and the arrow keys follow | Done | `rhwp-studio/tests/menu-position.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
+| A globe in the top bar and the menu Tools > Language show the languages. A choice starts the editor again and opens the same file, if it can read the file without a question | Done | `rhwp-studio/tests/language-setting.test.ts`, `rhwp-studio/tests/document-of-restart.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
+| The start, autosave and a file that does not open have texts in the language of the interface. The user reads the reason in one sentence, and the text of the engine goes to the console | Done | `rhwp-studio/tests/user-error.test.ts`, `rhwp-studio/e2e/unsupported-format-error.test.mjs` | No |
+| The dialogs of recovery, comparison, history, PDF import, chart data, equation, hyperlink and print, the descriptions of the functions, and the messages for the desktop program have texts in the language of the interface | Done | `rhwp-studio/tests/compare-texts.test.ts`, `rhwp-studio/tests/recovery-ui.test.ts`, `rhwp-studio/e2e/interface-languages.test.mjs` | No |
+| If an action does not work, the user reads which one in the language of the interface, and the reason only if it helps. The text of the engine goes to the console. This is also true for the commands of a table and of a menu, which said nothing before | Done | `rhwp-studio/tests/user-error.test.ts` | No |
+| A test refuses Korean texts in the code of the editor outside the language files, so that no new text shows in Korean only | Done | `rhwp-studio/tests/korean-texts-in-code.test.ts` | No |
+| In Arabic and Urdu, a comparison keeps the left document at the left, and the mark of a change is at its place in the page | Done | `rhwp-studio/e2e/interface-languages.test.mjs` | No |
 | [Description of the HFT font format](docs/HFT-FONT-FORMAT.md) | Done | `263e0950` | No |
 | Help and error texts of the command line in English. `RHWP_LANG=ko` prints the Korean texts | Done | `src/english.txt`: `the_help_of_each_command_is_in_english` | No |
 | Measurements of speed and layout: [measure](measure) | Done | `measure/run.mjs`, `measure/layout.py`, `measure/tables.mjs` | No |

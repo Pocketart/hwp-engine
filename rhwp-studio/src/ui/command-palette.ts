@@ -3,6 +3,7 @@ import type { CommandDispatcher } from '@/command/dispatcher';
 import { formatShortcutLabel } from '@/engine/navigation-keymap';
 
 import { t } from '../i18n/index.ts';
+import { placeAtStart } from './direction.ts';
 
 interface Row {
   id: string;
@@ -47,7 +48,7 @@ export class CommandPalette {
     if (anchor) {
       const at = anchor.getBoundingClientRect();
       this.overlay.classList.add('at-button');
-      panel.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 488))}px`;
+      placeAtStart(panel, at, 480);
       panel.style.top = `${at.top - 6}px`;
     }
 

@@ -283,6 +283,9 @@ interface DocumentFontEnvironmentApi {
   setFontEnvironment(environment?: string): boolean;
 }
 
+/** The name of a document that has no file. The document keeps it until the user saves. */
+const newDocumentName = (): string => `${t('ui.newDocument.name')}.hwp`;
+
 export class WasmBridge {
   private openDoc: HwpDocument | null = null;
   /** This document has no pages yet, because its first layout waits for the fonts and the widths of the browser. */
@@ -817,7 +820,7 @@ export class WasmBridge {
     }
     const info: DocumentInfo = JSON.parse(this.doc.createBlankDocument());
     this.ensureParagraphStableIds();
-    this._fileName = '새 문서.hwp';
+    this._fileName = newDocumentName();
     this._currentFileHandle = null;
     this.setRecoveryCipher(null);
     this._pdfImport = null;
@@ -899,7 +902,7 @@ export class WasmBridge {
 
 
   get isNewDocument(): boolean {
-    return this._fileName === '새 문서.hwp';
+    return this._fileName === newDocumentName();
   }
 
   /**
@@ -1702,7 +1705,7 @@ export class WasmBridge {
       + ':' + digits(Math.abs(offset) % 60);
     // 로드 경로와 편집기의 문서명은 유지하고 인쇄 바닥글에는 파일명만 넘긴다.
     const leaf = this.fileName.split(/[/\\]/).pop()?.replace(/\p{Cc}/gu, '') ?? '';
-    const fileName = leaf.trim() ? Array.from(leaf).slice(0, 255).join('') : '문서.hwp';
+    const fileName = leaf.trim() ? Array.from(leaf).slice(0, 255).join('') : `${t('file.name.document')}.hwp`;
     doc.setPrintJobContext(JSON.stringify({ fileName, printedAt: local + zone }));
     try {
       return operation();
@@ -3864,7 +3867,7 @@ export class WasmBridge {
   pasteHwpJson(sec: number, para: number, charOffset: number, json: string): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     const fn = (this.doc as any).pasteHwpJson;
-    if (typeof fn !== 'function') return '{"ok":false,"error":"pasteHwpJson 미지원"}';
+    if (typeof fn !== 'function') return '{"ok":false,"error":"pasteHwpJson is not supported"}';
     return fn.call(this.doc, sec, para, charOffset, json);
   }
 
@@ -5038,7 +5041,7 @@ export class WasmBridge {
   }
 
   addBookmark(sec: number, para: number, charOffset: number, name: string, atCaret = false): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = atCaret && this.hasBodyInlineCaretSlots(sec, para)
         ? this.doc.addBookmarkLogical(sec, para, charOffset, name)
@@ -5048,7 +5051,7 @@ export class WasmBridge {
   }
 
   deleteBookmark(sec: number, para: number, ctrlIdx: number): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = (this.doc as any).deleteBookmark(sec, para, ctrlIdx);
       return typeof json === 'string' ? JSON.parse(json) : json;
@@ -5056,7 +5059,7 @@ export class WasmBridge {
   }
 
   renameBookmark(sec: number, para: number, ctrlIdx: number, newName: string): { ok: boolean; error?: string } {
-    if (!this.doc) return { ok: false, error: '문서가 로드되지 않았습니다' };
+    if (!this.doc) return { ok: false, error: 'No document is open' };
     try {
       const json = (this.doc as any).renameBookmark(sec, para, ctrlIdx, newName);
       return typeof json === 'string' ? JSON.parse(json) : json;

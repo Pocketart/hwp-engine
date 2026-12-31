@@ -825,11 +825,11 @@ await runTest('#9011 메모 UI CRUD·undo·redo·저장', async ({page}) => {
   await createNewDocument(page);
   assert.equal(await page.$eval('[data-cmd="view:memo-guides"]', item => item.getAttribute('aria-checked')), 'false');
   await open(page);
-  assert.equal(await page.$eval('[data-cmd="insert:comment"] .md-label', el => el.textContent), 'Memo list');
-  assert.equal(await page.$eval('[data-memo-dialog]', el => el.getAttribute('aria-label')), 'Memo');
-  assert.equal(await page.$eval('[data-memo-dialog] [role="listbox"]', el => el.getAttribute('aria-label')), 'Document memos');
+  assert.equal(await page.$eval('[data-cmd="insert:comment"] .md-label', el => el.textContent), 'List of comments');
+  assert.equal(await page.$eval('[data-memo-dialog]', el => el.getAttribute('aria-label')), 'Comment');
+  assert.equal(await page.$eval('[data-memo-dialog] [role="listbox"]', el => el.getAttribute('aria-label')), 'Document comments');
   assert.equal(await page.$eval('[data-memo-dialog] .dialog-btn-primary', el => el.textContent), 'Apply');
   await page.click('[data-memo-dialog] .dialog-btn-primary');
-  assert.equal(await page.$eval('[data-memo-dialog] [role="alert"]', el => el.textContent), 'Enter memo text.');
+  assert.equal(await page.$eval('[data-memo-dialog] [role="alert"]', el => el.textContent), 'Enter comment text.');
   await close(page);
 });

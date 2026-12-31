@@ -14,6 +14,7 @@ import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
 
 import { t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error';
 interface FormulaContext {
   sec: number;
   ppi: number;
@@ -21,30 +22,10 @@ interface FormulaContext {
   cellIndex: number;
 }
 
+/** The functions of the engine. The texts have the keys `dialog.formula.function.NAME`. */
 const FUNCTIONS = [
-  { name: 'SUM', desc: '합계' },
-  { name: 'AVERAGE', desc: '평균' },
-  { name: 'PRODUCT', desc: '곱' },
-  { name: 'MIN', desc: '최소값' },
-  { name: 'MAX', desc: '최대값' },
-  { name: 'COUNT', desc: '개수' },
-  { name: 'ABS', desc: '절대값' },
-  { name: 'SQRT', desc: '제곱근' },
-  { name: 'ROUND', desc: '반올림' },
-  { name: 'CEILING', desc: '올림' },
-  { name: 'FLOOR', desc: '내림' },
-  { name: 'TRUNC', desc: '절삭' },
-  { name: 'MOD', desc: '나머지' },
-  { name: 'IF', desc: '조건' },
-  { name: 'INT', desc: '정수' },
-  { name: 'SIGN', desc: '부호' },
-  { name: 'EXP', desc: 'e 거듭제곱' },
-  { name: 'LN', desc: '자연로그' },
-  { name: 'LOG', desc: '상용로그' },
-  { name: 'LOG10', desc: '상용로그' },
-  { name: 'SIN', desc: '사인' },
-  { name: 'COS', desc: '코사인' },
-  { name: 'TAN', desc: '탄젠트' },
+  'SUM', 'AVERAGE', 'PRODUCT', 'MIN', 'MAX', 'COUNT', 'ABS', 'SQRT', 'ROUND', 'CEILING', 'FLOOR', 'TRUNC', 'MOD', 'IF', 'INT', 'SIGN',
+  'EXP', 'LN', 'LOG', 'LOG10', 'SIN', 'COS', 'TAN',
 ];
 
 const EASY_RANGES = [
@@ -98,7 +79,7 @@ export class FormulaDialog extends ModalDialog {
       this.funcSelect = document.createElement('select');
       this.funcSelect.className = 'formula-select';
       this.funcSelect.appendChild(makeOption('', t('dialog.formula.makeOption.label')));
-      FUNCTIONS.forEach(f => this.funcSelect.appendChild(makeOption(f.name, `${f.name} - ${f.desc}`)));
+      FUNCTIONS.forEach(name => this.funcSelect.appendChild(makeOption(name, `${name} - ${t(`dialog.formula.function.${name === 'LOG10' ? 'LOG' : name}`)}`)));
       this.funcSelect.addEventListener('change', () => {
         const func = this.funcSelect.value;
         if (func) {
@@ -204,7 +185,7 @@ export class FormulaDialog extends ModalDialog {
       const validated = JSON.parse(validateResult);
 
       if (!validated.ok) {
-        this.showError(validated.error || t('dialog.formula.onConfirm.label'));
+        this.showError(describeFailure(t('dialog.formula.onConfirm.label'), validated.error));
         return false;
       }
 
@@ -266,8 +247,8 @@ export class FormulaDialog extends ModalDialog {
         this.eventBus.emit('document-changed');
       }
       return true; // 성공 → 대화상자 닫기
-    } catch (e: any) {
-      this.showError(t('dialog.formula.showError.label.xe4e00d') + (e.message || e));
+    } catch (e) {
+      this.showError(describeFailure(t('error.action.failed', { p1: t('dialog.formula.title') }), e));
       return false; // 실패 → 대화상자 유지
     }
   }

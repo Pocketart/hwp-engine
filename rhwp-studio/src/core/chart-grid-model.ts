@@ -18,6 +18,7 @@
 
 import { labelsStructurallyEditable } from './chart-data-target.ts';
 import type { ChartDataResult } from './chart-data-target.ts';
+import { t } from '../i18n/index.ts';
 
 /** 칸이 어디서 왔는가 — B1 이 `null` 하나로 겸하던 네 가지 뜻. */
 export type CellOrigin =
@@ -190,12 +191,13 @@ export function deleteColumn(model: GridModel, at: number): GridModel {
   return { ...model, series };
 }
 
-/** 이미 쓰이는 이름과 겹치지 않는 `계열 N`. */
+/** The name of a new series, for example `Series 3`, that no other series has. */
 function defaultSeriesName(model: GridModel, at: number): string {
   const taken = new Set(model.series.map((s) => s.name).filter((n): n is string => n !== null));
   let n = at + 1;
-  while (taken.has(`계열 ${n}`)) n += 1;
-  return `계열 ${n}`;
+  const name = () => t('dialog.chartData.th.text', { p1: n });
+  while (taken.has(name())) n += 1;
+  return name();
 }
 
 function clamp(v: number, lo: number, hi: number): number {

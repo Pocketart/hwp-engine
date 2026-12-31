@@ -100,7 +100,8 @@
   align-items: center;
   gap: 6px;
   height: 34px;
-  padding: 0 16px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 16px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--ui-toolbar);
@@ -116,9 +117,11 @@
 
 #app-icon:focus-visible,
 .app-button:focus-visible,
+#language-button:focus-visible,
 .menu-toolbox-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
-/* Folds the tools away. */
+/* The languages, and the button that folds the tools away. */
+#language-button,
 .menu-toolbox-toggle {
   display: grid;
   place-items: center;
@@ -131,6 +134,9 @@
   cursor: pointer;
 }
 
+#language-button .icon { width: 18px; height: 18px; }
+#language-button:hover,
+.drop-down.open > #language-button,
 .menu-toolbox-toggle:hover { background: var(--ui-hover); color: var(--ui-text); }
 .menu-toolbox-toggle::before {
   width: 18px;
@@ -156,5 +162,5 @@
 }
 
 @media (pointer: coarse) {
-  #app-save, .menu-toolbox-toggle { min-width: 36px; height: 36px; }
+  #app-save, #language-button, .menu-toolbox-toggle { min-width: 36px; height: 36px; }
 }

@@ -102,7 +102,7 @@
   .dialog-label {
     font-size: var(--font-size-base);
     min-width: unset;
-    text-align: left;
+    text-align: start;
   }
   .dialog-radio-group label {
     font-size: var(--font-size-base);

@@ -1045,7 +1045,7 @@ test('embed runtime은 지원하지 않는 version에 구조화된 협상 오류
     sessionId: 'session-v2',
     error: {
       code: 'UNSUPPORTED_VERSION',
-      message: '지원하지 않는 embed protocol version: 2',
+      message: 'This embed protocol version is not supported: 2',
       supportedVersions: [1],
     },
   });

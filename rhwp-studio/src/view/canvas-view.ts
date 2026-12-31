@@ -47,6 +47,7 @@ import {
   parseHeaderFooterModeChanged,
   type HeaderFooterModeState,
 } from '@/engine/header-footer-mode.ts';
+import { UserError } from '../core/user-error.ts';
 import { t } from '../i18n/index.ts';
 import {
   headerFooterClipPath,
@@ -384,7 +385,7 @@ export class CanvasView {
     if (!current()) return;
     if ((!this.currentVisiblePages.length && hasArea(this.layoutViewportSize))
       || this.currentVisiblePages.some(page => !this.canvasPool.getCanvas(page)?.dataset.rhwpRenderedZoom)) {
-      throw new Error('첫 화면의 페이지를 그리지 못했습니다.');
+      throw new UserError(t('error.open.firstPage'));
     }
     this.clearBlankPagePlaceholder();
 

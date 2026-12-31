@@ -117,12 +117,14 @@ function sendMacEditCommands(keyboard) {
 }
 
 /**
- * Makes a new page independent of the computer: a light theme, and an answer to the question about the fonts of a document.
+ * Makes a new page independent of the computer: a light theme, Korean as the language of the system, and an answer to the
+ * question about the fonts of a document. A test of another language uses `{ languages: ['ja-JP'] }`.
  * The editor asks it if the computer does not have these fonts, and it shows no page before the answer.
  * A test of this question uses `{ answerFontQuestion: false }` in runTest or createPage.
  */
-async function preparePage(page, { answerFontQuestion = true } = {}) {
+export async function preparePage(page, { answerFontQuestion = true, languages = ['ko-KR'] } = {}) {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await page.evaluateOnNewDocument((value) => Object.defineProperty(navigator, 'languages', { value }), languages);
   if (process.platform === 'darwin') sendMacEditCommands(page.keyboard);
   if (!answerFontQuestion) return page;
   await page.evaluateOnNewDocument(() => {
@@ -921,7 +923,7 @@ function getReportFilename() {
  *     // ... 테스트 로직
  *   });
  */
-export async function runTest(title, testFn, { skipLoadApp = false, isolatedContext = false, answerFontQuestion = true } = {}) {
+export async function runTest(title, testFn, { skipLoadApp = false, isolatedContext = false, ...pageOptions } = {}) {
   console.log(`=== E2E: ${title} ===\n`);
   _reporter = new TestReporter(title);
   _currentTC = title;
@@ -934,8 +936,8 @@ export async function runTest(title, testFn, { skipLoadApp = false, isolatedCont
   try {
     if (isolatedContext) context = await browser.createBrowserContext();
     page = context
-      ? await preparePage(await context.newPage(), { answerFontQuestion })
-      : await createPage(browser, undefined, undefined, { answerFontQuestion });
+      ? await preparePage(await context.newPage(), pageOptions)
+      : await createPage(browser, undefined, undefined, pageOptions);
     if (context) await page.bringToFront();
     if (!skipLoadApp) await loadApp(page);
     await testFn({ page, browser });

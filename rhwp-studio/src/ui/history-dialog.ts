@@ -27,12 +27,14 @@
 import type { CommandServices } from '@/command/types';
 import { formatDiffLocationCombined } from '@/compare/diff-location-label';
 import { buildSnapshotFromWasm, compareDocuments, compareSnapshots } from '@/compare/diff-engine';
+import { diffItemHtml, escapeHtml } from '@/compare/diff-text';
 import type { CompareSessionStore } from '@/compare/session';
 import type { CompareOptions, DiffItem, DiffKind } from '@/compare/types';
 import { clearHistory, deleteHistorySnapshot, getHistoryPayload, listHistoryMeta, saveHistoryIrSnapshot } from '@/history/idb-store';
 import type { DocHistoryEntryMeta } from '@/history/types';
 
-import { t } from '../i18n/index.ts';
+import { getLocale, t } from '../i18n/index.ts';
+import { describeFailure } from '../core/user-error';
 const DEFAULT_KINDS: DiffKind[] = ['text', 'table', 'shape', 'image', 'chart', 'paragraphMeta'];
 
 const HISTORY_COMPARE_OPTS: CompareOptions = {
@@ -88,7 +90,9 @@ export class HistoryDialog {
 
     const title = document.createElement('div');
     title.className = 'compare-dialog-title';
-    title.innerHTML = '<span>문서 이력 관리</span>';
+    const titleText = document.createElement('span');
+    titleText.textContent = t('command.edit.documentHistory.label');
+    title.append(titleText);
     const close = document.createElement('button');
     close.className = 'dialog-close';
     close.textContent = '\u00D7';
@@ -172,9 +176,9 @@ export class HistoryDialog {
       li.className = 'history-entry';
       if (e.id === this.selectedId) li.classList.add('selected');
       li.dataset.id = e.id;
-      const dt = new Date(e.createdAt).toLocaleString('ko-KR');
+      const dt = new Date(e.createdAt).toLocaleString(getLocale());
       const kindNote = e.storageKind === 'legacy' ? t('dialog.history.refreshList.text') : '';
-      li.innerHTML = `<strong>${this.escape(e.label)}</strong><div class="history-entry-meta">${this.escape(e.sourceFileName)} · ${(e.byteLength / 1024).toFixed(1)} KB${kindNote} · ${dt}</div>`;
+      li.innerHTML = `<strong>${escapeHtml(e.label)}</strong><div class="history-entry-meta">${escapeHtml(e.sourceFileName)} · ${(e.byteLength / 1024).toFixed(1)} KB${kindNote} · ${dt}</div>`;
       li.addEventListener('click', () => {
         this.selectedId = e.id;
         this.listEl.querySelectorAll('.history-entry').forEach((el) => el.classList.remove('selected'));
@@ -188,15 +192,14 @@ export class HistoryDialog {
   private async onSaveSnapshot(): Promise<void> {
     const { wasm } = this.services;
     try {
-      const label = this.labelInput.value.trim() || new Date().toLocaleString('ko-KR');
+      const label = this.labelInput.value.trim() || new Date().toLocaleString(getLocale());
       const snap = buildSnapshotFromWasm(wasm, label, HISTORY_COMPARE_OPTS);
       await saveHistoryIrSnapshot(label, wasm.fileName, snap);
       this.labelInput.value = '';
       await this.refreshList();
       this.resultMetaEl.textContent = t('dialog.history.resultMetaEl.text.xf2c8ca');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.resultMetaEl.textContent = t('dialog.history.resultMetaEl.text.xa25915', { p1: msg });
+      this.resultMetaEl.textContent = describeFailure(t('error.history.save'), err);
     }
   }
 
@@ -263,8 +266,7 @@ export class HistoryDialog {
         this.compareSessionStore.gotoDiff(0);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      this.resultMetaEl.textContent = t('dialog.history.resultMetaEl.text.xb10c5b', { p1: msg });
+      this.resultMetaEl.textContent = describeFailure(t('error.compare.failed'), e);
     }
   }
 
@@ -274,18 +276,7 @@ export class HistoryDialog {
       const li = document.createElement('li');
       li.className = 'compare-result-item';
       li.dataset.diffId = item.id;
-      const location = formatDiffLocationCombined(item);
-      const leftText = this.formatPreviewText(this.sanitizeControlPreview(item.leftPreview));
-      const rightText = this.formatPreviewText(this.sanitizeControlPreview(item.rightPreview));
-      const previewLine = (item.kind === 'text' || item.severity !== 'modified')
-        ? `<div class="compare-result-preview">L: ${this.escape(leftText)} / R: ${this.escape(rightText)}</div>`
-        : '';
-      const inline =
-        item.inlineTextDiff !== undefined && item.inlineTextDiff !== ''
-          ? `<div class="compare-result-inline-diff">${this.escape(this.formatInlineDiffText(item.inlineTextDiff))}</div>`
-          : '';
-      const valueDiff = this.renderValueDiff(item);
-      li.innerHTML = `<strong>[${this.escape(this.kindLabel(item.kind))}] ${this.escape(item.title)}${location ? ` <span class="compare-result-location">(${this.escape(location)})</span>` : ''}</strong>${previewLine}${valueDiff}${inline}`;
+      li.innerHTML = diffItemHtml(item, formatDiffLocationCombined(item));
       li.addEventListener('click', () => {
         this.compareSessionStore.gotoDiff(idx);
         this.resultListEl.querySelectorAll('.compare-result-item.active').forEach((el) => el.classList.remove('active'));
@@ -294,238 +285,5 @@ export class HistoryDialog {
       });
       this.resultListEl.appendChild(li);
     }
-  }
-
-  private escape(text: string): string {
-    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  }
-
-  private formatPreviewText(text: string): string {
-    const trimmed = text.trim();
-    if (!trimmed) return '(없음)';
-    const visible = this.makeWhitespaceVisible(trimmed);
-    return this.truncateText(visible, 140);
-  }
-
-  private formatInlineDiffText(text: string): string {
-    const compact = text
-      .replaceAll('\r\n', '\n')
-      .split('\n')
-      .map((line) => this.makeWhitespaceVisible(line).trimEnd())
-      .filter((line, idx, arr) => !(line === '' && idx > 0 && arr[idx - 1] === ''))
-      .join('\n');
-    return this.truncateText(compact, 500);
-  }
-
-  private makeWhitespaceVisible(text: string): string {
-    return text
-      .replaceAll('\t', '⇥ ')
-      .replaceAll('\r\n', '\n')
-      .replaceAll('\n', ' ↵ ')
-      .replace(/\s{2,}/g, ' ');
-  }
-
-  private truncateText(text: string, maxLen: number): string {
-    if (text.length <= maxLen) return text;
-    return `${text.slice(0, maxLen - 1)}…`;
-  }
-
-  private renderValueDiff(item: DiffItem): string {
-    if (item.severity !== 'modified') return '';
-    if (item.kind === 'text') {
-      const l = this.formatPreviewText(item.leftPreview);
-      const r = this.formatPreviewText(item.rightPreview);
-      if (l === r) return '';
-      return `<div class="compare-result-kv compare-result-kv-text"><div class="compare-result-kv-head">텍스트 변경</div><div class="compare-result-kv-line"><span class="k">기존</span><span class="v">${this.escape(l)}</span></div><div class="compare-result-kv-line"><span class="k">변경</span><span class="v">${this.escape(r)}</span></div></div>`;
-    }
-    const left = this.parseKvSummary(item.leftPreview);
-    const right = this.parseKvSummary(item.rightPreview);
-    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-    if (keys.size === 0) return '';
-
-    const labels: Record<string, string> = {
-      r: '행',
-      c: '열',
-      tprev: '텍스트',
-      cprev: '셀 텍스트',
-      txt: '텍스트 해시',
-      props: '속성 해시',
-      box: '크기',
-      sig: '시그니처',
-      crop: '자르기',
-      effect: '효과',
-      bc: '밝기/대비',
-      rot: '회전',
-      flip: '대칭',
-      wrap: '본문배치',
-      rel: '기준',
-      pix: '시각 내용',
-    };
-
-    const rows: string[] = [];
-    for (const k of keys) {
-      if (k === 'txt' || k === 'sig' || k === 'csha') continue;
-      const lv = left[k] ?? t('dialog.history.renderValueDiff.text');
-      const rv = right[k] ?? t('dialog.history.renderValueDiff.text');
-      if (lv === rv) continue;
-      if (k === 'cprev') {
-        const cellDiff = this.formatCellPreviewDiff(lv, rv, left.csha, right.csha);
-        if (cellDiff) rows.push(`${labels[k] ?? k}: ${cellDiff}`);
-        else rows.push(`${labels[k] ?? k}: ${this.formatFieldValue(k, lv)} → ${this.formatFieldValue(k, rv)}`);
-        continue;
-      }
-      rows.push(`${labels[k] ?? k}: ${this.formatFieldValue(k, lv)} → ${this.formatFieldValue(k, rv)}`);
-    }
-    if (rows.length === 0) {
-      if (item.title.includes('텍스트 변경')) {
-        const changedCells = this.countChangedCellsFromHash(left.csha, right.csha);
-        if (changedCells > 0) {
-          return `<div class="compare-result-kv">변경값:<br/>변경 셀 ${changedCells}개 (셀 미리보기 범위를 벗어나거나 텍스트가 길어 일부 생략됨)</div>`;
-        }
-      }
-      if (item.title.includes('속성 변경')) {
-        const lp = left.props ?? '(없음)';
-        const rp = right.props ?? '(없음)';
-        if (lp !== rp) {
-          return `<div class="compare-result-kv">변경값:<br/>속성 해시: ${this.escape(lp)} → ${this.escape(rp)}</div>`;
-        }
-        return '<div class="compare-result-kv">변경값:<br/>속성 값 변경</div>';
-      }
-      return '';
-    }
-    const body = rows.slice(0, 4).map((r) => this.escape(r)).join('<br/>');
-    return `<div class="compare-result-kv">변경값:<br/>${body}</div>`;
-  }
-
-  private parseKvSummary(summary: string): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const m of summary.matchAll(/([a-z]+)=("([^"]*)"|[^\s]+)/g)) {
-      const raw = m[2] ?? '';
-      out[m[1]] = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
-    }
-    return out;
-  }
-
-  private sanitizeControlPreview(text: string): string {
-    return text
-      .replace(/\s(?:txt|props|sig|cprev|csha|pix)=\"[^\"]*\"/g, '')
-      .replace(/\s(?:sig|txt|props)=[^\s]+/g, '')
-      .replace(/(?:^|\s)(sig|txt|props|csha|pix)=[^\s]+/g, '')
-      .trim();
-  }
-
-  private formatFieldValue(key: string, value: string): string {
-    if (value === '(없음)') return value;
-    if (key === 'box') {
-      const m = value.match(/^(-?\d+)x(-?\d+)$/);
-      if (m) return `${m[1]}px × ${m[2]}px`;
-    }
-    if (key === 'crop') {
-      const nums = value.split(',');
-      if (nums.length === 4) return `좌${nums[0]}, 상${nums[1]}, 우${nums[2]}, 하${nums[3]}`;
-    }
-    if (key === 'cprev') {
-      const map = this.parseCellPreviewMap(value);
-      if (map.size > 0) {
-        return [...map.entries()]
-          .slice(0, 2)
-          .map(([cell, text]) => `${cell}=${text}`)
-          .join(' | ');
-      }
-      const normalized = value.replaceAll('&amp;', '&');
-      return normalized || '(없음)';
-    }
-    if (key === 'rot') return `${value}도`;
-    if (key === 'bc') {
-      const [b, c] = value.split('/');
-      if (b != null && c != null) return `밝기 ${b}, 대비 ${c}`;
-    }
-    if (key === 'flip') {
-      if (value === '10') return '가로';
-      if (value === '01') return '세로';
-      if (value === '11') return '가로+세로';
-      if (value === '00') return '없음';
-    }
-    return value;
-  }
-
-  private parseCellPreviewMap(value: string): Map<string, string> {
-    const map = new Map<string, string>();
-    if (!value || value === '(없음)') return map;
-    const normalized = value.replaceAll('&amp;', '&');
-    const parts = normalized.includes('&') ? normalized.split('&') : normalized.split(';');
-    for (const part of parts) {
-      const p = part.trim();
-      if (!p) continue;
-      const idx = p.includes('=') ? p.indexOf('=') : p.indexOf(':');
-      if (idx <= 0) continue;
-      const cell = p.slice(0, idx).trim();
-      const raw = p.slice(idx + 1).trim();
-      let text = raw;
-      try {
-        text = decodeURIComponent(raw);
-      } catch {
-        text = raw;
-      }
-      if (!cell) continue;
-      map.set(cell, text || '(빈값)');
-    }
-    return map;
-  }
-
-  private parseCellHashMap(value: string): Map<string, string> {
-    const map = new Map<string, string>();
-    if (!value || value === '(없음)') return map;
-    const normalized = value.replaceAll('&amp;', '&');
-    const parts = normalized.includes('&') ? normalized.split('&') : normalized.split(';');
-    for (const part of parts) {
-      const p = part.trim();
-      if (!p) continue;
-      const idx = p.includes('=') ? p.indexOf('=') : p.indexOf(':');
-      if (idx <= 0) continue;
-      map.set(p.slice(0, idx).trim(), p.slice(idx + 1).trim());
-    }
-    return map;
-  }
-
-  private formatCellPreviewDiff(left: string, right: string, leftHashRaw?: string, rightHashRaw?: string): string {
-    const lmap = this.parseCellPreviewMap(left);
-    const rmap = this.parseCellPreviewMap(right);
-    const lh = this.parseCellHashMap(leftHashRaw ?? '');
-    const rh = this.parseCellHashMap(rightHashRaw ?? '');
-    const unionKeys = [...new Set([...lmap.keys(), ...rmap.keys(), ...lh.keys(), ...rh.keys()])];
-    const hashChangedKeys = unionKeys.filter((k) => (lh.get(k) ?? '') !== (rh.get(k) ?? ''));
-    const keys = hashChangedKeys.length > 0 ? hashChangedKeys : unionKeys;
-    const changes: string[] = [];
-    for (const key of keys) {
-      const lv = lmap.get(key) ?? t('dialog.history.formatCellPreviewDiff.text');
-      const rv = rmap.get(key) ?? t('dialog.history.formatCellPreviewDiff.text');
-      if (lv === rv) continue;
-      const prettyKey = key.replace(/^r(\d+)c(\d+)$/i, t('dialog.history.formatCellPreviewDiff.text.x4f8796'));
-      changes.push(`${prettyKey} ${lv} → ${rv}`);
-      if (changes.length >= 3) break;
-    }
-    if (changes.length === 0) return '';
-    return changes.join(' / ');
-  }
-
-  private countChangedCellsFromHash(leftHashRaw?: string, rightHashRaw?: string): number {
-    const lh = this.parseCellHashMap(leftHashRaw ?? '');
-    const rh = this.parseCellHashMap(rightHashRaw ?? '');
-    const keys = new Set<string>([...lh.keys(), ...rh.keys()]);
-    let changed = 0;
-    for (const key of keys) {
-      if ((lh.get(key) ?? '') !== (rh.get(key) ?? '')) changed += 1;
-    }
-    return changed;
-  }
-
-  private kindLabel(kind: DiffItem['kind']): string {
-    if (kind === 'table') return '표';
-    if (kind === 'shape') return '도형';
-    if (kind === 'image') return '이미지';
-    if (kind === 'chart') return '그래프';
-    if (kind === 'text') return '텍스트';
-    return '메타';
   }
 }

@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import en from '../src/i18n/locales/en.ts';
+
+/** Words for things that Word, Google Docs and Hancom's program name in another way, each with the word that they use. */
+const WORDS: [RegExp, string][] = [
+  [/\bmemos?\b/i, 'comment'],
+  [/treat(ed)? as (a )?character/i, 'In line with text'],
+  [/(Character|Paragraph)\s+Formatting/, 'Font, Paragraph'],
+  [/\bthickness\b/i, 'weight'],
+  [/\bTake place\b/, 'Top and bottom'],
+  [/checkerboard/i, 'Tile'],
+  [/\boverwrite\b/i, 'Overtype'],
+  [/\bprotect object\b/i, 'Lock object'],
+  [/\bflip center\b/i, 'Blur center'],
+];
+
+test('the English texts use the words of Word, Google Docs and Hancom\'s program', () => {
+  const wrong = Object.entries(en).flatMap(([key, text]) =>
+    WORDS.filter(([word]) => word.test(text)).map(([, right]) => `${key}: "${text}", better: ${right}`));
+  assert.deepEqual(wrong, []);
+});
+
+test('a table at a page border can split, as in Hancom\'s program', () => {
+  assert.equal(en['dialog.tableCellProps.selectOptions.label'], 'Split');
+});

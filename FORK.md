@@ -189,6 +189,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | The dark theme is near black, and its greys have no tint. Each text has the contrast of WCAG AA on each surface. The dialogs have the same quiet frame as the panels, without a colored title | Done | `tests/dark-theme.test.ts` | No |
 | A quiet rail at the right opens side panels, one at a time. The first one is the page setup: paper, background and border. Each change is in the document at once, as one step of undo, for this section or for the whole document. Each section keeps its other values. A paper has the size of Hancom's program, also B4, B5, Letter and Legal | Done | `e2e/page-panel.test.mjs`, `tests/page-scope.test.ts` | No |
 | The dialog of the page setup did not use its scope, and from the File menu it always changed the first section. It now changes the section of the caret or the whole document, and only the values that the user changed | Done | `e2e/page-setup-dialog.test.mjs` | No |
+| The nine entries of `캡션 넣기` and the entry `문단 띠` never ran, and `현재 쪽만 감추기` changed only the screen. A caption now goes to eight places of a table, a picture or a shape, or goes away. The line is a drawn shape as wide as the text. A page that hides its header keeps this in the document. Each one is one step of undo | Done | `e2e/caption-band-hide.test.mjs`, `tests/page-hide.test.ts` | No |
 
 ## Additions
 

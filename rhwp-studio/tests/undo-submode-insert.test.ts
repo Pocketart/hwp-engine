@@ -17,6 +17,7 @@ const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const src = (rel: string): string => readFileSync(join(rootDir, rel), 'utf8');
 const insertSrc = src('src/command/commands/insert.ts');
 const pageSrc = src('src/command/commands/page.ts');
+const pageHideSrc = src('src/command/page-hide.ts');
 const cmdSrc = src('src/engine/command.ts');
 const ihSrc = src('src/engine/input-handler.ts');
 
@@ -71,16 +72,10 @@ test('HF 구조 조작 3종이 snapshot 으로 라우팅된다', () => {
   assert.match(afterApply, /if \(!applied\)/, '적용 실패 시 enterHeaderFooterMode 를 건너뛰어야 함');
 });
 
-test('감추기 2종은 세션 상태라 의도적으로 기록하지 않는다', () => {
-  // toggle_hide_header_footer_native 는 세션 집합(hidden_header_footer)과 렌더 캐시만 바꾸고
-  // document 를 건드리지 않는다(레포 가드가 Exempt::SessionState/직렬화 비대상으로 분류).
-  // 스냅샷은 document 만 담고 복원도 세션 집합을 되돌리지 않으므로, 라우팅하면 되돌아가는 것
-  // 없이 redo 스택이 버려지고 스냅샷 예산만 소모돼 진짜 undo 이력이 축출된다.
-  assert.doesNotMatch(pageSrc, /operationType:\s*'toggleHideHeaderFooter'/,
-    '감추기를 snapshot 으로 라우팅하면 안 된다 — 세션 상태라 되돌아가지 않으면서 redo/예산만 파괴');
-  assert.doesNotMatch(pageSrc, /operationType:\s*'hideCurrentPageHeaderFooter'/,
-    '현재 쪽 감추기도 같은 이유로 라우팅 금지');
-  // 다만 dirty 마킹 경로는 유지돼야 한다(afterEdit / document-changed).
-  const hideCurrent = slice(pageSrc, "id: 'page:hide-current'", '\n  {');
-  assert.match(hideCurrent, /emit\('document-changed'\)/, 'hide-current 의 dirty 마킹 emit 유지');
+test('Both commands that hide the header or the footer of a page are one step of undo in the document', () => {
+  for (const id of ['page:hide-headerfooter', 'page:hide-current']) {
+    assert.match(slice(pageSrc, `id: '${id}'`, '\n  {'), /changePageHide\(services/, `${id} writes the control of the page`);
+  }
+  assert.match(pageHideSrc, /kind: 'snapshot'/);
+  assert.doesNotMatch(pageSrc + pageHideSrc, /toggleHideHeaderFooter/, 'the engine function that changes only the screen is not used');
 });

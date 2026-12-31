@@ -22,6 +22,7 @@ import { t } from '../../i18n/index.ts';
 import { clampedCellAfterDelete } from '@/engine/table-cell-clamp';
 import { positionInParentCell, withCellPathTarget } from '@/engine/cell-block-format';
 import { isSameNestedTablePath } from '@/engine/table-bbox-cache';
+import { putCaption } from '../caption-place';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CellPathEntry, DocumentPosition } from '@/core/types';
 const inTable = (ctx: EditorContext) => ctx.inTable;
@@ -993,48 +994,7 @@ export const tableCommands: CommandDef[] = [
     id: 'table:caption-toggle',
     label: t('command.table.captionToggle.registryLabel'),
     canExecute: (ctx) => ctx.inTable || ctx.inTableObjectSelection,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      // 표 참조 획득 (표 객체 선택 또는 셀 내부)
-      let sec: number, ppi: number, ci: number;
-      const ref = ih.getSelectedTableRef();
-      if (ref) {
-        if (isNestedPath(ref.cellPath)) return;
-        sec = ref.sec; ppi = ref.ppi; ci = ref.ci;
-      } else {
-        const pos = ih.getCursorPosition();
-        if (pos.parentParaIndex === undefined || pos.controlIndex === undefined) return;
-        if (isNestedPath(pos.cellPath)) return;
-        sec = pos.sectionIndex; ppi = pos.parentParaIndex; ci = pos.controlIndex;
-      }
-      // 현재 캡션 상태 조회
-      let props: any;
-      try { props = services.wasm.getTableProperties(sec, ppi, ci); } catch { return; }
-      if (!props) return;
-      let charOffset = 0;
-      if (!props.hasCaption) {
-        safeTableOp(() => ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'toggleTableCaption',
-          operation: (wasm) => {
-            const result: any = wasm.setTableProperties(sec, ppi, ci, { hasCaption: true });
-            charOffset = result?.captionCharOffset ?? 3;
-            return { sectionIndex: sec, paragraphIndex: ppi, charOffset: 0 };
-          },
-        }), '캡션 넣기');
-      } else {
-        try {
-          const len = services.wasm.getCellParagraphLength(sec, ppi, ci, 65534, 0);
-          charOffset = len;
-        } catch { charOffset = 0; }
-      }
-      // 표 내부 편집 모드 종료 후 캡션 편집 진입
-      if (ref) {
-        ih.exitTableObjectSelection();
-      }
-      ih.enterTableCaptionEditing(sec, ppi, ci, charOffset);
-    },
+    execute: (services) => putCaption(services),
   },
   {
     id: 'table:cell-height-equal',

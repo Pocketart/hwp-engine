@@ -23,6 +23,7 @@ import { inspectFontSymbols } from './wasm-font-symbol-coverage';
 import { hasPdfImportCapability } from './pdf-import-capability';
 import { createDocumentForBytes } from './pdf-import-layout';
 import { userSettings } from './user-settings';
+import { pageHideOf, type PageHide } from './page-hide';
 import type { CropCuts, PictureCropValues } from '../engine/picture-crop.ts';
 import type { ObjectPropsRef } from '../engine/object-props';
 import { blake3 } from '@noble/hashes/blake3.js';
@@ -4646,9 +4647,17 @@ export class WasmBridge {
     return JSON.parse(this.doc.getHeaderFooterList(currentSectionIdx, currentIsHeader, currentApplyTo));
   }
 
-  toggleHideHeaderFooter(pageIndex: number, isHeader: boolean): { hidden: boolean } {
+  /** What this page hides. The number of the page counts from 0 in the whole document. */
+  getPageHide(page: number): PageHide {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    return JSON.parse(this.doc.toggleHideHeaderFooter(pageIndex, isHeader));
+    return pageHideOf(JSON.parse(this.doc.getPageHidesOnPage(page)).hides);
+  }
+
+  /** The control goes to the paragraph `para`, or to a cell of its table. A page that hides nothing keeps no control. */
+  setPageHideOnPage(page: number, para: number, cellPathJson: string, charOffset: number, hide: PageHide): void {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    this.doc.setPageHideOnPage(page, para, cellPathJson, charOffset, hide.hideHeader, hide.hideFooter,
+      hide.hideMasterPage, hide.hideBorder, hide.hideFill, hide.hidePageNum);
   }
 
   navigateHeaderFooterByPage(currentPage: number, isHeader: boolean, direction: number): { ok: boolean; pageIndex?: number; sectionIdx?: number; isHeader?: boolean; applyTo?: number } {

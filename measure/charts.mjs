@@ -21,10 +21,10 @@ import { median } from './engine.mjs'
 import { read } from './report.mjs'
 
 const FOLDER = 'docs/charts'
-/** This fork has the colors of the brand. The other programs are gray, so the eye goes to the result. */
+/** This fork has the colors of the brand. Only Hancom's program has a second color, and rhwp is gray, so the eye goes to the result. */
 export const LOOK = {
-  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', line: '#dcdce1', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#cdcdd2' } },
-  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', line: '#2c2c2e', others: { rhwp: '#6e6e73', 'HWP for Mac': '#3f3f44' } },
+  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', line: '#dcdce1', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#0a7aff' } },
+  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', line: '#2c2c2e', others: { rhwp: '#6e6e73', 'HWP for Mac': '#2e8fff' } },
 }
 const FIRE = ['#ff3b2f', '#ff7a1a', '#ffb52e']
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'

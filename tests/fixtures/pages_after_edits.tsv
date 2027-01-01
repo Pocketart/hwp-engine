@@ -253,7 +253,6 @@ samples/inner-table-01.hwp	edits	0	0	0	0	2	0
 samples/issue-10379/nested-rowspan-restart.hwp	edits	0	0	170	0	3	1
 samples/issue-6271-rowbreak-float-tail-line.hwp	edits	69	2	0	0	2	0
 samples/issue-986-receipt.hwp	edits	16	0	0	0	2	0
-samples/issue-986-receipt.hwp	opened	1	0	0	0	0	0
 samples/issue10019_franchise_survey.hwp	opened	1	0	0	0	0	0
 samples/issue10032/stale_body_width_lines.hwp	lines	51	0	0	0	12	0
 samples/issue10050/numbering_caret.hwp	edits	0	0	0	0	2	0
@@ -343,10 +342,8 @@ samples/issue1891/76076_regulatory_analysis.hwpx	lines	0	0	0	0	0	10
 samples/issue1891/80168_regulatory_analysis.hwpx	lines	0	0	0	0	28	0
 samples/issue1891/86712_regulatory_analysis.hwpx	lines	46	0	61	1	3	0
 samples/issue1891_external_bindata_link.hwpx	lines	0	0	0	0	52	4
-samples/issue1891_external_bindata_link.hwpx	opened	93	1	0	0	0	0
 samples/issue1892_hwp3_drawing_group_roundtrip.hwp	edits	396	18	5	1	5	3
 samples/issue1892_hwp3_tab_roundtrip.hwp	edits	0	0	0	0	0	1
-samples/issue1893_clickhere_field_roundtrip.hwpx	opened	5	0	0	0	0	0
 samples/issue1921/59043_regulatory_analysis.hwp	lines	180	4	0	0	30	0
 samples/issue1937/r110_cellnotes_span_N2.hwpx	edits	0	0	0	0	3	0
 samples/issue1937/trim_n0_h6630_F02.hwpx	edits	0	0	0	0	1	0
@@ -456,7 +453,6 @@ samples/issue5874/italic-repro.hwpx	edits	0	0	0	0	0	2
 samples/issue5875/nested_table_text_caption.hwp	edits	173	18	1	0	7	0
 samples/issue5877/fragment_ghost_vrules.hwp	lines	57	0	0	0	37	0
 samples/issue5880/rowbreak_fragment_overfill.hwpx	edits	352	21	56	0	13	0
-samples/issue5880/rowbreak_fragment_overfill.hwpx	opened	1	0	0	0	0	0
 samples/issue5884/nested_row_first_line_height.hwpx	edits	16	0	0	0	0	0
 samples/issue5885/3171199_design_capability_criteria.hwp	edits	273	20	0	0	9	0
 samples/issue5916/05434_vehicle_log_form.hwp	edits	114	2	0	0	7	3
@@ -491,7 +487,6 @@ samples/issue6122/2181727_press_guard_test_method.hwp	edits	181	18	1	0	8	0
 samples/issue6123/3112461_railway_emc_criteria.hwpx	lines	237	10	0	0	13	0
 samples/issue6123/3112461_railway_emc_criteria.hwpx	opened	4	1	0	0	0	0
 samples/issue6124/2737927_housing_evaluation_guideline.hwpx	edits	269	17	0	0	9	0
-samples/issue6124/2737927_housing_evaluation_guideline.hwpx	opened	1	0	0	0	0	0
 samples/issue6126/3171199_design_capability_criteria.hwp	edits	242	18	0	0	11	0
 samples/issue6127/2599643_vessel_pass_application.hwp	edits	329	3	5	0	1	0
 samples/issue6132/156482639_startup_ir_contest.hwp	edits	124	0	0	0	16	0
@@ -523,7 +518,7 @@ samples/issue6266/seizure_list_form_button.hwp	edits	233	14	0	0	4	2
 samples/issue6269/156739836_public_sector_jobs_stats.hwpx	lines	55	6	37	4	23	0
 samples/issue6280/156742029_prosecutor_transfer_list.hwp	lines	0	0	0	0	22	0
 samples/issue6284/child_policy_top_caption_charts.hwpx	lines	19	0	0	0	34	0
-samples/issue6284/child_policy_top_caption_charts.hwpx	opened	16	0	0	0	0	0
+samples/issue6284/child_policy_top_caption_charts.hwpx	opened	1	0	0	0	0	0
 samples/issue6298/copay_cap_tac_table_leading.hwpx	edits	301	32	0	0	0	0
 samples/issue6299/forest_press_wrap_seg_pairs.hwpx	edits	168	13	0	0	0	0
 samples/issue6300/trade_report_forced_break_object.hwp	lines	64	7	0	0	42	0
@@ -723,7 +718,6 @@ samples/issue8482/germany_law_ch3_resaved2020.hwp	edits	0	0	0	0	11	0
 samples/issue8483/report.hwp	lines	0	0	29	4	47	0
 samples/issue8483/research-536.hwp	lines	0	0	0	0	80	0
 samples/issue8483/research-613.hwp	lines	0	0	0	0	17	0
-samples/issue8483/research-613.hwp	opened	6	0	0	0	0	0
 samples/issue8485_police_university_plan.hwp	lines	0	0	192	6	97	0
 samples/issue8493/table_tail_input.hwpx	edits	373	3	2319	16	2	0
 samples/issue8501/child_product_safety_rule.hwp	lines	308	24	0	0	20	0
@@ -959,7 +953,6 @@ samples/issues/2809/jubo_20260104.hwp	edits	622	4	0	0	0	0
 samples/k-water-rfp-2024.hwp	lines	0	0	0	0	23	0
 samples/k-water-rfp.hwp	lines	0	0	0	0	30	0
 samples/kps-ai.hwp	lines	140	2	0	0	73	0
-samples/kps-ai.hwp	opened	7	0	0	0	0	0
 samples/legacy_chart_auto_axis/customs_trade_auto_axis_combo_chart.hwp	edits	664	48	0	0	1	1
 samples/loading-fail-01.hwp	lines	0	0	0	0	6	0
 samples/long-nested-tables/floating-long-merged-cell-90.hwp	edits	47	0	0	0	0	0
@@ -1070,7 +1063,6 @@ samples/public/22_261228 (신청양식) 기업명_방산 직무 체험형 인턴
 samples/public/23_261228_2027 방산분야 직무 체험형 인턴십 프로그램 참여기업 모집공고.hwp	edits	0	0	0	0	9	0
 samples/public/23_261228_2027 방산분야 직무 체험형 인턴십 프로그램 참여기업 모집공고.hwpx	edits	0	0	0	0	4	0
 samples/public/24_K_수출스타500_모집공고문_27년_1228_(산업부).hwp	lines	46	2	39	0	9	0
-samples/public/24_K_수출스타500_모집공고문_27년_1228_(산업부).hwp	opened	41	3	0	0	0	0
 samples/public/25_2027년 그린바이오 선도기업 육성 지원계획.hwp	edits	187	6	0	0	5	2
 samples/public/25_2027년 그린바이오 선도기업 육성 지원계획.hwpx	edits	0	0	0	0	0	2
 samples/public/26_2027년 그린바이오 선도기업 육성지원 공고문.hwp	lines	0	0	0	0	4	0

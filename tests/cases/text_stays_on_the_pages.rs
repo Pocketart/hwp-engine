@@ -170,6 +170,19 @@ fn the_rest_of_a_table_in_front_of_a_table_of_the_next_page() {
 
 const WORDS: &str = "가나다라마바사아자차카타파하 ";
 
+/// A new line in a cell makes the inline table higher. In a HWPX file, the layout trusted the saved height of its line, and the
+/// table went below the page.
+#[test]
+fn an_inline_table_that_an_edit_makes_higher() {
+    let mut doc = open("samples/issue7535/g3_05.hwpx");
+    let before = hidden(&doc, true);
+    let text = "Đề xuất dự án: Việt Nam, Nguyễn, ữ ợ ẵ";
+    doc.insert_text_in_cell_by_path(0, 51, &[(0, 0, 0)], 0, text)
+        .unwrap();
+    let lost = more(&before, &hidden(&doc, true));
+    assert_eq!(lost, 0, "{:?}", where_hidden(&doc));
+}
+
 /// Longer documents need too much time. `edits lost` also reads them.
 const PAGES: u32 = 3;
 const BYTES: u64 = 300_000;

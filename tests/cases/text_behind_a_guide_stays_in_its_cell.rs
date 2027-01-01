@@ -1,5 +1,5 @@
 //! An empty field shows its guide text on the screen only. It pushes the text behind it to the right, and the end of this text
-//! was outside the cell. This text goes to one more line now, and the row becomes higher. A print does not change.
+//! was outside the cell. Now the end of the guide gives way. The lines, the rows and the pages are those of a print.
 #![cfg(not(target_arch = "wasm32"))]
 
 use lost_letters::hidden;
@@ -35,24 +35,26 @@ fn texts(doc: &HwpDocument) -> Vec<(String, [f64; 3])> {
     all
 }
 
-/// The cell is 158 px wide. The guide text `피의/입건전조사` has 128 px, and the text `사실 요지` comes after it.
+/// The cell ends at 236 px and has space for the text `사실 요지`, but not for the guide text `피의/입건전조사` before it.
 #[test]
-fn a_label_after_its_guide_goes_to_the_next_lines() {
+fn a_guide_gives_way_to_the_label_behind_it() {
     let doc = open(FORM);
     assert!(hidden(&doc, true).is_empty(), "{:?}", hidden(&doc, true));
     let all = texts(&doc);
-    let find = |text: &str| all.iter().find(|(found, _)| found == text).unwrap().1;
-    let (guide, first, second) = (find("피의/입건전조사"), find("사실"), find("요지"));
-    assert!(
-        first[1] > guide[1] + 10.0 && second[1] > first[1] + 10.0,
-        "{guide:?} {first:?} {second:?}"
-    );
-    for text in [first, second] {
-        assert!(
-            (text[0] - guide[0]).abs() < 20.0 && text[2] < 236.0,
-            "{guide:?} {text:?}"
-        );
-    }
+    let (_, label) = all.iter().find(|(text, _)| text == "사실 요지").unwrap();
+    assert!(label[2] < 236.0, "{label:?}");
+}
+
+/// The third row of the receipt has four fields and a text behind each of them. In the print of Hancom's program it has one
+/// line, as the row above it.
+#[test]
+fn a_guide_does_not_make_its_row_higher() {
+    let doc = open("samples/issue-986-receipt.hwp");
+    let all = texts(&doc);
+    let top = |word: &str| all.iter().find(|(text, _)| text == word).unwrap().1[1];
+    let tops = ["부터", "까지", "야간", "공휴일"].map(top);
+    assert!(tops.iter().all(|y| (y - tops[0]).abs() < 0.5), "{tops:?}");
+    assert!(hidden(&doc, true).is_empty(), "{:?}", hidden(&doc, true));
 }
 
 /// Forms with many fields: a form of the police, a form about ships, a receipt, a plan and an announcement.

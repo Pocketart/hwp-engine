@@ -434,7 +434,7 @@ samples/issue3765/zone_switch_ladder_understates_page.hwpx	edits	0	0	0	0	0	1
 samples/issue4090/156492236_규제샌드박스_min.hwpx	lines	81	3	114	1	5	0
 samples/issue4490/148720174_111014(인력기획과)민간경력자_5급_일괄채용_필기_합격자_발표.hwp	edits	0	0	0	0	3	0
 samples/issue4491/30213_1.혼합단지등 제도개선 방안.hwp	lines	0	0	0	0	14	0
-samples/issue4514/sample1-repro.hwp	lines	705	32	558	2	19	0
+samples/issue4514/sample1-repro.hwp	lines	45	0	0	0	19	0
 samples/issue4599/1790387_offset_float_split_min.hwpx	edits	0	0	0	0	1	1
 samples/issue4599/1790387_policy_progress.hwpx	lines	0	0	0	0	5	0
 samples/issue4599/1790387_rowspan_header_repeat.hwpx	edits	0	0	0	0	2	4
@@ -627,7 +627,7 @@ samples/issue6928/148769979_274 반도체포럼 개최(이귀남 최종).hwp	edi
 samples/issue6929/148776468_search_ad_terms_press_release.hwp	lines	0	0	0	0	6	0
 samples/issue6936/bold-faces.hwpx	edits	296	21	0	0	0	2
 samples/issue6956/3024739-exposure-algorithm-markpen.hwpx	edits	314	9	0	0	0	0
-samples/issue6969/synth_decoration_host_title.hwp	edits	128	8	0	0	3	0
+samples/issue6969/synth_decoration_host_title.hwp	edits	66	1	0	0	3	0
 samples/issue6974/synth_textbox_vgrow.hwp	opened	6	0	0	0	0	0
 samples/issue7012/synth_cell_nested_float_lead_center.hwp	edits	109	0	163	0	4	0
 samples/issue7012/synth_cell_nested_float_lead_center.hwp	opened	2	0	0	0	0	0

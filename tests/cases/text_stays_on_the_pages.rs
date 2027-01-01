@@ -155,6 +155,19 @@ fn the_only_row_of_a_table_in_front_of_the_text() {
     assert_eq!(more(&before, &hidden(&doc, true)), 0);
 }
 
+/// The rest of a table in front of the text went on no page if the next page has a table at its top.
+#[test]
+fn the_rest_of_a_table_in_front_of_a_table_of_the_next_page() {
+    let mut doc = open("samples/issue6969/synth_decoration_host_title.hwp");
+    let before = hidden(&doc, true);
+    doc.delete_table_row_native(0, 0, 2, 0).unwrap();
+    doc.insert_text_in_cell_native(0, 0, 2, 0, 0, 0, &WORDS.repeat(5))
+        .unwrap();
+    doc.insert_text_native(0, 0, 0, &WORDS.repeat(12)).unwrap();
+    assert_eq!(doc.page_count(), 2);
+    assert_eq!(more(&before, &hidden(&doc, true)), 0);
+}
+
 const WORDS: &str = "가나다라마바사아자차카타파하 ";
 
 /// Longer documents need too much time. `edits lost` also reads them.

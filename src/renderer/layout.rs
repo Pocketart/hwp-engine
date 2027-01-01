@@ -13085,24 +13085,6 @@ impl LayoutEngine {
                 stored_column_top_spacings: &col_content.stored_column_top_spacings,
                 float_pushed_line_spacings: &col_content.float_pushed_line_spacings,
             };
-            // 이 단에 이미 그려진 표들의 최상단 y — 잔여 행이 그 아래로 내려가면
-            // #4514 가 잡은 표 겹침이 재발한다(실측: pi=158 잔여 행 727px ↔ pi=186
-            // 앵커 429.7px, 겹침 375.5px). 잔여 행은 그 경계 위까지만, 행 단위로
-            // 잘라 그린다. 필러 흐름이 저장 사다리와 어긋난 문서에서만 발동하는
-            // 보수 가드다 — 사다리 정합 문서는 앵커가 잔여 행 아래에 온다.
-            // overlay 앵커 표는 shapes pass 가 `paper_images` z-층으로 옮기므로
-            // `col_node` 자식만 보면 놓친다. 이 단의 x 범위와 겹치는 것만 본다.
-            let existing_table_top = col_node
-                .children
-                .iter()
-                .chain(paper_images.iter())
-                .filter(|n| matches!(n.node_type, RenderNodeType::Table(_)))
-                .filter(|n| {
-                    n.bbox.x < col_area.x + col_area.width && n.bbox.x + n.bbox.width > col_area.x
-                })
-                .map(|n| n.bbox.y)
-                .filter(|y| *y > col_area.y + 1.0)
-                .fold(f64::INFINITY, f64::min);
             let mut overlay_para_start_y = para_start_y.clone();
             for cont in &col_content.overlay_continuations {
                 let table = paragraphs
@@ -13119,30 +13101,6 @@ impl LayoutEngine {
                 if cont.start_row >= row_count {
                     continue;
                 }
-                // 겹침 상한 안에 들어가는 행까지만 그린다.
-                let room = existing_table_top - col_area.y;
-                let mut end_row = cont.start_row;
-                if room > 1.0 {
-                    let mut cum = 0.0;
-                    let mt = measured_tables
-                        .iter()
-                        .find(|m| m.para_index == cont.para_index);
-                    for r in cont.start_row..row_count {
-                        let rh = (r == cont.start_row)
-                            .then_some(cont.start_row_height)
-                            .flatten()
-                            .or_else(|| mt.and_then(|m| m.row_heights.get(r)).copied())
-                            .unwrap_or(0.0);
-                        if cum + rh > room {
-                            break;
-                        }
-                        cum += rh;
-                        end_row = r + 1;
-                    }
-                }
-                if end_row <= cont.start_row {
-                    continue;
-                }
                 let _ = self.layout_partial_table_item(
                     tree,
                     &mut col_node,
@@ -13150,7 +13108,7 @@ impl LayoutEngine {
                     cont.para_index,
                     cont.control_index,
                     cont.start_row,
-                    end_row,
+                    row_count,
                     true,
                     &cont.start_cut,
                     &[],

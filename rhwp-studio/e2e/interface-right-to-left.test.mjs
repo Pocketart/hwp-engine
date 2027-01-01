@@ -150,7 +150,9 @@ runTest('The interface from right to left', async ({ browser }) => {
   const choice = await page.evaluate(() => {
     const caret = document.querySelector('.caret').getBoundingClientRect();
     const host = document.querySelector('.paste-choice').getBoundingClientRect();
-    const icons = [...document.querySelectorAll('.paste-choice .dd-item')].map((item) => item.querySelector('.icon').getBoundingClientRect().left > item.querySelector('.dd-label').getBoundingClientRect().left);
+    // The entries for cells are there too, but not for text.
+    const shown = [...document.querySelectorAll('.paste-choice .dd-item')].filter((item) => item.getClientRects().length > 0);
+    const icons = shown.map((item) => item.querySelector('.icon').getBoundingClientRect().left > item.querySelector('.dd-label').getBoundingClientRect().left);
     const panelBox = document.querySelector('.paste-choice .dd-panel').getBoundingClientRect();
     return { beside: host.left - caret.left, icons, inside: panelBox.left >= 0 && panelBox.right <= innerWidth };
   });

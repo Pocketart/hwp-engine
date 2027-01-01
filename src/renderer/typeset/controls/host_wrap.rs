@@ -46,13 +46,16 @@ pub(super) fn stored_candidate(para: &Paragraph) -> Option<StoredHostBand> {
     }
 }
 
-pub(super) fn can_arm(band: StoredHostBand, col_w_hu: i32) -> bool {
+/// `margins` are the left and right margins of the paragraph.
+pub(super) fn can_arm(band: StoredHostBand, col_w_hu: i32, margins: i32) -> bool {
     let StoredHostBand {
         anchor_cs,
         anchor_sw,
     } = band;
-    // [#1956] 전체 폭 밴드 가드 — 옆 공간이 없으면 arming 하지 않는다.
-    let band_full_width = anchor_sw > 0 && (anchor_sw - col_w_hu).abs() < 3000;
+    // [#1956] If the line has the full width, the picture is not beside it. A line between the margins of its paragraph has
+    // the full width too. Without this, the painting takes the margins away two times, and the text needs too many lines.
+    let band_full_width = anchor_sw > 0
+        && ((anchor_sw - col_w_hu).abs() < 3000 || (anchor_sw - (col_w_hu - margins)).abs() <= 16);
     (anchor_cs > 0 || anchor_sw > 0) && !band_full_width
 }
 

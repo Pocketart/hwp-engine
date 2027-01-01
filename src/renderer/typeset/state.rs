@@ -524,6 +524,12 @@ impl TypesetState {
             .fold(self.data.current_height, f64::max)
     }
 
+    /// The space between the end of the text area and the end of the paper.
+    pub(super) fn space_below_body(&self) -> f64 {
+        let body = &self.data.layout.body_area;
+        (self.data.layout.page_height - body.y - body.height).max(0.0)
+    }
+
     pub(super) fn decoration_table_flow_height(&self) -> f64 {
         self.data.current_height
     }
@@ -1826,6 +1832,7 @@ impl TypesetState {
                         fit_height,
                         self.base_available_height(),
                         self.data.current_footnote_height,
+                        self.space_below_body(),
                     )
                 })
                 .unwrap_or(0.0)

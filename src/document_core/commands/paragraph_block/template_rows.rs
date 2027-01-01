@@ -323,10 +323,7 @@ impl DocumentCore {
         if source_flags.len() != source_keys.len() {
             return Err(invalid("rows/source ownership mismatch"));
         }
-        let mut allocator = Allocator {
-            used: used_instance_ids(&self.document),
-            next: 1,
-        };
+        let mut allocator = Allocator::new(used_instance_ids(&self.document));
         let mut staged = host.clone();
         let mut inherited: Vec<_> = old_keys
             .iter()

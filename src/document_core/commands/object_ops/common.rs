@@ -899,7 +899,7 @@ impl crate::document_core::DocumentCore {
     /// 글자처럼 취급한 개체면 그 개체 앞에 넣는다 — 글자 자리와 앞뒤 표시만으로는 두 개체 사이를
     /// 가리킬 수 없어 `insert_body_text_with_field_affinity`처럼 논리 자리로 다음 개체를 찾는다.
     /// 그 밖에는 본문 새 번호와 같은 글자 차례 규약(그 글자 자리의 컨트롤 뒤)을 따른다.
-    pub(super) fn control_insert_point_at_caret(
+    pub(crate) fn control_insert_point_at_caret(
         para: &crate::model::paragraph::Paragraph,
         caret: usize,
     ) -> Result<(usize, usize), crate::error::HwpError> {

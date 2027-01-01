@@ -66,10 +66,7 @@ pub fn build_scaffold(spec: &ScaffoldSpec) -> Document {
 
     // [#7231] 개체 id 할당기 — 커서를 문서 전체에서 공유해 표마다 1 부터 재검색하지 않는다
     // (`model/identity.rs` 의 계약). scaffold 는 무에서 만들므로 처음 사용 집합은 비어 있다.
-    let mut ids = Allocator {
-        used: used_instance_ids(&doc),
-        next: 1,
-    };
+    let mut ids = Allocator::new(used_instance_ids(&doc));
 
     // 문서 제목 — 가운데 정렬 제목 문단.
     if let Some(title) = spec

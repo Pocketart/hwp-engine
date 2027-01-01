@@ -151,7 +151,7 @@ Bold shows the better state. `Here` in a note is this fork.
 | Change Hangul to Hanja | `한자로 바꾸기..., 한글/한자 변환...` | No | No |  |
 | Change Hanja to Hangul | `한글로 바꾸기...` | No | No |  |
 | Find | `찾기` | Partly | **Yes** | rhwp: not in headers, footers and notes, and without a list of the results. |
-| Whole word, several words, ignore spaces, wildcards, Hanja | `찾기 선택 사항` | No | **Partly** | Here: whole words. The other choices are missing. |
+| Whole word, several words, ignore spaces, wildcards, Hanja | `찾기 선택 사항` | No | **Partly** | Here: all but the search for Hanja. |
 | Find and replace | `찾아 바꾸기` | Partly | **Yes** | rhwp: not in headers, footers and notes. Here: in a note only all places at once. |
 | Find next and previous | `다음 찾기, 이전 찾기` | Yes\* | Yes |  |
 | Go to | `찾아가기...` | Partly | Partly | Both go to a page or a bookmark. A section, a line and a style are missing. |

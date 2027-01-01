@@ -35,7 +35,7 @@ Edit	Select all	모두 선택	yes		yes
 Edit	Change Hangul to Hanja	한자로 바꾸기..., 한글/한자 변환...	no		no	
 Edit	Change Hanja to Hangul	한글로 바꾸기...	no		no	
 Edit	Find	찾기	partly		yes	rhwp: not in headers, footers and notes, and without a list of the results.
-Edit	Whole word, several words, ignore spaces, wildcards, Hanja	찾기 선택 사항	no		partly	Here: whole words. The other choices are missing.
+Edit	Whole word, several words, ignore spaces, wildcards, Hanja	찾기 선택 사항	no		partly	Here: all but the search for Hanja.
 Edit	Find and replace	찾아 바꾸기	partly		yes	rhwp: not in headers, footers and notes. Here: in a note only all places at once.
 Edit	Find next and previous	다음 찾기, 이전 찾기	yes?		yes	
 Edit	Go to	찾아가기...	partly		partly	Both go to a page or a bookmark. A section, a line and a style are missing.

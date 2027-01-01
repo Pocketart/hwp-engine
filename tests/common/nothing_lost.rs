@@ -86,14 +86,12 @@ pub enum Pages {
 }
 
 /// The commands that still hide letters, and how many. FORK.md has a row for them. This list can only become shorter.
-const HIDE_LETTERS: [(&str, i64); 8] = [
+const HIDE_LETTERS: [(&str, i64); 6] = [
     ("nothing", 13),
     ("letters", 13),
     ("HWPX into HWP, nothing", 13),
     ("HWP into HWPX, nothing", 13),
     ("HWP into HWP, nothing", 13),
-    ("into a cell, nothing", 49),
-    ("into a cell, styles", 49),
     ("a part in a report", 3),
 ];
 

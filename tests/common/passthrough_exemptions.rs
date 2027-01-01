@@ -35,6 +35,18 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         "최상위 표의 셀 영역 편집을 Native 경로 함수에 위임한다. 위임 함수가 구역 원본 스트림을 무효화한다.",
     ),
     (
+        "queries/note_search.rs",
+        "replace_all_in_notes_headers_native",
+        Exempt::DelegatesTo("replace_pattern_in_notes"),
+        "It only makes the pattern of the letters. The other function clears `raw_stream` of each changed section.",
+    ),
+    (
+        "queries/search_query.rs",
+        "replace_all_with_options_native",
+        Exempt::DelegatesTo("replace_pattern"),
+        "`replace_pattern` and `replace_pattern_in_notes` clear `raw_stream` of each changed section.",
+    ),
+    (
         "queries/memo_query.rs",
         "remove_memo",
         Exempt::DelegatesTo("remove_memo_only"),

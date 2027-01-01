@@ -5378,8 +5378,10 @@ impl TypesetEngine {
         let saved_tac_table_frame_height =
             stored_tac_table_frame_height(table, self.dpi, table_height);
         let current_page_vpos_base = st.vpos_page_base.unwrap_or(0);
+        // The saved place is from another page if an edit moved the text before it over a page start of the file.
         let saved_tac_table_bottom_fits = !hwpx_rowbreak_tac_missing_owned_line
             && !table_outgrew_saved_row
+            && !st.text_moved_by_an_edit
             && Some(current_page_vpos_base)
                 .and_then(|base| {
                     para.line_segs

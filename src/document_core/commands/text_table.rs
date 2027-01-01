@@ -281,9 +281,11 @@ impl DocumentCore {
         field_ends::remove_ends_of(&begins, std::slice::from_mut(&mut after));
         host.merge_from(&after);
         self.replace_list(place, first..last + 1, vec![host])?;
-        if !begins.is_empty() {
-            self.remove_later_ends(place, first, &begins)?;
-        }
+        let without_end = if begins.is_empty() {
+            Vec::new()
+        } else {
+            self.remove_later_ends(place, first, &begins)?
+        };
         self.lay_out_cells(place, first, control);
         self.settle_lines(
             place,
@@ -291,6 +293,9 @@ impl DocumentCore {
             &[first],
             Some((first + 1..last + 1, first + 1..first + 1)),
         );
+        for (section, para) in without_end {
+            self.recompose_paragraph(section, para);
+        }
         self.count_again_and_paginate(place.section);
         self.event_log.push(DocumentEvent::ContentPasted {
             section: place.section,
@@ -383,35 +388,32 @@ impl DocumentCore {
         )))
     }
 
-    /// Removes the ends of these fields from the paragraphs after a place.
+    /// Removes the ends of these fields from the paragraphs after a place. Gives the changed paragraphs of the body. Compose
+    /// them again when the composition of the section has all its paragraphs.
     fn remove_later_ends(
         &mut self,
         place: &BookmarkPlace,
         para: usize,
         fields: &[u32],
-    ) -> Result<(), HwpError> {
+    ) -> Result<Vec<(usize, usize)>, HwpError> {
         let (list, _) = self.bookmark_list_mut(place)?;
-        let mut changed = field_ends::remove_ends_of(fields, &mut list[para + 1..]);
+        let changed = field_ends::remove_ends_of(fields, &mut list[para + 1..]);
         if !place.cell_path.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
-        for index in &mut changed {
-            *index += para + 1;
-        }
-        for section in place.section..self.document.sections.len() {
-            if section > place.section {
-                let content = &mut self.document.sections[section];
-                changed = field_ends::remove_ends_of(fields, &mut content.paragraphs);
-                if !changed.is_empty() {
-                    content.raw_stream = None;
-                    self.mark_section_dirty(section);
-                }
-            }
-            for &para in &changed {
-                self.recompose_paragraph(section, para);
+        let mut all: Vec<_> = (changed.into_iter())
+            .map(|index| (place.section, index + para + 1))
+            .collect();
+        for section in place.section + 1..self.document.sections.len() {
+            let content = &mut self.document.sections[section];
+            let changed = field_ends::remove_ends_of(fields, &mut content.paragraphs);
+            if !changed.is_empty() {
+                content.raw_stream = None;
+                self.mark_section_dirty(section);
+                all.extend(changed.into_iter().map(|index| (section, index)));
             }
         }
-        Ok(())
+        Ok(all)
     }
 
     /// A paragraph that had its format for the text that is gone.

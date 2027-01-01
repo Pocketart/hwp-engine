@@ -130,7 +130,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Some programs, for example scripts in Python, write a HWPX file with other name prefixes, such as `ns0:`. After a save, the numbering in `header.xml` had a prefix without a declaration, so the file was no correct XML. Such a file gets the usual prefixes when it is opened | Done | `a_file_with_other_prefixes_is_saved_correctly.rs` | Not checked |
 | The numbers of a list from another document got the letters of a wrong format after a paste | Done | `foreign_paste.rs`: `the_number_of_a_pasted_list_keeps_its_letters` | Not checked |
 | In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
-| A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
+| A table of another document or program was a letter of the text after a paste. Such a table does not divide, so no page showed its rows below the paper. A table of 3 pages lost 569 letters in a report of 252 pages. Now it keeps the place and the page division that it had. A table of another program gets those of a new table | Done | `a_table_from_another_document_divides.rs`: `a_table_of_another_document_keeps_its_place_and_shows_all_rows` and two more | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
 | Inline pictures stand about 2 mm too high | Known | | No |
 | A table placed slightly above the text area is drawn there. Hancom's program keeps it inside | Known | | No |

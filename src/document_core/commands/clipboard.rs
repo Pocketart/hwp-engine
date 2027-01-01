@@ -6,6 +6,7 @@ use super::super::helpers::{
 };
 use super::clipboard_text;
 use super::text_editing::pasted_range::object_count_at;
+use crate::document_core::html_table_place::TablePlace;
 use crate::document_core::{ClipboardData, DocumentCore};
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -2221,8 +2222,9 @@ impl DocumentCore {
     /// 처리할 때는 `depth + 1`을 넘겨, 그 컨트롤이 표이면 `control_to_html`이
     /// 상한을 검사한 뒤 그 값으로 재귀한다.
     fn table_to_html_at_depth(&self, table: &crate::model::table::Table, depth: usize) -> String {
-        let mut html = String::from(
-            "<table style=\"border-collapse:collapse;\" cellpadding=\"0\" cellspacing=\"0\">\n",
+        let mut html = format!(
+            "<table {} style=\"border-collapse:collapse;\" cellpadding=\"0\" cellspacing=\"0\">\n",
+            TablePlace::attribute(table),
         );
 
         // 행별로 그룹화

@@ -1,7 +1,7 @@
 //! 바이너리 데이터 (BinData, 이미지/OLE 참조)
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// BinData 개별 항목의 압축 해제 상한 (바이트).
 ///
@@ -184,56 +184,141 @@ pub trait BinDataResolver:
     }
 }
 
-/// 원본 컨테이너마다 별도로 유지하는 제한 읽기 결과. 스트림 키가 같아도
-/// OLE 접두사를 떼기 전의 읽기 상한이 다르면 원본에서 다시 확인한다.
+/// The data that the engine read from one file, for the next reader. It has a limit, so that a document with many
+/// pictures does not need the memory for all of them.
+///
+/// The pages on the screen can have more pictures than that. Then each layout of them would decompress each picture
+/// again. So the store grows if somebody asks again for data that it gave up.
 #[derive(Default)]
 pub(crate) struct BinDataReadCache {
-    entries: Mutex<VecDeque<DecodedBinData>>,
+    store: Mutex<DecodedStore>,
+}
+
+struct DecodedStore {
+    /// The last used one is at the end.
+    entries: VecDeque<DecodedBinData>,
+    /// What had no place, the last one at the end.
+    gone: VecDeque<DecodedKey>,
+    max_entries: usize,
+    max_bytes: usize,
+}
+
+/// A reader with a smaller limit must ask the file again, because the limit is for the data before a prefix is removed.
+struct DecodedKey {
+    key: Box<str>,
+    limit: usize,
 }
 
 struct DecodedBinData {
-    key: Box<str>,
-    limit: usize,
+    id: DecodedKey,
     bytes: Arc<[u8]>,
 }
 
-impl BinDataReadCache {
-    const MAX_ENTRIES: usize = 16;
-    const MAX_BYTES: usize = 8 * 1024 * 1024;
+impl DecodedKey {
+    fn is(&self, key: &str, limit: usize) -> bool {
+        self.limit == limit && self.key.as_ref() == key
+    }
+}
 
-    // 최근 항목을 뒤에 둔다. 최대 16건이므로 별도 색인 없이 뒤부터 찾는다.
-    fn lookup(&self, key: &str, limit: usize, insert: Option<DecodedBinData>) -> Option<Arc<[u8]>> {
-        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-        let entry = if let Some(index) = entries
+impl Default for DecodedStore {
+    fn default() -> Self {
+        Self {
+            entries: VecDeque::new(),
+            gone: VecDeque::new(),
+            max_entries: Self::USUAL_ENTRIES,
+            max_bytes: Self::USUAL_BYTES,
+        }
+    }
+}
+
+impl DecodedStore {
+    const USUAL_ENTRIES: usize = 16;
+    const USUAL_BYTES: usize = 8 * 1024 * 1024;
+    const MOST_ENTRIES: usize = 256;
+    const MOST_BYTES: usize = 64 * 1024 * 1024;
+
+    fn get(&mut self, key: &str, limit: usize) -> Option<Arc<[u8]>> {
+        let index = self
+            .entries
             .iter()
-            .rposition(|item| item.limit == limit && item.key.as_ref() == key)
-        {
-            // 잠금 밖에서 읽는 사이 다른 스레드가 등록했다면 먼저 등록한 할당을 쓴다.
-            entries.remove(index)?
-        } else {
-            let item = insert?;
-            let mut used: usize = entries.iter().map(|entry| entry.bytes.len()).sum();
-            while entries.len() >= Self::MAX_ENTRIES || used + item.bytes.len() > Self::MAX_BYTES {
-                used -= entries.pop_front()?.bytes.len();
-            }
-            item
-        };
+            .rposition(|item| item.id.is(key, limit))?;
+        let entry = self.entries.remove(index)?;
         let bytes = Arc::clone(&entry.bytes);
-        entries.push_back(entry);
+        self.entries.push_back(entry);
         Some(bytes)
     }
 
+    fn used(&self) -> usize {
+        self.entries.iter().map(|item| item.bytes.len()).sum()
+    }
+
+    /// Makes the store larger if this data was in it before. `false`: the data is too large for it.
+    fn has_place(&mut self, key: &str, limit: usize, size: usize) -> bool {
+        if let Some(index) = self.gone.iter().position(|id| id.is(key, limit)) {
+            self.gone.remove(index);
+            let (entries, bytes) = (self.entries.len() + 1, self.used() + size);
+            self.max_entries = self.max_entries.max(entries.min(Self::MOST_ENTRIES));
+            self.max_bytes = self.max_bytes.max(bytes.min(Self::MOST_BYTES));
+        }
+        if size > self.max_bytes {
+            self.forget(DecodedKey {
+                key: key.into(),
+                limit,
+            });
+        }
+        size <= self.max_bytes
+    }
+
+    fn insert(&mut self, item: DecodedBinData) {
+        let mut used = self.used() + item.bytes.len();
+        while self.entries.len() >= self.max_entries || used > self.max_bytes {
+            let Some(oldest) = self.entries.pop_front() else {
+                break;
+            };
+            used -= oldest.bytes.len();
+            self.forget(oldest.id);
+        }
+        self.entries.push_back(item);
+    }
+
+    fn forget(&mut self, id: DecodedKey) {
+        if self.gone.len() >= Self::MOST_ENTRIES {
+            self.gone.pop_front();
+        }
+        self.gone.push_back(id);
+    }
+}
+
+impl BinDataReadCache {
+    fn store(&self) -> MutexGuard<'_, DecodedStore> {
+        self.store.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn lookup(&self, key: &str, limit: usize) -> Option<Arc<[u8]>> {
+        self.store().get(key, limit)
+    }
+
+    /// `None`: the store does not keep this data.
     fn remember(&self, key: &str, limit: usize, bytes: &[u8]) -> Option<Arc<[u8]>> {
-        if bytes.is_empty() || bytes.len() > Self::MAX_BYTES {
+        if bytes.is_empty() || !self.store().has_place(key, limit, bytes.len()) {
             return None;
         }
-        // 바이트와 경로 복사는 캐시 잠금을 얻기 전에 마친다.
-        let entry = DecodedBinData {
-            key: key.into(),
-            limit,
+        // The copy is ready before the lock.
+        let item = DecodedBinData {
+            id: DecodedKey {
+                key: key.into(),
+                limit,
+            },
             bytes: bytes.into(),
         };
-        self.lookup(key, limit, Some(entry))
+        let mut store = self.store();
+        // Another thread can be faster. All readers then share its copy.
+        if let Some(bytes) = store.get(key, limit) {
+            return Some(bytes);
+        }
+        let bytes = Arc::clone(&item.bytes);
+        store.insert(item);
+        Some(bytes)
     }
 
     pub(crate) fn load_limited(
@@ -242,7 +327,7 @@ impl BinDataReadCache {
         limit: usize,
         read: impl FnOnce() -> Option<Vec<u8>>,
     ) -> Option<Vec<u8>> {
-        if let Some(hit) = self.lookup(key, limit, None) {
+        if let Some(hit) = self.lookup(key, limit) {
             return Some(hit.to_vec());
         }
         let bytes = read().filter(|bytes| bytes.len() <= limit)?;
@@ -257,7 +342,7 @@ impl BinDataReadCache {
         limit: usize,
         read: impl FnOnce() -> Option<Vec<u8>>,
     ) -> Option<Arc<[u8]>> {
-        if let Some(hit) = self.lookup(key, limit, None) {
+        if let Some(hit) = self.lookup(key, limit) {
             return Some(hit);
         }
         let bytes = read().filter(|bytes| bytes.len() <= limit)?;
@@ -707,7 +792,7 @@ mod tests {
         assert!(read("failed").is_none());
 
         // 항목 수가 차면 최근에 읽은 OLE를 남기고 가장 오래된 항목을 내보낸다.
-        for i in 1..BinDataReadCache::MAX_ENTRIES {
+        for i in 1..DecodedStore::USUAL_ENTRIES {
             cache
                 .load_limited(&i.to_string(), 12, || Some(vec![1]))
                 .unwrap();
@@ -718,15 +803,56 @@ mod tests {
         assert!(Arc::ptr_eq(&first, &read("OLE").unwrap()));
 
         // 용량을 넘는 Vec는 그대로 반환하고, 딱 맞는 항목은 이전 항목을 모두 밀어낸다.
-        let limit = BinDataReadCache::MAX_BYTES + 1;
+        let limit = DecodedStore::USUAL_BYTES + 1;
         let large = vec![0; limit];
         let allocation = large.as_ptr();
         let mut large = cache.load_limited("large", limit, || Some(large)).unwrap();
         assert_eq!(large.as_ptr(), allocation);
         assert!(cache.load_limited("large", limit, || None).is_none());
-        large.truncate(BinDataReadCache::MAX_BYTES);
+        large.truncate(DecodedStore::USUAL_BYTES);
         cache.load_limited("full", limit, || Some(large)).unwrap();
         assert!(read("OLE").is_none());
         assert!(cache.load_limited_shared("full", limit, || None).is_some());
+    }
+    #[test]
+    fn the_store_grows_only_for_data_that_comes_back() {
+        const MB: usize = 1024 * 1024;
+        let cache = BinDataReadCache::default();
+        let reads = AtomicUsize::new(0);
+        let read_all = |count: usize, size: usize| {
+            let before = reads.load(Ordering::SeqCst);
+            for i in 0..count {
+                let bytes = cache.load_limited_shared(&format!("{size} {i}"), 64 * MB, || {
+                    reads.fetch_add(1, Ordering::SeqCst);
+                    Some(vec![i as u8; size])
+                });
+                let bytes = bytes.unwrap();
+                assert_eq!((bytes.len(), bytes[0]), (size, i as u8));
+            }
+            reads.load(Ordering::SeqCst) - before
+        };
+        let used = || {
+            let store = cache.store();
+            (store.entries.len(), store.used())
+        };
+
+        // A reader that needs each picture one time keeps the usual limits.
+        assert_eq!(read_all(40, MB), 40);
+        assert_eq!(used(), (8, 8 * MB));
+        assert_eq!(read_all(300, 10), 300);
+        assert_eq!(used(), (DecodedStore::USUAL_ENTRIES, 160));
+
+        // The same pictures again and again: the store has a place for all of them.
+        assert_eq!(read_all(30, MB), 30);
+        assert_eq!(read_all(30, MB), 22);
+        assert_eq!(read_all(30, MB), 0);
+        assert_eq!(read_all(200, 11), 200);
+        assert_eq!(read_all(200, 11), 170);
+        assert_eq!(read_all(200, 11), 0);
+
+        // It has a limit too.
+        read_all(80, MB);
+        read_all(80, MB);
+        assert!(used().1 <= DecodedStore::MOST_BYTES);
     }
 }

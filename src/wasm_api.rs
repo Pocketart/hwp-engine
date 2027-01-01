@@ -8115,6 +8115,50 @@ impl HwpDocument {
             .map_err(|e| e.into())
     }
 
+    /// Finds all places of a text with the options of `찾기`: `{"caseSensitive","wholeWord","severalWords","ignoreSpaces",
+    /// "wildcards"}`, all without a value false. The places have the forms of `searchAllText` and of
+    /// `searchNoteHeaderText`.
+    #[wasm_bindgen(js_name = findAll)]
+    pub fn find_all(&self, query: &str, options: &str) -> Result<String, JsValue> {
+        let options =
+            serde_json::from_str(options).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        Ok(self.core.find_all_native(query, options))
+    }
+
+    /// The next place with the options of `findAll`, or the one before. `from` is the paragraph of the caret, in the form of
+    /// `place` of `getBookmarks`, and `offset` the letter. The answer has the form of `searchText`.
+    #[wasm_bindgen(js_name = findNext)]
+    pub fn find_next(
+        &self,
+        query: &str,
+        options: &str,
+        from: &str,
+        offset: usize,
+        forward: bool,
+    ) -> Result<String, JsValue> {
+        let options =
+            serde_json::from_str(options).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let from = crate::document_core::queries::parse_bookmark_place(from)?;
+        Ok(self
+            .core
+            .find_next_native(query, options, &from, offset, forward))
+    }
+
+    /// Replaces all places of `findAll`. Returns their number.
+    #[wasm_bindgen(js_name = replaceAllWithOptions)]
+    pub fn replace_all_with_options(
+        &mut self,
+        query: &str,
+        new_text: &str,
+        options: &str,
+    ) -> Result<usize, JsValue> {
+        let options =
+            serde_json::from_str(options).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.core
+            .replace_all_with_options_native(query, new_text, options)
+            .map_err(|e| e.into())
+    }
+
     /// 각주·미주·머리말·꼬리말에서 글을 모두 찾는다. 본문은 `searchAllText` 가 찾는다.
     ///
     /// 반환: `[{"area":"footnote"|"endnote"|"header"|"footer","applyTo"?,"sec","para",

@@ -813,6 +813,7 @@ impl DocumentCore {
             self.document.sections[address.section].raw_stream = None;
             self.reflow_inline_control_owner(address);
         }
+        self.objects_changed_in(source_address.section.min(destination_address.section));
         for (section_index, _) in sections {
             self.recompose_section(section_index);
         }

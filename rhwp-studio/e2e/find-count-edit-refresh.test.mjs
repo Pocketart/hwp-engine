@@ -7,7 +7,7 @@ await runTest('find count refresh once per edit and history operation',async({pa
  await page.evaluate(()=>window.__inputHandler.textarea.focus());await page.keyboard.type('foo foo');
  const ctrl=async key=>{await page.keyboard.down(COMMAND_KEY);await page.keyboard.press(key);await page.keyboard.up(COMMAND_KEY);};
  await ctrl('KeyF');await page.waitForSelector('.find-dialog-input');await page.$eval('.find-dialog-input',e=>{e.focus();e.select();});await page.keyboard.type('foo');await page.keyboard.press('Enter');
- await page.evaluate(()=>{const w=window.__wasm,orig=w.searchText;window.__findCountCalls=0;w.searchText=function(...args){window.__findCountCalls++;return orig.apply(this,args);};const h=window.__inputHandler;h.cursor.clearSelection();h.moveCursorTo({sectionIndex:0,paragraphIndex:0,charOffset:1});h.textarea.focus();});
+ await page.evaluate(()=>{const w=window.__wasm,orig=w.findNext;window.__findCountCalls=0;w.findNext=function(...args){window.__findCountCalls++;return orig.apply(this,args);};const h=window.__inputHandler;h.cursor.clearSelection();h.moveCursorTo({sectionIndex:0,paragraphIndex:0,charOffset:1});h.textarea.focus();});
  for(const [key,count,offset] of [['x',1,2],['Backspace',2,1],['KeyZ',1,2],['KeyY',2,1]]){
   await page.evaluate(()=>window.__findCountCalls=0);if(key==='x')await page.keyboard.type('x');else if(key==='Backspace')await page.keyboard.press(key);else await ctrl(key);
   await page.waitForFunction(n=>document.querySelector('.find-dialog-match-count')?.textContent===`검색 결과 ${n}개`,{},count);

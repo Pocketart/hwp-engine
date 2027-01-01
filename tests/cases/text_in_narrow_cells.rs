@@ -54,7 +54,11 @@ fn lines_go_forward(lines: Vec<String>, format: &'static str, columns: Vec<usize
             let doc = narrow(&lines, format, columns);
             for (cell, line) in table(&doc).cells.iter().step_by(columns).zip(&lines) {
                 let paragraph = &cell.paragraphs[0];
-                let starts: Vec<u32> = paragraph.line_segs.iter().map(|seg| seg.text_start).collect();
+                let starts: Vec<u32> = paragraph
+                    .line_segs
+                    .iter()
+                    .map(|seg| seg.text_start)
+                    .collect();
                 let forward = starts.windows(2).all(|pair| pair[0] < pair[1]);
                 if paragraph.text != *line || starts.is_empty() || !forward {
                     let fault = format!("{columns} columns, {format}: {line:?} {starts:?}");

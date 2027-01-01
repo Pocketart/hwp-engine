@@ -605,6 +605,7 @@ impl DocumentCore {
             bin_data_epoch: 0,
             loaded_unreferenced_bin_data: Default::default(),
             batch_mode: false,
+            objects_changed: None,
             edit_styles: Default::default(),
             pending_cell_format_vpos: false,
             event_log: Vec::new(),
@@ -4692,7 +4693,7 @@ impl DocumentCore {
         }
         self.edit_styles.forget();
         self.flush_cell_format_vpos();
-        self.paginate();
+        self.count_and_paginate();
         let result = self.serialize_event_log();
         self.event_log.clear();
         Ok(result)

@@ -537,6 +537,7 @@ impl DocumentCore {
         }
         self.document.sections[section_idx].raw_stream = None;
         self.recompose_table_paragraph(section_idx, parent_para_idx);
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableRowDeleted {
@@ -567,6 +568,7 @@ impl DocumentCore {
 
         self.document.sections[section_idx].raw_stream = None;
         self.recompose_table_paragraph(section_idx, parent_para_idx);
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableColumnDeleted {
@@ -651,6 +653,7 @@ impl DocumentCore {
 
         self.document.sections[section_idx].raw_stream = None;
         self.recompose_section(section_idx);
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TableSplit {
@@ -751,6 +754,7 @@ impl DocumentCore {
 
         self.document.sections[section_idx].raw_stream = None;
         self.recompose_section(section_idx);
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::TablesMerged {
@@ -4618,6 +4622,7 @@ impl DocumentCore {
             self.dpi,
             doc_hwp3_layout,
         );
+        self.objects_changed_in(section_idx);
         if is_object {
             self.compose_paragraph_of_object(section_idx, parent_para_idx);
             self.compose_moved_paragraphs(section_idx, parent_para_idx, &after);

@@ -319,6 +319,7 @@ impl DocumentCore {
     /// 구역 수가 바뀌면 구역 번호로 맞춘 파생 상태를 모두 다시 만든다. 주석 번호는 그대로 둔다
     /// (새 구역은 앞 구역의 번호 매기기를 이어받는다).
     fn rebuild_after_section_change(&mut self) {
+        crate::parser::assign_auto_numbers(&mut self.document);
         self.rebuild_derived_state();
     }
 }

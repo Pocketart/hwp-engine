@@ -8,6 +8,7 @@ use super::body_edit_pages::BodyEditPages;
 use super::cell_edit_pages::CellEditPages;
 use super::clipboard::text_to_split_logical_offset;
 use super::formatting::restore_para_meta;
+use super::object_numbers::can_count;
 use crate::document_core::{
     ActiveFieldInfo, DeferredPaginationDescriptor, DeferredPaginationTargetStatus, DocumentCore,
 };
@@ -2243,6 +2244,9 @@ impl DocumentCore {
         apply: &dyn Fn(&mut Paragraph),
     ) -> Result<Option<u32>, HwpError> {
         let retained_origin = self.terminal_float_edit_origin(section_idx, para_idx);
+        let objects = self.document.sections[section_idx].paragraphs[para_idx]
+            .controls
+            .len();
         let picture_band_applied =
             self.apply_body_edit_through_picture_band(section_idx, para_idx, apply)?;
 
@@ -2259,7 +2263,11 @@ impl DocumentCore {
             crate::renderer::composer::remember_blank_line(
                 &mut self.document.sections[section_idx].paragraphs[para_idx],
             );
-            apply(&mut self.document.sections[section_idx].paragraphs[para_idx]);
+            let para = &mut self.document.sections[section_idx].paragraphs[para_idx];
+            apply(para);
+            if para.controls.len() != objects {
+                self.objects_changed_in(section_idx);
+            }
 
             let old_col = self
                 .para_column_map
@@ -2331,6 +2339,12 @@ impl DocumentCore {
                 self.recompose_paragraph(section_idx, para_idx);
                 self.paginate_if_needed();
             }
+        } else if self.document.sections[section_idx].paragraphs[para_idx]
+            .controls
+            .len()
+            != objects
+        {
+            self.count_again_and_paginate(section_idx);
         }
 
         self.set_caret_position_native(section_idx, para_idx, caret_char_offset);
@@ -3024,11 +3038,15 @@ impl DocumentCore {
             );
         let units_fp_before =
             crate::renderer::layout::LayoutEngine::cell_paragraph_units_fingerprint(cell_para);
+        let objects = cell_para.controls.len();
         let deleted_count = crate::document_core::queries::memo_query::delete_text_at_keeping_memos(
             cell_para,
             char_offset,
             count,
         );
+        if cell_para.controls.len() != objects {
+            self.objects_changed_in(section_idx);
+        }
 
         // 부모 컨트롤 dirty 마킹 (표 또는 글상자)
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
@@ -4499,6 +4517,7 @@ impl DocumentCore {
         }
 
         if let Some((ppi, ci, cei)) = cell_ctx {
+            self.objects_changed_in(section_idx);
             let changed = if cei == 65534 && start_para == end_para {
                 // 기존 flat API의 표 캡션 문단 주소도 그대로 받는다.
                 let paragraph =
@@ -4538,6 +4557,9 @@ impl DocumentCore {
                 start_para, start_offset
             )))
         } else {
+            if can_count(&self.document.sections[section_idx].paragraphs[start_para..=end_para]) {
+                self.objects_changed_in(section_idx);
+            }
             // 셀 경로 검증 실패는 원시 저장 스트림에도 영향을 주지 않는다.
             let retained_origin = self.terminal_float_edit_origin(section_idx, start_para);
             let mut reflowed_split_float = None;
@@ -5725,9 +5747,12 @@ impl DocumentCore {
             .count();
         self.document.sections[section_idx].raw_stream = None;
         self.forget_text_reflowed_tables_in_paragraph_at(section_idx, para_idx);
-        self.document.sections[section_idx]
+        let removed = self.document.sections[section_idx]
             .paragraphs
             .remove(para_idx);
+        if can_count(&[removed]) {
+            self.objects_changed_in(section_idx);
+        }
 
         let reflow_idx = if para_idx > 0 { para_idx - 1 } else { 0 };
         let old_col = self
@@ -7338,7 +7363,11 @@ impl DocumentCore {
             Some(path),
         );
         let cell_para = self.get_cell_paragraph_mut_by_path(section_idx, parent_para_idx, path)?;
+        let objects = cell_para.controls.len();
         replace_paragraph_text(cell_para, start, count, text, active, after_control);
+        if cell_para.controls.len() != objects {
+            self.objects_changed_in(section_idx);
+        }
 
         let inner_cell_para_idx = path.last().map(|entry| entry.2).unwrap_or(0);
         let styles = self.edit_styles();
@@ -7498,6 +7527,7 @@ impl DocumentCore {
         end_offset: usize,
         logical: bool,
     ) -> Result<String, HwpError> {
+        self.objects_changed_in(section_idx);
         let paragraphs =
             self.get_cell_paragraphs_mut_by_path(section_idx, parent_para_idx, path)?;
         let changed = if logical {

@@ -21,13 +21,40 @@ fn open(path: &str) -> DocumentCore {
     DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap()
 }
 
-/// The body paragraphs that this edit composed, and the tables that it measured.
+/// The body paragraphs that this edit composed, and the tables that it measured. A paragraph with a new number, for
+/// example in the caption of a later table, needs its new composition. It does not count, and its tables do not count.
 fn work(doc: &mut DocumentCore, edit: impl FnOnce(&mut DocumentCore)) -> [u64; 2] {
     let now = || [thread_body_paragraphs_composed(), thread_tables_measured()];
-    let before = now();
+    let (before, old) = (now(), numbers(doc));
     edit(doc);
-    let after = now();
-    [after[0] - before[0], after[1] - before[1]]
+    let (after, new) = (now(), numbers(doc));
+    assert_eq!(old.len(), new.len(), "the paragraphs with a number");
+    let changed = old.iter().zip(&new).filter(|(old, new)| old.0 != new.0);
+    let [paragraphs, tables] = changed.fold([0, 0], |[paragraphs, tables], (_, new)| {
+        [paragraphs + 1, tables + new.1]
+    });
+    [
+        after[0] - before[0] - paragraphs,
+        // The engine can still have the measurements of a table with its old number.
+        (after[1] - before[1]).saturating_sub(tables),
+    ]
+}
+
+/// The numbers in each body paragraph that has one, also in its cells, text boxes and captions, and the count of its
+/// tables.
+fn numbers(doc: &DocumentCore) -> Vec<(Vec<String>, u64)> {
+    let sections = doc.document().sections.iter();
+    sections
+        .flat_map(|section| &section.paragraphs)
+        .map(|para| {
+            let all = format!("{:?}", para.controls);
+            let parts = all.split("assigned_number: ").skip(1);
+            let found = parts.map(|part| part.split(',').next().unwrap().to_string());
+            let tables = para.controls.iter().filter(|control| is_table(control));
+            (found.collect::<Vec<_>>(), tables.count() as u64)
+        })
+        .filter(|(found, _)| !found.is_empty())
+        .collect()
 }
 
 fn assert_full_layout(doc: &DocumentCore, what: &str) {

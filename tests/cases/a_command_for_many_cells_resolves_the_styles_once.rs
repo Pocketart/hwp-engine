@@ -15,9 +15,11 @@ fn styles_resolved<T>(work: impl FnOnce() -> T) -> (u64, T) {
 }
 
 /// Text, a table with text in all cells and tables in some of them, and a text box.
+/// A batch lays out the pages one time at the end. The document is the same, in 2 seconds and not in 106.
 fn document() -> DocumentCore {
     let mut doc = DocumentCore::new_empty();
     doc.create_blank_document_native().unwrap();
+    doc.begin_batch_native().unwrap();
     for para in 0..6 {
         let text = WORDS.repeat(1 + para * 5 % 7);
         doc.insert_text_native(0, para, 0, &text).unwrap();
@@ -49,6 +51,7 @@ fn document() -> DocumentCore {
             }
         }
     }
+    doc.end_batch_native().unwrap();
     doc
 }
 

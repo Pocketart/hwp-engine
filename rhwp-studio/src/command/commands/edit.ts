@@ -1,5 +1,6 @@
 import type { CommandDef, CommandServices, EditorContext } from '../types';
 import { FieldEditDialog } from '@/ui/field-edit-dialog';
+import { lastFind } from '@/core/find-text';
 import { FindDialog, navigateToSearchHit } from '@/ui/find-dialog';
 import { openPasteSpecialDialog } from '@/ui/paste-choice';
 import { GotoDialog } from '@/ui/goto-dialog';
@@ -26,15 +27,10 @@ function findAgain(services: CommandServices, forward: boolean): void {
     return;
   }
   const ih = services.getInputHandler();
-  if (!ih || !FindDialog.lastQuery) return;
+  if (!ih || !lastFind.query) return;
   // The last result is still selected. The one before it starts before this selection.
   const pos = (forward ? null : ih.getSelection()?.start) ?? ih.getCursorPosition();
-  const hit = services.wasm.searchText(
-    FindDialog.lastQuery, pos.sectionIndex, pos.paragraphIndex, pos.charOffset, forward, FindDialog.lastCaseSensitive,
-    // [#3865] The dialog also finds text in cells.
-    true,
-  );
-  navigateToSearchHit(ih, hit);
+  navigateToSearchHit(ih, services.wasm.findNext(lastFind.query, lastFind.options, pos, forward));
 }
 
 /** These keys delete text of the body or of a cell. A header, a note and a form have their own caret. */

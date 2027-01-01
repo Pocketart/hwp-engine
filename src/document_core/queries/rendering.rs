@@ -6061,7 +6061,7 @@ impl DocumentCore {
 
     pub(crate) fn paginate_if_needed(&mut self) {
         if !self.batch_mode {
-            self.paginate();
+            self.count_and_paginate();
         }
     }
 
@@ -10224,7 +10224,7 @@ impl DocumentCore {
         self.rebuild_resolved_styles();
         self.flush_cell_format_vpos();
         self.recompose_section(section_idx);
-        self.paginate();
+        self.count_and_paginate();
     }
 
     /// 페이지에 렌더된 텍스트를 줄 단위로 추출한다.

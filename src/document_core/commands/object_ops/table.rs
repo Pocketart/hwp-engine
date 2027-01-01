@@ -993,6 +993,7 @@ impl DocumentCore {
         // --- 6. Styles, lines and pages ---
         let mut shapes = para_shape_ids;
         shapes.push(default_para_shape_id);
+        self.objects_changed_in(section_idx);
         self.lay_out_changed_paragraphs(section_idx, para_idx, &after, &shapes);
 
         self.event_log.push(DocumentEvent::TableRowInserted {
@@ -1302,40 +1303,10 @@ impl DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
         let para = &mut self.document.sections[section_idx].paragraphs[para_idx];
 
-        // controls에 표 추가
-        let ctrl_idx = para.controls.len();
-        para.controls.push(Control::Table(Box::new(table)));
-        para.ctrl_data_records.push(None);
+        let ctrl_idx = para.insert_control_at(char_offset, Control::Table(Box::new(table)), None);
 
-        // char_offsets에 8 UTF-16 코드유닛 갭 삽입
-        // 확장 제어문자는 8 코드유닛을 차지
-        let insert_utf16_pos = if char_offset < para.char_offsets.len() {
-            para.char_offsets[char_offset]
-        } else if !para.char_offsets.is_empty() {
-            let last_idx = para.char_offsets.len() - 1;
-            let last_char_len = para
-                .text
-                .chars()
-                .nth(last_idx)
-                .map(|c| c.len_utf16() as u32)
-                .unwrap_or(1);
-            para.char_offsets[last_idx] + last_char_len
-        } else {
-            0
-        };
-
-        // 이후 char_offsets를 8만큼 shift
-        for offset in para.char_offsets.iter_mut() {
-            if *offset >= insert_utf16_pos {
-                *offset += 8;
-            }
-        }
-
-        // char_count 갱신 (확장 제어문자 8 + 기존)
-        para.char_count += 8;
-
-        // 실제 줄 나눔은 글자/표 순서와 가용 폭을 함께 소비한다. 최초 줄의 높이만
-        // 바꾸면 앞 글자도 표 줄에 귀속되고 뒤 문단의 오래된 vpos가 리셋처럼 남는다.
+        // The new lines need the order of the letters and the table, and the free width. With only a new height of the first
+        // line, the letters before the table go to its line, and the next paragraph keeps its old position.
         self.reflow_paragraph(section_idx, para_idx);
         let hwp3_layout = self.document.layout_profile().hwp3_layout();
         crate::renderer::composer::recalculate_section_vpos(
@@ -1348,6 +1319,7 @@ impl DocumentCore {
             hwp3_layout,
         );
 
+        self.objects_changed_in(section_idx);
         self.lay_out_changed_paragraphs(section_idx, para_idx, &after, &[]);
 
         self.event_log.push(DocumentEvent::TableRowInserted {
@@ -1527,6 +1499,7 @@ impl DocumentCore {
             cell_para_idx,
             None,
         );
+        self.objects_changed_in(section_idx);
         self.mark_cell_control_dirty(section_idx, parent_para_idx, path[0].0);
         if added_border_fill {
             // The new border is drawn from the styles.
@@ -2113,6 +2086,7 @@ impl DocumentCore {
             Self::reflow_paragraph_line_segs_after_control_delete(para, &self.styles, self.dpi);
         }
 
+        self.objects_changed_in(section_idx);
         let section = &mut self.document.sections[section_idx];
         section.raw_stream = None;
         self.recompose_section(section_idx);

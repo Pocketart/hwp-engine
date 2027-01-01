@@ -129,6 +129,7 @@ impl DocumentCore {
         }
         section.raw_stream = None;
         self.reflow_paragraph(section_idx, parent_para_idx);
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
         self.invalidate_page_tree_cache();
@@ -526,6 +527,7 @@ impl DocumentCore {
 
         Self::reflow_paragraph_line_segs_after_control_delete(para, &self.styles, self.dpi);
         section.raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
 
@@ -710,6 +712,7 @@ impl DocumentCore {
             hwp3_layout,
         );
 
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
         self.invalidate_page_tree_cache();

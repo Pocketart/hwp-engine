@@ -246,6 +246,7 @@ impl DocumentCore {
             self.compose_paragraph_of_object(section_idx, para_idx);
             self.compose_moved_paragraphs(section_idx, para_idx, &after);
         }
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
         self.invalidate_page_tree_cache();
         self.event_log.push(DocumentEvent::PictureInserted {

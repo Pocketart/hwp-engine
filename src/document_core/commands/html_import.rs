@@ -386,6 +386,7 @@ impl DocumentCore {
             for i in para_idx + 1..=last_para_idx {
                 self.insert_composed_paragraph(section_idx, i);
             }
+            self.objects_changed_in(section_idx);
             self.paginate_if_needed();
 
             self.event_log.push(DocumentEvent::HtmlImported {
@@ -437,6 +438,7 @@ impl DocumentCore {
         for i in para_idx + 1..=last_para_idx {
             self.insert_composed_paragraph(section_idx, i);
         }
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::HtmlImported {
@@ -577,6 +579,7 @@ impl DocumentCore {
         self.reflow_html_cell_host(section_idx, parent_para_idx, control_idx);
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.mark_section_dirty(section_idx);
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::HtmlImported {
@@ -672,6 +675,7 @@ impl DocumentCore {
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
         self.mark_section_dirty(section_idx);
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::HtmlImported {

@@ -720,6 +720,7 @@ impl DocumentCore {
             StructureEdit::DeleteRow(row_idx),
         )?;
         self.document.sections[section_idx].raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.finish_nested_table_edit(section_idx, parent_para_idx, path);
         Ok(answer)
     }
@@ -747,6 +748,7 @@ impl DocumentCore {
             StructureEdit::DeleteColumn(col_idx),
         )?;
         self.document.sections[section_idx].raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.finish_nested_table_edit(section_idx, parent_para_idx, path);
         Ok(answer)
     }
@@ -1564,6 +1566,7 @@ impl DocumentCore {
             Ok(())
         })?;
         self.document.sections[section_idx].raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.finish_nested_table_edit(section_idx, parent_para_idx, path);
         Ok(crate::document_core::helpers::json_ok_with(&format!(
             "\"frontRows\":{},\"backCellParaIdx\":{}",
@@ -1651,6 +1654,7 @@ impl DocumentCore {
             Ok(())
         })?;
         self.document.sections[section_idx].raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.finish_nested_table_edit(section_idx, parent_para_idx, path);
         Ok(crate::document_core::helpers::json_ok_with(&format!(
             "\"rowCount\":{}",

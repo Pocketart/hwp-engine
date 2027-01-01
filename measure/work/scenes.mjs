@@ -520,7 +520,9 @@ async function session(c) {
       await me.rest(60)
       const [keys, change] = [[['b', 'mod'], { bold: true }], [['i', 'mod'], { italic: true }], [['u', 'mod'], { underline: 'BOTTOM' }]][n % 3]
       await c.step('format', () => me.press(...keys))
-      c.change((doc) => { const { para } = place(doc, mine); look(para, mine.length - 14, mine.length - 4, () => change) })
+      // An emoji is one letter for the arrow keys, and two in the text.
+      const [first, past] = [-14, -4].map((at) => [...mine].slice(0, at).join('').length)
+      c.change((doc) => { const { para } = place(doc, mine); look(para, first, past, () => change) })
       if (n % 2 === 0) {
         await edit(() => me.press('z', 'mod'))
         await edit(() => me.press('z', 'mod', 'shift'))
@@ -536,10 +538,7 @@ async function session(c) {
         const note = await c.type('letter', `${n} 확인`)
         c.change((doc) => { const { table } = tableWith(doc, text); const { row } = table.cells.find((one) => one.paragraphs[0].text.includes(text)); const [para] = cellAt(table, row, 2).paragraphs; insert(para, para.text.length, note) })
       }
-      await caret(c, mine.slice(0, 24))
-      await me.press('End')
-      if (mine.length > 60) await me.press('ArrowDown')
-      await me.press('End')
+      await caret(c, mine, true)
     }
   })
   await c.keep('the long session')
@@ -560,6 +559,8 @@ async function first(c) {
   const { me, page } = c
   for (let i = 0; i < c.pick(3, 1, 1); i++) {
     const times = []
+    // The editor asks about changes that are not saved.
+    if (i) await me.save()
     times.push(await c.openTimed(DOCUMENTS.report))
     times.push(await c.step('go to the page', () => me.goto(PLACES.report.page), { several: true, quiet: 0 }))
     const { x, y, width, height } = await me.view()
@@ -619,7 +620,7 @@ async function caretAt(c, text, nth, count) {
  * the table comes from another document. `inside` says that the new table is in a cell. The editors do not find its text, so the person
  * clicks on the table: above the text below, or on this text if the table covers it.
  */
-async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, other, inside }) {
+async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, other, inside, long }) {
   const { me } = c
   const top = await emptyBefore(c, before)
   await c.step('paste', () => me.press('v', 'mod'), { limit: 60000, quiet: 250, name: what })
@@ -645,9 +646,10 @@ async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, ot
   })
   for (let i = 0; i < 2; i++) await c.step('undo', () => me.press('z', 'mod'), { limit: 60000 })
   for (let i = 0; i < 2; i++) await c.step('redo', () => me.press('z', 'mod', 'shift'), { limit: 60000 })
-  await c.keep(`the paste of ${what}`, { empty: false, seen: !covered, cut: inside && 'show all of a table of a full page in a cell. Its end is below the paper', known: other ? [[FOREIGN, LOOSE], [NOTES, { ...LOOSE, letters: true }], [RAISED, { ...LOOSE, letters: true, raised: false }]] : [] })
+  await c.keep(`the paste of ${what}`, { empty: false, seen: !covered, cut: inside ? 'show all of a table of a full page in a cell. Its end is below the paper' : other && long && 'divide a table of three pages that comes from another document. Its end is below the paper', known: other ? [[FOREIGN, LOOSE], [NOTES, { ...LOOSE, letters: true }], [RAISED, { ...LOOSE, letters: true, raised: false }], [LATIN, { ...LOOSE, letters: true, raised: false, exact: false }]] : [] })
 }
 const LOOSE = { borders: false, sizes: false, places: false, fills: false }
+const LATIN = 'keep the exact size and the font of the Latin letters of a table that comes from another document'
 const RAISED = 'keep superscript letters of a table that comes from another document'
 const NOTES = 'keep the notes of a text that comes from another document. Each note becomes a new line'
 const FOREIGN = 'keep the lines, widths, fills and places of the cells of a table that comes from another document'
@@ -657,19 +659,19 @@ const copyOf = async (c, file, text) => { const { para } = tableWith(await c.con
 /**
  * Copies a table of a real document, and pastes it at each of the places: [what, the document if it is another one, the text
  * below, the number of the new table in the document, and how many of them it has then]. */
-const tables = ({ file, text, what }, places) => async (c) => {
+const tables = ({ file, text, what, long }, places) => async (c) => {
   const copied = await copyOf(c, file.path, text)
   await c.open(file)
   await copyTable(c, text)
   for (const [place, other, before, nth, count] of places(c)) {
     if (other) await c.open(other)
-    await pasteHere(c, { what: `${what} ${place}`, before, copied, text, nth, count, other: Boolean(other), inside: place === 'into a cell' })
+    await pasteHere(c, { what: `${what} ${place}`, before, copied, text, nth, count, other: Boolean(other), long, inside: place === 'into a cell' })
   }
 }
 const { insurance, form, trip } = PLACES
 const SMALL = { file: DOCUMENTS.insurance, text: insurance.table, what: 'a table of 5 x 8 cells' }
 const RICH = { file: DOCUMENTS.form, text: form.rich, what: 'a table with a picture and tables in it' }
-const LARGE = { file: DOCUMENTS.trip, text: trip.table, what: 'a table of three pages' }
+const LARGE = { file: DOCUMENTS.trip, text: trip.table, what: 'a table of three pages', long: true }
 const few = (c) => c.quick && c.rate > 1
 const smallPlaces = (c) => [['below itself', undefined, insurance.below, 1, 2],
   ...(few(c) ? [] : [['into a cell', undefined, insurance.inCell, 2, 3], ['into the press release', DOCUMENTS.press, PLACES.press.before]]),
@@ -863,8 +865,8 @@ const photoTable = (file, before) => async (c) => {
 
 const AUTOSAVE = { autosave: { recoveryEnabled: true, recoveryIntervalMinutes: 1, idleSaveEnabled: false, idleDelaySeconds: 10 } }
 /**
- * `seconds` is about how long the full part needs at the normal speed. The longest parts start first. `quick` is a part of the quick
- * case. A part with `fast` does not run with the slow processor.
+ * `seconds` is about how long the full part needs at the normal speed, and `slow` how long the short part needs with the slow
+ * processor. The longest parts start first. `quick` is a part of the quick case. A part with `fast` does not run with the slow processor.
  */
 export const PARTS = [
   { name: 'session', quick: true, scene: 'session', seconds: 200, settings: AUTOSAVE, run: session },
@@ -881,8 +883,8 @@ export const PARTS = [
   { name: 'tables-rich', scene: 'tables', seconds: 50, run: tables(RICH, richPlaces) },
   { name: 'tables-large', scene: 'tables', seconds: 60, run: tables(LARGE, largePlaces) },
   { name: 'tables-part', scene: 'tables', seconds: 40, run: tablesPart },
-  { name: 'photos-plan', quick: true, scene: 'photos', seconds: 120, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
-  { name: 'photos-report', fast: true, scene: 'photos', seconds: 130, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
+  { name: 'photos-plan', quick: true, scene: 'photos', seconds: 160, slow: 175, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
+  { name: 'photos-report', fast: true, scene: 'photos', seconds: 160, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
 ]
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(JSON.stringify({ texts: { ...TEXTS, captions: Array.from({ length: 42 }, (_, i) => TEXTS.caption(i + 1)) }, places: PLACES, main: MAIN, files: Object.fromEntries(Object.entries(DOCUMENTS).map(([name, one]) => [name, path.relative(ROOT, one.path)])) }))

@@ -51,7 +51,7 @@ impl DocumentCore {
             self.mark_paragraph_dirty(section, moved);
         }
         self.recompose_formatted_paragraph(section, para, !change.moved.is_empty());
-        self.paginate();
+        self.paginate_if_needed();
     }
 
     /// The same for a paragraph in a cell or in a text box. `control` is the outermost control,
@@ -106,7 +106,7 @@ impl DocumentCore {
         }
         self.flush_cell_format_vpos();
         self.recompose_formatted_paragraph(section, para, false);
-        self.paginate();
+        self.paginate_if_needed();
     }
 
     /// `recompose_paragraph` for a format. `moves`: the text after the paragraph moves.

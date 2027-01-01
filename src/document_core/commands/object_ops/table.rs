@@ -993,6 +993,7 @@ impl DocumentCore {
         // --- 6. Styles, lines and pages ---
         let mut shapes = para_shape_ids;
         shapes.push(default_para_shape_id);
+        self.objects_changed_in(section_idx);
         self.lay_out_changed_paragraphs(section_idx, para_idx, &after, &shapes);
 
         self.event_log.push(DocumentEvent::TableRowInserted {
@@ -1348,6 +1349,7 @@ impl DocumentCore {
             hwp3_layout,
         );
 
+        self.objects_changed_in(section_idx);
         self.lay_out_changed_paragraphs(section_idx, para_idx, &after, &[]);
 
         self.event_log.push(DocumentEvent::TableRowInserted {
@@ -1527,6 +1529,7 @@ impl DocumentCore {
             cell_para_idx,
             None,
         );
+        self.objects_changed_in(section_idx);
         self.mark_cell_control_dirty(section_idx, parent_para_idx, path[0].0);
         if added_border_fill {
             // The new border is drawn from the styles.
@@ -2113,6 +2116,7 @@ impl DocumentCore {
             Self::reflow_paragraph_line_segs_after_control_delete(para, &self.styles, self.dpi);
         }
 
+        self.objects_changed_in(section_idx);
         let section = &mut self.document.sections[section_idx];
         section.raw_stream = None;
         self.recompose_section(section_idx);

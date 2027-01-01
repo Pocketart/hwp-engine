@@ -268,6 +268,7 @@ impl DocumentCore {
         if has_endnotes {
             self.refresh_endnote_numbers(section_index);
         }
+        self.objects_changed_in(section_index);
         self.recompose_section(section_index);
         if has_footnotes {
             self.refresh_footnote_numbers(section_index);

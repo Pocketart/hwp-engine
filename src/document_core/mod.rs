@@ -471,6 +471,8 @@ pub struct DocumentCore {
     pub(crate) loaded_unreferenced_bin_data: BinDataRetention,
     /// Batch 모드 플래그 — true이면 paginate() 스킵
     pub(crate) batch_mode: bool,
+    /// The first section where a command added, moved or removed objects or notes. The next layout counts them again.
+    pub(crate) objects_changed: Option<usize>,
     /// 셀 문단 서식으로 무효화된 vpos. RowBreak 조각별 첫 변경부터 한 번만 갱신한다.
     pub(crate) pending_cell_format_vpos: bool,
     /// 이벤트 로그 (Command 실행 시 누적)
@@ -945,6 +947,7 @@ impl DocumentCore {
             bin_data_epoch: 0,
             loaded_unreferenced_bin_data: Default::default(),
             batch_mode: false,
+            objects_changed: None,
             pending_cell_format_vpos: false,
             event_log: Vec::new(),
             overflow_links_cache: RefCell::new(HashMap::new()),

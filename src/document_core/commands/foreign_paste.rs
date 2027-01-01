@@ -269,6 +269,7 @@ impl crate::document_core::DocumentCore {
         for i in para_idx + 1..=last_para_idx {
             self.insert_composed_paragraph(section_idx, i);
         }
+        self.objects_changed_in(section_idx);
         self.paginate_if_needed();
 
         self.event_log.push(DocumentEvent::ContentPasted {

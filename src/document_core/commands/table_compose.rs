@@ -85,7 +85,7 @@ impl DocumentCore {
         self.mark_section_dirty_in_object(section_idx, para_idx);
         if !self.batch_mode {
             self.flush_cell_format_vpos();
-            self.paginate();
+            self.paginate_if_needed();
         }
     }
 

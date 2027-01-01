@@ -211,6 +211,7 @@ impl DocumentCore {
             self.dpi,
             hwp3_layout,
         );
+        self.objects_changed_in(scope.section_index);
         self.recompose_section(scope.section_index);
         self.paginate_if_needed();
         self.event_log.push(event);

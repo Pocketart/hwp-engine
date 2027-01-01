@@ -125,6 +125,13 @@ fn a_row_at_the_end_of_a_landscape_page() {
     check_below_empty_lines("samples/hwpctl_ParameterSetID_Item_v1.2.hwp", 14);
 }
 
+/// The page count left out the line spacing between the paragraphs of a column, and the pages did not.
+#[test]
+fn lines_at_the_end_of_a_column() {
+    check_below_empty_lines("samples/3-09월_교육_통합_2022.hwp", 14);
+    check_below_empty_lines("samples/3-11월_실전_통합_2022.hwp", 14);
+}
+
 /// Longer documents need too much time. `edits lost` also reads them.
 const PAGES: u32 = 3;
 const BYTES: u64 = 300_000;

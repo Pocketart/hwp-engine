@@ -3344,10 +3344,10 @@ pub(crate) fn overlay_shape_margin_origin_hu(shape: &ShapeObject) -> (i32, i32) 
     (x, y)
 }
 
-/// 원본 HWPX noAdjust 셀의 완전한 저장 줄 프레임이 점유하는 끝점.
-/// 여백을 이미 계상하는 중첩/TAC의 relaxed-pad 경로에서 줄 사이 저장 공간을
-/// 재사용한다. noAdjust 자체는 본문 표의 안 여백을 지울 근거가 아니다.
-/// 빈 줄도 포함하며, 편집·재조판·개체·되감김은 이 계약의 입력으로 받지 않는다.
+/// The end of the saved lines in a cell of an inline HWPX table that has `noAdjust`.
+/// A path that already counts the padding uses the saved space between the lines again. A table that is not
+/// inline keeps its padding, in the text and also in a cell: Hancom's program adds it to each row.
+/// Empty lines count too. An edit, a new layout, an object or a second line at the same place ends this rule.
 pub(crate) fn stored_hwpx_no_adjust_cell_content_end(
     cell: &crate::model::table::Cell,
     table: &Table,
@@ -3362,6 +3362,7 @@ pub(crate) fn stored_hwpx_no_adjust_cell_content_end(
         || session_edited
         || text_reflowed
         || table.raw_table_record_attr & 0x08 == 0
+        || !table.common.treat_as_char
         || cell.text_direction != 0
         || cell.paragraphs.is_empty()
     {

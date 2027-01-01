@@ -123,3 +123,6 @@ issue8733/relative-width.hwpx	2
 # merged-rows-329, page 3: the box of the table starts 698 px above the paper, because the lines of the page before stay in it. The cell
 # hides them. The engine had three such cases (pages 3, 4 and 5) before the repairs of long nested tables.
 long-nested-tables/merged-rows-329.hwpx	1
+# The work of a person made a cell higher in this document (samples/work/README.md). The file has old places of the text below. HWP for Mac moves this text down, and the engine does not yet.
+work/tables-rich-form.hwp	1
+work/tables-rich-form.hwpx	1

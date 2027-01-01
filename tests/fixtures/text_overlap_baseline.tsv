@@ -232,3 +232,10 @@ docs1095/10607.hwp	3
 # centered-cell-78, page 2: the engine paints the table at its declared height (921 px), and the text after the table starts higher.
 # The engine had the same case before the repairs of long nested tables. HWP 12.30 for Mac draws the line after the table below it.
 long-nested-tables/centered-cell-78.hwpx	1
+# The work of a person made a cell higher in this document (samples/work/README.md). The file has old places of the text below. HWP for Mac moves this text down, and the engine does not yet.
+work/tables-rich-form.hwp	17
+work/tables-rich-form.hwpx	17
+work/tables-small-insurance.hwp	40
+work/tables-small-insurance.hwpx	40
+work/write-cell-form.hwp	8
+work/write-cell-form.hwpx	8

@@ -1,9 +1,10 @@
 //! A table with one cell and no border, around another table, was not in the layout. So no page showed its caption.
 #![cfg(not(target_arch = "wasm32"))]
 
-use lost_letters::{hidden, Thing};
+use lost_letters::{hidden, more, Thing};
 use nothing_lost::{lost_letters, open, stays_visible};
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
+use rhwp::wasm_api::HwpDocument;
 
 #[allow(dead_code)]
 mod everything_in {
@@ -48,4 +49,48 @@ fn the_caption_stays_after_an_edit() {
         doc.insert_text_in_cell_native(0, 464, 0, 0, 0, 0, "가1☎")
             .unwrap();
     });
+}
+
+/// The height of the table in paragraph 464, and that of the table in its cell.
+fn heights(node: &RenderNode) -> Option<[f64; 2]> {
+    let inner = |outer: &RenderNode| {
+        let cell = outer
+            .children
+            .iter()
+            .find(|child| matches!(child.node_type, RenderNodeType::TableCell(_)))?;
+        let mut nodes: Vec<_> = cell.children.iter().collect();
+        while let Some(node) = nodes.pop() {
+            if matches!(node.node_type, RenderNodeType::Table(_)) {
+                return Some(node.bbox.height);
+            }
+            nodes.extend(&node.children);
+        }
+        None
+    };
+    match &node.node_type {
+        RenderNodeType::Table(table) if table.para_index == Some(464) => {
+            Some([node.bbox.height, inner(node)?])
+        }
+        _ => node.children.iter().find_map(heights),
+    }
+}
+
+/// A saved line does not know the new height of the table in it. The height of this table counted twice after the next opening,
+/// and the text below it was below the paper.
+#[test]
+fn a_higher_table_in_the_cell_counts_once_after_a_save() {
+    let mut doc = open(REPORT);
+    let text = "Ελληνικά Ωμέγα ΐ ΰ αβγδε ".repeat(2);
+    doc.insert_text_in_cell_by_path(0, 464, &[(0, 0, 0), (0, 83, 0)], 0, &text)
+        .unwrap();
+    let file = doc.export_hwpx_native().unwrap();
+    let opened = HwpDocument::from_bytes(&file).unwrap();
+    let pages = 0..opened.page_count();
+    let [outer, inner] = pages
+        .filter_map(|page| heights(&opened.build_page_render_tree(page).unwrap().root))
+        .next()
+        .unwrap();
+    assert!(inner > 200.0, "{inner}");
+    assert!((outer - inner).abs() < 12.0, "{outer} {inner}");
+    assert_eq!(more(&hidden(&doc, true), &hidden(&opened, true)), 0);
 }

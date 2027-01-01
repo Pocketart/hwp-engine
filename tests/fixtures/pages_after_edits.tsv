@@ -170,7 +170,7 @@ samples/hwpx/exam-kor-4p.hwpx	edits	71	9	0	0	0	22
 samples/hwpx/exam_kor.hwpx	lines	3	0	0	0	0	0
 samples/hwpx/exam_social-p1.hwpx	edits	160	6	1	0	3	0
 samples/hwpx/exam_social.hwpx	edits	97	5	6	0	6	0
-samples/hwpx/field-multipara-clickhere.hwpx	edits	18	0	0	0	0	0
+samples/hwpx/field-multipara-clickhere.hwpx	edits	8	0	0	0	0	0
 samples/hwpx/footnote-01.hwpx	edits	163	11	0	0	4	0
 samples/hwpx/form-002.hwpx	edits	28	0	0	0	7	0
 samples/hwpx/hancom-hwp/2024년 1분기 해외직접투자 보도자료 ff.hwp	edits	0	0	0	0	9	0
@@ -192,7 +192,7 @@ samples/hwpx/hcar-001.hwpx	edits	4	0	0	0	1	0
 samples/hwpx/hwpx-01.hwpx	edits	0	0	0	0	8	0
 samples/hwpx/hwpx-centered-cell-vpos-after-tac-shape.hwpx	edits	139	1	0	0	0	0
 samples/hwpx/hwpx-h-02.hwpx	edits	1	0	0	0	0	0
-samples/hwpx/issue1948_cross_para_fieldend.hwpx	edits	17	1	0	0	0	0
+samples/hwpx/issue1948_cross_para_fieldend.hwpx	edits	16	1	0	0	0	0
 samples/hwpx/issue2019_floating_form_74312.hwpx	lines	30	0	0	0	0	1
 samples/hwpx/issue2019_floating_form_74312.hwpx	opened	3804	58	0	0	0	0
 samples/hwpx/issue2439_page_local_float_exclusion.hwpx	edits	0	0	0	0	2	0
@@ -223,26 +223,26 @@ samples/hwpx/local-font-nanumsquare-bold.hwpx	edits	2	0	0	0	0	0
 samples/hwpx/mel-001.hwpx	lines	25	6	0	0	0	0
 samples/hwpx/opengov/36382399_결재문서본문_일반지출결의서_기간제 소블록 세척 작업용품 구매.hwpx	edits	90	3	0	0	0	0
 samples/hwpx/opengov/36382669_결재문서본문_’26년 제3차 강사선정 심의회 운영결과.hwpx	edits	0	0	0	0	0	1
-samples/hwpx/opengov/36383351_결재문서본문_[관악산] 산악구조대 구급의약품 폐기 계획 보고.hwpx	edits	278	20	0	0	2	0
-samples/hwpx/opengov/36383351_결재문서본문_관악산산악구조대급식의약품폐기.hwpx	edits	402	28	0	0	0	0
+samples/hwpx/opengov/36383351_결재문서본문_[관악산] 산악구조대 구급의약품 폐기 계획 보고.hwpx	edits	28	0	0	0	2	0
+samples/hwpx/opengov/36383351_결재문서본문_관악산산악구조대급식의약품폐기.hwpx	edits	268	20	0	0	0	0
 samples/hwpx/opengov/36384285_결재문서본문_[여의도] 2026년 6월 기본업무수행 급식비 지급.hwpx	edits	8	0	0	0	0	0
 samples/hwpx/opengov/36384689_결재문서본문_화재발생종합보고서(제2026-298호).hwpx	edits	686	8	78	0	1	0
 samples/hwpx/opengov/36385226_결재문서본문_제2처리장 슬러지인발용 에어리프트 브로워 2호기 소모품 교체 보고.hwpx	edits	0	0	1	0	2	0
 samples/hwpx/opengov/36385445_결재문서본문_화재발생종합보고서(제2026-189호, 2026. 5. 14.).hwpx	edits	485	3	68	0	1	0
-samples/hwpx/opengov/36385464_결재문서본문_근무변경(반포수난구조대, 2026-06).hwpx	edits	261	18	0	0	0	0
+samples/hwpx/opengov/36385464_결재문서본문_근무변경(반포수난구조대, 2026-06).hwpx	edits	260	18	0	0	0	0
 samples/hwpx/opengov/36386761_백제학연구총서위탁판매의뢰목록.hwpx	edits	63	2	0	0	0	0
-samples/hwpx/opengov/36387103_결재문서본문_수질검사 신청 민원 처리 결과 안내.hwpx	edits	261	20	0	0	0	0
+samples/hwpx/opengov/36387103_결재문서본문_수질검사 신청 민원 처리 결과 안내.hwpx	edits	20	0	0	0	0	0
 samples/hwpx/opengov/36388571_결재문서본문_2026년 6월 생일 축하품 수령증 제출(119항공대).hwpx	edits	370	33	0	0	0	0
 samples/hwpx/opengov/36388711_사회보장제도 신설 협의요청서(청년오피스)_260624.hwpx	edits	0	0	0	0	3	0
 samples/hwpx/opengov/36389298_결재문서본문_물품검사(수)조서(라벨테이프 등).hwpx	edits	95	3	0	0	1	0
-samples/hwpx/opengov/36389301_결재문서본문_직장훈련계획_덧말.hwpx	edits	134	1	0	0	0	0
-samples/hwpx/opengov/36389312_결재문서본문_특정소방대상물 화재발생 알림(화재번호 2026-177).hwpx	edits	15	0	0	0	0	0
+samples/hwpx/opengov/36389301_결재문서본문_직장훈련계획_덧말.hwpx	edits	102	0	0	0	0	0
+samples/hwpx/opengov/36389312_결재문서본문_특정소방대상물 화재발생 알림(화재번호 2026-177).hwpx	edits	14	0	0	0	0	0
 samples/hwpx/opengov/36392900_결재문서본문_일일굴착복구공사현황보고.hwpx	edits	10	1	0	0	1	0
-samples/hwpx/opengov/36395270_footer_overpush.hwpx	edits	347	16	0	0	0	0
+samples/hwpx/opengov/36395270_footer_overpush.hwpx	edits	197	11	0	0	0	0
 samples/hwpx/opengov/36398366_결재문서본문_PC 셧다운 제외 및 초과근무 인정 요청(데이터전략과).hwpx	edits	4	0	0	0	0	0
 samples/hwpx/pagenation-001.hwpx	edits	215	19	0	0	4	0
 samples/hwpx/pet-industry/mafra-pet-feed-center-2026.hwpx	lines	142	7	0	0	11	0
-samples/hwpx/pr-1674.hwpx	lines	30	4	0	0	0	0
+samples/hwpx/pr-1674.hwpx	lines	25	4	0	0	0	0
 samples/hwpx/rural-administration/rda-administration-2026.hwpx	lines	0	0	0	0	2	0
 samples/hwpx/tb-img-03.hwpx	edits	0	0	0	0	2	0
 samples/hwpx/tb-org-02.hwpx	edits	37	6	0	0	0	0
@@ -273,7 +273,7 @@ samples/issue10157/kids_cover_viii_hcr_top_bottom.hwpx	edits	108	2	0	0	0	0
 samples/issue10157/kids_cover_viii_kopub_top.hwpx	edits	357	26	0	0	0	0
 samples/issue10166/square_ole_right_lane.hwp	edits	609	44	0	0	2	0
 samples/issue10170/behind_text_logo_host.hwp	edits	32	7	0	0	0	2
-samples/issue10183/anchor_line_inline_float.hwpx	edits	286	22	0	0	2	0
+samples/issue10183/anchor_line_inline_float.hwpx	edits	29	1	0	0	2	0
 samples/issue10183/anchor_line_split_host.hwpx	edits	8	0	0	0	0	0
 samples/issue10185/haccp_facility_consulting_report.hwp	lines	0	0	0	0	59	0
 samples/issue10185/split_picture_continuation.hwp	edits	0	0	0	0	2	0
@@ -281,14 +281,14 @@ samples/issue10187/pps_design_eval_guideline_comparison.hwp	lines	17	1	0	0	26	0
 samples/issue10202/gne_bid_notice_qr_underline.hwp	edits	0	0	0	0	0	2
 samples/issue10217/moneylending_ad_guide_2007.hwp	edits	15	0	0	0	2	0
 samples/issue10224/industrial_safety_education_guide.hwp	lines	0	0	0	0	6	0
-samples/issue10233/approval_header_inline_table.hwpx	edits	249	20	0	0	3	0
+samples/issue10233/approval_header_inline_table.hwpx	edits	20	0	0	0	3	0
 samples/issue10235/lips_small_business_loan_notice.hwp	lines	53	1	0	0	37	0
 samples/issue10239/press_release_rewound_float_table.hwpx	edits	0	0	0	0	2	0
 samples/issue10242/ulsan_edu_service_charter.hwp	lines	314	29	0	0	19	0
 samples/issue10247/36321423-hancom2020-resaved.hwp	edits	212	3	0	0	2	0
 samples/issue10247/36321423.hwpx	edits	15	0	0	0	3	0
 samples/issue10247/36411048.hwpx	edits	8	0	0	0	0	0
-samples/issue10247/36443652.hwpx	edits	255	21	0	0	0	0
+samples/issue10247/36443652.hwpx	edits	20	0	0	0	0	0
 samples/issue10263/press_release_square_header_title_table.hwp	edits	0	0	0	0	8	0
 samples/issue10263/press_release_square_header_title_table.hwp	opened	1	0	0	0	0	0
 samples/issue10266/police_press_square_header_host_line_below.hwp	edits	15	0	0	0	3	0
@@ -391,7 +391,7 @@ samples/issue3587/gym-hwp-seeded.hwp	edits	49	0	0	0	0	0
 samples/issue3587/gym-hwpx-seeded.hwpx	edits	41	0	0	0	0	0
 samples/issue3637/regulatory_impact_nested_table_escape.hwpx	lines	24	0	0	0	8	2
 samples/issue3765/zone_switch_ladder_understates_page.hwpx	edits	0	0	0	0	0	1
-samples/issue4090/156492236_규제샌드박스_min.hwpx	lines	81	3	114	1	5	0
+samples/issue4090/156492236_규제샌드박스_min.hwpx	lines	81	3	0	0	4	0
 samples/issue4490/148720174_111014(인력기획과)민간경력자_5급_일괄채용_필기_합격자_발표.hwp	edits	0	0	0	0	3	0
 samples/issue4491/30213_1.혼합단지등 제도개선 방안.hwp	lines	0	0	0	0	14	0
 samples/issue4514/sample1-repro.hwp	lines	45	0	0	0	19	0
@@ -433,7 +433,7 @@ samples/issue5734/cell_float_stack_stored_vpos.hwpx	edits	0	0	1	0	0	0
 samples/issue5755/rewind_overflow_page_break.hwpx	edits	10	0	0	0	1	0
 samples/issue5756/156732409_superscript_advance.hwp	edits	0	0	0	0	4	0
 samples/issue5757/nontac_declared_height_shrink.hwpx	edits	20	3	0	0	0	0
-samples/issue5782/2181727_press_guard_test_methods.hwp	edits	173	18	1	0	8	0
+samples/issue5782/2181727_press_guard_test_methods.hwp	edits	160	17	1	0	8	0
 samples/issue5785/medal_cells_ws_host_inline.hwpx	edits	466	67	0	0	0	0
 samples/issue5788/tac_table_missing_anchor_line_spacing.hwp	edits	2	0	0	0	0	0
 samples/issue5793/pua_f0827_double_rule.hwp	edits	40	0	0	0	0	0
@@ -450,7 +450,7 @@ samples/issue5870/empty_host_float_flow_advance.hwp	lines	10	0	0	0	59	0
 samples/issue5871/ws_host_float_double_charge.hwp	edits	0	0	0	0	0	2
 samples/issue5872/toc_midline_right_tab.hwpx	edits	20	0	0	0	0	0
 samples/issue5874/italic-repro.hwpx	edits	0	0	0	0	0	2
-samples/issue5875/nested_table_text_caption.hwp	edits	173	18	1	0	7	0
+samples/issue5875/nested_table_text_caption.hwp	edits	160	17	1	0	7	0
 samples/issue5877/fragment_ghost_vrules.hwp	lines	57	0	0	0	37	0
 samples/issue5880/rowbreak_fragment_overfill.hwpx	edits	352	21	56	0	13	0
 samples/issue5884/nested_row_first_line_height.hwpx	edits	16	0	0	0	0	0
@@ -475,15 +475,14 @@ samples/issue6044/156513948.hwpx	lines	0	0	0	0	9	0
 samples/issue6057/29494.hwp	edits	156	0	0	0	0	0
 samples/issue6060/30307_local_service_reform.hwp	lines	0	0	0	0	8	0
 samples/issue6086/30098_resident_registration_reform.hwp	lines	116	8	0	0	0	0
-samples/issue6095/3090867_icepack_levy_criteria.hwpx	edits	294	32	0	0	0	0
 samples/issue6101/36361137_firefighter_training_plan.hwpx	edits	118	3	0	0	0	1
 samples/issue6101/36501883_approval_doc_body.hwpx	edits	16	0	0	0	0	0
-samples/issue6102/36444579_traffic_fine_exemption.hwpx	edits	9	0	0	0	0	0
+samples/issue6102/36444579_traffic_fine_exemption.hwpx	edits	8	0	0	0	0	0
 samples/issue6110/39819_press_release_header_slice.hwp	edits	0	0	0	0	2	0
 samples/issue6111/56345_regulatory_impact_analysis.hwp	lines	31	3	0	0	1	0
 samples/issue6117/52690_higher_education_decree.hwp	edits	0	0	0	0	2	0
 samples/issue6121/156531618_police_press_header.hwpx	edits	0	0	0	0	2	0
-samples/issue6122/2181727_press_guard_test_method.hwp	edits	181	18	1	0	8	0
+samples/issue6122/2181727_press_guard_test_method.hwp	edits	168	17	1	0	8	0
 samples/issue6123/3112461_railway_emc_criteria.hwpx	lines	237	10	0	0	13	0
 samples/issue6123/3112461_railway_emc_criteria.hwpx	opened	4	1	0	0	0	0
 samples/issue6124/2737927_housing_evaluation_guideline.hwpx	edits	269	17	0	0	9	0
@@ -517,7 +516,7 @@ samples/issue6264/1977964_env_satellite_report_form.hwp	edits	397	14	0	0	0	0
 samples/issue6266/seizure_list_form_button.hwp	edits	233	14	0	0	4	2
 samples/issue6269/156739836_public_sector_jobs_stats.hwpx	lines	55	6	37	4	23	0
 samples/issue6280/156742029_prosecutor_transfer_list.hwp	lines	0	0	0	0	22	0
-samples/issue6284/child_policy_top_caption_charts.hwpx	lines	19	0	0	0	34	0
+samples/issue6284/child_policy_top_caption_charts.hwpx	lines	0	0	0	0	34	0
 samples/issue6284/child_policy_top_caption_charts.hwpx	opened	1	0	0	0	0	0
 samples/issue6298/copay_cap_tac_table_leading.hwpx	edits	301	32	0	0	0	0
 samples/issue6299/forest_press_wrap_seg_pairs.hwpx	edits	168	13	0	0	0	0
@@ -530,9 +529,9 @@ samples/issue6451/underline_run_fragments.hwpx	edits	0	0	0	0	2	0
 samples/issue6465/press_release_footer_logos.hwpx	lines	136	9	0	0	1	4
 samples/issue6469/wmf_fill_shapes.hwpx	lines	0	0	0	0	2	0
 samples/issue6524/30098_float_host_split_lineseg.hwp	lines	107	14	0	0	6	0
-samples/issue6535/36339092_low_slack_absorb_block.hwpx	edits	335	21	0	0	0	0
+samples/issue6535/36339092_low_slack_absorb_block.hwpx	edits	158	7	0	0	0	0
 samples/issue6535/36399617_page_anchored_block_reset.hwpx	edits	141	2	0	0	0	0
-samples/issue6535/36404612_page_anchored_footer_block.hwpx	edits	10	0	0	0	0	0
+samples/issue6535/36404612_page_anchored_footer_block.hwpx	edits	9	0	0	0	0	0
 samples/issue6542/156678235_mid_para_vpos_rewind.hwp	edits	138	11	0	0	10	0
 samples/issue6551/113424_evaluation_guideline.hwpx	lines	122	3	0	0	26	0
 samples/issue6551/113424_evaluation_guideline.hwpx	opened	6	0	0	0	0	0
@@ -826,11 +825,11 @@ samples/issue8801/prefix-10.hwp	edits	29	0	0	0	0	0
 samples/issue8801/prefix-30.hwpx	edits	2	0	0	0	0	0
 samples/issue8808/36341965-float-band-gap-reduced.hwpx	edits	7	0	0	0	0	0
 samples/issue8810/36400259-stale-cell-ladder.hwpx	edits	517	6	0	0	4	0
-samples/issue8836/page_float_host_spacing.hwpx	edits	240	11	0	0	0	0
+samples/issue8836/page_float_host_spacing.hwpx	edits	18	0	0	0	0	0
 samples/issue8841/36414883-negative-tac-line-spacing.hwpx	edits	7	0	0	0	0	0
 samples/issue8842/1351000-201800239_hpv_cohort_final_report.hwp	lines	0	0	0	0	70	0
 samples/issue8843/synthetic_forward_tac_axis.hwpx	edits	4	0	0	0	0	0
-samples/issue8845/36355707-unstored-rebase-tac.hwpx	edits	294	10	0	0	0	0
+samples/issue8845/36355707-unstored-rebase-tac.hwpx	edits	116	3	0	0	0	0
 samples/issue8853/insert-twice.hwpx	edits	0	0	0	0	2	0
 samples/issue8853/tac-row-inserted.hwp	edits	87	0	0	0	1	0
 samples/issue8855/36388005-host-below-header-table.hwpx	edits	4	0	0	0	0	0
@@ -842,7 +841,7 @@ samples/issue8864/36338125-bottom-fixed-table-margin.hwpx	opened	6	0	0	0	0	0
 samples/issue8877/36317264_approval.hwpx	edits	0	0	0	0	2	1
 samples/issue8878/36441289-tac-host-below-float.hwpx	edits	490	1	0	0	0	0
 samples/issue8882/36404364-reflowed-cell-tac-row-floor.hwpx	edits	61	2	0	0	0	0
-samples/issue8883/36421178-long-word-first-char.hwpx	edits	55	0	0	0	0	0
+samples/issue8883/36421178-long-word-first-char.hwpx	edits	44	0	0	0	0	0
 samples/issue8888/36384898-unstored-next-float-bottom-margin.hwpx	edits	9	0	0	0	0	0
 samples/issue8890/36400288_approval.hwpx	edits	9	0	0	0	0	0
 samples/issue8891/1480000-201900510_facility_pollution_study.hwp	lines	0	0	0	0	208	0
@@ -861,7 +860,7 @@ samples/issue8942-8943/combined-hwp.hwp	edits	47	6	0	0	0	0
 samples/issue8942/value-fake-before-zero-hwpx.hwpx	edits	246	0	0	0	0	0
 samples/issue8947/36481164-squeeze-title-cell.hwpx	edits	96	9	3	1	2	0
 samples/issue8950/36421178-variants.hwpx	edits	3	0	0	0	0	0
-samples/issue8950/36446447-forbidden-head-before-long-run.hwpx	edits	39	0	0	0	0	0
+samples/issue8950/36446447-forbidden-head-before-long-run.hwpx	edits	14	0	0	0	0	0
 samples/issue8968/stored_rows_reflowed_cell.hwpx	edits	47	0	0	0	0	0
 samples/issue8969/36400485-owned-tac-lines.hwpx	edits	0	0	0	0	9	0
 samples/issue8971/36400701-picture-cell-empty-line.hwpx	edits	0	0	0	0	0	2
@@ -1062,7 +1061,7 @@ samples/public/21_2027 서울리빙디자인페어 모집 공고문_재공고.hw
 samples/public/22_261228 (신청양식) 기업명_방산 직무 체험형 인턴십 프로그램 참여기업.hwpx	edits	55	2	0	0	3	0
 samples/public/23_261228_2027 방산분야 직무 체험형 인턴십 프로그램 참여기업 모집공고.hwp	edits	0	0	0	0	9	0
 samples/public/23_261228_2027 방산분야 직무 체험형 인턴십 프로그램 참여기업 모집공고.hwpx	edits	0	0	0	0	4	0
-samples/public/24_K_수출스타500_모집공고문_27년_1228_(산업부).hwp	lines	46	2	39	0	9	0
+samples/public/24_K_수출스타500_모집공고문_27년_1228_(산업부).hwp	lines	0	0	39	0	11	0
 samples/public/25_2027년 그린바이오 선도기업 육성 지원계획.hwp	edits	187	6	0	0	5	2
 samples/public/25_2027년 그린바이오 선도기업 육성 지원계획.hwpx	edits	0	0	0	0	0	2
 samples/public/26_2027년 그린바이오 선도기업 육성지원 공고문.hwp	lines	0	0	0	0	4	0
@@ -1165,7 +1164,7 @@ samples/task1725/text_footnote_tail_overpagination.hwp	opened	1	0	0	0	0	0
 samples/task1749/saved_bounds_cumulative_page_break.hwp	edits	52	3	0	0	5	0
 samples/task1749/saved_bounds_cumulative_page_break.hwpx	edits	0	0	0	0	3	0
 samples/task1749/saved_bounds_cumulative_vpos.hwp	edits	280	16	0	0	0	0
-samples/task1749/saved_bounds_cumulative_vpos.hwpx	edits	342	16	0	0	0	0
+samples/task1749/saved_bounds_cumulative_vpos.hwpx	edits	166	9	0	0	0	0
 samples/task1750/split_guard_spacing_before.hwp	edits	0	0	0	0	2	0
 samples/task1750/split_guard_spacing_before.hwpx	edits	30	10	0	0	6	0
 samples/task1753/deferred_takeplace_fill_ahead.hwp	lines	0	0	0	0	6	0
@@ -1193,25 +1192,25 @@ samples/task2243/36382819_gyeoljae_pm_traffic.hwpx	edits	676	1	0	0	2	0
 samples/task2243/36386907_gyeoljae_sewoon.hwpx	edits	531	7	0	0	0	0
 samples/task2243/36395325_gyeoljae_consulting.hwpx	edits	0	0	0	0	2	2
 samples/task2279/36353832_gyeoljae.hwpx	edits	8	0	0	0	0	0
-samples/task2279/36358528_gyeoljae.hwpx	edits	24	1	0	0	0	0
+samples/task2279/36358528_gyeoljae.hwpx	edits	23	1	0	0	0	0
 samples/task2279/36365360_gyeoljae.hwpx	edits	8	0	0	0	0	0
-samples/task2279/36378128_gyeoljae.hwpx	edits	9	0	0	0	0	0
-samples/task2279/36378481_gyeoljae.hwpx	edits	15	0	0	0	0	0
-samples/task2279/36394733_gyeoljae.hwpx	edits	219	10	0	0	0	0
-samples/task2279/36395825_gyeoljae.hwpx	edits	225	10	0	0	0	0
-samples/task2279/36398724_gyeoljae.hwpx	edits	83	3	0	0	0	0
+samples/task2279/36378128_gyeoljae.hwpx	edits	8	0	0	0	0	0
+samples/task2279/36378481_gyeoljae.hwpx	edits	14	0	0	0	0	0
+samples/task2279/36394733_gyeoljae.hwpx	edits	20	0	0	0	0	0
+samples/task2279/36395825_gyeoljae.hwpx	edits	18	0	0	0	0	0
+samples/task2279/36398724_gyeoljae.hwpx	edits	8	0	0	0	0	0
 samples/task2279/36404953_gyeoljae.hwpx	edits	369	34	0	0	0	0
-samples/task2279/36407074_gyeoljae.hwpx	edits	151	3	0	0	0	0
-samples/task2279/36410902_gyeoljae.hwpx	edits	265	16	0	0	0	0
+samples/task2279/36407074_gyeoljae.hwpx	edits	146	3	0	0	0	0
+samples/task2279/36410902_gyeoljae.hwpx	edits	203	16	0	0	0	0
 samples/task2279/36423194_gyeoljae.hwpx	edits	12	0	0	0	0	0
 samples/task2279/36423558_gyeoljae.hwpx	edits	192	6	0	0	0	0
-samples/task2279/36425476_gyeoljae.hwpx	edits	351	20	0	0	0	0
+samples/task2279/36425476_gyeoljae.hwpx	edits	144	10	0	0	0	0
 samples/task2279/36433160_gyeoljae.hwpx	edits	34	1	0	0	0	0
-samples/task2279/36434078_gyeoljae.hwpx	edits	257	20	0	0	0	0
+samples/task2279/36434078_gyeoljae.hwpx	edits	20	0	0	0	0	0
 samples/task2279/36446358_gyeoljae.hwpx	edits	9	0	0	0	0	0
 samples/task2279/36455850_gyeoljae.hwpx	edits	4	0	0	0	0	0
-samples/task2279/36456688_gyeoljae.hwpx	edits	12	0	0	0	0	0
-samples/task2279/36477373_gyeoljae.hwpx	edits	269	21	0	0	0	0
+samples/task2279/36456688_gyeoljae.hwpx	edits	11	0	0	0	0	0
+samples/task2279/36477373_gyeoljae.hwpx	edits	157	17	0	0	0	0
 samples/task2319/20544835_jinan_apt_form.hwp	edits	112	4	0	0	0	0
 samples/task2322/19439117_gokseong_voucher_form.hwp	edits	16	0	0	0	0	0
 samples/task2322/20862337_cheongyang_voucher_form.hwp	edits	611	11	0	0	0	0
@@ -1251,10 +1250,17 @@ samples/work/rework-law.hwp	lines	0	0	0	0	110	0
 samples/work/rework-law.hwp	opened	137	0	0	0	0	0
 samples/work/tables-large-trip.hwp	lines	0	0	0	0	9	0
 samples/work/tables-part-study.hwp	lines	0	0	8	1	71	0
+samples/work/tables-rich-form.hwp	edits	110	3	62	4	1	0
+samples/work/tables-rich-form.hwp	opened	455	9	0	0	0	0
+samples/work/tables-rich-form.hwpx	edits	132	3	0	0	0	0
+samples/work/tables-rich-form.hwpx	opened	455	9	0	0	0	0
 samples/work/tables-rich-press.hwp	edits	0	0	0	0	14	0
 samples/work/tables-rich-press.hwpx	edits	0	0	0	0	4	0
+samples/work/tables-small-insurance.hwp	edits	1287	147	3	1	1	0
+samples/work/tables-small-insurance.hwpx	edits	1100	138	3	0	1	0
 samples/work/tables-small-press.hwp	edits	0	0	0	0	15	0
 samples/work/tables-small-press.hwpx	edits	85	0	0	0	4	0
+samples/work/write-cell-form.hwp	edits	647	10	0	0	0	0
 samples/work/write-columns-exam.hwp	lines	35	2	0	0	0	0
 samples/work/write-table-notice.hwp	lines	0	0	0	0	19	0
 samples/대각선샘플.hwp	edits	0	0	0	0	2	0

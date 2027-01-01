@@ -28,6 +28,7 @@ pub(crate) use document::HwpExportSnapshot;
 mod source_line_ladder;
 // [jb] 외부 문서(다른 서식표)를 커서에 끼워 넣기 — 한글 클립보드 문서모델 붙여넣기용
 mod cell_format_origin;
+mod field_ends;
 mod footnote_ops;
 mod foreign_paste;
 mod formatting;

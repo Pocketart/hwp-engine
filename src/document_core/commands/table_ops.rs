@@ -1,5 +1,7 @@
 //! 표/셀 CRUD + 속성 조회·수정 관련 native 메서드
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::super::helpers::{
     border_line_type_to_u8_val, color_ref_to_css, fill_json_values, json_bool, json_u32,
     navigate_path_to_table,
@@ -3710,7 +3712,8 @@ impl DocumentCore {
             crate::model::table::TablePageBreak::RowBreak => 2,
         };
 
-        let bf_json = self.build_border_fill_json_by_id(table.border_fill_id);
+        let bf_json =
+            self.build_border_fill_json_by_id(table.border_fill_id) + &self.break_line_json(table);
 
         // #6950: 속성 조회는 조판·편집과 같은 공통 IR을 읽는다.
         // raw_ctrl_data는 저장용 원본이며 HWPX와 일부 HWP 표에서는 비어 있다.
@@ -4177,12 +4180,23 @@ impl DocumentCore {
             || json.contains("\"diagonalColor\"")
             || json.contains("\"centerLine\"");
         if has_border_fill_change {
-            let new_bf_id = self.create_border_fill_from_json(json);
             let table = self.get_table_mut(section_idx, parent_para_idx, control_idx)?;
-            table.border_fill_id = new_bf_id;
+            let cells = table.cells.iter().map(|cell| cell.border_fill_id);
+            let old: BTreeSet<u16> = cells.chain([table.border_fill_id]).collect();
+            // A cell keeps what the request does not name, for example its background.
+            let new: BTreeMap<u16, u16> = old
+                .into_iter()
+                .map(|id| (id, self.change_border_fill(id, json)))
+                .collect();
+            let table = self.get_table_mut(section_idx, parent_para_idx, control_idx)?;
+            table.border_fill_id = new[&table.border_fill_id];
             for cell in &mut table.cells {
-                cell.border_fill_id = new_bf_id;
+                cell.border_fill_id = new[&cell.border_fill_id];
             }
+        }
+
+        if json.contains("\"breakLine\"") {
+            self.set_break_line((section_idx, parent_para_idx, control_idx), json)?;
         }
 
         // 캡션 생성/수정/삭제 후에는 문서 전체 AutoNumber를 다시 배정한다.

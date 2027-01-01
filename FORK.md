@@ -93,6 +93,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | If a new table was longer than a page, its last rows were on no page. A new table continues on the next page now | Done | `new_table_page_break.rs` | Yes |
 | A picture with the wrap "square" moves no text if its place is on the paper and not at its paragraph | Known | | No |
 | A picture that left the text with the wrap "top and bottom" covered a line of its paragraph | Done | `picture_between_lines.rs` | Yes |
+| `표/셀 속성` gave all cells the borders and the background of the table when a person clicked OK. A cell now keeps what the person did not change | Done | `line_of_a_split_table.rs`: `new_borders_of_a_table_keep_the_background_of_a_cell_and_the_line_at_a_page_break`, `e2e/text-and-tables.test.mjs` | Not checked |
 | In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
 | A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
@@ -226,6 +227,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | `상호 참조` in the Insert menu. The list of the targets has a search field, and it shows only what the target has: the page, the number, the text, or above and below. `상호 참조 업데이트` changes all of them, and the review panel lists those without a target | Done | `e2e/contents-dialogs.test.mjs`, `e2e/late-edits-in-dialogs.test.mjs`, `tests/reference-list.test.ts` | No |
 | A click on a line of a table of contents, or on a cross reference, goes to its target. Before, the editor did not find the target of such a link | Done | `e2e/contents-dialogs.test.mjs`, `cross_references.rs`: `a_linked_reference_gives_its_characters_and_its_command` | Yes |
 | If a person deleted the text of a cross reference and typed new text there, the next update replaced the first new letters. A reference without its text gets no new text now. An undo brings the full reference back, and also a code for the date or the file name | Done | `cross_references.rs`: `a_reference_without_its_text_takes_no_new_text`, `e2e/contents-dialogs.test.mjs` | Not checked |
+| `자동으로 나뉜 표의 경계선 설정`: the kind, the width and the color of the line where a page ends and where the next one starts. The object panel has it too. Before, a change of these fields did nothing | Done | `line_of_a_split_table.rs`, `e2e/text-and-tables.test.mjs` | No |
 
 ## Additions
 

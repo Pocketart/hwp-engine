@@ -1,7 +1,8 @@
 import { ModalDialog } from './dialog';
 import { appendSvgMarkup } from './dom-utils';
 import type { WasmBridge } from '@/core/wasm-bridge';
-import type { CellPathEntry, CellProperties, TableProperties } from '@/core/types';
+import { breakLineFields } from './break-line-fields';
+import type { BorderLineInfo, CellPathEntry, CellProperties, TableProperties } from '@/core/types';
 import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
 
@@ -69,8 +70,8 @@ export class TableCellPropsDialog extends ModalDialog {
   private tablePageBreakSelect!: HTMLSelectElement;
   private tableRepeatHeaderCheck!: HTMLInputElement;
   private tablePaddingInputs!: Record<string, HTMLInputElement>;
-  private tableAutoBorderCheck!: HTMLInputElement;
-  private tableAutoBorderFields!: HTMLDivElement;
+  private breakLineFields!: ReturnType<typeof breakLineFields>;
+  private breakLine: BorderLineInfo | null = null;
 
   // ─── 테두리 탭 필드 ───
   private borderCellSpacingInput!: HTMLInputElement;
@@ -85,8 +86,9 @@ export class TableCellPropsDialog extends ModalDialog {
   /** 적용 대상: 'cell' 또는 'table' */
   private borderTarget!: string;
   /** 자동 경계선 설정 필드 */
-  private borderAutoBorderCheck!: HTMLInputElement;
-  private borderAutoBorderFields!: HTMLDivElement;
+  /** The borders and the background that the dialog showed first, or an empty text after a person chose one. */
+  private shownBorders = '';
+  private shownBackground = '';
 
   // ─── 배경 탭 필드 ───
   private bgNoneRadio!: HTMLInputElement;
@@ -395,51 +397,8 @@ export class TableCellPropsDialog extends ModalDialog {
     rhRow.appendChild(this.tableRepeatHeaderCheck.parentElement!);
     pageSection.appendChild(rhRow);
 
-    // 자동으로 나뉜 표의 경계선 설정
-    const abRow = this.row();
-    this.tableAutoBorderCheck = this.checkbox(i18nText('dialog.tableCellProps.checkbox.label.x7b5f18'));
-    abRow.appendChild(this.tableAutoBorderCheck.parentElement!);
-    pageSection.appendChild(abRow);
-
-    this.tableAutoBorderFields = document.createElement('div');
-    this.tableAutoBorderFields.className = 'tcp-disabled';
-    const abLineRow = this.row();
-    abLineRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.x7b45da')));
-    const abLineType = this.selectOptions([
-      ['0', i18nText('dialog.tableCellProps.selectOptions.label.x696251')], ['1', i18nText('dialog.tableCellProps.selectOptions.label.x4a9e5f')], ['2', i18nText('dialog.tableCellProps.selectOptions.label.x83e6b8')], ['3', i18nText('dialog.tableCellProps.selectOptions.label.x982113')],
-      ['4', i18nText('dialog.tableCellProps.selectOptions.label.xcff873')], ['5', i18nText('dialog.tableCellProps.buildTableTab.label')], ['6', i18nText('dialog.tableCellProps.buildTableTab.label.x951654')], ['7', i18nText('dialog.tableCellProps.buildTableTab.label.xf00047')],
-    ]);
-    abLineType.disabled = true;
-    abLineRow.appendChild(abLineType);
-    this.tableAutoBorderFields.appendChild(abLineRow);
-    const abWidthRow = this.row();
-    abWidthRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.xf4e7c5')));
-    const abWidth = this.selectOptions([
-      ['0', '0.1mm'], ['1', '0.12mm'], ['2', '0.15mm'], ['3', '0.2mm'],
-      ['4', '0.25mm'], ['5', '0.3mm'], ['6', '0.4mm'],
-    ]);
-    abWidth.disabled = true;
-    abWidthRow.appendChild(abWidth);
-    this.tableAutoBorderFields.appendChild(abWidthRow);
-    const abColorRow = this.row();
-    abColorRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.x50fe2f')));
-    const abColor = document.createElement('input');
-    abColor.type = 'color';
-    abColor.value = '#000000';
-    abColor.disabled = true;
-    abColor.style.width = '40px';
-    abColor.style.height = '22px';
-    abColorRow.appendChild(abColor);
-    this.tableAutoBorderFields.appendChild(abColorRow);
-    pageSection.appendChild(this.tableAutoBorderFields);
-
-    this.tableAutoBorderCheck.addEventListener('change', () => {
-      const enabled = this.tableAutoBorderCheck.checked;
-      this.tableAutoBorderFields.classList.toggle('tcp-disabled', !enabled);
-      abLineType.disabled = !enabled;
-      abWidth.disabled = !enabled;
-      abColor.disabled = !enabled;
-    });
+    this.breakLineFields = breakLineFields((line) => { this.breakLine = line; });
+    pageSection.appendChild(this.breakLineFields.element);
 
     frag.appendChild(pageSection);
 
@@ -946,50 +905,6 @@ export class TableCellPropsDialog extends ModalDialog {
     spacingSection.appendChild(noteDiv);
     frag.appendChild(spacingSection);
 
-    // ── 자동 나뉜 표 경계선 설정 ──
-    const abSection = this.createSection(i18nText('dialog.tableCellProps.createSection.label.xcf32c3'));
-    const abRow = this.row();
-    this.borderAutoBorderCheck = this.checkbox(i18nText('dialog.tableCellProps.checkbox.label.x7b5f18'));
-    abRow.appendChild(this.borderAutoBorderCheck.parentElement!);
-    abSection.appendChild(abRow);
-
-    this.borderAutoBorderFields = document.createElement('div');
-    this.borderAutoBorderFields.className = 'tcp-disabled';
-    const abLineRow = this.row();
-    abLineRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.x2ec5ae')));
-    const abLineType = this.selectOptions([
-      ['0', i18nText('dialog.tableCellProps.selectOptions.label.x696251')], ['1', i18nText('dialog.tableCellProps.selectOptions.label.x4a9e5f')], ['2', i18nText('dialog.tableCellProps.selectOptions.label.x83e6b8')], ['3', i18nText('dialog.tableCellProps.selectOptions.label.x982113')],
-      ['4', i18nText('dialog.tableCellProps.selectOptions.label.xcff873')], ['5', i18nText('dialog.tableCellProps.buildBorderTab.label.xe3ee0f')], ['6', i18nText('dialog.tableCellProps.buildBorderTab.label.x951654')], ['7', i18nText('dialog.tableCellProps.buildBorderTab.label.xf00047')],
-    ]);
-    abLineType.disabled = true;
-    abLineRow.appendChild(abLineType);
-    this.borderAutoBorderFields.appendChild(abLineRow);
-    const abWidthRow = this.row();
-    abWidthRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.x4482fe')));
-    const abWidth = this.selectOptions([
-      ['0', '0.1mm'], ['1', '0.12mm'], ['2', '0.15mm'], ['3', '0.2mm'],
-      ['4', '0.25mm'], ['5', '0.3mm'], ['6', '0.4mm'],
-    ]);
-    abWidth.disabled = true;
-    abWidthRow.appendChild(abWidth);
-    this.borderAutoBorderFields.appendChild(abWidthRow);
-    const abColorRow = this.row();
-    abColorRow.appendChild(this.label(i18nText('dialog.tableCellProps.label.label.xa002ac')));
-    const abColor = document.createElement('input');
-    abColor.type = 'color'; abColor.value = '#000000';
-    abColor.disabled = true;
-    abColor.style.width = '40px'; abColor.style.height = '22px';
-    abColorRow.appendChild(abColor);
-    this.borderAutoBorderFields.appendChild(abColorRow);
-    abSection.appendChild(this.borderAutoBorderFields);
-
-    this.borderAutoBorderCheck.addEventListener('change', () => {
-      const en = this.borderAutoBorderCheck.checked;
-      this.borderAutoBorderFields.classList.toggle('tcp-disabled', !en);
-      abLineType.disabled = !en; abWidth.disabled = !en; abColor.disabled = !en;
-    });
-    frag.appendChild(abSection);
-
     // 초기 편집 상태
     this.borderEdits = [
       { type: 1, width: 0, color: '#000000' },
@@ -1012,6 +927,7 @@ export class TableCellPropsDialog extends ModalDialog {
     } else {
       this.borderEdits[dirIdx] = val;
     }
+    this.shownBorders = '';
     this.updateBorderPreview();
   }
 
@@ -1124,7 +1040,7 @@ export class TableCellPropsDialog extends ModalDialog {
     this.bgNoneRadio.type = 'radio';
     this.bgNoneRadio.name = 'bgFill';
     this.bgNoneRadio.checked = true;
-    this.bgNoneRadio.addEventListener('change', () => this.updateBgPreview());
+    this.bgNoneRadio.addEventListener('change', () => this.chooseBackground());
     noneRow.appendChild(this.bgNoneRadio);
     noneRow.appendChild(document.createTextNode(i18nText('dialog.tableCellProps.buildBackgroundTab.text')));
     fillSection.appendChild(noneRow);
@@ -1133,7 +1049,7 @@ export class TableCellPropsDialog extends ModalDialog {
     this.bgColorRadio = document.createElement('input');
     this.bgColorRadio.type = 'radio';
     this.bgColorRadio.name = 'bgFill';
-    this.bgColorRadio.addEventListener('change', () => this.updateBgPreview());
+    this.bgColorRadio.addEventListener('change', () => this.chooseBackground());
     colorRow.appendChild(this.bgColorRadio);
     colorRow.appendChild(document.createTextNode(i18nText('dialog.tableCellProps.buildBackgroundTab.text.xfec1dd')));
     fillSection.appendChild(colorRow);
@@ -1151,7 +1067,7 @@ export class TableCellPropsDialog extends ModalDialog {
     this.bgColorPicker.style.height = '22px';
     this.bgColorPicker.addEventListener('input', () => {
       this.bgColorRadio.checked = true;
-      this.updateBgPreview();
+      this.chooseBackground();
     });
     faceRow.appendChild(this.bgColorPicker);
     colorFields.appendChild(faceRow);
@@ -1165,7 +1081,7 @@ export class TableCellPropsDialog extends ModalDialog {
     this.bgPatternColorPicker.style.height = '22px';
     this.bgPatternColorPicker.addEventListener('input', () => {
       this.bgColorRadio.checked = true;
-      this.updateBgPreview();
+      this.chooseBackground();
     });
     patColorRow.appendChild(this.bgPatternColorPicker);
     colorFields.appendChild(patColorRow);
@@ -1179,7 +1095,7 @@ export class TableCellPropsDialog extends ModalDialog {
     ]);
     this.bgPatternTypeSelect.addEventListener('change', () => {
       this.bgColorRadio.checked = true;
-      this.updateBgPreview();
+      this.chooseBackground();
     });
     patTypeRow.appendChild(this.bgPatternTypeSelect);
     colorFields.appendChild(patTypeRow);
@@ -1227,6 +1143,11 @@ export class TableCellPropsDialog extends ModalDialog {
     return frag;
   }
 
+  private chooseBackground(): void {
+    this.shownBackground = '';
+    this.updateBgPreview();
+  }
+
   /** 배경 대상(셀/표) 전환 시 해당 속성으로 배경 상태 갱신 */
   private populateBgFromTarget(): void {
     const props = this.bgTarget === 'table' ? this.tableProps : this.cellProps;
@@ -1240,6 +1161,18 @@ export class TableCellPropsDialog extends ModalDialog {
       this.bgNoneRadio.checked = true;
     }
     this.updateBgPreview();
+  }
+
+  /** The background in the fields, as the engine takes it */
+  private background(): Partial<TableProperties> | null {
+    if (!this.bgColorRadio) return null;
+    if (!this.bgColorRadio.checked) return { fillType: 'none' };
+    return {
+      fillType: 'solid',
+      fillColor: this.bgColorPicker.value,
+      patternColor: this.bgPatternColorPicker.value,
+      patternType: parseInt(this.bgPatternTypeSelect.value, 10),
+    };
   }
 
   /** 배경 미리보기 갱신 (무늬 패턴 포함) */
@@ -1295,6 +1228,8 @@ export class TableCellPropsDialog extends ModalDialog {
     // 표 탭
     this.tablePageBreakSelect.value = String(tp.pageBreak ?? 0);
     this.tableRepeatHeaderCheck.checked = tp.repeatHeader;
+    this.breakLine = tp.breakLine ?? null;
+    this.breakLineFields.set(this.breakLine);
     this.tablePaddingInputs['left'].value = hwp16ToMm(tp.paddingLeft).toFixed(1);
     this.tablePaddingInputs['right'].value = hwp16ToMm(tp.paddingRight).toFixed(1);
     this.tablePaddingInputs['top'].value = hwp16ToMm(tp.paddingTop).toFixed(1);
@@ -1363,6 +1298,8 @@ export class TableCellPropsDialog extends ModalDialog {
     if (this.bgNoneRadio) {
       this.populateBgFromTarget();
     }
+    this.shownBorders = JSON.stringify(this.borderEdits);
+    this.shownBackground = JSON.stringify(this.background());
   }
 
   protected onConfirm(): void {
@@ -1393,23 +1330,12 @@ export class TableCellPropsDialog extends ModalDialog {
     newCellProps.fieldName = this.cellFieldNameInput.value;
     newCellProps.editableInForm = this.cellEditableCheck.checked;
 
-    // 셀 테두리/배경 (cell 모드에서는 테두리/배경 탭이 없으므로 스킵)
-    if (this.mode === 'table' && this.borderTarget === 'cell' && this.borderEdits) {
-      newCellProps.borderLeft = this.borderEdits[0];
-      newCellProps.borderRight = this.borderEdits[1];
-      newCellProps.borderTop = this.borderEdits[2];
-      newCellProps.borderBottom = this.borderEdits[3];
-    }
-    if (this.mode === 'table' && this.bgTarget === 'cell' && this.bgColorRadio) {
-      if (this.bgColorRadio.checked) {
-        newCellProps.fillType = 'solid';
-        newCellProps.fillColor = this.bgColorPicker.value;
-        newCellProps.patternColor = this.bgPatternColorPicker.value;
-        newCellProps.patternType = parseInt(this.bgPatternTypeSelect.value, 10);
-      } else {
-        newCellProps.fillType = 'none';
-      }
-    }
+    // The cells keep their borders and their background if a person did not change them here. The tabs are there for a table.
+    const borders = this.mode === 'table' && JSON.stringify(this.borderEdits) !== this.shownBorders ? this.borderEdits : null;
+    const background = this.mode === 'table' && JSON.stringify(this.background()) !== this.shownBackground ? this.background() : null;
+    const [borderLeft, borderRight, borderTop, borderBottom] = borders ?? [];
+    if (borders && this.borderTarget === 'cell') Object.assign(newCellProps, { borderLeft, borderRight, borderTop, borderBottom });
+    if (background && this.bgTarget === 'cell') Object.assign(newCellProps, background);
 
     // 표 속성 수정
     const pbValue = parseInt(this.tablePageBreakSelect.value, 10);
@@ -1427,6 +1353,7 @@ export class TableCellPropsDialog extends ModalDialog {
       keepWithAnchor: this.keepWithAnchorCheck.checked,
       pageBreak: pbValue,
       repeatHeader: this.tableRepeatHeaderCheck.checked,
+      breakLine: this.breakLine,
       paddingLeft: mmToHwp16(parseFloat(this.tablePaddingInputs['left'].value) || 0),
       paddingRight: mmToHwp16(parseFloat(this.tablePaddingInputs['right'].value) || 0),
       paddingTop: mmToHwp16(parseFloat(this.tablePaddingInputs['top'].value) || 0),
@@ -1451,23 +1378,8 @@ export class TableCellPropsDialog extends ModalDialog {
       newTableProps.captionWidth = mmToHwpunit(parseFloat(this.captionWidthInput.value) || 0);
     }
 
-    // 표 테두리/배경 (table 모드에서만 테두리/배경 탭 존재)
-    if (this.mode === 'table' && this.borderTarget === 'table' && this.borderEdits) {
-      newTableProps.borderLeft = this.borderEdits[0];
-      newTableProps.borderRight = this.borderEdits[1];
-      newTableProps.borderTop = this.borderEdits[2];
-      newTableProps.borderBottom = this.borderEdits[3];
-    }
-    if (this.mode === 'table' && this.bgTarget === 'table' && this.bgColorRadio) {
-      if (this.bgColorRadio.checked) {
-        newTableProps.fillType = 'solid';
-        newTableProps.fillColor = this.bgColorPicker.value;
-        newTableProps.patternColor = this.bgPatternColorPicker.value;
-        newTableProps.patternType = parseInt(this.bgPatternTypeSelect.value, 10);
-      } else {
-        newTableProps.fillType = 'none';
-      }
-    }
+    if (borders && this.borderTarget === 'table') Object.assign(newTableProps, { borderLeft, borderRight, borderTop, borderBottom });
+    if (background && this.bgTarget === 'table') Object.assign(newTableProps, background);
 
     const applyProps = () => {
       const { cellPath } = this.tableCtx;

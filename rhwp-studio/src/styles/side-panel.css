@@ -200,6 +200,11 @@ textarea.sp-input { height: auto; padding-block: 6px; resize: vertical; line-hei
 .sp-check { display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
 .sp-check > input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-primary); }
 
+/* The line of a table at a page break (ui/break-line-fields.ts). The fields belong to their check box. */
+.break-line { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.break-line-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; padding-inline-start: 24px; }
+.break-line-fields[hidden] { display: none; }
+
 .sp-color { display: block; }
 .sp-color > .sp-input { display: flex; align-items: center; gap: 8px; text-align: start; cursor: pointer; }
 .sp-swatch { flex: none; width: 16px; height: 16px; border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent); border-radius: var(--radius-sm); }

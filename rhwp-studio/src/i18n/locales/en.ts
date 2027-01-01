@@ -2570,6 +2570,7 @@ const catalog = {
   "ui.objectPanel.attributes": "Properties",
   "ui.objectPanel.back": "Send to back",
   "ui.objectPanel.backward": "Send backward",
+  "ui.objectPanel.breakLine": "Line where a page splits the table",
   "ui.objectPanel.brightness": "Brightness",
   "ui.objectPanel.caption": "Caption",
   "ui.objectPanel.caption.bottom": "Below",

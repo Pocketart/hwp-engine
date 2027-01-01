@@ -802,6 +802,16 @@ impl DocumentCore {
         self.document.doc_info.border_fills.len() as u16
     }
 
+    /// The border with this number, with the values of the request. A request that names a border starts from that one.
+    pub(crate) fn change_border_fill(&mut self, id: u16, json: &str) -> u16 {
+        match json.trim_start().strip_prefix('{') {
+            Some(values) if !json.contains("\"borderFillId\"") => {
+                self.create_border_fill_from_json(&format!("{{\"borderFillId\":{id},{values}"))
+            }
+            _ => self.create_border_fill_from_json(json),
+        }
+    }
+
     /// JSON에서 border/fill 속성을 파싱하여 BorderFill을 생성/재사용한다.
     /// 프론트엔드 글자 테두리/배경 대화상자에서 호출된다.
     pub(crate) fn create_border_fill_from_json(&mut self, json: &str) -> u16 {

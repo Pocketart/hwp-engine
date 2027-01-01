@@ -2570,6 +2570,7 @@ const catalog = {
   "ui.objectPanel.attributes": "속성",
   "ui.objectPanel.back": "맨 뒤로",
   "ui.objectPanel.backward": "뒤로",
+  "ui.objectPanel.breakLine": "자동으로 나뉜 표의 경계선 설정",
   "ui.objectPanel.brightness": "밝기",
   "ui.objectPanel.caption": "캡션",
   "ui.objectPanel.caption.bottom": "아래",

@@ -13,6 +13,7 @@ import { getObjectProps, setObjectProps, type ObjectPropsRef } from '@/engine/ob
 import { pictureWrap, setPictureWrap, type PictureWrap } from '@/engine/picture-wrap';
 import { cellSizeUpdates } from '../core/cell-size.ts';
 import { hwpunitToMm, mmToHwpunit } from '../core/paper.ts';
+import { breakLineFields } from './break-line-fields.ts';
 import { livePanel } from './live-panel.ts';
 import { showToast } from './toast.ts';
 import { checkField, choiceField, colorField, commandButtons, grid, lengthField, make, numberField, section, selectField, tabbed, textField, type NumberField } from './panel-controls.ts';
@@ -270,6 +271,7 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
       onChange: (value) => set({ pageBreak: Number(value) }),
     });
     const repeat = checkField({ label: t('ui.objectPanel.repeatHeader'), onChange: (on) => set({ repeatHeader: on }) });
+    const breakLine = breakLineFields((line) => set({ breakLine: line }));
     const fixed = checkField({ label: t('ui.objectPanel.fixed'), onChange: (on) => set({ sizeProtect: on }) });
     const caption = captionSection();
     const rows = commandButtons([
@@ -280,7 +282,7 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
     return {
       parts: [
         section(t('ui.objectPanel.rows'), rows),
-        section(t('ui.objectPanel.pages'), split.element, repeat.element),
+        section(t('ui.objectPanel.pages'), split.element, repeat.element, breakLine.element),
         place.element,
         caption.element,
         section(t('ui.panels.more'), fixed.element, more),
@@ -291,6 +293,7 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
         caption.show();
         split.set(String(props.pageBreak ?? 0));
         repeat.set(!!props.repeatHeader);
+        breakLine.set(props.breakLine ?? null);
         fixed.set(!!props.sizeProtect);
         rows.refresh(enabled);
         more.refresh(enabled);

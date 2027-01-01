@@ -8125,21 +8125,23 @@ impl HwpDocument {
         Ok(self.core.find_all_native(query, options))
     }
 
-    /// The next place with the options of `findAll`, or the one before. The answer has the form of `searchText`.
+    /// The next place with the options of `findAll`, or the one before. `from` is the paragraph of the caret, in the form of
+    /// `place` of `getBookmarks`, and `offset` the letter. The answer has the form of `searchText`.
     #[wasm_bindgen(js_name = findNext)]
     pub fn find_next(
         &self,
         query: &str,
         options: &str,
-        from_section: usize,
-        from_paragraph: usize,
-        from_letter: usize,
+        from: &str,
+        offset: usize,
         forward: bool,
     ) -> Result<String, JsValue> {
         let options =
             serde_json::from_str(options).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let from = (from_section, from_paragraph, from_letter);
-        Ok(self.core.find_next_native(query, options, from, forward))
+        let from = crate::document_core::queries::parse_bookmark_place(from)?;
+        Ok(self
+            .core
+            .find_next_native(query, options, &from, offset, forward))
     }
 
     /// Replaces all places of `findAll`. Returns their number.

@@ -409,22 +409,9 @@ export class FindDialog {
 
     const ih = this.services.getInputHandler();
     if (!ih) return;
-    const pos = ih.getCursorPosition();
-
-    // 역방향 검색 시: 현재 선택 영역의 시작 위치를 기준으로 해야
-    // 현재 매치를 건너뛰고 이전 매치를 찾을 수 있다.
-    let fromSec = pos.sectionIndex;
-    let fromPara = pos.paragraphIndex;
-    let fromChar = pos.charOffset;
-
-    if (!forward && this.currentHit?.found) {
-      fromSec = this.currentHit.sec!;
-      fromPara = this.currentHit.para!;
-      fromChar = this.currentHit.charOffset!;
-    }
-
+    // The last result is still selected. The one before it starts before this selection.
+    const from = (forward || !this.currentHit?.found ? null : ih.getSelection()?.start) ?? ih.getCursorPosition();
     const hadHit = Boolean(this.currentHit?.found);
-    const from = { sectionIndex: fromSec, paragraphIndex: fromPara, charOffset: fromChar };
     const result = this.services.wasm.findNext(query, lastFind.options, from, forward);
 
     if (result.found) {
@@ -511,7 +498,8 @@ export class FindDialog {
     if (ih) {
       ih.executeOperation({ kind: 'snapshot', operationType: 'replaceText', operation: (wasm) => {
         result = applyReplace(wasm);
-        return ih.getCursorPosition();
+        // The next search starts after the new text. It can be shorter than the old one.
+        return { ...ih.getCursorPosition(), charOffset: hit.charOffset! + [...newText].length };
       }});
     } else {
       result = applyReplace(this.services.wasm);

@@ -8,6 +8,7 @@ use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::paragraph::normalize_text_newlines;
 
+use super::bookmark_query::BookmarkPlace;
 use super::search_pattern::{Pattern, SearchOptions};
 
 /// 병적으로 깊은 중첩(손상/악의적 문서)에서 순회가 스택을 태우지 않게 하는 상한.
@@ -347,25 +348,46 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         let pattern = Pattern::letters(query, case_sensitive);
         let from = (from_sec, from_para, from_char);
-        Ok(self.next_place(&pattern, from, forward, include_cells))
+        let place = |hit: &SearchHit| (hit.sec, hit.para, hit.char_offset);
+        let is_next = |hit: &SearchHit| {
+            if forward {
+                place(hit) > from
+            } else {
+                place(hit) < from
+            }
+        };
+        Ok(self.next_place(&pattern, is_next, forward, include_cells))
     }
 
-    /// The next place, or the one before, with the options of `찾기`. `from` is the section, the paragraph and the letter.
-    /// The answer has the form of `search_text_native` with the cells of tables.
+    /// The next place, or the one before, with the options of `찾기`. The caret is at the letter `offset` of `from`. A
+    /// place that starts at the caret is the next one. The answer has the form of `search_text_native` with the cells of
+    /// tables.
     pub fn find_next_native(
         &self,
         query: &str,
         options: SearchOptions,
-        from: (usize, usize, usize),
+        from: &BookmarkPlace,
+        offset: usize,
         forward: bool,
     ) -> String {
-        self.next_place(&Pattern::new(query, options), from, forward, true)
+        // The cells of a table have the same outer paragraph. Their way through the table gives the order.
+        let from = (from.section, from.para, from.cell_path.as_slice(), offset);
+        let is_next = |hit: &SearchHit| {
+            let path = (hit.cell_context.as_ref()).map_or(&[][..], |cell| cell.path.as_slice());
+            let place = (hit.sec, hit.para, path, hit.char_offset);
+            if forward {
+                place >= from
+            } else {
+                place < from
+            }
+        };
+        self.next_place(&Pattern::new(query, options), is_next, forward, true)
     }
 
     fn next_place(
         &self,
         pattern: &Pattern,
-        (from_sec, from_para, from_char): (usize, usize, usize),
+        is_next: impl Fn(&SearchHit) -> bool,
         forward: bool,
         include_cells: bool,
     ) -> String {
@@ -414,27 +436,17 @@ impl DocumentCore {
         }
         let total_match_count = body_hits.len();
 
-        if forward {
-            let after = body_hits.iter().find(|h| {
-                h.sec > from_sec
-                    || (h.sec == from_sec && h.para > from_para)
-                    || (h.sec == from_sec && h.para == from_para && h.char_offset > from_char)
-            });
-            match after {
-                Some(h) => format_search_hit(h, false, total_match_count),
-                None => format_search_hit(body_hits[0], true, total_match_count),
-            }
+        let (found, first) = if forward {
+            (body_hits.iter().find(|hit| is_next(hit)), body_hits[0])
         } else {
-            let before = body_hits.iter().rev().find(|h| {
-                h.sec < from_sec
-                    || (h.sec == from_sec && h.para < from_para)
-                    || (h.sec == from_sec && h.para == from_para && h.char_offset < from_char)
-            });
-            match before {
-                Some(h) => format_search_hit(h, false, total_match_count),
-                None => format_search_hit(body_hits[body_hits.len() - 1], true, total_match_count),
-            }
-        }
+            let last = body_hits[total_match_count - 1];
+            (body_hits.iter().rev().find(|hit| is_next(hit)), last)
+        };
+        format_search_hit(
+            found.copied().unwrap_or(first),
+            found.is_none(),
+            total_match_count,
+        )
     }
 
     /// 문서 전체 검색 (모든 매치 반환)

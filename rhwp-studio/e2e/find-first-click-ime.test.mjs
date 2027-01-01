@@ -17,17 +17,17 @@ await runTest('find first click, IME commit and stable status row',async({page})
  // Pressing and releasing outside the button cancels navigation, including IME.
  for(const forward of [true,false]){
   await setup();const cdp=await page.createCDPSession();await cdp.send('Input.imeSetComposition',{text:'마바',selectionStart:2,selectionEnd:2});
-  await page.evaluate(()=>{const w=window.__wasm;window.__pointerSearchOriginal=w.searchText;window.__pointerSearchCalls=0;w.searchText=function(...args){window.__pointerSearchCalls++;return window.__pointerSearchOriginal.apply(this,args);};});
+  await page.evaluate(()=>{const w=window.__wasm;window.__pointerSearchOriginal=w.findNext;window.__pointerSearchCalls=0;w.findNext=function(...args){window.__pointerSearchCalls++;return window.__pointerSearchOriginal.apply(this,args);};});
   const button=await page.$(`.find-dialog-buttons .dialog-btn:nth-child(${forward?2:1})`);const box=await button.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
   assert.equal(await page.evaluate(()=>window.__pointerSearchCalls),0);assert.equal((await state()).hidden,true);
   // Release outside: no completed click. The next normal click performs the first search.
   await page.mouse.move(1,1);await page.mouse.up();assert.equal(await page.evaluate(()=>window.__pointerSearchCalls),0);await click(forward);assert.equal((await state()).selection.start.charOffset,forward?2:11);assert.equal(await page.evaluate(()=>window.__pointerSearchCalls),1);
-  await page.evaluate(()=>window.__wasm.searchText=window.__pointerSearchOriginal);
+  await page.evaluate(()=>window.__wasm.findNext=window.__pointerSearchOriginal);
  }
  // Actual macOS trace: compositionend/input, then pointerup/mouseup(detail=0),
  // with no pointerdown, mousedown or click reaching the DOM.
  for(const forward of [true,false]){
-  await setup();await page.evaluate(()=>{const w=window.__wasm;window.__releaseSearchOriginal=w.searchText;window.__releaseSearchCalls=0;w.searchText=function(...args){window.__releaseSearchCalls++;return window.__releaseSearchOriginal.apply(this,args);};});
+  await setup();await page.evaluate(()=>{const w=window.__wasm;window.__releaseSearchOriginal=w.findNext;window.__releaseSearchCalls=0;w.findNext=function(...args){window.__releaseSearchCalls++;return window.__releaseSearchOriginal.apply(this,args);};});
   await page.$eval('.find-dialog-input',e=>{e.value='마바';e.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'마바',isComposing:true}));e.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'바'}));e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'바',isComposing:false}));});
   await page.$eval(`.find-dialog-buttons .dialog-btn:nth-child(${forward?2:1})`,e=>{e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,pointerType:'mouse'}));e.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,detail:0}));});
   assert.equal((await state()).count,'검색 결과 4개','orphan mouseup must search on first activation');assert.equal((await state()).hidden,false);assert.equal((await state()).selection.start.charOffset,forward?2:11);assert.equal((await state()).status,'');assert.equal(await page.evaluate(()=>window.__releaseSearchCalls),1);
@@ -40,10 +40,10 @@ await runTest('find first click, IME commit and stable status row',async({page})
   assert.equal(await page.evaluate(()=>window.__releaseSearchCalls),2);
   await click(forward);assert.equal((await state()).selection.start.charOffset,forward?8:5);assert.equal(await page.evaluate(()=>window.__releaseSearchCalls),3);
   const button=await page.$(`.find-dialog-buttons .dialog-btn:nth-child(${forward?2:1})`);await button.focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>window.__releaseSearchCalls),4);assert.equal((await state()).selection.start.charOffset,forward?11:2);
-  await page.evaluate(()=>window.__wasm.searchText=window.__releaseSearchOriginal);
+  await page.evaluate(()=>window.__wasm.findNext=window.__releaseSearchOriginal);
  }
  await setup();await page.$eval('.find-dialog-input',e=>{e.value='마';e.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'마'}));});
- await page.evaluate(()=>{window.__imeSearchCalls=0;const w=window.__wasm,original=w.searchText;w.searchText=function(...args){window.__imeSearchCalls++;return original.apply(this,args);};});
+ await page.evaluate(()=>{window.__imeSearchCalls=0;const w=window.__wasm,original=w.findNext;w.findNext=function(...args){window.__imeSearchCalls++;return original.apply(this,args);};});
  await click(true);assert.equal(await page.evaluate(()=>window.__imeSearchCalls),0);
  await page.$eval('.find-dialog-input',e=>{e.value='마바';e.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'마바'}));e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'마바'}));});
  await page.waitForFunction(()=>document.querySelector('.find-dialog-match-count').textContent==='검색 결과 4개');assert.equal(await page.evaluate(()=>window.__imeSearchCalls),1);assert.equal((await state()).selection.start.charOffset,2);

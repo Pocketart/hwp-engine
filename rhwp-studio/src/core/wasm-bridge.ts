@@ -44,6 +44,7 @@ import { parseCanvasKitDocumentPreflight } from './canvaskit-document-preflight'
 import { LayerResourceStore } from './layer-resource-store';
 import { readScreenPageChanges, type ScreenPageChanges } from './screen-page-changes';
 import { ScreenQueryCache } from './screen-query-cache';
+import { placeOfCaret } from './find-text.ts';
 import { ScreenLayerCache } from './screen-layer-cache';
 import { readCanvasLayerTree, readLayerTreeTransport, type LayerTreeExportOptions } from './layer-tree-transport';
 import {
@@ -5163,9 +5164,9 @@ export class WasmBridge {
     return this.doc ? JSON.parse(this.doc.findAll(query, JSON.stringify(options))) : [];
   }
 
-  /** The next place in the text and in its tables, or the one before. */
-  findNext(query: string, options: import('./find-text').FindOptions, from: { sectionIndex: number; paragraphIndex: number; charOffset: number }, forward: boolean): import('./types').SearchResult {
-    return this.doc ? JSON.parse(this.doc.findNext(query, JSON.stringify(options), from.sectionIndex, from.paragraphIndex, from.charOffset, forward)) : { found: false };
+  /** The next place in the text and in its tables, or the one before. A place that starts at the caret is the next one. */
+  findNext(query: string, options: import('./find-text').FindOptions, from: import('./types').DocumentPosition, forward: boolean): import('./types').SearchResult {
+    return this.doc ? JSON.parse(this.doc.findNext(query, JSON.stringify(options), JSON.stringify(placeOfCaret(from)), from.charOffset, forward)) : { found: false };
   }
 
   /** Replaces all places of `findAll`. Returns their number. */

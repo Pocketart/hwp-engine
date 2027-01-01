@@ -1,6 +1,7 @@
 /** All places of a text in the document, for the panel with the results. */
 import type { WasmBridge } from './wasm-bridge';
-import type { CellPathEntry, SearchHit } from './types';
+import type { CellPathEntry, ControlPlace, DocumentPosition, SearchHit } from './types';
+import { hyperlinkTarget } from './hyperlink.ts';
 
 /** A place in a note, a header or a footer. The engine has another function for these. */
 export interface NoteHit { area: 'footnote' | 'endnote' | 'header' | 'footer'; sec: number; para: number; cellPath: CellPathEntry[]; charOffset: number; length: number }
@@ -21,6 +22,11 @@ const pathOf = (hit: Hit): CellPathEntry[] | undefined => {
   const cell = hit.area ? undefined : hit.cellContext;
   return cell && [{ controlIndex: cell.ctrlIdx, cellIndex: cell.cellIdx, cellParaIndex: cell.cellPara }];
 };
+
+/** The paragraph of the caret, for `findNext`. In a caption, the search goes on from the paragraph of the object. */
+export function placeOfCaret(caret: DocumentPosition): ControlPlace {
+  try { return hyperlinkTarget(caret); } catch { return { section: caret.sectionIndex, para: caret.parentParaIndex ?? caret.paragraphIndex, cellPath: [] }; }
+}
 
 /** Are both results in the same paragraph? */
 export const samePlace = (a: Hit, b: Hit): boolean => a.area === b.area && a.sec === b.sec && a.para === b.para && JSON.stringify(pathOf(a)) === JSON.stringify(pathOf(b));

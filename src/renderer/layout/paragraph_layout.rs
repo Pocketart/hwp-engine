@@ -12645,8 +12645,10 @@ impl LayoutEngine {
                     });
                 }
 
-                // 빈 필드 안내문 (활성 필드가 아닐 때만)
-                if is_empty && !is_active && start_in_line {
+                // The guide text of a field without content, if the cursor is not in the field. A table or a picture in the
+                // field is content too.
+                let has_object = fr.inner_slot_count > 0;
+                if is_empty && !has_object && !is_active && start_in_line {
                     if let Some(guide) = field.guide_text() {
                         let mut guide_style = base_style.clone();
                         guide_style.color = 0x0000FF; // BGR: 빨간색

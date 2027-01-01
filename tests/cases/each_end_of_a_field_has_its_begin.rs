@@ -2,6 +2,7 @@
 //! with the end of a field that is not open. So after each command that moves, copies or deletes paragraphs, each begin
 //! has one end in its own list, and no other list has an end of it. The test looks at the document and at the files.
 #![cfg(not(target_arch = "wasm32"))]
+use nothing_lost::lost_letters::{hidden, rest};
 use nothing_lost::{open, proof, Pages};
 use rhwp::document_core::{TableToText, TextToTable};
 use rhwp::model::control::Control;
@@ -585,5 +586,30 @@ fn without_the_first_paragraph_the_file_has_no_end() {
         let file =
             HwpDocument::from_bytes(&doc.export_hwp_with_adapter_snapshot().unwrap()).unwrap();
         assert!(fields_of(file.document(), true, name) < count, "{name}");
+    }
+}
+
+/// The guide text of a field is for a field without content. A table is content, also if the field has no letter. With the
+/// guide text, the letters after the table were right of the page.
+#[test]
+fn a_field_with_only_a_table_shows_no_guide_text() {
+    let mut doc = open("samples/issue8778/36495398-split-row-segments-reduced.hwpx");
+    let before = hidden(&doc, true);
+    // The field begins before the table and ends after the next one. The copy gets its end after the first table.
+    doc.copy_selection_native(1, 3, 0, 4, 0).unwrap();
+    doc.paste_internal_native(1, 10, 15).unwrap();
+    let paragraph = &doc.document().sections[1].paragraphs[11];
+    let [range] = paragraph.field_ranges.as_slice() else {
+        panic!("the field of the copy has no end");
+    };
+    assert_eq!((range.end_char_idx, range.inner_slot_count), (0, 1));
+    let text = "Đề xuất dự án: Việt Nam, Nguyễn, ữ ợ ẵ";
+    doc.insert_text_native(1, 11, 12, text).unwrap();
+    for file in [doc.export_hwpx_native().unwrap(), doc.export_hwp().unwrap()] {
+        let opened = HwpDocument::from_bytes(&file).unwrap();
+        for (doc, name) in [(&doc, "the screen"), (&opened, "a file")] {
+            let lost = rest(&before, &hidden(doc, true));
+            assert!(lost.is_empty(), "{name}: nobody can see {lost:?}");
+        }
     }
 }

@@ -4128,6 +4128,9 @@ impl DocumentCore {
         if self.needs_bin_data_pruning(&projected, false) {
             self.prune_edit_orphaned_bin_data(projected.to_mut(), false);
         }
+        if super::field_ends::has_ends_without_begin(&projected) {
+            super::field_ends::remove_ends_without_begin_from(projected.to_mut());
+        }
         if let Cow::Owned(copy) = &mut projected {
             crate::diagnostics::file_counters::record_document_copied();
             self.keep_tracked_sources(copy);

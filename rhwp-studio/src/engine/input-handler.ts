@@ -7,7 +7,7 @@ import { showToast } from '@/ui/toast';
 import { t } from '@/i18n/index';
 import { contentsAt } from '@/core/contents-place';
 import { WasmBridge } from '@/core/wasm-bridge';
-import type { BodyParagraphAddress } from '@/core/canvas-metric-session';
+import type { BodyParagraphAddress, EditedParagraph } from '@/core/canvas-metric-session';
 import { isCharFormatError, CharFormatRecoveryError } from '@/core/char-format-error';
 import { EventBus } from '@/core/event-bus';
 import { CursorState } from './cursor';
@@ -3744,7 +3744,7 @@ export class InputHandler {
   }
 
   /** 편집 후 처리: 재렌더링 + 캐럿 갱신 */
-  private afterEdit(flushDeferredPagination = true, bodyParagraph?: BodyParagraphAddress): void {
+  private afterEdit(flushDeferredPagination = true, editedParagraph?: EditedParagraph): void {
     this.pendingTextEditDamage = null;
     if (flushDeferredPagination) {
       this.flushDeferredPaginationIfNeeded('before-full-edit', false);
@@ -3761,12 +3761,14 @@ export class InputHandler {
     // undo/redo 경로가 이미 같은 이유로 이 루틴을 부른다.
     this.clearTableResizeRuntimeCache();
     this.eventBus.emit('document-mutated', 'input-handler-edit');
-    this.eventBus.emit('document-changed', undefined, bodyParagraph);
+    this.eventBus.emit('document-changed', undefined, editedParagraph);
     this.updateCaret();
   }
 
   /** 국소 텍스트 편집으로 바뀐 페이지 canvas를 갱신한다. */
-  private afterPageLocalEdit(bodyParagraph?: BodyParagraphAddress): void {
+  private afterPageLocalEdit(editedParagraph?: EditedParagraph): void {
+    const [bodyParagraph, cellParagraph] = editedParagraph?.cellPath === undefined
+      ? [editedParagraph] : [undefined, editedParagraph];
     const { affectedPageIndex, focusedPagePatch, documentPaginationPending } = this.pendingTextEditDamage ?? {};
     this.pendingTextEditDamage = null;
     if (this.flushDeferredPaginationForCellOverflow()) return;
@@ -3787,6 +3789,7 @@ export class InputHandler {
         pageIndex,
         reason: 'text-edit',
         ...(bodyParagraph ? { bodyParagraph } : {}),
+        ...(cellParagraph ? { cellParagraph } : {}),
         ...(focusedPagePatch?.pageIndex === pageIndex ? { focusedPagePatch } : {}),
       });
     } else {
@@ -3995,7 +3998,7 @@ export class InputHandler {
     boundaryHandled = false,
   ): void {
     if (boundaryHandled) {
-      this.afterEdit(false, this.editedBodyParagraph(commandType, beforePos, afterPos, pageLocalOptions));
+      this.afterEdit(false, this.editedParagraph(commandType, beforePos, afterPos, pageLocalOptions));
       return;
     }
     const policy = requested ?? fallback;
@@ -4013,30 +4016,34 @@ export class InputHandler {
         return;
       case 'auto':
       default: {
-        const bodyParagraph = this.editedBodyParagraph(commandType, beforePos, afterPos, pageLocalOptions);
+        const edited = this.editedParagraph(commandType, beforePos, afterPos, pageLocalOptions);
         if (this.shouldUsePageLocalRefresh(commandType, beforePos, afterPos, pageLocalOptions)) {
-          this.afterPageLocalEdit(bodyParagraph);
+          this.afterPageLocalEdit(edited);
         } else {
-          this.afterEdit(bodyParagraph === undefined, bodyParagraph);
+          const inBody = edited !== undefined && edited.cellPath === undefined;
+          this.afterEdit(!inBody, edited);
         }
       }
     }
   }
 
-  /** 한 본문 문단의 짧은 텍스트 편집이면 그 문단의 글꼴 요구만 대조할 수 있다. */
-  private editedBodyParagraph(
+  /** The paragraph of a short edit. Only its letters can need a new font or a new width. */
+  private editedParagraph(
     commandType: string,
     before: DocumentPosition,
     after: DocumentPosition,
     options: PageLocalTextEditOptions,
-  ): BodyParagraphAddress | undefined {
+  ): EditedParagraph | undefined {
     const { beforePageIndex, afterPageIndex, insertedText, deleteCount } = options;
-    const { bodyParagraph: paragraph, affectedPageIndex } = this.pendingTextEditDamage ?? {};
+    const { bodyParagraph, cellParagraph, affectedPageIndex } = this.pendingTextEditDamage ?? {};
+    const paragraph: EditedParagraph | undefined = bodyParagraph ?? cellParagraph;
+    const inBody = before.parentParaIndex === undefined;
     // 한 문단의 글꼴 요구는 캐럿이 쪽을 넘어도 같다. 엔진이 영향 쪽을 확정한 경우에는 쪽도 대조한다.
-    if (!paragraph || paragraph.sectionIndex !== before.sectionIndex || paragraph.paragraphIndex !== before.paragraphIndex
+    if (!paragraph || (paragraph.cellPath === undefined) !== inBody || paragraph.sectionIndex !== before.sectionIndex
+      || paragraph.paragraphIndex !== (inBody ? before.paragraphIndex : before.parentParaIndex)
       || typeof beforePageIndex !== 'number' || typeof afterPageIndex !== 'number'
       || (affectedPageIndex !== undefined && (affectedPageIndex !== beforePageIndex || affectedPageIndex !== afterPageIndex))
-      || before.parentParaIndex !== undefined || before.isTextBox || after.isTextBox
+      || before.isTextBox || after.isTextBox
       || this.isFormMode() || this.f11Field || this.pendingCharShape
       || !isPageLocalTextEditCommand(commandType, before, after, { insertedText, deleteCount })) return;
     try {

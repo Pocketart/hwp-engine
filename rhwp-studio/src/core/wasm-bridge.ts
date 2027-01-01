@@ -12,7 +12,7 @@ import { CanvasFontResolutions } from './canvas-font-resolutions';
 import { MetafileFontSession, type MetafileFontDocument } from './metafile-font-session';
 import { releaseHostLayoutPrograms, hostFontLayoutEnabled, hasHostFontProvider, prepareHostFontCatalog, getHostFontState, getLocalFontState, localFontFaceKey, resolveRendererLocalFontCandidates, type LocalFontRecord } from './local-fonts';
 import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-requests';
-import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric-session';
+import type { CanvasMetricDocument, EditedParagraph } from './canvas-metric-session';
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
 import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
@@ -363,7 +363,7 @@ export class WasmBridge {
 
   async prepareCanvasMetrics(
     backend: string, isCurrent: () => boolean = () => true, editedPage: number | null = null,
-    bodyParagraph?: BodyParagraphAddress,
+    paragraph?: EditedParagraph,
   ): Promise<boolean> {
     if (editedPage === null || backend !== 'canvas2d') this.pageHostFontRequests = undefined;
     const doc = this.openDoc;
@@ -373,11 +373,14 @@ export class WasmBridge {
     const webFontHost = backend === 'canvas2d' && !hasHostFontProvider() ? getHostFontState().generation : null;
     const prepared = this.preparedWebCanvasFonts;
     const metricDoc = this.canvasMetricDocument();
-    if (bodyParagraph && webFontHost !== null
+    const covered = ({ sectionIndex, paragraphIndex, cellPath }: EditedParagraph) => cellPath === undefined
+      ? metricDoc?.canvasMetricsCoverBodyParagraph?.(documentGeneration, fonts, sectionIndex, paragraphIndex)
+      : metricDoc?.canvasMetricsCoverCellParagraph?.(documentGeneration, fonts, sectionIndex, paragraphIndex, cellPath);
+    if (paragraph && webFontHost !== null
       && prepared?.document === documentGeneration && prepared.fonts === fonts && prepared.host === webFontHost
-      && document.fonts.status === 'loaded' && current()
-      && metricDoc?.canvasMetricsCoverBodyParagraph?.(documentGeneration, fonts,
-        bodyParagraph.sectionIndex, bodyParagraph.paragraphIndex)) {
+      && document.fonts.status === 'loaded' && current() && covered(paragraph)
+      // A new letter can be the first one that needs a font program of this computer.
+      && !(this.canvasMetrics.takeSupplied() && this.prepareOpenTypePrograms())) {
       // The edit only changed text in a paragraph whose font needs are already supplied.
       return false;
     }
@@ -419,27 +422,33 @@ export class WasmBridge {
       }
       // Browser-local programs own the common portable advances on both renderers.
       // Canvas2D supplemental metrics remain a separate, screen-only contract.
-      if (!hasHostFontProvider()) {
-        const otfDoc = doc as unknown as NativePuaFontDocument | null;
-        otfDoc?.prepareNativeOtfFonts?.(raw => {
-          const request = JSON.parse(raw) as {family: string; source_ttf?: boolean};
-          return declaredOpenTypeProgram(request.family, Boolean(request.source_ttf));
-        });
-      }
+      if (!hasHostFontProvider()) this.prepareOpenTypePrograms();
     }
+    this.canvasMetrics.takeSupplied();
     if (!metricDoc || !current()) return false;
     const changed = await this.canvasMetrics.prepare(metricDoc,
       { document: this._documentGeneration, fonts: this.canvasFontGeneration }, backend,
       current, () => document.fonts.ready, () => {
         const context = document.createElement('canvas').getContext('2d');
         return context ? this.hostCanvasFonts.measurementContext(context) : null;
-      });
+      },
+      // A host loads the fonts that the pages ask for only after an edit.
+      webFontHost === null ? undefined : () => document.fonts.status === 'loaded');
     if (changed) this.pageHostFontRequests = undefined;
     if (webFontHost !== null && webFontHost === getHostFontState().generation && current()
       && fonts === this.canvasFontGeneration && this.canvasMetrics.prepared) {
       this.preparedWebCanvasFonts = { document: documentGeneration, fonts, host: webFontHost };
     }
     return changed;
+  }
+
+  /** Gives the engine the loaded font programs that its letters need. True: a program changed the layout. */
+  private prepareOpenTypePrograms(): boolean {
+    const doc = this.openDoc as unknown as NativePuaFontDocument | null;
+    return doc?.prepareNativeOtfFonts?.(raw => {
+      const request = JSON.parse(raw) as {family: string; source_ttf?: boolean};
+      return declaredOpenTypeProgram(request.family, Boolean(request.source_ttf));
+    }) === true;
   }
 
   /** Does the first layout of a new document one time, with the widths of the browser if they are available. */

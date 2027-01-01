@@ -229,7 +229,7 @@ test('body edit results drive Studio repaint and pagination scheduling', async (
   });
   try {
     const { InputHandler } = await vite.ssrLoadModule('/src/engine/input-handler.ts');
-    const { replaceBodyTextWithMutationEffects, TextMutationEffectAccumulator } =
+    const { insertTextWithMutationEffects, replaceBodyTextWithMutationEffects, TextMutationEffectAccumulator } =
       await vite.ssrLoadModule('/src/engine/command.ts');
     const settled = { ok: true, charOffset: 11, documentPaginationPending: false, flowChanged: false };
     function handlerFor(result: Record<string, unknown>, caretPage: number | null, pending = false) {
@@ -298,6 +298,33 @@ test('body edit results drive Studio repaint and pagination scheduling', async (
         const payload = events.find(([type]) => type === 'document-page-invalidated')?.[1] as
           {bodyParagraph?: {sectionIndex: number; paragraphIndex: number}};
         assert.deepEqual(payload.bodyParagraph, expected ? { sectionIndex: 0, paragraphIndex: 7 } : undefined, label);
+      }
+    });
+
+    await t.test('an edit in a cell names the paragraph of the cell, in a small and in a full repaint', () => {
+      const end = { ...baseCellPos, charOffset: 4 };
+      const options = { insertedText: '가', beforePageIndex: 2, afterPageIndex: 2 };
+      const cellParagraph = { sectionIndex: 0, paragraphIndex: 2, cellPath: JSON.stringify(baseCellPos.cellPath) };
+      for (const [label, grows, field, expected] of [
+        ['in the cell', false, false, cellParagraph],
+        ['the cell grows', true, false, cellParagraph],
+        ['a field', false, true, undefined],
+      ] as const) {
+        const { handler } = handlerFor(settled, 2);
+        const emitted: unknown[][] = [];
+        handler.eventBus.emit = (...args: unknown[]) => emitted.push(args);
+        handler.flushDeferredPaginationForCellOverflow = () => false;
+        handler.flushDeferredPaginationIfNeeded = () => {};
+        handler.wasm.getFieldInfoAt = () => ({ inField: field });
+        handler.wasm.insertTextInCellDeferredPagination = () =>
+          ({ ok: true, charOffset: 4, paginationDeferred: !grows, cellFlowChanged: grows });
+        const effects = insertTextWithMutationEffects(handler.wasm, baseCellPos, '가');
+        const boundary = handler.prepareTextMutationBeforeCursor(effects);
+        handler.refreshAfterOperation(undefined, 'auto', 'insertText', baseCellPos, end, options, boundary);
+        assert.deepEqual(emitted.at(-1), grows
+          ? ['document-changed', undefined, expected]
+          : ['document-page-invalidated', { pageIndex: 2, reason: 'text-edit', ...(expected ? { cellParagraph: expected } : {}) }],
+        label);
       }
     });
 

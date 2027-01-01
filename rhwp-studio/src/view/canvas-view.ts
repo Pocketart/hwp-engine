@@ -2,7 +2,7 @@ import { WasmBridge } from '@/core/wasm-bridge';
 import { CanvasMetricRecovery } from '@/core/canvas-metric-recovery';
 import { mergeFocusedPagePatches } from '@/core/local-text-replace-result';
 import { EventBus } from '@/core/event-bus';
-import type { BodyParagraphAddress } from '@/core/canvas-metric-session';
+import type { EditedParagraph } from '@/core/canvas-metric-session';
 import type { PageInfo, PageLayerTree } from '@/core/types';
 import { VirtualScroll } from './virtual-scroll';
 import { CanvasPool } from './canvas-pool';
@@ -88,10 +88,10 @@ function isDocumentIndex(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 }
 
-function readBodyParagraphAddress(value: unknown): BodyParagraphAddress | undefined {
-  const { sectionIndex, paragraphIndex } = (value ?? {}) as Partial<BodyParagraphAddress>;
+function readEditedParagraph(value: unknown): EditedParagraph | undefined {
+  const { sectionIndex, paragraphIndex, cellPath } = (value ?? {}) as Partial<EditedParagraph>;
   if (isDocumentIndex(sectionIndex) && isDocumentIndex(paragraphIndex)) {
-    return { sectionIndex, paragraphIndex };
+    return { sectionIndex, paragraphIndex, ...(typeof cellPath === 'string' ? { cellPath } : {}) };
   }
   return undefined;
 }
@@ -266,11 +266,11 @@ export class CanvasView {
       eventBus.on('document-page-invalidated', (payload) => {
         void this.refreshInvalidatedPageForMutation(payload);
       }),
-      eventBus.on('document-changed', (reason, bodyParagraph) => {
+      eventBus.on('document-changed', (reason, editedParagraph) => {
         // document-agent는 host 응답 전 strict render를 이미 완료한다. 나머지 observer에는
         // commit event를 전달하되 CanvasView만 같은 revision을 두 번 그리지 않는다.
         if (reason === 'document-agent-rendered') return;
-        void this.refreshPagesForMutation(bodyParagraph);
+        void this.refreshPagesForMutation(editedParagraph);
       }),
       eventBus.on('document-view-changed', () => {
         void this.refreshPagesForRevision();
@@ -485,10 +485,10 @@ export class CanvasView {
     this.refreshPages();
   }
 
-  private async refreshPagesForMutation(bodyParagraph?: unknown): Promise<void> {
+  private async refreshPagesForMutation(edited?: unknown): Promise<void> {
     const paragraph = !this.rendererSelectionPending && !this.fullMutationRefreshPending
       && this.pendingPageMutationRefreshes.length === 0
-      ? readBodyParagraphAddress(bodyParagraph) : undefined;
+      ? readEditedParagraph(edited) : undefined;
     this.fullMutationRefreshPending = true;
     await this.refreshPendingMutations(null, paragraph);
   }
@@ -518,14 +518,14 @@ export class CanvasView {
   private async refreshInvalidatedPageForMutation(payload: unknown): Promise<void> {
     this.pendingPageMutationRefreshes.push(payload);
     // A superseded render may still owe font discovery for a different page.
-    const edit = payload as { reason?: unknown; bodyParagraph?: Partial<BodyParagraphAddress> } | null;
+    const edit = payload as { reason?: unknown; bodyParagraph?: unknown; cellParagraph?: unknown } | null;
     const editedPage = !this.rendererSelectionPending && !this.fullMutationRefreshPending && edit?.reason === 'text-edit'
       ? this.pageIndexFromPayload(payload) : null;
-    const paragraph = editedPage !== null ? readBodyParagraphAddress(edit?.bodyParagraph) : undefined;
+    const paragraph = editedPage !== null ? readEditedParagraph(edit?.bodyParagraph ?? edit?.cellParagraph) : undefined;
     await this.refreshPendingMutations(editedPage, paragraph);
   }
 
-  private async refreshPendingMutations(editedPage: number | null = null, paragraph?: BodyParagraphAddress): Promise<void> {
+  private async refreshPendingMutations(editedPage: number | null = null, paragraph?: EditedParagraph): Promise<void> {
     const selected = await this.selectMutationRevision(editedPage, paragraph);
     if (this.disposed || !selected || !this.rendererSession.isCurrent(selected.selection)) return;
     // Renderer selection can supersede an earlier request before its pages are painted.
@@ -555,7 +555,7 @@ export class CanvasView {
     this.scheduleTextEditRefreshFrame();
   }
 
-  private async selectMutationRevision(editedPage: number | null = null, paragraph?: BodyParagraphAddress): Promise<PreparedRevision | null> {
+  private async selectMutationRevision(editedPage: number | null = null, paragraph?: EditedParagraph): Promise<PreparedRevision | null> {
     if (this.disposed) return null;
     // 이전 편집의 quiet 재선택이 새 mutation의 metrics await를 선점하지 않게 한다.
     this.cancelAutoRendererReselection();
@@ -570,7 +570,7 @@ export class CanvasView {
     return selected;
   }
 
-  private scheduleAutoRendererReselection(editedPage: number | null = null, paragraph?: BodyParagraphAddress): void {
+  private scheduleAutoRendererReselection(editedPage: number | null = null, paragraph?: EditedParagraph): void {
     this.cancelAutoRendererReselection();
     const epoch = this.rendererSelectionEpoch;
     this.autoRendererReselectionTimer = setTimeout(() => {
@@ -592,7 +592,7 @@ export class CanvasView {
     this.autoRendererReselectionTimer = null;
   }
 
-  private async selectNextDocumentRevision(resetResources = true, editedPage: number | null = null, paragraph?: BodyParagraphAddress): Promise<PreparedRevision | null> {
+  private async selectNextDocumentRevision(resetResources = true, editedPage: number | null = null, paragraph?: EditedParagraph): Promise<PreparedRevision | null> {
     if (this.disposed) return null;
     this.zoomRefreshRequired = this.viewportManager.cancelPendingZoomRaster() || this.zoomRefreshRequired;
     const epoch = ++this.rendererSelectionEpoch;
@@ -609,7 +609,7 @@ export class CanvasView {
     epoch: number,
     resolve: () => Promise<RendererSessionSelection | null>,
     editedPage: number | null = null,
-    paragraph?: BodyParagraphAddress,
+    paragraph?: EditedParagraph,
   ): Promise<PreparedRevision | null> {
     this.rendererSelectionPending = true;
     const current = () => !this.disposed && epoch === this.rendererSelectionEpoch;

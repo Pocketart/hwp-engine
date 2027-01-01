@@ -1,7 +1,6 @@
 // The documents for the work, and the photos that go into them. The photos come from a fixed seed, so they are not in the repository.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { ROOT } from '../browser.mjs'
 import { engineOf } from './reader.mjs'
@@ -21,7 +20,16 @@ export const DOCUMENTS = {
   insurance: samples('public/01_(중소벤처기업부_공고_제2026-710호)_2027년_소상공인_고용보험료_지원사업_공고.hwp', 8),
   form: samples('public/11_별첨1_2027년_모두의_창업_프로젝트_멘토기관_증빙서류양식.hwp', 5),
 }
-const FOLDER = path.join(os.tmpdir(), 'rocket-hwp-work')
+/** Not the folder of the system for temporary files: a program that cleans it also deletes the files of a test that runs. */
+const FOLDER = path.join(ROOT, 'output/work')
+const own = []
+process.once('exit', () => { for (const file of own) fs.rmSync(file, { force: true }) })
+/** A place for a file that only this process needs. */
+export function fileFor(name) {
+  fs.mkdirSync(FOLDER, { recursive: true })
+  own.push(path.join(FOLDER, `${process.pid}-${name}`))
+  return own.at(-1)
+}
 
 /** Makes photos in a page of the browser: gradients, shapes and noise, so that their files are as large as those of a camera. */
 export async function photosOf(page, count, width = 1600, height = 1200, seed = 3) {
@@ -74,7 +82,7 @@ export const signOf = (bytes) => createHash('sha1').update(bytes).digest('hex').
  * The engine of the repository makes it if the one of `folder` has no function for a picture in a cell.
  */
 export async function photoFile(folder, photos, { rows, columns, empty, caption, file, before }) {
-  const made = path.join(FOLDER, `photos-${process.pid}.hwp`)
+  const made = fileFor('photos.hwp')
   let m = await engineOf(folder)
   if (!m.HwpDocument.prototype.insertInlinePicture) m = await engineOf(path.join(ROOT, 'pkg'))
   const d = new m.HwpDocument(fs.readFileSync(file.path))
@@ -90,7 +98,6 @@ export async function photoFile(folder, photos, { rows, columns, empty, caption,
     d.insertInlinePicture(0, paraIdx, JSON.stringify([{ controlIndex: controlIdx, cellIndex: i, cellParaIndex: 0 }]), 0, bytes, wide, Math.round((wide * h) / w), type, '')
     d.insertTextInCell(0, paraIdx, controlIdx, i, 1, 0, caption(i + 1))
   }
-  fs.mkdirSync(FOLDER, { recursive: true })
   fs.writeFileSync(made, d.exportHwp())
   d.free()
   return { path: made, pages: file.pages }

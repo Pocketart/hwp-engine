@@ -82,8 +82,8 @@ node scripts/writing.mjs                               # the documents, see WRIT
   at the end. On another system, install them. If a test needs one more font, add it there in its own folder, with a
   README, its source and its licence. The licence must permit copies.
 - `npm run e2e -- work-` does the work of a person: paragraphs, formats, tables and photos in existing documents of `samples`. It uses the
-  scenes of the benchmark, but shorter. It compares each saved document with what it must be, and it counts the pages and the calls to
-  the engine for each key. `the_work_of_a_person_loses_nothing` does the same work in the engine. If you change a text or a place in
+  scenes of the benchmark, but shorter. It compares each saved document with what it must be, looks for hidden texts and for texts on
+  other texts, and counts the calls to the engine for each key. `the_work_of_a_person_loses_nothing` does the same work in the engine. If you change a text or a place in
   `measure/work/scenes.mjs`, run `node measure/work/scenes.mjs --json > tests/fixtures/work/scenes.json`.
 - `rhwp-studio/e2e/known-failures.txt` has the browser tests that failed before, with the reason. The command fails for each
   other failure.
@@ -204,6 +204,7 @@ cargo run --profile release-test --example edits -- lost 3 samples --pages 8 --v
 **HWP for Mac.** `tools/hancom_mac/times.py` measures common edits in Hancom's program on a Mac, and `measure/results/hancom-mac.json`
 has the results. They are a fixed baseline for HWP 12.30.0. Repeat them only for a new version of HWP or a new edit, and then with `--only`.
 The script needs the screen and the keyboard for about 25 minutes. The case `program` does the same edits with the engine.
+`tools/hancom_mac/work.py measure/results/hancom-mac-work.json` does the work of a person in the same way, and it can do single parts.
 
 **Tables and charts** of README.md and docs/BENCHMARKS.md. `--save` makes them from the saved results. Never change them by hand. Each result
 has two charts: the times in ms, and `NAME-faster` with bars such as "2.8x faster". Both have a logarithmic scale with labels, also when all

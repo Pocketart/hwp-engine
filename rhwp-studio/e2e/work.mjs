@@ -2,8 +2,8 @@
  * Plays the realistic work of measure/work in the editor: the scenes of the benchmark, but shorter. Each part compares the saved
  * document with what it must be: each letter, each format, each table and each picture, and each new letter must be on a page.
  *
- * The time says nothing on a busy computer. So the tests count the work for each key: the pages that the editor paints, and the
- * calls to the engine. Both must be as small in a report of 252 pages as in a short letter.
+ * The time says nothing on a busy computer. So the tests count the work for each key: the calls to the engine, and those of them
+ * that draw a page. Both must be as small in a report of 252 pages as in a short letter.
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,7 @@ const KNOWN = [
   'keep the exact size and the font of the Latin letters of a table that comes from another document',
   'divide a table of three pages that comes from another document. Its end is below the paper',
   'paste a table into a cell. The cell does not grow, and the table covers its text',
+  'move the text below a table in a cell when this table grows. Both texts are at the same place',
   'show all of a table of a full page in a cell. Its end is below the paper',
   'leave the caret in the cell after Delete removes a photo. The caret goes below the table',
 ];
@@ -36,10 +37,12 @@ const KNOWN = [
 /** Counts the work of the page while a part types. */
 async function count(page) {
   await page.evaluate(() => {
-    const work = (window.__work = { calls: 0 });
+    const work = (window.__work = { calls: 0, pages: 0 });
+    // The editor draws a page in some layers, and the text is in the layer `flow`.
+    const draws = /^render(Viewport)?Page(Patch)?ToCanvas/;
     for (const [name, one] of Object.entries(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(window.__wasm.doc)))) {
       if (typeof one.value !== 'function' || name === 'constructor') continue;
-      Object.getPrototypeOf(window.__wasm.doc)[name] = function (...values) { work.calls++; return one.value.apply(this, values); };
+      Object.getPrototypeOf(window.__wasm.doc)[name] = function (...values) { work.calls++; if (draws.test(name) && (values[3] ?? 'flow') === 'flow') work.pages++; return one.value.apply(this, values); };
     }
   });
 }
@@ -57,9 +60,9 @@ export async function testWork(...names) {
       await count(page);
       const most = { pages: 0, calls: 0 };
       const result = await play(part, { me, folder: pkg, size: 'short', work: async (act) => {
-        const before = await page.evaluate(() => ({ calls: window.__work.calls, pages: window.__watch.painted }));
+        const before = await page.evaluate(() => ({ ...window.__work }));
         const keys = await act();
-        const after = await page.evaluate(() => ({ calls: window.__work.calls, pages: window.__watch.painted }));
+        const after = await page.evaluate(() => ({ ...window.__work }));
         for (const kind of Object.keys(most)) most[kind] = Math.max(most[kind], (after[kind] - before[kind]) / keys);
         return keys;
       } });
@@ -69,6 +72,7 @@ export async function testWork(...names) {
       const fresh = result.cannot.filter((text) => !KNOWN.includes(text));
       assert(!fresh.length, `${name}: the editor does all that it did before${fresh.map((text) => `\n    It cannot ${text}`).join('')}`);
       assert(!errors.length, `${name}: the page has no error ${errors.join(' ')}`);
+      assert(!most.calls || most.pages, `${name}: the test sees how the editor draws a page`);
       for (const [kind, limit] of Object.entries(LIMITS)) assert(most[kind] <= limit, `${name}: one key needs ${most[kind].toFixed(1)} ${kind}, and at most ${limit}`);
       await close();
     }

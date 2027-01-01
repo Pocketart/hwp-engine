@@ -135,7 +135,7 @@ async function writeCell(c) {
   await c.me.press('End')
   const text = await c.type('letter', `\n${TEXTS.korean.slice(0, c.rate > 1 ? 1 : c.pick(3, 1)).join('').trimEnd()}\n${TEXTS.english[c.full ? 2 : 4].trimEnd()}`)
   c.change(typedAt(cell, text, true))
-  await c.keep('a cell of the form')
+  await c.keep('a cell of the form', { over: 'move the text below a table in a cell when this table grows. Both texts are at the same place' })
 }
 async function writeColumns(c) {
   const { english, korean } = PLACES.exam
@@ -630,7 +630,7 @@ async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, ot
   if (inside) {
     const { start, top: now } = await me.find(before)
     covered = now - top < 60
-    if (covered) c.cannot('paste a table into a cell. The cell does not grow, and the table covers its text')
+    if (covered) c.cannot(COVERED)
     await me.click(start.x + 20, start.y + (covered ? 40 : -26))
     await me.press('Home')
   } else if (count > 1) await caretAt(c, text, nth, count)
@@ -646,12 +646,13 @@ async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, ot
   })
   for (let i = 0; i < 2; i++) await c.step('undo', () => me.press('z', 'mod'), { limit: 60000 })
   for (let i = 0; i < 2; i++) await c.step('redo', () => me.press('z', 'mod', 'shift'), { limit: 60000 })
-  await c.keep(`the paste of ${what}`, { empty: false, seen: !covered, cut: inside ? 'show all of a table of a full page in a cell. Its end is below the paper' : other && long && 'divide a table of three pages that comes from another document. Its end is below the paper', known: other ? [[FOREIGN, LOOSE], [NOTES, { ...LOOSE, letters: true }], [RAISED, { ...LOOSE, letters: true, raised: false }], [LATIN, { ...LOOSE, letters: true, raised: false, exact: false }]] : [] })
+  await c.keep(`the paste of ${what}`, { empty: false, seen: !covered, over: inside && COVERED, cut: inside ? 'show all of a table of a full page in a cell. Its end is below the paper' : other && long && 'divide a table of three pages that comes from another document. Its end is below the paper', known: other ? [[FOREIGN, LOOSE], [NOTES, { ...LOOSE, letters: true }], [RAISED, { ...LOOSE, letters: true, raised: false }], [LATIN, { ...LOOSE, letters: true, raised: false, exact: false }]] : [] })
 }
 const LOOSE = { borders: false, sizes: false, places: false, fills: false }
 const LATIN = 'keep the exact size and the font of the Latin letters of a table that comes from another document'
 const RAISED = 'keep superscript letters of a table that comes from another document'
 const NOTES = 'keep the notes of a text that comes from another document. Each note becomes a new line'
+const COVERED = 'paste a table into a cell. The cell does not grow, and the table covers its text'
 const FOREIGN = 'keep the lines, widths, fills and places of the cells of a table that comes from another document'
 /** The paragraph of a table in a file, as the clipboard has it. */
 const copyOf = async (c, file, text) => { const { para } = tableWith(await c.contentOf(file), text); return [{ ...para, text: '', runs: [] }] }

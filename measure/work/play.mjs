@@ -1,11 +1,10 @@
 // Plays one part of the work: it takes the time of each step, and then compares each saved document with what it must be.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
+import { fileFor } from './documents.mjs'
 import { textOf } from './keys.mjs'
 import { PACE } from './person.mjs'
-import { differences, every, linesOf, readDocument, visible } from './reader.mjs'
+import { differences, every, linesOf, onEachOther, readDocument, visible } from './reader.mjs'
 
 const WORDS = 12000 / PACE
 /** WORK_TRACE=1 prints each step when it is ready, to find out where a part stops. */
@@ -14,10 +13,13 @@ const files = new Map()
 /** The content of a file on the disk. A lane reads each file one time. */
 /** The pictures in each file, also those of a background. */
 const inside = new Map()
+/** The texts that are on other texts in a file before the work. */
+const covered = new Map()
 async function contentOf(folder, file) {
   const bytes = typeof file === 'string' ? new Uint8Array(fs.readFileSync(file)) : file
   if (files.has(file)) return structuredClone(files.get(file))
-  const { paragraphs, pictures, free } = await readDocument(folder, bytes)
+  const { engine, paragraphs, pictures, free } = await readDocument(folder, bytes)
+  covered.set(file, onEachOther(engine))
   free()
   inside.set(file, [...pictures.values()])
   if (typeof file === 'string') files.set(file, paragraphs)
@@ -126,13 +128,13 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
      * Saves the document for a check. `seen` also looks if the pages show each new letter. Without `empty`, a paragraph without text and
      * objects does not count. `pictures` also compares the picture files in the document. `known` has the faults that do
      * not stop the work: what the program cannot do, and the values of the cells that the check then does not compare. `cut` is the fault if
-     * letters are below the paper.
+     * letters are below the paper, and `over` is the fault if letters are on other letters.
      */
-    async keep(what, { how, seen = true, empty = true, pictures, known = [], cut } = {}) {
+    async keep(what, { how, seen = true, empty = true, pictures, known = [], cut, over } = {}) {
       const { time, bytes } = await me.save(how)
       trace('saved', what, bytes.length)
-      const file = path.join(os.tmpdir(), 'rocket-hwp-work', `${process.pid}-${saves.length}.hwp`)
-      saves.push({ what, bytes, upto: changes.length, seen, empty, pictures, known, cut, base, opened })
+      const file = fileFor(`${saves.length}.hwp`)
+      saves.push({ what, bytes, upto: changes.length, seen, empty, pictures, known, cut, over, base, opened })
       return { time, size: bytes.length, file, write: () => { fs.writeFileSync(file, bytes); return file } }
     },
     /** Keeps a picture of the page, if somebody wants to look at it. */
@@ -149,7 +151,7 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
   const check = async () => {
     let from, wanted, own, before, done = 0
     const known = new Set() // a fault stays in each later save, so it counts one time
-    for (const { what, bytes, upto, seen, empty, pictures, known: faults, cut, base: file } of saves) {
+    for (const { what, bytes, upto, seen, empty, pictures, known: faults, cut, over, base: file } of saves) {
       try {
         if (file !== from) { from = file; wanted = await contentOf(folder, file); own = picturesOf(wanted); before = textsOf(wanted); known.clear() }
         const found = await readDocument(folder, bytes)
@@ -199,6 +201,10 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
           const hidden = [...textsOf(must)].filter(([one, times]) => times > (before.get(one) ?? 0) && pages.split(one).length - 1 < times && pages.split(one).length - 1 + onTwo(one) < times).map(([one]) => one)
           if (below && cut) { cannot.add(cut); found.free(); continue }
           if (below) problems.push(`${what}: ${below} letters are below the paper`)
+          const [old, now] = [covered.get(file), onEachOther(found.engine)]
+          const unreadable = now.length > old.length ? differences(old, now).more : []
+          if (unreadable.length && over) cannot.add(over)
+          else if (unreadable.length) problems.push(`${what}: ${unreadable.length} texts are on other texts, for example ${unreadable[0].slice(0, 100)}`)
           if (hidden.length) problems.push(`${what}: no page shows ${hidden.length} texts, for example "${hidden[0].slice(0, 80)}"`)
         }
         found.free()

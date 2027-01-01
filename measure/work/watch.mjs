@@ -5,7 +5,7 @@
  */
 export function watch() {
   if (window.__watch || !window.PerformanceObserver) return
-  const w = window.__watch = { inputs: [], frames: [], saved: [], painted: 0 }
+  const w = window.__watch = { inputs: [], frames: [], saved: [] }
   const now = () => performance.now()
 
   // What changed since the last frame: the canvases, the selection, the caret and the pictures.
@@ -50,7 +50,6 @@ export function watch() {
     const frame = { begin, end }
     for (const [canvas, { last: at }] of drawn) {
       if (!canvas.isConnected) continue
-      w.painted++
       const box = canvas.getBoundingClientRect()
       if (box.bottom > 0 && box.top < innerHeight && box.width > 200) frame.page = Math.max(frame.page ?? 0, at)
     }

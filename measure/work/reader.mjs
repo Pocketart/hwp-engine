@@ -240,6 +240,22 @@ export function differences(wanted, found) {
   return { lost: [...count].flatMap(([line, times]) => Array(times).fill(line.trim())), more }
 }
 
+/** The texts that are on other texts, so that nobody can read them: each pair on each page. */
+export function onEachOther(engine) {
+  const found = []
+  for (let page = 0; page < engine.pageCount(); page++) {
+    let open = []
+    for (const one of JSON.parse(engine.getPageTextLayout(page)).runs.filter(({ text, w }) => text.trim() && w > 0).sort((a, b) => a.y - b.y)) {
+      open = open.filter((other) => other.y + other.h > one.y)
+      for (const other of open) {
+        const high = Math.min(one.y + one.h, other.y + other.h) - one.y, wide = Math.min(one.x + one.w, other.x + other.w) - Math.max(one.x, other.x)
+        if (wide > 2 && high > 0.3 * Math.min(one.h, other.h)) found.push(`"${other.text.trim()}" and "${one.text.trim()}"`)
+      }
+      open.push(one)
+    }
+  }
+  return found
+}
 /** The letters that each page shows, and the number of those that are below the paper. */
 export function visible(engine) {
   const pages = []

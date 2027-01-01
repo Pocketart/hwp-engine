@@ -5,16 +5,12 @@
 //!
 //! - **HWPX↔HWPX**: `Field::parameters`(`ParameterList` — OWPML `hp:ParameterList` 5종
 //!   그대로) 로 완전 보존한다. OWPML 이 `<hp:parameters>` 구조를 규정하므로 옳은 수정.
-//! - **HWPX→HWP5→HWPX**: 여전히 손실이 남는다 — `command`/`memo_index`(HWP5
-//!   CTRL_HEADER 에 실제 슬롯이 있는 항목)를 뺀 나머지(`Prop`/`Direction`/`HelpState`/
-//!   `Path`/`Category`/`TargetType`/`DocOpenType` 등)는 HWP5 CTRL_DATA 에 담을 스펙
-//!   규정 슬롯이 없다(`pdf/hwpspec-2024.pdf` §4.2.8/§4.2.10.11/§4.2.10.15 확인 —
-//!   `src/serializer/control.rs` 의 `field_parameter_loss_warning` 문서 주석 참고).
-//!   스펙에 없는 `item_id` 를 임의로 정해 채우는 시도(`0x4010`)는 리뷰에서
-//!   `document_core::converters::hwpx_to_hwp` 의 `0x4000+idx` 순차 할당과 충돌
-//!   가능성이 지적되어 되돌렸다. 대신 `serializer::control::field_parameter_loss_warning`
-//!   이 이 손실을 조용히 넘기지 않고 경고(`eprintln!`)로 낸다 — 그 판정 로직의 단위
-//!   테스트는 `src/serializer/control/tests.rs` 에 있다(`field_parameter_loss_warning_*`).
+//! - **HWPX→HWP5→HWPX**: HWP5 has a place for `Command`, for `Prop` (the byte of the field in `CTRL_HEADER`) and for
+//!   the number of a comment. These come back. HWP5 has no place for the other parameters (`Direction`, `HelpState`,
+//!   `Path`, `Category`, `TargetType`, `DocOpenType`): see `pdf/hwpspec-2024.pdf` §4.2.8, §4.2.10.11 and §4.2.10.15.
+//!   An `item_id` of our own in `CTRL_DATA` could be the same as one of `0x4000+idx` in
+//!   `document_core::converters::hwpx_to_hwp`. `serializer::control::field_parameter_loss_warning` writes a warning
+//!   for the parameters without a place. Its tests are in `src/serializer/control/tests.rs`.
 //!
 //! 이 파일은 **HWPX↔HWPX 보존**(GREEN, 새로 확보된 계약)과 **HWP5 경유 손실이 여전히
 //! 현재 상태임을 문서화**(회귀 시 이 테스트가 깨지도록) 하는 두 가지를 검사한다.
@@ -115,15 +111,10 @@ fn field_parameters_tree_fully_preserved_across_pure_hwpx_roundtrip() {
     }
 }
 
-/// [#4396] HWPX→HWP5→HWPX 왕복 — 현재 **알려진 한계**: HWP5 CTRL_DATA 에 스펙이
-/// 규정한 슬롯이 없어 `Prop`/`Direction` 등이 손실된다(위 모듈 문서 참고). 이 테스트는
-/// "손실이 없어야 한다"가 아니라 "이 손실이 지금 상태이고, 만약 이게 갑자기
-/// **악화**되면(예: 필드 개수 자체가 어긋나거나 `command`/`memo_index` 처럼 실제
-/// 슬롯이 있는 항목까지 사라지면) 잡아낸다"는 가드다. 손실 자체를 없애려면
-/// `field_parameter_loss_warning` 문서 주석에 적힌 스펙 근거를 다시 검토해 실제
-/// 규정된 슬롯을 찾아야 한다 — 그 전까지는 이 상태가 의도된 것이다.
+/// HWPX to HWP5 and back: `Command` and `Prop` have a place in HWP5 and come back. `Direction` has none and is lost.
+/// The test also keeps the number of fields.
 #[test]
-fn field_parameters_beyond_command_are_lost_after_hwp5_roundtrip_known_limitation() {
+fn field_parameters_without_a_place_in_hwp5_are_lost_after_a_roundtrip_known_limitation() {
     let bytes = fs::read(sample_path()).expect("샘플 읽기");
     let doc1 = parse_hwpx(&bytes).expect("원본 파싱");
     let fields1 = collect_fields(&doc1);
@@ -162,13 +153,10 @@ fn field_parameters_beyond_command_are_lost_after_hwp5_roundtrip_known_limitatio
         "command 자체가 손실됨 — HWP5 CTRL_HEADER 슬롯까지 깨진 심각한 회귀"
     );
 
-    // 현재 상태(알려진 한계): Prop/Direction 처럼 슬롯이 없는 항목은 사라진다.
-    // 이 assert 가 실패하면(=Prop/Direction 이 살아남으면) 스펙에 규정된 슬롯을
-    // 새로 찾았다는 뜻이니 이 테스트와 모듈 문서를 함께 업데이트해야 한다.
+    // If `Direction` comes back, somebody found a place for it in HWP5. Then change this test and the text above.
     let names3: Vec<&str> = f3.parameters.items.iter().filter_map(param_name).collect();
     assert!(
-        !names3.contains(&"Prop") && !names3.contains(&"Direction"),
-        "Prop/Direction 이 HWP5 왕복 후에도 남아있음 — 스펙에 슬롯을 새로 찾았다면 \
-         이 테스트를 GREEN 기대(보존)로 뒤집고 관련 문서를 갱신할 것: {names3:?}"
+        names3.contains(&"Prop") && !names3.contains(&"Direction"),
+        "`Prop` must come back from HWP5, and `Direction` has no place there: {names3:?}"
     );
 }

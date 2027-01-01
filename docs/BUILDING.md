@@ -170,10 +170,12 @@ node measure/run.mjs pkg --save                   # 4 minutes: everything, with 
 `../rhwp-studio/dist` beside the package must have the editor of this package:
 
 ```bash
-node measure/run.mjs pkg --case work --quick      # the short form
+node measure/run.mjs pkg --case work --quick      # the short form, 84 seconds
 node measure/run.mjs pkg --case work --save       # everything, with the results, tables and charts
 WORK_PARTS=rework node measure/run.mjs pkg --case work --quick   # one part. The names are in measure/work/scenes.mjs
 ```
+
+`WORK_KEEP=FOLDER` keeps the result of each part, and the next run does not measure it again. So the complete case can have several short runs.
 
 **One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
 It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line

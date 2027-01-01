@@ -1320,6 +1320,7 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .column-preview-line { width: 1px; }
 .column-sizes { display: flex; flex-direction: column; gap: 8px; max-height: 168px; overflow-y: auto; }
 .column-size { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; align-items: end; gap: 12px; }
+.column-size:has(> .column-size-name) { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
 .column-size-name { align-self: end; padding-block-end: 7px; color: var(--color-text-secondary); }
 .check-list {
   display: grid;

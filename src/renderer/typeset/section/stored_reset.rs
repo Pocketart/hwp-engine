@@ -118,7 +118,20 @@ impl TypesetEngine {
         // HWP5 변환본 case 에서 paragraph 442/443 wrap_around 매칭 후 후속 paragraph
         // (예: 599) vpos=0 시점에도 wrap_around active 유지되어 페이지 분할 위반 →
         // vpos-reset trigger 시 wrap_around 강제 종료 + advance_column_or_new_page.
-        let _: () = if para_idx > 0 && !st.current_items.is_empty() {
+        let old_page_start = super::old_page_starts::is_old(
+            st,
+            paragraphs,
+            para_idx,
+            styles,
+            crate::renderer::px_to_hwpunit(st.layout.body_area.height, self.dpi),
+            self.dpi,
+        );
+        if old_page_start && st.wrap_around_cs >= 0 {
+            // No page starts here, but the text beside an object ended with the page of the file.
+            st.finish_stored_wrap_matching();
+            st.close_square_band();
+        }
+        let _: () = if para_idx > 0 && !st.current_items.is_empty() && !old_page_start {
             let prev_para = &paragraphs[para_idx - 1];
             // 재조판 줄의 vpos는 문단 내부 좌표다. 문단 사이의 쪽/단 경계는
             // 양쪽이 실제 저장 줄일 때만 같은 쪽 좌표계의 되감김으로 읽는다.

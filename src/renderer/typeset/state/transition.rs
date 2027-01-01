@@ -156,6 +156,7 @@ impl TypesetState {
                 current_zone_plain_text: false,
                 vpos_page_base: None,
                 stored_paragraph_boundary_carry: None,
+                text_moved_by_an_edit: false,
                 vpos_lazy_base: None,
                 vpos_stored_column_origin: None,
                 vpos_page_base_stored: false,

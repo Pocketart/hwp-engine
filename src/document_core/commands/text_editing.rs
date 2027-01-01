@@ -2223,6 +2223,7 @@ impl DocumentCore {
             SectionReflowStart {
                 stored_end,
                 retained_origin,
+                ..SectionReflowStart::default()
             },
             &self.styles,
             self.dpi,
@@ -4726,6 +4727,11 @@ impl DocumentCore {
                     stored_end_for_reset,
                     retained_origin,
                 );
+                if end_stored_end.is_none() {
+                    // A page of the file started in the deleted text. The layout finds out if the text after it fits on this page.
+                    self.document.sections[section_idx].paragraphs[start_para]
+                        .stored_flow_shifted = true;
+                }
                 // 표가 같은 쪽에서 위로 이동하면 예전 셀의 재시작 좌표는
                 // 새 높이 예산의 컷을 결정할 수 없다. 저장에도 실제 컷을 전달한다.
                 if let Some(source) = following_split_float {

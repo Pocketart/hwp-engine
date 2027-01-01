@@ -109,6 +109,15 @@ fn text_that_moves_into_a_cell() {
     assert_eq!(more(&before, &hidden(&doc, true)), 0);
 }
 
+/// The wide table got a line below the letter, and the object letter of HWP 3 got a third line. The table started there, below
+/// the page.
+#[test]
+fn a_letter_before_a_wide_table_of_hwp_3() {
+    let receipt = "samples/hwp3-table-cell-order.hwp";
+    check(receipt, Edit::Letter, (0, 1), &[]);
+    check(receipt, Edit::Words, (0, 1), &[]);
+}
+
 /// A new line in a cell makes the inline table higher. In a HWPX file, the layout trusted the saved height of its line, and the
 /// table went below the page.
 #[test]

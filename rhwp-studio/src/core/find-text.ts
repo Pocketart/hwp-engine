@@ -10,7 +10,12 @@ export type Hit = (SearchHit & { area?: undefined }) | NoteHit;
 export const FIND_OPTIONS = ['caseSensitive', 'wholeWord', 'severalWords', 'ignoreSpaces', 'wildcards'] as const;
 export type FindOptions = Record<(typeof FIND_OPTIONS)[number], boolean>;
 /** The last text to find. The window, the panel and the keys for the next result have it in common. */
-export const lastFind = { query: '', options: Object.fromEntries(FIND_OPTIONS.map((one) => [one, false])) as FindOptions };
+export const lastFind = {
+  query: '',
+  /** `모두 찾기` of the window asks the panel for `query`, not for the selected text. */
+  listAll: false,
+  options: Object.fromEntries(FIND_OPTIONS.map((one) => [one, false])) as FindOptions,
+};
 /** The text around a result: before it, the result, and after it. */
 export type Excerpt = [string, string, string];
 

@@ -208,9 +208,11 @@ export function findPanel(services: CommandServices, dispatch: (command: string)
           open = true;
           const range = services.getInputHandler()?.getSelection();
           const selected = (range && readSelectionText(wasm, range.start, range.end, MAX_SELECTION)) || undefined;
-          const start = selected && !selected.truncated && selected.text && !selected.text.includes('\n') ? selected.text : query || lastFind.query;
-          query = start;
-          what.set(start);
+          if (lastFind.listAll) query = lastFind.query;
+          else if (selected && !selected.truncated && selected.text && !selected.text.includes('\n')) query = selected.text;
+          else query ||= lastFind.query;
+          lastFind.listAll = false;
+          what.set(query);
           for (const one of choices) one.set(options[one.name]);
           search();
           field.focus();

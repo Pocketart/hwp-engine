@@ -169,6 +169,7 @@ export class FindDialog {
   /** The panel at the right has a list of all results. */
   private showAll(): void {
     lastFind.query = this.queryInput.value;
+    lastFind.listAll = true;
     this.hide();
     for (const open of [false, true]) this.services.eventBus.emit('side-panel-toggle', 'find', open);
   }

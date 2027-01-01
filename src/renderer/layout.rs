@@ -3496,6 +3496,9 @@ impl std::fmt::Display for LayoutTableOverlap {
 /// 전부 인접 표의 정상 접합이었다 (예: sample1 20쪽 1.7px).
 const TABLE_OVERLAP_THRESHOLD_PX: f64 = 2.0;
 
+/// A saved place can move the last table of a page so far below the end of the text area. A longer jump hides lines.
+const SAVED_JUMP_TOLERANCE_PX: f64 = 8.0;
+
 /// [#4515] 페이지 루트에서 최상위 표의 (para_index, y0, y1) 을 모은다.
 ///
 /// - Page 직계 `Table` = paper/overlay z-layer 로 배치된 표 (글앞/글뒤, 용지 기준)
@@ -10612,6 +10615,23 @@ impl LayoutEngine {
                     );
                 }
                 hcursor.curr_item_is_table_fragment = false;
+                // The count of the pages put this table at the end of the flow of this page. A saved place from an older
+                // layout can move it down, and then its last lines are below the paper.
+                let jump = y_offset - y_before_vpos_adjust;
+                if jump > 0.0
+                    && item_ordinal + 1 == col_content.items.len()
+                    && matches!(
+                        item,
+                        PageItem::Table { .. }
+                            | PageItem::PartialTable {
+                                is_continuation: false,
+                                ..
+                            }
+                    )
+                    && col_content.used_height + jump > col_area.height + SAVED_JUMP_TOLERANCE_PX
+                {
+                    y_offset = y_before_vpos_adjust;
+                }
             } // !shape_jumped
               // [#5699 H1] 밴드-바닥 활성 단(사다리-미계상 표를 이 단에서 교정): 저장
               // vpos 는 표 밴드를 모르는 좌표계다. 후방 스냅은 순차 흐름과 바닥 중

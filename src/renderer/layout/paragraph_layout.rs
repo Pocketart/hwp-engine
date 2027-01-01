@@ -12431,37 +12431,10 @@ impl LayoutEngine {
             let RenderNodeType::TextRun(run) = &node.node_type else {
                 continue;
             };
-            let start = run.char_start.expect("matched source run");
-            let split = boundary - start;
-            let chars: Vec<_> = run.text.chars().collect();
-            let positions = run.replay_positions_for(&run.text).into_owned();
-            if split >= chars.len()
-                || positions.len() != chars.len() + 1
-                || !(0.0..=node.bbox.width).contains(&positions[split])
-            {
-                continue;
-            }
-            let advance = positions[split];
-            let mut right = node.clone();
-            right.id = tree.next_id();
-            right.bbox.x += advance;
-            right.bbox.width -= advance;
-            let RenderNodeType::TextRun(right_run) = &mut right.node_type else {
+            let split = boundary - run.char_start.expect("matched source run");
+            let Some(right) = split_text_run(tree, node, split) else {
                 continue;
             };
-            right_run.text = chars[split..].iter().collect();
-            right_run.char_start = Some(boundary);
-            right_run.style = run.style.for_source_text_fragment(split, &chars);
-            right_run.layout_positions =
-                Some(positions[split..].iter().map(|x| x - advance).collect());
-            let RenderNodeType::TextRun(left_run) = &mut node.node_type else {
-                continue;
-            };
-            left_run.text = chars[..split].iter().collect();
-            left_run.layout_positions = Some(positions[..=split].to_vec());
-            left_run.is_para_end = false;
-            left_run.is_line_break_end = false;
-            node.bbox.width = advance;
             line_node.children.insert(index + 1, right);
         }
 
@@ -13006,6 +12979,13 @@ impl LayoutEngine {
         for marker in markers {
             line_node.children.push(marker.node);
             line_node.children.extend(marker.continuation);
+        }
+        if guide_alignment_width > 0.0
+            && accumulated_y == 0.0
+            && cell_ctx.is_some()
+            && self.show_editor_visuals.get()
+        {
+            accumulated_shift += wrap_text_behind_guide(tree, line_node, line_height);
         }
         accumulated_shift
     }
@@ -14981,6 +14961,119 @@ pub fn map_pua_bullet_char(ch: char) -> char {
         // 매핑 없는 PUA 문자는 원본 유지
         _ => ch,
     }
+}
+
+/// Divides a run of plain text at a letter. The node keeps the first part, and the result is the rest.
+fn split_text_run(
+    tree: &mut PageLayoutContext,
+    node: &mut RenderNode,
+    split: usize,
+) -> Option<RenderNode> {
+    let RenderNodeType::TextRun(run) = &node.node_type else {
+        return None;
+    };
+    let chars: Vec<_> = run.text.chars().collect();
+    let positions = run.replay_positions_for(&run.text).into_owned();
+    if split >= chars.len()
+        || positions.len() != chars.len() + 1
+        || !(0.0..=node.bbox.width).contains(&positions[split])
+    {
+        return None;
+    }
+    let advance = positions[split];
+    let mut right = node.clone();
+    right.id = tree.next_id();
+    for bbox in [Some(&mut right.bbox), right.print_bbox.as_mut()]
+        .into_iter()
+        .flatten()
+    {
+        bbox.x += advance;
+        bbox.width -= advance;
+    }
+    let RenderNodeType::TextRun(right_run) = &mut right.node_type else {
+        return None;
+    };
+    right_run.text = chars[split..].iter().collect();
+    right_run.char_start = run.char_start.map(|start| start + split);
+    right_run.style = run.style.for_source_text_fragment(split, &chars);
+    right_run.layout_positions = Some(positions[split..].iter().map(|x| x - advance).collect());
+    let RenderNodeType::TextRun(left_run) = &mut node.node_type else {
+        return None;
+    };
+    left_run.text = chars[..split].iter().collect();
+    left_run.layout_positions = Some(positions[..=split].to_vec());
+    left_run.is_para_end = false;
+    left_run.is_line_break_end = false;
+    node.bbox.width = advance;
+    if let Some(print) = &mut node.print_bbox {
+        print.width = advance;
+    }
+    Some(right)
+}
+
+/// The guide text of an empty field is only on the screen, and it pushes the text behind it to the right. Text that the cell
+/// then has no room for goes to one more line, as in Hancom's program. The result is the movement of the end of the line.
+fn wrap_text_behind_guide(
+    tree: &mut PageLayoutContext,
+    line_node: &mut RenderNode,
+    line_height: f64,
+) -> f64 {
+    let left = line_node.bbox.x;
+    let right = left + line_node.bbox.width;
+    let (mut lines, mut moved) = (0, 0.0);
+    let mut line_y = line_node.bbox.y;
+    while lines < 64 {
+        let text = |node: &RenderNode| matches!(&node.node_type, RenderNodeType::TextRun(run) if !run.text.trim().is_empty());
+        let here = |node: &RenderNode| node.bbox.y >= line_y - 0.5;
+        let wide = line_node.children.iter().enumerate().filter(|&(_, node)| {
+            text(node) && here(node) && node.bbox.x + node.bbox.width > right + 0.5
+        });
+        let Some((index, _)) = wide.min_by(|(_, a), (_, b)| a.bbox.x.total_cmp(&b.bbox.x)) else {
+            break;
+        };
+        let node = &mut line_node.children[index];
+        let mut start = node.bbox.x;
+        let split = match &node.node_type {
+            RenderNodeType::TextRun(run)
+                if run.display_text.is_none()
+                    && run.char_overlap.is_none()
+                    && !run.is_vertical
+                    && run.rotation == 0.0 =>
+            {
+                let positions = run.replay_positions_for(&run.text);
+                let fits = positions.partition_point(|x| start + x <= right + 0.5);
+                let fits = fits.saturating_sub(1);
+                let words = run.text.chars().take(fits).collect::<Vec<_>>();
+                let word = words.iter().rposition(|letter| letter.is_whitespace());
+                word.map_or(fits, |space| space + 1)
+            }
+            _ => 0,
+        };
+        if split > 0 {
+            if let Some(rest) = split_text_run(tree, node, split) {
+                start = rest.bbox.x;
+                line_node.children.insert(index + 1, rest);
+            }
+        }
+        if start <= left + 0.5 {
+            break;
+        }
+        for child in &mut line_node.children {
+            if child.bbox.y >= line_y - 0.5 && child.bbox.x >= start - 0.01 {
+                child.print_bbox.get_or_insert(child.bbox);
+                child.bbox.x += left - start;
+                child.bbox.y += line_height;
+            }
+        }
+        moved += left - start;
+        line_y += line_height;
+        lines += 1;
+    }
+    if lines > 0 {
+        line_node.bbox.height += line_height * f64::from(lines);
+        tree.editor_guide_lines.insert(line_node.id);
+    }
+    moved
 }
 
 /// HWP COLORREF (0x00BBGGRR) → CSS 색상 문자열 변환

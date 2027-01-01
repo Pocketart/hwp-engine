@@ -27,7 +27,7 @@
 use rhwp::document_core::DocumentCore;
 use rhwp::model::control::Control;
 use rhwp::model::table::Table;
-use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
+use rhwp::paint::{GroupKind, LayerNode, LayerNodeKind, RenderProfile};
 
 const SAMPLE: &str = "samples/issue-986-receipt.hwp";
 /// 큰 표(44행×13열)를 품은 본문 문단과 컨트롤 번호.
@@ -48,8 +48,25 @@ fn hu_to_px(hu: i32) -> f64 {
     f64::from(hu) * 96.0 / 7200.0
 }
 
-fn table_node(node: &RenderNode, control: usize) -> Option<&RenderNode> {
-    if let RenderNodeType::Table(table) = &node.node_type {
+fn children(node: &LayerNode) -> &[LayerNode] {
+    match &node.kind {
+        LayerNodeKind::Group { children, .. } => children,
+        LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
+            std::slice::from_ref(child)
+        }
+        LayerNodeKind::Leaf { .. } => &[],
+    }
+}
+
+fn group(node: &LayerNode) -> Option<&GroupKind> {
+    match &node.kind {
+        LayerNodeKind::Group { group_kind, .. } => Some(group_kind),
+        _ => None,
+    }
+}
+
+fn table_node(node: &LayerNode, control: usize) -> Option<&LayerNode> {
+    if let Some(GroupKind::Table(table)) = group(node) {
         if table.para_index == Some(HOST)
             && table.control_index == Some(control)
             && table.cell_context.is_none()
@@ -57,22 +74,22 @@ fn table_node(node: &RenderNode, control: usize) -> Option<&RenderNode> {
             return Some(node);
         }
     }
-    node.children
+    children(node)
         .iter()
         .find_map(|child| table_node(child, control))
 }
 
-fn cell_box(table: &RenderNode, row: u16, col: u16) -> (f64, f64) {
-    table
-        .children
-        .iter()
-        .find_map(|node| match &node.node_type {
-            RenderNodeType::TableCell(cell) if cell.row == row && cell.col == col => {
-                Some((node.bbox.y, node.bbox.height))
-            }
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("칸 ({row},{col})"))
+fn find_cell(node: &LayerNode, row: u16, col: u16) -> Option<(f64, f64)> {
+    match group(node) {
+        Some(GroupKind::TableCell(cell)) if cell.row == row && cell.col == col => {
+            Some((node.bounds.y, node.bounds.height))
+        }
+        _ => (children(node).iter()).find_map(|child| find_cell(child, row, col)),
+    }
+}
+
+fn cell_box(table: &LayerNode, row: u16, col: u16) -> (f64, f64) {
+    find_cell(table, row, col).unwrap_or_else(|| panic!("칸 ({row},{col})"))
 }
 
 fn big_table(core: &DocumentCore) -> &Table {
@@ -112,7 +129,10 @@ fn hidden_guide_cell_lays_out_one_line_and_table_ends_at_content() {
     );
     assert!(table.common.height > 0);
 
-    let page = core.build_page_render_tree(0).expect("1쪽");
+    // The screen shows the guide, and its cell then has two lines. A print has no guide.
+    let page = core
+        .build_page_layer_tree_with_profile(0, RenderProfile::Print)
+        .expect("1쪽");
     let big = table_node(&page.root, BIG_TABLE).expect("큰 표 상자");
 
     // 행 2(안내문 칸이 있는 행)는 같은 1줄 행인 행 1 과 높이가 같다.
@@ -155,9 +175,9 @@ fn hidden_guide_cell_lays_out_one_line_and_table_ends_at_content() {
     }
 
     // 큰 표 아래 괘선은 한/글 PDF 와 같고, 아래 표는 그 바로 아래에서 시작한다.
-    let big_bottom = big.bbox.y + big.bbox.height;
+    let big_bottom = big.bounds.y + big.bounds.height;
     assert!(
-        big_bottom < big.bbox.y + hu_to_px(table.common.height as i32) - 10.0,
+        big_bottom < big.bounds.y + hu_to_px(table.common.height as i32) - 10.0,
         "큰 표 아래 {big_bottom:.1} 는 안내문을 담아 잰 선언 높이보다 위"
     );
     assert!(
@@ -166,8 +186,8 @@ fn hidden_guide_cell_lays_out_one_line_and_table_ends_at_content() {
     );
     let next = table_node(&page.root, NEXT_TABLE).expect("아래 표 상자");
     assert!(
-        (next.bbox.y - big_bottom).abs() <= 0.5,
+        (next.bounds.y - big_bottom).abs() <= 0.5,
         "아래 표 위 {:.1} = 큰 표 아래 {big_bottom:.1}",
-        next.bbox.y
+        next.bounds.y
     );
 }

@@ -103,9 +103,17 @@ impl TypesetEngine {
             )
         });
         if continuation_context.is_complete() {
+            if continuation_context.prepared.queue_table_footnotes {
+                self.register_rest_of_table_footnotes(
+                    &mut continuation_context.flow_state,
+                    &mut continuation_context.cursor,
+                    &continuation_context.prepared.table_footnotes,
+                    source,
+                );
+            }
             if let Some(mut tail) = continuation_context.prepared.computed_host_tail.take() {
                 let st = &mut continuation_context.flow_state;
-                // 표가 넘어가기 전 이미 소비한 글줄 다음에서 시작한다.
+                // Start after the lines that are already on the page before the table went on.
                 let split_lines = tail
                     .shares_anchor_column(continuation_context.prepared.host_placement)
                     && !styles

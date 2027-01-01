@@ -1842,11 +1842,12 @@ impl TypesetEngine {
                     relax_terminal_table_footnote_fit && is_continuation,
                     false,
                 );
-                // 끝 조각에 들어가지 못한 URL 각주는 새 쪽의 하단 각주
-                // 영역에 먼저 예약한다. 다음 본문은 그 예약량을 보고 같은
-                // 쪽에 들어가거나 필요할 때만 다음 쪽으로 분할된다.
+                // Footnotes that did not fit beside the last part of the table go to the bottom of a new page first.
+                // The next text then uses the space that they leave.
                 while continuation.pending_table_footnote_fragment.is_some()
-                    || continuation.next_table_footnote < table_footnotes.len()
+                    || table_footnotes
+                        .get(continuation.next_table_footnote)
+                        .is_some_and(|note| st.footnote_fits_on_an_empty_page(note.content_height))
                 {
                     let before = (
                         continuation.next_table_footnote,
@@ -1877,10 +1878,8 @@ impl TypesetEngine {
                         continuation.next_table_footnote,
                         continuation.pending_table_footnote_fragment.is_some(),
                     );
-                    debug_assert!(
-                        after != before,
-                        "fresh page must accept one queued table footnote or pending tail"
-                    );
+                    // `register_rest_of_table_footnotes` gives a place to a note that this page
+                    // does not accept.
                     if after == before {
                         break;
                     }

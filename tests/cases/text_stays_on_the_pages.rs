@@ -60,3 +60,12 @@ fn a_footnote_of_a_text_box_in_a_cell() {
     check(note, Edit::TextToTable, (0, 0), &[]);
     check(note, Edit::TextToTable, (0, 1), &[]);
 }
+
+/// A footnote in a cell that is longer than a page went on no page.
+#[test]
+fn a_footnote_in_a_cell_that_is_longer_than_a_page() {
+    for lines in [45, 60, 100] {
+        let note = format!("samples/issue9014/footnote-{lines}-lines.hwpx");
+        check(&note, Edit::TextToTable, (0, 24), &[]);
+    }
+}

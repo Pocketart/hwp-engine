@@ -29,6 +29,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | After Return in a paragraph that starts with a control, the last line lost its text | Done | `text_stays_on_the_pages.rs`: `the_last_line_of_a_divided_paragraph` | Not checked |
 | The last page of a divided paragraph showed fewer lines than the engine had put there. This occurred if an object stood beside the lines of the page before | Done | `text_stays_on_the_pages.rs`: `a_paragraph_beside_an_object_of_the_page_before` | Not checked |
 | A footnote of a text box in a cell was on no page | Done | `text_stays_on_the_pages.rs`: `a_footnote_of_a_text_box_in_a_cell` | Not checked |
+| A footnote in a cell was on no page if it was longer than a page | Done | `text_stays_on_the_pages.rs`: `a_footnote_in_a_cell_that_is_longer_than_a_page` | Not checked |
 | The cells of a table in a later section, or of a table in a cell, were those of another table | Done | `9d321922` `930c6e47`: `cells_of_a_table_are_found_in_its_own_section.rs` | Not checked |
 | A table whose outer margins are less than zero stopped the engine when it was laid out without its saved lines | Done | `6116757f`: `negative_table_margins_never_stop_the_engine.rs` | Not checked |
 | Vertical text in a cell with a floating picture or shape stopped the engine | Done | `79887102`: `vertical_text_beside_a_floating_object_never_stops_the_engine.rs` | Not checked |

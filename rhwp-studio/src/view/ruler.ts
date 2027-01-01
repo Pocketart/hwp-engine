@@ -256,14 +256,14 @@ export class Ruler {
   private palette(): RulerPalette {
     if (this.colors) return this.colors;
     const style = getComputedStyle(document.documentElement);
-    const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    const cssVar = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
     return this.colors = {
-      outside: color('--doc-workspace', '#f0f2f7'),
-      bgMargin: color('--ruler-bg', '#dfe3ec'),
-      bgBody: color('--ruler-body', '#ffffff'),
-      tick: color('--ruler-tick', '#9aa2b3'),
-      text: color('--ruler-text', '#5f6779'),
-      marker: color('--ruler-marker', '#4080c0'),
+      outside: cssVar('--doc-workspace', '#f0f2f7'),
+      bgMargin: cssVar('--ruler-bg', '#dfe3ec'),
+      bgBody: cssVar('--ruler-body', '#ffffff'),
+      tick: cssVar('--ruler-tick', '#9aa2b3'),
+      text: cssVar('--ruler-text', '#5f6779'),
+      marker: cssVar('--ruler-marker', '#4080c0'),
     };
   }
 

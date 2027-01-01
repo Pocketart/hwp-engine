@@ -14,8 +14,8 @@ const KINDS = [
 ] as const satisfies readonly (readonly [ReferenceKind, string])[];
 
 const NUMBERS = {
-  table: 'dialog.eraseCodes.kind.tableNumber', picture: 'dialog.eraseCodes.kind.pictureNumber', equation: 'dialog.eraseCodes.kind.equationNumber',
-  footnote: 'dialog.eraseCodes.kind.footnoteNumber', endnote: 'dialog.eraseCodes.kind.endnoteNumber',
+  table: 'dialog.newNumber.kind.table', picture: 'dialog.newNumber.kind.picture', equation: 'dialog.newNumber.kind.equation',
+  footnote: 'dialog.newNumber.kind.footnote', endnote: 'dialog.newNumber.kind.endnote',
   heading: 'dialog.crossReference.headingNumber', bookmark: 'dialog.crossReference.bookmarkName',
 } as const;
 

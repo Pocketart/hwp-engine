@@ -165,6 +165,7 @@ export class LocalFontsModal {
 
     const webBtn = document.createElement('button');
     webBtn.className = 'dialog-btn';
+    webBtn.dataset.fontChoice = 'web-substitute'; // the browser tests find it in each language
     webBtn.textContent = t('dialog.localFontsModal.webBtn.text');
     webBtn.addEventListener('click', () => this.resolve('web-substitute'));
 

@@ -30,7 +30,7 @@ export class ColumnSettingsDialog extends ModalDialog {
   private readonly message = make('p', 'form-dialog-error');
 
   constructor(private readonly wasm: WasmBridge, private readonly eventBus: EventBus, private readonly sectionIdx: number, private readonly services?: CommandServices) {
-    super(t('command.page.colSettings.label').replace(/\.+$/, ''), 420);
+    super(t('command.page.colSettings.label').replace(/\.+$/, ''), 500);
   }
 
   /** The number of sections and the columns of this one. Another section can have this number after an edit. */

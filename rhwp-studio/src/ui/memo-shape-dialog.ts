@@ -44,7 +44,8 @@ export function openMemoShapeDialog(options: {
     title: t('command.insert.memoShape.label').replace(/\.+$/, ''),
     parts: [
       section(t('dialog.memoShape.size'), grid(width.element)),
-      section(t('ui.pagePanel.line'), grid(kind.element, thickness.element, color(t('ui.pagePanel.line.color'), 'lineColor'))),
+      // A kind of line has a long name in some languages, so it has its own row.
+      section(t('ui.pagePanel.line'), kind.element, grid(thickness.element, color(t('ui.pagePanel.line.color'), 'lineColor'))),
       section(t('dialog.memoShape.colors'), grid(color(t('dialog.memoShape.fill'), 'fillColor'), color(t('dialog.memoShape.active'), 'activeColor'))),
       ...(options.sections > 1 ? [target.element] : []),
     ],

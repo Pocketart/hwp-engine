@@ -304,7 +304,7 @@ const catalog = {
   "command.insert.contentsPictures.label": "그림 차례",
   "command.insert.contentsUpdate.label": "차례 새로 고침",
   "command.insert.crossReference.label": "상호 참조...",
-  "command.insert.referencesUpdate.label": "상호 참조 업데이트",
+  "command.insert.referencesUpdate.label": "상호 참조 새로 고침",
   "command.insert.captionTop.label": "위",
   "command.insert.captionTop.registryLabel": "캡션 - 위",
   "command.insert.charOverlap.label": "글자 겹치기...",

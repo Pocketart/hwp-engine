@@ -122,6 +122,23 @@ fn test_get_column_widths() {
     assert_eq!(widths, vec![3600, 3600, 3600]);
 }
 
+/// `samples/hwp-img-001.hwp` has such a cell. Its value made the sum of the rows too large.
+#[test]
+fn a_negative_height_of_a_cell_does_not_count() {
+    let mut table = Table {
+        row_count: 2,
+        col_count: 1,
+        cells: vec![
+            Cell::new_empty(0, 0, 3600, -2332_i32 as u32, 1),
+            Cell::new_empty(0, 1, 3600, 1000, 1),
+        ],
+        ..Default::default()
+    };
+    assert_eq!(table.get_raw_row_heights(), [0, 1000]);
+    table.update_ctrl_dimensions();
+    assert_eq!(table.common.height, 1400);
+}
+
 #[test]
 fn test_get_row_heights() {
     let table = make_table(2, 3);

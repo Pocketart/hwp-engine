@@ -459,6 +459,7 @@ pub(super) fn reconcile_tac_height(
     tac_count: usize,
     height_before: f64,
     measured_tac_floor: Option<f64>,
+    object_lines_below_table: f64,
     flow: tac_flow::TacFlowQuery<'_>,
 ) {
     let dpi = flow.dpi();
@@ -562,8 +563,13 @@ pub(super) fn reconcile_tac_height(
         );
     }
 
-    let capped_bottom =
-        tac_reconcile::capped_bottom(para_idx, snapped_base, cap, st.tac_height_page());
+    let capped_bottom = tac_reconcile::capped_bottom(
+        para_idx,
+        snapped_base,
+        cap,
+        object_lines_below_table,
+        st.tac_height_page(),
+    );
     st.commit_tac_capped_bottom(capped_bottom);
 }
 

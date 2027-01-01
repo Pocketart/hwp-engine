@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use lost_letters::{hidden, make, more, places, where_hidden, Edit};
+use lost_letters::{elsewhere, hidden, make, more, places, where_hidden, Edit};
 use rhwp::DocumentCore;
 
 #[path = "../../measure/lost_letters.rs"]
@@ -186,6 +186,8 @@ fn part(number: usize) {
         let found = [edited, more(&on_a_page, &hidden(&doc, false))];
         if found[1] > limit[1] {
             places.extend(where_hidden(&doc));
+            places.extend(elsewhere(&doc));
+            places.push(format!("on no page: {:?}", hidden(&doc, false)));
         }
         if found != [0; 2] {
             rows += &format!("{name}\t{}\t{}\n", found[0], found[1]);

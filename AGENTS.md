@@ -44,7 +44,7 @@ without the standard format. `cargo fmt --all` repairs it.
   1. The document keeps its text, its objects and its numbers.
   2. Each thing is visible on a page with its format: letters of all languages, digits, signs, emojis, tables, pictures,
      equations and notes. The test looks for each one at its own place, and it counts whole numbers separately.
-  3. After you save the file and open it again, the pages are the same.
+  3. After you save the file and open it again, the pages are the same, and each value is in its cell.
 - **Use existing documents of different kinds in a test**, not only a new empty one. `samples` has notices, forms, exams, reports
   and press releases. `tests/common/characters.rs` writes texts of all kinds in their paragraphs, cells, captions and notes.
 - Before you make the engine faster, measure. After it, prove that the pages are the same. Write both numbers down.
@@ -54,7 +54,8 @@ without the standard format. `cargo fmt --all` repairs it.
 - **Never delete a test document, a PDF or a picture of one because no test reads it.** Write a test for it.
 - Before you delete another file in `mydocs`, look for tests that read it.
 - Never add a private document or a font without a free licence, and no PDF or picture that contains one.
-  **One exception:** a PDF that Hancom's program exported from a document in `samples` can contain commercial fonts.
+  **One exception:** a PDF that Hancom's program exported from a document in `samples`, also after our edits, can contain
+  commercial fonts.
 - If a test needs a font and its licence permits copies, add it to `ttfs/redistributable` with its licence and source.
   `npm run e2e` shows these fonts to Chrome.
 - Each release has `viewer.wasm.br`, `reader.wasm.br` and `LICENCES.txt`, as

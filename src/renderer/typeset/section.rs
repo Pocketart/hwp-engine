@@ -925,7 +925,14 @@ impl TypesetEngine {
                 &boundary,
                 storage,
             )?;
-            let joined = old_page_starts::without_old_ones(st, paragraphs, para_idx);
+            let joined = old_page_starts::without_old_ones(
+                st,
+                paragraphs,
+                para_idx,
+                styles,
+                crate::renderer::px_to_hwpunit(st.layout.body_area.height, self.dpi),
+                self.dpi,
+            );
             let para = joined.as_ref().unwrap_or(para);
 
             if let Some(bottom) = flow::trailing_blank_after_full_column_square_table(

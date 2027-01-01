@@ -126,6 +126,12 @@ impl TypesetEngine {
             crate::renderer::px_to_hwpunit(st.layout.body_area.height, self.dpi),
             self.dpi,
         );
+        if old_page_start {
+            // The places in the file start again here, but this page goes on. The next lines follow the text before them.
+            st.record_vpos_page_origin(None);
+            st.record_vpos_lazy_origin(None);
+            st.record_stored_column_origin(None);
+        }
         if old_page_start && st.wrap_around_cs >= 0 {
             // No page starts here, but the text beside an object ended with the page of the file.
             st.finish_stored_wrap_matching();

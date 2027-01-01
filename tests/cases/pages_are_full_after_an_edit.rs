@@ -201,3 +201,32 @@ fn a_deletion_in_reports_and_press_releases() {
         ],
     );
 }
+
+/// Programs that change a file and keep the old places of its lines leave old page starts in it. Hancom's program does
+/// not use them. The last document has page starts with a reason: a picture with a fixed place fills the page above.
+#[test]
+fn a_file_with_old_page_starts_opens_with_the_pages_of_hancom() {
+    for (name, pages) in [
+        ("samples/20250130-hongbo_saved.hwp", 4),
+        ("samples/honbo-save.hwp", 4),
+        (
+            "tests/fixtures/edited/12_2027년_모두의_창업_프로젝트_멘토기관_모집_수정공고.hwpx",
+            15,
+        ),
+        (
+            "tests/fixtures/edited/156457624_210622 7월부터 해외직구 구매대행업체 등록제 시행.hwp",
+            6,
+        ),
+        (
+            "tests/fixtures/edited/16_북극항로_추진발전시스템_안전환경_실증사업_공고.hwp",
+            52,
+        ),
+        (
+            "samples/issue6782/1480000-201900042-chemical-labeling-standards.hwp",
+            103,
+        ),
+    ] {
+        let doc = DocumentCore::from_bytes(&std::fs::read(name).unwrap()).unwrap();
+        assert_eq!(doc.page_count(), pages, "{name}");
+    }
+}

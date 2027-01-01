@@ -166,25 +166,25 @@ pub(in crate::renderer::typeset) fn stored_frame_prefix_consumed_before_page(
     st.text_moved_by_an_edit || stored_frame_prefix(st, paragraphs, index, styles).is_some()
 }
 
-/// 사라진 prefix와 이미 이월한 prefix를 빈 꼬리의 점유 근거로 혼동하지 않는다.
-/// 이전 쪽에서 소비한 프레임의 빈 꼬리는 기존 저장 경계 흡수가 처리한다.
-/// 입력에 없는 prefix를 재기준했거나 실제 재조판한 경우는 빈 줄도 수용한다.
+/// If the page start of the file at this paragraph is not valid any more. Then the empty lines before it need their space.
+/// This is so after an edit moved the text, or if the lines before it are not in the file.
 pub(in crate::renderer::typeset) fn stored_tail_boundary_invalidated_at_current_flow(
     st: &super::super::TypesetState,
     paragraphs: &Body,
     index: usize,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
 ) -> bool {
-    (st.col_count == 1
-        && crate::renderer::typeset::stored_reset_ownership::closed_float_reset_is_stale(
-            st.profile,
-            paragraphs,
-            index,
-            &st.current_items,
-            st.vpos_page_base.or(st.vpos_lazy_base),
-            st.current_height,
-            st.layout.dpi,
-        ))
+    st.text_moved_by_an_edit
+        || (st.col_count == 1
+            && crate::renderer::typeset::stored_reset_ownership::closed_float_reset_is_stale(
+                st.profile,
+                paragraphs,
+                index,
+                &st.current_items,
+                st.vpos_page_base.or(st.vpos_lazy_base),
+                st.current_height,
+                st.layout.dpi,
+            ))
         || matches!(
             stored_frame_prefix(st, paragraphs, index, styles),
             Some(StoredFramePrefix::OmittedFromInput)

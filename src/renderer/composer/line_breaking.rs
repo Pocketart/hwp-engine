@@ -8202,18 +8202,23 @@ pub(crate) fn recalculate_section_vpos_with_start(
             && !is_ignored(pi)
             && prev_stored_bound.is_some_and(|bound| current_start < bound);
 
-        // The page before this page start has more or less text now, or the edit joined this paragraph with one of that
-        // page. Its last paragraph keeps this fact for the page layout.
-        if is_reset && from_an_edit {
-            if let Some(prev) = prev_idx {
-                let moved = if prev < start_para || is_ignored(prev) {
+        // The page before this page start has more or less text now. Its last paragraph keeps this fact for the page
+        // layout. If paragraphs without saved lines are between the two, the file does not tell where a page starts.
+        if is_reset && from_an_edit && !skipped_unlined {
+            if let Some(prev) = prev_idx.filter(|&prev| prev >= start_para) {
+                let other_text = if is_ignored(prev) {
                     true
                 } else if prev == start_para {
                     start_stored_end.is_some_and(|end| end != next_vpos)
                 } else {
                     prev_delta != 0
                 };
-                paragraphs[prev].stored_flow_shifted |= moved;
+                if other_text && !paragraphs[prev].stored_flow_shifted {
+                    paragraphs[prev].stored_flow_shifted = true;
+                    if prev != start_para && moved.last() != Some(&prev) {
+                        moved.push(prev);
+                    }
+                }
             }
         }
 
@@ -8326,7 +8331,7 @@ pub(crate) fn recalculate_section_vpos_with_start(
             }
             // Preserve the fact that this stored paragraph moved during an edit.
             // Saving can then publish a new page origin from actual pagination.
-            if from_an_edit && !para_modified && is_original_lineseg {
+            if start_stored_end.is_some() && !para_modified && is_original_lineseg {
                 paragraphs[pi].stored_flow_shifted = true;
             }
             let mut saved_line_end = None;

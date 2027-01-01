@@ -5170,10 +5170,9 @@ impl TypesetEngine {
             );
         let saved_line_is_too_low =
             tac_count == 1 && table_with_margins > table_height + HIGHER_THAN_THE_SAVED_LINE_PX;
-        let owns_tac_band = ladder_omits_band
-            || hwpx_rowbreak_tac_missing_owned_line
-            || unstored_cell_band
-            || saved_line_is_too_low;
+        let line_has_no_table =
+            ladder_omits_band || hwpx_rowbreak_tac_missing_owned_line || unstored_cell_band;
+        let owns_tac_band = line_has_no_table || saved_line_is_too_low;
         let table_height = if owns_tac_band {
             if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                 eprintln!(
@@ -5189,7 +5188,12 @@ impl TypesetEngine {
             }
             st.mark_vpos_ladder_dirty();
             st.record_ladder_band_table((para_idx, ctrl_idx));
-            ft.total_height
+            if line_has_no_table {
+                ft.total_height
+            } else {
+                // The space after the paragraph comes below its last line, and not below the table.
+                ft.total_height - ft.host_spacing.spacing_after_only
+            }
         } else {
             table_height
         };

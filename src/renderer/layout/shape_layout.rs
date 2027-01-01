@@ -1626,6 +1626,7 @@ impl LayoutEngine {
         styles: &ResolvedStyleSet,
         bin_data_content: &[BinDataContent],
         parent_cell_path: &[CellPathEntry],
+        text_address: (usize, usize, usize),
     ) {
         use crate::model::shape::ShapeObject;
 
@@ -1868,6 +1869,7 @@ impl LayoutEngine {
         );
     }
 
+                    Some(text_address),
     /// 일반/연결 직선의 한 점을 HWP5 `renderingInfo` 좌표계로 변환한다.
     ///
     /// 보통의 양수 축척은 호출부가 이미 `render_w/original_size`로 적용한다. 다만
@@ -1964,6 +1966,7 @@ impl LayoutEngine {
             ),
         )
     }
+            None,
 
     #[allow(clippy::too_many_arguments)]
     fn layout_shape_object_with_group_origin(
@@ -2062,19 +2065,33 @@ impl LayoutEngine {
         let cell_index = table_cell_ref.map(|(ci, _, _)| ci);
         let cell_para_index = table_cell_ref.map(|(_, cpi, _)| cpi);
         let outer_table_control_index = table_cell_ref.map(|(_, _, otci)| otci);
-        // A shape in a cell comes with `table_cell_ref`, and not with the path above it. `table_cell_ref` has only the last
-        // table. If this table is in a cell, `edit_source` has all tables. The path of the text in the box needs all of
-        // them, so that the cursor, a click and an edit find the same paragraph.
-        let textbox_parent_path: Vec<CellPathEntry> = match (table_cell_ref, edit_source) {
-            _ if !parent_cell_path.is_empty() => parent_cell_path.to_vec(),
-            (Some(_), Some((_, _, context))) if context.path.len() > 1 => context.path.clone(),
-            (Some((cell_index, cell_para_index, control_index)), _) => vec![CellPathEntry {
-                control_index,
-                cell_index,
-                cell_para_index,
-                text_direction: 0,
-            }],
-            (None, _) => Vec::new(),
+        // The cursor, a click and an edit find the text of a box with its complete address: the paragraph of the document, the
+        // path through all tables, and the number of the box. In a table in a cell, `para_index` is the paragraph of the cell,
+        // and `table_cell_ref` has only the last table or nothing. Only `edit_source` knows the rest.
+        let flat_address = (section_index, para_index, control_index);
+        let (textbox_parent_path, text_address) = match (table_cell_ref, edit_source) {
+            _ if !parent_cell_path.is_empty() => (
+                parent_cell_path.to_vec(),
+                group_text_address.unwrap_or(flat_address),
+            ),
+            (last, Some((section, control, context)))
+                if context.path.len() > usize::from(last.is_some()) =>
+            {
+                (
+                    context.path.clone(),
+                    (section, context.parent_para_index, control),
+                )
+            }
+            (Some((cell_index, cell_para_index, control_index)), _) => (
+                vec![CellPathEntry {
+                    control_index,
+                    cell_index,
+                    cell_para_index,
+                    text_direction: 0,
+                }],
+                flat_address,
+            ),
+            (None, _) => (Vec::new(), group_text_address.unwrap_or(flat_address)),
         };
 
         // 회전/대칭이 있으면 current 크기로 중앙 배치
@@ -2088,6 +2105,8 @@ impl LayoutEngine {
                 let cx = base_x + w / 2.0;
                 let cy = base_y + h / 2.0;
                 (cx - cur_w / 2.0, cy - cur_h / 2.0, cur_w, cur_h)
+        // Section, paragraph and control of the text of a group. Its parts get it from the group.
+        group_text_address: Option<(usize, usize, usize)>,
             } else {
                 (base_x, base_y, w, h)
             }
@@ -2154,9 +2173,9 @@ impl LayoutEngine {
                     render_y,
                     render_w,
                     render_h,
-                    section_index,
-                    para_index,
-                    control_index,
+                    text_address.0,
+                    text_address.1,
+                    text_address.2,
                     styles,
                     bin_data_content,
                     overflow_map,
@@ -2515,9 +2534,9 @@ impl LayoutEngine {
                     render_y,
                     render_w,
                     render_h,
-                    section_index,
-                    para_index,
-                    control_index,
+                    text_address.0,
+                    text_address.1,
+                    text_address.2,
                     styles,
                     bin_data_content,
                     &empty_map,
@@ -2746,9 +2765,9 @@ impl LayoutEngine {
                     base_y,
                     w,
                     h,
-                    section_index,
-                    para_index,
-                    control_index,
+                    text_address.0,
+                    text_address.1,
+                    text_address.2,
                     styles,
                     bin_data_content,
                     &empty_map,
@@ -2815,9 +2834,9 @@ impl LayoutEngine {
                     base_y,
                     w,
                     h,
-                    section_index,
-                    para_index,
-                    control_index,
+                    text_address.0,
+                    text_address.1,
+                    text_address.2,
                     styles,
                     bin_data_content,
                     &empty_map,
@@ -2843,10 +2862,10 @@ impl LayoutEngine {
                     group_id,
                     RenderNodeType::Group(GroupNode {
                         paint_transform: None,
-                        section_index: Some(section_index),
-                        para_index: Some(para_index),
-                        control_index: Some(control_index),
-                        cell_context: control_cell_context(&textbox_parent_path, para_index),
+                        section_index: Some(text_address.0),
+                        para_index: Some(text_address.1),
+                        control_index: Some(text_address.2),
+                        cell_context: control_cell_context(&textbox_parent_path, text_address.1),
                     }),
                     BoundingBox::new(base_x, base_y, w, h),
                 );
@@ -2869,7 +2888,7 @@ impl LayoutEngine {
                             control_index,
                             styles,
                             bin_data_content,
-                            parent_cell_path,
+                            &textbox_parent_path,
                         );
                     } else {
                         // render_tx/ty와 render_sx/sy에는 top-level group 로컬 좌표계
@@ -2900,7 +2919,8 @@ impl LayoutEngine {
                             styles,
                             bin_data_content,
                             &empty_map,
-                            parent_cell_path,
+                            &textbox_parent_path,
+                            text_address,
                             table_cell_ref, // [Task #1138] 그룹 자식 — 부모와 같은 셀 컨텍스트
                             true,
                             Some(group_origin),
@@ -3025,6 +3045,7 @@ impl LayoutEngine {
                                                     )
                                                 },
                                             )
+                            Some(text_address),
                                         {
                                             if let (Some(contents), Some(preview)) = (
                                                 container.raw_contents.as_deref(),

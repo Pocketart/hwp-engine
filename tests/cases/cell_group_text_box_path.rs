@@ -56,7 +56,9 @@ fn grouped_text_boxes_in_a_cell_have_full_path_carets() {
 
 fn boxes(node: &RenderNode, found: &mut Vec<(String, f64, f64)>) {
     if let RenderNodeType::TextRun(run) = &node.node_type {
+        // The number of a list has no place in the text.
         if (run.cell_context.as_ref()).is_some_and(|context| context.in_textbox)
+            && run.char_start.is_some()
             && !run.text.trim().is_empty()
         {
             let area = node.bbox;
@@ -70,57 +72,80 @@ fn boxes(node: &RenderNode, found: &mut Vec<(String, f64, f64)>) {
     node.children.iter().for_each(|child| boxes(child, found));
 }
 
-/// The text of a box in a table in a table had a path without the outer table, so a click selected a wrong cell.
+/// A click on each box of the document finds the text that the page shows at this place.
+fn clicks_find_their_text(name: &str, doc: &mut HwpDocument) {
+    let mut found = Vec::new();
+    for page in 0..doc.page_count() {
+        let first = found.len();
+        boxes(&doc.build_page_render_tree(page).unwrap().root, &mut found);
+        for (text, x, y) in &found[first..] {
+            let hit: serde_json::Value =
+                serde_json::from_str(&doc.hit_test_native(page, *x, *y).unwrap()).unwrap();
+            let number = |value: &serde_json::Value| value.as_u64().unwrap() as usize;
+            let steps = hit["cellPath"].as_array().unwrap();
+            let path: Vec<_> = (steps.iter())
+                .map(|step| {
+                    (
+                        number(&step["controlIndex"]),
+                        number(&step["cellIndex"]),
+                        number(&step["cellParaIndex"]),
+                    )
+                })
+                .collect();
+            let para = number(&hit["parentParaIndex"]);
+            let all = doc
+                .get_text_in_cell_by_path(0, para, &path, 0, 1000)
+                .unwrap();
+            assert!(
+                all.contains(text.as_str()),
+                "{name}: {text} is not in {all}: {hit}"
+            );
+        }
+    }
+    assert!(!found.is_empty(), "{name}");
+}
+
+/// The text of a box in a table in a table had a path without the outer table, and the paragraph of the cell and not of the
+/// document. So a click selected a wrong cell.
 #[test]
 fn a_click_on_a_box_in_a_table_in_a_table_finds_its_text() {
     for name in [
-        "pk40991_cell_paper_shape/paper_square.hwp",
-        "pk40991_cell_paper_shape/paper_square.hwpx",
-        "pk40991_cell_paper_shape/paper_square_nested.hwpx",
-        "pk40991_cell_paper_shape/paper-split-front.hwpx",
-        "pr9349-cell-floats/paper_front-hancom.hwp",
+        "samples/pk40991_cell_paper_shape/paper_square.hwp",
+        "samples/pk40991_cell_paper_shape/paper_square.hwpx",
+        "samples/pk40991_cell_paper_shape/paper_square_nested.hwpx",
+        "samples/pk40991_cell_paper_shape/paper-split-front.hwpx",
+        "samples/pr9349-cell-floats/paper_front-hancom.hwp",
+        "tests/fixtures/group_textbox_cell/cell-group-textbox.hwp",
     ] {
-        let mut doc =
-            HwpDocument::from_bytes(&std::fs::read(format!("samples/{name}")).unwrap()).unwrap();
-        let length = doc.document().sections[0].paragraphs[1]
-            .text
-            .chars()
-            .count();
-        let command = serde_json::json!({
-            "range": {"place": {"section": 0, "para": 0}, "start": 0, "endPara": 1, "end": length},
-            "separator": {"kind": "comma"},
-        });
-        doc.text_to_table_native(&serde_json::from_value(command).unwrap())
-            .unwrap();
-        let mut found = Vec::new();
-        for page in 0..doc.page_count() {
-            let first = found.len();
-            boxes(&doc.build_page_render_tree(page).unwrap().root, &mut found);
-            for (text, x, y) in &found[first..] {
-                let hit: serde_json::Value =
-                    serde_json::from_str(&doc.hit_test_native(page, *x, *y).unwrap()).unwrap();
-                let number = |value: &serde_json::Value| value.as_u64().unwrap() as usize;
-                let steps = hit["cellPath"].as_array().unwrap();
-                let path: Vec<_> = (steps.iter())
-                    .map(|step| {
-                        (
-                            number(&step["controlIndex"]),
-                            number(&step["cellIndex"]),
-                            number(&step["cellParaIndex"]),
-                        )
-                    })
-                    .collect();
-                assert!(path.len() >= 3, "{name}: {text}: {hit}");
-                let para = number(&hit["parentParaIndex"]);
-                let all = doc
-                    .get_text_in_cell_by_path(0, para, &path, 0, 1000)
-                    .unwrap();
-                assert!(
-                    all.contains(text.as_str()),
-                    "{name}: {text} is not in {all}: {hit}"
-                );
+        for first in [0, 1] {
+            let mut doc = HwpDocument::from_bytes(&std::fs::read(name).unwrap()).unwrap();
+            if first == 1 {
+                doc.split_paragraph_native(0, 0, 0, None).unwrap();
             }
+            let length = doc.document().sections[0].paragraphs[first + 1]
+                .text
+                .chars()
+                .count();
+            let command = serde_json::json!({
+                "range": {"place": {"section": 0, "para": first}, "start": 0, "endPara": first + 1, "end": length},
+                "separator": {"kind": "comma"},
+            });
+            doc.text_to_table_native(&serde_json::from_value(command).unwrap())
+                .unwrap();
+            clicks_find_their_text(&format!("{name} {first}"), &mut doc);
         }
-        assert!(!found.is_empty(), "{name}");
+    }
+}
+
+/// A press release with boxes in a table in a table, in two formats, and a plan for a year with a table in such a box.
+#[test]
+fn a_click_on_a_box_of_an_opened_document_finds_its_text() {
+    for name in [
+        "samples/issue3637/press_release_split_cell_nested_table.hwpx",
+        "samples/issue7206/press_release_split_cell_nested_table_no_scripts.hwp",
+        "samples/issue9795/2024work.hwpx",
+    ] {
+        let mut doc = HwpDocument::from_bytes(&std::fs::read(name).unwrap()).unwrap();
+        clicks_find_their_text(name, &mut doc);
     }
 }

@@ -69,3 +69,10 @@ fn a_footnote_in_a_cell_that_is_longer_than_a_page() {
         check(&note, Edit::TextToTable, (0, 24), &[]);
     }
 }
+
+/// The saved place of the last line, on the next page, gave the full paragraph a place on this page.
+#[test]
+fn a_paragraph_that_starts_on_another_page_than_it_ends() {
+    let long = "samples/continuation_reset/cont_reset_F20_L70_N0.hwp";
+    check(long, Edit::TextToTable, (0, 0), &[]);
+}

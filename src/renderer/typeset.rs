@@ -3459,17 +3459,24 @@ mod saved_tac_table_flow_tail_contract {
     }
 }
 
+/// The top and the bottom of the saved lines on one page. `None` if they start at the top of a
+/// page again: then they are on two pages, and the last line says nothing about the first page.
 fn paragraph_saved_visible_bounds(
     para: &Paragraph,
     page_vpos_base: i32,
     dpi: f64,
 ) -> Option<(f64, f64)> {
     let mut bounds: Option<(f64, f64)> = None;
+    let mut previous = i32::MIN;
     for seg in para
         .line_segs
         .iter()
         .filter(|seg| !is_synthetic_line_seg(seg))
     {
+        if seg.vertical_pos < previous {
+            return None;
+        }
+        previous = seg.vertical_pos;
         let (top, bottom) = line_seg_visible_bounds_px(seg, page_vpos_base, dpi)?;
         bounds = Some(match bounds {
             Some((min_top, max_bottom)) => (min_top.min(top), max_bottom.max(bottom)),

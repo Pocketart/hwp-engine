@@ -1,0 +1,250 @@
+{
+ "engines": {
+  "rhwp": {
+   "commit": "915ddb6e8",
+   "date": "2027-01-02"
+  },
+  "rocket-hwp": {
+   "commit": "807cc59cb0",
+   "date": "2027-01-02"
+  }
+ },
+ "seconds": 120,
+ "types": {
+  "documents": 2616,
+  "same": 2603,
+  "pages": 29442,
+  "stopped": [0, 0],
+  "too long": [3, 2],
+  "refused": [3, 3],
+  "has": {
+   "letters": 18912740,
+   "numbers": 935425,
+   "objects": 1182539
+  },
+  "opened": {
+   "letters": [22666, 14245],
+   "numbers": [2316, 674],
+   "objects": [923, 819],
+   "formats": [0, 0],
+   "documents": [98, 66]
+  },
+  "edited": {
+   "letters": [162210, 130326],
+   "numbers": [10173, 8310],
+   "objects": [16321, 15259],
+   "formats": [6, 6],
+   "documents": [902, 728]
+  },
+  "hwpx": {
+   "letters": [12755, 13174],
+   "numbers": [568, 423],
+   "objects": [283, 189],
+   "formats": [10, 10],
+   "documents": [142, 114],
+   "lost letters": [0, 0],
+   "lost numbers": [0, 0],
+   "lost objects": [0, 0],
+   "other pages": [14570, 11930],
+   "documents with other pages": [830, 769],
+   "in another cell": [0, 0],
+   "parts at another place": [8, 8],
+   "other parts": [1128, 794],
+   "documents with other parts": [131, 120],
+   "no file": [0, 0]
+  },
+  "hwp": {
+   "letters": [12511, 9534],
+   "numbers": [602, 390],
+   "objects": [337, 207],
+   "formats": [0, 0],
+   "documents": [136, 104],
+   "lost letters": [0, 0],
+   "lost numbers": [0, 0],
+   "lost objects": [0, 0],
+   "other pages": [15412, 12982],
+   "documents with other pages": [806, 747],
+   "in another cell": [0, 0],
+   "parts at another place": [7, 7],
+   "other parts": [1333, 1325],
+   "documents with other parts": [77, 76],
+   "no file": [0, 0]
+  },
+  "samples of rhwp": {
+   "documents": 2462,
+   "opened": {
+    "letters": [14390, 14128],
+    "numbers": [693, 668],
+    "objects": [852, 819],
+    "formats": [0, 0],
+    "documents": [61, 58]
+   },
+   "edited": {
+    "letters": [145547, 125551],
+    "numbers": [8904, 7843],
+    "objects": [15866, 14968],
+    "formats": [6, 6],
+    "documents": [822, 689]
+   }
+  }
+ },
+ "simple": {
+  "documents": 2616,
+  "same": 2611,
+  "pages": 29605,
+  "stopped": [0, 0],
+  "too long": [2, 2],
+  "refused": [3, 3],
+  "has": {
+   "letters": 17077994,
+   "numbers": 828789,
+   "objects": 1172141
+  },
+  "opened": {
+   "letters": [22731, 14245],
+   "numbers": [2316, 674],
+   "objects": [923, 819],
+   "formats": [0, 0],
+   "documents": [99, 66]
+  },
+  "edited": {
+   "letters": [11866, 2332],
+   "numbers": [584, 93],
+   "objects": [696, 263],
+   "formats": [0, 0],
+   "documents": [127, 68]
+  },
+  "hwpx": {
+   "letters": [305, 1571],
+   "numbers": [33, 1],
+   "objects": [14, 0],
+   "formats": [0, 0],
+   "documents": [7, 13],
+   "lost letters": [0, 0],
+   "lost numbers": [0, 0],
+   "lost objects": [1, 1],
+   "other pages": [4931, 4351],
+   "documents with other pages": [389, 356],
+   "in another cell": [0, 0],
+   "parts at another place": [3, 2],
+   "other parts": [1140, 809],
+   "documents with other parts": [132, 121],
+   "no file": [0, 0]
+  },
+  "hwp": {
+   "letters": [1120, 1308],
+   "numbers": [171, 35],
+   "objects": [40, 2],
+   "formats": [0, 0],
+   "documents": [13, 16],
+   "lost letters": [0, 0],
+   "lost numbers": [0, 0],
+   "lost objects": [0, 0],
+   "other pages": [5050, 4472],
+   "documents with other pages": [390, 360],
+   "in another cell": [0, 0],
+   "parts at another place": [1, 1],
+   "other parts": [1337, 1337],
+   "documents with other parts": [78, 78],
+   "no file": [0, 0]
+  },
+  "samples of rhwp": {
+   "documents": 2463,
+   "opened": {
+    "letters": [14390, 14128],
+    "numbers": [693, 668],
+    "objects": [852, 819],
+    "formats": [0, 0],
+    "documents": [61, 58]
+   },
+   "edited": {
+    "letters": [10881, 1907],
+    "numbers": [476, 91],
+    "objects": [656, 223],
+    "formats": [0, 0],
+    "documents": [108, 65]
+   }
+  }
+ },
+ "amounts": {
+  "documents": 1229,
+  "cells": 75651,
+  "on a page": [0, 0],
+  "hwpx": [0, 0],
+  "hwp": [0, 0],
+  "on a page after hwpx": [0, 0],
+  "on a page after hwp": [0, 0],
+  "no file": [0, 0],
+  "commands": [2364, 2364],
+  "wrong commands": [0, 0]
+ },
+ "undo": {
+  "documents": 2250,
+  "edits": 37899,
+  "other pages": [0, 2],
+  "other parts": [0, 0]
+ },
+ "hancom": {
+  "samples with a PDF": {
+   "documents": 812,
+   "correct": [810, 810]
+  },
+  "HWP for Mac": {
+   "documents": 89,
+   "correct": [87, 87]
+  },
+  "HWP for Mac, after one letter": {
+   "documents": 89,
+   "correct": [32, 48]
+  },
+  "public": {
+   "documents": 53,
+   "correct": [48, 51],
+   "lines": 40224,
+   "wrong lines": [5835, 3237]
+  },
+  "public, after a save as HWP": {
+   "documents": 53,
+   "correct": [50, 51]
+  },
+  "public, after a save as HWPX": {
+   "documents": 53,
+   "correct": [50, 51]
+  },
+  "stress": {
+   "documents": 26,
+   "correct": [26, 26],
+   "lines": 329758,
+   "wrong lines": [0, 0]
+  },
+  "stress, after a save as HWP": {
+   "documents": 26,
+   "correct": [26, 26]
+  },
+  "stress, after a save as HWPX": {
+   "documents": 26,
+   "correct": [26, 26]
+  },
+  "functions": {
+   "documents": 29,
+   "correct": [11, 27],
+   "lines": 6476,
+   "wrong lines": [462, 6]
+  },
+  "functions, after a save as HWP": {
+   "documents": 29,
+   "correct": [11, 27]
+  },
+  "functions, after a save as HWPX": {
+   "documents": 29,
+   "correct": [11, 27]
+  },
+  "edited": {
+   "documents": 14,
+   "correct": [9, 9],
+   "characters": 90897,
+   "on no page": [296, 259],
+   "on another page": [21418, 15053]
+  }
+ }
+}

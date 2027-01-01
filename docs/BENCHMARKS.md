@@ -515,6 +515,102 @@ with the number after the file was opened again.
 **A check with HWP.** On 30 December 2026, HWP for Mac opened the waste plan with 1,000 more words in plain text. It has 277 pages there. This fork
 shows 276 pages after the edits and 288 after the file is opened again. rhwp shows 313 and 314.
 
+## 7. Correctness
+
+Both engines open all documents of `samples`, and a program makes the same edits at the same places in both. It uses the checks of
+the tests of this fork. For each document it does these steps:
+
+1. It opens the document.
+2. It makes the edits. In the row "text of all types", these are 33 texts with numbers, signs, emojis and 16 languages in paragraphs,
+   cells, captions and notes, and 14 formats. Before them, a document of up to 12 pages gets six random edits, and a longer one gets
+   14 empty lines. In the row "simple edits", these are letters, words, Return, Backspace and a deleted paragraph.
+3. It saves the document as HWPX and as HWP, and opens both files again.
+
+"Nobody can see" means that a thing is on no page, below the paper or outside its cell. Each row counts only the new faults of its
+step. A number counts also as letters.
+
+**The comparison is fair.** Both engines use the same documents, edits, places, free fonts and limits. Commands that rhwp does not
+have, for example text to table, are not in it. Pictures of 120 random faults, 60 of each engine, show 118 real ones. The
+other two are the same strikethrough, and it is not certain.
+
+<!-- table correctness-documents -->
+| Documents | rhwp | rocket-hwp |
+| --- | ---: | ---: |
+| Finished with the same edits. The other tables count only these | 2,603 | 2,603 |
+| Finished, but the other engine made other edits or did not finish | 7 | 8 |
+| Needed more than 120 seconds of processor time | 3 | 2 |
+| Stopped the engine | 0 | 0 |
+| Not opened, because they have a password | 3 | 3 |
+<!-- end -->
+
+<!-- table correctness-pages -->
+| What nobody can see | Letters | Numbers | Objects | Formats | Documents |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Right after the opening | 22,666 → **14,245** | 2,316 → **674** | 923 → **819** | 0 → 0 | 98 → **66** |
+| The same, only in the 2,462 samples that rhwp has | 14,390 → 14,128 | 693 → 668 | 852 → 819 | 0 → 0 | 61 → 58 |
+| After edits with text of all types | 162,210 → **130,326** | 10,173 → **8,310** | 16,321 → **15,259** | 6 → 6 | 902 → **728** |
+| The same, only in the samples that rhwp has | 145,547 → **125,551** | 8,904 → **7,843** | 15,866 → **14,968** | 6 → 6 | 822 → **689** |
+| After simple edits | 11,866 → **2,332** | 584 → **93** | 696 → **263** | 0 → 0 | 127 → **68** |
+| After these edits of all types, a save as HWPX and a new opening | 12,755 → 13,174 | 568 → **423** | 283 → **189** | 10 → 10 | 142 → **114** |
+| The same with HWP | 12,511 → **9,534** | 602 → **390** | 337 → **207** | 0 → 0 | 136 → **104** |
+<!-- end -->
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/correctness-faster-dark.svg">
+  <img src="charts/correctness-faster-light.svg" alt="What nobody can see after the same edits in rhwp and in rocket-hwp" width="100%">
+</picture>
+
+<!-- table correctness-saves -->
+| After a save and a new opening | HWPX | HWP |
+| --- | ---: | ---: |
+| Pages that show something else, of 29,442 | 14,570 → **11,930** | 15,412 → **12,982** |
+| Documents with such a page | 830 → **769** | 806 → **747** |
+| Letters that the file does not have | 0 → 0 | 0 → 0 |
+| Objects that the file does not have | 0 → 0 | 0 → 0 |
+| Parts of a document at another place | 8 → 8 | 7 → 7 |
+| Documents with another property of a paragraph, a cell or an object | 131 → **120** | 77 → 76 |
+<!-- end -->
+
+In documents of up to 8 pages, each cell gets another amount. The program looks for each one in its row and its column:
+
+<!-- table correctness-cells -->
+| Another amount in each of 75,651 cells of 1,229 documents | rhwp | rocket-hwp |
+| --- | ---: | ---: |
+| On a page in another cell | 0 | 0 |
+| In another cell after a save as HWPX | 0 | 0 |
+| In another cell after a save as HWP | 0 | 0 |
+| Wrong after a new or deleted row or column | 0 of 2,364 | 0 of 2,364 |
+<!-- end -->
+
+In documents of up to 12 pages, a person makes one edit of each type and takes it back:
+
+<!-- table correctness-undo -->
+| One undo after each of 37,899 edits | rhwp | rocket-hwp |
+| --- | ---: | ---: |
+| The pages are not those of before | 0 | 2 |
+| The document is not that of before | 0 | 0 |
+<!-- end -->
+
+Hancom's program is the reference for these documents. Each of them has its PDF or its number of pages. The documents with edits
+have text of all types, and HWP for Mac opened them and made the PDFs:
+
+<!-- table correctness-hancom -->
+| The same as Hancom's program | Documents | rhwp | rocket-hwp |
+| --- | ---: | ---: | ---: |
+| Number of pages, samples with a PDF | 812 | 810 (99.8 %) | 810 (99.8 %) |
+| Number of pages, in HWP for Mac | 89 | 87 (97.8 %) | 87 (97.8 %) |
+| The same after one letter at the start | 89 | 32 (36.0 %) | 48 (53.9 %) |
+| Number of pages, public documents, large documents and all functions | 108 | 85 (78.7 %) | 104 (96.3 %) |
+| The same after a save as HWP | 108 | 87 (80.6 %) | 104 (96.3 %) |
+| The same after a save as HWPX | 108 | 87 (80.6 %) | 104 (96.3 %) |
+| Lines on the correct page, of 376,458 | – | 370,161 (98.3 %) | 373,215 (99.1 %) |
+| Number of pages, documents with edits | 14 | 9 (64.3 %) | 9 (64.3 %) |
+| Characters on no page, of 90,897 in these documents | – | 296 | 259 |
+| Characters on another page, of 90,897 | – | 21,418 | 15,053 |
+<!-- end -->
+
+[The README](../README.md#layout) compares the place of each line with the PDFs of Hancom's program.
+
 ## Files
 
 | Name in the tables | File |

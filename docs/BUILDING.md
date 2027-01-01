@@ -210,6 +210,22 @@ node measure/charts.mjs --check && node measure/report.mjs --check
 **Functions.** [FEATURES.md](FEATURES.md) compares the functions of the editor with those of rhwp. After you add one, change `docs/features.tsv`
 and run `node scripts/features.mjs`. With `--check` it finds a table that does not show the data.
 
+**Correctness.** `correctness` counts what the pages do not show, and what a save or an undo changes, in all documents of `samples`. It uses
+the checks and the edits of the tests. This measures this fork again, beside the saved values of rhwp:
+
+```bash
+cargo build --profile release-test --example correctness
+node measure/correctness.mjs --engine rocket-hwp=target/release-test/examples/correctness --save
+node measure/charts.mjs && node measure/report.mjs
+```
+
+- **The values of rhwp are fixed.** rhwp does not change, so nobody measures it again. `measure/results/correctness-rhwp.tsv` has them for
+  each document. The differences in `correctness-rocket-hwp.tsv` show which documents are better or worse than before.
+- The tables count only documents that both engines finished with the same edits. If you change an edit in `random_edits.rs` or
+  `characters.rs`, or add a document, the tables leave out the documents that rhwp did not measure in this way.
+- All runs need about 4 hours of one processor. `--jobs N` sets the number of processes, and `--kind undo,hancom` leaves the long ones out.
+- `measure/correctness-rhwp.patch` has the few lines that the check needed in rhwp. The top of `measure/correctness.rs` says how to use it.
+
 **Layout**, against PDFs that Hancom's program made. It takes about 30 seconds, and with `--all` about
 3 minutes. A second run is faster, because it compares only the pages that changed:
 

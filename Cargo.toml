@@ -602,6 +602,10 @@ name = "files"
 path = "measure/files.rs"
 
 [[example]]
+name = "correctness"
+path = "measure/correctness.rs"
+
+[[example]]
 name = "edits"
 path = "measure/edits.rs"
 

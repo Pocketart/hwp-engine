@@ -151,7 +151,7 @@ fn cut_line(mut line: Paragraph, separator: &Separator, keep: bool) -> Vec<Parag
         }
     }
     // A separator at the end of the line starts no cell.
-    if (cells.first()).is_some_and(|last| last.text.is_empty() && last.controls.is_empty()) {
+    if (cells.first()).is_some_and(|last| last.text.is_empty() && !has_objects(last)) {
         cells.remove(0);
     }
     cells.push(line);
@@ -160,7 +160,7 @@ fn cut_line(mut line: Paragraph, separator: &Separator, keep: bool) -> Vec<Parag
 }
 
 /// A paragraph without text can have an object, a setting or the end of a field.
-fn has_objects(paragraph: &Paragraph) -> bool {
+pub(super) fn has_objects(paragraph: &Paragraph) -> bool {
     !paragraph.controls.is_empty() || !paragraph.orphan_field_ends.is_empty()
 }
 
@@ -236,7 +236,7 @@ impl DocumentCore {
         if columns > MAX_COLUMNS {
             return Err(invalid("The selection has too many columns for a table"));
         }
-        if before.text.is_empty() && after.text.is_empty() {
+        if logical_paragraph_length(&before) + logical_paragraph_length(&after) == 0 {
             self.clear_format(&mut before);
         }
         let width = self.width_for_table(place)?;
@@ -315,8 +315,8 @@ impl DocumentCore {
             let mut first = lines.remove(0);
             first.column_type = host.column_type;
             first.raw_break_type = host.raw_break_type;
-            // The settings of a section or of columns stay before the text.
-            if !host.controls.is_empty() {
+            // The settings of a section or of columns, and the end of a field, stay before the text.
+            if has_objects(&host) {
                 host.para_shape_id = first.para_shape_id;
                 host.style_id = first.style_id;
                 host.merge_from(&first);
@@ -388,11 +388,12 @@ impl DocumentCore {
         let mut lines = vec![line];
         lines.extend_from_slice(&list[first + 1..last]);
         let mut line = list[last].clone();
-        let after = line.split_at_with_marks(range.end);
-        // The caret at the start of a line selects nothing of it.
-        if range.end > 0 {
-            lines.push(line);
+        // The caret at the start of a line selects nothing of it. A header or another setting there stays with the line.
+        if range.end == 0 {
+            return Ok((before, lines, line));
         }
+        let after = line.split_at_with_marks(range.end);
+        lines.push(line);
         Ok((before, lines, after))
     }
 

@@ -291,6 +291,9 @@ impl DocumentCore {
     /// The sections that need `fit_columns` after their next layout. The first layout of a document keeps the
     /// lines of its file. After an edit, or if the file has no lines, a paragraph can be in a column of another width.
     pub(crate) fn sections_to_fit(&self) -> Vec<usize> {
+        if self.first_layout_waits() {
+            return Vec::new();
+        }
         let differ = |para: &Paragraph| {
             para.controls.iter().any(|control| {
                 matches!(control, Control::ColumnDef(def) if def.column_count > 1

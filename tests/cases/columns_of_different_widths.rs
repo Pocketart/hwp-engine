@@ -190,6 +190,16 @@ fn a_saved_file_keeps_the_widths_the_direction_and_the_line_between_the_columns(
         assert_eq!(new, old);
         assert_eq!(saved.page_count(), core.page_count());
         assert_in_columns(&saved, "saved");
+
+        // The command line program sets the fonts before the first layout.
+        let mut waiting = DocumentCore::from_bytes_before_layout(&bytes).unwrap();
+        let fonts = json!({"id": "test", "substitutions": {}});
+        waiting
+            .set_font_environment(Some(serde_json::from_value(fonts).unwrap()))
+            .unwrap();
+        assert!(waiting.finish_opening());
+        assert_eq!(waiting.page_count(), core.page_count());
+        assert_in_columns(&waiting, "the layout comes after the opening");
     }
 }
 

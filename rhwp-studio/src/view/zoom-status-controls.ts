@@ -2,6 +2,8 @@ import {
   formatShortcutLabel,
   type PlatformKind,
 } from '../engine/navigation-keymap.ts';
+import { t } from '../i18n/index.ts';
+import { keysInText } from '../ui/direction.ts';
 
 export const ZOOM_SLIDER_MIN_PERCENT = 10;
 export const ZOOM_SLIDER_NEUTRAL_PERCENT = 100;
@@ -75,9 +77,7 @@ export function zoomSliderPositionToPercent(
   );
 }
 
-import { t } from '../i18n/index.ts';
-
-/** 상태바 native tooltip용 플랫폼 단축키 문구. */
+/** The tooltip of a button for the zoom, with its key as on this computer. */
 export function zoomPercentShortcutTitle(
   action: 'zoomIn' | 'zoomOut',
   shortcut: 'Ctrl++' | 'Ctrl+-',
@@ -85,8 +85,8 @@ export function zoomPercentShortcutTitle(
 ): string {
   if (platform === 'mac') {
     const formatted = formatShortcutLabel(shortcut, platform).replace(/-$/, '−');
-    return `${t(`ui.zoom.${action}`)} (${formatted})`;
+    return `${t(`ui.zoom.${action}`)} (${keysInText(formatted)})`;
   }
-  const formatted = shortcut === 'Ctrl++' ? 'Ctrl + +' : 'Ctrl + -';
-  return `${t(`ui.zoom.${action}`)} (${formatted})`;
+  const formatted = `${t('key.Ctrl')} + ${shortcut === 'Ctrl++' ? '+' : '-'}`;
+  return `${t(`ui.zoom.${action}`)} (${keysInText(formatted)})`;
 }

@@ -1,36 +1,69 @@
+/**
+ * The comma of thousands and the decimal places in the cells of a table.
+ *
+ * One change of many cells is one step of undo. The browser test `cell-numbers` shows the effect in a document.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-// [Task #2344] 셀 숫자 서식(천단위 쉼표·자릿점) 히스토리 라우팅 소스 가드.
-//
-// 세 서식 op(thousand-sep / decimal-add / decimal-remove)가 deleteTextInCell+insertTextInCell
-// 을 직접 호출하면 미기록되어, 미기록으로 바뀐 셀 문자 수가 후속 undo 의 오프셋을 오염시켜
-// 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67"). delete+insert 를 하나의 snapshot 으로
-// 원자화해 라우팅했는지 정적으로 핀한다. 행위 증명(손상 회귀 게이트)은 브라우저 왕복(PR 검증).
+import { changeCellNumbers, changeNumber, type NumberChange } from '../src/engine/cell-numbers.ts';
 
-const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const tableSrc = readFileSync(join(rootDir, 'src/command/commands/table.ts'), 'utf8');
+const after = (text: string, change: NumberChange) => {
+  const edit = changeNumber(text, change);
+  return edit ? text.slice(0, edit.at) + edit.insert + text.slice(edit.at + edit.remove) : null;
+};
 
-test('셀 숫자 서식은 deleteTextInCell/insertTextInCell 를 직접 호출하지 않고 라우팅한다', () => {
-  // 미라우팅 흔적: services.wasm.<X>InCell( 직접 호출이 남아있으면 손상 재발.
-  assert.doesNotMatch(tableSrc, /services\.wasm\.deleteTextInCell\s*\(/,
-    'deleteTextInCell 직접 호출 금지 — executeOperation snapshot 경유여야 함');
-  assert.doesNotMatch(tableSrc, /services\.wasm\.insertTextInCell\s*\(/,
-    'insertTextInCell 직접 호출 금지 — executeOperation snapshot 경유여야 함');
+test('the comma goes into a number and out of it', () => {
+  for (const [text, change, result] of [
+    ['1234567', 'separator-add', '1,234,567'], ['1,234,567', 'separator-add', null], ['12,34567', 'separator-add', '1,234,567'],
+    ['999', 'separator-add', null], ['1,234,567.50', 'separator-remove', '1234567.50'], ['1234', 'separator-remove', null],
+    ['1234', 'separator-toggle', '1,234'], ['1,234', 'separator-toggle', '1234'],
+    ['-1234567.891', 'separator-add', '-1,234,567.891'], ['₩1234567', 'separator-add', '₩1,234,567'],
+    ['1234567원', 'separator-add', '1,234,567원'], ['(1234 천원)', 'separator-add', '(1,234 천원)'], ['△1234', 'separator-add', '△1,234'],
+  ] as const) assert.equal(after(text, change), result, `${text} ${change}`);
 });
 
-test('세 서식 op 는 delete+insert 를 하나의 cellNumberFormat snapshot 으로 원자화한다', () => {
-  // 3개 커맨드(thousand-sep/decimal-add/decimal-remove) 각각 라우팅.
-  const routed = tableSrc.match(/operationType:\s*'cellNumberFormat'/g) ?? [];
-  assert.equal(routed.length, 3, `3개 서식 op 가 모두 라우팅돼야 함(현재 ${routed.length})`);
-  // 뮤테이션 자체는 operation 콜백 안의 wasm.<X>InCell( 로 존재.
-  assert.match(tableSrc, /\bwasm\.deleteTextInCell\s*\(/, 'delete 는 operation 콜백에 존재');
-  assert.match(tableSrc, /\bwasm\.insertTextInCell\s*\(/, 'insert 는 operation 콜백에 존재');
-  // 세 커맨드 id 존재(회귀 시 커맨드 자체가 사라지는 것 방지).
-  for (const id of ['table:thousand-sep', 'table:decimal-add', 'table:decimal-remove']) {
-    assert.match(tableSrc, new RegExp(`id:\\s*'${id}'`), `${id} 커맨드 존재`);
+test('one more and one less decimal place', () => {
+  for (const [text, change, result] of [
+    ['12', 'decimal-add', '12.0'], ['1,234.5', 'decimal-add', '1,234.50'], ['12.3%', 'decimal-add', '12.30%'],
+    ['12.34', 'decimal-remove', '12.3'], ['1,234.5', 'decimal-remove', '1,234'], ['12', 'decimal-remove', null], ['5', 'decimal-add', '5.0'],
+  ] as const) assert.equal(after(text, change), result, `${text} ${change}`);
+});
+
+test('a text that is not one number stays', () => {
+  for (const text of ['', '합계', '2027-01-01', '2027년', '1. 개요', '010-1234-5678', '1234 5678', '3단계']) {
+    for (const change of ['separator-add', 'separator-remove', 'decimal-add', 'decimal-remove'] as const) assert.equal(after(text, change), null, `${text} ${change}`);
   }
+});
+
+test('all cells change in one step of undo, and a protected cell does not change', () => {
+  const texts = [['1234'], ['합계', '5678'], ['9999']];
+  const operations: any[] = [];
+  const cellOf = (path: string) => { const last = JSON.parse(path).at(-1); return [last.cellIndex, last.cellParaIndex]; };
+  const edit = (path: string, change: (text: string) => string) => { const [cell, para] = cellOf(path); texts[cell][para] = change(texts[cell][para]); };
+  const wasm = {
+    getCellPropertiesByPath: (_s: number, _p: number, _path: string, cell: number) => ({ cellProtect: cell === 2 }),
+    getCellParagraphCountByPath: (_s: number, _p: number, path: string) => texts[cellOf(path)[0]].length,
+    getCellParagraphLengthByPath: (_s: number, _p: number, path: string) => texts[cellOf(path)[0]][cellOf(path)[1]].length,
+    getTextInCellByPath: (_s: number, _p: number, path: string) => texts[cellOf(path)[0]][cellOf(path)[1]],
+    insertTextInCellByPath: (_s: number, _p: number, path: string, at: number, text: string) => edit(path, (old) => old.slice(0, at) + text + old.slice(at)),
+    deleteTextInCellByPath: (_s: number, _p: number, path: string, at: number, count: number) => edit(path, (old) => old.slice(0, at) + old.slice(at + count)),
+  };
+  const outer = { controlIndex: 1, cellIndex: 4, cellParaIndex: 0 };
+  const handler = {
+    wasm,
+    cursor: {
+      getPosition: () => ({ sectionIndex: 0, paragraphIndex: 0, charOffset: 4, parentParaIndex: 3, controlIndex: 1, cellIndex: 4, cellPath: [outer, { controlIndex: 0, cellIndex: 0, cellParaIndex: 0 }] }),
+      captureCellSelection: () => 'cells',
+    },
+    getSelectedCellBlock: () => ({ sec: 0, ppi: 3, ci: 1, cellIndices: [0, 1, 2], cellPath: [outer, { controlIndex: 0, cellIndex: 0, cellParaIndex: 0 }] }),
+    executeOperation: (one: any) => { operations.push(one); one.operation(wasm); },
+    updateCellSelection: () => {},
+  };
+  changeCellNumbers.call(handler, 'separator-add');
+  assert.deepEqual(texts, [['1,234'], ['합계', '5,678'], ['9999']]);
+  assert.equal(operations.length, 1);
+  assert.equal(operations[0].kind, 'snapshot');
+  changeCellNumbers.call(handler, 'separator-add');
+  assert.equal(operations.length, 1, 'no step without a change');
 });

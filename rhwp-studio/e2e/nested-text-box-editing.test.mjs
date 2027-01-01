@@ -1,7 +1,7 @@
 // 관계형 검사 — #9398·#9399 포인터가 고른 글상자와 편집·실행 취소가 가리키는 문단을 비교한다.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { assert as check, runTest, setTestCase, waitForCanvas } from './helpers.mjs';
+import { COMMAND_KEY, assert as check, runTest, setTestCase, waitForCanvas } from './helpers.mjs';
 
 const entry = (controlIndex, cellIndex, cellParaIndex) => ({ controlIndex, cellIndex, cellParaIndex });
 const settle = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -68,8 +68,8 @@ async function paragraphs(page, parent, path) {
 }
 
 async function controlKey(page, key) {
-  await page.keyboard.down('Control');
-  try { await page.keyboard.press(key); } finally { await page.keyboard.up('Control'); }
+  await page.keyboard.down(COMMAND_KEY);
+  try { await page.keyboard.press(key); } finally { await page.keyboard.up(COMMAND_KEY); }
   await settle(page);
 }
 

@@ -41,7 +41,7 @@ function commandBlocks(): CommandBlock[] {
 
 /** Does the command wait for the user in a dialog or in a file chooser? */
 function opensDialog(body: string): boolean {
-  return /\bnew [A-Za-z]*Dialog\b|\bDialog\.[a-zA-Z]|\b(askObjectDescription|choosePictureFile|open[A-Z][A-Za-z]*Dialog|savePassword|showDocumentInfo)\(|\bopenRubyDialog\b|'open-command-search'/.test(body);
+  return /\bnew [A-Za-z]*Dialog\b|\bDialog\.[a-zA-Z]|\b(askObjectDescription|choosePictureFile|open[A-Z][A-Za-z]*Dialog|savePassword|showDocumentInfo)\(|\bopenRubyDialog\b|'open-(command-search|shortcuts)'/.test(body);
 }
 
 test('다이얼로그를 여는 커맨드는 opensDialog 를 표기한다', () => {

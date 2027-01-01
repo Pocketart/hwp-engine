@@ -201,8 +201,12 @@ impl DocumentCore {
             .get(section)
             .ok_or_else(|| invalid("the section does not exist"))?
             .paragraphs;
-        if para >= list.len() {
-            return Err(invalid("the paragraph does not exist"));
+        // The place can be older than the last edit.
+        let paragraph = list
+            .get(para)
+            .ok_or_else(|| invalid("the paragraph does not exist"))?;
+        if offset > paragraph.split_end() {
+            return Err(invalid("the place is after the end of the paragraph"));
         }
         let inside_field = field_spans(list)
             .into_iter()

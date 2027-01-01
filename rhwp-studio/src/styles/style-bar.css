@@ -49,11 +49,11 @@
 }
 
 #style-name { width: 90px; }
-#font-lang { width: 58px; }
-#font-name { width: 116px; }
+#font-lang { width: 60px; }
+#font-name { width: 114px; }
 /* "Font Set" and "Japanese" need more room than the Korean words. */
-html:not([lang='ko']) #font-lang { width: 76px; }
-html:not([lang='ko']) #font-name { width: 107px; }
+html:not([lang='ko']) #font-lang { width: 80px; }
+html:not([lang='ko']) #font-name { width: 103px; }
 
 /* Line spacing: the icon is a part of the field. */
 .sb-field-icon > .icon { position: absolute; inset-inline-start: 6px; color: var(--color-text-secondary); pointer-events: none; }

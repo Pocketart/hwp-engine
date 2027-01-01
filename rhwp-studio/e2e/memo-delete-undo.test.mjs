@@ -6,7 +6,7 @@
  * 기존 e2e 관례대로 원시 WASM 호출로 하고(undo 스택 밖), 편집과 undo/redo 는 실제 키로 한다.
  */
 import assert from 'node:assert/strict';
-import { runTest, createNewDocument } from './helpers.mjs';
+import { COMMAND_KEY, runTest, createNewDocument } from './helpers.mjs';
 
 const sleep = (page, ms) => page.evaluate(t => new Promise(r => setTimeout(r, t)), ms);
 
@@ -19,9 +19,9 @@ async function press(page, key, times = 1) {
 
 async function chord(page, key, times = 1) {
   for (let i = 0; i < times; i++) {
-    await page.keyboard.down('Control');
+    await page.keyboard.down(COMMAND_KEY);
     await page.keyboard.press(key);
-    await page.keyboard.up('Control');
+    await page.keyboard.up(COMMAND_KEY);
     await sleep(page, 120);
   }
 }

@@ -9,8 +9,8 @@ import type { BorderLineProps, PageBorderFillSettings, PageDef } from '@/core/ty
 import type { PluginSidePanelSpec } from '@/plugin/types';
 import { hwpunitToMm, mmToHwpunit, PAPER_SIZES, paperOf } from '../core/paper.ts';
 import { planPageBorder, planPageDef, sectionsOf, type PageChange, type PageScope } from '../core/page-scope.ts';
-import { checkField, choiceField, colorField, grid, lengthField, make, section, selectField } from './panel-controls.ts';
-import { readingKey } from './direction.ts';
+import { livePanel } from './live-panel.ts';
+import { checkField, choiceField, colorField, grid, lengthField, make, section, selectField, switchRow, tabbed } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
 const MARGINS = ['marginLeft', 'marginRight', 'marginTop', 'marginBottom', 'marginHeader', 'marginFooter', 'marginGutter'] as const;
@@ -33,8 +33,6 @@ export const PAGE_PANEL_ID = 'page';
 
 export function pagePanel(services: CommandServices, dispatch: (command: string) => void): PluginSidePanelSpec {
   const { wasm, eventBus } = services;
-  let visible = false;
-  let root: HTMLElement;
   let scope: PageScope = 'section';
   let current = 0;
   /** The kind of line for the next side that a person switches on. */
@@ -42,7 +40,6 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
   let border: PageBorderFillSettings | undefined;
   let page: PageDef | undefined;
   let refresh = (): void => {};
-  let flush = (): void => {};
   let message: HTMLElement;
 
   const run = (operationType: string, plan: (sections: number[]) => PageChange): void => {
@@ -200,26 +197,13 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
     });
     const color = colorField({ label: t('ui.pagePanel.line.color'), onChange: (value) => setLine({ color: value ?? '#000000' }) });
 
-    const sides = make('div', 'sp-sides');
-    sides.setAttribute('role', 'group');
-    sides.setAttribute('aria-label', t('ui.pagePanel.sides'));
-    const sideButton = (icon: string, onClick: () => void): HTMLButtonElement => {
-      const button = make('button', 'tb-btn');
-      button.type = 'button';
-      button.title = t(`ui.pagePanel.sides.${icon}`);
-      button.setAttribute('aria-label', button.title);
-      const picture = make('span', `icon icon-border-${icon}`);
-      picture.setAttribute('aria-hidden', 'true');
-      button.append(picture);
-      button.addEventListener('click', onClick);
-      sides.append(button);
-      return button;
-    };
     const visibleLine = () => ({ ...line, type: line.type || 1 });
-    const allSides = sideButton('all', () => setSides(SIDES, visibleLine()));
-    const noSides = sideButton('none', () => setSides(SIDES, { ...line, type: 0 }));
-    const oneSide = Object.fromEntries((['Top', 'Bottom', 'Left', 'Right'] as const).map((side) => [side,
-      sideButton(side.toLowerCase(), () => setSides([side], isOn(side) ? { ...present(side), type: 0 } : visibleLine()))])) as Record<Side, HTMLButtonElement>;
+    const sides = switchRow(t('ui.pagePanel.sides'), ['all', 'none', 'top', 'bottom', 'left', 'right'].map((name) =>
+      ({ name, text: t(`ui.pagePanel.sides.${name}`), icon: `border-${name}` })), (name) => {
+      const side = SIDES.find((one) => one.toLowerCase() === name);
+      if (side) setSides([side], isOn(side) ? { ...present(side), type: 0 } : visibleLine());
+      else setSides(SIDES, name === 'all' ? visibleLine() : { ...line, type: 0 });
+    });
 
     const basis = choiceField({
       label: t('ui.pagePanel.basis'),
@@ -236,7 +220,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
     const pages = pagesField('hideBorder');
     return {
       parts: [
-        section(t('ui.pagePanel.line'), sides, kind.element, grid(thickness.element, color.element)),
+        section(t('ui.pagePanel.line'), sides.element, kind.element, grid(thickness.element, color.element)),
         section(t('ui.pagePanel.basis'), basis.element, grid(...SIDES.map((side) => spacing[side].element)), header.element, footer.element),
         section(t('ui.pagePanel.pages'), pages.element),
       ],
@@ -247,9 +231,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
         kind.set(String(on.length > 0 ? line.type : 0));
         thickness.set(String(line.width));
         color.set(line.color);
-        allSides.setAttribute('aria-pressed', String(on.length === SIDES.length));
-        noSides.setAttribute('aria-pressed', String(on.length === 0));
-        for (const side of SIDES) oneSide[side].setAttribute('aria-pressed', String(isOn(side)));
+        sides.set(new Set([...on.map((side) => side.toLowerCase()), ...(on.length === SIDES.length ? ['all'] : on.length === 0 ? ['none'] : [])]));
         basis.set(now.basis);
         for (const side of SIDES) spacing[side].set(hwpunitToMm(now[`spacing${side}`]));
         header.set(now.headerInside);
@@ -260,104 +242,45 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
     };
   };
 
-  const mount = (container: HTMLElement): void => {
-    root = container;
-    root.classList.add('page-panel');
-    const tabs = make('div', 'sp-tabs');
-    tabs.setAttribute('role', 'tablist');
-    const body = make('div', 'sp-body');
-    const pages = ([['paper', paperTab()], ['fill', fillTab()], ['border', borderTab()]] as const).map(([name, content], index) => {
-      const tab = make('button', 'sp-tab', t(`ui.pagePanel.tab.${name}`));
-      tab.type = 'button';
-      tab.id = `page-tab-${name}`;
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-controls', `page-panel-${name}`);
-      const panel = make('div');
-      panel.id = `page-panel-${name}`;
-      panel.setAttribute('role', 'tabpanel');
-      panel.setAttribute('aria-labelledby', tab.id);
-      panel.append(...content.parts);
-      tab.addEventListener('click', () => select(index));
-      tabs.append(tab);
-      body.append(panel);
-      return { tab, panel, content };
-    });
-    const select = (chosen: number): void => {
-      message.textContent = '';
-      for (const [index, { tab, panel }] of pages.entries()) {
-        tab.setAttribute('aria-selected', String(index === chosen));
-        tab.tabIndex = index === chosen ? 0 : -1;
-        panel.hidden = index !== chosen;
-      }
-      body.scrollTop = 0;
-    };
-    tabs.addEventListener('keydown', (event) => {
-      const key = readingKey(event.key);
-      const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
-      if (step === 0) return;
-      event.preventDefault();
-      const next = (pages.findIndex(({ tab }) => tab === document.activeElement) + step + pages.length) % pages.length;
-      select(next);
-      pages[next].tab.focus();
-    });
-
-    const where = selectField({
-      label: t('ui.pagePanel.scope'),
-      choices: [['section', ''] as const, ['document', t('ui.pagePanel.scope.document')] as const],
-      onChange: (value) => { scope = value; },
-    });
-    where.element.classList.add('sp-scope');
-    message = make('p', 'sp-message');
-    message.setAttribute('role', 'alert');
-    root.append(tabs, body, message, where.element);
-    select(0);
-
-    refresh = () => {
-      if (!visible) return;
-      const ready = services.getContext().hasDocument;
-      body.toggleAttribute('inert', !ready);
-      if (!ready) return;
-      const total = wasm.getSectionCount();
-      current = Math.min(services.getInputHandler()?.getCursorPosition().sectionIndex ?? 0, total - 1);
-      page = wasm.getPageDef(current);
-      border = wasm.getPageBorderFill(current);
-      where.element.hidden = total < 2;
-      where.select.options[0].textContent = t('ui.pagePanel.scope.section', { p1: current + 1, p2: total });
-      where.set(scope);
-      for (const { content } of pages) content.show();
-    };
-    flush = () => { for (const { content } of pages) content.flush(); };
-
-    // The fields are no part of the text, but undo is for the whole document.
-    root.addEventListener('keydown', (event) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || !['z', 'y'].includes(event.key.toLowerCase())) return;
-      event.preventDefault();
-      event.stopPropagation();
-      flush();
-      dispatch(event.key.toLowerCase() === 'y' || event.shiftKey ? 'edit:redo' : 'edit:undo');
-    });
-    let frame = 0;
-    const later = (): void => {
-      if (!visible || frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; refresh(); });
-    };
-    for (const name of ['document-changed', 'history-jumped', 'document-swapped']) {
-      eventBus.on(name, () => { message.textContent = ''; later(); });
-    }
-    eventBus.on('cursor-rect-updated', () => {
-      if (visible && services.getInputHandler()?.getCursorPosition().sectionIndex !== current) { flush(); later(); }
-    });
-  };
-
-  return {
+  return livePanel(services, dispatch, {
     id: PAGE_PANEL_ID,
     title: t('dialog.pageSetup.matchesPaperPreset.title'),
-    defaultWidth: 300,
-    mount,
-    onVisibilityChange: (open) => {
-      if (!open) flush();
-      visible = open;
-      if (open) refresh();
+    events: ['page-panel-section'],
+    build: (update) => {
+      refresh = update;
+      const contents = { paper: paperTab(), fill: fillTab(), border: borderTab() };
+      message = make('p', 'sp-message');
+      message.setAttribute('role', 'alert');
+      const tabs = tabbed('page', Object.entries(contents).map(([name, { parts }]) => ({ name, title: t(`ui.pagePanel.tab.${name}`), parts })),
+        () => { message.textContent = ''; });
+      const where = selectField({
+        label: t('ui.pagePanel.scope'),
+        choices: [['section', ''] as const, ['document', t('ui.pagePanel.scope.document')] as const],
+        onChange: (value) => { scope = value; },
+      });
+      where.element.classList.add('sp-scope');
+      const flush = (): void => { for (const content of Object.values(contents)) content.flush(); };
+
+      for (const name of ['document-changed', 'history-jumped', 'document-swapped']) eventBus.on(name, () => { message.textContent = ''; });
+      eventBus.on('cursor-rect-updated', () => {
+        if (services.getInputHandler()?.getCursorPosition().sectionIndex === current) return;
+        flush();
+        eventBus.emit('page-panel-section');
+      });
+      return {
+        parts: [...tabs.parts, message, where.element],
+        flush,
+        refresh: () => {
+          const total = wasm.getSectionCount();
+          current = Math.min(services.getInputHandler()?.getCursorPosition().sectionIndex ?? 0, total - 1);
+          page = wasm.getPageDef(current);
+          border = wasm.getPageBorderFill(current);
+          where.element.hidden = total < 2;
+          where.select.options[0].textContent = t('ui.pagePanel.scope.section', { p1: current + 1, p2: total });
+          where.set(scope);
+          for (const content of Object.values(contents)) content.show();
+        },
+      };
     },
-  };
+  });
 }

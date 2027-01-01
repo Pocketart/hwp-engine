@@ -54,7 +54,7 @@ test('edit:delete 는 셀 블록을 해제하지 않고 통과한다 (⌘E 경�
   const kb = codeOnly(source('src/engine/input-handler-keyboard.ts'));
   assert.match(
     kb,
-    /CELL_BLOCK_GLOBAL_COMMANDS = new Set\(\[[^\]]*'edit:delete'[^\]]*\]\)/,
+    /CELL_BLOCK_GLOBAL_COMMANDS = \/\^\(edit:\([^)]*\bdelete\b/,
     'CELL_BLOCK_GLOBAL_COMMANDS 에 edit:delete 가 없다 — ⌘E 가 블록을 먼저 해제한다',
   );
 });

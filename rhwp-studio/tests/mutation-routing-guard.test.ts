@@ -266,7 +266,8 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/ui/page-border-dialog.ts': 1,
   'src/ui/picture-props-dialog.ts': 5,
   'src/ui/section-settings-dialog.ts': 2,
-  'src/ui/style-dialog.ts': 2, // +1: [#3387] 삭제를 snapshot 으로 라우팅하며 services 미주입 fallback 분기 추가(원장은 표면 수만 세므로 라우팅해도 줄지 않는다)
+  'src/ui/object-panel.ts': 3, // Properties of a table and of cells, and the size of cells: `change` puts each into an executeOperation snapshot.
+  'src/ui/style-actions.ts': 1, // The dialog and the panel delete a style here, inside an executeOperation snapshot.
   'src/ui/style-edit-dialog.ts': 6,
   'src/ui/table-cell-props-dialog.ts': 4, // +2 [#9146]: 중첩 표 setCellPropertiesByPath·setTablePropertiesByPath 분기 (기존 objectProps executeOperation snapshot 내부, 평면 호출과 배타)
   'src/ui/toolbar.ts': 1,

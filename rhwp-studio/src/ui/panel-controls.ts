@@ -1,4 +1,5 @@
 /** The fields of the panels at the right. A field gives a new value at once, and `set` shows the value of the document. */
+import { readingKey } from './direction.ts';
 import { DropDown } from './drop-down.ts';
 import { fillPalette, TEXT_COLORS } from './color-palette.ts';
 import { t } from '../i18n/index.ts';
@@ -46,17 +47,20 @@ function labelled(label: string, control: HTMLElement, box = control): HTMLEleme
 const STEP_PAUSE_MS = 250;
 
 /**
- * A length in mm. Typed text counts after Enter or when the field loses the focus. The arrows of the field make many
- * steps, so the document changes after a short pause.
+ * A number with its unit. Typed text counts after Enter or when the field loses the focus. The arrows of the field make
+ * many steps, so the document changes after a short pause. `null` shows an empty field, for values that differ.
  */
-export function lengthField(options: { label: string; max?: number; onChange(mm: number): void }): Field<number> & { flush(): void } {
+export interface NumberField extends Field<number | null> { flush(): void; disable(off: boolean): void }
+
+export function numberField(options: { label: string; unit?: string; min?: number; max?: number; step?: number; digits?: number; onChange(value: number): void }): NumberField {
+  const { min = 0, max = Infinity, digits = 1 } = options;
   const input = make('input', 'sp-input');
   input.type = 'number';
-  input.min = '0';
-  input.step = '0.5';
+  input.min = String(min);
+  input.step = String(options.step ?? 0.5);
   if (options.max !== undefined) input.max = String(options.max);
   const box = make('div', 'sp-length');
-  box.append(input, make('span', 'sp-unit', 'mm'));
+  box.append(input, make('span', 'sp-unit', options.unit));
   const element = labelled(options.label, input, box);
 
   let shown = '';
@@ -70,8 +74,8 @@ export function lengthField(options: { label: string; max?: number; onChange(mm:
       input.value = shown;
       return;
     }
-    const allowed = Math.min(options.max ?? Infinity, Math.max(0, value));
-    shown = input.value = allowed.toFixed(1);
+    const allowed = Math.min(max, Math.max(min, value));
+    shown = input.value = allowed.toFixed(digits);
     options.onChange(allowed);
   };
   input.addEventListener('input', (event) => {
@@ -88,22 +92,30 @@ export function lengthField(options: { label: string; max?: number; onChange(mm:
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { commit(); input.select(); } });
   return {
     element,
-    set: (mm) => {
+    set: (value) => {
       window.clearTimeout(timer);
       timer = undefined;
-      shown = input.value = mm.toFixed(1);
+      shown = input.value = value === null ? '' : value.toFixed(digits);
     },
     flush: commit,
+    disable: (off) => { input.disabled = off; },
   };
 }
 
-/** A line of text, or some lines. */
-export function textField(options: { label: string; max?: number; lines?: number; onChange(text: string): void }): Field<string> {
+/** A length in mm */
+export function lengthField(options: { label: string; max?: number; onChange(mm: number): void }): NumberField {
+  return numberField({ ...options, unit: 'mm' });
+}
+
+/** A line of text, or some lines. `onChange` runs at each letter, and `onCommit` when the field loses the focus. */
+export function textField(options: { label: string; max?: number; lines?: number; onChange?(text: string): void; onCommit?(text: string): void }): Field<string> {
   const input = make(options.lines && options.lines > 1 ? 'textarea' : 'input', 'sp-input');
   if (options.max) input.maxLength = options.max;
   if (input instanceof HTMLTextAreaElement) input.rows = options.lines!;
-  input.addEventListener('input', () => options.onChange(input.value));
-  return { element: labelled(options.label, input), set: (text) => { input.value = text; } };
+  input.addEventListener('input', () => options.onChange?.(input.value));
+  input.addEventListener('change', () => options.onCommit?.(input.value));
+  // A refresh must not take away the text that a person writes at the moment.
+  return { element: labelled(options.label, input), set: (text) => { if (document.activeElement !== input || options.onChange) input.value = text; } };
 }
 
 export function selectField<T extends string>(options: { label: string; choices: readonly (readonly [T, string])[]; onChange(value: T): void }): Field<T> & { select: HTMLSelectElement } {
@@ -139,6 +151,92 @@ export function choiceField<T extends string>(options: { label: string; choices:
     return input;
   });
   return { element, set: (value) => { for (const input of inputs) input.checked = input.value === value; } };
+}
+
+/**
+ * Buttons in a row that are on or off, for example bold and italic. `set` gets the names of those that are on. A button
+ * without an icon shows a letter with the class `letter`.
+ */
+export function switchRow(label: string, switches: readonly { name: string; text: string; icon?: string; letter?: string }[], onClick: (name: string) => void): Field<ReadonlySet<string>> {
+  const element = make('div', 'sp-sides');
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', label);
+  const buttons = switches.map(({ name, text, icon, letter }) => {
+    const button = make('button', 'tb-btn');
+    button.type = 'button';
+    button.title = text;
+    button.setAttribute('aria-label', text);
+    const picture = icon ? make('span', `icon icon-${icon}`) : make('span', `sb-ga ${letter}`, t('ui.letterSample'));
+    picture.setAttribute('aria-hidden', 'true');
+    button.append(picture);
+    button.addEventListener('click', () => onClick(name));
+    element.append(button);
+    return { name, button };
+  });
+  return {
+    element,
+    set: (on) => { for (const { name, button } of buttons) button.setAttribute('aria-pressed', String(on.has(name))); },
+  };
+}
+
+/** Commands of the menus as buttons with text. A command that cannot run is gray. */
+export function commandButtons(commands: readonly { id: string; text: string }[], dispatch: (id: string) => void): HTMLElement & { refresh(enabled: (id: string) => boolean): void } {
+  const element = Object.assign(make('div', 'sp-buttons'), {
+    refresh: (enabled: (id: string) => boolean): void => {
+      for (const button of element.querySelectorAll<HTMLButtonElement>('button')) button.disabled = !enabled(button.dataset.cmd!);
+    },
+  });
+  for (const { id, text } of commands) {
+    const button = make('button', 'sp-button', text);
+    button.type = 'button';
+    button.dataset.cmd = id;
+    button.addEventListener('click', () => dispatch(id));
+    element.append(button);
+  }
+  return element;
+}
+
+/** Pages with tabs above them. `parts` go into the panel in this order. */
+export function tabbed(id: string, pages: readonly { name: string; title: string; parts: readonly HTMLElement[] }[], onSelect: (name: string) => void = () => {}): { parts: [HTMLElement, HTMLElement]; select(name: string): void } {
+  const tabs = make('div', 'sp-tabs');
+  tabs.setAttribute('role', 'tablist');
+  const body = make('div', 'sp-body');
+  const entries = pages.map(({ name, title, parts }) => {
+    const tab = make('button', 'sp-tab', title);
+    tab.type = 'button';
+    tab.id = `${id}-tab-${name}`;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', `${id}-panel-${name}`);
+    const panel = make('div');
+    panel.id = `${id}-panel-${name}`;
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    panel.append(...parts);
+    tab.addEventListener('click', () => select(name));
+    tabs.append(tab);
+    body.append(panel);
+    return { name, tab, panel };
+  });
+  const select = (chosen: string): void => {
+    for (const { name, tab, panel } of entries) {
+      tab.setAttribute('aria-selected', String(name === chosen));
+      tab.tabIndex = name === chosen ? 0 : -1;
+      panel.hidden = name !== chosen;
+    }
+    body.scrollTop = 0;
+    onSelect(chosen);
+  };
+  tabs.addEventListener('keydown', (event) => {
+    const key = readingKey(event.key);
+    const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = entries[(entries.findIndex(({ tab }) => tab === document.activeElement) + step + entries.length) % entries.length];
+    select(next.name);
+    next.tab.focus();
+  });
+  select(entries[0].name);
+  return { parts: [tabs, body], select };
 }
 
 export function checkField(options: { label: string; onChange(on: boolean): void }): Field<boolean> {

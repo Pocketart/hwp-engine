@@ -22,6 +22,7 @@ import { showToast } from '@/ui/toast';
 import { t } from '../../i18n/index.ts';
 import { clampedCellAfterDelete } from '@/engine/table-cell-clamp';
 import { positionInParentCell, withCellPathTarget } from '@/engine/cell-block-format';
+import type { NumberChange } from '@/engine/cell-numbers';
 import { isSameNestedTablePath } from '@/engine/table-bbox-cache';
 import { putCaption } from '../caption-place';
 import type { WasmBridge } from '@/core/wasm-bridge';
@@ -136,6 +137,11 @@ function stub(id: string, label: string, icon?: string, shortcut?: string): Comm
   };
 }
 
+/** Changes the numbers of the selected cells, or of the cell of the caret. */
+function cellNumberCommand(id: string, label: string, change: NumberChange): CommandDef {
+  return { id, label, canExecute: inTable, execute: (services) => services.getInputHandler()?.changeCellNumbers(change) };
+}
+
 function blockCalcCommand(
   id: string,
   label: string,
@@ -206,10 +212,11 @@ function blockCalcCommand(
 }
 
 /** 표 > 쉬운 계산식: the numbers at the left of the cell or above it. The cell of the caret gets the result. */
-function easyFormulaCommand(id: string, label: string, formula: string): CommandDef {
+function easyFormulaCommand(id: string, label: string, formula: string, shortcutLabel?: string): CommandDef {
   return {
     id,
     label,
+    shortcutLabel,
     canExecute: inTable,
     execute(services) {
       const ih = services.getInputHandler();
@@ -394,6 +401,19 @@ function createTableInCell(
   };
 }
 
+/** Opens 셀 테두리/배경 for the cell of the caret or for the selected cells. */
+function openCellBorderDialog(services: CommandServices, mode: 'each' | 'asOne', tab: 'border' | 'background'): void {
+  const ih = services.getInputHandler();
+  if (!ih) return;
+  const pos = ih.getCursorPosition();
+  if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
+  const selected = ih.isInCellSelectionMode?.() ?? false;
+  const cellPath = selected ? ih.getCellTableContext?.()?.cellPath ?? pos.cellPath : pos.cellPath;
+  const place = { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath };
+  const range = selected ? ih.getSelectedCellRange?.() ?? null : null;
+  new CellBorderBgDialog(services.wasm, services.eventBus, place, pos.cellIndex, mode, range, services, tab).show();
+}
+
 export const tableCommands: CommandDef[] = [
   { id: 'table:create', label: t('command.table.create.label'), icon: 'icon-table',
     opensDialog: true,
@@ -476,56 +496,34 @@ export const tableCommands: CommandDef[] = [
     opensDialog: true,
     label: t('command.table.borderEach.registryLabel'),
     canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      const cellPath = ih.isInCellSelectionMode?.() ? ih.getCellTableContext?.()?.cellPath ?? pos.cellPath : pos.cellPath;
-      const tableCtx = { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath };
-      const selectionRange = ih.isInCellSelectionMode?.() ? ih.getSelectedCellRange?.() ?? null : null;
-      const dialog = new CellBorderBgDialog(
-        services.wasm,
-        services.eventBus,
-        tableCtx,
-        pos.cellIndex,
-        'each',
-        selectionRange,
-        services,
-      );
-      dialog.show();
-    },
+    execute(services) { openCellBorderDialog(services, 'each', 'border'); },
+  },
+  {
+    id: 'table:background-each',
+    opensDialog: true,
+    label: t('command.table.backgroundEach.label'),
+    canExecute: inTable,
+    execute(services) { openCellBorderDialog(services, 'each', 'background'); },
   },
   {
     id: 'table:border-one',
     opensDialog: true,
     label: t('command.table.borderOne.registryLabel'),
     canExecute: hasMultiCellSelection,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      if (!ih.hasMultiCellSelection()) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      const cellPath = ih.getCellTableContext?.()?.cellPath ?? pos.cellPath;
-      const tableCtx = { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath };
-      const dialog = new CellBorderBgDialog(
-        services.wasm,
-        services.eventBus,
-        tableCtx,
-        pos.cellIndex,
-        'asOne',
-        ih.getSelectedCellRange(),
-        services,
-      );
-      dialog.show();
-    },
+    execute(services) { openCellBorderDialog(services, 'asOne', 'border'); },
+  },
+  {
+    id: 'table:background-one',
+    opensDialog: true,
+    label: t('command.table.backgroundOne.label'),
+    canExecute: hasMultiCellSelection,
+    execute(services) { openCellBorderDialog(services, 'asOne', 'background'); },
   },
   {
     id: 'table:insert-row-col',
     opensDialog: true,
     label: t('command.table.insertRowCol.label'),
-    shortcutLabel: 'Alt+Enter',
+    shortcutLabel: 'Alt+Insert',
     canExecute: inTable,
     execute(services) {
       const ih = services.getInputHandler();
@@ -562,6 +560,7 @@ export const tableCommands: CommandDef[] = [
   {
     id: 'table:insert-row-below',
     label: t('command.table.insertRowBelow.registryLabel'),
+    shortcutLabel: 'Ctrl+Enter',
     canExecute: inTable,
     execute(services) {
       applyTableInsertRowColumn(services, 'row-below', 1);
@@ -1056,152 +1055,15 @@ export const tableCommands: CommandDef[] = [
   blockCalcCommand('table:block-sum', t('command.table.blockSum.label'), 'SUM', 'Ctrl+Shift+S'),
   blockCalcCommand('table:block-avg', t('command.table.blockAvg.label'), 'AVERAGE', 'Ctrl+Shift+A'),
   blockCalcCommand('table:block-product', t('command.table.blockProduct.label'), 'PRODUCT', 'Ctrl+Shift+P'),
-  easyFormulaCommand('table:row-sum', t('command.table.rowSum.label'), '=SUM(LEFT)'),
+  easyFormulaCommand('table:row-sum', t('command.table.rowSum.label'), '=SUM(LEFT)', 'Ctrl+Shift+H'),
   easyFormulaCommand('table:column-sum', t('command.table.columnSum.label'), '=SUM(ABOVE)'),
-  easyFormulaCommand('table:row-average', t('command.table.rowAverage.label'), '=AVERAGE(LEFT)'),
-  easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)'),
-  easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)'),
+  easyFormulaCommand('table:row-average', t('command.table.rowAverage.label'), '=AVERAGE(LEFT)', 'Ctrl+Shift+J'),
+  easyFormulaCommand('table:column-average', t('command.table.columnAverage.label'), '=AVERAGE(ABOVE)', 'Ctrl+Shift+B'),
+  easyFormulaCommand('table:row-product', t('command.table.rowProduct.label'), '=PRODUCT(LEFT)', 'Ctrl+Shift+K'),
   easyFormulaCommand('table:column-product', t('command.table.columnProduct.label'), '=PRODUCT(ABOVE)'),
-  {
-    id: 'table:thousand-sep',
-    label: t('command.table.thousandSep.label'),
-    canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      if (isNestedPath(pos.cellPath)) return;
-      const sec = pos.sectionIndex, ppi = pos.parentParaIndex, ci = pos.controlIndex, cei = pos.cellIndex;
-      const cpi = pos.cellParaIndex ?? 0;
-      try {
-        const len = services.wasm.getCellParagraphLength(sec, ppi, ci, cei, cpi);
-        if (len <= 0) return;
-        const text = services.wasm.getTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-        const trimmed = text.trim();
-        if (!trimmed) return;
-        const stripped = trimmed.replace(/,/g, '');
-        const numMatch = stripped.match(/^([+-]?)(\d+)(\.?\d*)$/);
-        if (!numMatch) return;
-        const [, sign, intPart, decPart] = numMatch;
-        let result: string;
-        if (trimmed.includes(',')) {
-          result = sign + intPart + decPart;
-        } else {
-          const formatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-          result = sign + formatted + decPart;
-        }
-        if (result === text) return;
-        // [#2344] delete+insert 를 하나의 snapshot 으로 원자화해 라우팅 — 미기록 시 셀 문자
-        // 수가 바뀌어 후속 undo 오프셋이 오염되고 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67").
-        // 라우터가 refresh 하므로 수동 document-changed emit 은 제거.
-        // [Task #2370] 종전에는 여기를 safeTableOp 으로 한 겹 더 감쌌으나, 이 문장이 바깥
-        // try 의 마지막이라 바깥 catch 는 도달할 수 없었다. 관측 차이는 로그뿐이고 바깥
-        // catch 의 메시지가 더 구체적이므로 한 겹만 남긴다.
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'cellNumberFormat',
-          operation: (wasm) => {
-            wasm.deleteTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-            wasm.insertTextInCell(sec, ppi, ci, cei, cpi, 0, result);
-            return pos;
-          },
-        });
-      } catch (err) {
-        console.warn('[table:thousand-sep] 구분 쉼표 변환 실패:', err);
-      }
-    },
-  },
-  {
-    id: 'table:decimal-add',
-    label: t('command.table.decimalAdd.label'),
-    canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      if (isNestedPath(pos.cellPath)) return;
-      const sec = pos.sectionIndex, ppi = pos.parentParaIndex, ci = pos.controlIndex, cei = pos.cellIndex;
-      const cpi = pos.cellParaIndex ?? 0;
-      try {
-        const len = services.wasm.getCellParagraphLength(sec, ppi, ci, cei, cpi);
-        if (len <= 0) return;
-        const text = services.wasm.getTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-        const trimmed = text.trim();
-        const raw = trimmed.replace(/,/g, '');
-        const match = raw.match(/^([+-]?)(\d+)(\.(\d*))?$/);
-        if (!match) return;
-        const [, sign, intPart, , decimals] = match;
-        const newDecimals = (decimals ?? '') + '0';
-        const hasCommas = trimmed.includes(',');
-        const fmtInt = hasCommas ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : intPart;
-        const result = sign + fmtInt + '.' + newDecimals;
-        if (result === text) return;
-        // [#2344] delete+insert 를 하나의 snapshot 으로 원자화해 라우팅 — 미기록 시 셀 문자
-        // 수가 바뀌어 후속 undo 오프셋이 오염되고 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67").
-        // 라우터가 refresh 하므로 수동 document-changed emit 은 제거.
-        // [Task #2370] 종전에는 여기를 safeTableOp 으로 한 겹 더 감쌌으나, 이 문장이 바깥
-        // try 의 마지막이라 바깥 catch 는 도달할 수 없었다. 관측 차이는 로그뿐이고 바깥
-        // catch 의 메시지가 더 구체적이므로 한 겹만 남긴다.
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'cellNumberFormat',
-          operation: (wasm) => {
-            wasm.deleteTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-            wasm.insertTextInCell(sec, ppi, ci, cei, cpi, 0, result);
-            return pos;
-          },
-        });
-      } catch (err) {
-        console.warn('[table:decimal-add] 자릿점 넣기 실패:', err);
-      }
-    },
-  },
-  {
-    id: 'table:decimal-remove',
-    label: t('command.table.decimalRemove.label'),
-    canExecute: inTable,
-    execute(services) {
-      const ih = services.getInputHandler();
-      if (!ih) return;
-      const pos = ih.getCursorPosition();
-      if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) return;
-      if (isNestedPath(pos.cellPath)) return;
-      const sec = pos.sectionIndex, ppi = pos.parentParaIndex, ci = pos.controlIndex, cei = pos.cellIndex;
-      const cpi = pos.cellParaIndex ?? 0;
-      try {
-        const len = services.wasm.getCellParagraphLength(sec, ppi, ci, cei, cpi);
-        if (len <= 0) return;
-        const text = services.wasm.getTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-        const trimmed = text.trim();
-        const raw = trimmed.replace(/,/g, '');
-        const match = raw.match(/^([+-]?)(\d+)\.(\d+)$/);
-        if (!match) return;
-        const [, sign, intPart, decimals] = match;
-        const hasCommas = trimmed.includes(',');
-        const fmtInt = hasCommas ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : intPart;
-        const newDecimals = decimals.slice(0, -1);
-        const result = newDecimals ? sign + fmtInt + '.' + newDecimals : sign + fmtInt;
-        if (result === text) return;
-        // [#2344] delete+insert 를 하나의 snapshot 으로 원자화해 라우팅 — 미기록 시 셀 문자
-        // 수가 바뀌어 후속 undo 오프셋이 오염되고 텍스트가 손상된다("1234567"→쉼표→Ctrl+Z="67").
-        // 라우터가 refresh 하므로 수동 document-changed emit 은 제거.
-        // [Task #2370] 종전에는 여기를 safeTableOp 으로 한 겹 더 감쌌으나, 이 문장이 바깥
-        // try 의 마지막이라 바깥 catch 는 도달할 수 없었다. 관측 차이는 로그뿐이고 바깥
-        // catch 의 메시지가 더 구체적이므로 한 겹만 남긴다.
-        ih.executeOperation({
-          kind: 'snapshot',
-          operationType: 'cellNumberFormat',
-          operation: (wasm) => {
-            wasm.deleteTextInCell(sec, ppi, ci, cei, cpi, 0, len);
-            wasm.insertTextInCell(sec, ppi, ci, cei, cpi, 0, result);
-            return pos;
-          },
-        });
-      } catch (err) {
-        console.warn('[table:decimal-remove] 자릿점 빼기 실패:', err);
-      }
-    },
-  },
+  cellNumberCommand('table:thousand-sep', t('command.table.thousandSep.label'), 'separator-toggle'),
+  cellNumberCommand('table:separator-add', t('command.table.separatorAdd.label'), 'separator-add'),
+  cellNumberCommand('table:separator-remove', t('command.table.separatorRemove.label'), 'separator-remove'),
+  cellNumberCommand('table:decimal-add', t('command.table.decimalAdd.label'), 'decimal-add'),
+  cellNumberCommand('table:decimal-remove', t('command.table.decimalRemove.label'), 'decimal-remove'),
 ];

@@ -372,7 +372,7 @@ pub(crate) fn move_block_below(
 
 /// `from` 문단부터 같은 저장 흐름의 문단 vpos를 `delta`만큼 옮기고 옮긴 문단을 돌려준다.
 /// 쪽·단 시작으로 vpos가 앞 문단 끝보다 작아지는 문단부터는 저장 좌표를 그대로 둔다.
-fn shift_following(
+pub(crate) fn shift_following(
     paragraphs: &mut [Paragraph],
     from: usize,
     mut previous_end: Option<i32>,

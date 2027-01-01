@@ -168,3 +168,83 @@ fn a_file_with_old_places_opens_without_text_on_text() {
         assert!((places(&opened)[below][0] - place).abs() < 10, "{file}");
     }
 }
+
+/// Each line with a table in a cell gets a height that is too low, as if only the table became higher. Returns their number.
+fn give_old_heights(table: &mut Table) -> usize {
+    const MISSING: i32 = 2_500;
+    let mut changed = 0;
+    for cell in &mut table.cells {
+        let mut moved = 0;
+        for paragraph in &mut cell.paragraphs {
+            for line in &mut paragraph.line_segs {
+                line.vertical_pos -= moved;
+            }
+            let inline = matches!(&paragraph.controls[..], [Control::Table(table)] if table.common.treat_as_char);
+            if let ([line], true) = (&mut paragraph.line_segs[..], inline) {
+                if line.line_height > 2 * MISSING {
+                    line.line_height -= MISSING;
+                    line.text_height -= MISSING;
+                    line.baseline_distance -= MISSING;
+                    moved += MISSING;
+                    changed += 1;
+                }
+            }
+        }
+    }
+    changed
+}
+
+fn heights_in_cells(doc: &HwpDocument) -> Vec<i32> {
+    let paragraphs = doc.document().sections[0].paragraphs.iter();
+    let cells =
+        paragraphs.flat_map(|paragraph| tables(paragraph).flat_map(|(_, table)| &table.cells));
+    let lines = cells.flat_map(|cell| {
+        cell.paragraphs
+            .iter()
+            .flat_map(|paragraph| &paragraph.line_segs)
+    });
+    lines.map(|line| line.line_height).collect()
+}
+
+/// An editor can make a table in a cell higher and leave the old height of its line in the file. Then the text below it was on
+/// its last rows.
+#[test]
+fn a_line_with_an_old_height_gets_the_height_of_its_table() {
+    for file in [
+        "samples/public/11_별첨1_2027년_모두의_창업_프로젝트_멘토기관_증빙서류양식.hwp",
+        "samples/hwpx/korean-public-institutions/chungbuk-childcare-schedule-2026.hwpx",
+    ] {
+        let doc = open(file);
+        let mut content = doc.document().clone();
+        let mut changed = 0;
+        for section in &mut content.sections {
+            for control in section
+                .paragraphs
+                .iter_mut()
+                .flat_map(|paragraph| &mut paragraph.controls)
+            {
+                if let Control::Table(table) = control {
+                    changed += give_old_heights(table);
+                }
+            }
+        }
+        assert!(changed > 0, "{file}");
+        let opened = reopened(content);
+        assert_eq!(heights_in_cells(&opened), heights_in_cells(&doc), "{file}");
+        assert!(text_on_text(&opened) <= text_on_text(&doc), "{file}");
+        assert_eq!(opened.page_count(), doc.page_count(), "{file}");
+    }
+}
+
+/// `pdf/hancom-mac/work/write-cell-form.pdf` has 7 pages. Before, this form had 6, and 8 texts were on other text.
+#[test]
+fn a_form_with_an_old_height_has_the_pages_of_hancom() {
+    for file in [
+        "samples/work/write-cell-form.hwp",
+        "samples/work/write-cell-form.hwpx",
+    ] {
+        let doc = open(file);
+        assert_eq!(text_on_text(&doc), 0, "{file}");
+        assert_eq!(doc.page_count(), 7, "{file}");
+    }
+}

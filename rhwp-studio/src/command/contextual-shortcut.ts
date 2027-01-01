@@ -1,3 +1,5 @@
+import { CELL_KEYS, letterOf } from './hancom-keys.ts';
+
 export interface CellBlockCtrlShiftSContext {
   inCellSelectionMode: boolean;
   blockSumEnabled: boolean;
@@ -10,7 +12,7 @@ export type ContextualShortcutResolution =
   | null;
 
 export type CellBlockLetterShortcutResolution =
-  | { kind: 'dispatch'; commandId: 'table:cell-split' | 'table:cell-merge' }
+  | { kind: 'dispatch'; commandId: string }
   | null;
 
 type CellBlockLetterImeGuardState = 'idle' | 'armed' | 'composition';
@@ -27,8 +29,7 @@ export class CellBlockLetterImeGuard {
   arm(
     event: Pick<KeyboardEvent, 'key' | 'isComposing' | 'keyCode'>,
   ): boolean {
-    const imeOwned = event.key === 'ㄴ'
-      || event.key === 'ㅡ'
+    const imeOwned = /^[ㄱ-ㅣ]$/.test(event.key)
       || event.key === 'Process'
       || event.isComposing
       || event.keyCode === 229;
@@ -88,9 +89,8 @@ export function resolveCellBlockCtrlShiftS(
 }
 
 /**
- * F5 셀 블록의 수정자 없는 물리 S/M을 입력 언어와 무관하게 셀 명령으로 해석한다.
- * Shift는 대문자 S/M 입력에 쓰일 수 있어 허용하고, Ctrl/Meta/Alt가 있으면 다른 단축키
- * 소유권을 침범하지 않는다. `Process`는 code가 실제 물리 키를 알려줄 때만 처리한다.
+ * A letter for the selected cells, in each input language. Shift is permitted, because it only makes a capital letter.
+ * With Control, Command or Option, the key belongs to another command.
  */
 export function resolveCellBlockLetterShortcut(
   event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey'>,
@@ -98,13 +98,6 @@ export function resolveCellBlockLetterShortcut(
 ): CellBlockLetterShortcutResolution {
   if (!context.inCellSelectionMode || event.ctrlKey || event.metaKey || event.altKey) return null;
 
-  const key = event.key.toLowerCase();
-  const code = event.code.toLowerCase();
-  if (key === 's' || event.key === 'ㄴ' || code === 'keys') {
-    return { kind: 'dispatch', commandId: 'table:cell-split' };
-  }
-  if (key === 'm' || event.key === 'ㅡ' || code === 'keym') {
-    return { kind: 'dispatch', commandId: 'table:cell-merge' };
-  }
-  return null;
+  const commandId = CELL_KEYS[letterOf(event)];
+  return commandId ? { kind: 'dispatch', commandId } : null;
 }

@@ -122,7 +122,7 @@ runTest('Outline panel', async ({ page }) => {
   assert((await read(page)).focus === 'text' && (await read(page)).open, 'Escape goes back to the text');
 
   setTestCase('Open and closed');
-  await page.click('.ol-head button');
+  await page.click('.ol-head [data-cmd="view:outline"]');
   await wait(page);
   now = await read(page);
   assert(!now.open && now.area[0] === 0 && now.switches.join() === 'outline-open' && now.menu === 'false', 'the button closes the panel, and a round button stays');

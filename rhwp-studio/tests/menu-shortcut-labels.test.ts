@@ -194,7 +194,7 @@ test('표 줄/칸 추가·지우기 대표 메뉴에 한컴 단축키를 표시�
   const inputHandler = source('src/engine/input-handler.ts');
   const dialog = source('src/ui/dialog.ts');
 
-  assertCommandShortcut(table, 'table:insert-row-col', 'Alt+Enter');
+  assertCommandShortcut(table, 'table:insert-row-col', 'Alt+Insert');
   assertCommandShortcut(table, 'table:delete-row-col', 'Alt+Delete');
   assertShowsText(table, '줄/칸 추가하기...');
   assertShowsText(table, '줄/칸 지우기...');
@@ -232,7 +232,7 @@ test('표 줄/칸 추가·지우기 대표 메뉴에 한컴 단축키를 표시�
   assert.doesNotMatch(inputHandler, /commandId: 'table:delete-col'/);
 });
 
-test('표 줄/칸 메뉴는 macOS에서 Option 기호로 표시한다', () => {
+test('the menus for rows and columns show the keys of Hancom’s program for the Mac', () => {
   withPlatform('mac', () => {
     const insertItem = new FakeMenuItem('table:insert-row-col', 'Alt+OLD');
     const deleteItem = new FakeMenuItem('table:delete-row-col', 'Alt+OLD');
@@ -245,7 +245,7 @@ test('표 줄/칸 메뉴는 macOS에서 Option 기호로 표시한다', () => {
       registry,
     );
 
-    assert.equal(insertItem.shortcut?.textContent, '⌥Enter');
-    assert.equal(deleteItem.shortcut?.textContent, '⌥+fn+Delete');
+    assert.equal(insertItem.shortcut?.textContent, '⌃I');
+    assert.equal(deleteItem.shortcut?.textContent, '⌃D');
   });
 });

@@ -93,7 +93,7 @@ function hideProtectedCellHover(self: any): void {
   }
 }
 
-function selectTableObject(
+export function selectTableObject(
   this: any,
   tableRef: { sec: number; ppi: number; ci: number; cellPath?: CellPathEntry[] },
 ): void {
@@ -275,7 +275,7 @@ function selectLineObjectFromHit(this: any, lineHit: any): void {
 }
 
 
-function selectPointerObjectFromHit(this: any, objectHit: any, toggle = false): void {
+export function selectPointerObjectFromHit(this: any, objectHit: any, toggle = false): void {
   if (toggle && this.cursor.isInPictureObjectSelection()) {
     this.cursor.togglePictureObjectSelection(objectHit);
   } else {

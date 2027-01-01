@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { createNewDocument, runTest, typeText } from './helpers.mjs';
 import { clickCell, pastePicture, selectPicture, settle } from './picture-helpers.mjs';
 
+/** On a Mac, Control+Shift+C and Control+Shift+V are keys of Hancom's program for other commands. */
+const COMMAND_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 const HTML = '<p><b><span style="font-size:30pt">one</span></b></p><p><b>two</b></p>';
 
 await runTest('Copy and paste without formatting', async ({ page, browser }) => {
@@ -23,12 +25,12 @@ await runTest('Copy and paste without formatting', async ({ page, browser }) => 
     }, value.length);
   };
   const keys = async (key, options) => {
-    await page.keyboard.down('Control');
+    await page.keyboard.down(COMMAND_KEY);
     await page.keyboard.down('Shift');
     await page.keyboard.down(key, options);
     await page.keyboard.up(key);
     await page.keyboard.up('Shift');
-    await page.keyboard.up('Control');
+    await page.keyboard.up(COMMAND_KEY);
     await settle(page);
   };
   /** The paste of the browser, with the key before it if the paste is one without format. */

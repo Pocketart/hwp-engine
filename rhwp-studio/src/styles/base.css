@@ -30,6 +30,7 @@
   --ui-note-text: #444444;
   --ui-memo-bg: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-ink) 7%);
   --ui-memo-active: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-ink) 17%);
+  --ui-find-mark: #fde68a;
   --ui-warning-bg: #fffbea;
   --ui-warning-border: #f0d060;
   --ui-warning-text: #7a6200;
@@ -180,6 +181,7 @@
   --ui-memo-bg: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-guide) 6%);
   --ui-memo-active: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-guide) 16%);
   --doc-memo-guide: #709967;
+  --ui-find-mark: #6b5518;
   --ui-warning-bg: #433b1d;
   --ui-warning-border: #7b6b23;
   --ui-warning-text: #f0dfa0;

@@ -57,6 +57,28 @@ test('the Indonesian and Turkish menus have one capital letter, as the English m
   }
 });
 
+/** The longest part that two texts have in common. */
+function commonPart(a: string, b: string): string {
+  let best = '';
+  for (let start = 0; start < a.length; start++) {
+    while (start + best.length < a.length && b.includes(a.slice(start, start + best.length + 1))) best = a.slice(start, start + best.length + 1);
+  }
+  return best;
+}
+
+test('the commands for the commas between the thousands have other names than those for the decimal places', async () => {
+  for (const language of languages as string[]) {
+    const texts = await readCatalog(language) as Catalog;
+    const of = (name: string) => texts[`command.table.${name}.label`].toLowerCase();
+    const names = ['separatorAdd', 'separatorRemove', 'decimalAdd', 'decimalRemove'].map(of);
+    assert.equal(new Set([...names, texts['dialog.endnoteShape.checkboxRow.label'].toLowerCase()]).size, 5, `${language}: ${names}`);
+    // The menu above them has the word for the comma. In Korean, Hancom's program calls it 자릿점 in the commands.
+    const word = of('thousandSep');
+    const has = names.map((name) => (language === 'ko' ? name.includes('자릿점') : commonPart(word, name).length > word.length / 2));
+    assert.deepEqual(has, [true, true, false, false], `${language}: ${names}`);
+  }
+});
+
 test('a catalog imports nothing, because the main file waits for it', () => {
   for (const language of languages as string[]) {
     const source = readFileSync(join(import.meta.dirname, '..', 'src', 'i18n', 'locales', `${language}.ts`), 'utf8');

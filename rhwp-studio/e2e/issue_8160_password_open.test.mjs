@@ -144,9 +144,9 @@ return runTest(title, async ({ page }) => {
     );
     await waitForCanvas(page, fixture.loadTimeoutMs ?? 30_000);
     await page.waitForFunction(
-      (name) => !document.documentElement.classList.contains('rhwp-busy')
-        && document.querySelector('#sb-message')?.textContent?.startsWith(name),
-      { timeout: fixture.loadTimeoutMs ?? 30_000 }, path.basename(fixture.path),
+      () => !document.documentElement.classList.contains('rhwp-busy')
+        && !document.querySelector('#sb-message')?.textContent?.startsWith('파일 로딩'),
+      { timeout: fixture.loadTimeoutMs ?? 30_000 },
     );
 
     const finalState = await page.evaluate((password) => {

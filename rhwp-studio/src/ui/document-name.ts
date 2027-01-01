@@ -4,6 +4,7 @@
  * A click on the name changes it. The end of the name (.hwp, .hwpx) stays, because it is the format of the file. A
  * browser cannot give a file on the disk a new name. Thus the next save asks for a place, and the old file stays.
  */
+import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
 import { t } from '../i18n/index.ts';
 
 export interface NamedDocument {
@@ -17,7 +18,6 @@ export interface DocumentNameHost {
   document: NamedDocument;
   isDirty(): boolean;
   markDirty(): void;
-  onRenamed(): void;
   /** Returns to the text. */
   leave(): void;
 }
@@ -62,7 +62,7 @@ export function initDocumentName(host: DocumentNameHost): { update(): void } | n
     state.dataset.state = status;
     icon.className = `icon icon-${status === 'saved' ? 'saved' : status === 'new' ? 'file' : 'unsaved'}`;
     text.textContent = t(`ui.documentName.${status}`);
-    state.title = t(`ui.documentName.${status}.tooltip`);
+    state.title = formatShortcutLabel(t(`ui.documentName.${status}.tooltip`));
     save?.classList.toggle('primary', dirty);
   };
 
@@ -73,7 +73,6 @@ export function initDocumentName(host: DocumentNameHost): { update(): void } | n
       file.fileName = next;
       file.currentFileHandle = null;
       host.markDirty();
-      host.onRenamed();
     }
     show(splitFileName(file.fileName).base);
   };

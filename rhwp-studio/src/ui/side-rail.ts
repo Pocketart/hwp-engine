@@ -23,7 +23,7 @@ export function initSideRail(rail: HTMLElement, panels: SidePanelController, eve
     }
     if (active && byKey) host.querySelector<HTMLElement>('.spl-panel:not([hidden]) :is([tabindex="0"], button, input, select)')?.focus();
   };
-  eventBus.on('side-panel-toggle', (id) => { panels.toggle(id as string); });
+  eventBus.on('side-panel-toggle', (id, open) => { panels.toggle(id as string, open as boolean | undefined); });
   rail.addEventListener('mousedown', (event) => event.preventDefault()); // the text keeps the focus
   rail.addEventListener('click', (event) => {
     const command = (event.target as Element).closest<HTMLElement>('[data-cmd]')?.dataset.cmd;

@@ -301,7 +301,8 @@ fn the_options_find_places_in_every_area() {
     // `옛말을`, the text, the table, and five places in notes, headers and footers.
     assert_eq!(count(OLD, &[]), 8);
     assert_eq!(count(OLD, &["wholeWord"]), 7);
-    assert_eq!(count(OLD, &["ignoreSpaces"]), 9);
+    assert_eq!(count(OLD, &["ignoreSpaces"]), 8);
+    assert_eq!(count("옛 말", &["ignoreSpaces"]), 9);
     assert_eq!(count("옛말, 새말", &["severalWords"]), 9);
     assert_eq!(count("?말", &["wildcards"]), 9 + 2);
     assert_eq!(count("옛*", &["wildcards"]), 9);
@@ -313,7 +314,7 @@ fn the_options_find_places_in_every_area() {
 fn the_next_place_follows_the_options() {
     let core = document_of_words();
     let next = |from: usize, forward: bool| {
-        let hit = core.find_next_native(OLD, options(&["ignoreSpaces"]), (0, 0, from), forward);
+        let hit = core.find_next_native("옛 말", options(&["ignoreSpaces"]), (0, 0, from), forward);
         let hit = parse(&hit);
         assert_eq!(hit["totalMatchCount"], 4, "the text and its table: {hit}");
         (index(&hit, "charOffset"), index(&hit, "length"))

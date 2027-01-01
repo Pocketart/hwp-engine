@@ -1784,6 +1784,61 @@ impl LayoutEngine {
                     BoundingBox::new(min_x, min_y, max_x - min_x, max_y - min_y),
                 ));
             }
+            ShapeObject::Arc(arc) => {
+                // The two axes stay two radii of the same ellipse after each transform. So the curve is a part of a circle
+                // between them, with its points and control points in the new place.
+                let (style, gradient) = drawing_to_shape_style(&arc.drawing, self.dpi);
+                let vector = |end: &crate::model::Point| {
+                    (
+                        f64::from(end.x) - f64::from(arc.center.x),
+                        f64::from(end.y) - f64::from(arc.center.y),
+                    )
+                };
+                let (from, to) = (vector(&arc.axis1), vector(&arc.axis2));
+                let angle = from.1.atan2(from.0) - to.1.atan2(to.0);
+                const K: f64 = 0.552_284_749_830_793_6;
+                let short = [[(1.0, 0.0), (1.0, K), (K, 1.0), (0.0, 1.0)]];
+                let long = [
+                    [(1.0, 0.0), (1.0, -K), (K, -1.0), (0.0, -1.0)],
+                    [(0.0, -1.0), (-K, -1.0), (-1.0, -K), (-1.0, 0.0)],
+                    [(-1.0, 0.0), (-1.0, K), (-K, 1.0), (0.0, 1.0)],
+                ];
+                let long_way = angle.rem_euclid(std::f64::consts::TAU) > std::f64::consts::PI;
+                let quarters: &[[(f64, f64); 4]] = if long_way { &long } else { &short };
+                let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
+                let (mut max_x, mut max_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+                let mut point = |(u, v): (f64, f64)| {
+                    let (px, py) = transform_pt(
+                        f64::from(arc.center.x) + from.0 * u + to.0 * v,
+                        f64::from(arc.center.y) + from.1 * u + to.1 * v,
+                    );
+                    min_x = min_x.min(px);
+                    min_y = min_y.min(py);
+                    max_x = max_x.max(px);
+                    max_y = max_y.max(py);
+                    (px, py)
+                };
+                let (x, y) = point(quarters[0][0]);
+                let mut commands = vec![PathCommand::MoveTo(x, y)];
+                for [_, first, second, end] in quarters {
+                    let (a, b, end) = (point(*first), point(*second), point(*end));
+                    commands.push(PathCommand::CurveTo(a.0, a.1, b.0, b.1, end.0, end.1));
+                }
+                // 1 is a sector with its middle, and 2 is closed with a straight line.
+                if arc.arc_type == 1 {
+                    let (x, y) = point((0.0, 0.0));
+                    commands.push(PathCommand::LineTo(x, y));
+                }
+                if matches!(arc.arc_type, 1 | 2) {
+                    commands.push(PathCommand::ClosePath);
+                }
+                let node_id = tree.next_id();
+                parent.children.push(RenderNode::new(
+                    node_id,
+                    RenderNodeType::Path(PathNode::new(commands, style, gradient)),
+                    BoundingBox::new(min_x, min_y, max_x - min_x, max_y - min_y),
+                ));
+            }
             _ => {
                 // 그 외 도형(타원, 호, 그림 등): 기본 AABB 방식 폴백
                 let (p0x, p0y) = transform_pt(0.0, 0.0);
@@ -1814,10 +1869,56 @@ impl LayoutEngine {
                     None, // [Task #1138] TODO: layout_group_child_affine 에 cell ctx propagate (별도 후속)
                     true,
                     Some((group_origin_x, group_origin_y)),
+                    Some(text_address),
                     None,
                 );
+                return;
             }
         }
+        // Hancom's program does not turn the text of a part of a group. It is around the middle of the part, in a box with
+        // the size of the part.
+        let (Some(mut drawing), Some(node)) =
+            (child.drawing().cloned(), parent.children.last_mut())
+        else {
+            return;
+        };
+        let Some(text_box) = &mut drawing.text_box else {
+            return;
+        };
+        let (width, height) = (f64::from(sa.original_width), f64::from(sa.original_height));
+        let middle = transform_pt(width / 2.0, height / 2.0);
+        let box_width = (width * a.hypot(c)) as i32;
+        // The saved lines have the width of the box before this transform.
+        let saved_width = match text_box.max_width {
+            0 => sa.original_width as i32,
+            width => width as i32,
+        };
+        let lines = text_box.paragraphs.iter_mut();
+        for line in lines.flat_map(|paragraph| &mut paragraph.line_segs) {
+            line.segment_width = (line.segment_width + box_width - saved_width).max(1);
+        }
+        let box_width = hwpunit_to_px(box_width, self.dpi);
+        let box_height = hwpunit_to_px((height * b.hypot(d)) as i32, self.dpi);
+        self.layout_textbox_content(
+            tree,
+            node,
+            &drawing,
+            middle.0 - box_width / 2.0,
+            middle.1 - box_height / 2.0,
+            box_width,
+            box_height,
+            text_address.0,
+            text_address.1,
+            text_address.2,
+            styles,
+            bin_data_content,
+            &std::collections::HashMap::new(),
+            parent_cell_path,
+            false,
+            true,
+            None,
+            None,
+        );
     }
 
     /// 개별 ShapeObject를 렌더 노드로 변환한다.
@@ -1865,11 +1966,11 @@ impl LayoutEngine {
             table_cell_ref,
             matrix_positioned,
             None,
+            None,
             edit_source,
         );
     }
 
-                    Some(text_address),
     /// 일반/연결 직선의 한 점을 HWP5 `renderingInfo` 좌표계로 변환한다.
     ///
     /// 보통의 양수 축척은 호출부가 이미 `render_w/original_size`로 적용한다. 다만
@@ -1966,7 +2067,6 @@ impl LayoutEngine {
             ),
         )
     }
-            None,
 
     #[allow(clippy::too_many_arguments)]
     fn layout_shape_object_with_group_origin(
@@ -1991,6 +2091,8 @@ impl LayoutEngine {
         // ShapeComponentAttr의 flip/rotation을 다시 SVG transform으로 적용하지 않는다.
         matrix_positioned: bool,
         inherited_group_origin: Option<(f64, f64)>,
+        // Section, paragraph and control of the text of a group. Its parts get it from the group.
+        group_text_address: Option<(usize, usize, usize)>,
         edit_source: Option<(usize, usize, &CellContext)>,
     ) {
         use crate::model::shape::ShapeObject;
@@ -2105,8 +2207,6 @@ impl LayoutEngine {
                 let cx = base_x + w / 2.0;
                 let cy = base_y + h / 2.0;
                 (cx - cur_w / 2.0, cy - cur_h / 2.0, cur_w, cur_h)
-        // Section, paragraph and control of the text of a group. Its parts get it from the group.
-        group_text_address: Option<(usize, usize, usize)>,
             } else {
                 (base_x, base_y, w, h)
             }
@@ -2643,10 +2743,31 @@ impl LayoutEngine {
                 path_node.cell_index = cell_index;
                 path_node.cell_para_index = cell_para_index;
                 path_node.outer_table_control_index = outer_table_control_index;
-                let node = RenderNode::new(
+                let mut node = RenderNode::new(
                     node_id,
                     RenderNodeType::Path(path_node),
                     BoundingBox::new(render_x, render_y, render_w, render_h),
+                );
+                let empty_map = std::collections::HashMap::new();
+                self.layout_textbox_content(
+                    tree,
+                    &mut node,
+                    &arc.drawing,
+                    render_x,
+                    render_y,
+                    render_w,
+                    render_h,
+                    text_address.0,
+                    text_address.1,
+                    text_address.2,
+                    styles,
+                    bin_data_content,
+                    &empty_map,
+                    &textbox_parent_path,
+                    shape.common().treat_as_char,
+                    matrix_positioned,
+                    textbox_vpos_origin_hu(shape.common(), matrix_positioned),
+                    edit_source,
                 );
                 parent.children.push(node);
             }
@@ -2889,6 +3010,7 @@ impl LayoutEngine {
                             styles,
                             bin_data_content,
                             &textbox_parent_path,
+                            text_address,
                         );
                     } else {
                         // render_tx/ty와 render_sx/sy에는 top-level group 로컬 좌표계
@@ -2920,10 +3042,10 @@ impl LayoutEngine {
                             bin_data_content,
                             &empty_map,
                             &textbox_parent_path,
-                            text_address,
                             table_cell_ref, // [Task #1138] 그룹 자식 — 부모와 같은 셀 컨텍스트
                             true,
                             Some(group_origin),
+                            Some(text_address),
                             None,
                         );
                     }
@@ -3045,7 +3167,6 @@ impl LayoutEngine {
                                                     )
                                                 },
                                             )
-                            Some(text_address),
                                         {
                                             if let (Some(contents), Some(preview)) = (
                                                 container.raw_contents.as_deref(),

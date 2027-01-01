@@ -7,7 +7,7 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assert, launchBrowser, setTestCase } from './helpers.mjs';
+import { assert, closeBrowser, launchBrowser, setTestCase } from './helpers.mjs';
 import { play } from '../../measure/work/play.mjs';
 import { PARTS } from '../../measure/work/scenes.mjs';
 import { openEditor, startServer } from '../../measure/work/stage.mjs';
@@ -71,7 +71,7 @@ export async function testWork(...names) {
       await close();
     }
   } finally {
-    await browser.close();
+    await closeBrowser(browser);
     server.close();
   }
 }

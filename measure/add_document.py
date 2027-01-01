@@ -3,12 +3,13 @@
 
     python3 -m venv .venv && .venv/bin/pip install pypdfium2 olefile
     .venv/bin/python measure/add_document.py DOCUMENT PDF [--name "NAME.hwpx"]
-    .venv/bin/python measure/add_document.py FOLDER [--stress | --functions]
+    .venv/bin/python measure/add_document.py FOLDER [--stress | --functions | --work]
 
 In a folder, `NAME.pdf` belongs to `NAME.hwp`, to `NAME.hwpx`, or to both. The tool copies the documents to
 `samples/public`, the PDF to `pdf/hancom-mac/public`, and the lines of the PDF to `tests/fixtures/public`. `--stress` takes
 `stress` in place of `public`, for documents that someone made to load the engine. `--functions` takes `functions`, for
-documents that show one function of Hancom's program. Then run the test `the_public_documents_match_hancom`. It writes the
+documents that show one function of Hancom's program. `--work` takes `work`, for the documents that
+`measure/work/references.mjs` makes. Then run the test `the_public_documents_match_hancom`. It writes the
 rows for `results.tsv`.
 
 A Mac can write a Korean name with separate letters (NFD). Then other computers do not find the file. This tool writes
@@ -123,6 +124,7 @@ def main():
     ask.add_argument('--stress', action='store_const', const='stress', default='public', dest='group',
                      help='adds to samples/stress')
     ask.add_argument('--functions', action='store_const', const='functions', dest='group', help='adds to samples/functions')
+    ask.add_argument('--work', action='store_const', const='work', dest='group', help='adds to samples/work')
     say = ask.parse_args()
 
     def name_of(path):

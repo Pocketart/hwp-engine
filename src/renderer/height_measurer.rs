@@ -50,7 +50,9 @@ pub(crate) fn transparent_table_wrapper_child<'a>(
     table: &'a Table,
     styles: &ResolvedStyleSet,
 ) -> Option<&'a Table> {
-    if wrapper_owns_paint_or_horizontal_frame(table, styles)
+    // Only the table itself can show its caption.
+    if table.caption.is_some()
+        || wrapper_owns_paint_or_horizontal_frame(table, styles)
         || table_wrapper::wrapper_owns_row_fragment_frame(table, styles)
     {
         return None;

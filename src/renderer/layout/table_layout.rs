@@ -4406,6 +4406,7 @@ impl LayoutEngine {
                                 table.common.text_wrap,
                                 crate::model::shape::TextWrap::TopAndBottom
                             )
+            && table.caption.is_none()
                             && matches!(
                                 table.common.vert_rel_to,
                                 crate::model::shape::VertRelTo::Page

@@ -3331,6 +3331,7 @@ impl DocumentCore {
             && self.render_normalization.text_reflowed_tables.is_empty()
             && cache_updates.is_empty()
             && !has_hf_field_markers
+            && !super::field_ends::has_ends_without_begin(&self.document)
         {
             return self
                 .with_edit_orphaned_bin_data_pruned(
@@ -3356,6 +3357,7 @@ impl DocumentCore {
             &self.file_name,
             false,
         );
+        super::field_ends::remove_ends_without_begin_from(&mut snapshot);
         crate::serializer::serialize_document(&snapshot)
             .map_err(|e| HwpError::RenderError(e.to_string()))
     }
@@ -3819,7 +3821,8 @@ impl DocumentCore {
             && self.render_normalization.text_reflowed_tables.is_empty()
             && !super::header_footer_ops::has_header_footer_field_markers(&self.document)
             && !self.needs_bin_data_pruning(&self.document, true)
-            && Self::doc_info_raw_cache_is_valid(&self.document);
+            && Self::doc_info_raw_cache_is_valid(&self.document)
+            && !super::field_ends::has_ends_without_begin(&self.document);
         if unchanged {
             return Ok(HwpExportSnapshot {
                 document: Cow::Borrowed(&self.document),
@@ -3838,6 +3841,7 @@ impl DocumentCore {
             &self.file_name,
             false,
         );
+        super::field_ends::remove_ends_without_begin_from(&mut snapshot);
         // The step after this one writes the shorter list of images.
         self.prune_edit_orphaned_bin_data(&mut snapshot, true);
         Self::refresh_doc_info_raw_cache(&mut snapshot, storage)?;

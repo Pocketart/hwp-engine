@@ -254,6 +254,7 @@ impl DocumentCore {
             top.merge_from(&sorted[0]);
             sorted[0] = top;
         }
+        super::field_ends::order_ends(&mut sorted);
         self.replace_list(place, first..last + 1, sorted)?;
         self.settle_lines(place, first, &[], Some((first..last + 1, first..last + 1)));
         self.count_again_and_paginate(place.section);

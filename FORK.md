@@ -97,6 +97,8 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Pasted captions, footnotes and endnotes kept the numbers that they had before, until the file was opened again. They count on now, and the numbers after them too | Done | `moved_cells_lose_nothing.rs`: `pasted_objects_and_notes_count_on` | Not checked |
 | After new rows, or after a pasted table in a cell, the text below the table kept its place. The page breaks were different after a new opening | Done | `moved_cells_lose_nothing.rs`: `a_long_report_gets_rows`, `a_long_report_gets_a_table_in_a_cell` | Not checked |
 | A row kept the smallest height of the row that was at its place before. After a sort, an undo and a redo, a table was 42,000 units too high | Done | `moved_cells_lose_nothing.rs`: `a_sorted_row_has_the_height_of_its_own_text`, `sorted_rows_keep_everything` | Not checked |
+| A picture or a chart of a HWPX file went away at the next save if a person pasted it into a HWP file | Done | `foreign_paste.rs`: `a_picture_of_a_hwpx_file_stays_in_a_hwp_file` | Not checked |
+| The numbers of a list from another document got the letters of a wrong format after a paste | Done | `foreign_paste.rs`: `the_number_of_a_pasted_list_keeps_its_letters` | Not checked |
 | In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
 | A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |

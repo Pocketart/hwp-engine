@@ -338,7 +338,39 @@ impl SectionRestarts {
         if !std::mem::replace(&mut self.0[section].laid_out, true) {
             return engine.run_layout_input_with_storage(input, notes, storage);
         }
-        let old = (self.0[section].points.take())
+        let (kept, cursor) = self.lay_out_with_points(engine, input, change, projected, storage)?;
+        let result = engine.finish_section_layout(cursor, input, notes, storage)?;
+        self.0[section].points = Some(kept);
+        Ok(result)
+    }
+
+    /// The pages of the section are ready, but the next layout can start only at its top.
+    pub(crate) fn need_points(&self, section: usize) -> bool {
+        (self.0.get(section)).is_some_and(|kept| kept.laid_out && kept.points.is_none())
+    }
+
+    /// Makes the points for the next layout. The input is that of the last layout.
+    pub(crate) fn prepare<S: Storage>(
+        &mut self,
+        engine: &TypesetEngine,
+        input: &SectionLayoutInput<'_>,
+        projected: bool,
+        storage: &S,
+    ) -> Result<(), S::Error> {
+        let (kept, _) = self.lay_out_with_points(engine, input, None, projected, storage)?;
+        self.0[input.section_index].points = Some(kept);
+        Ok(())
+    }
+
+    fn lay_out_with_points<S: Storage>(
+        &mut self,
+        engine: &TypesetEngine,
+        input: &SectionLayoutInput<'_>,
+        change: Option<Change>,
+        projected: bool,
+        storage: &S,
+    ) -> Result<(SectionPoints, SectionLayoutCursor), S::Error> {
+        let old = (self.0[input.section_index].points.take())
             .filter(|kept| kept.projected == projected && kept.columns == *input.column_def)
             .filter(|_| !engine.balances_bands());
         let mut cursor = engine.begin_section_layout(input, storage)?;
@@ -407,9 +439,7 @@ impl SectionRestarts {
             kept.limit();
         }
         drop(watch);
-        let result = engine.finish_section_layout(cursor, input, notes, storage)?;
-        self.0[section].points = Some(kept);
-        Ok(result)
+        Ok((kept, cursor))
     }
 }
 

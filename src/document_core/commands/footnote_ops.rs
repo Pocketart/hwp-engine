@@ -583,6 +583,9 @@ impl DocumentCore {
         let fn_para =
             self.get_footnote_paragraph_mut(section_idx, para_idx, control_idx, fn_para_idx)?;
         let inserted_at = super::text_editing::insert_area_text(fn_para, char_offset, text, active);
+        self.supply_widths_of_new_letters(|core| {
+            core.get_footnote_paragraph_ref(section_idx, para_idx, control_idx, fn_para_idx)
+        });
 
         self.reflow_footnote_paragraph(section_idx, para_idx, control_idx, fn_para_idx);
 

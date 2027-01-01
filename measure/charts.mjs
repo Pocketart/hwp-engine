@@ -140,7 +140,7 @@ export function faster({ title, what = title, where, programs, rows }, look) {
 }
 
 /** The charts for the results that are there. */
-export function charts(speed, batch, program, formats) {
+export function charts(speed, batch, program, formats, work) {
   const all = {}
   const programs = (data) => data.packages.map((one) => one.name)
   const page = (count) => `${count} pages`
@@ -211,6 +211,20 @@ export function charts(speed, batch, program, formats) {
           .map(([key, name]) => ({ name, values: program.results[d].map((rounds) => value(rounds.map((x) => x[key]))) })) }
     }
   }
+  if (work) {
+    const names = { write: 'Type a letter', format: 'Format a selection', rework: 'Move or change text', session: 'Mixed work', first: 'Open, and type', tables: 'Paste a table', photos: 'Paste a photo' }
+    const hancom = read('hancom-mac-work.json')
+    const [programs] = work.results
+    for (const rate of [1, 4]) {
+      const value = (round, scene) => (round.scenes[scene] ? round.scenes[scene][rate]?.main?.median : null)
+      const theirs = rate === 1 && hancom
+      const where = 'Medians from the key or the click to the screen, in a browser.'
+      all[rate > 1 ? 'work-slow' : 'work'] = { title: `Work with a report of 252 pages${rate > 1 ? ', slow processor' : ''}`,
+        ...both(`${where}${rate > 1 ? ' The processor is four times slower.' : ''}`), unit: 'ms', programs: [...work.packages.map((one) => one.name), ...(theirs ? ['HWP for Mac'] : [])],
+        rows: Object.entries(names).filter(([scene]) => programs.some(([round]) => round.scenes[scene]))
+          .map(([scene, name]) => ({ name, values: [...programs.map(([round]) => value(round, scene)), ...(theirs ? [theirs.scenes[scene]?.median ?? null] : [])] })) }
+    }
+  }
   return all
 }
 
@@ -218,7 +232,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes('--check')
   let wrong = 0
   const made = new Set()
-  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json'), read('formats.json')))) {
+  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json'), read('formats.json'), read('work.json')))) {
     const kinds = { [name]: (look) => bars(chart, look), [`${name}-faster`]: (look) => faster({ ...chart, rows: [...chart.rows, ...(chart.long ?? [])] }, look) }
     for (const [kind, draw] of Object.entries(kinds)) for (const [mode, look] of Object.entries(LOOK)) {
       const file = path.join(FOLDER, `${kind}-${mode}.svg`)

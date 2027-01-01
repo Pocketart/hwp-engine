@@ -3167,9 +3167,11 @@ impl Renderer for WebCanvasRenderer {
                         }
                         run_font_selected = !style.italic;
                     }
-                    let measured_descriptor =
-                        super::supplemental_metrics::canvas_measured_descriptor(style, glyph_text);
-                    if measured_descriptor.is_some_and(|descriptor| descriptor != self.ctx.font()) {
+                    let measured =
+                        super::supplemental_metrics::canvas_measured_metric(style, glyph_text);
+                    if (measured.as_ref())
+                        .is_some_and(|metric| metric.canvas_descriptor() != Some(&self.ctx.font()))
+                    {
                         self.metric_descriptor_mismatch.set(true);
                     }
                     // 측정의 source face/전진을 확인한 뒤 glyph의 잉크 합성만 결정한다.
@@ -3341,10 +3343,7 @@ impl Renderer for WebCanvasRenderer {
                             && !style.fixed_glyph_advances
                             && contextual_text::is_single_stacked_script_base(cluster_str);
                         let mut missing_font = None;
-                        let fit = if measured_descriptor.is_some()
-                            || contextual
-                            || retain_print_outline
-                        {
+                        let fit = if measured.is_some() || contextual || retain_print_outline {
                             None
                         } else if cluster_advance > 0.0 || cluster_str == "\u{20DE}" {
                             // 전진 0인 단독 결합 네모도 잉크 위치 계약은 소비한다.
@@ -4228,8 +4227,8 @@ impl WebCanvasRenderer {
                     }
                     run_font_selected = !style.italic;
                 }
-                if super::supplemental_metrics::canvas_measured_descriptor(style, glyph_text)
-                    .is_some_and(|descriptor| descriptor != ctx.font())
+                if super::supplemental_metrics::canvas_measured_metric(style, glyph_text)
+                    .is_some_and(|metric| metric.canvas_descriptor() != Some(&ctx.font()))
                 {
                     self.metric_descriptor_mismatch.set(true);
                 }

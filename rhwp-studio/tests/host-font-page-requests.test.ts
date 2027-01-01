@@ -80,26 +80,34 @@ test('일반 Canvas2D는 준비된 본문 문단의 키만 재사용하고 새 �
   try {
     const { WasmBridge } = await vite.ssrLoadModule('/src/core/wasm-bridge.ts');
     const fonts = { status: 'loaded', ready: Promise.resolve() };
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: { fonts } });
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { fonts, createElement: () => ({ getContext: () => ({}) }) } });
     const bridge = new WasmBridge();
     const requests: string[] = [];
     let covered = true;
+    let source: ((requests: string) => string | null) | undefined;
+    let programChangesLayout = false;
+    bridge.hostCanvasFonts.measurementContext = () => ({ font: '', measureText: () => ({ width: 8 }) });
     bridge.doc = {
       collectCanvasMetricRequests() { requests.push('document'); return '{"revision":1,"requests":[]}'; },
       canvasMetricsCoverBodyParagraph(_doc: number, _fonts: number, section: number, paragraph: number) {
         requests.push(`paragraph ${section}:${paragraph}`);
         return covered;
       },
+      canvasMetricsCoverCellParagraph(_doc: number, _fonts: number, section: number, paragraph: number, path: string) {
+        requests.push(`cell ${section}:${paragraph} ${path}`);
+        return covered;
+      },
+      setCanvasWidthSource(value: typeof source) { source = value; },
       registerCanvasMetricReplies() { return false; }, selectCanvasMetrics() { return false; },
       canvasMetricsActive() { return false; }, getCanvasPageLayerTree() { return '{}'; },
       registerMetafileFont() { return false; },
       getMetafileFontRequests() { requests.push('metafile'); return '[]'; },
       getTextShadowFontRequests() { requests.push('text-shadow'); return '[]'; },
-      prepareNativeOtfFonts() { requests.push('opentype'); },
+      prepareNativeOtfFonts() { requests.push('opentype'); return programChangesLayout; },
     };
     const full = ['metafile', 'text-shadow', 'opentype', 'document'];
     const target = { sectionIndex: 0, paragraphIndex: 2 };
-    const prepare = async (paragraph?: typeof target, editedPage: number | null = 1) => {
+    const prepare = async (paragraph?: typeof target & { cellPath?: string }, editedPage: number | null = 1) => {
       requests.length = 0;
       await bridge.prepareCanvasMetrics('canvas2d', () => true, editedPage, paragraph);
       return requests.slice();
@@ -110,6 +118,17 @@ test('일반 Canvas2D는 준비된 본문 문단의 키만 재사용하고 새 �
     covered = false;
     assert.deepEqual(await prepare(target), ['paragraph 0:2', ...full]);
     covered = true;
+    const cell = { ...target, cellPath: '[[0,1,0]]' };
+    assert.deepEqual(await prepare(cell), ['cell 0:2 [[0,1,0]]']);
+    // A new letter got its width during the edit. Only its font program can be missing.
+    const letter = JSON.stringify([{ key: 'k', cluster: '가', font: '20px serif' }]);
+    assert.ok(source!(letter));
+    assert.deepEqual(await prepare(cell), ['cell 0:2 [[0,1,0]]', 'opentype']);
+    assert.deepEqual(await prepare(cell), ['cell 0:2 [[0,1,0]]']);
+    programChangesLayout = true;
+    assert.ok(source!(letter));
+    assert.deepEqual(await prepare(cell), ['cell 0:2 [[0,1,0]]', 'opentype', ...full]);
+    programChangesLayout = false;
     assert.deepEqual(await prepare(), full, 'an edit without paragraph evidence checks all font needs');
     fonts.status = 'loading';
     assert.deepEqual(await prepare(target), full);

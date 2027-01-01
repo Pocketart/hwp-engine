@@ -11,6 +11,7 @@ import {
   parseSfntNameTable, selectCollectionFont, type SfntFontNames,
 } from './sfnt-names.ts';
 import { REGISTERED_FONTS } from './font-loader.ts';
+import { fontPolicyChanged } from './font-policy.ts';
 import { setRawCanvasFont } from './canvas-font-raw.ts';
 
 /** queryLocalFonts 반환 타입 (DOM 표준 미포함) */
@@ -451,6 +452,7 @@ function cacheLocalFontSnapshot(snapshot: LocalFontSnapshot | null): void {
   cachedSnapshot = snapshot;
   cachedFontRecords = snapshotRecords(snapshot);
   cachedFontLookup = buildLocalFontLookup(cachedFontRecords);
+  fontPolicyChanged();
 }
 
 async function collectLocalFontRecords(fontDataList: readonly FontData[]): Promise<LocalFontRecord[]> {

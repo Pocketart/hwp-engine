@@ -1,3 +1,5 @@
+import { fontPolicyChanged } from './font-policy.ts';
+
 /** Host-owned metadata and bytes. No paths, browser permissions or persistence. */
 export interface HostFontFace {
   id: string;
@@ -107,6 +109,7 @@ export class HostFontSource {
     this.controller.abort();
     this.controller = new AbortController();
     this.epoch += 1;
+    fontPolicyChanged();
     this.snapshot = null;
     this.refs = [];
     this.pendingSnapshot = null;
@@ -154,6 +157,7 @@ export class HostFontSource {
         key: JSON.stringify(['host', this.epoch, this.snapshot!.revision, face.id]),
         face, revision: this.snapshot!.revision, generation: this.epoch,
       })));
+      fontPolicyChanged();
       this.error = null;
     }).catch(error => {
       if (!signal.aborted && generation === this.epoch) this.error = String(error);

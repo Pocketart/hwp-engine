@@ -6308,19 +6308,11 @@ impl DocumentCore {
             .unwrap_or_default();
         let issue2424_setup_started = issue2424_profile_enabled.then(std::time::Instant::now);
         let paginator = Paginator::new(self.dpi);
-        let hwp3_origin_flow_spacing_before = uses_hwp3_origin_flow_spacing_before(&self.document);
         // [#2403] 소스분기 파생 일원화 — HWPX 시멘틱/HWP5→HWPX 마커/HWP3 변환본
         // 판단은 Document::layout_profile 이 단일 소유 (Issue #1770 규칙 승계).
         // 세션 호환 모드(hangul2024)는 effective_layout_profile 이 합성한다.
         let profile = self.effective_layout_profile();
-        let mut measurer = HeightMeasurer::new(self.dpi)
-            .with_hwp3_variant(profile.hwp3_layout())
-            .with_stored_geometry_policy(profile.stored_geometry_policy())
-            .with_native_hwp5(profile.hwp5_stored_pagination_layout())
-            .with_hwpx_stored_layout(profile.hwpx_stored_layout())
-            .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
-            .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
-            .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay));
+        let mut measurer = self.height_measurer(profile);
 
         if self.document.sections.is_empty() {
             self.pagination.clear();
@@ -6763,36 +6755,17 @@ impl DocumentCore {
                 } else {
                     EndnoteDeferral::None
                 };
-                let balanced_page = self.balanced_pages.get(&idx).copied();
-                let column_widths = self.column_widths.get(&idx).cloned();
-                let own_columns = self.own_columns.get(&idx).copied();
-                let make_engine = || {
-                    TypesetEngine::new_with_render_normalization(
-                        self.dpi,
-                        std::sync::Arc::clone(&self.render_normalization.overlay),
-                    )
-                    .with_section_column_spacing_hu(i32::from(section.section_def.column_spacing))
-                    .with_balanced_page(balanced_page)
-                    .with_column_widths(column_widths.clone())
-                    .with_own_columns(own_columns)
-                    .with_kept_measures(kept_measures.clone())
-                };
-                let input = crate::renderer::typeset::SectionLayoutInput {
-                    paragraphs: para_src,
-                    composed,
-                    styles: &self.styles,
-                    page_def: &section.section_def.page_def,
-                    column_def: &column_def,
-                    section_index: idx,
-                    measured_tables: &measured.tables,
-                    hide_empty_line: section.section_def.hide_empty_line,
+                let make_engine = || self.section_layout_engine(idx, kept_measures.clone());
+                let input = Self::section_layout_input(
+                    &self.document,
+                    &self.styles,
+                    idx,
+                    (para_src, composed),
+                    &measured.tables,
+                    &column_def,
                     profile,
-                    skip_spacing_before_prededuct: hwp3_origin_flow_spacing_before,
-                    hwp3_origin_page_tolerance,
-                    footnote_shape: Some(&section.section_def.footnote_shape),
-                    endnote_shape: Some(&section.section_def.endnote_shape),
-                    force_break_before: force_breaks.get(idx).unwrap_or(&empty_breaks),
-                };
+                    force_breaks.get(idx).unwrap_or(&empty_breaks),
+                );
                 if let Some((state, budget)) = viewport.as_mut() {
                     let previous_closed = state
                         .active
@@ -7308,6 +7281,95 @@ impl DocumentCore {
 
     /// 글로벌 페이지 번호로 해당 페이지와 문단/구성 목록을 찾는다.
     /// [#2004] 섹션의 render-전용 문단 (부동 이미지 스택 재분류본, 없으면 원본).
+    /// Call `set_session_edited` and `set_section_column_spacing_hu` before it measures a section.
+    pub(crate) fn height_measurer(
+        &self,
+        profile: crate::model::provenance::LayoutCompatibilityProfile,
+    ) -> HeightMeasurer {
+        HeightMeasurer::new(self.dpi)
+            .with_hwp3_variant(profile.hwp3_layout())
+            .with_stored_geometry_policy(profile.stored_geometry_policy())
+            .with_native_hwp5(profile.hwp5_stored_pagination_layout())
+            .with_hwpx_stored_layout(profile.hwpx_stored_layout())
+            .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
+            .with_hwp3_origin_flow_spacing_before(uses_hwp3_origin_flow_spacing_before(
+                &self.document,
+            ))
+            .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay))
+    }
+
+    pub(crate) fn section_layout_engine(
+        &self,
+        section: usize,
+        kept_measures: crate::renderer::layout::KeptMeasuresPass,
+    ) -> crate::renderer::typeset::TypesetEngine {
+        let spacing = self.document.sections[section].section_def.column_spacing;
+        crate::renderer::typeset::TypesetEngine::new_with_render_normalization(
+            self.dpi,
+            std::sync::Arc::clone(&self.render_normalization.overlay),
+        )
+        .with_section_column_spacing_hu(i32::from(spacing))
+        .with_balanced_page(self.balanced_pages.get(&section).copied())
+        .with_column_widths(self.column_widths.get(&section).cloned())
+        .with_own_columns(self.own_columns.get(&section).copied())
+        .with_kept_measures(kept_measures)
+    }
+
+    /// `source`: the paragraphs that the layout reads, and their lines. See `section_layout_source`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn section_layout_input<'a>(
+        document: &'a Document,
+        styles: &'a crate::renderer::style_resolver::ResolvedStyleSet,
+        section_index: usize,
+        (paragraphs, composed): (&'a [Paragraph], &'a [ComposedParagraph]),
+        measured_tables: &'a [MeasuredTable],
+        column_def: &'a ColumnDef,
+        profile: crate::model::provenance::LayoutCompatibilityProfile,
+        force_break_before: &'a std::collections::HashSet<usize>,
+    ) -> crate::renderer::typeset::SectionLayoutInput<'a> {
+        let section_def = &document.sections[section_index].section_def;
+        crate::renderer::typeset::SectionLayoutInput {
+            paragraphs,
+            composed,
+            styles,
+            page_def: &section_def.page_def,
+            column_def,
+            section_index,
+            measured_tables,
+            hide_empty_line: section_def.hide_empty_line,
+            profile,
+            skip_spacing_before_prededuct: uses_hwp3_origin_flow_spacing_before(document),
+            hwp3_origin_page_tolerance: document.layout_profile().hwp3_layout()
+                || uses_hwp3_origin_page_tolerance(document),
+            footnote_shape: Some(&section_def.footnote_shape),
+            endnote_shape: Some(&section_def.endnote_shape),
+            force_break_before,
+        }
+    }
+
+    /// The normalized copy of the section and its lines, or the section itself. True: it is the copy.
+    pub(crate) fn section_layout_source(
+        &self,
+        section: usize,
+    ) -> (&[Paragraph], &[ComposedParagraph], bool) {
+        let revisions = &self.render_normalization.section_revisions;
+        (self.render_normalization.sections.get(section))
+            .and_then(Option::as_ref)
+            .filter(|copy| revisions.get(section) == Some(&copy.source_revision))
+            .map_or_else(
+                || {
+                    let lines = self.composed.get(section);
+                    let lines = lines.map_or(&[][..], |lines| &lines[..]);
+                    (
+                        &self.document.sections[section].paragraphs[..],
+                        lines,
+                        false,
+                    )
+                },
+                |copy| (&copy.paragraphs[..], &copy.composed[..], true),
+            )
+    }
+
     pub(crate) fn section_render_paragraphs(&self, sec_idx: usize) -> &[Paragraph] {
         let source_revision = self
             .render_normalization
@@ -7370,7 +7432,7 @@ impl DocumentCore {
         self.compute_render_normalized_range_with_storage(None, storage)
     }
 
-    fn compute_render_normalized_range_with_storage<S: crate::storage::Storage>(
+    pub(super) fn compute_render_normalized_range_with_storage<S: crate::storage::Storage>(
         &mut self,
         active: Option<usize>,
         storage: &S,
@@ -9658,7 +9720,7 @@ impl DocumentCore {
             .set_max_pages(max_pages);
     }
 
-    fn clear_page_tree_storage(&self) {
+    pub(super) fn clear_page_tree_storage(&self) {
         self.page_tree_cache.borrow_mut().clear();
         self.print_page_tree_cache.borrow_mut().take();
         self.print_alpha_prefix.borrow_mut().clear();

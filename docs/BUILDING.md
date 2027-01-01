@@ -81,6 +81,10 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - The browser tests can use the fonts of `ttfs/redistributable`. On a Mac, `npm run e2e` shows them to Chrome and hides them
   at the end. On another system, install them. If a test needs one more font, add it there in its own folder, with a
   README, its source and its licence. The licence must permit copies.
+- `npm run e2e -- work-` does the work of a person: paragraphs, formats, tables and photos in existing documents of `samples`. It uses the
+  scenes of the benchmark, but shorter. It compares each saved document with what it must be, and it counts the pages and the calls to
+  the engine for each key. `the_work_of_a_person_loses_nothing` does the same work in the engine. If you change a text or a place in
+  `measure/work/scenes.mjs`, run `node measure/work/scenes.mjs --json > tests/fixtures/work/scenes.json`.
 - `rhwp-studio/e2e/known-failures.txt` has the browser tests that failed before, with the reason. The command fails for each
   other failure.
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
@@ -161,6 +165,17 @@ node measure/run.mjs pkg --save                   # 4 minutes: everything, with 
 - `CHROME` is the program of Chromium or Chrome, if it is not in a usual place.
 - The times of rhwp and HWP for Mac are saved, because those programs do not change. Do not measure them again. For a new case, measure
   rhwp one time with `rhwp=OLD/pkg --case NAME --save`.
+
+**The work of a person** in the finished editor, from the key to the screen. It needs `npm run build` in `rhwp-studio`. The folder
+`../rhwp-studio/dist` beside the package must have the editor of this package:
+
+```bash
+node measure/run.mjs pkg --case work --quick      # the short form, 84 seconds
+node measure/run.mjs pkg --case work --save       # everything, with the results, tables and charts
+WORK_PARTS=rework node measure/run.mjs pkg --case work --quick   # one part. The names are in measure/work/scenes.mjs
+```
+
+`WORK_KEEP=FOLDER` keeps the result of each part, and the next run does not measure it again. So the complete case can have several short runs.
 
 **One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
 It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line

@@ -10,6 +10,14 @@ export interface PageLocalTextEditOptions {
   afterPageIndex?: number | null;
 }
 
+/** Goes with `document-mutated` after an edit of a few letters that moved no line. */
+export const LETTERS_ONLY = { lettersOnly: true } as const;
+
+/** True: the edit added no object, comment or table of contents. */
+export function changedOnlyLetters(change: unknown): boolean {
+  return (change as { lettersOnly?: unknown } | undefined)?.lettersOnly === true;
+}
+
 function sameCellPath(a: CellPathEntry[] | undefined, b: CellPathEntry[] | undefined): boolean {
   const left = a ?? [];
   const right = b ?? [];

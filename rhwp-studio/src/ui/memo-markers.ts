@@ -4,6 +4,7 @@ import type { MemoShape } from '@/core/memo-shape';
 import type { CursorRect, SelectionRect } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CanvasView } from '@/view/canvas-view';
+import { changedOnlyLetters } from '../engine/input-edit-invalidation.ts';
 import { MemoMargin, type MemoAction } from './memo-margin';
 
 export interface MemoMark {
@@ -111,7 +112,12 @@ export function installMemoMarkers(
   }
 
   for (const event of ['document-changed', 'document-mutated', 'document-layout-refreshed', 'document-view-changed']) {
-    bus.on(event, () => { marks = null; schedule(); });
+    bus.on(event, (_reason, change) => {
+      // The engine looks in the full document for comments. A letter adds none.
+      if (marks?.length === 0 && changedOnlyLetters(change)) return;
+      marks = null;
+      schedule();
+    });
   }
   bus.on('active-page-changed', schedule);
   bus.on('zoom-changed', schedule);

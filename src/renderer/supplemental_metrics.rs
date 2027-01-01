@@ -4,13 +4,15 @@
 //! a complete batch outside layout; consumers use an immutable, generation-bound
 //! snapshot. Backend measurements do not identify an exact font face.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use sha2::{Digest, Sha256};
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::kept::{lock, Fold, FoldBuilder};
 use super::TextStyle;
 
 /// 실제 backend의 전진이 확인되지 않은 추정 폭만 보충 측정으로 대체한다.
@@ -255,6 +257,14 @@ impl SupplementalMetric {
         &self.evidence
     }
 
+    /// Exact descriptor prepared by Canvas, never an inferred fallback face name.
+    pub fn canvas_descriptor(&self) -> Option<&str> {
+        match &self.evidence {
+            MetricEvidence::BackendMeasured { descriptor } => Some(descriptor),
+            MetricEvidence::VerifiedSource { .. } => None,
+        }
+    }
+
     pub fn width_source(&self) -> &'static str {
         match self.evidence {
             MetricEvidence::BackendMeasured { .. } => "supplementalBackendMeasured",
@@ -272,6 +282,15 @@ impl SupplementalMetric {
         )
     }
 
+    fn is(&self, family: &str, key: &StyleKey) -> bool {
+        self.family == family && self.key() == *key
+    }
+
+    fn key_bytes(&self) -> usize {
+        let descriptor = self.canvas_descriptor().map_or(0, str::len);
+        self.family.len() + self.character.len_utf8() + descriptor
+    }
+
     pub(crate) fn request_key(&self) -> String {
         Sha256::digest(format!("{:?}", (&self.family, self.key())))
             .iter()
@@ -280,11 +299,36 @@ impl SupplementalMetric {
     }
 }
 
+type Families = BTreeMap<String, BTreeMap<StyleKey, Arc<SupplementalMetric>>>;
+
+/// More letters without a width than the pages of a long document ask for.
+const MAX_MISSED: usize = 1 << 16;
+
+/// What a snapshot learns after it was made.
+#[derive(Debug, Default)]
+struct Later {
+    /// Widths of letters that no layout asked for before. Thus no layout and no kept width depends on them.
+    added: HashMap<u64, Arc<SupplementalMetric>, FoldBuilder>,
+    added_bytes: usize,
+    /// Letters that a layout or a painter asked for without success.
+    missed: HashSet<u64, FoldBuilder>,
+    /// There were too many missed letters for the list, so each letter can be one of them.
+    missed_any: bool,
+}
+
 #[derive(Debug)]
 pub struct SupplementalMetricSnapshot {
     context: MetricContext,
     active: AtomicBool,
-    families: BTreeMap<String, BTreeMap<StyleKey, SupplementalMetric>>,
+    families: Families,
+    key_bytes: usize,
+    later: Mutex<Later>,
+}
+
+fn letter_digest(family: &str, key: &StyleKey) -> u64 {
+    let mut hasher = Fold::new();
+    (family, key).hash(&mut hasher);
+    hasher.finish()
 }
 
 impl PartialEq for SupplementalMetricSnapshot {
@@ -303,24 +347,108 @@ impl SupplementalMetricSnapshot {
         self.active.load(Ordering::Acquire)
     }
 
+    /// The width of a letter for a layout or a painter. Without a width, the letter counts as missed.
     pub fn lookup(
         &self,
         context: MetricContext,
         style: &TextStyle,
         character: char,
-    ) -> Option<&SupplementalMetric> {
+    ) -> Option<Arc<SupplementalMetric>> {
         if context != self.context || !self.is_active() {
             return None;
         }
-        let size = effective_size(style).ok()?;
-        self.families.get(style.font_family.as_str())?.get(&(
-            size.to_bits(),
-            ratio_key(style).ok()?,
-            style.bold,
-            style.italic,
-            character,
-        ))
+        let key = lookup_key(style, character)?;
+        let family = style.font_family.as_str();
+        if let Some(metric) = self.families.get(family).and_then(|known| known.get(&key)) {
+            return Some(Arc::clone(metric));
+        }
+        let digest = letter_digest(family, &key);
+        let mut later = lock(&self.later);
+        if let Some(metric) = later.added.get(&digest) {
+            return metric.is(family, &key).then(|| Arc::clone(metric));
+        }
+        if later.missed.len() < MAX_MISSED {
+            later.missed.insert(digest);
+        } else {
+            later.missed_any = true;
+        }
+        None
     }
+
+    /// The width that a letter has here. It does not count as a question of a layout.
+    pub(crate) fn known(
+        &self,
+        style: &TextStyle,
+        character: char,
+    ) -> Option<Arc<SupplementalMetric>> {
+        if !self.is_active() {
+            return None;
+        }
+        let key = lookup_key(style, character)?;
+        let family = style.font_family.as_str();
+        if let Some(metric) = self.families.get(family).and_then(|known| known.get(&key)) {
+            return Some(Arc::clone(metric));
+        }
+        let later = lock(&self.later);
+        let metric = later.added.get(&letter_digest(family, &key))?;
+        metric.is(family, &key).then(|| Arc::clone(metric))
+    }
+
+    /// Adds widths that no layout asked for yet. Everything that was made with this snapshot stays correct. False:
+    /// nothing is added, because a layout already went without one of these letters, or because there are too many.
+    pub(crate) fn add(&self, metrics: Vec<SupplementalMetric>) -> bool {
+        if !self.is_active() {
+            return false;
+        }
+        let mut later = lock(&self.later);
+        let known = self.families.values().map(BTreeMap::len).sum::<usize>() + later.added.len();
+        let bytes: usize = metrics.iter().map(SupplementalMetric::key_bytes).sum();
+        if later.missed_any
+            || known + metrics.len() > MAX_SUPPLEMENTAL_ENTRIES
+            || self.key_bytes + later.added_bytes + bytes > MAX_SUPPLEMENTAL_KEY_BYTES
+        {
+            return false;
+        }
+        let digests: Vec<u64> = metrics
+            .iter()
+            .map(|metric| letter_digest(&metric.family, &metric.key()))
+            .collect();
+        if digests
+            .iter()
+            .any(|digest| later.missed.contains(digest) || later.added.contains_key(digest))
+        {
+            return false;
+        }
+        later.added_bytes += bytes;
+        later
+            .added
+            .extend(digests.into_iter().zip(metrics.into_iter().map(Arc::new)));
+        true
+    }
+
+    fn has_exactly(&self, families: &Families) -> bool {
+        let later = lock(&self.later);
+        if later.added.is_empty() {
+            return self.families == *families;
+        }
+        let mut all = self.families.clone();
+        for metric in later.added.values() {
+            all.entry(metric.family.clone())
+                .or_default()
+                .insert(metric.key(), Arc::clone(metric));
+        }
+        all == *families
+    }
+}
+
+fn lookup_key(style: &TextStyle, character: char) -> Option<StyleKey> {
+    Some((
+        effective_size(style).ok()?.to_bits(),
+        ratio_key(style).ok()?,
+        style.bold,
+        style.italic,
+        character,
+    ))
 }
 
 /// Single-session owner. Failed batches leave the previous snapshot intact.
@@ -354,19 +482,17 @@ impl SupplementalMetricStore {
         if entries.len() > MAX_SUPPLEMENTAL_ENTRIES {
             return Err(MetricError::LimitExceeded);
         }
-        let mut families: BTreeMap<String, BTreeMap<StyleKey, SupplementalMetric>> =
-            BTreeMap::new();
+        let mut families = Families::new();
         let mut sources: BTreeMap<[u8; 32], Arc<[u8]>> = BTreeMap::new();
         let mut key_bytes = 0;
         let mut font_bytes = 0;
         for mut entry in entries {
-            key_bytes += entry.family.len() + entry.character.len_utf8();
+            key_bytes += entry.key_bytes();
             match &mut entry.evidence {
-                MetricEvidence::BackendMeasured { descriptor } => {
+                MetricEvidence::BackendMeasured { .. } => {
                     if context.backend != MetricBackend::Canvas2d {
                         return Err(MetricError::ContextMismatch);
                     }
-                    key_bytes += descriptor.len();
                 }
                 MetricEvidence::VerifiedSource { sha256, bytes, .. } => {
                     if let Some(shared) = sources.get(sha256) {
@@ -383,7 +509,7 @@ impl SupplementalMetricStore {
             if families
                 .entry(entry.family.clone())
                 .or_default()
-                .insert(entry.key(), entry)
+                .insert(entry.key(), Arc::new(entry))
                 .is_some()
             {
                 return Err(MetricError::DuplicateKey);
@@ -393,7 +519,7 @@ impl SupplementalMetricStore {
         if self
             .snapshot
             .as_ref()
-            .is_some_and(|old| old.families == families)
+            .is_some_and(|old| old.has_exactly(&families))
         {
             return Ok(());
         }
@@ -402,6 +528,8 @@ impl SupplementalMetricStore {
             context,
             active: AtomicBool::new(true),
             families,
+            key_bytes,
+            later: Mutex::default(),
         }));
         Ok(())
     }
@@ -436,15 +564,13 @@ impl Drop for SupplementalMetricStore {
     }
 }
 
-/// Exact descriptor prepared by Canvas, never an inferred fallback face name.
-pub fn canvas_measured_descriptor<'a>(style: &'a TextStyle, cluster: &str) -> Option<&'a str> {
+/// The width that the canvas measured for this text, if it is one letter.
+pub fn canvas_measured_metric(style: &TextStyle, cluster: &str) -> Option<Arc<SupplementalMetric>> {
     let ch = single_scalar_cluster(cluster).ok()?;
     let snapshot = style.supplemental_metrics.as_ref()?;
-    let entry = snapshot.lookup(snapshot.context(), style, ch)?;
-    match entry.evidence() {
-        MetricEvidence::BackendMeasured { descriptor } => Some(descriptor),
-        _ => None,
-    }
+    snapshot
+        .lookup(snapshot.context(), style, ch)
+        .filter(|metric| metric.canvas_descriptor().is_some())
 }
 
 /// The current publication contract is scalar-positioned. Multi-scalar graphemes

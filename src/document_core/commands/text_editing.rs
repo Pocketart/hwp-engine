@@ -1199,7 +1199,11 @@ impl DocumentCore {
             crate::renderer::composer::paragraph_flow_end(&paragraphs[host_index]);
         let before_edit = paragraphs[para_idx].clone();
         edit(&mut paragraphs[para_idx]);
+        self.supply_widths_of_new_letters(|core| {
+            core.document.sections[section_idx].paragraphs.get(para_idx)
+        });
 
+        let paragraphs = &mut self.document.sections[section_idx].paragraphs;
         let new_band = layout_picture_band(
             paragraphs,
             host_index,
@@ -1774,6 +1778,9 @@ impl DocumentCore {
                 active,
                 false,
             );
+            self.supply_widths_of_new_letters(|core| {
+                core.document.sections[section_idx].paragraphs.get(para_idx)
+            });
 
             self.reflow_paragraph(section_idx, para_idx);
             let doc_hwp3_layout = self.document.layout_profile().hwp3_layout();
@@ -2274,6 +2281,9 @@ impl DocumentCore {
             if para.controls.len() != objects {
                 self.objects_changed_in(section_idx);
             }
+            self.supply_widths_of_new_letters(|core| {
+                core.document.sections[section_idx].paragraphs.get(para_idx)
+            });
 
             let old_col = self
                 .para_column_map
@@ -2665,6 +2675,15 @@ impl DocumentCore {
             }
         };
         debug_assert_eq!(deleted_count, delete_count);
+        self.supply_widths_of_new_letters(|core| {
+            core.get_cell_paragraph_ref(
+                section_idx,
+                parent_para_idx,
+                control_idx,
+                cell_idx,
+                cell_para_idx,
+            )
+        });
 
         // 부모 컨트롤 dirty 마킹 (표 또는 글상자)
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
@@ -7393,6 +7412,10 @@ impl DocumentCore {
         if cell_para.controls.len() != objects {
             self.objects_changed_in(section_idx);
         }
+        self.supply_widths_of_new_letters(|core| {
+            core.resolve_paragraph_by_path(section_idx, parent_para_idx, path)
+                .ok()
+        });
 
         let inner_cell_para_idx = path.last().map(|entry| entry.2).unwrap_or(0);
         let styles = self.edit_styles();

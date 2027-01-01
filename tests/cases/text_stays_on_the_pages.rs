@@ -45,3 +45,10 @@ fn the_last_part_of_a_table_in_a_cell() {
 fn the_last_line_of_a_divided_paragraph() {
     check("samples/추진일정.hwpx", Edit::Return, (0, 0), &[]);
 }
+
+/// A page showed fewer lines of a paragraph than the layout gave to it.
+#[test]
+fn a_paragraph_beside_an_object_of_the_page_before() {
+    let lane = "samples/issue10166/square_ole_right_lane.hwp";
+    check(lane, Edit::CellWords, (0, 7), &[(0, 1, 0)]);
+}

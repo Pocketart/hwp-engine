@@ -5846,9 +5846,17 @@ impl LayoutEngine {
                     None
                 }
             };
+            // The layout divided the text by its lines. If the new lines are fewer, this part has no text,
+            // for example when the object beside the text is on the page before. Then keep the lines of the layout.
+            let recomposed = recomposed.filter(|new| match line_range {
+                ParagraphLineRange::Partial { end, .. } if measured.is_none() => {
+                    new.lines.len() >= end || comp.lines.len() < end
+                }
+                _ => true,
+            });
             let comp_ref = recomposed.as_ref().unwrap_or(comp);
-            // 원본 사다리가 확정한 첫 앞 간격은 폭 재조판 뒤에도 보존한다.
-            // 이월 첫 줄은 다음 저장 축의 완전한 간격 등식으로 같은 계약을 확인한다.
+            // The space before the first line that the saved lines give stays, also after new line breaks.
+            // For a first line on the next page, the full spacing of the saved lines after it must agree.
             let preserve_saved_page_top_spacing = recomposed.is_some()
                 && self
                     .confirmed_paragraph_spacing

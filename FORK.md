@@ -27,6 +27,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | After one letter in a paragraph with a table, the text of this paragraph was on no page | Done | `text_stays_on_the_pages.rs`: `text_of_the_paragraph_of_a_table` | Not checked |
 | The last part of a cell on a page left out rows of a table in it, and the cell cut lines below its end | Done | `text_stays_on_the_pages.rs`: `the_last_part_of_a_table_in_a_cell` | Not checked |
 | After Return in a paragraph that starts with a control, the last line lost its text | Done | `text_stays_on_the_pages.rs`: `the_last_line_of_a_divided_paragraph` | Not checked |
+| The last page of a divided paragraph showed fewer lines than the engine had put there. This occurred if an object stood beside the lines of the page before | Done | `text_stays_on_the_pages.rs`: `a_paragraph_beside_an_object_of_the_page_before` | Not checked |
 | The cells of a table in a later section, or of a table in a cell, were those of another table | Done | `9d321922` `930c6e47`: `cells_of_a_table_are_found_in_its_own_section.rs` | Not checked |
 | A table whose outer margins are less than zero stopped the engine when it was laid out without its saved lines | Done | `6116757f`: `negative_table_margins_never_stop_the_engine.rs` | Not checked |
 | Vertical text in a cell with a floating picture or shape stopped the engine | Done | `79887102`: `vertical_text_beside_a_floating_object_never_stops_the_engine.rs` | Not checked |

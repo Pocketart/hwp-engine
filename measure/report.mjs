@@ -13,7 +13,9 @@ import * as batches from './cases/batch.mjs'
 import { BATCH, FIRST, FORMATS } from './cases/formats.mjs'
 import * as programs from './cases/program.mjs'
 import * as speeds from './cases/speed.mjs'
+import { RATES } from './cases/work.mjs'
 import { median } from './engine.mjs'
+import { MAIN, SCENES } from './work/scenes.mjs'
 
 /** The saved results of a case, or of HWP for Mac. */
 export const read = (name) => {
@@ -35,7 +37,7 @@ const pair = (values) => {
 const pages = (count) => `${count} pages`
 
 /** All tables for the results of these cases, with their names. */
-export function tablesOf({ speed, program, formats, batch }) {
+export function tablesOf({ speed, program, formats, batch, work }) {
   const tables = {}
   const hancom = read('hancom-mac.json').documents
   const theirs = (one, key) => (hancom[one.file]?.[key] ? show(median(hancom[one.file][key])) : '–')
@@ -113,11 +115,56 @@ export function tablesOf({ speed, program, formats, batch }) {
         Object.keys(limits[0]).map((key) => [key, ...limits.map((x) => String(x[key] ?? FAILED).replace(/^not supported/, '**not supported**').replace(/^failed/, FAILED))]))
     }
   }
+  if (work) Object.assign(tables, workTables(work))
+  return tables
+}
+
+/** What a person does with the editor. HWP has its own table, because nobody can make its processor slower. */
+function workTables({ packages, results: [programs] }) {
+  const tables = {}
+  const all = programs.map(([round]) => round.scenes)
+  const scenes = Object.entries(SCENES).filter(([scene]) => all.some((one) => one[scene]))
+  const names = packages.map(({ name }) => name)
+  // The quick case has only the normal speed.
+  const rates = RATES.filter((rate) => all.some((one) => Object.values(one).some((scene) => scene[rate])))
+  for (const rate of rates) {
+    const of = (scene, find) => pair(all.map((one) => { const mine = one[scene]?.[rate]; return mine && find(mine) }))
+    tables[rate > 1 ? 'work-slow' : 'work'] = table(['ms', 'Median', '95 % take less than', 'Slowest', 'The page does not answer', 'Right parts'], scenes.map(([scene, name]) => [name,
+      ...['median', 'slow', 'worst'].map((key) => of(scene, ({ main }) => main?.[key])), of(scene, ({ pause }) => pause),
+      all.map((one) => (one[scene]?.[rate] ? one[scene][rate].parts.join(' of ') : '–')).join(' → ')]))
+  }
+  tables['work-steps'] = table(['Steps of more than 50 ms, and of more than 100 ms', ...rates.flatMap((rate) => names.map((name) => `${name}${rate > 1 ? ', slow processor' : ''}`))],
+    scenes.map(([scene, name]) => [name, ...rates.flatMap((rate) => all.map((one) => { const main = one[scene]?.[rate]?.main; return main ? `${main.over50} and ${main.over100} of ${main.count}` : FAILED }))]))
+  // The speed of the keys, from the first one of each text to its last one.
+  const typed = scenes.filter(([scene]) => all.some((one) => Object.values(one[scene]?.[1].facts ?? {}).some(({ speed }) => speed)))
+  tables['work-typing'] = table(['The real typing speed', ...names], typed.flatMap(([scene, name]) => {
+    const of = (find) => all.map((one) => { const list = Object.values(one[scene]?.[1].facts ?? {}).flatMap(({ speed }) => speed ?? []); return list.length ? String(Math.round(find(list))) : FAILED })
+    return [[`${name}: words in a minute`, ...of((list) => Math.min(...list.map(({ words }) => words)))], [`${name}: the longest pause between two keys, ms`, ...of((list) => Math.max(...list.map(({ pause }) => pause)))]]
+  }))
+  // The single steps at the normal speed.
+  const kinds = scenes.flatMap(([scene, name]) => [...new Set(all.flatMap((one) => Object.keys(one[scene]?.[1].steps ?? {})))].filter((kind) => !/^(format|paste): /.test(kind) || scene === 'tables').map((kind) => [scene, name, kind]))
+  tables['work-kinds'] = table(['ms', 'Steps', 'Median', '95 % take less than', 'Slowest'], kinds.map(([scene, name, kind]) => {
+    const found = all.map((one) => one[scene]?.[1].steps[kind])
+    return [`${name}: ${kind}`, found.map((one) => one?.count ?? '–').join(' → '), ...['median', 'slow', 'worst'].map((key) => pair(found.map((one) => one?.[key])))]
+  }))
+  tables['work-formats'] = table(['ms', ...names], [...new Set(all.flatMap((one) => Object.keys(one.format?.[1].steps ?? {})))].filter((kind) => kind.startsWith('format: ')).map((kind) => [kind.slice(8), ...all.map((one) => time(one.format?.[1].steps[kind]?.median))]))
+  const photos = all.map((one) => one.photos?.[1].facts['photos-report'] ?? one.photos?.[1].facts['photos-plan'])
+  const cells = photos.find(Boolean)?.cells ?? []
+  const facts = (find) => photos.map((one) => (one ? time(find(one)) : FAILED))
+  if (cells.length) tables['work-photos'] = table(['A table of 40 photos', ...names], [
+    ...cells.map(({ cell }, i) => [`Photo ${cell}, ms`, ...facts((one) => one.cells[i].photo)]), ['The slowest photo, ms', ...facts((one) => one.worst.photo)],
+    ...[cells[0], cells.at(-1)].map(({ cell }) => [`A letter of caption ${cell}, ms`, ...facts((one) => one.cells.find((x) => x.cell === cell).letter)]),
+    ['Memory of the page at the end, MB', ...facts((one) => one.memory)], ['The saved file, MB', ...facts((one) => one.size)]])
+  const rows = all.flatMap((one, p) => scenes.flatMap(([scene, name]) => rates.flatMap((rate) => [...(one[scene]?.[rate]?.problems ?? []), ...(one[scene]?.[rate]?.cannot ?? []).map((text) => `cannot ${text}`)]
+    .map((text) => [names[p], name, rate > 1 ? 'slow' : 'normal', text.replaceAll('|', '/').replaceAll('\n', ' ').slice(0, 240)]))))
+  const seen = new Map()
+  for (const [program, name, rate, text] of rows) { const key = [program, name, text].join('|'); seen.set(key, [program, name, text, [...(seen.get(key)?.[3] ?? []), rate]]) }
+  tables['work-failed'] = seen.size ? table(['Program', 'Work', 'What is wrong', 'Speed'], [...seen.values()].map(([program, name, text, rates]) => [program, name, text, rates.join(', ')])) : 'All results are right.'
   return tables
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const tables = tablesOf(Object.fromEntries(['speed', 'program', 'formats', 'batch'].map((name) => [name, read(`${name}.json`)])))
+  const tables = tablesOf(Object.fromEntries(['speed', 'program', 'formats', 'batch', 'work'].map((name) => [name, read(`${name}.json`)])))
   const check = process.argv.includes('--check')
   const used = new Set()
   for (const name of ['README.md', 'docs/BENCHMARKS.md']) {

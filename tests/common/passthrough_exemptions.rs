@@ -376,6 +376,18 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
     ),
     (
         "canvas_metrics.rs",
+        "set_canvas_width_source",
+        Exempt::SessionState,
+        "Keeps a function of the browser that measures letters. It reads and changes no document.",
+    ),
+    (
+        "queries/first_edit.rs",
+        "prepare_first_edit",
+        Exempt::SessionState,
+        "Makes measurements and layout points for the next edit. `the_work_of_the_first_edit_is_done_before_it` proves that no page and no saved file changes.",
+    ),
+    (
+        "canvas_metrics.rs",
         "begin_canvas_metric_session",
         Exempt::SessionState,
         "#7084: 문서/폰트/backend 세대의 측정 소유자와 파생 조판 상태만 교체한다. canvas_session_switch_rebuilds_positions_and_protects_portable_output에서 IR 무변경을 검사한다.",

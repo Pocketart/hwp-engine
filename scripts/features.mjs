@@ -4,7 +4,7 @@
 //   node scripts/features.mjs            # writes the tables
 //   node scripts/features.mjs --check    # stops with an error if a table does not show the data
 //
-// A table stands between the lines `<!-- features NAME -->` and `<!-- end -->`. The names are the keys of `tables` below.
+// A table or a sentence stands between the lines `<!-- features NAME -->` and `<!-- end -->`. The names are the keys of `tables` below.
 // A state of rhwp with a question mark means that we were not sure. The tables show an asterisk for it.
 import fs from 'node:fs'
 
@@ -37,12 +37,14 @@ const groups = [...new Set(rows.map((row) => row.group))].map((name) => [name, r
 const quote = (text) => `\`${text}\``
 const RIGHT = '---:'
 
+const yes = (list) => ['rhwp', 'rocket-hwp'].map((program) => count(list, program, 'yes'))
+
 const tables = {
+  total: `Of the ${rows.length} functions of HWP for Mac that we examined, **${yes(rows)[1]}** work fully in this editor, and ${yes(rows)[0]} in the editor of rhwp:`,
+  summary: table(['---', RIGHT, RIGHT, RIGHT], ['Group', 'Functions', 'rhwp', 'rocket-hwp'],
+    [...groups, ['**All**', rows]].map(([name, list]) => [name, list.length, ...mark(yes(list), yes(list))])),
   groups: table(['---', RIGHT, RIGHT, RIGHT, RIGHT, RIGHT], ['Group', 'Functions', 'rhwp: yes', 'rocket-hwp: yes', 'rhwp: partly', 'rocket-hwp: partly'],
-    [...groups, ['**All**', rows]].map(([name, list]) => {
-      const yes = ['rhwp', 'rocket-hwp'].map((program) => count(list, program, 'yes'))
-      return [name, list.length, ...mark(yes, yes), count(list, 'rhwp', 'partly'), count(list, 'rocket-hwp', 'partly')]
-    })),
+    [...groups, ['**All**', rows]].map(([name, list]) => [name, list.length, ...mark(yes(list), yes(list)), count(list, 'rhwp', 'partly'), count(list, 'rocket-hwp', 'partly')])),
   states: table(['---', RIGHT, RIGHT, RIGHT], ['State', 'rhwp', 'rhwp, branch `devel`', 'rocket-hwp'],
     ORDER.map((state) => [STATES[state], ...['rhwp', 'rhwp devel', 'rocket-hwp'].map((program) => count(rows, program, state))])),
   devel: table(['---', '---', '---', '---'], ['Function', 'rhwp', 'rhwp, branch `devel`', 'rocket-hwp'],

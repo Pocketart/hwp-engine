@@ -739,10 +739,12 @@ pub(super) fn capped_bottom(
     para_idx: usize,
     snapped_base: f64,
     cap: f64,
+    object_lines_below_table: f64,
     page: TacHeightPage<'_>,
 ) -> f64 {
-    // 같은 문단의 실제 수용 끝은 줄간격과 문단 위 간격도 이미 소비했다.
-    // 선언 높이의 상한으로 다시 역산하면 첫 줄의 원점과 뒤 흐름이 갈라진다.
+    // The accepted end of the last table already has its line spacing and the space above the paragraph. A limit
+    // from the declared heights would give the first line and the text after it different origins. The pictures and
+    // drawings below this table have lines of their own, so the text after them starts below these lines.
     if let Some(end) = page
         .inline_placements
         .iter()
@@ -750,7 +752,7 @@ pub(super) fn capped_bottom(
         .filter_map(|(_, placement)| placement.advance_end)
         .reduce(f64::max)
     {
-        return end.max(page.inline_box_flow_bottom);
+        return end.max(page.inline_box_flow_bottom) + object_lines_below_table;
     }
     let side_wrap_clearance: f64 = page
         .inline_placements

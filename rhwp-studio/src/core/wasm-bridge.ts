@@ -4,11 +4,11 @@ import { publishPreparedPdf } from './pdf-open';
 import { RecoveryCipher } from '../recovery/recovery-crypto';
 import init, { HwpDocument, version } from '@wasm/rhwp.js';
 import { CanvasMetricSession, withPortableMetrics } from './canvas-metric-session';
-import { HostCanvasFontSession, scopedHostCanvasFont, withHostCanvasFonts } from './host-canvas-fonts';
+import { currentHostCanvasFonts, HostCanvasFontSession, scopedHostCanvasFont, withHostCanvasFonts } from './host-canvas-fonts';
 import { EQUATION_SOURCE_FAMILIES, EquationSourceFontSession, type EquationSourceFontDocument } from './equation-source-font-session';
 import { ordinaryTextFontFaceData, type OrdinaryTextFontSource } from './ordinary-text-font';
 import { NativePuaFontSession, type NativePuaFontDocument } from './native-pua-font-session';
-import { CanvasFontResolutionScope } from './canvas-font-resolution-scope';
+import { CanvasFontResolutions } from './canvas-font-resolutions';
 import { MetafileFontSession, type MetafileFontDocument } from './metafile-font-session';
 import { releaseHostLayoutPrograms, hostFontLayoutEnabled, hasHostFontProvider, prepareHostFontCatalog, getHostFontState, getLocalFontState, localFontFaceKey, resolveRendererLocalFontCandidates, type LocalFontRecord } from './local-fonts';
 import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-requests';
@@ -258,13 +258,10 @@ let canvasFontSubstitutionInstalled = false;
 /** Long enough for a host that exports page after page. */
 const KEPT_LAYOUT_MS = 10_000;
 
-const canvasFontResolution = new CanvasFontResolutionScope(
+const canvasFontResolutions = new CanvasFontResolutions(
   font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),
+  currentHostCanvasFonts,
 );
-
-function withCanvasFontResolution<T>(session: HostCanvasFontSession | null, operation: () => T): T {
-  return withHostCanvasFonts(session, () => canvasFontResolution.run(operation));
-}
 
 function installCanvasFontSubstitution(): void {
   if (canvasFontSubstitutionInstalled) return;
@@ -282,7 +279,7 @@ function installCanvasFontSubstitution(): void {
       return descriptor.get!.call(this);
     },
     set(value: string) {
-      descriptor.set!.call(this, canvasFontResolution.resolve(String(value)));
+      descriptor.set!.call(this, canvasFontResolutions.resolve(String(value)));
     },
   });
   canvasFontSubstitutionInstalled = true;
@@ -526,7 +523,7 @@ export class WasmBridge {
 
   withPortableMetrics<T>(operation: () => T): T {
     try {
-      return withCanvasFontResolution(null, () => withPortableMetrics(this.canvasMetricDocument(), operation));
+      return withHostCanvasFonts(null, () => withPortableMetrics(this.canvasMetricDocument(), operation));
     } finally {
       this.forgetKeptLayoutLater();
     }
@@ -1350,7 +1347,7 @@ export class WasmBridge {
   }
 
   private withHostPageFonts<T>(pageNum: number, operation: () => T, previewTree?: PageLayerTree): T {
-    const paint = () => withCanvasFontResolution(this.hostCanvasFonts, operation);
+    const paint = () => withHostCanvasFonts(this.hostCanvasFonts, operation);
     if (!this.doc || !hostFontLayoutEnabled() || !getHostFontState().count) return paint();
     return this.hostCanvasFonts.withPageOutlines(
       collectHostFontRequests(previewTree ?? this.getPageLayerTreeObject(pageNum, 'screen', { forScreenReplay: true })), this.doc, paint);

@@ -97,7 +97,7 @@ The interface has 17 languages. `rhwp-studio/src/i18n/locales` has one file for 
 language in use. The English file decides the keys, and English shows where a language has no text.
 
 1. Add the key to `en.ts` and `ko.ts`. In the code, `t('key')` gives the text. In `index.html`, `data-i18n="key"` does this.
-2. Print the missing texts of a language, translate them, and add them:
+2. Print the missing texts of each language, translate them, and add them. A unit test refuses a missing text:
 
    ```bash
    cd rhwp-studio

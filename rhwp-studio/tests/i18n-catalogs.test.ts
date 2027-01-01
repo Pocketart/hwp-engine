@@ -14,13 +14,11 @@ test('each language has a catalog', () => {
   assert.deepEqual([...languages].sort(), LANGUAGES.map(({ id }) => id).sort());
 });
 
-// `npm run texts` lists the missing texts. A missing text is not a failure, because the English text shows.
 for (const language of languages as string[]) {
-  test(`the catalog ${language} has only known keys, all placeholders and no Korean letters`, async (context) => {
+  test(`the catalog ${language} has each text, only known keys, all placeholders and no Korean letters`, async () => {
     const texts: Catalog = await readCatalog(language);
+    assert.deepEqual(missingKeys(english, texts), [], `${language} has no text for these keys. docs/BUILDING.md tells how to add them`);
     assert.deepEqual(faultsOf(language, english, texts), []);
-    const missing = missingKeys(english, texts).length;
-    if (missing) context.diagnostic(`${missing} texts are missing: node texts.mjs ${language}`);
   });
 }
 

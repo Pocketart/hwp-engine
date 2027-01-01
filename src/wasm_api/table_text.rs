@@ -21,6 +21,19 @@ impl HwpDocument {
         Ok(self.core.table_to_text_native(&request(command)?)?)
     }
 
+    /// What a sort of `{kind: 'lines', range, separator, join}` or `{kind: 'rows', place, control, cells?}` can compare:
+    /// `{lines, fields}` or `{problem}`. It changes nothing.
+    #[wasm_bindgen(js_name = getSortInfo)]
+    pub fn get_sort_info(&mut self, part: &str) -> Result<String, JsValue> {
+        Ok(self.core.sort_info_native(&request(part)?)?)
+    }
+
+    /// `{part, keys: [{field, kind}], options?}` gives `{ok, moved}`.
+    #[wasm_bindgen(js_name = sort)]
+    pub fn sort(&mut self, command: &str) -> Result<String, JsValue> {
+        Ok(self.core.sort_native(&request(command)?)?)
+    }
+
     /// True for a block of copied cells, and false for a table that a person copied as an object.
     #[wasm_bindgen(js_name = clipboardHasCells)]
     pub fn clipboard_has_cells(&self) -> bool {

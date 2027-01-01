@@ -125,6 +125,7 @@ export const COMMAND_ALIASES: Record<string, string> = {
   'table:decimal-add': 'increase decimal places, 자릿수 늘림',
   'table:decimal-remove': 'decrease decimal places, 자릿수 줄임',
   'table:create': 'insert table, 표 삽입, 표 추가',
+  'edit:sort': 'sort table, sort range, sort A to Z, 오름차순 정렬, 내림차순 정렬, 가나다순, 표 정렬',
   'table:from-text': 'text to table, tabs to table, 텍스트를 표로 변환, 표로 바꾸기',
   'table:to-text': 'table to text, 텍스트로 변환, 표 풀기',
   'table:cell-props': 'table options, table properties, 표 속성, 표 옵션',

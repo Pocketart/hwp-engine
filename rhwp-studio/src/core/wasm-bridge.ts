@@ -17,6 +17,7 @@ import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns
 import type { CharShapeRun } from './types';
 import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
 import type { ParagraphRange, Separator, TableFromText, TextFromTable } from './table-text';
+import type { SortInfo, SortKey, SortOptions, SortPart } from './sort';
 import type { CellsPlace, PastedCells } from './cell-paste';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import { newDocumentSummary } from './document-counts.ts';
@@ -5300,6 +5301,18 @@ export class WasmBridge {
   tableToText(place: ControlPlace, control: number, separator: Separator): TextFromTable {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.tableToText(JSON.stringify({ place, control, separator })));
+  }
+
+  /** What a sort of these lines or rows can compare. It changes nothing. */
+  getSortInfo(part: SortPart): SortInfo {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getSortInfo(JSON.stringify(part)));
+  }
+
+  /** `moved` is the number of lines or rows that have a new place. */
+  sort(part: SortPart, keys: SortKey[], options: SortOptions): { ok: boolean; moved: number } {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.sort(JSON.stringify({ part, keys, options })));
   }
 
   // Cross references

@@ -2111,6 +2111,7 @@ export class InputHandler {
       { type: 'command', commandId: 'table:caption-toggle', label: t('menu.context.caption') },
       { type: 'separator' },
       { type: 'command', commandId: 'table:formula' },
+      { type: 'command', commandId: 'edit:sort' },
       { type: 'separator' },
       { type: 'command', commandId: 'table:split' },
       { type: 'command', commandId: 'table:attach' },

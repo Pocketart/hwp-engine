@@ -168,8 +168,6 @@ fn the_rest_of_a_table_in_front_of_a_table_of_the_next_page() {
     assert_eq!(more(&before, &hidden(&doc, true)), 0);
 }
 
-const WORDS: &str = "가나다라마바사아자차카타파하 ";
-
 /// The wide table got a line below the letter, and the object letter of HWP 3 got a third line. The table started there, below
 /// the page.
 #[test]
@@ -191,6 +189,8 @@ fn an_inline_table_that_an_edit_makes_higher() {
     let lost = more(&before, &hidden(&doc, true));
     assert_eq!(lost, 0, "{:?}", where_hidden(&doc));
 }
+
+const WORDS: &str = "가나다라마바사아자차카타파하 ";
 
 /// Longer documents need too much time. `edits lost` also reads them.
 const PAGES: u32 = 3;

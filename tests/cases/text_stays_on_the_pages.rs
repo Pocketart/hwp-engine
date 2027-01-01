@@ -132,6 +132,12 @@ fn lines_at_the_end_of_a_column() {
     check_below_empty_lines("samples/3-11월_실전_통합_2022.hwp", 14);
 }
 
+/// The saved end of a page kept a long paragraph whole, also when it started 170 px lower than in the file.
+#[test]
+fn a_long_paragraph_that_ends_a_saved_page() {
+    check_below_empty_lines("samples/para-001.hwp", 14);
+}
+
 /// Longer documents need too much time. `edits lost` also reads them.
 const PAGES: u32 = 3;
 const BYTES: u64 = 300_000;

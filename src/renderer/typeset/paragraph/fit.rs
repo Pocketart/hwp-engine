@@ -57,8 +57,15 @@ pub(in crate::renderer::typeset) fn saved_tail_overflow_to_fit(
     fit_height: f64,
     body_height: f64,
     footnote_height: f64,
+    space_below_body: f64,
 ) -> Option<f64> {
     let (top, bottom) = bounds;
+    // After an edit above it, a long paragraph can start much lower than in the file. Nobody can see its lines below the
+    // paper, and lines far below the text area are on the page number.
+    let limit = space_below_body.min(SAVED_FRAME_FLOW_DRIFT_TOLERANCE_PX);
+    if current_height + fit_height > body_height + limit {
+        return None;
+    }
     // [#5941 f8c784235] 누적 드리프트로 현재 흐름이 저장 tail 을 이미 지나친
     // 경우(cur > bottom)에도, 흐름이 tail 상단에서 드리프트 허용 안에 있으면
     // 그 tail 은 여전히 이 쪽의 source 증거다 — 1490000-201600081 p61: 저장

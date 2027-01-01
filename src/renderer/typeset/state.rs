@@ -1832,6 +1832,7 @@ impl TypesetState {
                         fit_height,
                         self.base_available_height(),
                         self.data.current_footnote_height,
+                        self.space_below_body(),
                     )
                 })
                 .unwrap_or(0.0)

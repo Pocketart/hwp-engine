@@ -62,7 +62,7 @@ import { readClipboardAsPaste } from './clipboard-read';
 import { repaste, type ChosenCells, type PasteMode, type PasteSource } from './paste-format';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
-import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
+import { isPageLocalTextEditCommand, LETTERS_ONLY, type PageLocalTextEditOptions } from './input-edit-invalidation';
 import type { NavigationKeyInput } from './navigation-keymap';
 import { isPointNearBoxBorder } from './table-border-hit';
 import { isSameNestedTablePath } from './table-bbox-cache';
@@ -3783,7 +3783,7 @@ export class InputHandler {
 
     // 텍스트 입력은 셀 폭을 바꾸지 않으므로 눈금자 셀 bbox 캐시를 무효화하지 않는다.
     this.protectedCellHitCache = null;
-    this.eventBus.emit('document-mutated', 'input-handler-edit');
+    this.eventBus.emit('document-mutated', 'input-handler-edit', LETTERS_ONLY);
     if (typeof pageIndex === 'number' && Number.isInteger(pageIndex) && pageIndex >= 0) {
       this.eventBus.emit('document-page-invalidated', {
         pageIndex,

@@ -8,10 +8,12 @@ import type { DocumentPosition } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CanvasView } from '@/view/canvas-view';
 import { contentsAt } from '../core/contents-place.ts';
+import { changedOnlyLetters } from '../engine/input-edit-invalidation.ts';
 import { make } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
 const SPACE = 8;
+const AFTER_TYPING_MS = 400;
 interface Point { pageIndex: number; x: number; y: number }
 
 export interface ContentsButtonHost {
@@ -41,6 +43,7 @@ export function initContentsButton({ page, canvas, wasm, eventBus, caret, update
   let all: TableOfContentsInfo[] | null = null;
   let line: Point | null = null;
   let frame = 0;
+  let changed: ReturnType<typeof setTimeout> | undefined;
   const show = (): void => {
     frame = 0;
     const pos = wasm.pageCount > 0 ? caret() : null;
@@ -67,7 +70,13 @@ export function initContentsButton({ page, canvas, wasm, eventBus, caret, update
   };
   const later = (): void => { frame ||= requestAnimationFrame(show); };
   for (const name of ['document-changed', 'document-mutated', 'history-jumped', 'document-swapped', 'document-layout-refreshed', 'document-view-changed']) {
-    eventBus.on(name, () => { all = null; later(); });
+    eventBus.on(name, (_reason, change) => {
+      clearTimeout(changed);
+      // The engine looks in the full document for these fields. A letter adds none and moves none.
+      if (!all || !changedOnlyLetters(change)) all = null;
+      else if (all.length) changed = setTimeout(() => { all = null; later(); }, AFTER_TYPING_MS);
+      later();
+    });
   }
   eventBus.on('cursor-rect-updated', (point) => { line = point as Point; later(); });
   eventBus.on('zoom-changed', later);

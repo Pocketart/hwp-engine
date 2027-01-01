@@ -1,5 +1,6 @@
 //! The numbers of objects and notes after a command that added, moved or removed some of them.
 
+use crate::document_core::commands::object_ops::NoteCount;
 use crate::document_core::DocumentCore;
 use crate::model::paragraph::Paragraph;
 
@@ -19,7 +20,7 @@ impl DocumentCore {
     /// paragraphs with a new number, and the sections with a new number of an endnote.
     pub(crate) fn count_objects(&mut self, section: usize) -> (Vec<(usize, usize)>, Vec<usize>) {
         let mut changed = crate::parser::assign_auto_numbers(&mut self.document);
-        for (section, paragraphs) in self.number_footnotes(section) {
+        for (section, paragraphs) in self.number_footnotes(section, NoteCount::Numbers) {
             changed.extend(paragraphs.into_iter().map(|para| (section, para)));
         }
         changed.sort_unstable();
@@ -49,7 +50,7 @@ impl DocumentCore {
         let section = self.count_changed_objects();
         self.paginate();
         if let Some(section) = section {
-            self.refresh_footnotes_of_pages(section);
+            self.refresh_footnotes_of_pages(section, NoteCount::Numbers);
         }
     }
 

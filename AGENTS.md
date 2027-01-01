@@ -39,6 +39,11 @@ without the standard format. `cargo fmt --all` repairs it.
 
 - **Never lose text.** If a layout is not certain, a line in a wrong place is better than a line on no page.
 - Each repair is one commit with a test that fails without it. Add a row to [FORK.md](FORK.md).
+- **The test of a command looks at the pages, not only at the document.** A document can have all its text while no page shows
+  it. The test proves three things, and `proof` in `tests/common/nothing_lost.rs` does all three:
+  1. The document keeps its text, its objects and its numbers.
+  2. Each letter is visible on a page.
+  3. After you save the file and open it again, the pages are the same.
 - Before you make the engine faster, measure. After it, prove that the pages are the same. Write both numbers down.
 - After you change the layout, run `measure/layout.py` with the engine before and after. If a document is worse, find out
   why.

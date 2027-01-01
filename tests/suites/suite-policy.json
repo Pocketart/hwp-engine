@@ -147,6 +147,13 @@
         "path_attr",
         "root_mod"
       ]
+    },
+    {
+      "path": "tests/cases/the_pages_after_edits_of_all_types.rs",
+      "allowBlockers": [
+        "path_attr",
+        "root_mod"
+      ]
     }
   ],
   "exceptions": [

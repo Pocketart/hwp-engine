@@ -229,6 +229,15 @@ impl TypesetEngine {
         } else {
             LANDSCAPE_ROWBREAK_SHORT_ROW_MAX_HEIGHT_PX
         };
+        // After an edit, no saved place shows that Hancom's program kept this row on the page. The row can go below the
+        // text area, but not below the paper.
+        let limit = if st.profile.session_edited() {
+            st.space_below_body()
+        } else {
+            f64::INFINITY
+        };
+        let landscape_whole_row_tolerance = landscape_whole_row_tolerance.min(limit);
+        let landscape_short_row_tolerance = landscape_short_row_tolerance.min(limit);
         // [Task #1025] split_block_start: 블록 분할 시 연속분 커서 복귀 기록.
         let issue2424_scan_started = profile.enabled.then(std::time::Instant::now);
         let existing_note_opening_rows = (!is_continuation

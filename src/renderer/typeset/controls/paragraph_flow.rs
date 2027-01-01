@@ -425,6 +425,8 @@ fn place_controls_with_storage<S: crate::storage::Storage>(
     // 같은 문단의 글 위아래(비-TAC) 표가 실제로 전진시킨 흐름 끝. TAC 줄 높이 상한은
     // TAC 줄의 과전진만 되돌린다 — 측정 높이로 자란 블록 표가 이미 차지한 공간은 회수하지 않는다.
     let mut block_table_flow_bottom: Option<f64> = None;
+    // The lines of inline pictures and drawings below the last table. The end of the table does not have them.
+    let mut object_lines_below_table = 0.0f64;
     let para_start_height = height_before;
     // 머리 표 아래에 저장된 host 줄의 글자처럼 취급한 표는 표 상자 뒤에서 시작한다. 줄 높이 상한도
     // 문단 시작이 아니라 그 줄 위끝에서 잰다.
@@ -607,6 +609,7 @@ fn place_controls_with_storage<S: crate::storage::Storage>(
                 // 혼합 컨트롤에 전체 PartialParagraph를 다시 추가하지 않는다.
                 flow_table_owns_host_text = true;
                 let flow_before_table = st.current_height;
+                object_lines_below_table = 0.0;
                 // [#9038] 같은 문단의 앞 표가 쪽을 넘겨 나뉘고 그 이어지는 조각이 이 쪽에 놓였으면
                 // 문단 시작 높이는 지난 쪽의 좌표다. 그 값을 문단 기준 원점으로 쓰면 뒤 표의 쪽
                 // 예산이 지난 쪽 위치에서 계산돼 남은 공간을 넘겨 담는다. 이 쪽에서 뒤 표는 앞 표
@@ -694,6 +697,7 @@ fn place_controls_with_storage<S: crate::storage::Storage>(
                 } else {
                     para_start_height
                 };
+                let flow_before_object = st.current_height;
                 controls::place_table_host_shape_with_storage(
                     st,
                     para_idx,
@@ -705,6 +709,14 @@ fn place_controls_with_storage<S: crate::storage::Storage>(
                     engine.dpi,
                     storage,
                 )?;
+                let in_line = match ctrl {
+                    Control::Shape(shape) => shape.common().treat_as_char,
+                    Control::Picture(picture) => picture.common.treat_as_char,
+                    _ => false,
+                };
+                if in_line {
+                    object_lines_below_table += (st.current_height - flow_before_object).max(0.0);
+                }
             }
             _ => {}
         }
@@ -772,6 +784,7 @@ fn place_controls_with_storage<S: crate::storage::Storage>(
             tac_count,
             height_before,
             measured_tac_floor,
+            object_lines_below_table,
             engine.tac_flow_query(),
         );
         if let Some(bottom) = block_table_flow_bottom {

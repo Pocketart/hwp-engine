@@ -15138,13 +15138,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         if nt.common.treat_as_char
             || nt.row_count < 2
             || !matches!(nt.layout_page_break(), TablePageBreak::RowBreak)
-            || (nt.cells.iter().any(|cell| cell.row_span != 1)
-                && !(reflow_host
-                    && nt
-                        .cells
-                        .iter()
-                        .flat_map(|cell| &cell.paragraphs)
-                        .all(crate::renderer::para_has_no_stored_line_segs)))
             || !(profile.hwp5_stored_pagination_layout() || profile.hwpx_stored_layout())
         {
             return None;

@@ -11,7 +11,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 let instances = 0
 export const programIn = (folder) => ({ url: `${pathToFileURL(path.join(folder, 'rhwp.js'))}?${instances++}`, wasm: fs.readFileSync(path.join(folder, 'rhwp_bg.wasm')) })
 
-function chrome() {
+export function chrome() {
   const known = [process.env.CHROME, '/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
   const found = known.find((one) => one && fs.existsSync(one))

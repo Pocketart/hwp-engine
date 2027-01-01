@@ -166,6 +166,17 @@ Each change of the engine is one commit with a test that fails without it. The f
 | After `문자열을 표로` with a paragraph that already has a wide table, the cell with this table is wider than its column, and it covers the cells beside it. Example: paragraph 0 of `hwp_table_test.hwp` | Known | `tests/fixtures/text_stays_on_the_pages.tsv` | Not checked |
 | If Backspace joins two paragraphs with some inline tables, 12 letters are on no page. Example: paragraph 2 of section 3 of `issue8778/156739836-float-prefix-row-reduced.hwpx` | Known | | Not checked |
 | A save as HWP can hide text of an inserted document when the file is opened again. Example: `issue8878/36441289-tac-host-below-float.hwpx` at the end of paragraph 1 of `re-02-space-count-empty-hancom.hwp`, 13 letters | Known | | Not checked |
+| In a paragraph with notes, the highlight of a selection or of a found text in the second line is on the first line. The format goes to the right letters. Example: page 2 of `issue6797/156160455-social-pig-farm-income.hwp`, `○ 또 현재까지 두 품종` | Known | | No |
+| A text that is pasted from another document loses its footnotes, and each note becomes a line break. The clipboard has only plain text and HTML. Example: from `○ 암퇘지의 경우에는` to `산업화할 계획이다.` of the same press release, pasted into `issue2559/1341000_research_report_footnotes.hwp` | Known | `rhwp-studio/e2e/work-tables.test.mjs` | No |
+| A table that is pasted from another document has other widths, lines, fills and places of the text in its cells, and its superscript letters become normal. In the same document, all of this stays. Example: the table `지원액(월)` of `public/01`, pasted into the press release | Known | `rhwp-studio/e2e/work-tables.test.mjs` | No |
+| If a table is pasted into a cell, the cell does not grow, and the table covers the text below it. A table as high as a page goes below the paper. Example: the table `◈ 개인정보의 수집․이용에 관한 사항` of `public/11`, pasted into a cell of page 2 | Known | `rhwp-studio/e2e/work-tables-rich.test.mjs` | No |
+| After Delete on a photo in a cell, the caret is below the table. A paste then puts the next photo there | Known | `rhwp-studio/e2e/work-photos.test.mjs` | No |
+| A double click selects no word, and a triple click selects no paragraph | Known | `rhwp-studio/e2e/work-format-text.test.mjs` | No |
+| After a choice in the list of the line spacing, the keys do not reach the document | Known | `rhwp-studio/e2e/work-format-text.test.mjs` | No |
+| The place of the text from top to bottom changes only in the cell with the caret, and not in all selected cells | Known | `rhwp-studio/e2e/work-format-table.test.mjs` | No |
+| A new row below the caret gets the borders and the fill of the row below it. In Hancom's program it looks like the row above. Example: the table with `3,402.4` on page 145 of `issue10455/cheonan-waste-plan-full-252p.hwp` | Known | | No |
+| The search does not find text of a table that is in a cell of another table | Known | | No |
+| After a paste of the table `지원액(월)` of `public/01` below itself, the document has 9 pages. It has 10 when the saved file is opened again | Known | `the_work_of_a_person_loses_nothing.rs`: `a_small_table_below_itself` | Not checked |
 
 `random_tables_keep_every_line_on_a_page` (`a4fd8e3f94`) checks that every line of 399 random tables is on a page.
 

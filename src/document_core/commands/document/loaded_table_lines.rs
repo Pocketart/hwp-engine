@@ -34,6 +34,11 @@ impl LoadedTableLines {
         }
     }
 
+    /// Adds the tables of a document that this one takes over.
+    pub(crate) fn take_from(&mut self, other: Self) {
+        self.0.extend(other.0);
+    }
+
     /// True if the text, the lines and the sizes of the table are those of the opened document.
     pub(super) fn has(&self, table: &Table) -> bool {
         !self.0.is_empty() && self.0.contains(&lines(table))

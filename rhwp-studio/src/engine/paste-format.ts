@@ -1,9 +1,18 @@
-/** Three ways to paste: keep the format, take the format of the place, or only the text. */
+/** Three ways to paste: keep the format, take the format of the place, or only the text. And seven ways for copied cells. */
+import { CELLS_PLACES, type CellsPlace } from '@/core/cell-paste';
 import type { DocumentPosition } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type PasteMode = 'keep' | 'match' | 'plain';
+/** Copied cells in a cell: beside it, over the cells from there, or as a table in the cell. */
+export type CellPasteMode = CellsPlace | 'nested';
+export type PasteMode = 'keep' | 'match' | 'plain' | CellPasteMode;
+
+const CELL_MODES: ReadonlySet<string> = new Set([...CELLS_PLACES, 'nested']);
+export const isCellPaste = (mode: PasteMode): mode is CellPasteMode => CELL_MODES.has(mode);
+
+/** Selected cells of a table: the first one, the one at the lower right corner, and all. */
+export interface ChosenCells { first: number; last: number; all: number[] }
 
 /** The style, the paragraph and the letters at the caret, as numbers of the document. */
 export interface PlaceFormat { style: number; para: number; letters: number }
@@ -14,6 +23,8 @@ export interface PasteSource {
   at: DocumentPosition;
   /** The text that the paste replaced. */
   replaced: { start: DocumentPosition; end: DocumentPosition } | null;
+  /** The selected cells that took copied cells. */
+  cells?: ChosenCells | null;
   /** The paste in the list of the undo steps. After another edit, the last step is another one. */
   step?: unknown;
 }
@@ -102,5 +113,6 @@ export function repaste(this: any, mode: PasteMode): void {
     this.cursor.setAnchor();
     this.cursor.moveTo(source.replaced.end);
   }
+  this.pasteIntoCells = source.cells ?? null;
   this.pasteNow(new ClipboardEvent('paste', { clipboardData: source.data, cancelable: true }), mode);
 }

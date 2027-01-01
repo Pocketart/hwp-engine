@@ -205,3 +205,77 @@ fn foreign_paste_keeps_table_and_cell_paragraphs() {
     assert!(header.contains("height=\"900\""), "셀 글자모양(9pt)");
     assert!(header.contains("외부글꼴0"), "셀 글꼴");
 }
+
+fn opened(path: &str) -> DocumentCore {
+    DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// The pictures of the document, as the number of bytes of each one.
+fn pictures(core: &DocumentCore) -> Vec<usize> {
+    let document = core.document();
+    let paragraphs = document.sections.iter().flat_map(|s| &s.paragraphs);
+    let pictures = paragraphs.flat_map(|p| &p.controls).filter_map(|control| {
+        let Control::Picture(picture) = control else {
+            return None;
+        };
+        let id = usize::from(picture.image_attr.bin_data_id);
+        let content = document.bin_data_content.get(id.wrapping_sub(1));
+        Some(content.map_or(0, |content| content.data.load().len()))
+    });
+    pictures.collect()
+}
+
+#[test]
+fn a_picture_of_a_hwpx_file_stays_in_a_hwp_file() {
+    let foreign = opened("samples/contents_and_references/hancom-mac-cases-codes.hwpx");
+    let wanted = pictures(&foreign);
+    assert!(!wanted.is_empty() && wanted.iter().all(|size| *size > 0));
+    let mut doc = opened("samples/para-001.hwp");
+    let own = pictures(&doc);
+    doc.paste_foreign_document_native(0, 0, 0, foreign.document().clone())
+        .unwrap();
+    for bytes in [
+        doc.export_hwp_native().unwrap(),
+        doc.export_hwpx_native().unwrap(),
+    ] {
+        let found = pictures(&DocumentCore::from_bytes(&bytes).unwrap());
+        assert_eq!(found, [wanted.clone(), own.clone()].concat());
+    }
+}
+
+/// The letters that the numbers of the lists have, in the file.
+fn letters_of_numbers(core: &DocumentCore) -> std::collections::BTreeSet<String> {
+    let (header, _) = exported_xml(core);
+    let attribute = |text: &str, name: &str| {
+        let text = text.split_once(&format!("{name}=\"")).unwrap().1;
+        text.split('"').next().unwrap().to_string()
+    };
+    let heads = header
+        .split("<hh:paraHead ")
+        .skip(1)
+        .map(|head| attribute(head, "charPrIDRef"));
+    let shapes = heads.filter(|id| *id != u32::MAX.to_string()).map(|id| {
+        let shape = header
+            .split_once(&format!("<hh:charPr id=\"{id}\""))
+            .unwrap()
+            .1;
+        let shape = shape.split_once("</hh:charPr>").unwrap().0;
+        ["height", "textColor"]
+            .map(|name| attribute(shape, name))
+            .join(" ")
+    });
+    shapes.collect()
+}
+
+#[test]
+fn the_number_of_a_pasted_list_keeps_its_letters() {
+    let foreign = opened("samples/cellzone-merged-end-fill.hwpx");
+    let wanted = letters_of_numbers(&foreign);
+    assert!(!wanted.is_empty());
+    let mut doc = opened("samples/contents_and_references/hancom-mac-cases-2.hwpx");
+    let own = letters_of_numbers(&doc);
+    doc.paste_foreign_document_native(0, 0, 0, foreign.document().clone())
+        .unwrap();
+    println!("{wanted:?} {own:?}");
+    assert_eq!(letters_of_numbers(&doc), &wanted | &own);
+}

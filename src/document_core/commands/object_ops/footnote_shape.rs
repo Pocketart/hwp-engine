@@ -334,67 +334,78 @@ fn footnote_at<'a>(
     }
 }
 
-/// 각주 하나의 번호·모양을 맞춘다. 바뀐 것이 있으면 true.
-fn sync_footnote(note: &mut Footnote, shape: &FootnoteShape, number: Option<u16>) -> bool {
-    let before = (
-        note.number,
-        note.number_shape,
-        note.before_decoration_letter,
-        note.after_decoration_letter,
-    );
-    if let Some(number) = number {
-        note.number = number;
-    }
-    note.number_shape = FootnoteShape::number_format_attr_code(shape.number_format);
-    let suffix = effective_suffix(shape);
-    note.before_decoration_letter = shape.prefix_char as u16;
-    note.after_decoration_letter = suffix as u16;
-    let mut changed = before
-        != (
+/// Gives a footnote its number, and the look of `shape` if there is one. Returns true if something changed.
+fn sync_footnote(note: &mut Footnote, shape: Option<&FootnoteShape>, number: Option<u16>) -> bool {
+    let state = |note: &Footnote| {
+        (
             note.number,
             note.number_shape,
             note.before_decoration_letter,
             note.after_decoration_letter,
-        );
+        )
+    };
+    let before = state(note);
+    if let Some(number) = number {
+        note.number = number;
+    }
+    if let Some(shape) = shape {
+        note.number_shape = FootnoteShape::number_format_attr_code(shape.number_format);
+        note.before_decoration_letter = shape.prefix_char as u16;
+        note.after_decoration_letter = effective_suffix(shape) as u16;
+    }
+    let mut changed = before != state(note);
     let format = note.number_shape as u8;
-    for para in &mut note.paragraphs {
-        for control in &mut para.controls {
-            if let Control::AutoNumber(auto) = control {
-                if auto.number_type != AutoNumberType::Footnote {
-                    continue;
-                }
-                let next = (
-                    format,
-                    shape.prefix_char,
-                    suffix,
-                    shape.user_char,
-                    shape.number_code_superscript,
-                    note.number,
-                );
-                if (
-                    auto.format,
-                    auto.prefix_char,
-                    auto.suffix_char,
-                    auto.user_symbol,
-                    auto.superscript,
-                    auto.assigned_number,
-                ) != next
-                {
-                    (
-                        auto.format,
-                        auto.prefix_char,
-                        auto.suffix_char,
-                        auto.user_symbol,
-                        auto.superscript,
-                        auto.number,
-                    ) = next;
-                    auto.assigned_number = note.number;
-                    changed = true;
-                }
-            }
+    for control in note
+        .paragraphs
+        .iter_mut()
+        .flat_map(|para| &mut para.controls)
+    {
+        let Control::AutoNumber(auto) = control else {
+            continue;
+        };
+        if auto.number_type != AutoNumberType::Footnote {
+            continue;
+        }
+        if let Some(shape) = shape {
+            let look = (
+                format,
+                shape.prefix_char,
+                effective_suffix(shape),
+                shape.user_char,
+                shape.number_code_superscript,
+            );
+            let old = (
+                auto.format,
+                auto.prefix_char,
+                auto.suffix_char,
+                auto.user_symbol,
+                auto.superscript,
+            );
+            changed |= look != old;
+            (
+                auto.format,
+                auto.prefix_char,
+                auto.suffix_char,
+                auto.user_symbol,
+                auto.superscript,
+            ) = look;
+        }
+        if auto.assigned_number != note.number {
+            auto.number = note.number;
+            auto.assigned_number = note.number;
+            changed = true;
         }
     }
     changed
+}
+
+/// What a count of the footnotes changes.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum NoteCount {
+    /// Only the numbers. A note can have other letters around its number than its section, and it keeps them.
+    Numbers,
+    /// The numbers, and the look of the section for each note.
+    NumbersAndLook,
 }
 
 impl DocumentCore {
@@ -470,11 +481,45 @@ impl DocumentCore {
         Ok(json_ok())
     }
 
-    /// `from_section`부터 각주 번호와 모양을 각 구역의 각주 모양대로 맞춘다. 앞 구역에 이어
-    /// 세는 뒤 구역까지 따라가고, 바뀐 구역은 다시 조판한다. 쪽마다 새로 시작하는 구역은 쪽
-    /// 배정을 마친 뒤 번호를 매기고, 번호 폭이 쪽 배정을 바꿀 수 있어 안정될 때까지(최대 3번)
-    /// 되풀이한다.
+    /// Gives the footnotes from `from_section` on the numbers and the look of their sections. A section that counts on
+    /// from the one before it gets new numbers too. Then it makes the layout of the changed paragraphs.
+    ///
+    /// A section that counts each page from 1 needs its pages first. A number with another width can change the pages, so
+    /// this step runs until nothing changes, at most three times.
     pub(crate) fn refresh_footnote_numbers(&mut self, from_section: usize) {
+        for (section, changed) in self.number_footnotes(from_section, NoteCount::NumbersAndLook) {
+            self.recompose_paragraphs(section, changed);
+        }
+        self.paginate_if_needed();
+        if !self.batch_mode {
+            self.refresh_footnotes_of_pages(from_section, NoteCount::NumbersAndLook);
+        }
+        self.invalidate_page_tree_cache();
+    }
+
+    /// The numbers of a section that counts each page from 1. Its pages must be ready.
+    pub(crate) fn refresh_footnotes_of_pages(&mut self, section: usize, count: NoteCount) {
+        let shape = &self.document.sections[section].section_def.footnote_shape;
+        if shape.numbering != FootnoteNumbering::RestartPage {
+            return;
+        }
+        for _ in 0..3 {
+            let changed = self.number_footnotes_per_page(section, count);
+            if changed.is_empty() {
+                break;
+            }
+            self.recompose_paragraphs(section, changed);
+            self.paginate();
+        }
+    }
+
+    /// The numbers of `refresh_footnote_numbers`, without a layout. Returns the paragraphs of the body with
+    /// a changed footnote, for each section.
+    pub(crate) fn number_footnotes(
+        &mut self,
+        from_section: usize,
+        count: NoteCount,
+    ) -> Vec<(usize, Vec<usize>)> {
         let mut carry = self.document.sections[..from_section]
             .iter_mut()
             .rev()
@@ -489,17 +534,18 @@ impl DocumentCore {
                 last
             })
             .unwrap_or(self.document.doc_properties.footnote_start_num.max(1) - 1);
-        let mut per_page = Vec::new();
+        let mut all = Vec::new();
         for index in from_section..self.document.sections.len() {
             let section = &mut self.document.sections[index];
             let shape = section.section_def.footnote_shape.clone();
+            let look = (count == NoteCount::NumbersAndLook).then_some(&shape);
             if index > from_section && shape.numbering != FootnoteNumbering::Continue {
                 break;
             }
             let mut next = match shape.numbering {
                 FootnoteNumbering::Continue => carry.saturating_add(1),
                 FootnoteNumbering::RestartSection => shape.start_number.max(1),
-                // 쪽 배정 뒤 다시 센다. 지금은 모양만 맞춘다.
+                // The pages give these numbers.
                 FootnoteNumbering::RestartPage => 0,
             };
             let mut changed = Vec::new();
@@ -517,7 +563,7 @@ impl DocumentCore {
                         }
                     };
                     let number = (next > 0).then_some(next);
-                    para_changed |= sync_footnote(note, &shape, number);
+                    para_changed |= sync_footnote(note, look, number);
                     if next > 0 {
                         next = next.saturating_add(1);
                     }
@@ -527,34 +573,19 @@ impl DocumentCore {
                     changed.push(para_idx);
                 }
             }
-            if shape.numbering == FootnoteNumbering::RestartPage {
-                per_page.push(index);
-            }
             if !changed.is_empty() {
                 section.raw_stream = None;
-                self.recompose_paragraphs(index, changed);
+                all.push((index, changed));
             }
         }
-        self.paginate_if_needed();
-        if !self.batch_mode {
-            for index in per_page {
-                for _ in 0..3 {
-                    let changed = self.number_footnotes_per_page(index);
-                    if changed.is_empty() {
-                        break;
-                    }
-                    self.recompose_paragraphs(index, changed);
-                    self.paginate();
-                }
-            }
-        }
-        self.invalidate_page_tree_cache();
+        all
     }
 
     /// Counts the footnotes of each page from 1. Returns the paragraphs of the body with a changed footnote.
     fn number_footnotes_per_page(
         &mut self,
         section_idx: usize,
+        count: NoteCount,
     ) -> std::collections::BTreeSet<usize> {
         let mut changed = std::collections::BTreeSet::new();
         let Some(pagination) = self.pagination.get(section_idx) else {
@@ -574,9 +605,10 @@ impl DocumentCore {
         }
         let section = &mut self.document.sections[section_idx];
         let shape = section.section_def.footnote_shape.clone();
+        let look = (count == NoteCount::NumbersAndLook).then_some(&shape);
         for (source, number) in numbers {
             let note = footnote_at(&mut section.paragraphs, &source);
-            if note.is_some_and(|note| sync_footnote(note, &shape, Some(number))) {
+            if note.is_some_and(|note| sync_footnote(note, look, Some(number))) {
                 changed.insert(body_paragraph(&source));
             }
         }

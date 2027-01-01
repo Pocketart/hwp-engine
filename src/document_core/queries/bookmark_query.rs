@@ -304,24 +304,8 @@ impl DocumentCore {
         }
         let (list, idx) = self.bookmark_list_mut(place)?;
         let paragraph = list.get_mut(idx).ok_or_else(|| invalid("문단 범위 초과"))?;
-        match paragraph.controls.get_mut(ctrl_idx) {
-            Some(Control::Bookmark(bookmark)) => {
-                bookmark.name = new_name.to_string();
-                if ctrl_idx < paragraph.ctrl_data_records.len() {
-                    paragraph.ctrl_data_records[ctrl_idx] =
-                        Some(build_bookmark_ctrl_data(new_name));
-                }
-            }
-            Some(Control::Field(field)) if field.field_type == FieldType::Bookmark => {
-                field.ctrl_data_name = Some(new_name.to_string());
-                // 원본 CTRL_DATA가 옛 이름을 싣고 있으면 저장기가 새 이름으로 다시 만들게 한다.
-                if ctrl_idx < paragraph.ctrl_data_records.len() {
-                    paragraph.ctrl_data_records[ctrl_idx] = None;
-                }
-            }
-            _ => {
-                return Ok(r#"{"ok":false,"error":"해당 컨트롤이 책갈피가 아닙니다."}"#.to_string())
-            }
+        if !set_bookmark_name(paragraph, ctrl_idx, new_name) {
+            return Ok(r#"{"ok":false,"error":"해당 컨트롤이 책갈피가 아닙니다."}"#.to_string());
         }
         self.bookmark_edited(place, place.para);
         Ok(r#"{"ok":true}"#.to_string())
@@ -950,7 +934,7 @@ impl DocumentWalk<'_, '_> {
 }
 
 /// 컨트롤이 품은 문단 목록과 그 경로 셀 번호·영역 종류.
-fn child_lists(ctrl: &Control) -> Vec<(usize, &'static str, &[Paragraph])> {
+pub(crate) fn child_lists(ctrl: &Control) -> Vec<(usize, &'static str, &[Paragraph])> {
     let mut lists: Vec<(usize, &'static str, &[Paragraph])> = Vec::new();
     match ctrl {
         Control::Table(table) => {
@@ -985,6 +969,39 @@ fn child_lists(ctrl: &Control) -> Vec<(usize, &'static str, &[Paragraph])> {
         _ => {}
     }
     lists
+}
+
+/// The name of a bookmark at a place, or of one around a text. `None` for another control.
+pub(crate) fn bookmark_name(control: &Control) -> Option<&String> {
+    match control {
+        Control::Bookmark(bookmark) => Some(&bookmark.name),
+        Control::Field(field) if field.field_type == FieldType::Bookmark => {
+            field.ctrl_data_name.as_ref()
+        }
+        _ => None,
+    }
+}
+
+/// Gives a bookmark another name. False: the control is no bookmark.
+pub(crate) fn set_bookmark_name(paragraph: &mut Paragraph, control: usize, name: &str) -> bool {
+    let record = paragraph.ctrl_data_records.get_mut(control);
+    match paragraph.controls.get_mut(control) {
+        Some(Control::Bookmark(bookmark)) => {
+            bookmark.name = name.to_string();
+            if let Some(record) = record {
+                *record = Some(build_bookmark_ctrl_data(name));
+            }
+        }
+        Some(Control::Field(field)) if field.field_type == FieldType::Bookmark => {
+            field.ctrl_data_name = Some(name.to_string());
+            // The writer makes the record again from the new name.
+            if let Some(record) = record {
+                *record = None;
+            }
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// Puts a field around the characters `start..end` of a paragraph. Returns its control.

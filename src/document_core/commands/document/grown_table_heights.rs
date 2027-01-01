@@ -5,6 +5,8 @@
 //!
 //! 새로 만든 표의 높이는 만들 때 글자 크기로 어림한 값이다. 글자가 작아지면 실제 행보다 커지므로
 //! 이 표만 줄어든 높이도 적는다.
+use std::ops::Range;
+
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
 use crate::model::document::Document;
@@ -84,7 +86,7 @@ impl DocumentCore {
             .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay))
     }
 
-    fn has_cell_text_of_an_edit(&self, table: &Table) -> bool {
+    pub(crate) fn has_cell_text_of_an_edit(&self, table: &Table) -> bool {
         has_reflowed_cell_text(table) && !self.render_normalization.loaded_table_lines.has(table)
     }
 
@@ -204,6 +206,34 @@ impl DocumentCore {
             }
         }
         Ok(())
+    }
+
+    /// Gives the tables in these paragraphs the height of their rows, as the save does. The lines after a table are made
+    /// with this height.
+    pub(crate) fn grow_tables_in(&mut self, section: usize, range: Range<usize>) {
+        let measurer = self.table_content_measurer();
+        let mut paragraphs = std::mem::take(&mut self.document.sections[section].paragraphs);
+        self.grow_tables(&mut paragraphs[range], &measurer);
+        self.document.sections[section].paragraphs = paragraphs;
+    }
+
+    /// The height of a table in a cell is a part of the height of its row, so it comes first.
+    pub(crate) fn grow_tables(&self, paragraphs: &mut [Paragraph], measurer: &HeightMeasurer) {
+        let controls = paragraphs.iter_mut().flat_map(|para| &mut para.controls);
+        for control in controls {
+            let Control::Table(table) = control else {
+                continue;
+            };
+            for cell in &mut table.cells {
+                self.grow_tables(&mut cell.paragraphs, measurer);
+            }
+            if self.has_cell_text_of_an_edit(table) {
+                let measured = measurer.measure_table(table, 0, 0, &self.styles);
+                if let Some(height) = saved_height(table, content_height(&measured, self.dpi)) {
+                    table.sync_ctrl_height(height);
+                }
+            }
+        }
     }
 }
 

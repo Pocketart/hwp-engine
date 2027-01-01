@@ -26,7 +26,7 @@ assert.doesNotThrow(() => new DeleteSelectionCommand(start, { ...end, sectionInd
 const forbidden = () => { throw new Error('unsupported selection mutated'); };
 const host = {
   active: true, editMode: 'edit', isFormMode: () => false,
-  cursor: { getSelectionOrdered: () => ({ start, end }), hasSelection: () => true,
+  cursor: { getSelectionOrdered: () => ({ start, end }), hasSelection: () => true, isInCellSelectionMode: () => false,
     isInHeaderFooter: () => false, isInFootnote: () => false, getPosition: () => end,
     clearSelection: forbidden },
   textarea: { value: 'X' }, executeOperation: forbidden, deleteSelection: forbidden,

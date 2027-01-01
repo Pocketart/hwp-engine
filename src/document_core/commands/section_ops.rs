@@ -17,7 +17,7 @@ use crate::model::page::ColumnDef;
 use crate::model::paragraph::{ColumnBreakType, Paragraph};
 
 /// 구역 첫 문단의 문단 머리 나누기 바이트. 한/글은 구역(0x01)과 다단(0x02)을 함께 적는다.
-const SECTION_START_BREAK: u8 = 0x03;
+pub(super) const SECTION_START_BREAK: u8 = 0x03;
 /// `SectionDef`·`ColumnDef` 제어 문자(코드 2)의 control mask 비트.
 const SECTION_COLUMN_DEF_MASK: u32 = 1 << 0x0002;
 const EXTENDED_CONTROL_UNITS: u32 = 8;
@@ -68,6 +68,17 @@ impl DocumentCore {
         };
 
         self.flush_cell_format_vpos();
+        self.move_to_new_section(section_idx, first_moved);
+        self.rebuild_after_section_change();
+        Ok(json_ok_with(&format!(
+            "\"section\":{},\"para\":0,\"charOffset\":0",
+            section_idx + 1
+        )))
+    }
+
+    /// The paragraphs from `first_moved` on become a section of their own, with the settings of this one. The caller
+    /// makes the layout.
+    pub(super) fn move_to_new_section(&mut self, section_idx: usize, first_moved: usize) {
         let tail_sealed = crate::model::section_tail::validate_preservation(&self.document).is_ok();
         let section = &mut self.document.sections[section_idx];
         let column_def = Self::find_column_def_for_paragraph(&section.paragraphs, first_moved - 1);
@@ -170,11 +181,6 @@ impl DocumentCore {
         if tail_sealed {
             self.document.seal_section_tail_provenance();
         }
-        self.rebuild_after_section_change();
-        Ok(json_ok_with(&format!(
-            "\"section\":{},\"para\":0,\"charOffset\":0",
-            new_section_idx
-        )))
     }
 
     /// `section_idx` 구역을 앞 구역에 합친다. 합친 문단은 앞 구역의 모양을 따른다.
@@ -317,7 +323,7 @@ impl DocumentCore {
     }
 }
 
-fn unsupported_tail() -> HwpError {
+pub(super) fn unsupported_tail() -> HwpError {
     HwpError::RenderError(
         "바탕쪽·메모 목록을 원본 그대로 저장하는 구역은 아직 나누거나 합칠 수 없습니다".to_string(),
     )
@@ -325,7 +331,7 @@ fn unsupported_tail() -> HwpError {
 
 /// 문단 맨 앞 `at`번째 컨트롤 자리(앞의 선행 정의 뒤)에 확장 제어 문자 하나를 넣고 그 8유닛만큼
 /// 문단 좌표를 민다. 선행 정의는 글자보다 앞이므로 넣는 자리는 언제나 첫 글자 앞이다.
-fn insert_leading_control_at(para: &mut Paragraph, at: usize, control: Control) {
+pub(super) fn insert_leading_control_at(para: &mut Paragraph, at: usize, control: Control) {
     para.shift_for_inline_control_insert(at, 0);
     para.controls.insert(at, control);
     if para.ctrl_data_records.len() >= at && !para.ctrl_data_records.is_empty() {

@@ -150,7 +150,7 @@ pub(super) fn content_height(cell: &Cell, picture: u32, is_line: bool) -> u32 {
 }
 
 /// The height of all lines of a cell, with its margins.
-fn height_of_lines(cell: &Cell) -> u32 {
+pub(crate) fn height_of_lines(cell: &Cell) -> u32 {
     let lines = || cell.paragraphs.iter().flat_map(|para| &para.line_segs);
     let last_space = lines().last().map_or(0, |line| line.line_spacing);
     let sum = lines().fold(0i32, |sum, line| {

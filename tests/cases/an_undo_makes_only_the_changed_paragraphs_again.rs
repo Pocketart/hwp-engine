@@ -102,6 +102,25 @@ fn restore(doc: &mut DocumentCore, id: u32) -> [u64; 4] {
     std::array::from_fn(|index| after[index] - before[index])
 }
 
+/// The number in the caption of each table, one list for each paragraph.
+fn numbers_of_tables(doc: &DocumentCore, section: usize) -> Vec<Vec<u16>> {
+    let paragraphs = doc.document().sections[section].paragraphs.iter();
+    let numbers = |controls: &[Control]| -> Vec<u16> {
+        let captions = controls.iter().filter_map(|control| match control {
+            Control::Table(table) => table.caption.as_ref(),
+            _ => None,
+        });
+        let inside = captions.flat_map(|caption| &caption.paragraphs);
+        (inside.flat_map(|paragraph| &paragraph.controls))
+            .filter_map(|control| match control {
+                Control::AutoNumber(number) => Some(number.assigned_number),
+                _ => None,
+            })
+            .collect()
+    };
+    paragraphs.map(|p| numbers(&p.controls)).collect()
+}
+
 /// `window`: an edit normalizes only a part of the section.
 fn check(path: &str, window: bool) {
     let (mut doc, place) = open(path);
@@ -115,10 +134,15 @@ fn check(path: &str, window: bool) {
     let before = doc.save_snapshot_native();
     // The layout keeps values in tables that it draws. They must not make an undo larger.
     let original = pages(&doc);
+    let old_numbers = numbers_of_tables(&doc, place.section);
     for (name, edit) in EDITS {
         edit(&mut doc, &place).unwrap_or_else(|error| panic!("{path}, {name}: {error}"));
         let after = doc.save_snapshot_native();
         let edited = pages(&doc);
+        // A caption with another number is another paragraph. A paste with tables gives them to all tables after it.
+        let new_numbers = numbers_of_tables(&doc, place.section);
+        let pairs = old_numbers.iter().rev().zip(new_numbers.iter().rev());
+        let numbered = pairs.filter(|(old, new)| old != new).count() as u64;
         for round in 0..2 {
             let undo = restore(&mut doc, before);
             assert!(
@@ -128,11 +152,17 @@ fn check(path: &str, window: bool) {
             let redo = restore(&mut doc, after);
             assert!(round == 1 || pages(&doc) == edited, "{path}, {name}: redo");
             let [composed, normalized, tables, styles] = undo;
-            assert!(composed <= 5, "{path}, {name}: undo composes {undo:?}");
-            assert!(redo[0] <= 15, "{path}, {name}: redo composes {redo:?}");
+            assert!(
+                composed <= 5 + numbered,
+                "{path}, {name}: undo composes {undo:?}"
+            );
+            assert!(
+                redo[0] <= 15 + numbered,
+                "{path}, {name}: redo composes {redo:?}"
+            );
             assert_eq!(styles + redo[3], 0, "{path}, {name}: {undo:?}, {redo:?}");
             if window {
-                let work = normalized <= count / 3 && tables <= 1;
+                let work = normalized <= count / 3 && tables <= 1 + numbered;
                 assert!(round == 0 || work, "{path}, {name}: undo does {undo:?}");
             }
         }

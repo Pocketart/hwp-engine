@@ -62,10 +62,12 @@ pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };
 mod commands;
+pub use commands::cell_paste::{CellsPlace, PasteCells};
 pub use commands::cross_reference::{
     NewReference, ReferenceInfo, ReferenceInserted, ReferencePlace, ReferenceTarget,
     ReferenceTargetAddress, ReferencesReport,
 };
+pub use commands::insert_document::{InsertDocument, Keep};
 pub use commands::paragraph_block::{
     FillTemplateRequest, FillTemplateResult, ImportParagraphBlockLimits,
     ImportParagraphBlockPreview, ImportParagraphBlockRequest, ImportParagraphBlockResult,
@@ -76,7 +78,10 @@ pub use commands::paragraph_block::{
     TemplateFillTarget, TemplateOperation, TemplateOperationResult, TemplateScope,
     TEMPLATE_REQUEST_MAX_BYTES,
 };
+pub use commands::sort_order::{SortKind, SortOptions};
+pub use commands::sort_text::{Sort, SortKey, SortPart};
 pub use commands::table_of_contents::{ContentsInfo, ContentsOptions, ContentsReport};
+pub use commands::text_table::{Separator, TableToText, TextRange, TextToTable};
 pub use commands::{
     check_picture_props, check_shape_props, ComposeHost, ControlCode, TableColumnWidths,
     TableCreationOptions,
@@ -161,6 +166,8 @@ pub(crate) struct ClipboardData {
     /// The copied control owns renderer text-reflow provenance that must be
     /// inherited by a pasted table clone.
     pub(crate) copied_table_text_reflowed: bool,
+    /// The table is a block of copied cells, and not a table that a person copied as an object.
+    pub(crate) cells: bool,
 }
 
 /// 표 셀 행/열 바꿈 전용 내부 버퍼

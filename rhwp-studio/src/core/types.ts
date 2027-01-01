@@ -586,6 +586,8 @@ export interface TableProperties {
   restrictInPage?: boolean;
   /** 서로 겹침 허용 */
   allowOverlap?: boolean;
+  /** The line where a page ends and where the next one starts. `null`: the cells keep their own line. */
+  breakLine?: BorderLineInfo | null;
   /** 개체와 조판부호를 항상 같은 쪽에 놓기 */
   keepWithAnchor?: boolean;
   /** 테두리/배경 */

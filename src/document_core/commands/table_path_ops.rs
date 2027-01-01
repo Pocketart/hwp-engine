@@ -379,13 +379,23 @@ impl DocumentCore {
             if let Some(inner) = inner_change {
                 change = change.clamp(inner.min(0), inner.max(0));
             }
+            // An earlier edit in a cell can have made the rows higher than the table. The save writes the height of the
+            // rows then, so the table gets it here too.
+            let edited = self
+                .path_table(section_idx, parent_para_idx, path, depth)
+                .is_some_and(|table| self.has_cell_text_of_an_edit(table));
+            let old = if edited {
+                declared.max(content_before)
+            } else {
+                declared
+            };
             self.settle_path_table_height(
                 section_idx,
                 parent_para_idx,
                 path,
                 depth,
                 declared,
-                declared + change,
+                old + change,
             );
             inner_change = Some(change);
         }
@@ -590,7 +600,7 @@ impl DocumentCore {
 
     /// 안쪽 표 편집 뒤 바깥 표·구역을 다시 조판하고 쪽을 나눈다.
     /// 호출자가 구역의 `raw_stream`을 이미 비웠다.
-    fn finish_nested_table_edit(
+    pub(super) fn finish_nested_table_edit(
         &mut self,
         section_idx: usize,
         parent_para_idx: usize,

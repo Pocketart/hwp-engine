@@ -59,7 +59,7 @@ import * as _picture from './input-handler-picture';
 import { PictureCropMode } from './picture-crop-mode';
 import { readSelectedText, writePlainText } from './plain-text-clipboard';
 import { readClipboardAsPaste } from './clipboard-read';
-import { repaste, type PasteMode, type PasteSource } from './paste-format';
+import { repaste, type ChosenCells, type PasteMode, type PasteSource } from './paste-format';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
 import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
@@ -590,6 +590,8 @@ export class InputHandler {
   private pasteMode: { mode: PasteMode; until: number } = { mode: 'keep', until: 0 };
   /** The content of the last paste, or null if it has only one look. */
   private pasteSource: PasteSource | null = null;
+  /** The cells for a paste in another way. */
+  private pasteIntoCells: ChosenCells | null = null;
   private onCutBound: (e: ClipboardEvent) => void;
   private onPasteBound: (e: ClipboardEvent) => void;
   private onContextMenuBound: (e: MouseEvent) => void;
@@ -2109,6 +2111,7 @@ export class InputHandler {
       { type: 'command', commandId: 'table:caption-toggle', label: t('menu.context.caption') },
       { type: 'separator' },
       { type: 'command', commandId: 'table:formula' },
+      { type: 'command', commandId: 'edit:sort' },
       { type: 'separator' },
       { type: 'command', commandId: 'table:split' },
       { type: 'command', commandId: 'table:attach' },
@@ -6108,6 +6111,11 @@ export class InputHandler {
   private pasteNow(event: ClipboardEvent, mode: PasteMode): void {
     this.nextPasteIs(mode);
     this.onPasteBound(event);
+  }
+
+  /** True if a paste puts copied cells into the table with the caret. */
+  canPasteCells(): boolean {
+    return this.cursor.isInCell() && !this.cursor.isInTextBox() && !this.cursor.isInHeaderFooter() && !this.cursor.isInFootnote() && this.wasm.clipboardHasCells();
   }
 
   /** Gives the content of the last paste another look: its own format, that of the place, or none. */

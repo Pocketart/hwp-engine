@@ -129,7 +129,8 @@ export const editCommands: CommandDef[] = [
     shortcutLabel: 'Ctrl+Alt+V',
     canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
     execute(services) {
-      openPasteSpecialDialog((mode) => services.getInputHandler()?.performPaste(mode));
+      const ih = services.getInputHandler();
+      openPasteSpecialDialog(ih?.canPasteCells() ?? false, (mode) => ih?.performPaste(mode));
     },
   },
   {

@@ -99,6 +99,19 @@ pub struct Table {
     /// [`Table::invalidate_layout_page_break`].
     #[serde(skip)]
     pub layout_page_break_cache: LayoutPageBreakCache,
+    /// Another number after a command gave a row the content of another one. A file does not keep it. See
+    /// [`Table::rows_have_other_content`].
+    #[serde(skip)]
+    pub rows_version: u32,
+}
+
+impl Table {
+    /// Call this after a command moved the content of rows or put other content into them. The layout of an edited table
+    /// keeps the height that each row had in the file. That height does not belong to the new content.
+    pub(crate) fn rows_have_other_content(&mut self) {
+        static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        self.rows_version = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    }
 }
 
 /// True if a cell has vertical text. The layout asks this for each cell, and a table can have

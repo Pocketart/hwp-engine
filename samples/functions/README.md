@@ -17,6 +17,12 @@ got the function through its own menu, saved the document, and made the PDF in
   and three wrong lines, but the pages are correct: page 2 has only the numbers of the endnotes, and three lines of three
   letters have the number of a note between them
 
-`tests/fixtures/functions` has three more pairs without a PDF: bookmarks, the shape of comments, and codes for the date and
-the name of the file. `the_records_are_those_of_hancom` makes each function with this engine and compares the records.
+`tests/fixtures/functions` has more files of Hancom's program, without a PDF:
+
+- bookmarks, the shape of comments, and codes for the date and the name of the file. `the_records_are_those_of_hancom` makes
+  each function with this engine and compares the records
+- `text-to-table*`, `table-to-text`, `sort-*`, `paste-cells-*` and `insert-document-*`: the same command on the same text. The
+  tests `tables_from_text.rs`, `sorted_lines.rs`, `pasted_cells.rs` and `inserted_document.rs` compare them.
+  `insert-document-differences.json` has each line that is different
+
 [docs/BUILDING.md](../../docs/BUILDING.md#test) says how to add a document.

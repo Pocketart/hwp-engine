@@ -1306,6 +1306,10 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .ref-list .sp-row-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .ref-page { flex: none; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 
+/* 셀 붙이기 (ui/paste-choice.ts): the four sides in two rows, and the other three choices below them. */
+.paste-cells { display: grid; grid-template-columns: 1fr 1fr; }
+.paste-cells > :nth-child(n + 5) { grid-column: 1 / -1; }
+
 /* A grid has its own display, so `hidden` needs a rule. */
 .form-dialog [hidden] { display: none; }
 

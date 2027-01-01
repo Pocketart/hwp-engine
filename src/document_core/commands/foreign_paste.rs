@@ -5,19 +5,35 @@
 //! 그대로 유효하다고 가정한다), 외부 문서는 서식표를 먼저 현재 문서로 옮겨 심고
 //! 문단이 참조하는 id 를 전부 새 번호로 바꿔야 한다.
 
+use super::numbering_char_shape::map_para_head_char_refs;
 use crate::error::HwpError;
 use crate::model::bin_data::{BinData, BinDataContent, BinDataType};
 use crate::model::control::Control;
-use crate::model::document::Document;
+use crate::model::document::{Document, SectionDef};
 use crate::model::event::DocumentEvent;
 use crate::model::image::Picture;
+use crate::model::memo_shape::{memo_shapes, set_memo_shapes};
 use crate::model::paragraph::{CharShapeRef, Paragraph};
 use crate::model::shape::ShapeObject;
 use crate::model::style::HeadType;
 use crate::renderer::composer::restamp_indentation;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+
+use crate::document_core::converters::hwpx_to_hwp::convert_if_hwpx_source;
+use crate::model::provenance::SourceFormat;
+use crate::parser::FileFormat;
 
 impl crate::document_core::DocumentCore {
+    /// Gives the content of another document the form of a HWP file, if this document does not have the same format.
+    ///
+    /// A save as HWP adds what the objects, the pictures and the charts of a HWPX file do not have. But it does this only
+    /// for a document that came from such a file. In another one, the picture would go away.
+    pub(super) fn take_file_form(&self, foreign: &mut Document, format: FileFormat) {
+        if !matches!(format, FileFormat::Hwp) && format != self.source_format {
+            convert_if_hwpx_source(foreign, format);
+        }
+    }
+
     /// 외부 문서의 본문 문단을 현재 문서 `section_idx`/`para_idx`/`char_offset` 에 삽입한다.
     ///
     /// 세 단계다.
@@ -37,7 +53,7 @@ impl crate::document_core::DocumentCore {
         section_idx: usize,
         para_idx: usize,
         char_offset: usize,
-        foreign: Document,
+        mut foreign: Document,
     ) -> Result<String, HwpError> {
         // 인덱스 검증 — `paste_internal_native` 와 같은 문구를 쓴다(스튜디오가 같은 처리).
         if section_idx >= self.document.sections.len() {
@@ -51,6 +67,10 @@ impl crate::document_core::DocumentCore {
                 "문단 {} 범위 초과",
                 para_idx
             )));
+        }
+
+        if foreign.is_hwpx_variant || foreign.provenance.format == SourceFormat::Hwpx {
+            self.take_file_form(&mut foreign, FileFormat::Hwpx);
         }
 
         // 외부 구역이 여럿이면 이어 붙인다 — 커서 한 곳에 넣는 작업이라 구역 경계를
@@ -104,7 +124,7 @@ impl crate::document_core::DocumentCore {
                 map: &id_map,
                 foreign: &foreign,
                 pool: &mut pool,
-                next_field_id: next_free_field_id(&self.document),
+                next_field_id: Some(next_free_field_id(&self.document)),
             };
             ctx.paragraphs(&mut foreign_paras);
         }
@@ -283,7 +303,7 @@ fn table_key<T: serde::Serialize>(value: &T) -> Option<String> {
     }
 }
 
-fn build_table_index<T: serde::Serialize>(items: &[T]) -> HashMap<String, usize> {
+pub(super) fn build_table_index<T: serde::Serialize>(items: &[T]) -> HashMap<String, usize> {
     let mut index = HashMap::new();
     for (idx, item) in items.iter().enumerate() {
         if let Some(key) = table_key(item) {
@@ -295,7 +315,7 @@ fn build_table_index<T: serde::Serialize>(items: &[T]) -> HashMap<String, usize>
 }
 
 /// 값이 같은 항목이 있으면 그 번호를, 없으면 새로 붙이고 그 번호를 돌려준다.
-fn find_or_push<T: serde::Serialize>(
+pub(super) fn find_or_push<T: serde::Serialize>(
     dst: &mut Vec<T>,
     index: &mut HashMap<String, usize>,
     candidate: T,
@@ -320,17 +340,21 @@ fn find_or_push<T: serde::Serialize>(
 /// 테두리/배경과 문단머리(번호매기기·글머리표)는 **1-based 참조**다(0 = 없음).
 /// 글꼴은 언어 슬롯마다 목록이 따로라 슬롯별 표를 따로 둔다.
 #[derive(Default)]
-struct ForeignIdMap {
+pub(super) struct ForeignIdMap {
     /// `[언어 슬롯][외부 글꼴 번호] = 현재 글꼴 번호`
     fonts: Vec<Vec<u16>>,
-    char_shapes: Vec<u32>,
-    para_shapes: Vec<u16>,
+    pub(super) char_shapes: Vec<u32>,
+    pub(super) para_shapes: Vec<u16>,
     /// 0-based 색인끼리의 대응(참조는 1-based 라 `border_fill_ref` 로 변환한다).
     border_fills: Vec<u16>,
     tab_defs: Vec<u16>,
     numberings: Vec<u16>,
     bullets: Vec<u16>,
-    styles: Vec<u8>,
+    pub(super) styles: Vec<u8>,
+    pub(super) memo_shapes: Vec<u16>,
+    /// The formats of text that follows the styles of this document: (old style, old format) gives the new format.
+    pub(super) paragraphs_of_style: HashMap<(u8, u16), u16>,
+    pub(super) letters_of_style: HashMap<(u8, u32), u32>,
 }
 
 impl ForeignIdMap {
@@ -344,15 +368,15 @@ impl ForeignIdMap {
             .unwrap_or(old)
     }
 
-    fn char_shape(&self, old: u32) -> u32 {
+    pub(super) fn char_shape(&self, old: u32) -> u32 {
         self.char_shapes.get(old as usize).copied().unwrap_or(old)
     }
 
-    fn para_shape(&self, old: u16) -> u16 {
+    pub(super) fn para_shape(&self, old: u16) -> u16 {
         self.para_shapes.get(old as usize).copied().unwrap_or(old)
     }
 
-    fn style(&self, old: u8) -> u8 {
+    pub(super) fn style(&self, old: u8) -> u8 {
         self.styles.get(old as usize).copied().unwrap_or(old)
     }
 
@@ -395,7 +419,7 @@ impl ForeignIdMap {
 /// id(1-based)라는 규칙으로 묶여 있다(`renderer::layout::utils::find_bin_data`).
 /// 그래서 새 항목은 두 목록에 함께 붙이고 `BinDataContent.id` 도 명시한다 —
 /// 순번 조회가 빗나가도 id 검색 폴백이 살아 있게 하려는 것이다.
-struct BinPool {
+pub(super) struct BinPool {
     list: Vec<BinData>,
     content: Vec<BinDataContent>,
     map: HashMap<u16, u16>,
@@ -404,7 +428,7 @@ struct BinPool {
 }
 
 impl BinPool {
-    fn take(doc: &mut Document) -> Self {
+    pub(super) fn take(doc: &mut Document) -> Self {
         let list = std::mem::take(&mut doc.doc_info.bin_data_list);
         let content = std::mem::take(&mut doc.bin_data_content);
         // storage id 는 저장 시 `BIN%04X` 스트림 이름이 되므로 기존 값과 겹치면 안 된다
@@ -425,12 +449,12 @@ impl BinPool {
         }
     }
 
-    fn restore(self, doc: &mut Document) {
+    pub(super) fn restore(self, doc: &mut Document) {
         doc.doc_info.bin_data_list = self.list;
         doc.bin_data_content = self.content;
     }
 
-    fn imported(&self) -> bool {
+    pub(super) fn imported(&self) -> bool {
         self.imported
     }
 
@@ -504,6 +528,32 @@ fn merge_foreign_doc_info(
     foreign: &Document,
     pool: &mut BinPool,
 ) -> ForeignIdMap {
+    let mut map = merge_foreign_formats(current, foreign, pool, &BTreeSet::new());
+    merge_foreign_styles(current, foreign, &mut map);
+    // ⑨ 메모 모양 — 모델에 목록이 없고 개수와 원본 XML 블록만 보존한다.
+    // 개수는 큰 쪽을 쓰고, 현재 문서에 블록이 없을 때만 외부 블록을 받아 둔다
+    // (두 블록을 합치려면 XML 을 파싱해야 하는데 그건 이 경로의 범위 밖이다).
+    current.doc_info.memo_shape_count = current
+        .doc_info
+        .memo_shape_count
+        .max(foreign.doc_info.memo_shape_count);
+    if current.doc_info.memo_properties_xml.is_none() {
+        current
+            .doc_info
+            .memo_properties_xml
+            .clone_from(&foreign.doc_info.memo_properties_xml);
+    }
+    map
+}
+
+/// All tables of the formats, without the styles. A list with one of the numberings in `own_numberings` (1 is the first
+/// one) starts with its own first number. The others can use an equal numbering of this document.
+pub(super) fn merge_foreign_formats(
+    current: &mut Document,
+    foreign: &Document,
+    pool: &mut BinPool,
+    own_numberings: &BTreeSet<u16>,
+) -> ForeignIdMap {
     let mut map = ForeignIdMap::default();
 
     // ① 글꼴 — 🔴 언어 슬롯마다 목록이 다르고 같은 번호가 슬롯마다 다른 글꼴이다.
@@ -519,7 +569,16 @@ fn merge_foreign_doc_info(
             let mut candidate = font.clone();
             candidate.raw_data = None;
             if let Some(bin) = candidate.resolved_bin_data_id {
-                candidate.resolved_bin_data_id = Some(pool.map_id(foreign, bin));
+                let bin = pool.map_id(foreign, bin);
+                candidate.resolved_bin_data_id = Some(bin);
+                candidate.bin_item_id_ref = format!("image{bin}");
+            }
+            if let Some(other) = &mut candidate.subst_font {
+                if let Some(bin) = other.resolved_bin_data_id {
+                    let bin = pool.map_id(foreign, bin);
+                    other.resolved_bin_data_id = Some(bin);
+                    other.bin_item_id_ref = format!("image{bin}");
+                }
             }
             let idx = find_or_push(dst, &mut index, candidate);
             slot_map.push(u16::try_from(idx).unwrap_or(0));
@@ -574,13 +633,23 @@ fn merge_foreign_doc_info(
     {
         let dst = &mut current.doc_info.numberings;
         let mut index = build_table_index(dst);
-        for numbering in &foreign.doc_info.numberings {
+        for (number, numbering) in (1..).zip(&foreign.doc_info.numberings) {
             let mut candidate = numbering.clone();
             candidate.raw_data = None;
             for head in candidate.heads.iter_mut() {
                 head.char_shape_id = map.char_shape(head.char_shape_id);
             }
-            let idx = find_or_push(dst, &mut index, candidate);
+            // A HWPX file gets this text as it is, also with the numbers of the letter shapes in it.
+            if let Some(raw) = &numbering.raw_para_heads {
+                candidate.raw_para_heads =
+                    map_para_head_char_refs(raw, |_, old| Some(map.char_shape(old)));
+            }
+            let idx = if own_numberings.contains(&number) {
+                dst.push(candidate);
+                dst.len() - 1
+            } else {
+                find_or_push(dst, &mut index, candidate)
+            };
             map.numberings.push(u16::try_from(idx).unwrap_or(0));
         }
     }
@@ -593,6 +662,15 @@ fn merge_foreign_doc_info(
             let mut candidate = bullet.clone();
             candidate.raw_data = None;
             candidate.char_shape_id = map.char_shape(candidate.char_shape_id);
+            if let Some(image) = bullet.image_reference() {
+                let image = pool.map_id(foreign, image);
+                candidate.raw_para_head = None;
+                candidate.image_bullet = i32::from(image != 0);
+                candidate.image_data[3] = u8::try_from(image).unwrap_or(0);
+            } else if let Some(raw) = &bullet.raw_para_head {
+                candidate.raw_para_head =
+                    map_para_head_char_refs(raw, |_, old| Some(map.char_shape(old)));
+            }
             let idx = find_or_push(dst, &mut index, candidate);
             map.bullets.push(u16::try_from(idx).unwrap_or(0));
         }
@@ -614,7 +692,31 @@ fn merge_foreign_doc_info(
         }
     }
 
-    // ⑧ 스타일 — 문단모양·글자모양을 참조한다.
+    map
+}
+
+/// ⑨ The shapes of comments, for sections that stay. The number 0 is no shape.
+pub(super) fn merge_memo_shapes(
+    current: &mut Document,
+    foreign: &Document,
+    map: &mut ForeignIdMap,
+) {
+    let mut all = memo_shapes(&current.doc_info);
+    let before = all.len();
+    for shape in memo_shapes(&foreign.doc_info) {
+        let index = all.iter().position(|own| *own == shape).unwrap_or_else(|| {
+            all.push(shape);
+            all.len() - 1
+        });
+        map.memo_shapes.push(u16::try_from(index + 1).unwrap_or(0));
+    }
+    if all.len() > before {
+        set_memo_shapes(&mut current.doc_info, &all);
+    }
+}
+
+/// ⑧ The styles: an equal style is in use again, and another one is new.
+fn merge_foreign_styles(current: &mut Document, foreign: &Document, map: &mut ForeignIdMap) {
     let styles_before = current.doc_info.styles.len();
     {
         let dst = &mut current.doc_info.styles;
@@ -647,42 +749,45 @@ fn merge_foreign_doc_info(
             style.next_style_id = map.style(next);
         }
     }
-
-    // ⑨ 메모 모양 — 모델에 목록이 없고 개수와 원본 XML 블록만 보존한다.
-    // 개수는 큰 쪽을 쓰고, 현재 문서에 블록이 없을 때만 외부 블록을 받아 둔다
-    // (두 블록을 합치려면 XML 을 파싱해야 하는데 그건 이 경로의 범위 밖이다).
-    current.doc_info.memo_shape_count = current
-        .doc_info
-        .memo_shape_count
-        .max(foreign.doc_info.memo_shape_count);
-    if current.doc_info.memo_properties_xml.is_none() {
-        current
-            .doc_info
-            .memo_properties_xml
-            .clone_from(&foreign.doc_info.memo_properties_xml);
-    }
-
-    map
 }
 
 // ───────────────────────────── 참조 재작성 ─────────────────────────────
 
 /// 문단 트리 전체를 훑으며 id 를 대응표로 바꾸는 순회 상태.
-struct RemapCtx<'a> {
-    map: &'a ForeignIdMap,
-    foreign: &'a Document,
-    pool: &'a mut BinPool,
+pub(super) struct RemapCtx<'a> {
+    pub(super) map: &'a ForeignIdMap,
+    pub(super) foreign: &'a Document,
+    pub(super) pool: &'a mut BinPool,
     /// 누름틀 필드 id 는 문서 안에서 유일해야 한다 — 현재 문서 최대값 다음부터 채번한다.
-    next_field_id: u32,
+    /// `None`: the caller gives new numbers.
+    pub(super) next_field_id: Option<u32>,
 }
 
 impl RemapCtx<'_> {
-    fn paragraphs(&mut self, paragraphs: &mut [Paragraph]) {
+    pub(super) fn paragraphs(&mut self, paragraphs: &mut [Paragraph]) {
         for para in paragraphs {
-            para.para_shape_id = self.map.para_shape(para.para_shape_id);
-            para.style_id = self.map.style(para.style_id);
+            let style = para.style_id;
+            let mut other_look = false;
+            let own = self.map.para_shape(para.para_shape_id);
+            let followed = self
+                .map
+                .paragraphs_of_style
+                .get(&(style, para.para_shape_id));
+            para.para_shape_id = followed.copied().unwrap_or(own);
+            other_look |= para.para_shape_id != own;
+            para.style_id = self.map.style(style);
             for char_shape in &mut para.char_shapes {
-                char_shape.char_shape_id = self.map.char_shape(char_shape.char_shape_id);
+                let own = self.map.char_shape(char_shape.char_shape_id);
+                let followed = self
+                    .map
+                    .letters_of_style
+                    .get(&(style, char_shape.char_shape_id));
+                char_shape.char_shape_id = followed.copied().unwrap_or(own);
+                other_look |= char_shape.char_shape_id != own;
+            }
+            if other_look {
+                // The saved lines are those of the other look.
+                para.invalidate_layout_inputs();
             }
             for ctrl in &mut para.controls {
                 self.control(ctrl);
@@ -717,9 +822,12 @@ impl RemapCtx<'_> {
             Control::Footnote(footnote) => self.paragraphs(&mut footnote.paragraphs),
             Control::Endnote(endnote) => self.paragraphs(&mut endnote.paragraphs),
             Control::HiddenComment(comment) => self.paragraphs(&mut comment.paragraphs),
+            Control::SectionDef(section) => self.section(section),
             Control::Field(field) => {
-                field.field_id = self.next_field_id;
-                self.next_field_id = self.next_field_id.saturating_add(1).max(1);
+                if let Some(next) = &mut self.next_field_id {
+                    field.field_id = *next;
+                    *next = next.saturating_add(1).max(1);
+                }
                 if let Some(residue) = &mut field.guide_residue {
                     residue.char_shape_id = self.map.char_shape(residue.char_shape_id);
                 }
@@ -737,6 +845,27 @@ impl RemapCtx<'_> {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The settings of a section that stays a section.
+    pub(super) fn section(&mut self, section: &mut SectionDef) {
+        section.outline_numbering_id = self
+            .map
+            .numbering_ref(section.outline_numbering_id, HeadType::Outline);
+        let borders = std::iter::once(&mut section.page_border_fill)
+            .chain(&mut section.extra_page_border_fills);
+        for border in borders {
+            border.border_fill_id = self.map.border_fill_ref(border.border_fill_id);
+        }
+        if let Some(shape) = usize::from(section.memo_shape_id)
+            .checked_sub(1)
+            .and_then(|index| self.map.memo_shapes.get(index))
+        {
+            section.memo_shape_id = *shape;
+        }
+        for master in &mut section.master_pages {
+            self.paragraphs(&mut master.paragraphs);
         }
     }
 

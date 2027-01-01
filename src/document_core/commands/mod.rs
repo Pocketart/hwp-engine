@@ -9,6 +9,7 @@ mod bullet_create;
 // 표 칸 배경 그림 넣기·지우기.
 mod cell_background_image;
 mod cell_edit_pages;
+pub mod cell_paste;
 mod clipboard;
 mod clipboard_text;
 mod clone_identity;
@@ -33,11 +34,13 @@ mod formatting;
 mod formatting_runs;
 mod header_footer_ops;
 mod html_import;
+pub mod insert_document;
 mod master_page_ops;
 mod new_text;
 mod numbering_char_shape;
 mod numbering_define;
 mod numbering_restart;
+mod object_numbers;
 mod object_ops;
 pub(crate) mod paragraph_block;
 mod paragraph_format_path;
@@ -56,11 +59,15 @@ mod table_formula;
 pub mod table_of_contents;
 // 구역 나누기·합치기 — 한/글 [쪽-구역 나누기]와 구역 경계 지우기.
 mod section_ops;
+pub mod sort_order;
+pub mod sort_text;
+mod table_break_line;
 mod table_ops;
 // 표 안의 표·글상자 안의 표를 셀 경로로 고치는 호출(…ByPath).
 mod table_path_ops;
 mod table_scale;
 mod text_editing;
+pub mod text_table;
 // [#5769] Stage 4 — 구역 raw 저널. SectionRawCapture 타입이 DocumentCore 필드로
 // 쓰이므로 pub(crate).
 pub(crate) mod section_raw_journal;

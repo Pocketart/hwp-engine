@@ -16,6 +16,10 @@ import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
 import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
+import type { ParagraphRange, Separator, TableFromText, TextFromTable } from './table-text';
+import type { SortInfo, SortKey, SortOptions, SortPart } from './sort';
+import type { CellsPlace, PastedCells } from './cell-paste';
+import type { InsertedDocument, KeptFormat } from './inserted-document';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
@@ -3853,6 +3857,20 @@ export class WasmBridge {
     return this.doc.getControlImageMime(sec, para, cellPathJson, ci);
   }
 
+  /** True for a block of copied cells, and false for a table that a person copied as an object. */
+  clipboardHasCells(): boolean {
+    return this.doc?.clipboardHasCells() ?? false;
+  }
+
+  /**
+   * Puts the copied cells into the table `control` of `place`. `cell` is the cell with the caret. `only` has the selected cells: a
+   * paste over cells changes no other cell.
+   */
+  pasteCells(place: ControlPlace, control: number, cell: number, how: CellsPlace, only: number[] | null = null): PastedCells {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.pasteCells(JSON.stringify({ place, control, cell, how, only })));
+  }
+
   clipboardHasControl(): boolean {
     if (!this.doc) return false;
     return this.doc.clipboardHasControl();
@@ -5270,6 +5288,41 @@ export class WasmBridge {
   updateTableOfContents(fieldId: number): TableOfContentsResult {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.updateTableOfContents(fieldId));
+  }
+
+  // Text and tables
+
+  /** Each paragraph of the range becomes a row. The text before and after the range stays in the paragraph of the table. */
+  convertTextToTable(range: ParagraphRange, separator: Separator, keepSeparator = false): TableFromText {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.textToTable(JSON.stringify({ range, separator, keepSeparator })));
+  }
+
+  /** Each row becomes a line. `place` is the paragraph that contains the table. */
+  convertTableToText(place: ControlPlace, control: number, separator: Separator): TextFromTable {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.tableToText(JSON.stringify({ place, control, separator })));
+  }
+
+  /** What a sort of these lines or rows can compare. It changes nothing. */
+  getSortInfo(part: SortPart): SortInfo {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.getSortInfo(JSON.stringify(part)));
+  }
+
+  /** `moved` is the number of lines or rows that have a new place. */
+  sortLinesOrRows(part: SortPart, keys: SortKey[], options: SortOptions): { ok: boolean; moved: number } {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.sort(JSON.stringify({ part, keys, options })));
+  }
+
+  /**
+   * Puts the content of a HWP or HWPX file at the character `offset` of `place`. `keep` is the part of its format that
+   * stays as it is.
+   */
+  insertDocument(place: ControlPlace, offset: number, keep: KeptFormat, data: Uint8Array): InsertedDocument {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.insertDocument(JSON.stringify({ place, offset, keep }), data));
   }
 
   // Cross references

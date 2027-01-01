@@ -567,10 +567,12 @@ impl Digest<'_> {
             raw_table_record_attr,
             raw_table_record_extra,
             layout_page_break_cache: _,
+            rows_version,
         } = table;
         let mut hasher = Fold::new();
         let h = &mut hasher;
         (attr, row_count, col_count, cell_spacing, row_sizes).hash(h);
+        rows_version.hash(h);
         (border_fill_id, cell_grid, repeat_header).hash(h);
         (outer_margin_left, outer_margin_right).hash(h);
         (outer_margin_top, outer_margin_bottom).hash(h);

@@ -1305,4 +1305,46 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         Exempt::DelegatesTo("set_picture_props_at"),
         "The setter of the picture properties runs after the change of the image and drops the bytes of the section.",
     ),
+    (
+        "commands/cell_paste.rs",
+        "paste_cells_native",
+        Exempt::DelegatesTo("change_cells"),
+        "The shared function changes the table and drops the bytes of the section.",
+    ),
+    (
+        "commands/insert_document.rs",
+        "insert_document_native",
+        Exempt::DelegatesTo("take_over"),
+        "It joins the styles of both documents, and drops the bytes of the styles and of each section that changes.",
+    ),
+    (
+        "commands/section_ops.rs",
+        "split_section_native",
+        Exempt::DelegatesTo("move_to_new_section"),
+        "The shared function makes the new section and drops the bytes of the old one.",
+    ),
+    (
+        "commands/sort_text.rs",
+        "sort_info_native",
+        Exempt::SessionState,
+        "It only reads the lines or the rows for the dialog. The document does not change.",
+    ),
+    (
+        "commands/sort_text.rs",
+        "sort_native",
+        Exempt::DelegatesTo("sort_lines"),
+        "Lines use `sort_lines` and rows use `sort_rows`. Each of the two functions drops the bytes of the section.",
+    ),
+    (
+        "commands/text_table.rs",
+        "text_to_table_native",
+        Exempt::DelegatesTo("replace_list"),
+        "The shared function changes the paragraphs and drops the bytes of the section.",
+    ),
+    (
+        "commands/text_table.rs",
+        "table_to_text_native",
+        Exempt::DelegatesTo("replace_list"),
+        "The shared function changes the paragraphs and drops the bytes of the section.",
+    ),
 ];

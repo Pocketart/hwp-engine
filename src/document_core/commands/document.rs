@@ -507,14 +507,7 @@ impl DocumentCore {
         );
         // 캡션의 표시 여부·문서 계보와 별개로 글자모양은 실제 줄 상자를 정의한다.
         // 예약과 배치가 같은 구성 결과를 쓰도록 없는 캡션 줄만 보완한다.
-        for section in &mut document.sections {
-            Self::reflow_unstored_caption_paragraphs(
-                &mut section.paragraphs,
-                &styles,
-                DEFAULT_DPI,
-                0,
-            );
-        }
+        Self::reflow_unstored_captions(&mut document, &styles, DEFAULT_DPI);
         Self::clear_missing_lineseg_placeholders(&mut document);
         tac_cache_repair::repair_legacy_cell_shape_ladders(&mut document, &styles, DEFAULT_DPI)?;
         if !document.layout_profile().hwp3_native_layout() {
@@ -926,6 +919,23 @@ impl DocumentCore {
                     }
                 }
             }
+        }
+    }
+
+    /// Makes the lines that the paragraphs of these sections do not have, as for a file without them: with the height of
+    /// the tables and the pictures between the lines, and with the text beside them.
+    pub(super) fn make_missing_lines(document: &mut Document, styles: &ResolvedStyleSet, dpi: f64) {
+        Self::reflow_zero_height_paragraphs(document, styles, dpi, true, true);
+        Self::reflow_unstored_captions(document, styles, dpi);
+        Self::clear_missing_lineseg_placeholders(document);
+        if !document.layout_profile().hwp3_native_layout() {
+            Self::project_unstored_float_bands(document, styles, dpi);
+        }
+    }
+
+    fn reflow_unstored_captions(document: &mut Document, styles: &ResolvedStyleSet, dpi: f64) {
+        for section in &mut document.sections {
+            Self::reflow_unstored_caption_paragraphs(&mut section.paragraphs, styles, dpi, 0);
         }
     }
 

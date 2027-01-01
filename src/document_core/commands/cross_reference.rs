@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::document_core::queries::bookmark_query::{
-    field_spans_of, insert_single_field, BookmarkPlace, PlaceVisit,
+    bookmark_name, field_spans_of, insert_single_field, BookmarkPlace, PlaceVisit,
 };
 use crate::document_core::queries::contents_targets::{
     caption_text, heading_text, line_text, ContentsTarget, HeadingFilter, TargetKind,
@@ -406,7 +406,7 @@ impl DocumentCore {
             .and_then(|control| paragraph.controls.get(control));
         let kind = match (target.kind, control) {
             (ReferenceKind::Bookmark, Some(control)) => {
-                return Ok(bookmark_name(control).map(ReferenceKey::Bookmark));
+                return Ok(bookmark_name(control).cloned().map(ReferenceKey::Bookmark));
             }
             (ReferenceKind::Footnote, Some(Control::Footnote(note))) if note.instance_id != 0 => {
                 return Ok(Some(ReferenceKey::Id(note.instance_id)));
@@ -555,7 +555,7 @@ impl DocumentCore {
                         Some(Wanted::Object(equation.common.instance_id))
                     }
                     Control::Shape(shape) => Some(Wanted::Object(shape.common().instance_id)),
-                    other => bookmark_name(other).map(Wanted::Bookmark),
+                    other => bookmark_name(other).cloned().map(Wanted::Bookmark),
                 },
             };
             if let Some(key) = key.filter(|key| wanted.contains(key)) {
@@ -651,60 +651,82 @@ impl DocumentCore {
         };
         let mut changed = HashSet::new();
         for _ in 0..MAX_PASSES {
-            let mut references = self.collect_references();
-            references.retain(|reference| only.is_none_or(|id| reference.info.field_id == id));
-            let targets = self.find_wanted(
-                references
-                    .iter()
-                    .filter_map(|reference| reference.command.as_ref().and_then(Wanted::of)),
-            );
-            let pages = self.shown_pages();
-            report.total = references.len();
-            report.unresolved.clear();
-            let mut edits = Vec::new();
-            for mut reference in references {
-                let command = reference.command.take();
-                let found = command
-                    .as_ref()
-                    .and_then(Wanted::of)
-                    .and_then(|wanted| targets.get(&wanted));
-                reference.info.found = found.is_some();
-                let text = command.zip(found).and_then(|(command, found)| {
-                    self.text_of(
-                        &command,
-                        found,
-                        &reference.info.place,
-                        reference.order,
-                        &pages,
-                    )
-                });
-                match text {
-                    Some(text) if text != reference.info.text => edits.push((reference.info, text)),
-                    Some(_) => {}
-                    None => report.unresolved.push(reference.info),
-                }
-            }
-            if edits.is_empty() {
+            let wanted = |reference: &ReferenceInfo| only.is_none_or(|id| reference.field_id == id);
+            let places = self.write_references(wanted, &mut report, &mut changed);
+            if places.is_empty() {
                 break;
-            }
-            let mut places = Vec::new();
-            // From the last to the first, so that the positions in a paragraph stay correct.
-            for (reference, text) in edits.iter().rev() {
-                let Ok((list, index)) = self.bookmark_list_mut(&reference.place) else {
-                    continue;
-                };
-                let paragraph = &mut list[index];
-                let count = reference.end - reference.start;
-                paragraph.replace_field_text(reference.start, count, text, Some(reference.control));
-                paragraph.invalidate_layout_inputs();
-                self.report_reference(&reference.place, reference.field_id);
-                changed.insert(reference.field_id);
-                places.push(reference.place.clone());
             }
             self.settle_references(&places);
         }
         report.changed = changed.len();
         report
+    }
+
+    /// Gives the wanted references the numbers of now, before their lines and the pages are made. A page number is
+    /// correct only after that.
+    pub(super) fn write_references_before_layout(
+        &mut self,
+        wanted: impl Fn(&BookmarkPlace) -> bool,
+    ) {
+        let (mut report, mut changed) = (ReferencesReport::default(), HashSet::new());
+        self.write_references(|info| wanted(&info.place), &mut report, &mut changed);
+    }
+
+    /// Gives the places of the paragraphs with another text now. Their lines are still the old ones.
+    fn write_references(
+        &mut self,
+        wanted: impl Fn(&ReferenceInfo) -> bool,
+        report: &mut ReferencesReport,
+        changed: &mut HashSet<u32>,
+    ) -> Vec<BookmarkPlace> {
+        let mut references = self.collect_references();
+        references.retain(|reference| wanted(&reference.info));
+        let targets = self.find_wanted(
+            references
+                .iter()
+                .filter_map(|reference| reference.command.as_ref().and_then(Wanted::of)),
+        );
+        let pages = self.shown_pages();
+        report.total = references.len();
+        report.unresolved.clear();
+        let mut edits = Vec::new();
+        for mut reference in references {
+            let command = reference.command.take();
+            let found = command
+                .as_ref()
+                .and_then(Wanted::of)
+                .and_then(|wanted| targets.get(&wanted));
+            reference.info.found = found.is_some();
+            let text = command.zip(found).and_then(|(command, found)| {
+                self.text_of(
+                    &command,
+                    found,
+                    &reference.info.place,
+                    reference.order,
+                    &pages,
+                )
+            });
+            match text {
+                Some(text) if text != reference.info.text => edits.push((reference.info, text)),
+                Some(_) => {}
+                None => report.unresolved.push(reference.info),
+            }
+        }
+        let mut places = Vec::new();
+        // From the last to the first, so that the positions in a paragraph stay correct.
+        for (reference, text) in edits.iter().rev() {
+            let Ok((list, index)) = self.bookmark_list_mut(&reference.place) else {
+                continue;
+            };
+            let paragraph = &mut list[index];
+            let count = reference.end - reference.start;
+            paragraph.replace_field_text(reference.start, count, text, Some(reference.control));
+            paragraph.invalidate_layout_inputs();
+            self.report_reference(&reference.place, reference.field_id);
+            changed.insert(reference.field_id);
+            places.push(reference.place.clone());
+        }
+        places
     }
 
     fn report_reference(&mut self, place: &BookmarkPlace, field_id: u32) {
@@ -780,16 +802,6 @@ fn link_targets(command: &str) -> Vec<Wanted> {
 fn characters(paragraph: &Paragraph, start: usize, end: usize) -> String {
     let count = end.saturating_sub(start);
     paragraph.text.chars().skip(start).take(count).collect()
-}
-
-fn bookmark_name(control: &Control) -> Option<String> {
-    match control {
-        Control::Bookmark(bookmark) => Some(bookmark.name.clone()),
-        Control::Field(field) if field.field_type == FieldType::Bookmark => {
-            field.ctrl_data_name.clone()
-        }
-        _ => None,
-    }
 }
 
 fn caption_of(control: &Control) -> Option<&Caption> {
@@ -871,7 +883,7 @@ fn describe(visit: &PlaceVisit, order: usize) -> Found {
                     .field_ranges
                     .iter()
                     .find(|range| range.control_idx == index);
-                found.number = Some(name);
+                found.number = Some(name.clone());
                 found.offset = range.map(|range| range.start_char_idx).or_else(position);
                 // Only a bookmark for a block has text. For another one, Hancom's program shows the name.
                 found.text = range

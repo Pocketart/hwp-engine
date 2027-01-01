@@ -651,6 +651,7 @@ impl DocumentCore {
             raw_table_record_attr: tbl_rec_attr,
             raw_table_record_extra: vec![0u8; 2], // 표준 추가 2바이트
             layout_page_break_cache: Default::default(),
+            rows_version: 0,
         };
         table.rebuild_grid();
         // 재조판의 공통 행 측정을 저장 크기로 확정한다. 중첩 표의 직접 paint와
@@ -800,6 +801,16 @@ impl DocumentCore {
         self.document.doc_info.raw_stream_dirty = true;
         self.rebuild_resolved_styles();
         self.document.doc_info.border_fills.len() as u16
+    }
+
+    /// The border with this number, with the values of the request. A request that names a border starts from that one.
+    pub(crate) fn change_border_fill(&mut self, id: u16, json: &str) -> u16 {
+        match json.trim_start().strip_prefix('{') {
+            Some(values) if !json.contains("\"borderFillId\"") => {
+                self.create_border_fill_from_json(&format!("{{\"borderFillId\":{id},{values}"))
+            }
+            _ => self.create_border_fill_from_json(json),
+        }
     }
 
     /// JSON에서 border/fill 속성을 파싱하여 BorderFill을 생성/재사용한다.

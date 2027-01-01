@@ -41,9 +41,9 @@ fn endnote_counter_index(kind: AutoNumberType) -> Option<usize> {
     }
 }
 
-/// 저장된 개체 번호 범주와 실제 note 소속에 따라 표시 번호를 할당한다.
-pub(crate) fn assign_auto_numbers(doc: &mut Document) {
-    assign_auto_numbers_with_source(doc, true, true);
+/// Gives each number of an object and of a page its value. Returns the sections and the paragraphs with a new value.
+pub(crate) fn assign_auto_numbers(doc: &mut Document) -> Vec<(usize, usize)> {
+    assign_auto_numbers_with_source(doc, true, true)
 }
 
 /// HWPX의 각주·쪽 번호 캐시는 보존하고 개체에 종속된 표시 번호만 해석한다.
@@ -63,6 +63,8 @@ pub(crate) struct AutoNumberCounters {
     current_objects: [Option<u16>; 3],
     use_object_categories: bool,
     assign_other_fields: bool,
+    /// A number is not the same as before.
+    changed: bool,
 }
 
 /// The list of objects that a control belongs to. `None` for a control that is no object.
@@ -108,6 +110,7 @@ impl AutoNumberCounters {
             current_objects: [None; 3],
             use_object_categories,
             assign_other_fields,
+            changed: false,
         }
     }
 
@@ -152,19 +155,24 @@ fn assign_auto_numbers_with_source(
     doc: &mut Document,
     use_object_categories: bool,
     assign_other_fields: bool,
-) {
+) -> Vec<(usize, usize)> {
     let mut counters = AutoNumberCounters::new(doc, use_object_categories, assign_other_fields);
-    for section in &mut doc.sections {
+    let mut changed = Vec::new();
+    for (section_index, section) in doc.sections.iter_mut().enumerate() {
         counters.enter_section(&section.section_def);
-        for para in &mut section.paragraphs {
+        for (index, para) in section.paragraphs.iter_mut().enumerate() {
             assign_auto_numbers_in_controls(
                 &mut para.controls,
                 &mut counters,
                 non_note_counter_index,
                 None,
             );
+            if std::mem::take(&mut counters.changed) {
+                changed.push((section_index, index));
+            }
         }
     }
+    changed
 }
 
 fn assign_auto_numbers_in_controls(
@@ -219,9 +227,11 @@ fn assign_auto_numbers_in_controls(
                     )
                 {
                     let index = counter_index_for_notes(an.number_type).unwrap();
-                    an.assigned_number = caption_number
+                    let number = caption_number
                         .or(counters.current_objects[index - 3])
                         .unwrap_or(1);
+                    counters.changed |= an.assigned_number != number;
+                    an.assigned_number = number;
                     // 저장된 number는 캐시이므로 표시 번호로 원본 값을 덮어쓰지 않는다.
                     continue;
                 }
@@ -236,6 +246,7 @@ fn assign_auto_numbers_in_controls(
                 ) && counter_index(an.number_type).is_none()
                     && an.number > 0
                 {
+                    counters.changed |= an.assigned_number != an.number;
                     an.assigned_number = an.number;
                     continue;
                 }
@@ -249,6 +260,7 @@ fn assign_auto_numbers_in_controls(
                 });
                 if let Some(idx) = index {
                     counters.values[idx] += 1;
+                    counters.changed |= an.assigned_number != counters.values[idx];
                     an.assigned_number = counters.values[idx];
                     an.number = counters.values[idx];
                 }

@@ -3,12 +3,18 @@
 //! `cargo run --release --example edits -- lost 5 samples` makes more edits at more places.
 #![cfg(not(target_arch = "wasm32"))]
 
-use lost_letters::{hidden, make, more, where_hidden, Edit};
+use std::path::{Path, PathBuf};
+
+use lost_letters::{hidden, make, more, places, where_hidden, Edit};
 use rhwp::DocumentCore;
 
 #[path = "../../measure/lost_letters.rs"]
 #[allow(dead_code)]
 mod lost_letters;
+#[macro_use]
+mod parts {
+    include!("../common/parts.rs");
+}
 
 fn open(path: &str) -> DocumentCore {
     DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap()
@@ -89,3 +95,111 @@ fn text_that_moves_into_a_cell() {
     doc.paste_internal_in_cell_native(0, 0, 2, 1, 0, 0).unwrap();
     assert_eq!(more(&before, &hidden(&doc, true)), 0);
 }
+
+/// Longer documents need too much time. `edits lost` also reads them.
+const PAGES: u32 = 3;
+const BYTES: u64 = 300_000;
+
+/// What still goes wrong after these edits, and in which documents. FORK.md has a row for each of them.
+const KNOWN: [(&str, &[&str]); 4] = [
+    (
+        "a form with one table as high as the page goes below the paper",
+        &[
+            "hwp3-table-cell-order.hwp",
+            "issue4599/36374873_night_guard_log.hwpx",
+            "issue7216/tall_table_before.hwpx",
+            "issue8692/tax_source_ledger_form.hwp",
+            "pr9349-cell-floats/photo-a5-height.hwp",
+            "task2070/hy_ladder3.hwpx",
+        ],
+    ),
+    (
+        "some tables of one paragraph move to the next page, and one of them goes above it",
+        &["issue-986-receipt.hwp"],
+    ),
+    (
+        "text goes out of a cell or a page that keeps its height",
+        &[
+            "issue10142/donghae_collection_deferral_notice.hwp",
+            "issue2020/passport_application_lawgo.hwp",
+            "issue3587/d-cost-textbox-derived.hwpx",
+            "issue8573/whitespace-host-negative-offset-table.hwp",
+            "issue8573/whitespace-host-two-tables-negative-offset.hwp",
+            "issue8782/stored_field_line_table.hwpx",
+            "legacy_chart_auto_axis/customs_trade_auto_axis_combo_chart.hwp",
+            "table-in-tbox.hwp",
+            "task2097/3023771_wichokjang.hwpx",
+        ],
+    ),
+    (
+        "text to table: tables in tables in a cell, and the cell is longer than a page",
+        &[
+            "opengov/36382399_결재문서본문_일반지출결의서_기간제 소블록 세척 작업용품 구매.hwpx",
+            "issue1858_paper_anchor_float_stack.hwpx",
+        ],
+    ),
+];
+
+fn documents(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            documents(&path, found);
+        } else if matches!(path.extension(), Some(kind) if kind == "hwp" || kind == "hwpx")
+            && path.metadata().unwrap().len() < BYTES
+            && !(KNOWN.iter()).any(|(_, names)| names.iter().any(|name| path.ends_with(name)))
+        {
+            found.push(path);
+        }
+    }
+}
+
+/// The edits that each person makes, one after the other in one document.
+const EDITS: [(Edit, usize); 8] = [
+    (Edit::Letter, 3),
+    (Edit::CellLetter, 3),
+    (Edit::NestedLetter, 1),
+    (Edit::Words, 2),
+    (Edit::CellReturn, 2),
+    (Edit::Return, 2),
+    (Edit::Join, 1),
+    (Edit::DeleteParagraph, 1),
+];
+
+fn part(number: usize) {
+    let mut found = Vec::new();
+    documents(Path::new("samples"), &mut found);
+    let mut faults = Vec::new();
+    for path in parts::files_of_part(number, found, |path| path) {
+        let Ok(mut doc) = DocumentCore::from_bytes(&std::fs::read(&path).unwrap()) else {
+            continue;
+        };
+        if doc.page_count() > PAGES {
+            continue;
+        }
+        let (seen, on_a_page) = (hidden(&doc, true), hidden(&doc, false));
+        let mut made = Vec::new();
+        let mut all = |doc: &mut DocumentCore, edit, count| {
+            for place in places(doc.document(), edit, count) {
+                if make(doc, edit, &place).is_some() {
+                    made.push((edit, place));
+                }
+            }
+        };
+        EDITS.map(|(edit, count)| all(&mut doc, edit, count));
+        let mut lost = more(&seen, &hidden(&doc, true));
+        if lost == 0 {
+            // A table in a table can still hide text that is on the page. FORK.md has the cases.
+            all(&mut doc, Edit::TextToTable, 1);
+            lost = more(&on_a_page, &hidden(&doc, false));
+        }
+        if lost > 0 {
+            let path = path.display();
+            let places = where_hidden(&doc);
+            faults.push(format!("{path}: {lost} after {made:?}: {places:?}"));
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}
+
+tests_of_parts!(part);

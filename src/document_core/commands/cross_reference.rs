@@ -45,7 +45,7 @@ pub struct ReferenceTarget {
     pub contents: &'static [ReferenceContent],
 }
 
-/// The target of a new reference: the values from [`ReferenceTarget`].
+/// The target of a new reference: the values from [`ReferenceTarget`]. All of them together are good too.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReferenceTargetAddress {
@@ -53,6 +53,9 @@ pub struct ReferenceTargetAddress {
     pub place: BookmarkPlace,
     #[serde(default)]
     pub control: Option<usize>,
+    /// The text that the user saw. After an edit, another target can be at this place. Then nothing changes.
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 /// A new reference.
@@ -311,6 +314,9 @@ impl DocumentCore {
         if !new.target.kind.contents().contains(&new.content) {
             return Ok(ReferenceInserted::refused("noContent"));
         }
+        if !self.is_target_of_user(&new.target) {
+            return Ok(ReferenceInserted::refused("noTarget"));
+        }
         let Some(key) = self.reference_key(&new.target)? else {
             return Ok(ReferenceInserted::refused("noTarget"));
         };
@@ -372,6 +378,17 @@ impl DocumentCore {
             place: found.place,
             control: found.control,
             offset: found.offset.unwrap_or(0),
+        })
+    }
+
+    fn is_target_of_user(&self, target: &ReferenceTargetAddress) -> bool {
+        let Some(text) = &target.text else {
+            return true;
+        };
+        self.reference_targets_native().iter().any(|found| {
+            (found.kind, found.control) == (target.kind, target.control)
+                && found.place == target.place
+                && found.text == *text
         })
     }
 

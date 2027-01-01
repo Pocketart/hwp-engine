@@ -52,7 +52,8 @@ export interface NewReference {
   offset: number;
   /** `offset` is the place of the caret, which also counts the objects in the line. */
   atCaret?: boolean;
-  target: Pick<ReferenceTarget, 'kind' | 'place' | 'control'>;
+  /** A value of `getReferenceTargets`. With `text`, nothing changes if an edit put another target at this place. */
+  target: Pick<ReferenceTarget, 'kind' | 'place' | 'control'> & { text?: string };
   content: ReferenceContent;
   /** A click goes to the target. */
   link?: boolean;

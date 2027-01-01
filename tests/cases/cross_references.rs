@@ -78,6 +78,7 @@ fn new_reference(
             kind: target.kind,
             place: target.place.clone(),
             control: target.control,
+            text: Some(target.text.clone()),
         },
         content,
         link: false,
@@ -492,6 +493,38 @@ fn a_heading_keeps_its_references_after_a_return_before_it() {
     for again in saved(&doc) {
         assert!(again.cross_references_native()[0].found);
     }
+}
+
+/// Another person puts a paragraph in after the editor read the places.
+#[test]
+fn an_edit_before_the_place_loses_no_text() {
+    let mut doc = document(&["# 하나", "# 둘", "참조"]);
+    let texts = |doc: &HwpDocument| -> Vec<String> {
+        let paragraphs = &doc.document().sections[0].paragraphs;
+        paragraphs.iter().map(|p| p.text.clone()).collect()
+    };
+    let old = target(&doc, Kind::Heading, "둘");
+    refer(&mut doc, 2, &old, Content::Text, false);
+    doc.split_paragraph_native(0, 0, 0, None).unwrap();
+    let before = texts(&doc);
+    assert_eq!(before, ["", "하나", "둘", "참조둘"]);
+
+    // The first heading is now at the place of the second one.
+    let new = new_reference(body(3), 0, &old, Content::Text);
+    let made = doc.insert_cross_reference_native(&new).unwrap();
+    assert_eq!((made.ok, made.reason), (false, Some("noTarget")));
+    // The paragraph with this number is now a shorter one, and after the last one there is none.
+    let now = target(&doc, Kind::Heading, "둘");
+    for para in [2, 4] {
+        let new = new_reference(body(para), 3, &now, Content::Text);
+        assert!(doc.insert_cross_reference_native(&new).is_err());
+    }
+    assert_eq!(texts(&doc), before);
+
+    doc.insert_text_native(0, 2, 1, "째").unwrap();
+    let report = update(&mut doc);
+    assert_eq!((report.changed, report.unresolved.len()), (1, 0));
+    assert_eq!(texts(&doc), ["", "하나", "둘째", "참조둘째"]);
 }
 
 fn shown(infos: &[ReferenceInfo]) -> Vec<String> {

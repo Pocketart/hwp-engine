@@ -465,6 +465,7 @@ fn a_new_reference_is_equal_to_the_one_of_hancom() {
                     kind: reference.kind.unwrap(),
                     place: target.place,
                     control: target.control,
+                    text: None,
                 },
                 content: reference.content.unwrap(),
                 link: reference.link,

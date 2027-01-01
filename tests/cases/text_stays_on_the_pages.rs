@@ -76,3 +76,16 @@ fn a_paragraph_that_starts_on_another_page_than_it_ends() {
     let long = "samples/continuation_reset/cont_reset_F20_L70_N0.hwp";
     check(long, Edit::TextToTable, (0, 0), &[]);
 }
+
+/// The lines of moved paragraphs kept their distance from the top of the page, so they were below their new cell.
+#[test]
+fn text_that_moves_into_a_cell() {
+    let spacing = "samples/issue7418/condense_letter_spacing_m6.hwpx";
+    check(spacing, Edit::TextToTable, (0, 4), &[]);
+    let mut doc = open("samples/continuation_reset/cont_reset_F20_L70_N0.hwp");
+    make(&mut doc, Edit::TextToTable, &(0, 0, Vec::new())).unwrap();
+    let before = hidden(&doc, true);
+    doc.copy_selection_native(0, 10, 0, 13, 2).unwrap();
+    doc.paste_internal_in_cell_native(0, 0, 2, 1, 0, 0).unwrap();
+    assert_eq!(more(&before, &hidden(&doc, true)), 0);
+}

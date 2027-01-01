@@ -928,8 +928,17 @@ fn cell_text_paste_keeps_scalar_fast_path_and_multiline_split_after_inline_objec
                 for at in 2..before[0].text.chars().count() {
                     assert_eq!(style_at(suffix, base + at - 2), style_at(&before[0], at));
                 }
+                // The text below a new paragraph moves down, and nothing else of it changes.
+                let mut rest = after[after.len() - 2..].to_vec();
+                let top =
+                    |list: &[Paragraph]| list[0].line_segs.first().map_or(0, |l| l.vertical_pos);
+                let down = top(&rest) - top(&before[1..]);
+                assert!(down == 0 || (multiline && down > 0), "{down}");
+                for line in rest.iter_mut().flat_map(|p| &mut p.line_segs) {
+                    line.vertical_pos -= down;
+                }
                 assert_eq!(
-                    serde_json::to_value(&after[after.len() - 2..]).unwrap(),
+                    serde_json::to_value(&rest).unwrap(),
                     serde_json::to_value(&before[1..]).unwrap()
                 );
                 for bytes in [

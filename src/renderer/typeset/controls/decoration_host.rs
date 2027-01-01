@@ -1,7 +1,7 @@
 //! 데코레이션 표 host의 텍스트 소유 여부와 줄 전진량 조회.
 //! 확정 항목/높이만 반환하며 페이지 상태와 원본 IR은 변경하지 않는다.
-use super::super::para_has_non_whitespace_text;
 use super::super::paragraph::{metrics::FormattedParagraph, placement::ParagraphFragment};
+use super::super::{para_has_non_whitespace_text, para_has_only_forms_in_line};
 use crate::model::paragraph::Paragraph;
 use crate::renderer::{hwpunit_to_px, pagination::PageItem, style_resolver::ResolvedStyleSet};
 
@@ -19,7 +19,7 @@ pub(super) fn plan(
 ) -> Option<ParagraphFragment> {
     if decoration_host_text_pending
         && !flow_table_owns_host_text
-        && para_has_non_whitespace_text(para)
+        && (para_has_non_whitespace_text(para) || para_has_only_forms_in_line(para))
     {
         let total_lines = fmt.line_heights.len();
         if total_lines > 0 {

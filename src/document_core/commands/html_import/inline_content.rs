@@ -243,12 +243,20 @@ impl DocumentCore {
                 cs.font_ids[lang_idx] = ids[lang_idx];
             }
         }
+        // The font of signs, if the program gives one.
+        let sign_name = parse_css_value(css, "mso-hansi-font-family").map(first_family);
+        let sign_name = sign_name.filter(|name| !name.is_empty());
+        if let Some(ids) = sign_name.and_then(|name| self.find_or_register_font_ids(&name)) {
+            for lang_idx in [4usize, 5, 6] {
+                cs.font_ids[lang_idx] = ids[lang_idx];
+            }
+        }
 
         // font-size
         if let Some(size_str) = parse_css_value(&css_lower, "font-size") {
             if let Some(pt) = parse_pt_value(&size_str) {
-                // pt → HWPUNIT: 1pt = 100 HWPUNIT (base_size 단위)
-                cs.base_size = (pt * 100.0) as i32;
+                // A point has 100 units. The nearest number: 8.2 * 100 is a little less than 820.
+                cs.base_size = (pt * 100.0).round() as i32;
             }
         }
 
@@ -417,19 +425,15 @@ impl DocumentCore {
             let ti = css_text_indent.unwrap_or(0);
             ps.margin_left = (ml + ti).max(0);
             ps.indent = ti;
-            // 평문 표기를 유지하되, 여백은 직렬화기가 공통 IR에서 물리 단위로 되돌린다.
-            ps.hwpx_plain_para_margin = true;
         }
         if let Some(v) = parse_css_value(&css_lower, "margin-top") {
             if let Some(hu) = css_len_to_hwpunit(&v) {
                 ps.spacing_before = hu.max(0);
-                ps.hwpx_plain_para_margin = true;
             }
         }
         if let Some(v) = parse_css_value(&css_lower, "margin-bottom") {
             if let Some(hu) = css_len_to_hwpunit(&v) {
                 ps.spacing_after = hu.max(0);
-                ps.hwpx_plain_para_margin = true;
             }
         }
 

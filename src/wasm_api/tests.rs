@@ -5314,7 +5314,12 @@ fn test_paste_html_table_as_control() {
         assert!(cell_texts.iter().any(|t| t.contains("셀4")), "셀4 포함");
 
         // 정상 파일 패턴과 일치하는 속성값 검증
-        assert_eq!(tbl.attr, 0x082A2311, "table.attr = 0x082A2311");
+        // A table of another program is between the lines, so that it can divide at the end of a page.
+        assert_eq!(tbl.attr, 0x082A2310, "table.attr = 0x082A2310");
+        assert_eq!(
+            tbl.page_break,
+            crate::model::table::TablePageBreak::RowBreak
+        );
         assert_eq!(
             tbl.raw_table_record_attr, 0x04000006,
             "raw_table_record_attr (DIFF-5: 셀분리금지 항상 설정)"

@@ -1,16 +1,10 @@
 samples/basic/calendar_year.hwp	66	0
 samples/exam_social-p1.hwp	2	0
-samples/form-01.hwp	0	1
-samples/form-02.hwp	0	1
-samples/hml/exambank_math_equations_min.hwp	0	2
-samples/hml/exambank_math_equations_min.hwpx	0	2
 samples/hwp3-table-grid-gap.hwp	122	0
 samples/hwp_table_test-m.hwp	0	1
 samples/hwp_table_test.hwp	0	1
 samples/hwp_table_test_saved.hwp	0	1
 samples/hwpx/exam_social-p1.hwpx	2	0
-samples/hwpx/form-01.hwpx	0	1
-samples/hwpx/form-02.hwpx	0	1
 samples/hwpx/hancom-hwp/tb-org-02.hwp	1	0
 samples/hwpx/korean-public-institutions/chungbuk-safety-insurance-2026.hwpx	8	0
 samples/hwpx/opengov/36382399_결재문서본문_일반지출결의서_기간제 소블록 세척 작업용품 구매.hwpx	0	681
@@ -37,9 +31,6 @@ samples/issue6173/textbox_right_align_logos.hwpx	1	0
 samples/issue6267/kdt_result_para_float_table.hwpx	0	1
 samples/issue6861/3194097-performance-rating-roster.hwp	1	0
 samples/issue7216/tall_table_before.hwpx	10	0
-samples/issue8166/form_checkbox_width_1100.hwp	0	1
-samples/issue8166/form_checkbox_width_3000.hwp	0	1
-samples/issue8166/form_checkbox_width_9921.hwp	0	1
 samples/issue8463/tac-offset-text-host.hwp	1	0
 samples/issue8463/tac_visible_prefix.hwp	1	0
 samples/issue8463/tac_visible_suffix.hwp	1	0
@@ -50,12 +41,6 @@ samples/issue8573/whitespace-host-two-tables-negative-offset.hwp	14	0
 samples/issue8660/picture_top_and_bottom_over_12px_text_follows.hwp	32	0
 samples/issue8782/stored_field_line_table.hwpx	1	0
 samples/issue9027/1312000-201400081_2015_senior_policy_course.hwp	2	0
-samples/issue9670/equation-behind.hwp	0	1
-samples/issue9670/equation-behind.hwpx	0	1
-samples/issue9670/equation-front.hwp	0	1
-samples/issue9670/equation-front.hwpx	0	1
-samples/issue9670/equation-square.hwp	0	1
-samples/issue9670/equation-square.hwpx	0	1
 samples/issue9756/tab_line_overflow_compress.hwp	2	0
 samples/legacy_chart_auto_axis/customs_trade_auto_axis_combo_chart.hwp	12	0
 samples/multi-table-001.hwp	1	0
@@ -67,5 +52,3 @@ samples/table-in-tbox.hwp	36	0
 samples/task2070/hy_ladder3.hwpx	1	0
 samples/task2097/3023771_wichokjang.hwpx	15	0
 samples/task2137/156618554_petfood_press.hwp	0	2
-samples/수식-문자처럼취급-아님.hwp	0	1
-samples/수식-문자처럼취급-아님.hwpx	0	1

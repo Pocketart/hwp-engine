@@ -2,8 +2,29 @@
 
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
+use crate::model::table::Cell;
 
 impl DocumentCore {
+    /// Each paragraph of a new cell starts at place 0. In a HWPX document, a second paragraph at place 0 is the start of
+    /// a saved page. So each page showed only some lines of a long pasted table.
+    pub(in crate::document_core) fn put_cell_paragraphs_below_each_other(
+        &self,
+        cells: &mut [Cell],
+    ) {
+        let styles = self.resolve_render_styles();
+        let hwp3_layout = self.document.layout_profile().hwp3_layout();
+        for cell in cells {
+            super::super::text_editing::recalculate_cell_paragraph_vpos(
+                &mut cell.paragraphs,
+                0,
+                None,
+                &styles,
+                self.dpi,
+                hwp3_layout,
+            );
+        }
+    }
+
     pub(super) fn reflow_html_cell_host(
         &mut self,
         section: usize,

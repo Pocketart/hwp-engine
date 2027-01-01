@@ -6,6 +6,7 @@ use super::super::helpers::{
 };
 use super::clipboard_text;
 use super::text_editing::pasted_range::object_count_at;
+use crate::document_core::html_table_place::TablePlace;
 use crate::document_core::{ClipboardData, DocumentCore};
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -2079,29 +2080,48 @@ impl DocumentCore {
 
         let mut css = String::new();
 
-        // font-family (한국어 + 영어 폰트 목록)
-        let mut fonts: Vec<&str> = Vec::new();
-        if !cs.font_family.is_empty() {
-            fonts.push(&cs.font_family);
-        }
-        if cs.font_families.len() > 1
-            && !cs.font_families[1].is_empty()
-            && cs.font_families[1] != cs.font_family
-        {
-            fonts.push(&cs.font_families[1]);
-        }
-        if !fonts.is_empty() {
-            let font_list: Vec<String> = fonts
-                .iter()
-                .map(|f| format!("'{}'", clipboard_escape_html(f)))
-                .collect();
-            css.push_str(&format!("font-family:{};", font_list.join(",")));
+        // A browser takes the next font for a letter that the first one does not have, so the Latin font is the first.
+        // Word, Hangul and this engine read the font of Korean letters and the font of signs from two more properties.
+        // The names are those of the document. The fonts that the engine shows in place of them are the last ones.
+        let info = &self.document.doc_info;
+        let font = |language: usize| {
+            let shape = info.char_shapes.get(char_shape_id as usize)?;
+            let face = info.font_faces.get(language)?;
+            let name = face
+                .get(usize::from(shape.font_ids[language]))?
+                .name
+                .as_str();
+            (!name.is_empty()).then_some(name)
+        };
+        let korean = font(0).unwrap_or(&cs.font_family);
+        let latin = font(1).unwrap_or(korean);
+        let signs = font(5).unwrap_or(latin);
+        if !latin.is_empty() {
+            let quoted = |name: &str| format!("'{}'", clipboard_escape_html(name));
+            let mut names = vec![latin];
+            let shown = cs.font_families.get(1).map_or("", String::as_str);
+            for name in [korean, shown, &cs.font_family] {
+                if !name.is_empty() && !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            let names: Vec<String> = names.into_iter().map(quoted).collect();
+            css.push_str(&format!("font-family:{};", names.join(",")));
+            if korean != latin {
+                css.push_str(&format!("mso-fareast-font-family:{};", quoted(korean)));
+            }
+            if signs != latin {
+                css.push_str(&format!("mso-hansi-font-family:{};", quoted(signs)));
+            }
         }
 
-        // font-size (px → pt 변환: pt = px * 72 / 96)
+        // HWP keeps the size in steps of 0.01 points.
         if cs.font_size > 0.0 {
-            let pt = cs.font_size * 72.0 / self.dpi;
-            css.push_str(&format!("font-size:{:.1}pt;", pt));
+            let points = cs.font_size * 72.0 / self.dpi;
+            css.push_str(&format!(
+                "font-size:{}pt;",
+                (points * 100.0).round() / 100.0
+            ));
         }
 
         // font-weight / font-style
@@ -2221,8 +2241,9 @@ impl DocumentCore {
     /// 처리할 때는 `depth + 1`을 넘겨, 그 컨트롤이 표이면 `control_to_html`이
     /// 상한을 검사한 뒤 그 값으로 재귀한다.
     fn table_to_html_at_depth(&self, table: &crate::model::table::Table, depth: usize) -> String {
-        let mut html = String::from(
-            "<table style=\"border-collapse:collapse;\" cellpadding=\"0\" cellspacing=\"0\">\n",
+        let mut html = format!(
+            "<table {} style=\"border-collapse:collapse;\" cellpadding=\"0\" cellspacing=\"0\">\n",
+            TablePlace::attribute(table),
         );
 
         // 행별로 그룹화

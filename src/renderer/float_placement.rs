@@ -3984,6 +3984,17 @@ pub(crate) fn cell_object_detached_from_cell_flow(common: &CommonObjAttr) -> boo
     detached_from_anchor_line(common) && !matches!(common.text_wrap, TextWrap::TopAndBottom)
 }
 
+/// The frame of an object that can float in a cell. An equation or a form in the line belongs to its line.
+pub(crate) fn floating_cell_object(control: &Control) -> Option<&CommonObjAttr> {
+    match control {
+        Control::Picture(picture) => Some(&picture.common),
+        Control::Shape(shape) => Some(shape.common()),
+        Control::Equation(equation) if !equation.common.treat_as_char => Some(&equation.common),
+        Control::Form(form) if !form.common.treat_as_char => Some(&form.common),
+        _ => None,
+    }
+}
+
 /// 자리차지하지 않는 표 하나만 든 폭0 저장 줄은 그 개체의 앵커다.
 /// 이 문단의 줄 간격을 개체의 캡션 간격으로 사용하지 않는다.
 pub(crate) fn object_only_saved_table_anchor(para: &Paragraph, table: &Table) -> bool {

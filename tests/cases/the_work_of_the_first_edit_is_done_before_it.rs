@@ -4,8 +4,11 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::diagnostics::perf_counters::{thread_tables_measured, WorkCounters};
+use rhwp::document_core::CanvasMetricReply;
 use rhwp::model::control::Control;
+use rhwp::paint::{profile::RenderProfile, LayerJsonOptions};
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
+use rhwp::renderer::supplemental_metrics::{MetricBackend, MetricContext};
 use rhwp::DocumentCore;
 
 const LONG: &str = "samples/issue10455/cheonan-waste-plan-full-252p.hwp";
@@ -34,6 +37,12 @@ fn pages(doc: &DocumentCore, each: usize) -> Vec<String> {
     (0..doc.page_count())
         .step_by(each)
         .map(|page| {
+            if doc.canvas_metrics_active() {
+                let (profile, options) = (RenderProfile::Screen, LayerJsonOptions::default());
+                return (doc
+                    .get_canvas_page_layer_tree_with_options_native(page, profile, options))
+                .unwrap();
+            }
             let mut out = String::new();
             boxes(&doc.build_page_render_tree(page).unwrap().root, &mut out);
             out
@@ -159,6 +168,56 @@ fn the_first_edit_of_a_long_report_does_little_work() {
             "{place:?}: the same pages"
         );
     }
+}
+
+/// The editor has a layout with the widths of the browser, and the engine keeps the one with its own widths.
+fn open_in_a_browser(path: &str) -> DocumentCore {
+    let context = MetricContext {
+        document_generation: 1,
+        font_generation: 1,
+        backend: MetricBackend::Canvas2d,
+    };
+    let mut doc = open(path);
+    let batch = doc.collect_new_canvas_metric_requests(context).unwrap();
+    let replies = (batch.requests.iter())
+        .map(|request| CanvasMetricReply {
+            key: request.key.clone(),
+            cluster: request.cluster.clone(),
+            font: request.font.clone(),
+            resolved_font: request.font.clone(),
+            measured_advance_px: 11.0,
+        })
+        .collect();
+    doc.register_canvas_metric_replies(context, batch.revision, replies)
+        .unwrap();
+    doc.select_canvas_metrics(true).unwrap();
+    doc
+}
+
+#[test]
+fn the_edit_does_not_free_the_layout_for_exports() {
+    let (mut plain, mut ready) = (open_in_a_browser(LONG), open_in_a_browser(LONG));
+    let all = places(&plain, true);
+    let place = all[all.len() / 2];
+    let (Place::Body(section, _) | Place::Cell(section, ..)) = place;
+    assert!(ready.has_kept_layout());
+    let before = pages(&ready, 9);
+    prepare(&mut ready, section, true);
+    assert!(
+        !ready.has_kept_layout(),
+        "this work is done before the edit"
+    );
+    assert!(before == pages(&ready, 9), "the work changes no page");
+
+    let (slow, fast) = (work(&mut plain, place), work(&mut ready, place));
+    assert!(
+        slow.1 > 100 && fast.1 * 20 < slow.1,
+        "tables: {slow:?}, {fast:?}"
+    );
+    assert!(
+        pages(&plain, 1) == pages(&ready, 1),
+        "{place:?}: the same pages"
+    );
 }
 
 /// The work is done at any time between other edits, also for the other kind of edit than the next one.

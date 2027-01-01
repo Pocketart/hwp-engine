@@ -23,6 +23,11 @@ impl DocumentCore {
         if !self.can_prepare_edit_of(section) {
             return false;
         }
+        // No export can use this layout after an edit, and its many small parts take time to free.
+        if self.has_kept_layout() {
+            self.forget_kept_layout();
+            return true;
+        }
         let needs_points = self.render_normalization.restarts.need_points(section);
         if needs_points && self.prepare_copy(section) {
             return true;

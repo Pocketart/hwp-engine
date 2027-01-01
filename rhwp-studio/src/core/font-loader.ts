@@ -5,6 +5,7 @@
  * URL FontFace.load의 취소 불가 요청이 문서 초기화를 붙잡지 않게 한다.
  */
 
+import { fontPolicyChanged } from './font-policy.ts';
 import {
   FONT_RULE_WEBFONT_ENTRIES,
   getProjectedWebFontRuleIds,
@@ -290,6 +291,7 @@ export function registerLoadedLocalFontFace(face: FontFace, resettable = true): 
   if (face.status !== 'loaded') throw new Error('로컬 글꼴 프로그램이 로드되지 않았습니다');
   document.fonts.add(face);
   if (resettable) resettableLocalFaces.add(face);
+  fontPolicyChanged();
   const name = face.family.replace(/^['"]|['"]$/g, '');
   detectedOSFonts.add(name);
   detectedOSFontFamilies.add(normalizeFontFamily(name));
@@ -304,6 +306,7 @@ export function clearLoadedLocalFontFaces(): void {
     detectedOSFontFamilies.delete(normalizeFontFamily(name));
   }
   resettableLocalFaces.clear();
+  fontPolicyChanged();
 }
 
 /**
@@ -361,6 +364,7 @@ function detectOSFonts(fontNames: readonly string[]): void {
       if (isSystemFontAvailable(name)) {
         detectedOSFonts.add(name);
         detectedOSFontFamilies.add(normalized);
+        fontPolicyChanged();
       }
     } catch { /* 무시 */ }
   }

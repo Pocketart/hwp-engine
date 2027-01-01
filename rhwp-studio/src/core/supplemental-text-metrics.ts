@@ -23,7 +23,7 @@ export interface SupplementalMetricGeneration {
   fonts: number;
 }
 
-type MeasurementContext = Pick<CanvasRenderingContext2D, 'font' | 'measureText'>;
+export type MeasurementContext = Pick<CanvasRenderingContext2D, 'font' | 'measureText'>;
 
 export type SupplementalMetricPreparation =
   | { status: 'ready'; generation: SupplementalMetricGeneration;
@@ -78,6 +78,27 @@ function validateRequests(requests: readonly SupplementalMetricRequest[]): numbe
   return bytes;
 }
 
+function measure(context: MeasurementContext, request: SupplementalMetricRequest): CanvasSupplementalMetric {
+  // Canvas ignores invalid font assignments. Two distinct reset values
+  // distinguish a valid canonical descriptor from retained previous state.
+  context.font = '10px sans-serif';
+  context.font = request.font;
+  const resolvedFont = context.font;
+  if (resolvedFont.length > MAX_KEY_BYTES) {
+    throw new Error('Supplemental metric resolved font limit exceeded');
+  }
+  context.font = '20px monospace';
+  context.font = request.font;
+  if (!resolvedFont || context.font !== resolvedFont) {
+    throw new Error('Canvas rejected supplemental metric font descriptor');
+  }
+  const measuredAdvancePx = context.measureText(request.cluster).width;
+  if (!Number.isFinite(measuredAdvancePx) || measuredAdvancePx < 0) {
+    throw new Error('Invalid Canvas2D supplemental advance');
+  }
+  return { ...request, resolvedFont, measuredAdvancePx, backend: 'canvas2d', evidence: 'backendMeasured' };
+}
+
 /** Per-document owner. Call reset when document OR font resources change, even
  * while fonts.ready is pending. Reject a late result instead of publishing it. */
 export class CanvasSupplementalMetricProvider {
@@ -97,6 +118,17 @@ export class CanvasSupplementalMetricProvider {
     this.epoch += 1;
     this.current = '';
     this.cache.clear();
+  }
+
+  /** The same measurements as `prepare`, for a few letters at once. Null: these are not the current fonts. */
+  measureNow(
+    generation: SupplementalMetricGeneration,
+    requests: readonly SupplementalMetricRequest[],
+    context: MeasurementContext,
+  ): CanvasSupplementalMetric[] | null {
+    if (generationKey(generation) !== this.current) return null;
+    validateRequests(requests);
+    return requests.map(request => this.cache.get(requestKey(request)) ?? measure(context, request));
   }
 
   async prepare(
@@ -135,28 +167,8 @@ export class CanvasSupplementalMetricProvider {
       if (next.size >= MAX_ENTRIES) throw new Error('Supplemental metric cache limit exceeded');
       context ??= createContext();
       if (!context) throw new Error('Canvas2D measurement context unavailable');
-      // Canvas ignores invalid font assignments. Two distinct reset values
-      // distinguish a valid canonical descriptor from retained previous state.
-      context.font = '10px sans-serif';
-      context.font = request.font;
-      const resolvedFont = context.font;
-      if (resolvedFont.length > MAX_KEY_BYTES) {
-        throw new Error('Supplemental metric resolved font limit exceeded');
-      }
-      context.font = '20px monospace';
-      context.font = request.font;
-      if (!resolvedFont || context.font !== resolvedFont) {
-        throw new Error('Canvas rejected supplemental metric font descriptor');
-      }
-      const measuredAdvancePx = context.measureText(request.cluster).width;
-      if (!Number.isFinite(measuredAdvancePx) || measuredAdvancePx < 0) {
-        throw new Error('Invalid Canvas2D supplemental advance');
-      }
-      const entry: CanvasSupplementalMetric = {
-        ...request, resolvedFont, measuredAdvancePx,
-        backend: 'canvas2d', evidence: 'backendMeasured',
-      };
-      bytes += requestBytes(entry) + utf8.encode(resolvedFont).length;
+      const entry = measure(context, request);
+      bytes += requestBytes(entry) + utf8.encode(entry.resolvedFont).length;
       if (bytes > MAX_KEY_BYTES) throw new Error('Supplemental metric cache key limit exceeded');
       next.set(cacheKey, entry);
       metrics.push({ ...entry });

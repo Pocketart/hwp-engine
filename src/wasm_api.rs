@@ -2497,6 +2497,13 @@ impl HwpDocument {
         ))
     }
 
+    /// Does one step of the work that the next edit of the section needs. Call it while the person does not type.
+    /// `inObject` says that the caret is in a table or a box. True: there is one more step.
+    #[wasm_bindgen(js_name = prepareFirstEdit)]
+    pub fn prepare_first_edit(&mut self, section: u32, in_object: bool) -> bool {
+        self.core.prepare_first_edit(section as usize, in_object)
+    }
+
     /// `insertTextInCell` 의 options object 변형 (#1413).
     ///
     /// options JSON 키: `{ sectionIdx, parentParaIdx, controlIdx, cellIdx, cellParaIdx,

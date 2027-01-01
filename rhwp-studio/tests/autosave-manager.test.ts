@@ -132,6 +132,42 @@ test('AutosaveManager는 쉴 때 자동저장 간격 전에는 draft를 저장�
   assert.equal(saved[0].dirtyReason, 'typing');
 });
 
+test('the save of each interval waits for a gap between the keys, but not for ever', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let now = 0;
+  const exports: number[] = [];
+  const { store } = createStore();
+  const manager = new AutosaveManager({
+    exportBytes: () => { exports.push(now); return new Uint8Array([1]); },
+    schedule: { recoveryEnabled: true, recoveryIntervalMs: 600_000, idleEnabled: true, idleDelayMs: 10_000 },
+    now: () => now, store, logger: { debug() {}, warn() {} },
+  });
+  const typeUntil = async (end: number) => {
+    for (; now < end; now += 100) {
+      manager.schedule('typing');
+      t.mock.timers.tick(100);
+    }
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+  };
+  const stopUntil = async (end: number) => {
+    for (; now < end; now += 100) t.mock.timers.tick(100);
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+  };
+  await manager.beginDocument({ fileName: 'long.hwp', sourceFormat: 'hwp' });
+
+  await typeUntil(605_000);
+  assert.deepEqual(exports, [], 'no export between two keys');
+  await stopUntil(607_000);
+  assert.equal(exports.length, 1);
+  assert.ok(exports[0] >= 605_800 && exports[0] <= 606_100, String(exports));
+
+  await typeUntil(1_400_000);
+  assert.equal(exports.length, 2, 'a person who never stops gets a save too');
+  const late = exports[1] - exports[0];
+  assert.ok(late >= 629_000 && late <= 632_000, String(late));
+  manager.dispose();
+});
+
 test('AutosaveManager는 복구용 주기 저장을 별도 타이머로 예약한다', async () => {
   const { store, saved } = createStore();
   const eventBus = new EventBus();

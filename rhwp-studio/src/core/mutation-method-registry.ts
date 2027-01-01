@@ -103,6 +103,7 @@ export const MUTATING_METHODS: readonly string[] = [
 export const EXCLUDED_NON_DOCUMENT: readonly string[] = [
   'createNewDocument', // 수명주기 — 히스토리는 deactivate 에서 별도 초기화
   'clearLayerResourceCache', // 렌더 캐시
+  'prepareFirstEdit', // measurements and layout points for the next edit: no page and no saved file changes
   'clearClipboard', // the clipboard of the editor, not a part of the document
   'setShowParagraphMarks', 'setShowControlCodes', 'setShowTransparentBorders', 'setShowPictures', // Display only
   'setClipEnabled', // 렌더 클립 옵션

@@ -149,3 +149,33 @@ test('after the first preparation only new characters are measured, and none mea
   assert.deepEqual(f.events, ['collect', 'register', 'select:true']);
   assert.equal(f.measures(), 3);
 });
+
+test('the engine gets the width of a new letter during the edit, but only from loaded fonts', async () => {
+  const f = fixture();
+  let source: ((requests: string) => string | null) | undefined;
+  const doc = { ...f.doc, setCanvasWidthSource(value: typeof source) { source = value; } };
+  let loaded = true;
+  const prepare = (fontsLoaded?: () => boolean) => f.session.prepare(doc, f.generation, 'canvas2d', () => true,
+    async () => {}, () => f.context, fontsLoaded);
+  await prepare();
+  assert.equal(source, undefined, 'a host that loads fonts after an edit gives no widths during it');
+
+  await prepare(() => loaded);
+  assert.equal(f.session.takeSupplied(), false);
+  const rocket = JSON.stringify([{ key: 'rocket', cluster: '🚀', font: '20px serif' }]);
+  const before = f.measures();
+  assert.deepEqual(JSON.parse(source!(rocket)!), [
+    { key: 'rocket', cluster: '🚀', font: '20px serif', resolvedFont: '20px serif', measuredAdvancePx: 23.75 },
+  ]);
+  assert.equal(f.measures(), before + 1);
+  assert.equal(f.session.takeSupplied(), true);
+  assert.equal(f.session.takeSupplied(), false, 'one new letter asks one time for its font program');
+
+  loaded = false;
+  assert.equal(source!(rocket), null);
+  loaded = true;
+  assert.equal(source!(JSON.stringify([{ key: 'two', cluster: 'ab', font: '20px serif' }])), null);
+  f.session.invalidate();
+  assert.equal(source!(rocket), null, 'the fonts changed after the preparation');
+  assert.equal(f.session.takeSupplied(), false);
+});

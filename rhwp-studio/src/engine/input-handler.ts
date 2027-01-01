@@ -7,7 +7,7 @@ import { showToast } from '@/ui/toast';
 import { t } from '@/i18n/index';
 import { contentsAt } from '@/core/contents-place';
 import { WasmBridge } from '@/core/wasm-bridge';
-import type { BodyParagraphAddress } from '@/core/canvas-metric-session';
+import type { BodyParagraphAddress, EditedParagraph } from '@/core/canvas-metric-session';
 import { isCharFormatError, CharFormatRecoveryError } from '@/core/char-format-error';
 import { EventBus } from '@/core/event-bus';
 import { CursorState } from './cursor';
@@ -62,7 +62,7 @@ import { readClipboardAsPaste } from './clipboard-read';
 import { repaste, type ChosenCells, type PasteMode, type PasteSource } from './paste-format';
 import { insertPictureInText, type NewPicture } from './picture-into-text';
 import { computeHangingIndentFormat } from './hanging-indent';
-import { isPageLocalTextEditCommand, type PageLocalTextEditOptions } from './input-edit-invalidation';
+import { isPageLocalTextEditCommand, LETTERS_ONLY, type PageLocalTextEditOptions } from './input-edit-invalidation';
 import type { NavigationKeyInput } from './navigation-keymap';
 import { isPointNearBoxBorder } from './table-border-hit';
 import { isSameNestedTablePath } from './table-bbox-cache';
@@ -70,6 +70,7 @@ import { DeferredPaginationRunner } from './deferred-pagination-runner';
 import { tableObjectClipboardTarget } from './table-object-clipboard-target';
 import { clearObjectEditingPage } from './object-selection-page';
 import { showInitialCaretAndPublishFocus } from './initial-caret-focus';
+import { FirstEditPreparation } from './first-edit-preparation';
 import { CaretLayoutReveal } from './caret-layout-reveal';
 import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { CellBlockLetterImeGuard } from '@/command/contextual-shortcut';
@@ -371,8 +372,11 @@ export class InputHandler {
   private deferredPaginationPending = false;
   private deferredPaginationNeedsIdleFlush = false;
   private readonly deferredPaginationRunner: DeferredPaginationRunner;
+  private readonly firstEdit: FirstEditPreparation;
   private rawTextMutationEffects = new TextMutationEffectAccumulator();
   private pendingTextEditDamage: TextMutationEffects | null = null;
+  /** The last edit changed only the text of this paragraph. The layout after it needs no other new widths. */
+  private lastEditedParagraph: EditedParagraph | undefined;
   /** 쪽/단 나누기 뒤 CanvasView의 새 page offset이 준비되면 캐럿을 다시 드러낸다. */
   private readonly caretLayoutReveal = new CaretLayoutReveal();
 
@@ -617,6 +621,14 @@ export class InputHandler {
       (result) => this.completeResumablePagination(result.pageCount),
       () => this.fallbackFromResumablePagination(),
     );
+    this.firstEdit = new FirstEditPreparation(
+      ({ section, inObject }) => this.wasm.prepareFirstEdit(section, inObject),
+      () => {
+        if (this.wasm.pageCount === 0) return null;
+        const at = this.cursor.getPosition();
+        return { section: at.sectionIndex, inObject: at.parentParaIndex !== undefined || at.isTextBox === true };
+      },
+    );
 
     // Hidden input 요소 생성
     // iOS WebKit에서는 <textarea>로 composition 이벤트가 발생하지 않으므로
@@ -767,6 +779,10 @@ export class InputHandler {
         }
       });
     });
+    for (const name of ['document-changed', 'document-view-changed', 'renderer-selection-changed']) {
+      eventBus.on(name, () => this.firstEdit.pagesChanged());
+    }
+    eventBus.on('cursor-rect-updated', () => this.firstEdit.caretMoved());
     eventBus.on('create-new-document', () => {
       this.clearTableResizeRuntimeCache();
     });
@@ -3744,8 +3760,9 @@ export class InputHandler {
   }
 
   /** 편집 후 처리: 재렌더링 + 캐럿 갱신 */
-  private afterEdit(flushDeferredPagination = true, bodyParagraph?: BodyParagraphAddress): void {
+  private afterEdit(flushDeferredPagination = true, editedParagraph?: EditedParagraph): void {
     this.pendingTextEditDamage = null;
+    this.lastEditedParagraph = editedParagraph;
     if (flushDeferredPagination) {
       this.flushDeferredPaginationIfNeeded('before-full-edit', false);
     } else if (this.deferredPaginationPending) {
@@ -3761,14 +3778,17 @@ export class InputHandler {
     // undo/redo 경로가 이미 같은 이유로 이 루틴을 부른다.
     this.clearTableResizeRuntimeCache();
     this.eventBus.emit('document-mutated', 'input-handler-edit');
-    this.eventBus.emit('document-changed', undefined, bodyParagraph);
+    this.eventBus.emit('document-changed', undefined, editedParagraph);
     this.updateCaret();
   }
 
   /** 국소 텍스트 편집으로 바뀐 페이지 canvas를 갱신한다. */
-  private afterPageLocalEdit(bodyParagraph?: BodyParagraphAddress): void {
+  private afterPageLocalEdit(editedParagraph?: EditedParagraph): void {
+    const [bodyParagraph, cellParagraph] = editedParagraph?.cellPath === undefined
+      ? [editedParagraph] : [undefined, editedParagraph];
     const { affectedPageIndex, focusedPagePatch, documentPaginationPending } = this.pendingTextEditDamage ?? {};
     this.pendingTextEditDamage = null;
+    this.lastEditedParagraph = editedParagraph;
     if (this.flushDeferredPaginationForCellOverflow()) return;
 
     const pageIndex = affectedPageIndex ?? this.cursor.getRect()?.pageIndex;
@@ -3781,12 +3801,13 @@ export class InputHandler {
 
     // 텍스트 입력은 셀 폭을 바꾸지 않으므로 눈금자 셀 bbox 캐시를 무효화하지 않는다.
     this.protectedCellHitCache = null;
-    this.eventBus.emit('document-mutated', 'input-handler-edit');
+    this.eventBus.emit('document-mutated', 'input-handler-edit', LETTERS_ONLY);
     if (typeof pageIndex === 'number' && Number.isInteger(pageIndex) && pageIndex >= 0) {
       this.eventBus.emit('document-page-invalidated', {
         pageIndex,
         reason: 'text-edit',
         ...(bodyParagraph ? { bodyParagraph } : {}),
+        ...(cellParagraph ? { cellParagraph } : {}),
         ...(focusedPagePatch?.pageIndex === pageIndex ? { focusedPagePatch } : {}),
       });
     } else {
@@ -3822,7 +3843,7 @@ export class InputHandler {
       this.lastCellKey = null;
       this.protectedCellHitCache = null;
       this.eventBus.emit('document-mutated', 'input-handler-cell-overflow');
-      this.eventBus.emit('document-changed', 'cell-overflow-pagination');
+      this.eventBus.emit('document-changed', 'cell-overflow-pagination', this.lastEditedParagraph);
       this.cursor.moveTo(this.cursor.getPosition());
       this.updateCaret();
       return true;
@@ -3911,7 +3932,7 @@ export class InputHandler {
     this.lastCellKey = null;
     this.protectedCellHitCache = null;
     this.eventBus.emit('document-mutated', 'input-handler-resumable-pagination');
-    this.eventBus.emit('document-changed', 'deferred-pagination-complete');
+    this.eventBus.emit('document-changed', 'deferred-pagination-complete', this.lastEditedParagraph);
     const position = this.cursor.getPosition();
     this.cursor.invalidateFocusedCellCursorGeometry();
     this.cursor.moveTo(position);
@@ -3952,7 +3973,7 @@ export class InputHandler {
       this.deferredPaginationPending = false;
       this.cursor.invalidateFocusedCellCursorGeometry();
       if (emitChange) {
-        this.eventBus.emit('document-changed', `deferred-pagination-flush:${reason}`);
+        this.eventBus.emit('document-changed', `deferred-pagination-flush:${reason}`, this.lastEditedParagraph);
       }
       return true;
     } catch (err) {
@@ -3995,7 +4016,7 @@ export class InputHandler {
     boundaryHandled = false,
   ): void {
     if (boundaryHandled) {
-      this.afterEdit(false, this.editedBodyParagraph(commandType, beforePos, afterPos, pageLocalOptions));
+      this.afterEdit(false, this.editedParagraph(commandType, beforePos, afterPos, pageLocalOptions));
       return;
     }
     const policy = requested ?? fallback;
@@ -4013,30 +4034,34 @@ export class InputHandler {
         return;
       case 'auto':
       default: {
-        const bodyParagraph = this.editedBodyParagraph(commandType, beforePos, afterPos, pageLocalOptions);
+        const edited = this.editedParagraph(commandType, beforePos, afterPos, pageLocalOptions);
         if (this.shouldUsePageLocalRefresh(commandType, beforePos, afterPos, pageLocalOptions)) {
-          this.afterPageLocalEdit(bodyParagraph);
+          this.afterPageLocalEdit(edited);
         } else {
-          this.afterEdit(bodyParagraph === undefined, bodyParagraph);
+          const inBody = edited !== undefined && edited.cellPath === undefined;
+          this.afterEdit(!inBody, edited);
         }
       }
     }
   }
 
-  /** 한 본문 문단의 짧은 텍스트 편집이면 그 문단의 글꼴 요구만 대조할 수 있다. */
-  private editedBodyParagraph(
+  /** The paragraph of a short edit. Only its letters can need a new font or a new width. */
+  private editedParagraph(
     commandType: string,
     before: DocumentPosition,
     after: DocumentPosition,
     options: PageLocalTextEditOptions,
-  ): BodyParagraphAddress | undefined {
+  ): EditedParagraph | undefined {
     const { beforePageIndex, afterPageIndex, insertedText, deleteCount } = options;
-    const { bodyParagraph: paragraph, affectedPageIndex } = this.pendingTextEditDamage ?? {};
+    const { bodyParagraph, cellParagraph, affectedPageIndex } = this.pendingTextEditDamage ?? {};
+    const paragraph: EditedParagraph | undefined = bodyParagraph ?? cellParagraph;
+    const inBody = before.parentParaIndex === undefined;
     // 한 문단의 글꼴 요구는 캐럿이 쪽을 넘어도 같다. 엔진이 영향 쪽을 확정한 경우에는 쪽도 대조한다.
-    if (!paragraph || paragraph.sectionIndex !== before.sectionIndex || paragraph.paragraphIndex !== before.paragraphIndex
+    if (!paragraph || (paragraph.cellPath === undefined) !== inBody || paragraph.sectionIndex !== before.sectionIndex
+      || paragraph.paragraphIndex !== (inBody ? before.paragraphIndex : before.parentParaIndex)
       || typeof beforePageIndex !== 'number' || typeof afterPageIndex !== 'number'
       || (affectedPageIndex !== undefined && (affectedPageIndex !== beforePageIndex || affectedPageIndex !== afterPageIndex))
-      || before.parentParaIndex !== undefined || before.isTextBox || after.isTextBox
+      || before.isTextBox || after.isTextBox
       || this.isFormMode() || this.f11Field || this.pendingCharShape
       || !isPageLocalTextEditCommand(commandType, before, after, { insertedText, deleteCount })) return;
     try {
@@ -4945,6 +4970,7 @@ export class InputHandler {
     this.tableHandleDragState = null;
     this.stopTextSelectionDragAutoScroll();
     this.pointerHover?.dispose();
+    this.firstEdit?.dispose();
     this.cancelDeferredPaginationFlush();
     this.deferredPaginationRunner.cancel();
     this.deferredPaginationPending = false;

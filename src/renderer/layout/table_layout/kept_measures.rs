@@ -78,6 +78,8 @@ struct Generations {
     alive: HashMap<Key, Weak<Kept>>,
     settled: TwoPasses<u64, ()>,
     measured: MeasuredTables,
+    /// How many times `prepare_edit` was called.
+    prepared: usize,
 }
 
 /// Heights of whole tables. A pass after a typed letter asks only for the edited one, so what
@@ -167,6 +169,17 @@ impl KeptMeasures {
             known: Default::default(),
             drawing: false,
         }
+    }
+
+    /// For a pass that measures the section before the edit that turns off the rules for its saved layout.
+    /// The number says how many such passes there were.
+    pub(crate) fn prepare_edit(&self, section: usize) -> (KeptMeasuresPass, usize) {
+        let pass = self.same_pass(section, true);
+        let mut generations = lock(&pass.generations);
+        let before = generations.prepared;
+        generations.prepared += 1;
+        drop(generations);
+        (pass, before)
     }
 
     /// For the normalization of a section, which precedes its pass.

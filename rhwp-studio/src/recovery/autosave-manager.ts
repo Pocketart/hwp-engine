@@ -57,6 +57,10 @@ interface CurrentDocument {
 
 const DEFAULT_IDLE_DELAY_MS = 10_000;
 const DEFAULT_RECOVERY_INTERVAL_MS = 10 * 60_000;
+/** A save exports the full document, so it waits until the person stops for a moment. */
+const TYPING_GAP_MS = 1_000;
+/** A person who never stops gets a pause after this time, because the text must be safe. */
+const LONGEST_WAIT_FOR_GAP_MS = 30_000;
 
 function reasonText(reason: unknown, fallback: string): string {
   return typeof reason === 'string' && reason.length > 0 ? reason : fallback;
@@ -76,6 +80,7 @@ export class AutosaveManager {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSavedAt = 0;
+  private lastEditAt = Number.NEGATIVE_INFINITY;
   private saving = false;
   private pendingReason: string | null = null;
   /** discard 세대 — 진행 중이던 saveDraft가 discard 이후 완료되며 draft를 부활시키는 경합 감지용 */
@@ -166,6 +171,7 @@ export class AutosaveManager {
     if (!this.current) return;
     const settings = this.scheduleSettings;
     if (!settings.recoveryEnabled && !settings.idleEnabled) return;
+    this.lastEditAt = this.now();
 
     if (settings.idleEnabled) {
       this.cancelIdleTimer();
@@ -178,11 +184,19 @@ export class AutosaveManager {
     if (settings.recoveryEnabled && !this.recoveryTimer) {
       const elapsed = this.lastSavedAt > 0 ? this.now() - this.lastSavedAt : 0;
       const delay = Math.max(0, settings.recoveryIntervalMs - elapsed);
-      this.recoveryTimer = setTimeout(() => {
-        this.recoveryTimer = null;
-        void this.flushNow('recovery-interval');
-      }, delay);
+      this.saveInGap(delay, this.now() + delay + LONGEST_WAIT_FOR_GAP_MS);
     }
+  }
+
+  private saveInGap(delay: number, latest: number): void {
+    this.recoveryTimer = setTimeout(() => {
+      this.recoveryTimer = null;
+      const now = this.now();
+      const gap = Math.min(TYPING_GAP_MS, this.scheduleSettings.recoveryIntervalMs / 10);
+      const wait = Math.min(this.lastEditAt + gap, latest) - now;
+      if (wait > 0) this.saveInGap(wait, latest);
+      else void this.flushNow('recovery-interval');
+    }, delay);
   }
 
   async flushNow(reason = 'manual'): Promise<void> {

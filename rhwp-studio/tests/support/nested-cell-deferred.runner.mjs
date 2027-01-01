@@ -100,7 +100,10 @@ assertSamePages(pagesOf(soon.wasm), pagesOf(full.wasm));
 // An engine without the function uses the immediate layout.
 soon.wasm.doc.replaceTextInCellByPathDeferredPagination = undefined;
 const effects = replaceTextWithMutationEffects(soon.wasm, at(pos, 0), 1, 'y');
-assert.deepEqual(effects, { documentPaginationPending: false, flowChanged: false, paginationCompleted: true });
+assert.deepEqual(effects, {
+  documentPaginationPending: false, flowChanged: false, paginationCompleted: true,
+  cellParagraph: { sectionIndex: 0, paragraphIndex: pos.parentParaIndex, cellPath: JSON.stringify(pos.cellPath) },
+});
 assert.equal(soon.wasm.getTextInCellByPath(0, pos.parentParaIndex, JSON.stringify(pos.cellPath), 0, 2)[0], 'y');
 
 // The editor completes the layout when it is idle, also in a long document. A group of letters

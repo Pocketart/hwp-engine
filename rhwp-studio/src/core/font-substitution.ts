@@ -10,6 +10,7 @@
  *   3. 최종 fallback → generic serif/sans-serif
  */
 
+import { fontPolicyChanged } from './font-policy.ts';
 import { getDetectedOSFonts, hasLoadedLocalFontFamily, REGISTERED_FONTS } from './font-loader.ts';
 import { getLocalFontState, resolveLocalFont } from './local-fonts.ts';
 import { TEXT_SYMBOL_FONT_FAMILIES } from './text-symbol-font.ts';
@@ -98,6 +99,7 @@ export function setDocumentFontSubstitutions(
     next.set(key, families);
   }
   documentFontSubstitutions = next;
+  fontPolicyChanged();
 }
 
 /** 엔진이 준 언어별 체인과 대조할 선언 대체 후보를 반환한다. */

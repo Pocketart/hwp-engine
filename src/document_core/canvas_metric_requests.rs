@@ -9,7 +9,7 @@ use crate::renderer::{
     style_resolver::ResolvedStyleSet,
     supplemental_metrics::{
         accepts_prepared_glyph_advance, MetricContext, MetricError, SupplementalMetric,
-        MAX_SUPPLEMENTAL_ENTRIES, MAX_SUPPLEMENTAL_KEY_BYTES,
+        SupplementalMetricSnapshot, MAX_SUPPLEMENTAL_ENTRIES, MAX_SUPPLEMENTAL_KEY_BYTES,
     },
     TextStyle,
 };
@@ -72,6 +72,55 @@ fn request(style: &TextStyle, cluster: &str) -> Result<Option<CanvasMetricReques
         })),
         Err(MetricError::InvalidStyle) => Ok(None),
         Err(error) => Err(error),
+    }
+}
+
+impl Entry {
+    /// The width that the browser measured for this request.
+    pub(super) fn answered(
+        &self,
+        reply: CanvasMetricReply,
+    ) -> Result<SupplementalMetric, MetricError> {
+        if reply.key != self.request.key
+            || reply.font != self.request.font
+            || reply.cluster != self.request.cluster
+        {
+            return Err(MetricError::InvalidDescriptor);
+        }
+        SupplementalMetric::from_canvas_measurement(
+            &self.style,
+            &reply.cluster,
+            &reply.font,
+            reply.resolved_font,
+            reply.measured_advance_px,
+        )
+    }
+
+    fn character(&self) -> Option<char> {
+        // The collector accepted only clusters of one letter.
+        self.request.cluster.chars().next()
+    }
+}
+
+impl KeptWidthRequests {
+    /// The letters of this paragraph that `snapshot` has no width for, without those of its tables and boxes.
+    pub(super) fn new_letters(
+        &mut self,
+        paragraph: &Paragraph,
+        styles: &ResolvedStyleSet,
+        snapshot: &SupplementalMetricSnapshot,
+    ) -> Result<Vec<Arc<Entry>>, MetricError> {
+        let letters = Collector::new(styles, self).scan(paragraph, None)?;
+        let mut keys = std::collections::BTreeSet::new();
+        Ok((letters.iter())
+            .filter(|entry| {
+                let known = entry
+                    .character()
+                    .is_some_and(|ch| snapshot.known(&entry.style, ch).is_some());
+                !known && keys.insert(&entry.request.key)
+            })
+            .cloned()
+            .collect())
     }
 }
 
@@ -267,15 +316,27 @@ impl<'a> Collector<'a> {
 }
 
 impl DocumentCore {
-    /// The caller has established that only this body paragraph's text changed.
-    /// Check the same requests the whole-document path would make, including
-    /// off-screen lines. Text effects and control content have separate font
-    /// providers and must go through full preparation.
+    /// `canvas_metrics_cover_paragraph` for a paragraph of the body.
     pub fn canvas_metrics_cover_body_paragraph(
         &self,
         context: MetricContext,
         section: usize,
         paragraph: usize,
+    ) -> bool {
+        self.canvas_metrics_cover_paragraph(context, section, paragraph, &[])
+    }
+
+    /// The caller has established that only the text of this paragraph changed. The path leads to a paragraph in a
+    /// cell or a box, and it is empty for a paragraph of the body.
+    /// Check the same requests the whole-document path would make, including
+    /// off-screen lines. Text effects and control content have separate font
+    /// providers and must go through full preparation.
+    pub fn canvas_metrics_cover_paragraph(
+        &self,
+        context: MetricContext,
+        section: usize,
+        paragraph: usize,
+        path: &[(usize, usize, usize)],
     ) -> bool {
         let Some(snapshot) = self
             .canvas_metrics
@@ -284,12 +345,12 @@ impl DocumentCore {
         else {
             return false;
         };
-        let Some(para) = self
-            .document
-            .sections
-            .get(section)
-            .and_then(|s| s.paragraphs.get(paragraph))
-        else {
+        let para = if path.is_empty() {
+            (self.document.sections.get(section)).and_then(|s| s.paragraphs.get(paragraph))
+        } else {
+            (self.resolve_paragraph_by_path(section, paragraph, path)).ok()
+        };
+        let Some(para) = para else {
             return false;
         };
         // Page visibility, page-side and column directives carry no text or paint
@@ -322,15 +383,11 @@ impl DocumentCore {
         if collector.paragraphs(std::slice::from_ref(para), 0).is_err() {
             return false;
         }
-        collector.entries.values().all(|entry| {
-            // Collector accepted only single-scalar clusters.
-            entry
-                .request
-                .cluster
-                .chars()
-                .next()
-                .is_some_and(|ch| snapshot.lookup(context, &entry.style, ch).is_some())
-        })
+        // The widths are off while no letter of the document needs one.
+        (self.canvas_metrics_active() || collector.entries.is_empty())
+            && collector.entries.values().all(|entry| {
+                (entry.character()).is_some_and(|ch| snapshot.known(&entry.style, ch).is_some())
+            })
     }
 
     /// Collect once per settled document revision, outside layout/paint.
@@ -364,12 +421,12 @@ impl DocumentCore {
         let mut measured = Vec::new();
         for (key, entry) in &entries {
             let same_font = session.registered.get(key) == Some(&entry.request.font);
-            let metric = snapshot.as_ref().filter(|_| same_font).and_then(|known| {
-                let ch = entry.request.cluster.chars().next()?;
-                known.lookup(context, &entry.style, ch).cloned()
-            });
+            let metric = snapshot
+                .as_ref()
+                .filter(|_| same_font)
+                .and_then(|known| known.known(&entry.style, entry.character()?));
             match metric {
-                Some(metric) => measured.push(metric),
+                Some(metric) => measured.push(Arc::unwrap_or_clone(metric)),
                 None => requests.push(entry.request.clone()),
             }
         }
@@ -464,21 +521,11 @@ impl DocumentCore {
             if !seen.insert(reply.key.clone()) {
                 return Err(MetricError::DuplicateKey);
             }
-            let Entry { request, style, .. } = pending
+            let entry = pending
                 .entries
                 .get(&reply.key)
-                .ok_or(MetricError::ContextMismatch)?
-                .as_ref();
-            if reply.font != request.font || reply.cluster != request.cluster {
-                return Err(MetricError::InvalidDescriptor);
-            }
-            entries.push(SupplementalMetric::from_canvas_measurement(
-                style,
-                &reply.cluster,
-                &reply.font,
-                reply.resolved_font,
-                reply.measured_advance_px,
-            )?);
+                .ok_or(MetricError::ContextMismatch)?;
+            entries.push(entry.answered(reply)?);
         }
         let changed = self.register_canvas_metrics(context, entries)?;
         let session = self.canvas_metrics.as_mut().unwrap();

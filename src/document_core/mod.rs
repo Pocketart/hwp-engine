@@ -58,6 +58,7 @@ mod tac_host_rows;
 pub use canvas_metric_requests::{
     CanvasMetricBatch, CanvasMetricReply, CanvasMetricRequest, NewCanvasMetricBatch,
 };
+pub use canvas_metrics::CanvasWidthSource;
 pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };

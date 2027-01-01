@@ -44,10 +44,42 @@ test('같은 크기의 연속 resize는 backing store와 CSS 크기를 다시 �
   for (let i = 0; i < 10; i++) f.bus.emit('viewport-resize', 355, 700);
   assert.equal(f.frames.size, 1);
   f.flush();
-  assert.deepEqual(resets(f), []);
-  assert.deepEqual(operations(f, 'css'), []);
-  assert.equal(operations(f, 'transform').length, 2, '축당 한 번만 그린다');
+  assert.deepEqual(f.operations, [], 'the rulers show the same, so nothing is drawn');
   assertPainted(f);
+});
+
+test('a letter that a person types draws no ruler', t => {
+  const f = rulerFixture(t);
+  f.operations.length = 0;
+  for (let x = 50; x < 250; x += 10) {
+    f.bus.emit('document-changed');
+    f.bus.emit('cursor-rect-updated', { pageIndex: 0, x, y: 40 });
+    f.flush();
+  }
+  assert.deepEqual(f.operations, []);
+  assertPainted(f);
+});
+
+test('each change that a ruler shows draws only the ruler that shows it', t => {
+  const f = rulerFixture(t);
+  const drawn = change => {
+    f.operations.length = 0;
+    change();
+    f.flush();
+    assertPainted(f);
+    return operations(f, 'transform').map(op => op.axis).join('');
+  };
+  assert.equal(drawn(() => f.bus.emit('cursor-para-changed', { marginLeftPx: 0, indentPx: 33 })), 'h');
+  assert.equal(drawn(() => f.bus.emit('cursor-cell-changed', { inCell: true, cellX: 60, cellWidth: 90 })), 'h');
+  f.page.marginTop += 5;
+  assert.equal(drawn(() => f.bus.emit('document-changed')), 'v');
+  f.page.columns = [{ x: 40, width: 100 }, { x: 160, width: 100 }];
+  f.bus.emit('cursor-cell-changed', { inCell: false });
+  assert.equal(drawn(() => f.bus.emit('cursor-rect-updated', { pageIndex: 0, x: 50, y: 40 })), 'h');
+  assert.equal(drawn(() => f.bus.emit('cursor-rect-updated', { pageIndex: 0, x: 90, y: 40 })), '');
+  assert.equal(drawn(() => f.bus.emit('cursor-rect-updated', { pageIndex: 0, x: 200, y: 40 })), 'h');
+  assert.equal(drawn(() => f.bus.emit('theme-changed')), 'hv');
+  assert.equal(drawn(() => f.h.dispatchEvent(new Event('contextrestored'))), 'hv');
 });
 
 test('연속 resize는 마지막 이벤트 이후의 최신 실제 container geometry를 읽는다', t => {

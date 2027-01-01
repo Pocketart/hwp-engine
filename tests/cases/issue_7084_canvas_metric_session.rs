@@ -67,6 +67,11 @@ fn body_edit_reuses_only_registered_metrics_for_the_current_fonts() {
     assert!(!core.canvas_metrics_cover_body_paragraph(ctx, 0, 0));
     core.register_canvas_metric_replies(ctx, new.revision, replies(&new))
         .unwrap();
+    assert!(
+        !core.canvas_metrics_cover_body_paragraph(ctx, 0, 0),
+        "the widths are not in use yet"
+    );
+    core.select_canvas_metrics(true).unwrap();
     assert!(core.canvas_metrics_cover_body_paragraph(ctx, 0, 0));
     core.insert_text_native(0, 0, 1, "\t").unwrap();
     assert!(!core.canvas_metrics_cover_body_paragraph(ctx, 0, 0));

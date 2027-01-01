@@ -1,6 +1,6 @@
 import type { EventBus } from '@/core/event-bus';
 import type { WasmBridge } from '@/core/wasm-bridge';
-import type { ParaProperties } from '@/core/types';
+import type { PageInfo, ParaProperties } from '@/core/types';
 import type { VirtualScroll } from './virtual-scroll';
 import type { ViewportManager } from './viewport-manager';
 import {
@@ -54,8 +54,36 @@ interface RulerPalette {
   marker: string;
 }
 
-function cssVar(name: string, fallback: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+/** All that the horizontal ruler shows. The drawing uses nothing else, so an equal value is an equal picture. */
+interface HorizontalView {
+  width: number;
+  dpr: number;
+  page: null | {
+    left: number;
+    width: number;
+    widthMm: number;
+    zoom: number;
+    bodyLeft: number;
+    bodyRight: number;
+    marginLeft: number;
+    marginRight: number;
+    firstLine: number | null;
+  };
+}
+
+/** All that the vertical ruler shows. */
+interface VerticalView {
+  height: number;
+  dpr: number;
+  page: null | {
+    top: number;
+    height: number;
+    heightMm: number;
+    zoom: number;
+    bodyTop: number;
+    bodyBottom: number;
+    pins: [number, number] | null;
+  };
 }
 
 export class Ruler {
@@ -65,6 +93,10 @@ export class Ruler {
   private rafId = 0;
   private paintedScrollX: number | undefined;
   private paintedScrollY: number | undefined;
+  /** What the rulers show now. Most letters and most moves of the caret change nothing of it. */
+  private shownHorizontal = '';
+  private shownVertical = '';
+  private colors: RulerPalette | null = null;
   private unsubscribers: (() => void)[] = [];
 
   /** 현재 커서 문단의 왼쪽 여백 (px, zoom=1 기준). ▽ 핀의 기준점 — 눈금자로 바꾸지는 않는다
@@ -127,6 +159,7 @@ export class Ruler {
   private onPinDragUpBound: (e: PointerEvent) => void;
   private onPinDragCancelBound: (e: PointerEvent) => void;
   private onPinDragBlurBound: () => void;
+  private readonly onRestored = (): void => this.drawAgain();
 
   /** 드래그 커밋 싱크 — 문단 서식/쪽 여백 두 종류를 한 콜백으로 묶는다. main.ts가 하나의
    * 핸들러로 연결한다 — 별개 콜백 두 개였을 때 한쪽만 executeOperation 커밋 경로를 타고
@@ -161,6 +194,9 @@ export class Ruler {
     this.hCanvas.addEventListener('pointermove', this.onHPinHoverBound);
     this.vCanvas.addEventListener('pointerdown', this.onVPinDownBound);
     this.vCanvas.addEventListener('pointermove', this.onVPinHoverBound);
+    // The browser can lose the picture of a canvas. It is empty after that.
+    this.hCanvas.addEventListener('contextrestored', this.onRestored);
+    this.vCanvas.addEventListener('contextrestored', this.onRestored);
 
     this.unsubscribers.push(
       eventBus.on('viewport-scroll', () => {
@@ -178,8 +214,8 @@ export class Ruler {
       eventBus.on('document-view-changed', () => this.scheduleUpdate()),
       // 문서를 새로 연 직후는 눈금자가 스스로 알 수 없는 유일한 시점이다. 크기도 다시
       // 잡는다 — 빈 쪽 단계에서 컨테이너가 0 폭이었으면 캔버스가 0 인 채로 남는다.
-      eventBus.on('document-view-loaded', () => this.scheduleUpdate()),
-      eventBus.on('theme-changed', () => this.scheduleUpdate()),
+      eventBus.on('document-view-loaded', () => this.drawAgain()),
+      eventBus.on('theme-changed', () => this.drawAgain()),
       eventBus.on('cursor-para-changed', (props) => this.onParaChanged(props as ParaProperties)),
       eventBus.on('cursor-cell-changed', (data) => this.onCellChanged(data as { inCell: boolean; cellX?: number; cellWidth?: number })),
       eventBus.on('cursor-rect-updated', (rect: any) => {
@@ -210,8 +246,18 @@ export class Ruler {
     this.scheduleUpdate();
   }
 
+  /** The colors, or the picture itself, can be different now. */
+  private drawAgain(): void {
+    this.colors = null;
+    this.shownHorizontal = this.shownVertical = '';
+    this.scheduleUpdate();
+  }
+
   private palette(): RulerPalette {
-    return {
+    if (this.colors) return this.colors;
+    const style = getComputedStyle(document.documentElement);
+    const cssVar = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    return this.colors = {
       outside: cssVar('--doc-workspace', '#f0f2f7'),
       bgMargin: cssVar('--ruler-bg', '#dfe3ec'),
       bgBody: cssVar('--ruler-body', '#ffffff'),
@@ -264,8 +310,16 @@ export class Ruler {
     const scrollX = this.viewportManager.getScrollX();
     const scrollY = this.viewportManager.getScrollY();
     this.syncCanvasSize(dpr);
-    this.drawHorizontal(dpr, scrollX);
-    this.drawVertical(dpr, scrollY);
+    const pageIdx = this.rulerPageIndex();
+    const pageInfo = pageIdx === null ? null : this.pageInfoOrNull(pageIdx);
+    const horizontal = this.horizontalView(dpr, scrollX, pageIdx, pageInfo);
+    const vertical = this.verticalView(dpr, scrollY, pageIdx, pageInfo);
+    const shownHorizontal = JSON.stringify(horizontal);
+    const shownVertical = JSON.stringify(vertical);
+    if (shownHorizontal !== this.shownHorizontal) this.drawHorizontal(horizontal);
+    if (shownVertical !== this.shownVertical) this.drawVertical(vertical);
+    this.shownHorizontal = shownHorizontal;
+    this.shownVertical = shownVertical;
     this.paintedScrollX = scrollX;
     this.paintedScrollY = scrollY;
   }
@@ -584,11 +638,90 @@ export class Ruler {
     ctx.fill();
   }
 
+  /** The column of the caret. Without columns this is null. */
+  private caretColumn(columns: PageInfo['columns']): { x: number; width: number } | null {
+    if (!columns || columns.length < 2) return null;
+    const x = this.cursorColumnX;
+    return columns.find(column => x >= column.x && x < column.x + column.width) ?? columns[0];
+  }
+
+  /** Finds all that the horizontal ruler shows, and keeps the places of its pins. */
+  private horizontalView(
+    dpr: number, scrollX: number, pageIdx: number | null, pageInfo: PageInfo | null,
+  ): HorizontalView {
+    const view: HorizontalView = { width: this.hCanvas.width / dpr, dpr, page: null };
+    // 문서를 닫아도 지난 문서의 핀이 배열에 남아 있으면 hover·드래그가 계속 걸리고,
+    // 커밋이 getPageInfo 로 들어가 던진다.
+    this.hPins = [];
+    if (pageIdx === null || !pageInfo) return view;
+
+    const zoom = this.viewportManager.getZoom();
+    // 페이지 화면 좌표 (편집 용지와 정확히 일치)
+    const left = this.getPageScreenLeft(pageIdx, scrollX);
+    const width = pageInfo.width * zoom;
+    const editingContext = hasRulerEditingContext(pageIdx, this.focusedPageIndex)
+      || (this.hDrag?.kind === 'paraIndent' && this.hDrag.pageIdx === pageIdx);
+
+    // 본문 영역 = 쪽 여백 안쪽. 드래그 중이면 잡은 △만 마우스 위치로 대체해 배경과 핀이
+    // 함께 움직이게 한다 (라이브 프리뷰).
+    // 핀은 해석된 본문 상자 경계에 선다 — 원본 여백으로 그리면 제본 여백이 있는 문서에서
+    // 글의 시작보다 왼쪽에 서고, 끌어다 맞출수록 본문이 더 밀려 수렴하지 않는다 (#4971).
+    const pageBodyLeft = pageMarginPinX('left', left, width, pageInfo.bodyLeft, zoom);
+    const pageBodyRight = pageMarginPinX('right', left, width, pageInfo.width - pageInfo.bodyRight, zoom);
+    const marginLeft = this.hDrag?.kind === 'pageMarginLeft' ? this.hDrag.x : pageBodyLeft;
+    const marginRight = this.hDrag?.kind === 'pageMarginRight' ? this.hDrag.x : pageBodyRight;
+
+    // The light part is the cell or the column of the caret, or all between the margins.
+    const column = this.caretColumn(pageInfo.columns);
+    const area = !editingContext ? null
+      : this.inCell ? { x: this.cellX, width: this.cellWidth } : column;
+    const areaLeft = area ? left + area.x * zoom : null;
+    const areaRight = area ? left + (area.x + area.width) * zoom : null;
+
+    // 핀 — △ 좌/우는 쪽 여백(PageDef), ▽는 문단 첫 줄 들여쓰기(ParaShape.indent).
+    // 여백의 주인은 쪽 하나다: 같은 축·같은 모양의 핀이 쪽 여백과 문단 여백 두 주인을
+    // 나눠 가지면 어느 쪽이 움직였는지 눈금자만 봐서는 알 수 없다. 문단 좌우 여백은
+    // 문단 모양 대화상자 전용으로 두고, 눈금자 △는 세로 눈금자의 쪽 위/아래 여백 핀과
+    // 같은 소유·같은 커밋 경로(PageDef)를 쓴다.
+    // 한 행에 여러 쪽이 있어도 CanvasView가 고른 활성 페이지 한 쪽만 핀의 소유자가 된다.
+    this.hPageIdx = pageIdx;
+    this.hPageLeft = left;
+    this.hPageDisplayWidth = width;
+    this.hPageGutterPx = pageInfo.marginGutter ?? 0;
+    this.hBindingMirrored = pageInfo.bindingMirrored ?? false;
+    this.hPins.push(
+      { kind: 'pageMarginLeft', x: marginLeft, y: RULER_SIZE },
+      { kind: 'pageMarginRight', x: marginRight, y: RULER_SIZE },
+    );
+
+    // viewport fallback에서는 화면 밖 캐럿의 문단·셀·다단 정보를 다른 페이지 속성처럼
+    // 보이지 않는다. 쪽 여백 핀은 페이지 소유이므로 계속 표시한다.
+    let firstLine: number | null = null;
+    if (this.hasParaInfo && editingContext) {
+      // 문단이 놓인 영역 — 셀 안이면 셀 경계, 다단이면 현재 단 경계, 아니면 본문 영역.
+      // ▽의 기준점이자 ▽가 벗어날 수 없는 범위다.
+      this.hRefLeft = areaLeft ?? pageBodyLeft;
+      this.hRefRight = areaRight ?? pageBodyRight;
+      firstLine = this.hDrag?.kind === 'paraIndent'
+        ? this.hDrag.x
+        : paraIndentPinX(this.hRefLeft, this.paraMarginLeftPx, this.paraIndentPx, zoom);
+      this.hPins.push({ kind: 'paraIndent', x: firstLine, y: 0 });
+    }
+
+    view.page = {
+      left, width, zoom,
+      widthMm: Math.ceil(pageInfo.width / PX_PER_MM),
+      bodyLeft: areaLeft ?? marginLeft,
+      bodyRight: areaRight ?? marginRight,
+      marginLeft, marginRight, firstLine,
+    };
+    return view;
+  }
+
   /** 가로 눈금자 그리기 */
-  private drawHorizontal(dpr: number, scrollX: number): void {
+  private drawHorizontal({ width: canvasW, dpr, page }: HorizontalView): void {
     const ctx = this.hCtx;
     if (!ctx) return;
-    const canvasW = this.hCanvas.width / dpr;
     const canvasH = RULER_SIZE;
 
     ctx.save();
@@ -598,77 +731,22 @@ export class Ruler {
     // Beside the page, the ruler has the color of the area around the page.
     ctx.fillStyle = palette.outside;
     ctx.fillRect(0, 0, canvasW, canvasH);
-
-    // 문서를 닫아도 지난 문서의 핀이 배열에 남아 있으면 hover·드래그가 계속 걸리고,
-    // 커밋이 getPageInfo 로 들어가 던진다.
-    const pageIdx = this.rulerPageIndex();
-    if (pageIdx === null) {
-      this.hPins = [];
+    if (!page) {
       ctx.restore();
       return;
     }
-
-    const zoom = this.viewportManager.getZoom();
-    const pageInfo = this.pageInfoOrNull(pageIdx);
-    if (!pageInfo) {
-      this.hPins = [];
-      ctx.restore();
-      return;
-    }
-
-    // 페이지 화면 좌표 (편집 용지와 정확히 일치)
-    const pageScreenLeft = this.getPageScreenLeft(pageIdx, scrollX);
-    const pageDisplayWidth = pageInfo.width * zoom;
-    const editingContext = hasRulerEditingContext(pageIdx, this.focusedPageIndex)
-      || (this.hDrag?.kind === 'paraIndent' && this.hDrag.pageIdx === pageIdx);
-
-    // 본문 영역 = 쪽 여백 안쪽. 드래그 중이면 잡은 △만 마우스 위치로 대체해 배경과 핀이
-    // 함께 움직이게 한다 (라이브 프리뷰).
-    // 핀은 해석된 본문 상자 경계에 선다 — 원본 여백으로 그리면 제본 여백이 있는 문서에서
-    // 글의 시작보다 왼쪽에 서고, 끌어다 맞출수록 본문이 더 밀려 수렴하지 않는다 (#4971).
-    const bodyLeftPx = pageMarginPinX('left', pageScreenLeft, pageDisplayWidth, pageInfo.bodyLeft, zoom);
-    const bodyRightPx = pageMarginPinX(
-      'right', pageScreenLeft, pageDisplayWidth, pageInfo.width - pageInfo.bodyRight, zoom);
-    const pageLeftPinX = this.hDrag?.kind === 'pageMarginLeft' ? this.hDrag.x : bodyLeftPx;
-    const pageRightPinX = this.hDrag?.kind === 'pageMarginRight' ? this.hDrag.x : bodyRightPx;
 
     ctx.fillStyle = palette.bgMargin;
-    ctx.fillRect(pageScreenLeft, 0, pageDisplayWidth, canvasH);
-
-    if (editingContext && this.inCell) {
-      // 셀 모드: 셀 영역만 본문 톤, 나머지는 여백 톤
-      const cellLeftPx = pageScreenLeft + this.cellX * zoom;
-      const cellRightPx = pageScreenLeft + (this.cellX + this.cellWidth) * zoom;
-      ctx.fillStyle = palette.bgBody;
-      ctx.fillRect(cellLeftPx, 0, cellRightPx - cellLeftPx, canvasH);
-    } else if (editingContext && pageInfo.columns && pageInfo.columns.length > 1) {
-      // 다단 모드: 현재 커서가 위치한 단만 본문 톤으로 표시
-      const cursorX = this.cursorColumnX;
-      let activeCol = 0;
-      for (let i = 0; i < pageInfo.columns.length; i++) {
-        const col = pageInfo.columns[i];
-        if (cursorX >= col.x && cursorX < col.x + col.width) {
-          activeCol = i;
-          break;
-        }
-      }
-      const col = pageInfo.columns[activeCol];
-      const colLeft = pageScreenLeft + col.x * zoom;
-      const colRight = pageScreenLeft + (col.x + col.width) * zoom;
-      ctx.fillStyle = palette.bgBody;
-      ctx.fillRect(colLeft, 0, colRight - colLeft, canvasH);
-    } else {
-      ctx.fillStyle = palette.bgBody;
-      ctx.fillRect(pageLeftPinX, 0, pageRightPinX - pageLeftPinX, canvasH);
-    }
+    ctx.fillRect(page.left, 0, page.width, canvasH);
+    ctx.fillStyle = palette.bgBody;
+    ctx.fillRect(page.bodyLeft, 0, page.bodyRight - page.bodyLeft, canvasH);
 
     // 화면 밀도에 맞춘 mm 눈금 그리기
-    const mmPx = PX_PER_MM * zoom;
-    const pageWidthMm = Math.ceil(pageInfo.width / PX_PER_MM);
-    const scale = resolveRulerScale(zoom);
+    const mmPx = PX_PER_MM * page.zoom;
+    const scale = resolveRulerScale(page.zoom);
     const labelEvery = Math.max(1, Math.round(scale.labelStepMm / scale.tickStepMm));
     const middleEvery = Math.max(1, Math.round(labelEvery / 2));
-    const tickCount = Math.floor(pageWidthMm / scale.tickStepMm);
+    const tickCount = Math.floor(page.widthMm / scale.tickStepMm);
 
     ctx.strokeStyle = palette.tick;
     ctx.fillStyle = palette.text;
@@ -679,14 +757,14 @@ export class Ruler {
 
     for (let tickIndex = 0; tickIndex <= tickCount; tickIndex++) {
       const mm = tickIndex * scale.tickStepMm;
-      const x = pageScreenLeft + mm * mmPx;
+      const x = page.left + mm * mmPx;
 
       // 화면 밖 스킵
       if (x < -10 || x > canvasW + 10) continue;
 
       // The number of centimeters stands in the place of its line. A small zoom shows each fifth or tenth number.
       const label = tickIndex % labelEvery === 0 && mm > 0 ? `${mm / 10}` : '';
-      if (label && isRulerLabelInsidePage(x, ctx.measureText(label).width, pageScreenLeft, pageDisplayWidth)) {
+      if (label && isRulerLabelInsidePage(x, ctx.measureText(label).width, page.left, page.width)) {
         ctx.fillText(label, x, canvasH / 2 + 0.5);
         continue;
       }
@@ -698,72 +776,56 @@ export class Ruler {
       ctx.stroke();
     }
 
-    // 핀 — △ 좌/우는 쪽 여백(PageDef), ▽는 문단 첫 줄 들여쓰기(ParaShape.indent).
-    // 여백의 주인은 쪽 하나다: 같은 축·같은 모양의 핀이 쪽 여백과 문단 여백 두 주인을
-    // 나눠 가지면 어느 쪽이 움직였는지 눈금자만 봐서는 알 수 없다. 문단 좌우 여백은
-    // 문단 모양 대화상자 전용으로 두고, 눈금자 △는 세로 눈금자의 쪽 위/아래 여백 핀과
-    // 같은 소유·같은 커밋 경로(PageDef)를 쓴다.
-    // 한 행에 여러 쪽이 있어도 CanvasView가 고른 활성 페이지 한 쪽만 핀의 소유자가 된다.
-    this.hPins = [];
     ctx.fillStyle = palette.marker;
-
-    this.hPageIdx = pageIdx;
-    this.hPageLeft = pageScreenLeft;
-    this.hPageDisplayWidth = pageDisplayWidth;
-    this.hPageGutterPx = pageInfo.marginGutter ?? 0;
-    this.hBindingMirrored = pageInfo.bindingMirrored ?? false;
-    this.hPins.push(
-      { kind: 'pageMarginLeft', x: pageLeftPinX, y: canvasH },
-      { kind: 'pageMarginRight', x: pageRightPinX, y: canvasH },
-    );
-    this.drawTriangleUp(ctx, pageLeftPinX, canvasH, MARKER_SIZE);
-    this.drawTriangleUp(ctx, pageRightPinX, canvasH, MARKER_SIZE);
-
-    // viewport fallback에서는 화면 밖 캐럿의 문단·셀·다단 정보를 다른 페이지 속성처럼
-    // 보이지 않는다. 쪽 여백 핀은 페이지 소유이므로 계속 표시한다.
-    if (this.hasParaInfo && editingContext) {
-      // 문단이 놓인 영역 — 셀 안이면 셀 경계, 다단이면 현재 단 경계, 아니면 본문 영역.
-      // ▽의 기준점이자 ▽가 벗어날 수 없는 범위다.
-      let refLeft: number;
-      let refRight: number;
-      if (this.inCell) {
-        refLeft = pageScreenLeft + this.cellX * zoom;
-        refRight = pageScreenLeft + (this.cellX + this.cellWidth) * zoom;
-      } else if (pageInfo.columns && pageInfo.columns.length > 1) {
-        let activeCol = 0;
-        for (let i = 0; i < pageInfo.columns.length; i++) {
-          const col = pageInfo.columns[i];
-          if (this.cursorColumnX >= col.x && this.cursorColumnX < col.x + col.width) {
-            activeCol = i;
-            break;
-          }
-        }
-        const col = pageInfo.columns[activeCol];
-        refLeft = pageScreenLeft + col.x * zoom;
-        refRight = pageScreenLeft + (col.x + col.width) * zoom;
-      } else {
-        refLeft = bodyLeftPx;
-        refRight = bodyRightPx;
-      }
-
-      let firstX = paraIndentPinX(refLeft, this.paraMarginLeftPx, this.paraIndentPx, zoom);
-      if (this.hDrag?.kind === 'paraIndent') firstX = this.hDrag.x;
-
-      this.hRefLeft = refLeft;
-      this.hRefRight = refRight;
-      this.hPins.push({ kind: 'paraIndent', x: firstX, y: 0 });
-      this.drawTriangleDown(ctx, firstX, 0, MARKER_SIZE);
-    }
+    this.drawTriangleUp(ctx, page.marginLeft, canvasH, MARKER_SIZE);
+    this.drawTriangleUp(ctx, page.marginRight, canvasH, MARKER_SIZE);
+    if (page.firstLine !== null) this.drawTriangleDown(ctx, page.firstLine, 0, MARKER_SIZE);
 
     ctx.restore();
   }
 
-  /** 세로 눈금자 그리기 — 마지막 편집 focus 페이지의 눈금을 표시 */
-  private drawVertical(dpr: number, scrollY: number): void {
+  /** Finds all that the vertical ruler shows, and keeps the places of its pins. It shows the page of the last edit. */
+  private verticalView(
+    dpr: number, scrollY: number, pageIdx: number | null, pageInfo: PageInfo | null,
+  ): VerticalView {
+    const view: VerticalView = { height: this.vCanvas.height / dpr, dpr, page: null };
+    // 가로 눈금자와 같은 마지막 편집 focus 쪽 한 장만 그린다. 저배율에서 보이는 모든
+    // 페이지의 숫자를 반복하면 세로 눈금자가 다시 한 덩어리로 뭉치고 #6107 focus 계약도 깨진다.
+    this.vPins = [];
+    if (pageIdx === null || !pageInfo) return view;
+
+    const zoom = this.viewportManager.getZoom();
+    // 페이지 상단의 화면 좌표 (scroll-container 뷰포트 기준)
+    const top = this.virtualScroll.getPageOffset(pageIdx) - scrollY;
+
+    // 핀은 자기가 쓰는 여백의 경계에 선다 — 용지 끝에서 marginTop/marginBottom 만큼.
+    // 본문 위 끝(= marginTop + marginHeader)에 그리면 핀 위치와 커밋 값이 머리말만큼
+    // 어긋나, marginTop 이 0 이 되는 자리에서 더 못 올라가고 그 위 머리말 폭은 눈금자로
+    // 손댈 수단이 없었다.
+    const bodyTop = top + pageInfo.marginTop * zoom;
+    const bodyBottom = top + (pageInfo.height - pageInfo.marginBottom) * zoom;
+
+    // 격자 보기: 같은 행의 쪽들이 같은 y를 공유해 핀이 겹친다 (가로 눈금자와 같은 이유).
+    let pins: [number, number] | null = null;
+    if (!this.virtualScroll.isGridMode()) {
+      // 드래그 중이면 잡은 핀만 마우스 위치로 대체 (라이브 프리뷰)
+      const drag = this.vDrag?.pageIdx === pageIdx ? this.vDrag : null;
+      pins = [drag?.kind === 'top' ? drag.y : bodyTop, drag?.kind === 'bottom' ? drag.y : bodyBottom];
+      this.vPins.push({ kind: 'top', y: pins[0], pageIdx }, { kind: 'bottom', y: pins[1], pageIdx });
+    }
+    view.page = {
+      top, zoom, bodyTop, bodyBottom, pins,
+      height: pageInfo.height * zoom,
+      heightMm: Math.ceil(pageInfo.height / PX_PER_MM),
+    };
+    return view;
+  }
+
+  /** 세로 눈금자 그리기 */
+  private drawVertical({ height: canvasH, dpr, page }: VerticalView): void {
     const ctx = this.vCtx;
     if (!ctx) return;
     const canvasW = RULER_SIZE;
-    const canvasH = this.vCanvas.height / dpr;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -772,62 +834,24 @@ export class Ruler {
     // Beside the page, the ruler has the color of the area around the page.
     ctx.fillStyle = palette.outside;
     ctx.fillRect(0, 0, canvasW, canvasH);
-
-    const activePageIdx = this.rulerPageIndex();
-    if (activePageIdx === null) {
-      this.vPins = [];
+    if (!page) {
       ctx.restore();
       return;
     }
 
-    const zoom = this.viewportManager.getZoom();
-    const mmPx = PX_PER_MM * zoom;
-    const scale = resolveRulerScale(zoom);
-    const labelEvery = Math.max(1, Math.round(scale.labelStepMm / scale.tickStepMm));
-    const middleEvery = Math.max(1, Math.round(labelEvery / 2));
-
-    // 가로 눈금자와 같은 마지막 편집 focus 쪽 한 장만 그린다. 저배율에서 보이는 모든
-    // 페이지의 숫자를 반복하면 세로 눈금자가 다시 한 덩어리로 뭉치고 #6107 focus 계약도 깨진다.
-    const pageIdx = activePageIdx;
-    this.vPins = [];
-    // 격자 보기: 같은 행의 쪽들이 같은 y를 공유해 핀이 겹친다 (가로 눈금자와 같은 이유).
-    const gridMode = this.virtualScroll.isGridMode();
-
-    // 페이지 상단의 화면 좌표 (scroll-container 뷰포트 기준)
-    const pageScreenTop = this.virtualScroll.getPageOffset(pageIdx) - scrollY;
-    const pageInfo = this.pageInfoOrNull(pageIdx);
-    if (!pageInfo) {
-      ctx.restore();
-      return;
-    }
-
-    // 핀은 자기가 쓰는 여백의 경계에 선다 — 용지 끝에서 marginTop/marginBottom 만큼.
-    // 본문 위 끝(= marginTop + marginHeader)에 그리면 핀 위치와 커밋 값이 머리말만큼
-    // 어긋나, marginTop 이 0 이 되는 자리에서 더 못 올라가고 그 위 머리말 폭은 눈금자로
-    // 손댈 수단이 없었다.
-    const marginTopPx = pageScreenTop + pageInfo.marginTop * zoom;
-    const marginBottomPx = pageScreenTop + (pageInfo.height - pageInfo.marginBottom) * zoom;
     // The light band is the part of the page between its margins, and the two pins are its ends, as in the horizontal
     // ruler. The header and the footer have no color of their own, because then the pins would be hard to understand.
     ctx.fillStyle = palette.bgMargin;
-    ctx.fillRect(0, pageScreenTop, canvasW, pageInfo.height * zoom);
+    ctx.fillRect(0, page.top, canvasW, page.height);
     ctx.fillStyle = palette.bgBody;
-    ctx.fillRect(0, marginTopPx, canvasW, marginBottomPx - marginTopPx);
-
-    // 드래그 중이면 잡은 핀만 마우스 위치로 대체 (라이브 프리뷰)
-    const topY = this.vDrag?.kind === 'top' && this.vDrag.pageIdx === pageIdx
-      ? this.vDrag.y
-      : marginTopPx;
-    const bottomY = this.vDrag?.kind === 'bottom' && this.vDrag.pageIdx === pageIdx
-      ? this.vDrag.y
-      : marginBottomPx;
-    if (!gridMode) {
-      this.vPins.push({ kind: 'top', y: topY, pageIdx }, { kind: 'bottom', y: bottomY, pageIdx });
-    }
+    ctx.fillRect(0, page.bodyTop, canvasW, page.bodyBottom - page.bodyTop);
 
     // mm 눈금 그리기
-    const pageHeightMm = Math.ceil(pageInfo.height / PX_PER_MM);
-    const tickCount = Math.floor(pageHeightMm / scale.tickStepMm);
+    const mmPx = PX_PER_MM * page.zoom;
+    const scale = resolveRulerScale(page.zoom);
+    const labelEvery = Math.max(1, Math.round(scale.labelStepMm / scale.tickStepMm));
+    const middleEvery = Math.max(1, Math.round(labelEvery / 2));
+    const tickCount = Math.floor(page.heightMm / scale.tickStepMm);
 
     ctx.strokeStyle = palette.tick;
     ctx.fillStyle = palette.text;
@@ -838,7 +862,7 @@ export class Ruler {
 
     for (let tickIndex = 0; tickIndex <= tickCount; tickIndex++) {
       const mm = tickIndex * scale.tickStepMm;
-      const y = pageScreenTop + mm * mmPx;
+      const y = page.top + mm * mmPx;
 
       // 화면 밖 스킵
       if (y < -10 || y > canvasH + 10) continue;
@@ -860,10 +884,10 @@ export class Ruler {
     }
 
     // 위/아래 여백 핀 — 본문 시작(▽)과 끝(△)을 표시한다.
-    if (!gridMode) {
+    if (page.pins) {
       ctx.fillStyle = palette.marker;
-      this.drawTriangleDown(ctx, canvasW / 2, topY, MARKER_SIZE);
-      this.drawTriangleUp(ctx, canvasW / 2, bottomY, MARKER_SIZE);
+      this.drawTriangleDown(ctx, canvasW / 2, page.pins[0], MARKER_SIZE);
+      this.drawTriangleUp(ctx, canvasW / 2, page.pins[1], MARKER_SIZE);
     }
 
     ctx.restore();
@@ -882,5 +906,7 @@ export class Ruler {
     this.hCanvas.removeEventListener('pointermove', this.onHPinHoverBound);
     this.vCanvas.removeEventListener('pointerdown', this.onVPinDownBound);
     this.vCanvas.removeEventListener('pointermove', this.onVPinHoverBound);
+    this.hCanvas.removeEventListener('contextrestored', this.onRestored);
+    this.vCanvas.removeEventListener('contextrestored', this.onRestored);
   }
 }

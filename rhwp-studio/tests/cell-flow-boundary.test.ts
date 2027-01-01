@@ -99,6 +99,15 @@ function depth2Position(charOffset = 0) {
   };
 }
 
+/** The paragraph that the edit names. Only its letters can need a font or a width. */
+function cellParagraph(position) {
+  const { sectionIndex, parentParaIndex, cellPath } = position;
+  const { controlIndex, cellIndex, cellParaIndex } = position;
+  return { sectionIndex, paragraphIndex: parentParaIndex,
+    cellPath: JSON.stringify(cellPath ?? [{ controlIndex, cellIndex, cellParaIndex }]) };
+}
+const FLAT_CELL = cellParagraph(depth1Position());
+
 function mutationResult(cellFlowChanged) {
   return {
     ok: true,
@@ -257,6 +266,7 @@ test('InsertTextCommand effect는 실행별로 한 번만 소비되고 undo에�
     documentPaginationPending: true,
     flowChanged: true,
     paginationCompleted: false,
+    cellParagraph: FLAT_CELL,
   });
   assert.deepEqual(command.consumeTextMutationEffects(), NO_TEXT_MUTATION_EFFECTS);
 
@@ -330,6 +340,7 @@ test('flat 셀 삭제는 deferred effect를 반환하고 undo는 즉시 paginati
     documentPaginationPending: true,
     flowChanged: true,
     paginationCompleted: false,
+    cellParagraph: FLAT_CELL,
   });
   assert.equal(wasm.calls.at(-1).name, 'delete-deferred');
   assert.deepEqual(history.consumeLastExecutionEffects(), NO_TEXT_MUTATION_EFFECTS);
@@ -352,6 +363,7 @@ test('history merge는 이전 effect를 누수하지 않고 redo 때 실제 결�
     documentPaginationPending: true,
     flowChanged: true,
     paginationCompleted: false,
+    cellParagraph: FLAT_CELL,
   });
   assert.deepEqual(history.consumeLastExecutionEffects(), NO_TEXT_MUTATION_EFFECTS);
 
@@ -359,7 +371,7 @@ test('history merge는 이전 effect를 누수하지 않고 redo 때 실제 결�
   history.execute(new InsertTextCommand(depth1Position(1), '2', 1_100), wasm);
   assert.deepEqual(
     history.consumeLastExecutionEffects(),
-    { documentPaginationPending: true, flowChanged: false, paginationCompleted: false },
+    { documentPaginationPending: true, flowChanged: false, paginationCompleted: false, cellParagraph: FLAT_CELL },
     'merged history entry must not inherit the preceding true effect',
   );
 
@@ -369,7 +381,7 @@ test('history merge는 이전 effect를 누수하지 않고 redo 때 실제 결�
   history.redo(wasm);
   assert.deepEqual(
     history.consumeLastExecutionEffects(),
-    { documentPaginationPending: true, flowChanged: true, paginationCompleted: false },
+    { documentPaginationPending: true, flowChanged: true, paginationCompleted: false, cellParagraph: FLAT_CELL },
     'redo must expose its newly calculated mutation result',
   );
 
@@ -383,13 +395,14 @@ test('history merge는 이전 effect를 누수하지 않고 redo 때 실제 결�
   history.redo(wasm);
   assert.deepEqual(
     history.consumeLastExecutionEffects(),
-    { documentPaginationPending: true, flowChanged: false, paginationCompleted: false },
+    { documentPaginationPending: true, flowChanged: false, paginationCompleted: false, cellParagraph: FLAT_CELL },
     'a later redo must replace, not reuse, the preceding true result',
   );
 });
 
 const NESTED_CELL_EFFECTS = {
   documentPaginationPending: true, flowChanged: false, paginationCompleted: false, needsIdleFlush: true,
+  cellParagraph: cellParagraph(depth2Position()),
 };
 
 // Long text and text with a line break keep the immediate path in a nested cell.
@@ -411,6 +424,7 @@ test('insert helper는 depth 1 셀은 deferred로, depth 2 셀은 path deferred�
     documentPaginationPending: true,
     flowChanged: true,
     paginationCompleted: false,
+    cellParagraph: FLAT_CELL,
   });
   assert.equal(wasm.calls.length, 1);
   assert.equal(wasm.calls[0].name, 'deferred');
@@ -432,7 +446,7 @@ test('insert helper는 depth 1 셀은 deferred로, depth 2 셀은 path deferred�
   });
   assert.deepEqual(
     insertTextWithMutationEffects(fallbackWasm, depth1Position(), '1'),
-    IMMEDIATE_TEXT_MUTATION_EFFECTS,
+    { ...IMMEDIATE_TEXT_MUTATION_EFFECTS, cellParagraph: FLAT_CELL },
     'immediate bridge fallback은 deferred pending을 만들지 않아야 한다',
   );
 });
@@ -444,6 +458,7 @@ test('delete helper는 depth 1 셀은 deferred로, depth 2 셀은 path deferred�
     documentPaginationPending: true,
     flowChanged: false,
     paginationCompleted: false,
+    cellParagraph: FLAT_CELL,
   });
   assert.equal(wasm.calls.length, 1);
   assert.equal(wasm.calls[0].name, 'delete-deferred');
@@ -465,7 +480,7 @@ test('delete helper는 depth 1 셀은 deferred로, depth 2 셀은 path deferred�
   });
   assert.deepEqual(
     deleteTextWithMutationEffects(fallbackWasm, depth1Position(1), 1),
-    IMMEDIATE_TEXT_MUTATION_EFFECTS,
+    { ...IMMEDIATE_TEXT_MUTATION_EFFECTS, cellParagraph: FLAT_CELL },
     '구형 WASM bridge fallback은 deferred pending을 만들지 않아야 한다',
   );
 });
@@ -481,6 +496,7 @@ test('depth-1 IME replace는 atomic deferred mutation 한 번만 사용한다', 
       documentPaginationPending: true,
       flowChanged: false,
       paginationCompleted: false,
+      cellParagraph: FLAT_CELL,
     },
   );
   assert.deepEqual(wasm.calls, [{
@@ -498,6 +514,7 @@ test('flow boundary replace effect는 pre-caret flush 신호를 보존한다', (
       documentPaginationPending: true,
       flowChanged: true,
       paginationCompleted: false,
+      cellParagraph: FLAT_CELL,
     },
   );
 });
@@ -523,6 +540,7 @@ test('atomic API fallback 결과는 immediate-completed effect다', () => {
       documentPaginationPending: false,
       flowChanged: false,
       paginationCompleted: true,
+      cellParagraph: FLAT_CELL,
     },
   );
 });

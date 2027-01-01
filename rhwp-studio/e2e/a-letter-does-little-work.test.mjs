@@ -2,7 +2,7 @@
  * A letter that a person types changes one line. This test counts the work that the editor does for it: no ruler, no
  * list of the comments or of the tables of contents, no look at the letters of the other paragraphs, and no second layout.
  * A new line in a cell needs a new layout, and the letter waits for it. Thus the same task does not look for widths
- * again, and it does not make pages that nobody sees.
+ * again, and it does not make pages that nobody sees. The slow part of the first edit is done before the first key.
  * It counts calls and no time, because each computer has another speed.
  */
 import { assert, createNewDocument, runTest, setTestCase } from './helpers.mjs';
@@ -18,7 +18,12 @@ const watch = (page) => page.evaluate((names) => {
   window.__work = {};
   for (const name of names) count(Object.getPrototypeOf(window.__wasm.doc), name);
   const engine = Object.getPrototypeOf(window.__wasm.doc);
-  const { flushDeferredPagination: flush, getPageOverlayImages: images } = engine;
+  const { flushDeferredPagination: flush, getPageOverlayImages: images, prepareFirstEdit: prepare } = engine;
+  window.__prepared = [];
+  engine.prepareFirstEdit = function (section, inObject) {
+    window.__prepared.push(`${section} ${inObject}`);
+    return prepare.call(this, section, inObject);
+  };
   let inTask = false;
   window.__lines = 0;
   engine.flushDeferredPagination = function (...args) {
@@ -70,6 +75,9 @@ runTest('A letter does little work', async ({ page }) => {
     setTestCase(`Letters in ${name}`);
     await page.evaluate((at) => { window.__inputHandler.moveCursorTo(at); window.__inputHandler.focus(); }, place);
     await settle(page);
+    await rest(page);
+    const prepared = await page.evaluate(() => window.__prepared.splice(0));
+    assert(prepared.includes(`0 ${name === 'a cell'}`), `the engine prepares the first edit before it: ${prepared.join(', ') || 'no'}`);
     await type(page, 'x');
     await rest(page);
     await work(page);

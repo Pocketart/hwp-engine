@@ -1144,6 +1144,12 @@ export class WasmBridge {
       : false;
   }
 
+  /** Does one step of the work that the next edit of the section needs. True: there is one more step. */
+  prepareFirstEdit(section: number, inObject: boolean): boolean {
+    const doc = this.doc as unknown as { prepareFirstEdit?: (section: number, inObject: boolean) => boolean } | null;
+    return doc?.prepareFirstEdit?.(section, inObject) ?? false;
+  }
+
   flushDeferredPagination(): DeferredPaginationResult {
     if (!this.doc) throw new Error('No document is open');
     const d = this.doc as unknown as { flushDeferredPagination?: () => string };

@@ -70,6 +70,7 @@ import { DeferredPaginationRunner } from './deferred-pagination-runner';
 import { tableObjectClipboardTarget } from './table-object-clipboard-target';
 import { clearObjectEditingPage } from './object-selection-page';
 import { showInitialCaretAndPublishFocus } from './initial-caret-focus';
+import { FirstEditPreparation } from './first-edit-preparation';
 import { CaretLayoutReveal } from './caret-layout-reveal';
 import { emitHeaderFooterModeChanged } from './header-footer-mode';
 import { CellBlockLetterImeGuard } from '@/command/contextual-shortcut';
@@ -371,6 +372,7 @@ export class InputHandler {
   private deferredPaginationPending = false;
   private deferredPaginationNeedsIdleFlush = false;
   private readonly deferredPaginationRunner: DeferredPaginationRunner;
+  private readonly firstEdit: FirstEditPreparation;
   private rawTextMutationEffects = new TextMutationEffectAccumulator();
   private pendingTextEditDamage: TextMutationEffects | null = null;
   /** The last edit changed only the text of this paragraph. The layout after it needs no other new widths. */
@@ -619,6 +621,14 @@ export class InputHandler {
       (result) => this.completeResumablePagination(result.pageCount),
       () => this.fallbackFromResumablePagination(),
     );
+    this.firstEdit = new FirstEditPreparation(
+      ({ section, inObject }) => this.wasm.prepareFirstEdit(section, inObject),
+      () => {
+        if (this.wasm.pageCount === 0) return null;
+        const at = this.cursor.getPosition();
+        return { section: at.sectionIndex, inObject: at.parentParaIndex !== undefined || at.isTextBox === true };
+      },
+    );
 
     // Hidden input 요소 생성
     // iOS WebKit에서는 <textarea>로 composition 이벤트가 발생하지 않으므로
@@ -769,6 +779,10 @@ export class InputHandler {
         }
       });
     });
+    for (const name of ['document-changed', 'document-view-changed', 'renderer-selection-changed']) {
+      eventBus.on(name, () => this.firstEdit.pagesChanged());
+    }
+    eventBus.on('cursor-rect-updated', () => this.firstEdit.caretMoved());
     eventBus.on('create-new-document', () => {
       this.clearTableResizeRuntimeCache();
     });
@@ -4956,6 +4970,7 @@ export class InputHandler {
     this.tableHandleDragState = null;
     this.stopTextSelectionDragAutoScroll();
     this.pointerHover?.dispose();
+    this.firstEdit?.dispose();
     this.cancelDeferredPaginationFlush();
     this.deferredPaginationRunner.cancel();
     this.deferredPaginationPending = false;

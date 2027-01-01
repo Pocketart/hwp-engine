@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 
 use super::sort_order::{field_of, fields_of, SortKind, SortOptions, SortValue};
-use super::text_table::{Separator, TextRange};
+use super::text_table::{has_objects, Separator, TextRange};
 use crate::document_core::queries::bookmark_query::BookmarkPlace;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
@@ -245,7 +245,7 @@ impl DocumentCore {
         (text.column_type, text.raw_break_type) = Default::default();
         lines[0] = text;
         let mut sorted: Vec<Paragraph> = order.iter().map(|&from| lines[from].clone()).collect();
-        if top.controls.is_empty() {
+        if !has_objects(&top) {
             (sorted[0].column_type, sorted[0].raw_break_type) =
                 (top.column_type, top.raw_break_type);
         } else {

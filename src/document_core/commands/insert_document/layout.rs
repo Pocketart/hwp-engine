@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use super::{Lines, NewPart, Step};
+use crate::document_core::commands::object_ops::NoteCount;
 use crate::document_core::queries::bookmark_query::{child_lists, BookmarkPlace};
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
@@ -95,7 +96,7 @@ impl DocumentCore {
         for section in changed.clone() {
             let notes = &self.document.sections[section].section_def.footnote_shape;
             if section == place.section || notes.numbering != FootnoteNumbering::Continue {
-                self.number_footnotes(section);
+                self.number_footnotes(section, NoteCount::Numbers);
             }
         }
 
@@ -136,7 +137,7 @@ impl DocumentCore {
         }
         self.rebuild_derived_state();
         for section in changed {
-            self.refresh_footnotes_of_pages(section);
+            self.refresh_footnotes_of_pages(section, NoteCount::Numbers);
         }
     }
 

@@ -151,7 +151,7 @@ fn cut_line(mut line: Paragraph, separator: &Separator, keep: bool) -> Vec<Parag
         }
     }
     // A separator at the end of the line starts no cell.
-    if (cells.first()).is_some_and(|last| last.text.is_empty() && last.controls.is_empty()) {
+    if (cells.first()).is_some_and(|last| last.text.is_empty() && !has_objects(last)) {
         cells.remove(0);
     }
     cells.push(line);
@@ -159,20 +159,37 @@ fn cut_line(mut line: Paragraph, separator: &Separator, keep: bool) -> Vec<Parag
     cells
 }
 
-/// The lines of a diagram: the lines between the rows are gone, and the lines at both sides too.
+/// A paragraph without text can have an object, a setting or the end of a field.
+pub(super) fn has_objects(paragraph: &Paragraph) -> bool {
+    !paragraph.controls.is_empty() || !paragraph.orphan_field_ends.is_empty()
+}
+
+/// The lines of a diagram: the lines between the rows are gone, and the lines at both sides too. A paragraph with an
+/// object is always a row. An object outside the lines goes into the cell beside it.
 fn cut_diagram(lines: Vec<Paragraph>) -> Vec<Vec<Paragraph>> {
-    let has_text = |line: &Paragraph| line.text.chars().any(|c| !is_line(c) && c != ' ');
+    let is_row =
+        |line: &Paragraph| has_objects(line) || line.text.chars().any(|c| !is_line(c) && c != ' ');
     let mut rows = Vec::new();
-    for line in lines.into_iter().filter(has_text) {
+    for line in lines.into_iter().filter(is_row) {
         let text: Vec<char> = line.text.chars().collect();
         let starts = text.iter().find(|c| **c != ' ').copied();
         let ends = text.iter().rev().find(|c| **c != ' ').copied();
+        let count = Separator::Lines.find(&text).len();
         let mut cells = cut_line(line, &Separator::Lines, false);
+        // A line directly at the end of the text has no cell after it.
+        let has_end = cells.len() > count && ends.is_some_and(is_vertical_line);
         if cells.len() > 1 && starts.is_some_and(is_vertical_line) {
-            cells.remove(0);
+            let mut outside = cells.remove(0);
+            if has_objects(&outside) {
+                outside.merge_from(&cells[0]);
+                cells[0] = outside;
+            }
         }
-        if cells.len() > 1 && ends.is_some_and(is_vertical_line) {
-            cells.pop();
+        if cells.len() > 1 && has_end {
+            let outside = cells.pop().unwrap_or_default();
+            if let (Some(last), true) = (cells.last_mut(), has_objects(&outside)) {
+                last.merge_from(&outside);
+            }
         }
         rows.push(cells);
     }
@@ -219,7 +236,7 @@ impl DocumentCore {
         if columns > MAX_COLUMNS {
             return Err(invalid("The selection has too many columns for a table"));
         }
-        if before.text.is_empty() && after.text.is_empty() {
+        if logical_paragraph_length(&before) + logical_paragraph_length(&after) == 0 {
             self.clear_format(&mut before);
         }
         let width = self.width_for_table(place)?;
@@ -298,8 +315,8 @@ impl DocumentCore {
             let mut first = lines.remove(0);
             first.column_type = host.column_type;
             first.raw_break_type = host.raw_break_type;
-            // The settings of a section or of columns stay before the text.
-            if !host.controls.is_empty() {
+            // The settings of a section or of columns, and the end of a field, stay before the text.
+            if has_objects(&host) {
                 host.para_shape_id = first.para_shape_id;
                 host.style_id = first.style_id;
                 host.merge_from(&first);
@@ -371,11 +388,12 @@ impl DocumentCore {
         let mut lines = vec![line];
         lines.extend_from_slice(&list[first + 1..last]);
         let mut line = list[last].clone();
-        let after = line.split_at_with_marks(range.end);
-        // The caret at the start of a line selects nothing of it.
-        if range.end > 0 {
-            lines.push(line);
+        // The caret at the start of a line selects nothing of it. A header or another setting there stays with the line.
+        if range.end == 0 {
+            return Ok((before, lines, line));
         }
+        let after = line.split_at_with_marks(range.end);
+        lines.push(line);
         Ok((before, lines, after))
     }
 

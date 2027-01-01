@@ -31,11 +31,11 @@ function endOf(place: ControlPlace, section: number, para: number, charOffset: n
   return { sectionIndex: section, paragraphIndex: 0, charOffset, parentParaIndex: place.para, cellPath, ...cellPath[0] };
 }
 
-/** Asks for a HWP or HWPX file. `use` runs only if the user chooses one. */
+/** Asks for a HWP, HWPX or HWPML file. `use` runs only if the user chooses one. */
 function chooseDocumentFile(use: (file: File) => void): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = '.hwp,.hwpx';
+  input.accept = '.hwp,.hwpx,.hml';
   input.onchange = () => {
     const file = input.files?.[0];
     if (file) use(file);

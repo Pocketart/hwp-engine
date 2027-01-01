@@ -25,6 +25,7 @@ mod shape;
 mod table;
 mod table_creation;
 
+pub(crate) use footnote_shape::NoteCount;
 pub(crate) use picture_place::{height_of_lines, PictureCellHeights};
 pub use table_creation::{TableColumnWidths, TableCreationOptions};
 

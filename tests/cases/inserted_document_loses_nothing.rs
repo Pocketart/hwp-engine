@@ -1,5 +1,6 @@
 //! `문서 끼워 넣기` loses no text, no format, no number, no picture, no comment and no reference.
 #![cfg(not(target_arch = "wasm32"))]
+use rhwp::model::control::Control;
 use rhwp::wasm_api::HwpDocument;
 use serde_json::{json, Value};
 
@@ -125,6 +126,46 @@ fn each_option_keeps_everything() {
             "pages" => in_section as u64 == section,
             _ => (start..=para).contains(&(in_para as u64)),
         });
+    }
+}
+
+/// The letter before the number of each footnote in the text.
+fn letters_of_notes(doc: &mut HwpDocument, new: Option<char>) -> Vec<char> {
+    let sections = doc.document_mut().sections.iter_mut();
+    let paragraphs = sections.flat_map(|section| &mut section.paragraphs);
+    let mut letters = Vec::new();
+    for control in paragraphs.flat_map(|para| &mut para.controls) {
+        if let Control::Footnote(note) = control {
+            if let Some(letter) = new {
+                note.before_decoration_letter = letter as u16;
+            }
+            letters.push(char::from_u32(note.before_decoration_letter.into()).unwrap());
+        }
+    }
+    letters
+}
+
+/// A note can have other letters around its number than the notes of its section. A count changes only the numbers.
+#[test]
+fn the_notes_keep_the_letters_around_their_numbers() {
+    for keep in ["nothing", "styles", "pages"] {
+        let [mut doc, mut part] = [rich(), rich()];
+        let old = letters_of_notes(&mut doc, Some('['));
+        let new = letters_of_notes(&mut part, Some('<'));
+        assert!(!old.is_empty() && old.len() == new.len());
+        let data = part.export_hwpx_native().unwrap();
+        let place = middle(&doc);
+        insert(&mut doc, &place, 0, keep, &data);
+        let mut all = letters_of_notes(&mut doc, None);
+        all.sort();
+        assert_eq!(
+            all,
+            ["<".repeat(new.len()), "[".repeat(old.len())]
+                .concat()
+                .chars()
+                .collect::<Vec<_>>(),
+            "{keep}"
+        );
     }
 }
 

@@ -2062,18 +2062,19 @@ impl LayoutEngine {
         let cell_index = table_cell_ref.map(|(ci, _, _)| ci);
         let cell_para_index = table_cell_ref.map(|(_, cpi, _)| cpi);
         let outer_table_control_index = table_cell_ref.map(|(_, _, otci)| otci);
-        // 표 셀 도형은 상위 경로 대신 table_cell_ref로 온다(#1138). 글상자 글의 경로는 그 셀부터
-        // 시작해야 커서·히트·경로 편집 API가 같은 문단을 가리킨다.
-        let textbox_parent_path: Vec<CellPathEntry> = match table_cell_ref {
-            Some((cell_idx, cell_para_idx, outer_ctrl)) if parent_cell_path.is_empty() => {
-                vec![CellPathEntry {
-                    control_index: outer_ctrl,
-                    cell_index: cell_idx,
-                    cell_para_index: cell_para_idx,
-                    text_direction: 0,
-                }]
-            }
-            _ => parent_cell_path.to_vec(),
+        // A shape in a cell comes with `table_cell_ref`, and not with the path above it. `table_cell_ref` has only the last
+        // table. If this table is in a cell, `edit_source` has all tables. The path of the text in the box needs all of
+        // them, so that the cursor, a click and an edit find the same paragraph.
+        let textbox_parent_path: Vec<CellPathEntry> = match (table_cell_ref, edit_source) {
+            _ if !parent_cell_path.is_empty() => parent_cell_path.to_vec(),
+            (Some(_), Some((_, _, context))) if context.path.len() > 1 => context.path.clone(),
+            (Some((cell_index, cell_para_index, control_index)), _) => vec![CellPathEntry {
+                control_index,
+                cell_index,
+                cell_para_index,
+                text_direction: 0,
+            }],
+            (None, _) => Vec::new(),
         };
 
         // 회전/대칭이 있으면 current 크기로 중앙 배치

@@ -1,4 +1,4 @@
-//! A new, changed or deleted table or picture gives work only for its own paragraph and for paragraphs that move.
+//! A new, changed or deleted table, picture or table of contents gives work only for its own paragraph and for paragraphs that move.
 //! The other tables of a long document keep their measurements. The oracle for the pages is a full layout.
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -6,7 +6,9 @@ use random_edits::{full, is_same, page};
 use rhwp::diagnostics::perf_counters::{
     thread_body_paragraphs_composed, thread_tables_measured, WorkCounters,
 };
+use rhwp::document_core::ContentsOptions;
 use rhwp::model::control::Control;
+use rhwp::model::style::HeadType;
 use rhwp::DocumentCore;
 
 #[path = "../../measure/random_edits.rs"]
@@ -238,4 +240,70 @@ fn a_picture_in_the_text_of_different_documents() {
         doc.end_batch_native().unwrap();
         assert_full_layout(&doc, &format!("{path}: pictures in a batch"));
     }
+}
+
+#[test]
+fn a_table_of_contents_in_a_long_document() {
+    let mut doc = open("samples/issue8483/report.hwp");
+    let all = ContentsOptions {
+        tables: true,
+        pictures: true,
+        equations: true,
+        ..ContentsOptions::default()
+    };
+    // The first section has the cover, and the third one has most of the text. The first edit leaves the saved layout of
+    // a section. Then the engine measures all its tables one time.
+    doc.insert_text_native(2, 0, 0, "새").unwrap();
+    for section in [0, 2] {
+        let mut lines = 0;
+        let [composed, tables] = work(&mut doc, |doc| {
+            let made = doc
+                .create_table_of_contents_native(section, 0, 0, &all)
+                .unwrap();
+            lines = (made.end_para - made.para) as u64;
+        });
+        assert!(
+            composed <= lines + 50,
+            "{lines} lines compose {composed} of 1,400 paragraphs"
+        );
+        assert_eq!(tables, 0, "a table of contents measures no table");
+        assert_full_layout(&doc, "a new table of contents");
+    }
+
+    let shapes = &doc.document().doc_info.para_shapes;
+    let headings: Vec<usize> = doc.document().sections[2]
+        .paragraphs
+        .iter()
+        .enumerate()
+        .filter(|(_, paragraph)| {
+            let shape = &shapes[paragraph.para_shape_id as usize];
+            let listed = shape.head_type == HeadType::Outline && shape.para_level < 3;
+            listed && paragraph.text.chars().count() > 2
+        })
+        .map(|(index, _)| index)
+        .collect();
+    let heading = headings[headings.len() / 2];
+    let field = doc.tables_of_contents_native()[1].field_id;
+    let update = |doc: &mut DocumentCore, changed: usize, added: usize| {
+        work(doc, |doc| {
+            let report = doc.update_table_of_contents_native(field).unwrap();
+            assert_eq!(
+                (report.changed, report.added.len()),
+                (changed, added),
+                "{report:?}"
+            );
+        })
+    };
+    assert_eq!(update(&mut doc, 0, 0), [0, 0], "no change");
+    doc.insert_text_native(2, heading, 1, "새").unwrap();
+    assert_eq!(update(&mut doc, 1, 0), [1, 0], "another text");
+    assert_full_layout(&doc, "another text");
+    doc.split_paragraph_native(2, heading, 1, None).unwrap();
+    // The next heading gets another number.
+    let [composed, tables] = update(&mut doc, 2, 1);
+    assert!(
+        composed <= 230 && tables == 0,
+        "one more line: {composed} of 1,400 paragraphs, {tables} tables"
+    );
+    assert_full_layout(&doc, "one more line");
 }

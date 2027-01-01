@@ -198,7 +198,7 @@ impl ComposedTextRun {
     }
 }
 
-mod auto_number_projection;
+pub(crate) mod auto_number_projection;
 mod conjoining_jamo;
 pub(crate) use auto_number_projection::keep_label_out_of_symbol_slot;
 pub(crate) use auto_number_projection::label as auto_number_label;

@@ -982,6 +982,13 @@ impl Paragraph {
         positions
     }
 
+    /// The last place of a split: the letters and the objects in the line.
+    pub(crate) fn split_end(&self) -> usize {
+        let objects = self.controls.iter();
+        let objects = objects.filter(|control| Self::occupies_split_slot(control));
+        self.text.chars().count() + objects.count()
+    }
+
     fn split_text_pos_for_logical_offset(
         &self,
         logical_offset: usize,
@@ -1521,6 +1528,21 @@ impl Paragraph {
             seg.text_start = seg.text_start.saturating_sub(released);
         }
         self.char_count = self.char_count.saturating_sub(released);
+    }
+
+    /// The number of this paragraph in the document. Links and cross references to a heading use it. `None` if the
+    /// paragraph has none: Hancom's program writes 0 or 0x80000000 for many paragraphs.
+    pub fn instance_id(&self) -> Option<u32> {
+        let raw = self.raw_header_extra.get(6..10)?;
+        let id = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+        (id != 0 && id != 0x8000_0000).then_some(id)
+    }
+
+    pub fn set_instance_id(&mut self, id: u32) {
+        if self.raw_header_extra.len() < 10 {
+            self.raw_header_extra.resize(10, 0);
+        }
+        self.raw_header_extra[6..10].copy_from_slice(&id.to_le_bytes());
     }
 
     /// 구역 첫 자리에 들어서는 문단(`self`)이 밀려난 옛 첫 문단에서 구역 시작을 넘겨받는다.
@@ -3642,6 +3664,28 @@ impl Paragraph {
             after_inline_control,
             None,
         )
+    }
+
+    /// [`Self::replace_text_keeping_slots`] for text inside a field: the new text has the letters of the old one, also
+    /// at the end of the field.
+    pub(crate) fn replace_field_text(
+        &mut self,
+        start: usize,
+        count: usize,
+        text: &str,
+        field: Option<usize>,
+    ) {
+        let letters = self.char_shape_id_at(start).filter(|_| count > 0);
+        self.replace_text_keeping_slots(start, count, text, field, false);
+        let end = start + text.chars().count();
+        if let Some(char_shape_id) = letters.filter(|_| end > start) {
+            let run = CharShapeRun {
+                start_offset: start,
+                end_offset: end,
+                char_shape_id,
+            };
+            self.restore_char_shape_runs(start, end, &[run]);
+        }
     }
 
     pub(crate) fn replace_text_at_control_boundary(

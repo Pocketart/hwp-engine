@@ -209,10 +209,7 @@ pub(super) fn apply(
     ti: usize,
     bands: Bands,
 ) -> Result<(), HwpError> {
-    let mut ids = Allocator {
-        used: used_instance_ids(doc),
-        next: 1,
-    };
+    let mut ids = Allocator::new(used_instance_ids(doc));
     let source = ids.id()?;
     let Control::Table(t) = &mut parent.controls[ti] else {
         return Err(error());

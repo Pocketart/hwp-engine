@@ -15,6 +15,7 @@ import { collectHostFontRequests, resolveUsedHostFonts } from './host-font-reque
 import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric-session';
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
+import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
 import { memoAnchorMatchesTarget, type MemoAnchor } from './memo';
@@ -5196,6 +5197,25 @@ export class WasmBridge {
       const json = (this.doc as any).renameBookmark(sec, para, ctrlIdx, newName);
       return typeof json === 'string' ? JSON.parse(json) : json;
     } catch (e) { return { ok: false, error: String(e) }; }
+  }
+
+  // The table of contents
+
+  getTablesOfContents(): TableOfContentsInfo[] {
+    if (!this.doc) return [];
+    return JSON.parse(this.doc.getTablesOfContents());
+  }
+
+  /** Puts a table of contents at a place in the text. `offset` is the same place as for `splitParagraph`. */
+  createTableOfContents(section: number, para: number, offset: number, options: TableOfContentsOptions = {}): TableOfContentsResult {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.createTableOfContents(JSON.stringify({ section, para, offset, options })));
+  }
+
+  /** Makes the lines and the page numbers correct again. The place, the format and other text stay. */
+  updateTableOfContents(fieldId: number): TableOfContentsResult {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.updateTableOfContents(fieldId));
   }
 
 }

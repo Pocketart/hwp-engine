@@ -21,6 +21,7 @@ use crate::model::control::Control;
 use crate::model::document::{
     Document, HWP3_ORIGIN_HWPX_MARKER_PATH, HWP5_ORIGIN_HWPX_MARKER_PATH,
 };
+use crate::model::paragraph::Paragraph;
 use crate::serializer::content_loss::{ContentLossReport, SerializedFormat};
 use crate::serializer::SerializeError;
 
@@ -166,8 +167,10 @@ pub struct SerializeContext {
     /// `render_runs`의 호출 스코프에서만 사용하며, 중첩 문단 종료 시 부모 상태를 복원한다.
     pub(crate) para_page_num_pos_emitted: Option<bool>,
     pub(super) native_hwpx_source: bool,
-    /// 문서 전역 문단 ID 카운터 — `<hp:p id="...">` 에 발급한다.
+    /// The next `<hp:p id="...">` of a paragraph that no link names.
     para_id_counter: u32,
+    /// The numbers of paragraphs and objects that a link or a cross reference names.
+    linked_ids: std::collections::BTreeSet<u32>,
     /// The next paragraph is the empty copy that a split of a cell made. Its number stays 0, because the
     /// layout recognizes the split by this number.
     pub(super) next_paragraph_is_split_copy: bool,
@@ -239,7 +242,8 @@ impl Default for SerializeContext {
             chart_entries: Vec::new(),
             para_page_num_pos_emitted: Some(false),
             native_hwpx_source: false,
-            para_id_counter: 0,
+            para_id_counter: crate::model::identity::FIRST_NEW_ID,
+            linked_ids: Default::default(),
             next_paragraph_is_split_copy: false,
             generated_hyperlink_id: u32::MAX,
             sub_list_depth: 0,
@@ -354,6 +358,10 @@ impl SerializeContext {
         // `register_border_fills_in_paragraphs` 참조, `table_extract::collect_from_paragraph`
         // 와 같은 위상의 재귀).
         for sec in &doc.sections {
+            collect_linked_ids(&mut ctx.linked_ids, &sec.paragraphs, storage)?;
+            for master in &sec.section_def.master_pages {
+                collect_linked_ids(&mut ctx.linked_ids, &master.paragraphs, storage)?;
+            }
             register_border_fills_in_paragraphs(&mut ctx, &sec.paragraphs, 0)?;
             for master in &sec.section_def.master_pages {
                 register_border_fills_in_paragraphs(&mut ctx, &master.paragraphs, 0)?;
@@ -757,11 +765,23 @@ impl SerializeContext {
         }
     }
 
-    /// 문서 전역 문단 ID를 하나 발급하고 카운터를 증가시킨다.
+    /// Gives a new number for a paragraph. It is never a number that a link names.
     pub fn next_para_id(&mut self) -> u32 {
+        while self.linked_ids.contains(&self.para_id_counter) {
+            self.para_id_counter += 1;
+        }
         let id = self.para_id_counter;
         self.para_id_counter += 1;
         id
+    }
+
+    /// The `id` of `<hp:p>`. A paragraph that a table of contents or a cross reference names keeps its number, because
+    /// this number is the target of the link.
+    pub fn paragraph_id(&mut self, paragraph: &Paragraph) -> u32 {
+        paragraph
+            .instance_id()
+            .filter(|id| self.linked_ids.contains(id))
+            .unwrap_or_else(|| self.next_para_id())
     }
 
     /// [Issue #1933] 스타일 목록 밖 styleIDRef 를 기본 스타일(0)로 강등한다.
@@ -778,6 +798,25 @@ impl SerializeContext {
             0
         }
     }
+}
+
+/// Collects the numbers in the commands `?#<number>;...` of all fields.
+fn collect_linked_ids<S: crate::storage::Storage>(
+    ids: &mut std::collections::BTreeSet<u32>,
+    paragraphs: &[Paragraph],
+    storage: &S,
+) -> Result<(), SerializeError>
+where
+    S::Error: std::fmt::Display,
+{
+    use crate::model::identity::walk::{walk_ref, RefNode};
+    walk_ref(paragraphs, storage, |node| {
+        if let RefNode::Control(crate::model::control::Control::Field(field)) = node {
+            ids.extend(crate::model::hyperlink::command_object_id(&field.command));
+        }
+        Ok(())
+    })
+    .map_err(context_error)
 }
 
 /// 재귀 스캔 최대 깊이 — `table_extract::MAX_NEST_DEPTH` 와 같은 값.

@@ -34,9 +34,77 @@ const pair = (values) => {
 }
 const pages = (count) => `${count} pages`
 
+/** Counts of faults. The smaller one is bold when the difference is more than 5 %. */
+const fewer = ([a, b]) => `${whole(a)} → ${b < a * 0.95 ? `**${whole(b)}**` : whole(b)}`
+const whole = (value) => value.toLocaleString('en-US')
+const part = (value, of) => `${whole(value)} (${((100 * value) / of).toFixed(1)} %)`
+
+/** What the pages do not show, and what a save changes. */
+function correctnessTables({ seconds, types, simple, amounts, undo, hancom }) {
+  const kinds = ['letters', 'numbers', 'objects', 'formats', 'documents']
+  const row = (name, step) => [name, ...kinds.map((kind) => fewer(step[kind]))]
+  const saved = (name, find) => [name, ...['hwpx', 'hwp'].map((format) => fewer(find(types[format])))]
+  const correct = (name, list) => {
+    const all = list.map((key) => hancom[key]).filter(Boolean)
+    const documents = all.reduce((sum, one) => sum + one.documents, 0)
+    return [name, whole(documents), ...[0, 1].map((e) => part(all.reduce((sum, one) => sum + one.correct[e], 0), documents))]
+  }
+  const pdfs = ['public', 'stress', 'functions']
+  const { edited } = hancom
+  const own = types['samples of rhwp']
+  const [lines, wrong] = [pdfs.reduce((sum, key) => sum + hancom[key].lines, 0), [0, 1].map((e) => pdfs.reduce((sum, key) => sum + hancom[key]['wrong lines'][e], 0))]
+  const counts = (name, values) => [name, ...values.map((value, e) => (e === 1 && value < values[0] * 0.95 ? `**${whole(value)}**` : whole(value)))]
+  return {
+    'correctness-short': table(['', 'rhwp', 'rocket-hwp'], [
+      counts(`Letters that nobody can see after simple edits, of ${whole(simple.has.letters)}`, simple.edited.letters),
+      counts(`Letters that nobody can see after edits of all types, of ${whole(types.has.letters)}`, types.edited.letters),
+      counts(`Whole numbers that nobody can see after them, of ${whole(types.has.numbers)}`, types.edited.numbers),
+      counts(`Pages that show something else after a save as HWPX, of ${whole(types.pages)}`, types.hwpx['other pages']),
+      counts(`Amounts in a wrong cell after a save, of ${whole(amounts.cells)}`, amounts.hwpx.map((one, e) => one + amounts.hwp[e]))]),
+    'correctness-documents': table(['Documents', 'rhwp', 'rocket-hwp'], [
+      ['Finished with the same edits. The other tables count only these', whole(types.same), whole(types.same)],
+      ['Finished, but the other engine made other edits or did not finish', ...[0, 1].map((e) => whole(types.documents - types.same - types['too long'][e] - types.stopped[e] - types.refused[e]))],
+      [`Needed more than ${seconds} seconds of processor time`, ...types['too long'].map(whole)],
+      ['Stopped the engine', ...types.stopped.map(whole)],
+      ['Not opened, because they have a password', ...types.refused.map(whole)]]),
+    'correctness-pages': table(['What nobody can see', 'Letters', 'Numbers', 'Objects', 'Formats', 'Documents'], [
+      row('Right after the opening', types.opened),
+      row(`The same, only in the ${whole(own.documents)} samples that rhwp has`, own.opened),
+      row('After edits with text of all types', types.edited),
+      row('The same, only in the samples that rhwp has', own.edited),
+      row('After simple edits', simple.edited),
+      row('After these edits of all types, a save as HWPX and a new opening', types.hwpx),
+      row('The same with HWP', types.hwp)]),
+    'correctness-saves': table(['After a save and a new opening', 'HWPX', 'HWP'], [
+      saved(`Pages that show something else, of ${whole(types.pages)}`, (x) => x['other pages']),
+      saved('Documents with such a page', (x) => x['documents with other pages']),
+      saved('Letters that the file does not have', (x) => x['lost letters']),
+      saved('Objects that the file does not have', (x) => x['lost objects']),
+      saved('Parts of a document at another place', (x) => x['parts at another place']),
+      saved('Documents with another property of a paragraph, a cell or an object', (x) => x['documents with other parts'])]),
+    'correctness-cells': table([`Another amount in each of ${whole(amounts.cells)} cells of ${whole(amounts.documents)} documents`, 'rhwp', 'rocket-hwp'], [
+      ['On a page in another cell', ...amounts['on a page'].map(whole)],
+      ['In another cell after a save as HWPX', ...amounts.hwpx.map(whole)], ['In another cell after a save as HWP', ...amounts.hwp.map(whole)],
+      ['Wrong after a new or deleted row or column', ...amounts['wrong commands'].map((wrong, e) => `${whole(wrong)} of ${whole(amounts.commands[e])}`)]]),
+    'correctness-undo': table([`One undo after each of ${whole(undo.edits)} edits`, 'rhwp', 'rocket-hwp'], [
+      ['The pages are not those of before', ...undo['other pages'].map(whole)], ['The document is not that of before', ...undo['other parts'].map(whole)]]),
+    'correctness-hancom': table(['The same as Hancom\'s program', 'Documents', 'rhwp', 'rocket-hwp'], [
+      correct('Number of pages, samples with a PDF', ['samples with a PDF']),
+      correct('Number of pages, in HWP for Mac', ['HWP for Mac']),
+      correct('The same after one letter at the start', ['HWP for Mac, after one letter']),
+      correct('Number of pages, public documents, large documents and all functions', pdfs),
+      correct('The same after a save as HWP', pdfs.map((key) => `${key}, after a save as HWP`)),
+      correct('The same after a save as HWPX', pdfs.map((key) => `${key}, after a save as HWPX`)),
+      [`Lines on the correct page, of ${whole(lines)}`, '–', ...wrong.map((count) => part(lines - count, lines))],
+      correct('Number of pages, documents with edits', ['edited']),
+      [`Characters on no page, of ${whole(edited.characters)} in these documents`, '–', ...edited['on no page'].map(whole)],
+      [`Characters on another page, of ${whole(edited.characters)}`, '–', ...edited['on another page'].map(whole)]]),
+  }
+}
+
 /** All tables for the results of these cases, with their names. */
-export function tablesOf({ speed, program, formats, batch }) {
-  const tables = {}
+export function tablesOf({ speed, program, formats, batch, correctness }) {
+  const tables = correctness ? correctnessTables(correctness) : {}
   const hancom = read('hancom-mac.json').documents
   const theirs = (one, key) => (hancom[one.file]?.[key] ? show(median(hancom[one.file][key])) : '–')
   /** The middle value of each program for a document. */
@@ -117,7 +185,7 @@ export function tablesOf({ speed, program, formats, batch }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const tables = tablesOf(Object.fromEntries(['speed', 'program', 'formats', 'batch'].map((name) => [name, read(`${name}.json`)])))
+  const tables = tablesOf(Object.fromEntries(['speed', 'program', 'formats', 'batch', 'correctness'].map((name) => [name, read(`${name}.json`)])))
   const check = process.argv.includes('--check')
   const used = new Set()
   for (const name of ['README.md', 'docs/BENCHMARKS.md']) {

@@ -9219,6 +9219,60 @@ impl LayoutEngine {
         self.whitespace_host_pending_frame.set(None);
     }
 
+    /// The height of a table, or of its first part, from the measured rows that also give the page count.
+    fn whole_or_first_part_height(
+        &self,
+        item: &PageItem,
+        paragraphs: &[Paragraph],
+        measured_tables: &[MeasuredTable],
+        styles: &ResolvedStyleSet,
+    ) -> Option<f64> {
+        let (PageItem::Table {
+            para_index,
+            control_index,
+        }
+        | PageItem::PartialTable {
+            para_index,
+            control_index,
+            ..
+        }) = item
+        else {
+            return None;
+        };
+        let measured = measured_tables.iter().find(|table| {
+            (table.para_index, table.control_index) == (*para_index, *control_index)
+        })?;
+        let PageItem::PartialTable {
+            end_row,
+            end_cut,
+            is_block_split,
+            end_row_height_override,
+            ..
+        } = item
+        else {
+            return Some(measured.total_height);
+        };
+        let last = end_row.checked_sub(1)?;
+        let Some(Control::Table(table)) = paragraphs.get(*para_index)?.controls.get(*control_index)
+        else {
+            return None;
+        };
+        let spacing = hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
+        let whole = measured.row_heights.get(..last)?.iter().sum::<f64>() + spacing * last as f64;
+        let cut = || {
+            if end_cut.is_empty() || last >= usize::from(table.row_count) {
+                return measured.row_heights.get(last).copied();
+            }
+            Some(if *is_block_split {
+                let (first, end) = table_partial::rowspan_block_range(table, last);
+                self.row_block_cut_row_content_height(table, first, end, last, &[], end_cut, styles)
+            } else {
+                self.row_cut_content_height(table, last, &[], end_cut, styles)
+            })
+        };
+        Some(whole + end_row_height_override.or_else(cut)?)
+    }
+
     fn build_single_column(
         &self,
         tree: &mut PageLayoutContext,
@@ -10628,7 +10682,12 @@ impl LayoutEngine {
                                 ..
                             }
                     )
-                    && col_content.used_height + jump > col_area.height + SAVED_JUMP_TOLERANCE_PX
+                    && self
+                        .whole_or_first_part_height(item, paragraphs, measured_tables, styles)
+                        .is_some_and(|height| {
+                            y_offset + height
+                                > col_area.y + col_area.height + SAVED_JUMP_TOLERANCE_PX
+                        })
                 {
                     y_offset = y_before_vpos_adjust;
                 }

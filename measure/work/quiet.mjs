@@ -11,6 +11,8 @@ import { promisify } from 'node:util'
 export const LIMIT = 0.5
 /** The time that no program of the list has: macOS itself, and this check. Without any work on the computer it is this large. */
 const BASE = 0.3
+/** The seconds that the computer must be quiet before a part. */
+const BEFORE = 10
 const run = promisify(execFile)
 const wait = (ms) => new Promise((ready) => setTimeout(ready, ms))
 /** The seconds that all processors worked since the computer started. It also has the programs that ended between two looks. */
@@ -24,52 +26,65 @@ async function processes() {
   })
 }
 
-/** Looks each second at the processor time of this program with all its children, and of all others. Programs with `names` are ours too. */
-export async function watch(parts = []) {
-  const first = new Map()
-  const last = new Map()
-  const ours = new Set([process.pid])
-  const look = async (start) => {
-    const all = await processes()
-    for (const { pid, name } of all) if (parts.some((part) => name.includes(part))) ours.add(pid)
-    for (let found = true; found;) { found = false; for (const { pid, parent } of all) if (ours.has(parent) && !ours.has(pid)) { ours.add(pid); found = true } }
-    for (const one of all) { if (!first.has(one.pid)) first.set(one.pid, start ? one.used : 0); last.set(one.pid, one) }
-  }
-  await look(true)
-  const [from, work] = [performance.now(), busy()]
-  let open = true
-  const looks = (async () => { while (open) { await wait(1000); if (open) await look() } })()
-  return async () => {
-    open = false
-    await look()
-    const [seconds, all] = [(performance.now() - from) / 1000, busy() - work]
-    await looks
-    const used = [...last.values()].map((one) => ({ ...one, used: one.used - first.get(one.pid) }))
-    const mine = used.filter(({ pid }) => ours.has(pid)).reduce((sum, one) => sum + one.used, 0)
-    const theirs = used.filter(({ pid }) => !ours.has(pid)).reduce((sum, one) => sum + one.used, 0)
-    const names = used.filter(({ pid, used }) => !ours.has(pid) && used / seconds > 0.05).sort((a, b) => b.used - a.used).slice(0, 4).map(({ name, used }) => `${name} ${(used / seconds).toFixed(2)}`)
-    // A short program can start and end between two looks. Then only the processors know of its work.
-    return { others: theirs / seconds + Math.max(0, (all - mine - theirs) / seconds - BASE), names }
-  }
+/** The work of the other programs between two marks, in processors. */
+export function between(from, to) {
+  const seconds = (to.at - from.at) / 1000
+  const [mine, theirs] = [to.mine - from.mine, to.theirs - from.theirs]
+  const names = [...to.names].map(([name, used]) => [name, (used - (from.names.get(name) ?? 0)) / seconds]).filter(([, used]) => used > 0.05)
+  // A short program can start and end between two looks. Then only the processors know of its work.
+  return { others: theirs / seconds + Math.max(0, (to.busy - from.busy - mine - theirs) / seconds - BASE), names: names.sort(([, a], [, b]) => b - a).slice(0, 4).map(([name, used]) => `${name} ${used.toFixed(2)}`) }
 }
 
-/** Waits until the computer was quiet for ten seconds. Gives false if this takes longer than `limit` seconds. */
-export async function quiet(limit) {
-  for (const from = performance.now(); performance.now() - from < limit * 1000;) {
-    const end = await watch()
-    await wait(10000)
-    const { others, names } = await end()
-    if (others < LIMIT) return true
-    console.error(`  waits: other programs use ${others.toFixed(1)} processors (${names.join(', ')})`)
+/** Looks each second at the processor time of this program with all its children, and of all others. Programs with `parts` in their name are
+ * ours too. */
+export async function watch(parts = []) {
+  const now = { mine: 0, theirs: 0, names: new Map() }
+  const last = []
+  let before, open = true
+  const look = async () => {
+    const all = await processes()
+    const ours = new Set([process.pid, ...all.filter(({ name }) => parts.some((part) => name.includes(part))).map(({ pid }) => pid)])
+    for (let found = true; found;) { found = false; for (const { pid, parent } of all) if (ours.has(parent) && !ours.has(pid)) { ours.add(pid); found = true } }
+    for (const { pid, name, used } of all) {
+      const more = before ? used - (before.get(pid) ?? 0) : 0
+      if (ours.has(pid)) now.mine += more
+      else if (more) { now.theirs += more; now.names.set(name, (now.names.get(name) ?? 0) + more) }
+    }
+    before = new Map(all.map(({ pid, used }) => [pid, used]))
+    last.push({ at: performance.now(), busy: busy(), mine: now.mine, theirs: now.theirs, names: new Map(now.names) })
+    if (last.length > BEFORE * 2) last.shift()
+    return last.at(-1)
   }
-  return false
+  let looks = look()
+  await looks
+  /** The work of all programs until now. */
+  const mark = () => (looks = looks.then(look))
+  const all = (async () => { while (open) { await wait(1000); if (open) await mark() } })()
+  return {
+    mark,
+    end: () => { open = false; return all },
+    /** Waits until the computer was quiet for ten seconds. Gives false if this takes longer than `limit` seconds. */
+    async quiet(limit) {
+      for (let said = performance.now(), from = said; ; await wait(500)) {
+        const first = last.findLast((one) => last.at(-1).at - one.at >= BEFORE * 1000)
+        if (first && between(first, last.at(-1)).others < LIMIT) return true
+        if (performance.now() - from > limit * 1000) return false
+        if (!first || performance.now() - said < BEFORE * 1000) continue
+        const { others, names } = between(first, last.at(-1))
+        console.error(`  waits: other programs use ${others.toFixed(1)} processors (${names.join(', ')})`)
+        said = performance.now()
+      }
+    },
+  }
 }
 
 if (process.argv[1]?.endsWith('quiet.mjs')) {
   const beside = process.argv[2] === '--beside'
-  const end = await watch(beside ? process.argv[3].split(',') : [])
+  const { mark, end } = await watch(beside ? process.argv[3].split(',') : [])
+  const from = await mark()
   if (beside) for await (const _ of process.stdin) { /* Only its end counts. */ }
   else await wait(Number(process.argv[2] ?? 10) * 1000)
-  const { others, names } = await end()
+  const { others, names } = between(from, await mark())
+  await end()
   console.log(beside ? JSON.stringify({ others: Math.round(others * 100) / 100, names }) : `${others.toFixed(2)} ${names.join(', ')}`)
 }

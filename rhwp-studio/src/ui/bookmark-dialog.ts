@@ -55,6 +55,8 @@ export class BookmarkDialog {
         this.hide(); return;
       }
       e.stopPropagation();
+      // The name field gets no key event, because this handler is before it. An Enter in the middle of a Korean letter ends the letter.
+      if (e.key === 'Enter' && e.target === this.nameInput && !e.isComposing) { e.preventDefault(); this.doAdd(); }
     };
     document.addEventListener('keydown', this.captureHandler, true);
 
@@ -114,9 +116,6 @@ export class BookmarkDialog {
     this.nameInput.type = 'text';
     this.nameInput.className = 'bm-name-input';
     this.nameInput.maxLength = MAX_BOOKMARK_NAME_LEN;
-    this.nameInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); this.doAdd(); }
-    });
     nameRow.appendChild(nameLabel);
     nameRow.appendChild(this.nameInput);
     body.appendChild(nameRow);

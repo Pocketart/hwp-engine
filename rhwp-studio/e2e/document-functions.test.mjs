@@ -87,29 +87,35 @@ runTest('Document functions', async ({ page }) => {
   setTestCase('Comments');
   await page.evaluate(() => { window.__wasm.insertMemo({ section: 0, para: 0, cellPath: [] }, 0, 3, 'Reviewer', 'Please make this shorter.'); window.__eventBus.emit('document-changed'); });
   await page.waitForSelector('.memo-card');
-  const card = () => page.$eval('.memo-card', (one) => { const style = getComputedStyle(one); return [style.backgroundColor, style.borderTopStyle, style.borderTopWidth].join(); });
-  const plain = await card();
-  assert(plain === 'rgb(240, 255, 233),solid,1px', `the colors of Hancom's program: ${plain}`);
+  const card = () => page.$eval('.memo-card', (one) => {
+    const style = getComputedStyle(one);
+    // A mixed color has parts from 0 to 1.
+    const parts = style.backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const color = parts.map((part) => Math.round(style.backgroundColor.startsWith('color(') ? part * 255 : part)).join(' ');
+    return [color, style.borderTopStyle, style.borderTopWidth].join();
+  });
+  assert(await card() === '240 255 233,solid,1px', `the colors of Hancom's program: ${await card()}`);
   await run(page, 'insert:memo-shape');
   await choose(page, '종류', '2');
   await choose(page, '굵기', '9');
   await type(page, '너비', 70);
   await (await field(page, '배경 색')).click();
-  const picked = await page.evaluate(() => {
-    const swatch = [...document.querySelectorAll('.form-dialog .sp-color')].find((one) => one.classList.contains('open') || one.querySelector('[aria-expanded="true"]')).querySelector('.sb-palette [data-color="#ffc000"], .sb-palette button[title]');
-    swatch.click();
-    return document.querySelectorAll('.form-dialog .sp-color .sp-color-name')[1].textContent;
-  });
+  const orange = '#ffc000';
+  await page.evaluate((color) => [...document.querySelectorAll('.form-dialog .sp-color .sb-hl-swatch')].find((one) => one.title === color && one.getClientRects().length > 0).click(), orange);
   await screenshot(page, 'functions-comment-shape');
   await accept(page);
   const shape = await page.evaluate(() => window.__wasm.getMemoShape(0));
-  assert(shape.lineType === 2 && shape.lineWidth === 9 && mm(shape.width) === 70 && shape.fillColor === picked, `the document: ${JSON.stringify(shape)}, ${picked}`);
-  await page.waitForFunction((old) => { const style = getComputedStyle(document.querySelector('.memo-card')); return style.borderTopStyle === 'dashed' && style.backgroundColor !== old; }, {}, plain.split(',s')[0]);
+  assert(shape.lineType === 2 && shape.lineWidth === 9 && mm(shape.width) === 70 && shape.fillColor.toLowerCase() === orange, `the document: ${JSON.stringify(shape)}`);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.memo-card')).borderTopStyle === 'dashed');
+  assert((await card()).startsWith('255 192 0,dashed'), `the card has the new color: ${await card()}`);
   await screenshot(page, 'functions-comment');
   await undo(page);
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.memo-card')).borderTopStyle === 'solid');
 
   setTestCase('Block bookmark');
+  // The engine refuses a bookmark that ends where a comment ends, so this is a new document.
+  await fresh(page);
+  await typeText(page, 'One two three');
   await page.keyboard.press('Home');
   await page.keyboard.down('Shift');
   for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');

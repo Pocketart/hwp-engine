@@ -209,6 +209,8 @@ The model is a plain word processor in the browser. The names, the menus and the
 | `메모 모양`: the width, the line and the colours of the comment cards, for one section or for the document. The cards on the screen have this shape | Done | `the_records_are_those_of_hancom.rs`, `e2e/document-functions.test.mjs`, `tests/memo-shape.test.ts` | No |
 | Documents of Hancom's program for each new function, with their PDFs: [samples/functions](samples/functions). The tests compare the records, the elements and the place of each line with them | Done | `the_records_are_those_of_hancom.rs`, `the_public_documents_match_hancom.rs`, `measure/layout.py --functions` | No |
 | Another way to paste changes only the paste. Before, it could take back an edit that came directly after the paste | Done | `e2e/late-edits-keep-text.test.mjs` | No |
+| A click in the first number of a dialog selects it, so that a new number replaces it | Done | `e2e/document-functions.test.mjs` | No |
+| Enter in the name field of `책갈피` makes the bookmark. The dialog stopped the key before | Done | `e2e/document-functions.test.mjs` | Not checked |
 
 ## Additions
 

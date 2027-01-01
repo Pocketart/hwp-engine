@@ -89,6 +89,9 @@ export function numberField(options: { label: string; unit?: string; min?: numbe
   let entered = false;
   input.addEventListener('focus', () => { entered = true; input.select(); });
   input.addEventListener('mouseup', () => { if (entered) input.select(); entered = false; });
+  // After a click on a selection, the browser takes the selection away. A dialog can give the field the focus before the click.
+  input.addEventListener('mousedown', () => { if (entered) window.getSelection()?.removeAllRanges(); });
+  input.addEventListener('keydown', () => { entered = false; });
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { commit(); input.select(); } });
   return {
     element,

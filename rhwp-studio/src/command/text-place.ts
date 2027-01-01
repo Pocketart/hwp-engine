@@ -2,7 +2,7 @@
 import type { CommandServices } from './types';
 import type { DocumentPosition, TextPlace } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
-import { hyperlinkRange } from '@/core/hyperlink';
+import { hyperlinkRange, hyperlinkTarget } from '@/core/hyperlink';
 import { keepPlaces, movedPosition } from '@/core/kept-place';
 
 export interface TextRange {
@@ -11,8 +11,8 @@ export interface TextRange {
   place: TextPlace;
   /** The selected text, or an empty text. */
   text: string;
-  /** Removes the selected text. Call it in the operation that puts something else there. */
-  remove(wasm: WasmBridge): void;
+  /** Removes the selected text. Call it in the operation that puts something else there. `after` letters are new before it. */
+  remove(wasm: WasmBridge, after?: number): void;
 }
 
 const readText = (wasm: WasmBridge, at: TextPlace, count: number): string => (at.path
@@ -46,6 +46,18 @@ export function keptTextRange(services: CommandServices): (() => TextRange | nul
   };
 }
 
+/** The caret, for a dialog that puts something there without a look at the selection. The result is null if an edit changed the paragraph. */
+export function keptCaret(services: CommandServices): (() => DocumentPosition | null) | null {
+  const ih = services.getInputHandler();
+  if (!ih?.canEditHyperlink()) return null;
+  const pos = structuredClone(ih.getCursorPosition());
+  const find = keepPlaces(services.wasm, [hyperlinkTarget(pos)]);
+  return () => {
+    const by = find();
+    return by === null ? null : movedPosition(pos, by);
+  };
+}
+
 function rangeAt(services: CommandServices, range: ReturnType<typeof hyperlinkRange>): TextRange {
   const { section, para, cellPath } = range.target;
   const path = cellPath.length
@@ -57,10 +69,10 @@ function rangeAt(services: CommandServices, range: ReturnType<typeof hyperlinkRa
     start: range.pos,
     place,
     text: count ? readText(services.wasm, place, services.wasm.textOffsetAtCaret(section, para, range.end, path) - place.offset) : '',
-    remove: (wasm) => {
+    remove: (wasm, after = 0) => {
       if (!count) return;
-      if (path) wasm.deleteTextInCellByPath(section, para, path, range.start, count, true);
-      else wasm.deleteRange(section, para, range.start, para, range.end, true);
+      if (path) wasm.deleteTextInCellByPath(section, para, path, range.start + after, count, true);
+      else wasm.deleteRange(section, para, range.start + after, para, range.end + after, true);
     },
   };
 }

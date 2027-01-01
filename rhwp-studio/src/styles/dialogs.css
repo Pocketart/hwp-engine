@@ -1295,6 +1295,17 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 .form-dialog-error { color: var(--color-danger, #b91c1c); font-size: var(--font-size-sm); }
 .form-dialog > .dialog-btn { align-self: flex-start; }
 
+/* 차례 만들기 and 상호 참조 (ui/contents-dialog.ts, ui/cross-reference-dialog.ts). */
+.contents-sources { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; padding-inline-start: 24px; border: 0; }
+.contents-sources:disabled { opacity: 0.45; }
+.contents-sources > .sp-field { padding-inline-start: 24px; }
+.contents-sources > .check-list { max-height: 150px; padding-inline-start: 24px; }
+.ref-list { height: 260px; padding: 4px; overflow-y: auto; border: 1px solid var(--ui-border-light); border-radius: var(--radius-md); }
+.ref-list:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -1px; }
+.ref-list [aria-selected='true'] { background: var(--ui-selected); color: var(--accent-strong); }
+.ref-list .sp-row-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ref-page { flex: none; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
 /* A grid has its own display, so `hidden` needs a rule. */
 .form-dialog [hidden] { display: none; }
 

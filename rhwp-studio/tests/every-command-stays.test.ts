@@ -94,6 +94,7 @@ test('the menus have the order and the names of Hancom, and each command is in o
   const titles = Array.from(menus.matchAll(/class="menu-title"[^>]*>([^<]+)</g), (match) => match[1]);
   assert.deepEqual(titles, ['파일', '편집', '보기', '입력', '서식', '쪽', '보안', '도구', '표', '도움말']);
   const found = Array.from(menus.matchAll(/data-cmd="([^"]+)"/g), (match) => match[1]);
-  // Hancom's program has the name of the file below 상용구 and below 날짜/시간/파일 이름.
-  assert.deepEqual(found.filter((id, index) => found.indexOf(id) !== index), ['insert:file-name']);
+  // Hancom's program has the name of the file below 상용구 and below 날짜/시간/파일 이름. It has 차례 만들기 in 도구, and
+  // Google Docs has the table of contents in Insert.
+  assert.deepEqual(found.filter((id, index) => found.indexOf(id) !== index), ['insert:file-name', 'tool:contents']);
 });

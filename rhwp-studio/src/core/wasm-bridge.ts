@@ -5291,8 +5291,7 @@ export class WasmBridge {
    */
   insertCrossReference(reference: NewReference): CrossReferenceInserted {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
-    const { kind, place, control } = reference.target;
-    return JSON.parse(this.doc.insertCrossReference(JSON.stringify({ ...reference, target: { kind, place, control } })));
+    return JSON.parse(this.doc.insertCrossReference(JSON.stringify(reference)));
   }
 
   /** Gives each reference the value of its target. A reference without a target keeps its text. */

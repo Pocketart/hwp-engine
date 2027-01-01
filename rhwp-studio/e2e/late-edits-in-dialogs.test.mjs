@@ -165,4 +165,48 @@ runTest('Late edits in dialogs', async ({ page }) => {
   });
   assert(pages[0].length === 2 && pages[1].join() === pages[0].join(), `the panel does not turn the page of another section: ${pages.join(' -> ')}`);
   assert(await said(page, CHANGED_OBJECT, '#side-panel-host'), 'the panel says so');
+
+  setTestCase('Table of contents');
+  /** The last paragraph is a heading. */
+  const withHeading = async () => {
+    await fresh(page);
+    await page.evaluate(() => {
+      window.__wasm.applyStyle(0, 2, window.__wasm.getStyleList().find((style) => style.name === '개요 1').id);
+      window.__eventBus.emit('document-changed');
+    });
+  };
+  const all = () => page.evaluate(() => Array.from({ length: window.__wasm.getParagraphCount(0) },
+    (_, para) => window.__wasm.getTextRange(0, para, 0, window.__wasm.getParagraphLength(0, para))).join('|'));
+  const openContents = async () => {
+    await withHeading();
+    await page.evaluate(() => { window.__inputHandler.moveCursorTo({ sectionIndex: 0, paragraphIndex: 1, charOffset: 0 }); });
+    await settle(page);
+    await run(page, 'tool:contents');
+  };
+  await openContents();
+  await addParagraph(page);
+  await accept(page);
+  assert(await all() === 'new|first line|<제목 차례>|1. last line\t1||one two three|last line', `the list is above the same text: ${await all()}`);
+  await openContents();
+  await addText(page);
+  await accept(page);
+  assert(await all() === 'first line|zero one two three|last line' && await said(page, CHANGED), `no list at another text: ${await all()}`);
+
+  setTestCase('Cross reference');
+  const withReference = async (edit) => {
+    await withHeading();
+    await run(page, 'insert:cross-reference');
+    await (await page.$$('.form-dialog select'))[1].select('text');
+    await edit();
+    await accept(page);
+  };
+  await withReference(() => addParagraph(page));
+  assert(await all() === 'new|first line|last line two three|last line', `the caret and the target are one paragraph below: ${await all()}`);
+  await withReference(() => addText(page));
+  assert(await all() === 'first line|zero one two three|last line' && await said(page, CHANGED), `no reference in another text: ${await all()}`);
+  await withReference(() => addText(page, 2));
+  assert(await all() === 'first line|one two three|zero last line', `no reference to another target: ${await all()}`);
+  assert(await said(page, '참조 대상이 바뀌었습니다. 다시 선택해 주세요.', '.form-dialog'), 'the dialog says so and stays open');
+  await accept(page);
+  assert(await all() === 'first line|zero last line two three|zero last line', `the second click takes the target of the new list: ${await all()}`);
 });

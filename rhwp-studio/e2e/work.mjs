@@ -26,6 +26,8 @@ const KNOWN = [
   'keep the lines, widths, fills and places of the cells of a table that comes from another document',
   'keep the notes of a text that comes from another document. Each note becomes a new line',
   'keep superscript letters of a table that comes from another document',
+  'keep the exact size and the font of the Latin letters of a table that comes from another document',
+  'divide a table of three pages that comes from another document. Its end is below the paper',
   'paste a table into a cell. The cell does not grow, and the table covers its text',
   'show all of a table of a full page in a cell. Its end is below the paper',
   'leave the caret in the cell after Delete removes a photo. The caret goes below the table',

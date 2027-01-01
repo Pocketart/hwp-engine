@@ -23,10 +23,11 @@ const pkg = path.join(ROOT, 'pkg')
 const parts = PARTS.filter(({ name }) => (only.length ? only.includes(name) : !['write-new', 'write-report', 'session', 'first', 'photos-report'].includes(name)))
 fs.mkdirSync(folder, { recursive: true })
 const server = await startServer(path.join(ROOT, 'rhwp-studio/dist'))
-const browser = await startChrome()
 const { HwpDocument } = await engineOf(pkg)
 let wrong = 0
 const lane = async () => {
+  // The pages of one browser have the same clipboard.
+  const browser = await startChrome()
   for (let part; (part = parts.shift());) {
     const { me, close } = await openEditor(browser, server, { pace: 20, settings: part.settings })
     const result = await play(part, { me, folder: pkg, size: part.scene === 'photos' ? 'short' : 'quick', kept: true })
@@ -44,8 +45,8 @@ const lane = async () => {
       document.free()
     }
   }
+  await browser.close()
 }
 await Promise.all([lane(), lane(), lane()])
-await browser.close()
 server.close()
 process.exit(wrong ? 1 : 0)

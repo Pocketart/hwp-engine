@@ -206,9 +206,9 @@ const lookText = (look = {}) => Object.entries(look).filter(([, value]) => value
 /**
  * One line for each thing in a table or in a list of paragraphs. Two equal lists have the same content and the same look. With
  * `letters`, each letter has its own line, and the notes and the ends of the paragraphs do not count. Without `raised`, a superscript
- * letter is the same as a normal one.
+ * letter is the same as a normal one. Without `exact`, the size and the font of Latin letters do not count.
  */
-export function linesOf(paragraphs, { letters = false, raised = true, looks = true, sizes = true, places = true, fills = true, borders = true } = {}) {
+export function linesOf(paragraphs, { letters = false, raised = true, exact = true, looks = true, sizes = true, places = true, fills = true, borders = true } = {}) {
   const lines = []
   const add = (list, step) => {
     for (const para of list) {
@@ -228,7 +228,8 @@ export function linesOf(paragraphs, { letters = false, raised = true, looks = tr
     }
   }
   add(paragraphs, '')
-  return raised ? lines : lines.map((line) => line.replace(/, su[pb]script true/g, ''))
+  const out = [...(raised ? [] : [/, su[pb]script true/g]), ...(exact ? [] : [/, latin [^,|]*/g, /, size [\d.]+/g])]
+  return out.length ? lines.map((line) => out.reduce((text, part) => text.replace(part, ''), line)) : lines
 }
 /** The lines that are only in the first list, and those that are only in the second one. */
 export function differences(wanted, found) {

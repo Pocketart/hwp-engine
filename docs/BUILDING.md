@@ -90,11 +90,12 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
   test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
   Mac. They contain the login name of the person who made them, so replace it before you commit them.
-- `the_public_documents_match_hancom` compares the documents of `samples/public`, `samples/stress` and `samples/functions`
-  with PDFs that HWP for Mac made: the pages, the lines on each page, and the pages after a save. The first command below
+- `the_public_documents_match_hancom` compares the documents of `samples/public`, `samples/stress`, `samples/functions` and
+  `samples/work` with PDFs that HWP for Mac made: the pages, the lines on each page, and the pages after a save. The first command below
   adds the documents of a folder to `samples/public`. With `--stress` it adds them to `samples/stress`, which is for
   documents that load the engine. With `--functions` it adds them to `samples/functions`, for documents that show one function.
-  It corrects Korean file names from a Mac and removes your login name from the files. Then run the test, and copy the new rows:
+  `samples/work` has documents after the work of a person in the editor, and its README says how to make them again. `--work` adds them.
+  The tool corrects Korean file names from a Mac and removes your login name from the files. Then run the test, and copy the new rows:
 
   ```bash
   .venv/bin/python measure/add_document.py FOLDER         # or DOCUMENT.hwpx DOCUMENT.pdf
@@ -113,7 +114,7 @@ node scripts/writing.mjs                               # the documents, see WRIT
 
 | List in `tests/fixtures` | The engine must be |
 |---|---|
-| `public`, `stress`, `functions`, `edited`, `hancom_mac`, `oracle_page_count_baseline.tsv` | the same as Hancom's program. Each number that is different has a row |
+| `public`, `stress`, `functions`, `work`, `edited`, `hancom_mac`, `oracle_page_count_baseline.tsv` | the same as Hancom's program. Each number that is different has a row |
 | `pages_after_edits.tsv`, `text_stays_on_the_pages.tsv` | the same after an edit or a save as before it. The rows have the faults of the last version, and they can only become fewer |
 | `body_overflow_baseline.tsv`, `off_canvas_baseline.tsv`, `text_overlap_baseline.tsv`, `overflow_cell_baseline.tsv` | not worse than the last version: the number of layout faults in each document |
 
@@ -171,11 +172,17 @@ node measure/run.mjs pkg --save                   # 4 minutes: everything, with 
 
 ```bash
 node measure/run.mjs pkg --case work --quick      # the short form, 84 seconds
-node measure/run.mjs pkg --case work --save       # everything, with the results, tables and charts
+WORK_KEEP=FOLDER WORK_MINUTES=5 node measure/run.mjs rhwp=OLD/pkg pkg --case work   # everything, in turns of five minutes
 WORK_PARTS=rework node measure/run.mjs pkg --case work --quick   # one part. The names are in measure/work/scenes.mjs
 ```
 
-`WORK_KEEP=FOLDER` keeps the result of each part, and the next run does not measure it again. So the complete case can have several short runs.
+The complete case uses one browser, and nothing else can work on the computer. Each part waits until the other programs use less than half a
+processor for ten seconds. If they use more while the part runs, the case measures the part again. The programs take turns with each
+part. It needs about 30 minutes for each program.
+
+`WORK_KEEP=FOLDER` keeps the result of each part, and the next run does not measure it again. With `WORK_MINUTES`, the run ends before a part
+that needs more time, and its exit code is 3. Run the same command again until the exit code is 0. Then add `--save` one time, to write the
+results, the tables and the charts.
 
 **One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
 It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line

@@ -189,6 +189,29 @@ A nested table can be longer than its page. This fork continues it on the next p
 Measured on 30 December 2026: rhwp `915ddb6e8` against this fork `7123cacfe`. Both used the same fonts, all of them free. The
 fonts of Hancom were not installed.
 
+## Correctness
+
+Both engines made the same edits at the same places in all samples. Simple edits are letters, words, Return and Backspace. Edits of
+all types write numbers, signs, emojis and 16 languages into paragraphs, cells, captions and notes, and change formats.
+
+<!-- table correctness-short -->
+|  | rhwp | rocket-hwp |
+| --- | ---: | ---: |
+| Letters that nobody can see after simple edits, of 17,077,994 | 11,866 | **2,332** |
+| Letters that nobody can see after edits of all types, of 18,912,740 | 162,210 | **130,326** |
+| Whole numbers that nobody can see after them, of 935,425 | 10,173 | **8,310** |
+| Pages that show something else after a save as HWPX, of 29,442 | 14,570 | **11,930** |
+| Amounts in a wrong cell after a save, of 75,651 | 0 | 0 |
+<!-- end -->
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/correctness-dark.svg">
+  <img src="docs/charts/correctness-light.svg" alt="What nobody can see after the same edits in rhwp and in rocket-hwp" width="100%">
+</picture>
+
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md#7-correctness) has the saves, the undos, the amounts in cells, and the
+comparison with Hancom's program. Measured on 2 January 2027: rhwp `915ddb6e8` against this fork `807cc59cb`.
+
 ## Repeat the measurements
 
 Build this fork as in [docs/BUILDING.md](docs/BUILDING.md). Then run:

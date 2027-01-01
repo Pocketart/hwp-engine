@@ -5,17 +5,18 @@
 //! documents and look for each one in its row and its column.
 #![cfg(not(target_arch = "wasm32"))]
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use amounts::{rows_and_columns, values_of, with_amounts, Value, BYTES};
 use everything_in::{changes, difference, everything, no_changes};
 use lost_letters::{elsewhere, of_each_page};
-use rhwp::model::control::Control;
-use rhwp::model::paragraph::Paragraph;
-use rhwp::model::table::Table;
 use rhwp::DocumentCore;
 use serde_json::json;
 
+#[allow(dead_code)]
+mod amounts {
+    include!("../common/amounts.rs");
+}
 mod everything_in {
     include!("../common/everything_in.rs");
 }
@@ -26,59 +27,6 @@ mod lost_letters {
 #[macro_use]
 mod parts {
     include!("../common/parts.rs");
-}
-
-/// A cell of any table: the place of the paragraph with the outer table, the way to the first paragraph of the cell, the
-/// row, the column and the text.
-#[derive(Clone, Debug, PartialEq)]
-struct Value {
-    section: usize,
-    para: usize,
-    path: Vec<(usize, usize, usize)>,
-    row: u16,
-    column: u16,
-    text: String,
-}
-
-fn values_of(doc: &DocumentCore) -> Vec<Value> {
-    fn table(table: &Table, outer: &Value, control: usize, found: &mut Vec<Value>) {
-        for (index, cell) in table.cells.iter().enumerate() {
-            let mut value = outer.clone();
-            value.path.push((control, index, 0));
-            (value.row, value.column) = (cell.row, cell.col);
-            value.text = cell.paragraphs.iter().map(|para| &*para.text).collect();
-            value.text.retain(|letter| letter != '\u{fffc}');
-            found.push(value.clone());
-            paragraphs(&cell.paragraphs, &value, found);
-        }
-    }
-    fn paragraphs(all: &[Paragraph], outer: &Value, found: &mut Vec<Value>) {
-        for (index, para) in all.iter().enumerate() {
-            let mut outer = outer.clone();
-            match outer.path.last_mut() {
-                Some(last) => last.2 = index,
-                None => outer.para = index,
-            }
-            for (control, object) in para.controls.iter().enumerate() {
-                if let Control::Table(one) = object {
-                    table(one, &outer, control, found);
-                }
-            }
-        }
-    }
-    let mut found = Vec::new();
-    for (section, content) in doc.document().sections.iter().enumerate() {
-        let outer = Value {
-            section,
-            para: 0,
-            path: Vec::new(),
-            row: 0,
-            column: 0,
-            text: String::new(),
-        };
-        paragraphs(&content.paragraphs, &outer, &mut found);
-    }
-    found
 }
 
 /// The file in each format, opened again.
@@ -176,10 +124,6 @@ fn the_checks_find_two_amounts_that_change_their_cells() {
     ));
 }
 
-/// Longer documents need too much time here. `the_pages_after_edits_of_all_types` also compares their places.
-const PAGES: u32 = 8;
-const BYTES: u64 = 600_000;
-
 fn documents(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
@@ -189,80 +133,6 @@ fn documents(folder: &Path, found: &mut Vec<PathBuf>) {
             && path.metadata().unwrap().len() < BYTES
         {
             found.push(path);
-        }
-    }
-}
-
-/// Writes another amount into each cell of a document. Gives none for a document without a table.
-fn with_amounts(path: &Path) -> Option<DocumentCore> {
-    let mut doc = DocumentCore::from_bytes(&std::fs::read(path).unwrap()).ok()?;
-    let values = values_of(&doc);
-    if doc.page_count() > PAGES || values.is_empty() {
-        return None;
-    }
-    doc.begin_batch_native().unwrap();
-    for (number, value) in values.iter().enumerate() {
-        let amount = format!("₩{},{:03}", number / 1000 + 1, number % 1000);
-        doc.insert_text_in_cell_by_path(value.section, value.para, &value.path, 0, &amount)
-            .unwrap();
-    }
-    doc.end_batch_native().unwrap();
-    Some(doc)
-}
-
-/// The amounts of a table in the order of its rows and in the order of its columns, and the amounts beside each other.
-fn order(doc: &DocumentCore, section: usize, para: usize, control: usize) -> [Vec<String>; 2] {
-    let mut cells: Vec<Value> = values_of(doc);
-    cells.retain(|value| {
-        (value.section, value.para, value.path.len()) == (section, para, 1)
-            && value.path[0].0 == control
-            && !value.text.is_empty()
-    });
-    let text = |cells: &[Value]| cells.iter().map(|value| value.text.clone()).collect();
-    cells.sort_by_key(|value| (value.row, value.column));
-    let rows = text(&cells);
-    cells.sort_by_key(|value| (value.column, value.row));
-    [rows, text(&cells)]
-}
-
-/// A new row or column has no amount, and a deleted one takes its amounts with it. All others stay in order.
-fn rows_and_columns(name: &str, doc: &mut DocumentCore, faults: &mut Vec<String>) {
-    let sections = doc.document().sections.iter().enumerate();
-    let first = sections
-        .flat_map(|(s, section)| {
-            let paragraphs = section.paragraphs.iter().enumerate();
-            paragraphs.flat_map(move |(p, para)| {
-                let controls = para.controls.iter().enumerate();
-                controls.filter_map(move |(c, control)| match control {
-                    Control::Table(table) if table.row_count > 2 && table.col_count > 2 => {
-                        Some((s, p, c, table.row_count / 2, table.col_count / 2))
-                    }
-                    _ => None,
-                })
-            })
-        })
-        .next();
-    let Some((s, p, c, row, column)) = first else {
-        return;
-    };
-    for command in ["new row", "new column", "deleted row", "deleted column"] {
-        let before = order(doc, s, p, c);
-        let done = match command {
-            "new row" => doc.insert_table_row_native(s, p, c, row, true),
-            "new column" => doc.insert_table_column_native(s, p, c, column, true),
-            "deleted row" => doc.delete_table_row_native(s, p, c, row),
-            _ => doc.delete_table_column_native(s, p, c, column),
-        };
-        if done.is_err() {
-            continue;
-        }
-        let after = order(doc, s, p, c);
-        let stays: BTreeSet<&String> = after[0].iter().collect();
-        for (before, after) in before.iter().zip(&after) {
-            let wanted = before.iter().filter(|text| stays.contains(text));
-            if !wanted.eq(after) || command.starts_with("new") && before.len() != after.len() {
-                faults.push(format!("{name}, {command}: {before:?}, then {after:?}"));
-            }
         }
     }
 }
@@ -282,14 +152,8 @@ fn part(number: usize) {
         }
         for (format, opened) in saved(&doc) {
             let after = values_of(&opened);
-            // A file can have the controls of a paragraph in another order. The tables stay in order.
-            let place = |value: &Value| {
-                let path = value.path.iter().map(|(_, cell, para)| (*cell, *para));
-                let path: Vec<(usize, usize)> = path.collect();
-                (value.section, value.para, path, value.row, value.column)
-            };
             let same =
-                |one: &Value, other: &Value| place(one) == place(other) && one.text == other.text;
+                |one: &Value, other: &Value| one.place() == other.place() && one.text == other.text;
             let other = values
                 .iter()
                 .zip(&after)
@@ -304,7 +168,9 @@ fn part(number: usize) {
                 faults.push(format!("{name}, on a page of a {format} file: {text}"));
             }
         }
-        rows_and_columns(&name, &mut doc, &mut faults);
+        for fault in rows_and_columns(&mut doc).1 {
+            faults.push(format!("{name}, {fault}"));
+        }
     }
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }

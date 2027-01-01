@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="552" viewBox="0 0 960 552" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 5.1x fewer. Faults after the same edits. Compared with rhwp.</title>
+<desc>Letters, simple edits: 5.1x fewer. Letters: 1.2x fewer. Whole numbers: 1.2x fewer. Other pages after a save: 1.2x fewer. Pictures, tables, cells: 1.1x fewer. rhwp is 1x</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="552" rx="28" fill="#f5f5f7"/>
+<text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Up to 5.1x fewer.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Faults after the same edits. Compared with rhwp.</text>
+<g transform="translate(0 156)">
+<line x1="314.0" x2="314.0" y1="20" y2="330" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="314.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">1x</text>
+<line x1="447.7" x2="447.7" y1="20" y2="330" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="447.7" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">2x</text>
+<line x1="624.3" x2="624.3" y1="20" y2="330" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="624.3" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">5x</text>
+<line x1="758.0" x2="758.0" y1="20" y2="330" stroke="#dcdce1" stroke-width="1.5"/>
+<text x="758.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">10x</text>
+<text x="52.0" y="52.5" font-size="19" fill="#1d1d1f" font-weight="600">Letters, simple edits</text>
+<path d="M314 32h299.7a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="641.7" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="641.7" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="52.0" y="104.5" font-size="19" fill="#1d1d1f" font-weight="600">Letters</text>
+<path d="M314 84h28.2a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="370.2" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="370.2" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="52.0" y="156.5" font-size="19" fill="#1d1d1f" font-weight="600">Whole numbers</text>
+<path d="M314 136h25.0a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="367.0" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="367.0" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="52.0" y="208.5" font-size="19" fill="#1d1d1f" font-weight="600">Other pages after a save</text>
+<path d="M314 188h24.5a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="366.5" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="366.5" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="52.0" y="260.5" font-size="19" fill="#1d1d1f" font-weight="600">Pictures, tables, cells</text>
+<path d="M314 240h0.0a13.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="341.0" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="341.0" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> fewer</tspan></text>
+<text x="52.0" y="312.5" font-size="19" fill="#6e6e73" font-weight="600">rhwp</text>
+<path d="M314 292h0.0a3.0 14 0 0 1 0 28H314z" fill="#a1a1a6"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="328.0" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
+<text x="328.0" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>
+</g>
+<text x="52.0" y="516.0" font-size="13.5" fill="#6e6e73" >2,603 documents with 29,442 pages. Both engines made the same edits.</text>
+</svg>

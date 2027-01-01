@@ -30,7 +30,8 @@ const FIRE = ['#ff3b2f', '#ff7a1a', '#ffb52e']
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'
 const [WIDTH, EDGE, LEFT] = [960, 52, 314]
 
-const number = (value) => (value < 0.095 ? value.toFixed(2) : value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
+const count = (value) => Math.round(value).toLocaleString('en-US')
+const time = (value) => (value < 0.095 ? value.toFixed(2) : value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString('en-US'))
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const words = (x, y, content, size, fill, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${more}>${escape(content)}</text>`
 /** A text on the color of the card, so that a line of the scale does not cross it. The first copy is only this background. */
@@ -84,10 +85,10 @@ ${end.join('\n')}
 }
 
 /** The times. `rows` is a list of { name, values }, with one value for each program. `undefined` means that the case failed, and `null` that nobody measured it. */
-export function bars({ title, note, unit, programs, rows }, look) {
+export function bars({ title, note, unit, programs, rows, say: number = time }, look) {
   const [bar, gap, between] = [20, 5, 26]
   const row = programs.length * (bar + gap) + between
-  const known = rows.flatMap((one) => one.values.filter((x) => typeof x === 'number'))
+  const known = rows.flatMap((one) => one.values.filter((x) => typeof x === 'number' && x > 0))
   const ten = 10 ** Math.floor(Math.log10(Math.min(...known)))
   // The shortest time is at least 1.5 times the start, so that its bar has a length.
   const { long, lines } = scale(Math.min(...known) < 1.5 * ten ? ten / 10 : ten, Math.max(...known), WIDTH - EDGE - LEFT - 84)
@@ -99,7 +100,7 @@ export function bars({ title, note, unit, programs, rows }, look) {
     at += 35 + name.length * 9 + 30
   }
   const first = 76
-  parts.push(...lines(first - 14, rows.length * row - 2, (value) => `${Number(value.toPrecision(1)).toLocaleString('en-US')} ${unit}`, look))
+  parts.push(...lines(first - 14, rows.length * row - 2, (value) => `${Number(value.toPrecision(1)).toLocaleString('en-US')} ${unit}`.trim(), look))
   for (const [r, one] of rows.entries()) {
     const y = first + r * row
     parts.push(words(EDGE, y + (row - between - gap) / 2 + 6.5, one.name, 19, look.ink, 'font-weight="600"'))
@@ -114,20 +115,20 @@ export function bars({ title, note, unit, programs, rows }, look) {
       parts.push(...clear(words(LEFT + long(value) + 11, from + 16, number(value), 17, ours ? look.ink : look.quiet, `font-weight="${ours ? 700 : 500}"`), look))
     }
   }
-  const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined || v === null ? without(v) : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
+  const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined || v === null ? without(v) : `${number(v)} ${unit}`.trim()}`).join(', ')}`).join('. ')
   return card({ headline: `${title}.`, below: 'Shorter is better.', notes: note, spoken }, parts, first + rows.length * row - 14, look)
 }
 
 /** The same results as "2.8x faster", the largest first. */
-export function faster({ title, what = title, where, programs, rows }, look) {
+export function faster({ title, what = title, where, programs, rows, better = 'faster', worse = 'slower' }, look) {
   const [from, to] = ['rhwp', 'rocket-hwp'].map((name) => programs.indexOf(name))
-  const all = rows.filter((one) => one.values[from] !== undefined && one.values[to] !== undefined)
+  const all = rows.filter((one) => one.values[from] !== undefined && one.values[to])
     .map((one) => ({ name: one.name, times: one.values[from] / one.values[to] })).sort((a, b) => b.times - a.times)
   const [row, bar] = [52, 28]
   const { long, lines } = scale(1, Math.max(all[0].times, 2), WIDTH - EDGE - LEFT - 150)
-  const say = (times) => `${times === 1 ? 1 : times < 100 ? number(times) : Number(times.toPrecision(2)).toLocaleString('en-US')}x`
+  const say = (times) => `${times === 1 ? 1 : times < 100 ? time(times) : Number(times.toPrecision(2)).toLocaleString('en-US')}x`
   // A difference of less than 5 % can be chance.
-  const word = (times) => (times >= 1.05 ? 'faster' : times > 0.95 ? 'the same' : 'slower')
+  const word = (times) => (times >= 1.05 ? better : times > 0.95 ? 'the same' : worse)
   const line = (y, name, times, fill, ink, after) => [words(EDGE, y + 20.5, name, 19, ink, 'font-weight="600"'), strip(y, long(times), bar, fill),
     ...clear(`<text x="${(LEFT + long(times) + 14).toFixed(1)}" y="${y + 23}" font-size="26" font-weight="700" letter-spacing="-0.5" fill="${ink}">${say(times)}<tspan font-size="17" font-weight="500" letter-spacing="0" fill="${look.quiet}"> ${after}</tspan></text>`, look)]
   const first = 32
@@ -135,12 +136,12 @@ export function faster({ title, what = title, where, programs, rows }, look) {
   parts.push(...all.flatMap(({ name, times }, r) => line(first + r * row, name, times, 'url(#fire)', look.ink, word(times))))
   parts.push(...line(first + all.length * row, 'rhwp', 1, look.others.rhwp, look.quiet, ''))
   const spoken = `${all.map((one) => `${one.name}: ${say(one.times)} ${word(one.times)}`).join('. ')}. rhwp is 1x`
-  return card({ headline: `Up to ${say(all[0].times)} faster.`, below: `${what}. Compared with rhwp.`, notes: [where], spoken },
+  return card({ headline: `Up to ${say(all[0].times)} ${better}.`, below: `${what}. Compared with rhwp.`, notes: [where], spoken },
     parts, first + (all.length + 1) * row - 8, look)
 }
 
 /** The charts for the results that are there. */
-export function charts(speed, batch, program, formats, work) {
+export function charts(speed, batch, program, formats, work, correctness) {
   const all = {}
   const programs = (data) => data.packages.map((one) => one.name)
   const page = (count) => `${count} pages`
@@ -225,6 +226,15 @@ export function charts(speed, batch, program, formats, work) {
           .map(([scene, name]) => ({ name, values: [...programs.map(([round]) => value(round, scene)), ...(theirs ? [theirs.scenes[scene]?.median ?? null] : [])] })) }
     }
   }
+  if (correctness) {
+    const { types, simple } = correctness
+    const where = `${count(types.same)} documents with ${count(types.pages)} pages. Both engines made the same edits.`
+    all.correctness = { title: 'What nobody can see after an edit', what: 'Faults after the same edits', note: [where], where, unit: '', say: count,
+      better: 'fewer', worse: 'more', programs: ['rhwp', 'rocket-hwp'],
+      rows: Object.entries({ Letters: types.edited.letters, 'Whole numbers': types.edited.numbers, 'Pictures, tables, cells': types.edited.objects,
+        'Letters, simple edits': simple.edited.letters, 'Other pages after a save': types.hwpx['other pages'] })
+        .map(([name, values]) => ({ name, values })) }
+  }
   return all
 }
 
@@ -232,7 +242,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes('--check')
   let wrong = 0
   const made = new Set()
-  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json'), read('formats.json'), read('work.json')))) {
+  for (const [name, chart] of Object.entries(charts(read('speed.json'), read('batch.json'), read('program.json'), read('formats.json'), read('work.json'), read('correctness.json')))) {
     const kinds = { [name]: (look) => bars(chart, look), [`${name}-faster`]: (look) => faster({ ...chart, rows: [...chart.rows, ...(chart.long ?? [])] }, look) }
     for (const [kind, draw] of Object.entries(kinds)) for (const [mode, look] of Object.entries(LOOK)) {
       const file = path.join(FOLDER, `${kind}-${mode}.svg`)

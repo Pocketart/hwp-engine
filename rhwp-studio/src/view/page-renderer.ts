@@ -97,6 +97,8 @@ export class PageRenderer {
   private layerSummaryCache = new Map<number, LayerSummaryCacheEntry>();
   /** zoom과 무관한 페이지별 Canvas surface 상한. 문서/revision 경계에서만 무효화한다. */
   private surfaceLayerCountCache = new Map<number, number>();
+  /** The counts from before the last edit, for pages that are not on the screen. */
+  private earlierSurfaceLayerCounts = new Map<number, number>();
   private canvaskitDiagnosticsByPage = new Map<number, CanvasKitRenderDiagnostics>();
   /**
    * prefetch 를 끝낸 페이지의 그림 서명 (Task #3315).
@@ -150,6 +152,7 @@ export class PageRenderer {
     if (!preserveCanvasKitDiagnostics) this.releaseAllPageDiagnostics();
     this.layerSummaryCache.clear();
     this.surfaceLayerCountCache.clear();
+    this.earlierSurfaceLayerCounts.clear();
     this.backend = backend;
     this.renderProfile = renderProfile;
     this.canvaskitRenderer = canvaskitRenderer;
@@ -195,6 +198,7 @@ export class PageRenderer {
     this.imageRetryCounts.clear();
     this.prefetchedImageSignatures.clear();
     this.surfaceLayerCountCache.clear();
+    this.earlierSurfaceLayerCounts.clear();
     // 신원을 모르면(`digest === null`) 항목이 어느 문서 것인지 표시할 수 없다. 그 상태에서는
     // `buildImageRetryKey` 도 서명 기록도 멈추므로 지킬 것이 없다 — 범위를 비워 둔다.
     this.documentScope = identity.digest === null ? null : identity;
@@ -204,7 +208,7 @@ export class PageRenderer {
     this.cancelAll();
     this.releaseAllPageDiagnostics();
     this.layerSummaryCache.clear();
-    this.surfaceLayerCountCache.clear();
+    this.putSurfaceLayerCountsAside();
     // [#3315] object URL 캐시는 여기서 비우지 않는다. 이 메서드는 renderer decision key 에
     // 묶여 있어 같은 문서를 편집할 때마다 불리므로, 여기서 비우면 캐시가 매 키 입력에 수 MB 를
     // 다시 읽는다 — 캐시가 없는 것과 같아진다. 문서 경계는 `beginDocument` 가 가른다.
@@ -324,9 +328,12 @@ export class PageRenderer {
    * 해당 페이지가 만들 수 있는 Canvas surface 수를 콘텐츠 plane 구성에서 계산한다.
    * 아직 렌더하지 않은 retained 페이지도 전역 예산에 넣을 수 있도록 zoom과 독립적으로 캐시한다.
    */
-  getCanvasSurfaceLayerCount(pageIdx: number): number {
+  getCanvasSurfaceLayerCount(pageIdx: number, onScreen = true): number {
     if (this.backend === 'canvaskit') return 1;
-    const cached = this.surfaceLayerCountCache.get(pageIdx);
+    const cached = this.surfaceLayerCountCache.get(pageIdx)
+      // The exact count needs a layout of the page. It waits until the page is drawn, so that it does not stop
+      // the letter that a person types. The count is only for the memory budget.
+      ?? (onScreen ? undefined : this.earlierSurfaceLayerCounts.get(pageIdx));
     if (cached !== undefined) return cached;
 
     const layers = this.getLayerPlaneSummaryFromOverlayImages(pageIdx)
@@ -1480,8 +1487,13 @@ export class PageRenderer {
   resetImageRetryState(): void {
     this.prefetchRequestTokens.clear();
     this.layerSummaryCache.clear();
-    this.surfaceLayerCountCache.clear();
+    this.putSurfaceLayerCountsAside();
     this.canvaskitDiagnosticsByPage.clear();
+  }
+
+  private putSurfaceLayerCountsAside(): void {
+    for (const [page, count] of this.surfaceLayerCountCache) this.earlierSurfaceLayerCounts.set(page, count);
+    this.surfaceLayerCountCache.clear();
   }
 
   dispose(): void {

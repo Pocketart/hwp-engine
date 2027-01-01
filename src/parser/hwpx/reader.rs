@@ -205,7 +205,7 @@ impl HwpxReader {
     pub fn read_file(&mut self, path: &str) -> Result<String, HwpxError> {
         let bytes = self.read_xml_bytes_limited(path, MAX_XML_SIZE)?;
         match String::from_utf8(bytes) {
-            Ok(s) => Ok(s),
+            Ok(s) => Ok(super::prefixes::with_usual_prefixes(s)),
             Err(e) => {
                 eprintln!(
                     "경고: {} UTF-8 손상({}) — 관용(lossy) 디코딩 적용 (U+FFFD 치환)",

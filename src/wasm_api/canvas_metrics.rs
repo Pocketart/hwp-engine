@@ -56,6 +56,46 @@ impl HwpDocument {
         )
     }
 
+    /// `canvasMetricsCoverBodyParagraph` for a paragraph in a cell or in a box.
+    #[wasm_bindgen(js_name = canvasMetricsCoverCellParagraph)]
+    pub fn canvas_metrics_cover_cell_paragraph_js(
+        &self,
+        document: u32,
+        fonts: u32,
+        section: u32,
+        paragraph: u32,
+        cell_path: &str,
+    ) -> bool {
+        let context = MetricContext {
+            document_generation: document.into(),
+            font_generation: fonts.into(),
+            backend: MetricBackend::Canvas2d,
+        };
+        super::parse_cell_path_arg(cell_path).is_ok_and(|path| {
+            !path.is_empty()
+                && self.canvas_metrics_cover_paragraph(
+                    context,
+                    section as usize,
+                    paragraph as usize,
+                    &path,
+                )
+        })
+    }
+
+    /// `source` gets the requests of the letters that an edit adds, as JSON, and gives the replies of
+    /// `registerCanvasMetricReplies` at once. It gives null if it cannot measure now. It must not use this document.
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen(js_name = setCanvasWidthSource)]
+    pub fn set_canvas_width_source_js(&mut self, source: Option<js_sys::Function>) {
+        self.set_canvas_width_source(source.map(|source| {
+            Box::new(move |requests: &[_]| {
+                let requests = serde_json::to_string(requests).ok()?;
+                let replies = source.call1(&JsValue::NULL, &JsValue::from_str(&requests));
+                serde_json::from_str(&replies.ok()?.as_string()?).ok()
+            }) as crate::document_core::CanvasWidthSource
+        }));
+    }
+
     #[wasm_bindgen(js_name = registerCanvasMetricReplies)]
     pub fn register_canvas_metric_replies_js(
         &mut self,

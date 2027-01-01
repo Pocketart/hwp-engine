@@ -114,6 +114,10 @@ impl DocumentCore {
         self.kept_layout = None;
     }
 
+    pub fn has_kept_layout(&self) -> bool {
+        self.kept_layout.is_some()
+    }
+
     fn put_layout_aside(&mut self) -> KeptLayout {
         let field_values = (self.document.sections.iter().enumerate())
             .flat_map(|(section, content)| {

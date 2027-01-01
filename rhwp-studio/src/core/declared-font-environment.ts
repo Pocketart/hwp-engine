@@ -1,4 +1,5 @@
 import { clearLoadedLocalFontFaces, registerLoadedLocalFontFace } from './font-loader.ts';
+import { fontPolicyChanged } from './font-policy.ts';
 import { FONT_RULE_WEBFONT_ENTRIES } from './font-rule-runtime.ts';
 import { loadPreferredLocalFontBytes, localFontProgramOrder, prepareDocumentLocalFontPrograms, resolveLocalFontProgramCandidates } from './local-fonts.ts';
 import { normalizeFontFaceData } from './sfnt-face.ts';
@@ -83,7 +84,9 @@ async function loadLocalProgram(query: string, inspect?: FontSymbolInspector): P
     const program = prepared[0];
     if (!program) return null;
     for (const previous of loadedProgramSets.get(query) ?? []) {
-      if (!prepared.some(current => current.programId === previous.programId)) document.fonts.delete(previous.face);
+      if (prepared.some(current => current.programId === previous.programId)) continue;
+      document.fonts.delete(previous.face);
+      fontPolicyChanged();
     }
     loadedProgramSets.set(query, prepared);
     loadedPrograms.set(query, program);

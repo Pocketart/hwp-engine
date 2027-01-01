@@ -3,6 +3,7 @@ import { getHostFontState, localFontFaceKey, loadRendererLocalFont,
   onHostFontsChanged, resolveRendererLocalFontCandidates, type LocalFontRecord } from './local-fonts.ts';
 import { parseCssFontFamilyList, formatCssFontFamilyList } from './font-substitution.ts';
 import { ordinaryTextFontFaceData, type OrdinaryTextFontSource } from './ordinary-text-font.ts';
+import { fontPolicyChanged } from './font-policy.ts';
 import { fontSymbolDescriptors, type FontSymbolInspector } from './font-symbol-coverage.ts';
 
 interface CanvasHostFace {
@@ -67,6 +68,9 @@ export function withHostCanvasFonts<T>(session: HostCanvasFontSession | null, op
   try { return operation(); } finally { currentSession = previous; }
 }
 
+/** The session that answers now. Its answers are not those of another session. */
+export function currentHostCanvasFonts(): object | null { return currentSession; }
+
 /** Called only by the existing native Canvas font setter. No document name writes. */
 export function scopedHostCanvasFont(cssFont: string): string | null {
   return currentSession?.resolve(cssFont) ?? null;
@@ -115,6 +119,8 @@ export class HostCanvasFontSession {
       if (intrinsicFont) this.fontSet?.delete(intrinsicFont);
     }
     this.fontSet = null;
+    // Most documents have no fonts of a host. Then the reset changes no answer.
+    if (this.generation !== -1 || this.faces.size > 0 || this.aliases.size > 0) fontPolicyChanged();
     this.faces.clear(); this.aliases.clear(); this.pending.clear(); this.failures.clear();
     this.generation = -1;
     this.scopedOutlines = false;
@@ -134,6 +140,7 @@ export class HostCanvasFontSession {
     const generation = getHostFontState().generation;
     if (this.generation !== generation) {
       this.reset(); this.generation = generation;
+      fontPolicyChanged();
       this.off = onHostFontsChanged(() => this.reset());
     }
     const scopedOutlines = pageOutlines && Boolean(sourceOwner?.clearTextFontOutline
@@ -179,6 +186,7 @@ export class HostCanvasFontSession {
               source: { bytes: new Uint8Array(data!.bytes), faceIndex: data!.faceIndex ?? 0 } });
             this.aliases.add(intrinsicAlias);
             this.aliases.add(alias);
+            fontPolicyChanged();
           } catch {
             if (!stale()) this.failures.add(key);
           }

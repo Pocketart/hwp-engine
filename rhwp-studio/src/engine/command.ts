@@ -4,7 +4,7 @@ import type {
   RemovedParaMeta,
   WasmBridge,
 } from '@/core/wasm-bridge';
-import type { BodyParagraphAddress } from '@/core/canvas-metric-session';
+import type { BodyParagraphAddress, EditedParagraph } from '@/core/canvas-metric-session';
 import type { DocumentPosition, CharProperties, ParaProperties, CellPathLike, CellPathEntry, SectionDef, CellProperties } from '@/core/types';
 import type { HeaderFooterTextPosition, CellBlockSelectionState } from './cursor';
 import type { CharShapeRun } from '@/core/types';
@@ -149,6 +149,8 @@ export interface TextMutationEffects {
   readonly needsIdleFlush?: boolean;
   readonly affectedPageIndex?: number;
   readonly bodyParagraph?: BodyParagraphAddress;
+  /** The paragraph in a cell or a box, if the text of only this paragraph changed. */
+  readonly cellParagraph?: EditedParagraph;
   readonly focusedCursorGeometry?: FocusedCellCursorGeometry;
   readonly focusedPagePatch?: DeferredFocusedPagePatch;
 }
@@ -181,13 +183,15 @@ export class TextMutationEffectAccumulator {
     const affectedPageIndex = accumulatedMutation && incomingMutation && previousPage !== incomingPage
       ? undefined
       : incomingPage ?? previousPage;
-    const previousParagraph = this.effects.bodyParagraph;
-    const incomingParagraph = effects.bodyParagraph;
-    const bodyParagraph = accumulatedMutation && incomingMutation
-      && (previousParagraph?.sectionIndex !== incomingParagraph?.sectionIndex
-        || previousParagraph?.paragraphIndex !== incomingParagraph?.paragraphIndex)
-      ? undefined
-      : incomingParagraph ?? previousParagraph;
+    const onlyParagraph = (previous?: EditedParagraph, incoming?: EditedParagraph) =>
+      accumulatedMutation && incomingMutation
+      && (previous?.sectionIndex !== incoming?.sectionIndex
+        || previous?.paragraphIndex !== incoming?.paragraphIndex
+        || previous?.cellPath !== incoming?.cellPath)
+        ? undefined
+        : incoming ?? previous;
+    const bodyParagraph = onlyParagraph(this.effects.bodyParagraph, effects.bodyParagraph);
+    const cellParagraph = onlyParagraph(this.effects.cellParagraph, effects.cellParagraph);
     // 두 mutation을 한 번에 묶으면 중간 source rect를 보장할 수 없다. 단일 mutation이거나
     // 앞뒤가 NO effect인 경우에만 focused geometry를 전달한다.
     const focusedCursorGeometry = accumulatedMutation
@@ -208,6 +212,7 @@ export class TextMutationEffectAccumulator {
       ...(this.effects.needsIdleFlush || effects.needsIdleFlush ? { needsIdleFlush: true } : {}),
       ...(affectedPageIndex !== undefined ? { affectedPageIndex } : {}),
       ...(bodyParagraph ? { bodyParagraph } : {}),
+      ...(cellParagraph ? { cellParagraph } : {}),
       ...(focusedCursorGeometry ? { focusedCursorGeometry } : {}),
       ...(focusedPagePatch ? { focusedPagePatch } : {}),
     };
@@ -464,6 +469,10 @@ export function cellParagraphPosition(
   };
 }
 
+function cellParagraphOf(pos: DocumentPosition): EditedParagraph {
+  return { sectionIndex: pos.sectionIndex, paragraphIndex: pos.parentParaIndex!, cellPath: cellPathJson(pos) };
+}
+
 function focusedCellCursorGeometryFromResult(
   pos: DocumentPosition,
   result: DeferredCellTextMutationResult,
@@ -523,6 +532,7 @@ export function insertTextWithMutationEffects(
         documentPaginationPending: result.paginationDeferred,
         flowChanged: result.cellFlowChanged,
         paginationCompleted: !result.paginationDeferred,
+        cellParagraph: cellParagraphOf(pos),
         ...(focusedCursorGeometry ? { focusedCursorGeometry } : {}),
         ...(focusedPagePatch ? { focusedPagePatch } : {}),
       };
@@ -576,6 +586,7 @@ function replaceNestedCellTextWithMutationEffects(
     documentPaginationPending: paginationDeferred,
     flowChanged: cellFlowChanged,
     paginationCompleted: !paginationDeferred,
+    cellParagraph: cellParagraphOf(pos),
     ...(paginationDeferred ? { needsIdleFlush: true } : {}),
   };
 }
@@ -604,6 +615,7 @@ export function replaceCellTextWithMutationEffects(
     documentPaginationPending: result.paginationDeferred,
     flowChanged: result.paginationDeferred && result.cellFlowChanged,
     paginationCompleted: !result.paginationDeferred,
+    cellParagraph: cellParagraphOf(pos),
     ...(focusedCursorGeometry ? { focusedCursorGeometry } : {}),
     ...(focusedPagePatch ? { focusedPagePatch } : {}),
   };
@@ -670,6 +682,7 @@ export function deleteTextWithMutationEffects(
         documentPaginationPending: result.paginationDeferred,
         flowChanged: result.cellFlowChanged,
         paginationCompleted: !result.paginationDeferred,
+        cellParagraph: cellParagraphOf(pos),
         ...(focusedCursorGeometry ? { focusedCursorGeometry } : {}),
         ...(focusedPagePatch ? { focusedPagePatch } : {}),
       };

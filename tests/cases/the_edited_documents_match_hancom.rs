@@ -9,7 +9,7 @@
 //! `output/edited-results.tsv`. If a row is worse, find out why before you replace the old one.
 #![cfg(not(target_arch = "wasm32"))]
 
-use lost_letters::{of_document, of_each_page, rest, Thing, Things};
+use lost_letters::{compare_with_pdf, of_document, of_each_page, rest, Thing, Things};
 use rhwp::DocumentCore;
 use std::path::Path;
 
@@ -24,19 +24,6 @@ const HEADER: &str = "document\tpages in the PDF\tpages\tpages of Hancom's file\
 /// The new letter `X` has these looks: bold, italic, underline, strikethrough, color and size.
 const LOOKS_OF_A_LETTER: i64 = 6;
 
-/// The characters that have ink, and how many times each one occurs.
-fn characters(text: &str) -> Things {
-    let mut found = Things::new();
-    for letter in text.chars() {
-        // Hancom writes some signs with a private code of its fonts, and the dots of a tab as letters.
-        let other = matches!(letter as u32, 0xad | 0xb7 | 0xe000..=0xf8ff | 0xfffe | 0xf_0000..);
-        if !(letter.is_whitespace() || letter.is_control() || other) {
-            *found.entry(Thing::Letter(letter)).or_default() += 1;
-        }
-    }
-    found
-}
-
 fn count(things: &Things, what: impl Fn(&Thing) -> bool) -> i64 {
     let counted = things.iter().filter(|(thing, _)| what(thing));
     counted.map(|(_, count)| count).sum()
@@ -49,31 +36,8 @@ fn row(name: &str, folder: &Path) -> String {
     let hancom = open(&format!("{stem}.hancom.{kind}")).unwrap();
 
     let text = std::fs::read_to_string(folder.join(format!("{stem}.txt"))).unwrap();
-    let mut pdf: Vec<Things> = Vec::new();
-    for line in text.lines() {
-        let (page, line) = line.split_once('\t').unwrap();
-        pdf.resize(page.parse().unwrap(), Things::new());
-        for (letter, count) in characters(line) {
-            *pdf.last_mut().unwrap().entry(letter).or_default() += count;
-        }
-    }
-    let pages: Vec<Things> = of_each_page(&doc, true)
-        .into_iter()
-        .map(|page| page.all)
-        .collect();
-    let sum = |pages: &[Things]| {
-        let mut all = Things::new();
-        for (thing, count) in pages.iter().flatten() {
-            *all.entry(thing.clone()).or_default() += count;
-        }
-        all
-    };
-    let missing = count(&rest(&sum(&pages), &sum(&pdf)), |_| true);
-    let none = Things::new();
-    let on_their_page = pdf.iter().enumerate();
-    let not_there: i64 = on_their_page
-        .map(|(page, things)| count(&rest(pages.get(page).unwrap_or(&none), things), |_| true))
-        .sum();
+    let pages = of_each_page(&doc, true);
+    let pdf = compare_with_pdf(&pages, &text);
 
     let (ours, mut theirs) = (of_document(&doc), of_document(&hancom));
     *theirs.entry(Thing::Letter('X')).or_default() -= 1;
@@ -84,15 +48,16 @@ fn row(name: &str, folder: &Path) -> String {
             "{name}\n  lost {lost:?}\n  only there {:?}",
             rest(&ours, &theirs)
         );
-        println!("  on no page {:?}", rest(&sum(&pages), &sum(&pdf)));
+        println!("  on no page {:?}", pdf.missing);
     }
     format!(
-        "{name}\t{}\t{}\t{}\t{}\t{missing}\t{}\t{}\t{}\t{}",
-        pdf.len(),
+        "{name}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+        pdf.pages,
         pages.len(),
         hancom.page_count(),
-        count(&sum(&pdf), |_| true),
-        not_there - missing,
+        pdf.all,
+        count(&pdf.missing, |_| true),
+        pdf.on_another_page,
         count(&lost, number),
         count(&lost, |thing| !number(thing)),
         count(&rest(&ours, &theirs), |_| true) - LOOKS_OF_A_LETTER,

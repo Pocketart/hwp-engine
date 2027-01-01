@@ -5,7 +5,7 @@ This page compares the editor of [rhwp](https://github.com/edwardkim/rhwp) with 
 
 | | rhwp | rhwp, branch `devel` | rocket-hwp |
 | --- | --- | --- | --- |
-| Commit | [`915ddb6e8`](https://github.com/edwardkim/rhwp/commit/915ddb6e8) | [`a28e2f406`](https://github.com/edwardkim/rhwp/commit/a28e2f406) | `83974cdf1c` |
+| Commit | [`915ddb6e8`](https://github.com/edwardkim/rhwp/commit/915ddb6e8) | [`a28e2f406`](https://github.com/edwardkim/rhwp/commit/a28e2f406) | [`80da02728c`](https://github.com/Pocketart/rocket-hwp/commit/80da02728c) |
 | Date of the commit | 25 December 2026 | 1 January 2027 | 1 January 2027 |
 
 The comparison is of 1 January 2027. On this day, the first commit was the newest one on `main` of rhwp. Its editor is the one of release

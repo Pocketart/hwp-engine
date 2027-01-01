@@ -17,6 +17,7 @@ import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns
 import type { CharShapeRun } from './types';
 import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
 import type { ParagraphRange, Separator, TableFromText, TextFromTable } from './table-text';
+import type { CellsPlace, PastedCells } from './cell-paste';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
@@ -3852,6 +3853,20 @@ export class WasmBridge {
   getControlImageMime(sec: number, para: number, ci: number, cellPathJson = ''): string {
     if (!this.doc) throw new Error('No document is open');
     return this.doc.getControlImageMime(sec, para, cellPathJson, ci);
+  }
+
+  /** True for a block of copied cells, and false for a table that a person copied as an object. */
+  clipboardHasCells(): boolean {
+    return this.doc?.clipboardHasCells() ?? false;
+  }
+
+  /**
+   * Puts the copied cells into the table `control` of `place`. `cell` is the cell with the caret. `only` has the selected cells: a
+   * paste over cells changes no other cell.
+   */
+  pasteCells(place: ControlPlace, control: number, cell: number, how: CellsPlace, only: number[] | null = null): PastedCells {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.pasteCells(JSON.stringify({ place, control, cell, how, only })));
   }
 
   clipboardHasControl(): boolean {

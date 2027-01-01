@@ -229,6 +229,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | If a person deleted the text of a cross reference and typed new text there, the next update replaced the first new letters. A reference without its text gets no new text now. An undo brings the full reference back, and also a code for the date or the file name | Done | `cross_references.rs`: `a_reference_without_its_text_takes_no_new_text`, `e2e/contents-dialogs.test.mjs` | Not checked |
 | `자동으로 나뉜 표의 경계선 설정`: the kind, the width and the color of the line where a page ends and where the next one starts. The object panel has it too. Before, a change of these fields did nothing | Done | `line_of_a_split_table.rs`, `e2e/text-and-tables.test.mjs` | No |
 | `문자열을 표로` and `표를 문자열로` in the menu Table. Each paragraph becomes a row, and each row becomes a line. The separator can be a tab, a comma, spaces, lines or own text, or the program finds it. The tables and lines are equal to those of HWP for Mac 12.30.0 in six of its files | Done | `tables_from_text.rs`, `e2e/text-and-tables.test.mjs`, `e2e/late-edits-in-dialogs.test.mjs` | No |
+| `셀 붙이기`: copied cells go to the left, to the right, above, below, over the cells, only as their contents, or as a table in the cell. The paste button at the cells offers the seven choices too. A paste over selected cells changes no other cell, and a message says so if some cells have no place. The results are equal to those of HWP for Mac 12.30.0 in 19 of its files | Done | `pasted_cells.rs` | No |
 
 ## Additions
 

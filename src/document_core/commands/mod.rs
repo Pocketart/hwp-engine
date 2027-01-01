@@ -9,6 +9,7 @@ mod bullet_create;
 // 표 칸 배경 그림 넣기·지우기.
 mod cell_background_image;
 mod cell_edit_pages;
+pub mod cell_paste;
 mod clipboard;
 mod clipboard_text;
 mod clone_identity;

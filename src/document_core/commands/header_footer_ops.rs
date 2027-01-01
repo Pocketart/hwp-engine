@@ -803,6 +803,7 @@ impl DocumentCore {
             paragraphs: clip_paragraphs,
             plain_text,
             copied_table_text_reflowed: false,
+            cells: false,
         });
         Ok(super::super::helpers::json_ok_with(&format!(
             "\"text\":\"{}\"",

@@ -62,6 +62,7 @@ pub use host_font_environment::{
     DeclaredFontFallbackRequest, ObservedFontFallback, ObservedFontSource,
 };
 mod commands;
+pub use commands::cell_paste::{CellsPlace, PasteCells};
 pub use commands::cross_reference::{
     NewReference, ReferenceInfo, ReferenceInserted, ReferencePlace, ReferenceTarget,
     ReferenceTargetAddress, ReferencesReport,
@@ -162,6 +163,8 @@ pub(crate) struct ClipboardData {
     /// The copied control owns renderer text-reflow provenance that must be
     /// inherited by a pasted table clone.
     pub(crate) copied_table_text_reflowed: bool,
+    /// The table is a block of copied cells, and not a table that a person copied as an object.
+    pub(crate) cells: bool,
 }
 
 /// 표 셀 행/열 바꿈 전용 내부 버퍼

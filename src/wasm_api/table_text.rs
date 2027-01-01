@@ -20,4 +20,16 @@ impl HwpDocument {
     pub fn table_to_text(&mut self, command: &str) -> Result<String, JsValue> {
         Ok(self.core.table_to_text_native(&request(command)?)?)
     }
+
+    /// True for a block of copied cells, and false for a table that a person copied as an object.
+    #[wasm_bindgen(js_name = clipboardHasCells)]
+    pub fn clipboard_has_cells(&self) -> bool {
+        self.core.clipboard_has_cells_native()
+    }
+
+    /// `{place, control, cell, how, only?}` gives `{ok, cell, block, outside}` or `{ok: false, problem}`.
+    #[wasm_bindgen(js_name = pasteCells)]
+    pub fn paste_cells(&mut self, command: &str) -> Result<String, JsValue> {
+        Ok(self.core.paste_cells_native(&request(command)?)?)
+    }
 }

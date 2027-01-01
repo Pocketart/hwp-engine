@@ -48,6 +48,7 @@
 .icon-col-add { mask-image: url('../icons/col-add.svg'); }
 .icon-col-delete { mask-image: url('../icons/col-delete.svg'); }
 .icon-col-left { mask-image: url('../icons/col-left.svg'); }
+.icon-col-right { mask-image: url('../icons/col-right.svg'); }
 .icon-columns { mask-image: url('../icons/columns.svg'); }
 .icon-columns-1 { mask-image: url('../icons/columns-1.svg'); }
 .icon-columns-2 { mask-image: url('../icons/columns-2.svg'); }
@@ -112,6 +113,7 @@
 .icon-rotate-cw { mask-image: url('../icons/rotate-cw.svg'); }
 .icon-row-above { mask-image: url('../icons/row-above.svg'); }
 .icon-row-add { mask-image: url('../icons/row-add.svg'); }
+.icon-row-below { mask-image: url('../icons/row-below.svg'); }
 .icon-row-delete { mask-image: url('../icons/row-delete.svg'); }
 .icon-save { mask-image: url('../icons/save.svg'); }
 .icon-saved { mask-image: url('../icons/saved.svg'); }

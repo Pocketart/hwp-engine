@@ -650,6 +650,7 @@ impl DocumentCore {
             paragraphs: clip_paragraphs,
             plain_text: plain_text.clone(),
             copied_table_text_reflowed: false,
+            cells: false,
         });
 
         super::super::helpers::json_ok_with(&format!("\"text\":\"{}\"", escaped))
@@ -734,6 +735,7 @@ impl DocumentCore {
             paragraphs: clip_paragraphs,
             plain_text: plain_text.clone(),
             copied_table_text_reflowed: false,
+            cells: false,
         });
 
         Ok(super::super::helpers::json_ok_with(&format!(
@@ -789,6 +791,7 @@ impl DocumentCore {
             paragraphs: clip_paragraphs,
             plain_text,
             copied_table_text_reflowed: false,
+            cells: false,
         });
 
         Ok(super::super::helpers::json_ok_with(&format!(
@@ -910,6 +913,9 @@ impl DocumentCore {
         let copied_table_text_reflowed = owner_path.is_empty()
             && self.table_text_reflowed_path_exists(section_idx, para_idx, control_idx);
         self.set_control_clipboard(clip_para, plain_text, copied_table_text_reflowed);
+        if let Some(clipboard) = &mut self.clipboard {
+            clipboard.cells = true;
+        }
         Ok("{\"ok\":true}".to_string())
     }
 
@@ -991,6 +997,7 @@ impl DocumentCore {
             paragraphs: vec![clip_para],
             plain_text,
             copied_table_text_reflowed,
+            cells: false,
         });
         // [Task #1161] 새 컨트롤 복사 → cascade 리셋(다음 첫 붙여넣기부터 누적 시작).
         self.paste_cascade_count = 0;
@@ -2652,6 +2659,7 @@ mod nested_cell_paste_reflow_tests {
             }],
             plain_text: text,
             copied_table_text_reflowed: false,
+            cells: false,
         });
 
         core.paste_internal_in_cell_by_path_native(0, 0, &path, 0)

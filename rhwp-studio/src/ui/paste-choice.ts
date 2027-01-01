@@ -1,23 +1,36 @@
 /**
- * The three ways of a paste for content that has a format: keep it, take the format of the place, or only the text.
+ * The three ways of a paste for content that has a format: keep it, take the format of the place, or only the text. And the
+ * seven ways for copied cells in a table: 셀 붙이기.
  *
- * A person sees the usual result first. A small button at the end of the pasted content then offers the other two, as in
+ * A person sees the usual result first. A small button at the end of the pasted content then offers the others, as in
  * Word and Google Docs. Hancom's program asks before the paste: 골라 붙이기.
  */
 import type { EventBus } from '@/core/event-bus';
-import type { PasteMode } from '@/engine/paste-format';
+import { isCellPaste, type CellPasteMode, type PasteMode } from '@/engine/paste-format';
 import { DropDown } from './drop-down.ts';
 import { openFormDialog } from './form-dialog.ts';
 import { choiceField, make } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
 const MODES = [
-  { mode: 'keep', icon: 'paste', text: 'ui.pasteChoice.keep', command: 'edit:paste' },
-  { mode: 'match', icon: 'paste-match', text: 'command.edit.pasteMatch.label', command: 'edit:paste-match' },
-  { mode: 'plain', icon: 'paste-plain', text: 'command.edit.pastePlain.label', command: 'edit:paste-plain' },
-] as const satisfies readonly { mode: PasteMode; icon: string; text: string; command: string }[];
+  { mode: 'keep', icon: 'paste', text: 'ui.pasteChoice.keep' },
+  { mode: 'match', icon: 'paste-match', text: 'command.edit.pasteMatch.label' },
+  { mode: 'plain', icon: 'paste-plain', text: 'command.edit.pastePlain.label' },
+] as const satisfies readonly { mode: PasteMode; icon: string; text: string }[];
 
-export function openPasteSpecialDialog(paste: (mode: PasteMode) => void): void {
+const CELL_MODES = [
+  { mode: 'left', icon: 'col-left', text: 'ui.pasteCells.left' },
+  { mode: 'right', icon: 'col-right', text: 'ui.pasteCells.right' },
+  { mode: 'above', icon: 'row-above', text: 'ui.pasteCells.above' },
+  { mode: 'below', icon: 'row-below', text: 'ui.pasteCells.below' },
+  { mode: 'over', icon: 'paste', text: 'ui.pasteCells.over' },
+  { mode: 'contents', icon: 'paste-plain', text: 'ui.pasteCells.contents' },
+  { mode: 'nested', icon: 'table', text: 'ui.pasteCells.nested' },
+] as const satisfies readonly { mode: CellPasteMode; icon: string; text: string }[];
+
+/** `cells`: the clipboard has a block of cells, and the caret is in a table. */
+export function openPasteSpecialDialog(cells: boolean, paste: (mode: PasteMode) => void): void {
+  if (cells) { openPasteCellsDialog(paste); return; }
   let chosen: PasteMode = 'keep';
   const field = choiceField<PasteMode>({
     label: t('dialog.pasteSpecial.format'),
@@ -28,6 +41,23 @@ export function openPasteSpecialDialog(paste: (mode: PasteMode) => void): void {
   openFormDialog({
     title: t('dialog.pasteSpecial.title'),
     parts: [make('h3', 'sp-heading', t('dialog.pasteSpecial.format')), field.element],
+    confirmText: t('command.edit.paste.label'),
+    confirm: () => paste(chosen),
+  });
+}
+
+function openPasteCellsDialog(paste: (mode: PasteMode) => void): void {
+  let chosen: PasteMode = 'over';
+  const field = choiceField<PasteMode>({
+    label: t('ui.pasteCells.title'),
+    choices: CELL_MODES.map(({ mode, icon, text }) => ({ value: mode, text: t(text), icon })),
+    onChange: (mode) => { chosen = mode; },
+  });
+  field.element.classList.add('paste-cells');
+  field.set(chosen);
+  openFormDialog({
+    title: t('ui.pasteCells.title'),
+    parts: [field.element],
     confirmText: t('command.edit.paste.label'),
     confirm: () => paste(chosen),
   });
@@ -49,7 +79,7 @@ export function initPasteChoice(page: HTMLElement, eventBus: EventBus, repaste: 
   const panel = make('div', 'dd-panel');
   panel.setAttribute('role', 'menu');
   panel.setAttribute('aria-label', button.title);
-  const items = MODES.map(({ mode, icon: name, text }) => {
+  const items = [...MODES, ...CELL_MODES].map(({ mode, icon: name, text }) => {
     const item = make('button', 'dd-item');
     item.type = 'button';
     item.dataset.closes = '';
@@ -67,10 +97,14 @@ export function initPasteChoice(page: HTMLElement, eventBus: EventBus, repaste: 
   host.addEventListener('mousedown', (event) => { event.preventDefault(); event.stopPropagation(); });
 
   const hide = (): void => { menu.close(); host.hidden = true; };
-  eventBus.on('content-pasted', (mode) => {
+  eventBus.on('content-pasted', (pasted) => {
+    const mode = pasted as PasteMode;
     const caret = page.querySelector<HTMLElement>(':scope > .caret');
     if (!caret) return;
-    for (const one of items) one.item.setAttribute('aria-checked', String(one.mode === mode));
+    for (const one of items) {
+      one.item.setAttribute('aria-checked', String(one.mode === mode));
+      one.item.hidden = isCellPaste(one.mode) !== isCellPaste(mode);
+    }
     // The caret gets its new place with the next frame.
     requestAnimationFrame(() => {
       page.append(host);

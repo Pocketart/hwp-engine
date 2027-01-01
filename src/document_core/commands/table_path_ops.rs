@@ -590,7 +590,7 @@ impl DocumentCore {
 
     /// 안쪽 표 편집 뒤 바깥 표·구역을 다시 조판하고 쪽을 나눈다.
     /// 호출자가 구역의 `raw_stream`을 이미 비웠다.
-    fn finish_nested_table_edit(
+    pub(super) fn finish_nested_table_edit(
         &mut self,
         section_idx: usize,
         parent_para_idx: usize,

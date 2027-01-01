@@ -19,7 +19,8 @@ import {
   type NavigationAction,
   type NavigationKeyInput,
 } from './navigation-keymap';
-import type { DocumentPosition, CursorRect, CellBbox, CellPathLike, ControlPlace } from '@/core/types';
+import type { DocumentPosition, CursorRect, CellBbox, CellInfo, CellPathLike, ControlPlace } from '@/core/types';
+import type { CellBlockRange } from './cell-block-format';
 import { atOtherSelectedField, controlPlaceOf, positionOfPlace, selectedFieldAt } from './control-place';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import { tableObjectClipboardTarget } from './table-object-clipboard-target';
@@ -36,7 +37,8 @@ import { t } from '@/i18n/index';
 import {
   pasteTextInFootnote, pasteTextWithoutFormat, textWithoutObjectName,
 } from './plain-text-clipboard';
-import { copyClipboard, readPlaceFormat, takePlaceFormat, type PasteMode, type PlaceFormat } from './paste-format';
+import { copyClipboard, isCellPaste, readPlaceFormat, takePlaceFormat, type ChosenCells, type PasteMode, type PlaceFormat } from './paste-format';
+import { hyperlinkTarget } from '@/core/hyperlink';
 
 const RHWP_CLIPBOARD_MARKER_RE = /<!--\s*rhwp-studio-clipboard:([A-Za-z0-9._:-]+)\s*-->/;
 const PAGINATION_BOUNDARY_KEYS = new Set([
@@ -2058,6 +2060,8 @@ export function onCut(this: any, e: ClipboardEvent): void {
 export function onPaste(this: any, e: ClipboardEvent): void {
   const mode: PasteMode = this.takePasteMode?.() ?? 'keep';
   const plain = mode === 'plain';
+  const cells: ChosenCells | null = this.pasteIntoCells ?? chosenCells.call(this);
+  this.pasteIntoCells = null;
   this.pasteSource = null;
   if (!this.active) return;
   e.preventDefault();
@@ -2114,7 +2118,6 @@ export function onPaste(this: any, e: ClipboardEvent): void {
     offerPasteChoice.call(this, mode);
     return;
   }
-  const place = mode === 'match' ? readPlaceFormat.call(this) : null;
   const hasCurrentInternalMarker = hasCurrentRhwpClipboardMarker(this, html);
   const internalClipboardText = this.wasm.getClipboardText?.() || '';
   const hasMatchingInternalControlText =
@@ -2124,6 +2127,9 @@ export function onPaste(this: any, e: ClipboardEvent): void {
   const useInternalClipboard =
     this.wasm.hasInternalClipboard() &&
     (!clipboardData || hasCurrentInternalMarker || hasMatchingInternalControlText);
+
+  if (useInternalClipboard && pasteCopiedCells.call(this, mode, cells)) return;
+  const place = mode === 'match' ? readPlaceFormat.call(this) : null;
 
   // 내부 복사 marker가 있으면 내부 클립보드를 사용한다.
   // 이미지 컨트롤은 브라우저가 marker 없는 plain text만 paste 이벤트에 넘기는 경우가 있어
@@ -2338,6 +2344,52 @@ function pasteExternalHtml(this: any, html: string, text: string, hasSelection: 
   else if (text) {
     pastePlainText.call(this, text, hasSelection && !selectionConsumed);
   }
+}
+
+/**
+ * 셀 붙이기: copied cells go beside or over the cells of the table with the caret. False if the caret is in no table, or if the
+ * cells become a table in the cell.
+ */
+function pasteCopiedCells(this: any, mode: PasteMode, chosen: ChosenCells | null): boolean {
+  if (mode === 'nested' || !this.canPasteCells()) return false;
+  const how = isCellPaste(mode) ? mode : mode === 'match' ? 'contents' : 'over';
+  const caret: DocumentPosition = this.cursor.getPosition();
+  if (this.cursor.isInCellSelectionMode()) this.exitCellSelectionMode();
+  this.cursor.clearSelection();
+  if (chosen) this.cursor.moveTo(startOfCell(caret, chosen.first));
+  const at: DocumentPosition = this.cursor.getPosition();
+  if (this.pasteSource) Object.assign(this.pasteSource, { at, replaced: null, cells: chosen });
+  const { cellPath, ...host } = hyperlinkTarget(at);
+  const [control, caretCell] = cellPath.at(-1)!;
+  // New columns on the right and new rows below go beside the last selected cell.
+  const cell = chosen && (how === 'right' || how === 'below') ? chosen.last : caretCell;
+  const only = chosen && chosen.all.length > 1 ? chosen.all : null;
+  let problem: 'merged' | 'size' | 'outside' | '' = '';
+  let done = false;
+  this.executeOperation({ kind: 'snapshot', operationType: 'pasteCells', operation: (wasm: WasmBridge) => {
+    const pasted = wasm.pasteCells({ ...host, cellPath: cellPath.slice(0, -1) }, control, cell, how, only);
+    done = pasted.ok;
+    if (!pasted.ok) { problem = pasted.problem; return null; }
+    if (pasted.outside > 0) problem = 'outside';
+    return startOfCell(at, pasted.cell);
+  }});
+  if (problem) showToast({ message: t(`toast.pasteCells.${problem}`) });
+  if (done) offerPasteChoice.call(this, how);
+  return true;
+}
+
+/** The start of another cell in the same table. */
+function startOfCell(at: DocumentPosition, cellIndex: number): DocumentPosition {
+  const cellPath = at.cellPath?.map((step, depth, path) => (depth === path.length - 1 ? { ...step, cellIndex, cellParaIndex: 0 } : step));
+  return { ...at, paragraphIndex: 0, cellIndex, cellParaIndex: 0, cellPath, charOffset: 0 };
+}
+
+function chosenCells(this: any): ChosenCells | null {
+  const selection = this.cursor.isInCellSelectionMode() ? this.cursor.getResolvedCellSelection() : null;
+  if (!selection?.cellIndices.length) return null;
+  const { range, cellIndices: all, cells } = selection as { range: CellBlockRange; cellIndices: number[]; cells: CellInfo[] };
+  const last = cells.findIndex((cell) => cell.row + cell.rowSpan > range.endRow && cell.col + cell.colSpan > range.endCol);
+  return { first: all[0], last: last < 0 ? all[all.length - 1] : last, all };
 }
 
 /** Content with a format can have another look. A small button at its end offers that (ui/paste-choice.ts). */

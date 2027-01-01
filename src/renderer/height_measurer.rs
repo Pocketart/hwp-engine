@@ -3796,7 +3796,7 @@ impl HeightMeasurer {
         depth: usize,
         storage: &S,
     ) -> Result<f64, S::Error> {
-        self.unabsorbed_paragraph_height(p, successor, styles, depth, |_, nested| {
+        self.unabsorbed_paragraph_height(p, successor, styles, depth, false, |_, nested| {
             self.nested_total_height(nested, styles, depth, storage)
         })
     }
@@ -3820,6 +3820,7 @@ impl HeightMeasurer {
         successor: Option<&Paragraph>,
         styles: &ResolvedStyleSet,
         depth: usize,
+        newly_composed: bool,
         mut measure: impl FnMut(usize, &Table) -> Result<f64, E>,
     ) -> Result<f64, E> {
         if depth >= Self::MAX_NESTED_DEPTH {
@@ -3855,11 +3856,16 @@ impl HeightMeasurer {
                 // 실측이 줄을 넘는 성장분만 더한다. 글줄 밖 블록 표(비-TAC)는 합성 줄이 글자 높이만
                 // 담으므로(87520: 줄 1200HU, 표 선언 10014HU) 종전대로 표 전량을 더한다. 유효한 저장
                 // 줄은 종전처럼 선언 이상일 때만 흡수로 본다.
-                let synthetic_line_holds_table = nested.common.treat_as_char
-                    && para_max_lh > 0
-                    && crate::renderer::para_has_no_stored_line_segs(p);
-                if synthetic_line_holds_table || para_max_lh >= nested.common.height as i32 {
-                    if !crate::renderer::para_has_no_stored_line_segs(p) {
+                // The same is true for a saved line that this measurement composed again: its height is that of the
+                // table. Without this, a table that is a little higher in the file than its line counts twice.
+                let composed_line =
+                    newly_composed || crate::renderer::para_has_no_stored_line_segs(p);
+                let composed_line_holds_table =
+                    nested.common.treat_as_char && para_max_lh > 0 && composed_line;
+                if composed_line_holds_table || para_max_lh >= nested.common.height as i32 {
+                    if !composed_line_holds_table
+                        && !crate::renderer::para_has_no_stored_line_segs(p)
+                    {
                         return Ok(None);
                     }
                     let total_height = measure(index, nested)?;
@@ -4727,12 +4733,16 @@ let body_height=match nested_body_heights
                     let para = first + offset;
                     // 프레임 사본은 원본 포인터의 폭 투영을 상속하지 않으며
                     // paragraph_with_frame_geometry가 인라인 표의 선언 높이를 갱신할 수 있다.
-                    let source = std::ptr::eq(p, &table.cells[cell].paragraphs[para]);
+                    let saved = &table.cells[cell].paragraphs[para];
+                    let source = std::ptr::eq(p, saved);
+                    let height =
+                        |p: &Paragraph| p.line_segs.iter().map(|line| line.line_height).max();
                     let extra = self.unabsorbed_paragraph_height(
                         p,
                         paragraphs.get(offset + 1),
                         styles,
                         depth,
+                        !source && height(p) != height(saved),
                         |control, nested| {
                             let key = (cell, para, control, source, nested.common.height);
                             if let Some(&height) = nested_heights.get(&key) {

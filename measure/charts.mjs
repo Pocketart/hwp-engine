@@ -5,7 +5,8 @@
 //   node measure/charts.mjs            # writes docs/charts/*.svg, one for a light page and one for a dark page
 //
 // Each result has two charts: the times in ms, and NAME-faster with "2.8x faster" for each step. The owner wants both, in the
-// style of a product launch: few words, large numbers, one bright color for this fork.
+// style of a product launch: few words, large numbers, one bright color for this fork. The labels of the scale show that it is logarithmic,
+// so no text says it.
 //
 // All charts have one rule for the length of a bar: a logarithmic scale with labels, so the same distance is always the same factor. The
 // scale of NAME-faster starts at 1x, which is rhwp. The scale of the times starts at a power of ten below the shortest time.
@@ -20,10 +21,10 @@ import { median } from './engine.mjs'
 import { read } from './report.mjs'
 
 const FOLDER = 'docs/charts'
-/** This fork has the colors of the brand. The other programs are gray, so the eye goes to the result. */
+/** This fork has the colors of the brand. Only Hancom's program has a second color, and rhwp is gray, so the eye goes to the result. */
 export const LOOK = {
-  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', line: '#dcdce1', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#cdcdd2' } },
-  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', line: '#2c2c2e', others: { rhwp: '#6e6e73', 'HWP for Mac': '#3f3f44' } },
+  light: { card: '#f5f5f7', ink: '#1d1d1f', quiet: '#6e6e73', line: '#dcdce1', others: { rhwp: '#a1a1a6', 'HWP for Mac': '#0a7aff' } },
+  dark: { card: '#000000', ink: '#f5f5f7', quiet: '#98989d', line: '#2c2c2e', others: { rhwp: '#6e6e73', 'HWP for Mac': '#2e8fff' } },
 }
 const FIRE = ['#ff3b2f', '#ff7a1a', '#ffb52e']
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'
@@ -114,7 +115,7 @@ export function bars({ title, note, unit, programs, rows }, look) {
     }
   }
   const spoken = rows.map((one) => `${one.name}: ${one.values.map((v, p) => `${programs[p]} ${v === undefined || v === null ? without(v) : `${number(v)} ${unit}`}`).join(', ')}`).join('. ')
-  return card({ headline: `${title}.`, below: 'Milliseconds on a logarithmic scale. Shorter is better.', notes: note, spoken }, parts, first + rows.length * row - 14, look)
+  return card({ headline: `${title}.`, below: 'Shorter is better.', notes: note, spoken }, parts, first + rows.length * row - 14, look)
 }
 
 /** The same results as "2.8x faster", the largest first. */
@@ -134,7 +135,7 @@ export function faster({ title, what = title, where, programs, rows }, look) {
   parts.push(...all.flatMap(({ name, times }, r) => line(first + r * row, name, times, 'url(#fire)', look.ink, word(times))))
   parts.push(...line(first + all.length * row, 'rhwp', 1, look.others.rhwp, look.quiet, ''))
   const spoken = `${all.map((one) => `${one.name}: ${say(one.times)} ${word(one.times)}`).join('. ')}. rhwp is 1x`
-  return card({ headline: `Up to ${say(all[0].times)} faster.`, below: `${what}. Compared with rhwp, on a logarithmic scale.`, notes: [where], spoken },
+  return card({ headline: `Up to ${say(all[0].times)} faster.`, below: `${what}. Compared with rhwp.`, notes: [where], spoken },
     parts, first + (all.length + 1) * row - 8, look)
 }
 

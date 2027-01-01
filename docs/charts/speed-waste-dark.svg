@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="658" viewBox="0 0 960 658" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>Waste plan, 252 pages. Milliseconds on a logarithmic scale. Shorter is better.</title>
+<title>Waste plan, 252 pages. Shorter is better.</title>
 <desc>Open the document: rhwp 329 ms, rocket-hwp 215 ms. Letter, shown: rhwp 6.3 ms, rocket-hwp 6.6 ms. Letter, all pages: rhwp 50 ms, rocket-hwp 6.6 ms. Letter in a long table: rhwp 9.9 ms, rocket-hwp 8.6 ms. New table row: rhwp 178 ms, rocket-hwp 15 ms</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="658" rx="28" fill="#000000"/>
 <text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Waste plan, 252 pages.</text>
-<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Milliseconds on a logarithmic scale. Shorter is better.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Shorter is better.</text>
 <g transform="translate(0 156)">
 <rect x="314" y="0" width="26" height="14" rx="7" fill="#6e6e73"/>
 <text x="349.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rhwp</text>

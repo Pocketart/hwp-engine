@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="1038" viewBox="0 0 960 1038" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>20 people edit one document of 252 pages. Milliseconds on a logarithmic scale. Shorter is better.</title>
+<title>20 people edit one document of 252 pages. Shorter is better.</title>
 <desc>Type a letter: rhwp 48 ms, rocket-hwp 0.03 ms. New paragraph: rhwp 47 ms, rocket-hwp 5.0 ms. Bold letters: rhwp 180 ms, rocket-hwp 4.7 ms. Make a table: rhwp 182 ms, rocket-hwp 6.5 ms. Letter in that table: rhwp 49 ms, rocket-hwp 5.2 ms. Add a row: rhwp 186 ms, rocket-hwp 5.7 ms. Delete the table: rhwp 183 ms, rocket-hwp 4.9 ms. Put in a picture: rhwp 49 ms, rocket-hwp 8.5 ms. Paste three pages: rhwp 64 ms, rocket-hwp 8.5 ms. Delete three pages: rhwp 59 ms, rocket-hwp 6.3 ms</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="1038" rx="28" fill="#f5f5f7"/>
 <text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">20 people edit one document of 252 pages.</text>
-<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Milliseconds on a logarithmic scale. Shorter is better.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">Shorter is better.</text>
 <g transform="translate(0 156)">
 <rect x="314" y="0" width="26" height="14" rx="7" fill="#a1a1a6"/>
 <text x="349.0" y="12.5" font-size="16" fill="#1d1d1f" font-weight="600">rhwp</text>

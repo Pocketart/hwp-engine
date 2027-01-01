@@ -315,6 +315,29 @@ fn cell_enter_growth_reflows_following_content_to_new_pages() {
             "p{}: 표 하단({bottom:.1})이 쪽 높이({page_h:.1})를 넘음",
             page + 1
         );
+
+        // The paragraphs below the table start at the end of the table, and not at their place on the page of the file.
+        fn lines(node: &rhwp::renderer::render_tree::RenderNode, body: &mut f64, last: &mut f64) {
+            use rhwp::renderer::render_tree::RenderNodeType;
+            match node.node_type {
+                RenderNodeType::Body { .. } => *body = node.bbox.y + node.bbox.height,
+                RenderNodeType::Table { .. } => return,
+                RenderNodeType::TextLine { .. } if *body > 0.0 => {
+                    *last = last.max(node.bbox.y + node.bbox.height)
+                }
+                _ => {}
+            }
+            for child in &node.children {
+                lines(child, body, last);
+            }
+        }
+        let (mut body, mut last) = (0.0, 0.0);
+        lines(&tree.root, &mut body, &mut last);
+        assert!(
+            last <= body + 0.5,
+            "page {}: a line ends at {last:.1}, and the body at {body:.1}",
+            page + 1
+        );
     }
 }
 

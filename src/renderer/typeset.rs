@@ -3421,6 +3421,10 @@ pub(crate) fn stored_ladder_omits_tac_band(
         && charged_px < declared_px.min(measured_px) * 0.25
 }
 
+/// Our measured height of a table and its saved line can differ by one line of text. A larger difference shows that the
+/// saved line is from before a change of the cells.
+const HIGHER_THAN_THE_SAVED_LINE_PX: f64 = 24.0;
+
 fn stored_tac_table_frame_height(
     table: &crate::model::table::Table,
     dpi: f64,
@@ -5157,8 +5161,19 @@ impl TypesetEngine {
             .tac_flow_query()
             .single_tac_line_has_current_cell_rows(para, table, fmt, tac_count, &ft.cells)
             && ft.total_height > table_height + 0.5;
-        let owns_tac_band =
-            ladder_omits_band || hwpx_rowbreak_tac_missing_owned_line || unstored_cell_band;
+        // The cells can need much more space than the saved line of the table, for example if a program wrote text in them
+        // and did not lay out the page. The table is painted with the height of its cells, so the page needs that height.
+        let table_with_margins = ft.effective_height
+            + hwpunit_to_px(
+                i32::from(table.outer_margin_top) + i32::from(table.outer_margin_bottom),
+                self.dpi,
+            );
+        let saved_line_is_too_low =
+            tac_count == 1 && table_with_margins > table_height + HIGHER_THAN_THE_SAVED_LINE_PX;
+        let owns_tac_band = ladder_omits_band
+            || hwpx_rowbreak_tac_missing_owned_line
+            || unstored_cell_band
+            || saved_line_is_too_low;
         let table_height = if owns_tac_band {
             if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
                 eprintln!(
@@ -5332,11 +5347,11 @@ impl TypesetEngine {
         side_wrap_placement =
             resolve_wrap_row(side_wrap_placement, column, natural_top).or(side_wrap_placement);
         let clearance = side_wrap_placement.map_or(clearance, |placement| placement.clearance);
-        // 그림 회피로 확정한 물리 줄은 저장 host 줄높이가 작아도 축소되지 않는다.
-        // 렌더만 아래로 옮기고 fit에는 짧은 host 높이를 쓰면 쪽 하단을 넘는다.
-        let table_outgrew_saved_row = (st.profile.session_edited()
-            || self.render_normalization.table_text_edited(table))
-            && ft.effective_height > hwpunit_to_px(table.common.height as i32, self.dpi) + 0.5;
+        // A line beside a picture keeps its full height, also if the saved line of the host is lower.
+        // With the lower height, the painted line would go past the end of the page.
+        let table_outgrew_saved_row = saved_line_is_too_low
+            || (st.profile.session_edited() || self.render_normalization.table_text_edited(table))
+                && ft.effective_height > hwpunit_to_px(table.common.height as i32, self.dpi) + 0.5;
         let mut table_height = if side_wrap_placement.is_some() || table_outgrew_saved_row {
             // Edited cell content can outgrow its saved object row even when
             // the table is too wide for an inline side-wrap placement. Fit the
@@ -5389,14 +5404,18 @@ impl TypesetEngine {
             stored_tac_table_frame_height(table, self.dpi, table_height);
         let current_page_vpos_base = st.vpos_page_base.unwrap_or(0);
         // The saved place is from another page if an edit moved the text before it over a page start of the file.
+        // Then the line with the table starts where the text is now. Only the gap below it can go past the page.
         let saved_tac_table_bottom_fits = !hwpx_rowbreak_tac_missing_owned_line
             && !table_outgrew_saved_row
-            && !st.text_moved_by_an_edit
             && Some(current_page_vpos_base)
                 .and_then(|base| {
-                    para.line_segs
-                        .get(tac_seg_idx)
-                        .and_then(|seg| line_seg_visible_bounds_px(seg, base, self.dpi))
+                    let seg = para.line_segs.get(tac_seg_idx)?;
+                    if st.text_moved_by_an_edit {
+                        let top = st.current_height + clearance;
+                        let height = hwpunit_to_px(seg.line_height, self.dpi);
+                        return (top + height <= available).then_some((top, top + height));
+                    }
+                    line_seg_visible_bounds_px(seg, base, self.dpi)
                 })
                 .is_some_and(|bounds| {
                     saved_table_bounds_fit_at_flow_tail(

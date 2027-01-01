@@ -3,7 +3,9 @@
 //! A saved file tells where each of its pages starts. An edit before such a place makes the page longer or shorter. If the
 //! layout still starts a page there, the page before it ends with a large empty space.
 #![cfg(not(target_arch = "wasm32"))]
+use rhwp::model::control::Control;
 use rhwp::model::paragraph::ColumnBreakType;
+use rhwp::model::table::TablePageBreak;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::DocumentCore;
 
@@ -21,6 +23,10 @@ struct Page {
     content: f64,
     /// Top, height, section, paragraph and line of the first text in the body. None: the page starts with a table.
     first: Option<(f64, f64, Option<[usize; 3]>)>,
+    /// Section, paragraph and object number of each table, with its lower side and the lower side of its first row.
+    tables: Vec<([usize; 3], f64, f64)>,
+    /// Section, paragraph and height of each picture.
+    pictures: Vec<([usize; 2], f64)>,
 }
 
 fn read(node: &RenderNode, in_body: bool, page: &mut Page) {
@@ -45,12 +51,29 @@ fn read(node: &RenderNode, in_body: bool, page: &mut Page) {
                 first(page, Some([section, para, line]));
             }
         }
-        RenderNodeType::Table(_) => {
+        RenderNodeType::Table(table) => {
             page.content = page.content.max(top + height);
             first(page, None);
+            if let (Some(section), Some(para), Some(object)) =
+                (table.section_index, table.para_index, table.control_index)
+            {
+                let first_row = (node.children.iter())
+                    .filter(|cell| {
+                        matches!(&cell.node_type, RenderNodeType::TableCell(cell) if cell.row == 0)
+                    })
+                    .map(|cell| cell.bbox.y + cell.bbox.height)
+                    .fold(top, f64::max);
+                (page.tables).push(([section, para, object], top + height, first_row));
+            }
             return;
         }
-        RenderNodeType::Image(_) | RenderNodeType::Group(_) | RenderNodeType::Rectangle(_) => {
+        RenderNodeType::Image(picture) => {
+            page.content = page.content.max(top + height);
+            if let (Some(section), Some(para)) = (picture.section_index, picture.para_index) {
+                page.pictures.push(([section, para], height));
+            }
+        }
+        RenderNodeType::Group(_) | RenderNodeType::Rectangle(_) => {
             page.content = page.content.max(top + height);
         }
         _ => {}
@@ -75,10 +98,28 @@ fn early_ends(doc: &DocumentCore) -> Vec<(usize, usize, i32)> {
         .collect();
     let mut found = Vec::new();
     for (number, two) in pages.windows(2).enumerate() {
-        let Some((_, height, Some([section, para, line]))) = two[1].first else {
+        let Some((top, height, Some([section, para, line]))) = two[1].first else {
             continue;
         };
         let paragraphs = &doc.document().sections[section].paragraphs;
+        // A table of the same paragraph is on the page of its first line. If it can split, its first row is enough.
+        let line_height = height;
+        let height = (two[1].tables.iter())
+            .filter(|(place, ..)| line == 0 && place[..2] == [section, para])
+            .map(
+                |(place, all, first_row)| match &paragraphs[para].controls[place[2]] {
+                    Control::Table(table) if table.page_break != TablePageBreak::None => {
+                        first_row - top
+                    }
+                    _ => all - top,
+                },
+            )
+            .fold(height, f64::max);
+        // A picture of a paragraph above starts the page if it has no space on the page before.
+        let height = (two[1].pictures.iter())
+            .filter(|(place, _)| place[0] == section && place[1] < para)
+            .map(|(_, picture)| picture + height)
+            .fold(height, f64::max);
         // The paragraph, or the one before it, can ask for a page start.
         let attribute = |para: usize| {
             let shapes = &doc.document().doc_info.para_shapes;
@@ -90,7 +131,7 @@ fn early_ends(doc: &DocumentCore) -> Vec<(usize, usize, i32)> {
                 || attribute(para) >> 19 & 1 == 1
                 || attribute(para - 1) >> 17 & 1 == 1);
         let space = two[0].bottom - two[0].content;
-        if !asked && space > 3.0 * height + 60.0 {
+        if !asked && space > (3.0 * line_height + 60.0).max(height) {
             found.push((number, para, space as i32));
         }
     }
@@ -228,5 +269,23 @@ fn a_file_with_old_page_starts_opens_with_the_pages_of_hancom() {
     ] {
         let doc = DocumentCore::from_bytes(&std::fs::read(name).unwrap()).unwrap();
         assert_eq!(doc.page_count(), pages, "{name}");
+    }
+}
+
+/// A picture above its paragraph moves the first line down. After an edit, the page counts this height too. If the
+/// picture goes to the next page and the text stays, the line stays below the text above it. Before, the last lines of
+/// these pages were below the paper.
+#[test]
+fn a_page_counts_the_picture_above_a_paragraph() {
+    let name = "samples/issue8688/1079930-202300001_simgyeol_report.hwp";
+    let data = std::fs::read(name).unwrap();
+    let before = hidden(&DocumentCore::from_bytes(&data).unwrap(), true);
+    for (para, lines) in [(59, 14), (139, 26), (869, 3), (871, 3), (900, 14)] {
+        let mut doc = DocumentCore::from_bytes(&data).unwrap();
+        for _ in 0..lines {
+            doc.split_paragraph_native(1, para, 0, None).unwrap();
+        }
+        let after = hidden(&doc, true);
+        assert_eq!(more(&before, &after), 0, "{lines} new lines at {para}");
     }
 }

@@ -249,7 +249,7 @@ fn a_moved_paragraph() {
 #[test]
 fn a_small_table_below_itself() {
     let mut doc = document("insurance");
-    proof_of_cells("work: small table", &mut doc, Pages::OtherCount, |doc| {
+    proof_of_cells("work: small table", &mut doc, Pages::Count, |doc| {
         paste_table(
             doc,
             &text("places/insurance/table"),

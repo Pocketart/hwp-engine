@@ -112,7 +112,8 @@ fn edits(path: &'static str, most: u64) {
 /// 2,960 paragraphs and 252 pages.
 #[test]
 fn in_the_middle_of_a_long_plan() {
-    edits("samples/issue10455/cheonan-waste-plan-full-252p.hwp", 150);
+    // A new line moves the text of about 20 pages, up to one that has space for it.
+    edits("samples/issue10455/cheonan-waste-plan-full-252p.hwp", 260);
 }
 
 /// 1,197 paragraphs and 173 pages.

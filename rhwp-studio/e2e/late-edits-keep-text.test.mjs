@@ -37,6 +37,35 @@ runTest('Late edits keep their text', async ({ page }) => {
   if (!(await text(page)).includes('NEW')) await replace('');
   assert(await text(page) === 'zero one NEW two word', `the button replaces the first result: ${await text(page)}`);
 
+  setTestCase('Replace in the small window after an edit, with an option');
+  await page.evaluate(() => window.__documentState?.markClean('test'));
+  await createNewDocument(page);
+  await page.evaluate(() => window.__inputHandler.focus());
+  await page.keyboard.type('words word two word');
+  await page.evaluate(() => {
+    window.__inputHandler.moveCursorTo({ sectionIndex: 0, paragraphIndex: 0, charOffset: 0 });
+    window.__inputHandler.dispatcher.dispatch('edit:find-replace');
+  });
+  await page.click('.find-dialog [data-option="wholeWord"]');
+  for (const [row, words] of [[1, 'word'], [2, 'NEW']]) {
+    await page.click(`.find-dialog-row:nth-child(${row}) input`, { count: 3 });
+    await page.keyboard.type(words);
+  }
+  const press = (name, insert = '') => page.evaluate((wanted, letters) => {
+    if (letters) {
+      window.__inputHandler.executeOperation({ kind: 'snapshot', operationType: 'insertText', operation: (wasm) => {
+        wasm.insertText(0, 0, 0, letters);
+        return { sectionIndex: 0, paragraphIndex: 0, charOffset: 0 };
+      } });
+    }
+    [...document.querySelectorAll('.find-dialog button')].find((one) => one.textContent === wanted).click();
+  }, name, insert);
+  await press('다음');
+  await press('바꾸기', 'zero ');
+  assert(await text(page) === 'zero words word two word', `the first click only finds the place again: ${await text(page)}`);
+  await press('바꾸기');
+  assert(await text(page) === 'zero words NEW two word', `the second click replaces the whole word: ${await text(page)}`);
+
   setTestCase('Another way to paste after an edit');
   await page.evaluate(() => window.__documentState?.markClean('test'));
   await createNewDocument(page);

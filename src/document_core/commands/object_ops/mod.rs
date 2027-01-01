@@ -25,7 +25,7 @@ mod shape;
 mod table;
 mod table_creation;
 
-pub(crate) use picture_place::PictureCellHeights;
+pub(crate) use picture_place::{height_of_lines, PictureCellHeights};
 pub use table_creation::{TableColumnWidths, TableCreationOptions};
 
 /// 그림 속성을 검사하고 setter에 전달할 정규화 JSON을 반환한다 (#9019).

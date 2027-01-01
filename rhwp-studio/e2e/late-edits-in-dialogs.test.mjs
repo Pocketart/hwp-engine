@@ -209,4 +209,35 @@ runTest('Late edits in dialogs', async ({ page }) => {
   assert(await said(page, '참조 대상이 바뀌었습니다. 다시 선택해 주세요.', '.form-dialog'), 'the dialog says so and stays open');
   await accept(page);
   assert(await all() === 'first line|zero last line two three|zero last line', `the second click takes the target of the new list: ${await all()}`);
+
+  setTestCase('Text to a table');
+  const tables = () => page.evaluate(() => window.__wasm.getControlCodes(['표']).map((one) => one.para).join());
+  await fresh(page);
+  await run(page, 'table:from-text');
+  await addParagraph(page);
+  await accept(page);
+  assert(await all() === 'new|first line| two three|last line' && await tables() === '2', `the table is in the same text: ${await all()} ${await tables()}`);
+  await fresh(page);
+  await run(page, 'table:from-text');
+  await addText(page);
+  await accept(page);
+  assert(await all() === 'first line|zero one two three|last line' && await said(page, CHANGED), `no table from another text: ${await all()}`);
+
+  setTestCase('A table to text');
+  /** The caret is in a table with one cell: `one`. */
+  const withTable = async () => {
+    await fresh(page);
+    await run(page, 'table:from-text');
+    await accept(page);
+    assert(await tables() === '1', 'the test has a table');
+    await run(page, 'table:to-text');
+  };
+  await withTable();
+  await addParagraph(page);
+  await accept(page);
+  assert(await all() === 'new|first line|one two three|last line' && await tables() === '', `the text of the same table: ${await all()}`);
+  await withTable();
+  await wasm(page, 'insertTextInCell', 0, 1, 0, 0, 0, 0, 'zero ');
+  await accept(page);
+  assert(await tables() === '1' && await said(page, CHANGED), 'another table stays');
 });

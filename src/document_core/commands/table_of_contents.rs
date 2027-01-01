@@ -710,6 +710,11 @@ impl DocumentCore {
 
     /// The width of the text, in the unit of a tab stop (half a HWPUNIT).
     fn contents_width(&self, section: usize, para: usize) -> u32 {
+        self.column_width(section, para) * 2
+    }
+
+    /// The width of the column that contains this paragraph.
+    pub(super) fn column_width(&self, section: usize, para: usize) -> u32 {
         let content = &self.document.sections[section];
         let columns = Self::find_column_def_for_paragraph(&content.paragraphs, para);
         let layout = crate::renderer::page_layout::PageLayoutInfo::from_page_def(
@@ -721,7 +726,7 @@ impl DocumentCore {
             .column_areas
             .first()
             .map_or(layout.body_area.width, |area| area.width);
-        u32::try_from(crate::renderer::px_to_hwpunit(width, self.dpi)).unwrap_or(0) * 2
+        u32::try_from(crate::renderer::px_to_hwpunit(width, self.dpi)).unwrap_or(0)
     }
 
     /// A heading that was split leaves an empty paragraph with the number of a heading. It becomes a plain paragraph.

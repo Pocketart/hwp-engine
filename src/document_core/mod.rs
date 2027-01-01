@@ -77,6 +77,7 @@ pub use commands::paragraph_block::{
     TEMPLATE_REQUEST_MAX_BYTES,
 };
 pub use commands::table_of_contents::{ContentsInfo, ContentsOptions, ContentsReport};
+pub use commands::text_table::{Separator, TableToText, TextRange, TextToTable};
 pub use commands::{
     check_picture_props, check_shape_props, ComposeHost, ControlCode, TableColumnWidths,
     TableCreationOptions,

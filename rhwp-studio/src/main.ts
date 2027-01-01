@@ -53,6 +53,7 @@ import { syncClipMenu, syncShowPictures, syncTextMarkMenu, syncToolboxMenu, sync
 import { formatCommands } from '@/command/commands/format';
 import { insertCommands } from '@/command/commands/insert';
 import { tableCommands } from '@/command/commands/table';
+import { tableTextCommands } from '@/command/commands/table-text';
 import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
 import { contentsCommands } from '@/command/commands/contents';
@@ -449,6 +450,7 @@ registry.registerAll(viewCommands);
 registry.registerAll(formatCommands);
 registry.registerAll(insertCommands);
 registry.registerAll(tableCommands);
+registry.registerAll(tableTextCommands);
 registry.registerAll(pageCommands);
 registry.registerAll(toolCommands);
 registry.registerAll(documentToolCommands);

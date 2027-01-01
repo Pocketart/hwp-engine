@@ -16,6 +16,7 @@ import type { BodyParagraphAddress, CanvasMetricDocument } from './canvas-metric
 import { requireCharShapeRunsDocument, parseCharShapeRuns, validateCharShapeRuns } from './char-shape-runs';
 import type { CharShapeRun } from './types';
 import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated, NewReference, ReferencePlace, ReferenceTarget } from './references';
+import type { ParagraphRange, Separator, TableFromText, TextFromTable } from './table-text';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
@@ -5270,6 +5271,20 @@ export class WasmBridge {
   updateTableOfContents(fieldId: number): TableOfContentsResult {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
     return JSON.parse(this.doc.updateTableOfContents(fieldId));
+  }
+
+  // Text and tables
+
+  /** Each paragraph of the range becomes a row. The text before and after the range stays in the paragraph of the table. */
+  textToTable(range: ParagraphRange, separator: Separator, keepSeparator = false): TableFromText {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.textToTable(JSON.stringify({ range, separator, keepSeparator })));
+  }
+
+  /** Each row becomes a line. `place` is the paragraph that contains the table. */
+  tableToText(place: ControlPlace, control: number, separator: Separator): TextFromTable {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.tableToText(JSON.stringify({ place, control, separator })));
   }
 
   // Cross references

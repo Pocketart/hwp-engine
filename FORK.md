@@ -228,6 +228,7 @@ The model is a plain word processor in the browser. The names, the menus and the
 | A click on a line of a table of contents, or on a cross reference, goes to its target. Before, the editor did not find the target of such a link | Done | `e2e/contents-dialogs.test.mjs`, `cross_references.rs`: `a_linked_reference_gives_its_characters_and_its_command` | Yes |
 | If a person deleted the text of a cross reference and typed new text there, the next update replaced the first new letters. A reference without its text gets no new text now. An undo brings the full reference back, and also a code for the date or the file name | Done | `cross_references.rs`: `a_reference_without_its_text_takes_no_new_text`, `e2e/contents-dialogs.test.mjs` | Not checked |
 | `자동으로 나뉜 표의 경계선 설정`: the kind, the width and the color of the line where a page ends and where the next one starts. The object panel has it too. Before, a change of these fields did nothing | Done | `line_of_a_split_table.rs`, `e2e/text-and-tables.test.mjs` | No |
+| `문자열을 표로` and `표를 문자열로` in the menu Table. Each paragraph becomes a row, and each row becomes a line. The separator can be a tab, a comma, spaces, lines or own text, or the program finds it. The tables and lines are equal to those of HWP for Mac 12.30.0 in six of its files | Done | `tables_from_text.rs`, `e2e/text-and-tables.test.mjs`, `e2e/late-edits-in-dialogs.test.mjs` | No |
 
 ## Additions
 

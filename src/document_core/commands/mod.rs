@@ -62,6 +62,7 @@ mod table_ops;
 mod table_path_ops;
 mod table_scale;
 mod text_editing;
+pub mod text_table;
 // [#5769] Stage 4 — 구역 raw 저널. SectionRawCapture 타입이 DocumentCore 필드로
 // 쓰이므로 pub(crate).
 pub(crate) mod section_raw_journal;

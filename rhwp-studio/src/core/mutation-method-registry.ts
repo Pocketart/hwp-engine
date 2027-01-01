@@ -91,6 +91,7 @@ export const MUTATING_METHODS: readonly string[] = [
   'replaceText', 'replaceOne', 'replaceAll', 'replaceAllInNotesHeaders',
   'addBookmark', 'addBookmarkIn', 'deleteBookmark', 'renameBookmark', 'addCodeField', 'setMemoShape',
   'createTableOfContents', 'updateTableOfContents', 'insertCrossReference', 'updateCrossReferences',
+  'textToTable', 'tableToText',
   // lineseg 재계산 (#177 — 저장 lineseg 를 실제로 변경)
   'reflowLinesegs',
 ];

@@ -45,6 +45,18 @@ impl InlineTableAnchor {
     }
 }
 
+/// Changes a new table in the line to a table between the lines, with the values of a new table of the body.
+/// The place is already the same: from the top of the paragraph and from the side of the column.
+fn take_out_of_line(table: &mut crate::model::table::Table) {
+    let flags = table.common.attr & !1;
+    table.attr = flags;
+    table.common.attr = flags;
+    table.common.treat_as_char = false;
+    table.raw_ctrl_data[common_obj_offsets::FLAGS].copy_from_slice(&flags.to_le_bytes());
+    table.repeat_header = true;
+    table.raw_table_record_attr = 2 | (1 << 2);
+}
+
 // 렌더 트리에서 해당 표 노드를 찾아 셀 bbox를 수집
 fn find_table_cells(
     node: &RenderNode,
@@ -1445,15 +1457,7 @@ impl DocumentCore {
             InlineTableAnchor::Cell,
         )?;
         if !treat_as_char {
-            // 본문 표 만들기(`create_table_with_options_native`)의 자리 차지 표와 같은 값이다.
-            // 위치 비트는 칸 기준(세로 문단·가로 단)이 이미 같아 글자처럼 취급 비트만 끈다.
-            let flags = table.common.attr & !1;
-            table.attr = flags;
-            table.common.attr = flags;
-            table.common.treat_as_char = false;
-            table.raw_ctrl_data[common_obj_offsets::FLAGS].copy_from_slice(&flags.to_le_bytes());
-            table.repeat_header = true;
-            table.raw_table_record_attr = 2 | (1 << 2);
+            take_out_of_line(&mut table);
         }
 
         // 본문 표 문단(`create_table_with_options_native`)과 같은 모양 — 컨트롤 8 + 문단 끝 1.
@@ -1558,6 +1562,40 @@ impl DocumentCore {
             table_para_idx,
             cell_path.join(",")
         )))
+    }
+
+    /// A table between the lines of text, for the text of its rows. `width` is the room in its column or its cell, and
+    /// `para_shape_id` is the paragraph that gets it. The rows are as low as Hancom's program saves them: the text of a
+    /// row gives the height.
+    pub(crate) fn build_text_table(
+        &mut self,
+        width: u32,
+        rows: u16,
+        columns: u16,
+        para_shape_id: u16,
+    ) -> Result<(crate::model::table::Table, bool), HwpError> {
+        let empty = Paragraph {
+            para_shape_id,
+            ..Paragraph::new_empty()
+        };
+        let line = creation_line::for_empty(self, empty, 0, width as i32);
+        let content = width.saturating_sub(2 * INLINE_TABLE_OUTER_MARGIN as u32);
+        let (mut table, new_border) = self.build_inline_table(
+            content.max(u32::from(columns)),
+            rows,
+            columns,
+            None,
+            None,
+            0,
+            0,
+            line,
+            InlineTableAnchor::Cell,
+        )?;
+        take_out_of_line(&mut table);
+        for cell in &mut table.cells {
+            cell.height = (cell.padding.top + cell.padding.bottom) as u32;
+        }
+        Ok((table, new_border))
     }
 
     /// 경로의 마지막 마디가 **표 칸**이나 머리말·꼬리말인가(글상자·캡션이 아니라). 경로가 틀려도 false.

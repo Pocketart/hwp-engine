@@ -193,7 +193,9 @@ fn part(number: usize) {
                 }
             }
         };
-        EDITS.map(|(edit, count)| all(&mut doc, edit, count));
+        for (edit, count) in EDITS {
+            all(&mut doc, edit, count);
+        }
         let mut lost = more(&seen, &hidden(&doc, true));
         if lost == 0 {
             // A table in a table can still hide text that is on the page. FORK.md has the cases.

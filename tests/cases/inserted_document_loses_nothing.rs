@@ -207,7 +207,8 @@ fn a_cell_can_get_a_document() {
         let place = json!({"section": 0, "para": 1, "cellPath": [[0, 5, 0]]});
         let end = doc.document().sections[0].paragraphs.len();
         // At the end of the text in the cell.
-        let lines = proof(keep, &mut doc, Pages::Count, |doc| {
+        let name = format!("into a cell, {keep}");
+        let lines = proof(&name, &mut doc, Pages::Count, |doc| {
             insert(doc, &place, 3, keep, &data);
         });
         nothing_is_lost(keep, lines, &part, keep);

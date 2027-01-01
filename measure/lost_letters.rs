@@ -1,4 +1,6 @@
-//! Makes simple edits at some places of a document, and looks for letters that leave the pages.
+// Makes simple edits at some places of a document, and looks for letters that leave the pages.
+//
+// `tests/common/nothing_lost.rs` uses it after each command.
 
 use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -14,9 +16,13 @@ use rhwp::DocumentCore;
 /// How many times each letter occurs.
 pub type Letters = BTreeMap<char, i64>;
 
-/// Only Hangul. Numbers and signs can also come from the program, and a page shows some signs as other ones.
+/// Only Hangul counts. Numbers and signs can also come from the program, and a page shows some signs as other ones.
+fn is_hangul(letter: char) -> bool {
+    ('가'..='힣').contains(&letter)
+}
+
 fn add(letters: &mut Letters, text: &str) {
-    for letter in text.chars().filter(|c| ('가'..='힣').contains(c)) {
+    for letter in text.chars().filter(|&c| is_hangul(c)) {
         *letters.entry(letter).or_default() += 1;
     }
 }
@@ -83,22 +89,36 @@ fn of_shape(letters: &mut Letters, shape: &ShapeObject) {
 
 /// The letters that the pages show. With `visible`, a line below the paper or outside its cell does not count.
 pub fn of_pages(doc: &DocumentCore, visible: bool) -> Letters {
-    let mut letters = Letters::new();
-    for page in 0..doc.page_count() {
-        let Ok(tree) = doc.build_page_render_tree(page) else {
-            continue;
-        };
-        let paper = tree.root.bbox;
-        of_node(
-            &mut letters,
-            &tree.root,
-            visible.then_some((paper.y, paper.y + paper.height)),
-        );
-    }
-    letters
+    sum(&of_each_page(doc, visible))
 }
 
-fn of_node(letters: &mut Letters, node: &RenderNode, mut shown: Option<(f64, f64)>) {
+/// The same for each page.
+pub fn of_each_page(doc: &DocumentCore, visible: bool) -> Vec<Letters> {
+    let letters = |page| {
+        let mut letters = Letters::new();
+        if let Ok(tree) = doc.build_page_render_tree(page) {
+            let BoundingBox { y, height, .. } = tree.root.bbox;
+            let mut texts = Vec::new();
+            runs(&mut texts, &tree.root, visible.then_some((y, y + height)));
+            for (_, text) in texts {
+                add(&mut letters, &text);
+            }
+        }
+        letters
+    };
+    (0..doc.page_count()).map(letters).collect()
+}
+
+fn sum(pages: &[Letters]) -> Letters {
+    let mut all = Letters::new();
+    for (letter, count) in pages.iter().flatten() {
+        *all.entry(*letter).or_default() += count;
+    }
+    all
+}
+
+/// The texts of a page with the number of their node. With `shown`, only those between these heights and inside their cell.
+fn runs(out: &mut Vec<(u32, String)>, node: &RenderNode, mut shown: Option<(f64, f64)>) {
     let BoundingBox { y, height, .. } = node.bbox;
     match &node.node_type {
         RenderNodeType::Header | RenderNodeType::Footer | RenderNodeType::MasterPage => return,
@@ -110,19 +130,44 @@ fn of_node(letters: &mut Letters, node: &RenderNode, mut shown: Option<(f64, f64
         RenderNodeType::TextRun(run) => {
             let middle = y + height / 2.0;
             if shown.is_none_or(|(top, bottom)| middle > top - 1.0 && middle < bottom + 1.0) {
-                add(letters, &run.text);
+                out.push((node.id, run.text.clone()));
             }
         }
         _ => {}
     }
     for child in &node.children {
-        of_node(letters, child, shown);
+        runs(out, child, shown);
     }
+}
+
+/// The lines that a page has, but below the paper or outside their cell, with the number of the page.
+pub fn out_of_sight(doc: &DocumentCore) -> Vec<String> {
+    let mut lines = Vec::new();
+    for page in 0..doc.page_count() {
+        if let Ok(tree) = doc.build_page_render_tree(page) {
+            let (all, seen) = (&mut Vec::new(), &mut Vec::new());
+            let paper = tree.root.bbox;
+            runs(all, &tree.root, None);
+            runs(seen, &tree.root, Some((paper.y, paper.y + paper.height)));
+            let mut seen = seen.iter().peekable();
+            for run in all {
+                if seen.next_if_eq(&&*run).is_none() && run.1.chars().any(is_hangul) {
+                    lines.push(format!("page {}: {}", page + 1, run.1));
+                }
+            }
+        }
+    }
+    lines
 }
 
 /// The letters of the document that are on no page.
 pub fn hidden(doc: &DocumentCore, visible: bool) -> Letters {
-    let shown = of_pages(doc, visible);
+    hidden_from(doc, &of_each_page(doc, visible))
+}
+
+/// The same, for pages that are already there.
+pub fn hidden_from(doc: &DocumentCore, pages: &[Letters]) -> Letters {
+    let shown = sum(pages);
     let mut hidden = of_document(doc.document());
     hidden.retain(|letter, count| {
         *count -= shown.get(letter).copied().unwrap_or(0);
@@ -181,6 +226,14 @@ pub fn where_hidden(doc: &DocumentCore) -> Vec<String> {
                                 &content.paragraphs,
                             );
                         }
+                        if let Some(caption) = &table.caption {
+                            list(out, &format!("{here}.caption{number}"), &caption.paragraphs);
+                        }
+                    }
+                    Control::Picture(picture) => {
+                        if let Some(caption) = &picture.caption {
+                            list(out, &format!("{here}.caption{number}"), &caption.paragraphs);
+                        }
                     }
                     Control::Shape(shape) => {
                         if let Some(text) = shape.drawing().and_then(|d| d.text_box.as_ref()) {
@@ -189,6 +242,9 @@ pub fn where_hidden(doc: &DocumentCore) -> Vec<String> {
                     }
                     Control::Footnote(note) => {
                         list(out, &format!("{here}.note{number}"), &note.paragraphs)
+                    }
+                    Control::Endnote(note) => {
+                        list(out, &format!("{here}.endnote{number}"), &note.paragraphs)
                     }
                     _ => {}
                 }

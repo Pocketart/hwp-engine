@@ -339,7 +339,8 @@ impl SectionRestarts {
             return engine.run_layout_input_with_storage(input, notes, storage);
         }
         let old = (self.0[section].points.take())
-            .filter(|kept| kept.projected == projected && kept.columns == *input.column_def);
+            .filter(|kept| kept.projected == projected && kept.columns == *input.column_def)
+            .filter(|_| !engine.balances_bands());
         let mut cursor = engine.begin_section_layout(input, storage)?;
         let (mut kept, resumed, mut rest) = match (old, change) {
             (Some(old), Some(change)) => old.start_again(engine, input, &cursor, change),

@@ -150,6 +150,8 @@ impl TypesetState {
                 current_column_wrap_anchors: std::collections::HashMap::new(),
                 current_zone_column_type: column_type,
                 balanced_page: None,
+                own_columns: false,
+                balanced_band: None,
                 current_zone_design_spacing_px: 0.0,
                 current_zone_plain_text: false,
                 vpos_page_base: None,
@@ -317,6 +319,36 @@ impl TypesetState {
 
     pub(in crate::renderer::typeset) fn balance_page(&mut self, page: Option<(usize, f64)>) {
         self.data.balanced_page = page;
+    }
+
+    pub(in crate::renderer::typeset) fn set_own_columns(&mut self, own: bool) {
+        self.data.own_columns = own;
+    }
+
+    pub(in crate::renderer::typeset) fn has_balanced_page(&self) -> bool {
+        self.data.balanced_page.is_some()
+    }
+
+    /// Returns false if the columns of this band have their height already, or if there is no page.
+    pub(in crate::renderer::typeset) fn enter_balanced_band(&mut self) -> bool {
+        let here = (self.data.pages.len(), self.data.current_zone_y_offset);
+        if here.0 == 0 || self.data.balanced_band == Some(here) {
+            return false;
+        }
+        self.data.balanced_band = Some(here);
+        self.data.balanced_page = None;
+        true
+    }
+
+    /// The next band can use the whole rest of the page.
+    pub(in crate::renderer::typeset) fn leave_balanced_band(&mut self) {
+        self.data.balanced_page = None;
+    }
+
+    /// The columns of this band have this height (px), except for the last one.
+    pub(in crate::renderer::typeset) fn balance_columns_of_band(&mut self, height: f64) {
+        let bottom = self.data.current_zone_y_offset + height;
+        self.data.balanced_page = Some((self.data.pages.len() - 1, bottom));
     }
 
     /// 본문 영역 위끝(용지 기준 px).

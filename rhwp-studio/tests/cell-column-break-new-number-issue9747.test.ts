@@ -46,6 +46,7 @@ test('새 번호는 표 안에서도 열리고 셀이면 경로를 넘긴다', (
 });
 
 test('the dialog for a new number sends the path of the cell to the engine', () => {
-  assert.match(dialogSrc, /this\.wasm\.insertNewNumberOfKind\(sec, para, cellPath \?\? \[\], offset, this\.number, this\.kind\)/, 'one call for the body and for a cell');
+  assert.match(dialogSrc, /this\.wasm\.insertNewNumberOfKind\(sec, para \+ by, cellPath \?\? \[\], offset, this\.number, this\.kind\)/, 'one call for the body and for a cell');
+  assert.match(dialogSrc, /const by = this\.findPlace\(\);\s*if \(by === null\)/, 'nothing changes if the paragraph changed while the dialog was open');
   assert.match(dialogSrc, /operationType:\s*'insertNewNumber'/, 'one step of undo');
 });

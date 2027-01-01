@@ -59,12 +59,16 @@ fn count_places_through_columns(paragraphs: &mut [Paragraph]) -> bool {
     let (mut before, mut end, mut added, mut moved) = (i32::MIN, 0, 0, false);
     for para in paragraphs {
         let text_only = para.controls.is_empty();
+        let beside: Vec<usize> = (para.line_segs.windows(2).enumerate())
+            .filter(|(_, two)| two[1].is_beside(&two[0]))
+            .map(|(index, _)| index + 1)
+            .collect();
         for (index, line) in para.line_segs.iter_mut().enumerate() {
             // The lines that this engine made count from 0 in each paragraph.
             if line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0 {
                 continue;
             }
-            if line.vertical_pos < before {
+            if line.vertical_pos < before || beside.contains(&index) {
                 added = end - line.vertical_pos;
                 if index > 0 {
                     line.tag |= LineSeg::TAG_FIRST_LINE_OF_COLUMN;
@@ -291,10 +295,13 @@ impl DocumentCore {
     /// The sections that need `fit_columns` after their next layout. The first layout of a document keeps the
     /// lines of its file. After an edit, or if the file has no lines, a paragraph can be in a column of another width.
     pub(crate) fn sections_to_fit(&self) -> Vec<usize> {
+        if self.first_layout_waits() {
+            return Vec::new();
+        }
         let differ = |para: &Paragraph| {
             para.controls.iter().any(|control| {
                 matches!(control, Control::ColumnDef(def) if def.column_count > 1
-                    && (!def.same_width || def.column_type == ColumnType::Distribute))
+                    && (!def.same_width || def.column_type != ColumnType::Normal))
             })
         };
         let saved = |line: &LineSeg| line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0;
@@ -314,22 +321,35 @@ impl DocumentCore {
     /// Call this before the layout of `sections_to_fit`. The layout then folds each line at the width of its column.
     pub(crate) fn prepare_columns(&mut self, sections: &[usize]) {
         self.column_widths.clear();
+        self.own_columns.clear();
         for &section_idx in sections {
             let section = &self.document.sections[section_idx];
             let page = &section.section_def.page_def;
-            let widths = ColumnWidths::new(
-                (section.paragraphs.iter().flat_map(|para| &para.controls))
-                    .filter_map(|control| match control {
-                        Control::ColumnDef(def) if def.column_count > 1 => Some(def),
-                        _ => None,
-                    })
-                    .flat_map(|def| PageLayoutInfo::from_page_def(page, def, self.dpi).column_areas)
-                    .map(|area| area.width),
-            );
-            let Some(widths) = widths else {
+            let controls = section.paragraphs.iter().flat_map(|para| &para.controls);
+            let definitions: Vec<&ColumnDef> = (controls.filter_map(|control| match control {
+                Control::ColumnDef(def) => Some(def),
+                _ => None,
+            }))
+            .collect();
+            let areas = (definitions.iter().filter(|def| def.column_count > 1))
+                .flat_map(|def| PageLayoutInfo::from_page_def(page, def, self.dpi).column_areas);
+            let widths = ColumnWidths::new(areas.map(|area| area.width));
+            // Several definitions can have other columns below the balanced ones. Their lines stay where the file has them.
+            let only = matches!(definitions[..], [def] if def.column_type != ColumnType::Normal);
+            if widths.is_none() && !only {
                 continue;
-            };
-            self.column_widths.insert(section_idx, Arc::new(widths));
+            }
+            let bands = only
+                && definitions[0].column_type == ColumnType::Distribute
+                && (section.paragraphs.iter().skip(1))
+                    .any(|para| para.column_type == ColumnBreakType::Column);
+            self.own_columns.insert(section_idx, bands);
+            if widths.is_none() && !bands {
+                continue;
+            }
+            if let Some(widths) = widths {
+                self.column_widths.insert(section_idx, Arc::new(widths));
+            }
             if count_places_through_columns(&mut self.document.sections[section_idx].paragraphs) {
                 self.document.sections[section_idx].raw_stream = None;
                 self.recompose_section(section_idx);
@@ -353,6 +373,10 @@ impl DocumentCore {
 
     /// The last page, if it has balanced columns.
     fn page_to_balance(&self, section_idx: usize) -> Option<PageToBalance> {
+        // The layout balances the bands itself.
+        if self.own_columns.get(&section_idx) == Some(&true) {
+            return None;
+        }
         let paragraphs = &self.document.sections.get(section_idx)?.paragraphs;
         let mut definitions = paragraphs
             .iter()

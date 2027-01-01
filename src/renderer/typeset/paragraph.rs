@@ -42,7 +42,8 @@ use super::{
     preceding_stored_vpos, stored_body_reset_fragment_matches_current_flow, stored_vpos_rewinds,
     TypesetState,
 };
-use crate::model::paragraph::Paragraph;
+use crate::model::page::ColumnType;
+use crate::model::paragraph::{ColumnBreakType, Paragraph};
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::pagination::PageItem;
 use crate::renderer::style_resolver::ResolvedStyleSet;
@@ -111,7 +112,8 @@ fn spacing_restoration_unavailable(
     para_idx: usize,
     dpi: f64,
 ) -> bool {
-    st.vpos_ladder_dirty
+    st.own_columns
+        || st.vpos_ladder_dirty
         // The shared Square band shortened both physical columns. Stored
         // column resets in the old full-height frame cannot restore trimmed
         // line gaps during fitting; consume those gaps once in the flow.
@@ -160,6 +162,15 @@ fn record_stored_column_top_spacing_with_storage<S: crate::storage::Storage>(
     dpi: f64,
     storage: &S,
 ) -> Result<(), S::Error> {
+    // Hancom's program keeps the space before a paragraph that starts a column after a break. In its file, the place of
+    // the line shows it. An edit changes this place.
+    if st.own_columns
+        && st.current_items.is_empty()
+        && fmt.spacing_before > 0.0
+        && paragraphs[para_idx].column_type == ColumnBreakType::Column
+    {
+        st.record_float_pushed_line_spacing(para_idx, fmt.spacing_before);
+    }
     if !st.current_items.is_empty()
         || (st.current_height - st.current_start_height).abs() > dpi / 7200.0
         || st.current_start_height.abs() > dpi / 7200.0
@@ -269,10 +280,11 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
     let mut folded_para: Option<Paragraph> = None;
     let mut wrong_before = None;
     let _: () = while cursor_line < line_count {
+        engine.balance_band(st, para_idx, cursor_line, paragraphs, styles);
         // The columns of a balanced page are not as high as those of the page before it.
-        let base_available = match engine.balanced_page {
-            Some(_) => st.base_available_height(),
-            None => base_available,
+        let base_available = match st.has_balanced_page() || engine.balances_bands() {
+            true => st.base_available_height(),
+            false => base_available,
         };
         let width = st.inline_flow_column().width;
         // The first line that goes into a column must have its width. The scan says which lines follow it, and then
@@ -348,7 +360,9 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
         } else {
             // 앞 쪽에서 넘어온 각주(쪽 전환 때 이 쪽 각주 영역에 먼저 놓인다)는
             // 이어받은 본문 줄보다 먼저 쪽 아래를 차지한다.
-            (base_available - reserve - st.current_footnote_height).max(0.0)
+            // The next column of a band starts below the bands before it.
+            (base_available - reserve - st.current_footnote_height - st.current_zone_y_offset)
+                .max(0.0)
         };
 
         let sp_b = if cursor_line == 0 {
@@ -1748,6 +1762,10 @@ pub(super) fn try_place_multicolumn_paragraph_with_storage<S: crate::storage::St
         dpi,
         storage,
     )?;
+    let col_breaks = match st.current_zone_column_type {
+        ColumnType::Distribute => columns::breaks_of_balanced_columns(para, col_breaks, storage)?,
+        _ => col_breaks,
+    };
     if col_breaks.len() <= 1 {
         return Ok(false);
     }

@@ -453,6 +453,8 @@ parts! {
         current_column_wrap_anchors: Keyed<P, Parts>,
         current_zone_column_type: Value,
         balanced_page: Separate,
+        own_columns: Value,
+        balanced_band: Separate,
         current_zone_design_spacing_px: Value,
         current_zone_plain_text: Value,
         vpos_stored_column_origin: Value,

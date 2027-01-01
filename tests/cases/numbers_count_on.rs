@@ -247,3 +247,29 @@ fn an_object_at_the_end_changes_no_number_before_it() {
         assert_eq!(after, before, "{path:?}");
     }
 }
+
+/// A table in a line stands before the objects after it, and each letter keeps its look.
+#[test]
+fn a_new_table_in_a_line_moves_no_object_and_no_format() {
+    use everything_in::letters_in;
+    let mut doc = HwpDocument::create_empty();
+    doc.create_blank_document_native().unwrap();
+    doc.insert_text_native(0, 0, 0, "one\ttwo").unwrap();
+    doc.apply_char_format_native(0, 0, 0, 7, r#"{"bold":true}"#)
+        .unwrap();
+    doc.insert_text_native(0, 0, 7, "three").unwrap();
+    doc.apply_char_format_native(0, 0, 7, 12, r#"{"bold":false}"#)
+        .unwrap();
+    doc.insert_equation_native(0, 0, 7, "a", 1000, 0).unwrap();
+    let letters =
+        |doc: &HwpDocument| letters_in(doc.document(), &doc.document().sections[0].paragraphs);
+    let mut expected = letters(&doc);
+    let at = expected
+        .iter()
+        .position(|one| one.starts_with('\t'))
+        .unwrap();
+    expected.insert(at, "{table}".into());
+    doc.create_table_ex_native(0, 0, 3, 1, 1, true, None, None)
+        .unwrap();
+    assert_eq!(letters(&doc), expected);
+}

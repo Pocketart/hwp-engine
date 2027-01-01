@@ -1779,17 +1779,18 @@ impl Paragraph {
         self.invalidate_layout_inputs();
     }
 
-    /// Puts a control before the character `offset`, after the other controls at this place.
+    /// Puts a control before the character `offset`, after the other controls at this place. Returns its index.
     pub(crate) fn insert_control_at(
         &mut self,
         offset: usize,
         control: Control,
         record: Option<Vec<u8>>,
-    ) {
+    ) -> usize {
         let positions = self.control_text_positions();
         let index = (positions.iter().position(|&position| position > offset))
             .unwrap_or(self.controls.len());
         self.insert_control(index, offset, control, record);
+        index
     }
 
     /// Puts a control before the character `offset`, as the control `index` of the paragraph.

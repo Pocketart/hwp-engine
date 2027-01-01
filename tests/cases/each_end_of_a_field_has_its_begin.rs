@@ -309,8 +309,9 @@ fn a_table_from_a_part_of_a_field_has_the_end_in_the_cell_of_the_begin() {
                     separator,
                 );
                 let what = format!("{what} to a table, {separator}");
-                // There, a table of the text is wider than its new cell.
-                let fits = !name.contains("vehicle_inspection_expense");
+                // In these two, a table of the text is wider than its new cell.
+                let wide = ["vehicle_inspection_expense", "whitespace_host_approval"];
+                let fits = !wide.iter().any(|part| name.contains(part));
                 if separator == "auto" && what.starts_with("the begin") && fits {
                     proof(&what, &mut open(name), Pages::Count, |doc| {
                         doc.text_to_table_native(&command).unwrap();

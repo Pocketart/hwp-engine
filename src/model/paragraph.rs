@@ -982,6 +982,13 @@ impl Paragraph {
         positions
     }
 
+    /// The last place of a split: the letters and the objects in the line.
+    pub(crate) fn split_end(&self) -> usize {
+        let objects = self.controls.iter();
+        let objects = objects.filter(|control| Self::occupies_split_slot(control));
+        self.text.chars().count() + objects.count()
+    }
+
     fn split_text_pos_for_logical_offset(
         &self,
         logical_offset: usize,

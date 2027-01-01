@@ -492,3 +492,49 @@ fn a_table_of_contents_in_a_cell_is_updated_too() {
         assert_eq!(cell(&again), lines);
     }
 }
+
+/// Another person puts a paragraph in after the editor read the places.
+#[test]
+fn an_edit_before_the_place_loses_no_text() {
+    let mut doc = document(&[
+        "머리글",
+        "# 첫 장",
+        "본문",
+        "# 끝 장",
+        "긴 글의 마지막 문단",
+    ]);
+    let (para, offset) = (4, 6);
+    doc.split_paragraph_native(0, 0, 0, None).unwrap();
+    let before = texts(&doc);
+    // The paragraph with this number is now a shorter one, and after the last one there is none.
+    for para in [para, before.len()] {
+        let options = ContentsOptions::default();
+        let made = doc.create_table_of_contents_native(0, para, offset, &options);
+        assert!(made.is_err(), "{made:?}");
+        assert_eq!(texts(&doc), before);
+    }
+
+    let made = doc
+        .create_table_of_contents_native(0, 1, 0, &ContentsOptions::default())
+        .unwrap();
+    let info = doc.tables_of_contents_native().remove(0);
+    doc.split_paragraph_native(0, 0, 0, None).unwrap();
+    doc.insert_text_native(0, 0, 0, "새 문단").unwrap();
+    doc.insert_text_native(0, made.end_para + 3, 0, "새 ")
+        .unwrap();
+    let mut wanted = texts(&doc);
+    let report = doc.update_table_of_contents_native(info.field_id).unwrap();
+    assert!(report.ok && report.changed == 1, "{report:?}");
+    assert_eq!(report.para, info.place.para + 1);
+    wanted[report.para + 1] = "1. 새 첫 장\t1".to_string();
+    assert_eq!(texts(&doc), wanted);
+
+    // The table of contents is gone.
+    for _ in report.para..=report.end_para {
+        doc.delete_paragraph_native(0, report.para).unwrap();
+    }
+    let before = texts(&doc);
+    let report = doc.update_table_of_contents_native(info.field_id).unwrap();
+    assert_eq!((report.ok, report.reason), (false, Some("notFound")));
+    assert_eq!(texts(&doc), before);
+}

@@ -138,6 +138,19 @@ fn a_long_paragraph_that_ends_a_saved_page() {
     check_below_empty_lines("samples/para-001.hwp", 14);
 }
 
+/// A table in front of the text went to the next page only if its first row had space on this page.
+#[test]
+fn the_only_row_of_a_table_in_front_of_the_text() {
+    let mut doc = open("samples/pr9349-cell-floats/grow-parent-padding0.hwpx");
+    let before = hidden(&doc, true);
+    doc.delete_table_row_native(0, 1, 0, 0).unwrap();
+    doc.insert_text_in_cell_native(0, 1, 0, 1, 0, 0, &WORDS.repeat(12))
+        .unwrap();
+    assert_eq!(more(&before, &hidden(&doc, true)), 0);
+}
+
+const WORDS: &str = "가나다라마바사아자차카타파하 ";
+
 /// Longer documents need too much time. `edits lost` also reads them.
 const PAGES: u32 = 3;
 const BYTES: u64 = 300_000;

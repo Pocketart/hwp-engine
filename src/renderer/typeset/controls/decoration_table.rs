@@ -143,11 +143,19 @@ pub(super) fn continuation(
             })
             .map(|i| i.saturating_sub(1))
             .unwrap_or(ft.row_heights.len());
-        if first_unfit > 0 && first_unfit < ft.row_heights.len() {
-            let row_room = room - ft.cumulative_heights[first_unfit] - ft.cell_spacing;
-            // 기존 셀 유닛 컷이 넘친 행의 끝과 다음 쪽의 시작을 이미 정한 경우
-            // 그 컷이 외곽 괘선과 이어받기 양쪽을 소유한다.
+        if first_unfit < ft.row_heights.len() {
+            let row_room = if first_unfit > 0 {
+                room - ft.cumulative_heights[first_unfit] - ft.cell_spacing
+            } else {
+                room
+            };
+            // The units of the cells say where the row ends on this page and where it starts on the next page.
+            // That cut owns the outer lines and the rest of the row.
             let row_fragment = partial_row(first_unfit, row_room);
+            // If no part of the first row fits, the table stays whole.
+            if first_unfit == 0 && row_fragment.is_none() {
+                return None;
+            }
             // 행 컷이 없고 글이 남은 자리에 다 들어가면 한/글은 그 행을 나누지 않고 이 쪽에
             // 둔다. 선언 높이 가운데 본문 아래끝을 넘는 빈 몫은 깎아 버린다(한컴 2020 Print:
             // 표 아래선이 본문 아래끝에 닿는다). 넘길 글이 없으므로 그 행 때문에 쪽을 열지 않는다.

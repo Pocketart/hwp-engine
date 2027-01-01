@@ -102,6 +102,11 @@ export function watch() {
       if (kind !== 'keydown') continue
       let end = i + 1
       while (end < inputs.length && inputs[end][0] !== 'keydown') end++
+      // The keyboard confirms a Korean syllable just before the next key. The page shows the syllable already, so nothing changes there.
+      if (inputs[end - 1][0] === 'compositionend') {
+        const confirmed = inputs.slice(i + 1, end).findLastIndex(([kind]) => kind === 'compositionupdate')
+        if (confirmed > 0) end = i + 1 + confirmed
+      }
       // Tab only moves the caret to the next cell.
       const frame = frameAfter(key === 'Tab' ? ['page', 'caret'] : ['page'], inputs[end - 1][2])
       times.push(frame ? frame.end - pressed : null)

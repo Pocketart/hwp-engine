@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="812" viewBox="0 0 960 812" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>Up to 200x faster. 20 people edit one document of 20 pages. Compared with rhwp, on a logarithmic scale.</title>
+<title>Up to 200x faster. 20 people edit one document of 20 pages. Compared with rhwp.</title>
 <desc>Type a letter: 200x faster. Delete the table: 29x faster. Bold letters: 21x faster. Add a row: 19x faster. Make a table: 16x faster. Letter in that table: 15x faster. Put in a picture: 9.8x faster. New paragraph: 7.8x faster. Delete three pages: 6.6x faster. Paste three pages: 4.2x faster. rhwp is 1x</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="812" rx="28" fill="#f5f5f7"/>
 <text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Up to 200x faster.</text>
-<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">20 people edit one document of 20 pages. Compared with rhwp, on a logarithmic scale.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#6e6e73" font-weight="500">20 people edit one document of 20 pages. Compared with rhwp.</text>
 <g transform="translate(0 156)">
 <line x1="314.0" x2="314.0" y1="20" y2="590" stroke="#dcdce1" stroke-width="1.5"/>
 <text x="314.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">1x</text>

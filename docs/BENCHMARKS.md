@@ -20,8 +20,7 @@ For the changes that made this fork faster, see [FORK.md](../FORK.md#speed).
 
 - The times of rhwp and HWP are saved from earlier runs on the same computer. Those programs do not change, so nobody measures them again.
 - Each time is the median of three rounds or more. Each round starts the engine again.
-- All charts have a logarithmic scale with labels: the same distance is always the same factor. In "2.8x faster", the scale starts at rhwp (1x). The
-  bars of the times make large differences look smaller than they are, so read the numbers beside them.
+- The charts have a logarithmic scale, so a large difference looks smaller than it is. Read the numbers beside the bars.
 - Programs of the desktop stayed open. No build and no test ran.
 - [docs/BUILDING.md](BUILDING.md#measure) has the commands. `measure/results` has all single results. A script writes the
   tables and charts of this page from them.

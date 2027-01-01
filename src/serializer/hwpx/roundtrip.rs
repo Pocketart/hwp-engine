@@ -616,9 +616,7 @@ fn is_hwp_to_hwpx_incomparable(d: &IrDifference) -> bool {
         // 정확한 최소 표현. cnt·이름·요소 종류·닫는 태그까지 모두 고정해 다른 parameters
         // 손실이나 추가를 숨기지 않는다.
         IrDifference::FieldContent { detail, .. } => {
-            const PREFIX: &str = r#"parameters: expected=None actual=Some("<hp:parameters cnt=\"1\" name=\"\"><hp:stringParam name=\"Command\">"#;
-            const SUFFIX: &str = r#"</hp:stringParam></hp:parameters>")"#;
-            if detail.starts_with(PREFIX) && detail.ends_with(SUFFIX) {
+            if is_generated_command(detail) {
                 return true;
             }
             // [#5866] 메모 승격의 의도된 정규화 두 건 — HWP5 원본은 command 만 갖고,
@@ -633,6 +631,28 @@ fn is_hwp_to_hwpx_incomparable(d: &IrDifference) -> bool {
         }
         _ => false,
     }
+}
+
+/// The parameters that `generated_field_parameters` makes: the command, and before it the byte of the field with its
+/// properties if this byte is not 0.
+fn is_generated_command(detail: &str) -> bool {
+    const START: &str = r#"parameters: expected=None actual=Some("<hp:parameters cnt=\""#;
+    const PROPERTY: &str = r#"2\" name=\"\"><hp:integerParam name=\"Prop\">"#;
+    const COMMAND: &str = r#"<hp:stringParam name=\"Command\">"#;
+    const END: &str = r#"</hp:stringParam></hp:parameters>")"#;
+    let Some(inside) = detail
+        .strip_prefix(START)
+        .and_then(|rest| rest.strip_suffix(END))
+    else {
+        return false;
+    };
+    let command = inside.strip_prefix(r#"1\" name=\"\">"#).or_else(|| {
+        let value = inside.strip_prefix(PROPERTY)?;
+        value
+            .trim_start_matches(|digit: char| digit.is_ascii_digit())
+            .strip_prefix("</hp:integerParam>")
+    });
+    command.is_some_and(|command| command.starts_with(COMMAND))
 }
 
 fn is_hwp3_to_hwpx_incomparable(
@@ -3339,6 +3359,12 @@ mod tests {
                     paragraph: 0,
                     path: "/ctrl[0]field".to_string(),
                     detail: r#"parameters: expected=None actual=Some("<hp:parameters cnt=\"1\" name=\"\"><hp:stringParam name=\"Command\">https://example.test</hp:stringParam></hp:parameters>")"#.to_string(),
+                },
+                IrDifference::FieldContent {
+                    section: 0,
+                    paragraph: 0,
+                    path: "/ctrl[1]field".to_string(),
+                    detail: r#"parameters: expected=None actual=Some("<hp:parameters cnt=\"2\" name=\"\"><hp:integerParam name=\"Prop\">9</hp:integerParam><hp:stringParam name=\"Command\">Clickhere:set</hp:stringParam></hp:parameters>")"#.to_string(),
                 },
                 IrDifference::FieldContent {
                     section: 0,

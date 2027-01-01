@@ -83,6 +83,12 @@ fn count_places_through_columns(paragraphs: &mut [Paragraph]) -> bool {
     moved
 }
 
+/// Hancom's program made a line of this paragraph, and no edit folded it again.
+fn has_saved_lines(para: &Paragraph) -> bool {
+    let saved = |line: &LineSeg| line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0;
+    para.line_segs.iter().any(saved)
+}
+
 /// The lines before `end` are in a column of `width` (px).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Piece {
@@ -304,15 +310,12 @@ impl DocumentCore {
                     && (!def.same_width || def.column_type != ColumnType::Normal))
             })
         };
-        let saved = |line: &LineSeg| line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0;
         (self.document.sections.iter().enumerate())
             .filter(|(index, section)| {
                 let edited = self.dirty_sections.get(*index) == Some(&true)
                     && (self.pagination.get(*index)).is_some_and(|result| !result.pages.is_empty());
                 section.paragraphs.iter().any(differ)
-                    && (edited
-                        || !(section.paragraphs.iter())
-                            .any(|para| para.line_segs.iter().any(saved)))
+                    && (edited || !section.paragraphs.iter().any(has_saved_lines))
             })
             .map(|(index, _)| index)
             .collect()
@@ -331,10 +334,13 @@ impl DocumentCore {
                 _ => None,
             }))
             .collect();
+            // Other columns can come below these ones. Then the lines of the file decide where each column ends.
+            if definitions.len() > 1 && section.paragraphs.iter().any(has_saved_lines) {
+                continue;
+            }
             let areas = (definitions.iter().filter(|def| def.column_count > 1))
                 .flat_map(|def| PageLayoutInfo::from_page_def(page, def, self.dpi).column_areas);
             let widths = ColumnWidths::new(areas.map(|area| area.width));
-            // Several definitions can have other columns below the balanced ones. Their lines stay where the file has them.
             let only = matches!(definitions[..], [def] if def.column_type != ColumnType::Normal);
             if widths.is_none() && !only {
                 continue;

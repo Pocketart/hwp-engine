@@ -7,6 +7,7 @@ import { COLUMN_GAP, COLUMN_PRESETS, evenColumns, LEAST_COLUMN, mostColumns, pre
 import { hwpunitToMm, mmToHwpunit } from '@/core/paper';
 import { sectionsOf, type PageScope } from '@/core/page-scope';
 import { applyThroughRouter } from './dialog-apply';
+import { showToast } from './toast';
 import { LINE_WIDTHS } from '@/core/line-choices';
 import { checkField, choiceField, colorField, grid, lengthField, make, numberField, section, selectField } from './panel-controls';
 import { t } from '../i18n/index.ts';
@@ -24,6 +25,7 @@ const FIRST_LINE = { separatorType: 1, separatorWidth: 1 };
 export class ColumnSettingsDialog extends ModalDialog {
   private layout!: ColumnLayout;
   private scope: PageScope = 'section';
+  private opened = '';
   private refresh = (): void => {};
   private readonly message = make('p', 'form-dialog-error');
 
@@ -31,8 +33,15 @@ export class ColumnSettingsDialog extends ModalDialog {
     super(t('command.page.colSettings.label').replace(/\.+$/, ''), 420);
   }
 
+  /** The number of sections and the columns of this one. Another section can have this number after an edit. */
+  private sections(): string {
+    const count = this.wasm.getSectionCount();
+    return JSON.stringify([count, this.sectionIdx < count ? this.wasm.getColumnDef(this.sectionIdx) : null]);
+  }
+
   protected createBody(): HTMLElement {
     this.layout = this.wasm.getColumnDef(this.sectionIdx);
+    this.opened = this.sections();
     this.message.setAttribute('role', 'alert');
     const change = (values: Partial<ColumnLayout>): void => {
       Object.assign(this.layout, values);
@@ -195,6 +204,10 @@ export class ColumnSettingsDialog extends ModalDialog {
 
   protected onConfirm(): boolean {
     const { columns, sameWidth, columnCount, columnType, direction, separatorType, separatorWidth, separatorColor } = this.layout;
+    if (this.scope === 'section' && this.sections() !== this.opened) {
+      showToast({ message: t('toast.documentChanged') });
+      return true;
+    }
     const single = columnCount < 2;
     const targets = sectionsOf(this.wasm, this.sectionIdx, this.scope);
     const spacing = single ? this.layout.spacing : columns[0].gap;

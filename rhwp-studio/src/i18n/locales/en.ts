@@ -1357,6 +1357,8 @@ const catalog = {
   "exportContentLoss.reviewHistory": "Record of tracked changes",
   "exportContentLoss.title": "The {format} file is saved, but it does not have all content of the document.",
   "toast.formulaNeedsNumbers": "There are no numbers to calculate.",
+  "toast.documentChanged": "The document has changed. Open this dialog again.",
+  "toast.objectChanged": "The document has changed. Make the change again.",
   "toast.oneParagraph": "Select text inside one paragraph.",
   "file.name.document": "Document",
   "file.name.recovered": "{p1} (recovered)",

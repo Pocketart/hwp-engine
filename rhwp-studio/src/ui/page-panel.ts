@@ -35,6 +35,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
   const { wasm, eventBus } = services;
   let scope: PageScope = 'section';
   let current = 0;
+  let total = 1;
   /** The kind of line for the next side that a person switches on. */
   let line: BorderLineProps = { type: 1, width: 0, color: '#000000' };
   let border: PageBorderFillSettings | undefined;
@@ -45,6 +46,12 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
   const run = (operationType: string, plan: (sections: number[]) => PageChange): void => {
     const input = services.getInputHandler();
     if (!input || !services.getContext().hasDocument) return;
+    // After an edit, another section can have this number.
+    if (wasm.getSectionCount() !== total) {
+      refresh();
+      message.textContent = t('toast.objectChanged');
+      return;
+    }
     const change = plan(sectionsOf(wasm, current, scope));
     message.textContent = change.refused ?? '';
     if (change.needed) {
@@ -271,7 +278,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
         parts: [...tabs.parts, message, where.element],
         flush,
         refresh: () => {
-          const total = wasm.getSectionCount();
+          total = wasm.getSectionCount();
           current = Math.min(services.getInputHandler()?.getCursorPosition().sectionIndex ?? 0, total - 1);
           page = wasm.getPageDef(current);
           border = wasm.getPageBorderFill(current);

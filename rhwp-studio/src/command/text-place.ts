@@ -3,6 +3,7 @@ import type { CommandServices } from './types';
 import type { DocumentPosition, TextPlace } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import { hyperlinkRange } from '@/core/hyperlink';
+import { keepPlaces, movedPosition } from '@/core/kept-place';
 
 export interface TextRange {
   /** Where the caret or the selection starts. */
@@ -18,16 +19,34 @@ const readText = (wasm: WasmBridge, at: TextPlace, count: number): string => (at
   ? wasm.getTextInCellByPath(at.section, at.para, at.path, at.offset, count)
   : wasm.getTextRange(at.section, at.para, at.offset, count));
 
-/** Null in a header, a footer or a note, for a selected object, and for a selection of more than one paragraph. */
-export function textRange(services: CommandServices): TextRange | null {
+function selectedRange(services: CommandServices): ReturnType<typeof hyperlinkRange> | null {
   const ih = services.getInputHandler();
   if (!ih?.canEditHyperlink()) return null;
-  let range: ReturnType<typeof hyperlinkRange>;
   try {
-    range = hyperlinkRange(ih.getCursorPosition(), ih.hasSelection() ? structuredClone(ih.getSelection()) : null);
+    return hyperlinkRange(ih.getCursorPosition(), ih.hasSelection() ? structuredClone(ih.getSelection()) : null);
   } catch {
     return null;
   }
+}
+
+/** Null in a header, a footer or a note, for a selected object, and for a selection of more than one paragraph. */
+export function textRange(services: CommandServices): TextRange | null {
+  const range = selectedRange(services);
+  return range && rangeAt(services, range);
+}
+
+/** For a dialog: call the result just before the change. It is null if an edit changed the paragraph. */
+export function keptTextRange(services: CommandServices): (() => TextRange | null) | null {
+  const range = selectedRange(services);
+  if (!range) return null;
+  const find = keepPlaces(services.wasm, [range.target]);
+  return () => {
+    const by = find();
+    return by === null ? null : rangeAt(services, { ...range, target: { ...range.target, para: range.target.para + by }, pos: movedPosition(range.pos, by) });
+  };
+}
+
+function rangeAt(services: CommandServices, range: ReturnType<typeof hyperlinkRange>): TextRange {
   const { section, para, cellPath } = range.target;
   const path = cellPath.length
     ? JSON.stringify(cellPath.map(([controlIndex, cellIndex, cellParaIndex]) => ({ controlIndex, cellIndex, cellParaIndex })))

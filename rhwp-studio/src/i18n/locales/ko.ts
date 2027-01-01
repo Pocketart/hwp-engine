@@ -1357,6 +1357,8 @@ const catalog = {
   "exportContentLoss.reviewHistory": "변경 내용 추적 기록",
   "exportContentLoss.title": "{format} 파일은 저장되었지만 일부 내용을 보존하지 못했습니다.",
   "toast.formulaNeedsNumbers": "계산할 숫자가 없습니다.",
+  "toast.documentChanged": "문서가 바뀌었습니다. 대화 상자를 다시 열어 주세요.",
+  "toast.objectChanged": "문서가 바뀌었습니다. 다시 바꿔 주세요.",
   "toast.oneParagraph": "한 문단 안의 글자를 선택해 주세요.",
   "file.name.document": "문서",
   "file.name.recovered": "{p1} 복구본",

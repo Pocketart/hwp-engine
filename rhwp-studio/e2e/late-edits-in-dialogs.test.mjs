@@ -1,0 +1,168 @@
+/**
+ * An edit between the open dialog and its button, as undo, an agent or another person can make it. The dialog must find its
+ * text again, or change nothing and say so. Each edit goes directly to the engine, so the editor does not know of it.
+ */
+import { assert, createNewDocument, loadApp, runTest, setTestCase } from './helpers.mjs';
+import { settle } from './picture-helpers.mjs';
+
+const run = async (page, command) => { await page.evaluate((id) => { window.__inputHandler.dispatcher.dispatch(id); }, command); await settle(page); };
+const accept = async (page) => { await page.click('.dialog-btn-primary'); await settle(page); };
+const wasm = (page, method, ...args) => page.evaluate((name, list) => window.__wasm[name](...list), method, args);
+const text = (page, para) => page.evaluate((at) => window.__wasm.getTextRange(0, at, 0, window.__wasm.getParagraphLength(0, at)), para);
+const said = (page, message, place = 'body') => page.waitForFunction((one, at) => document.querySelector(at).innerText.includes(one), { timeout: 5000 }, message, place).then(() => true, () => false);
+const CHANGED = '문서가 바뀌었습니다. 대화 상자를 다시 열어 주세요.';
+const CHANGED_OBJECT = '문서가 바뀌었습니다. 다시 바꿔 주세요.';
+
+/** Three paragraphs, and the first three letters of the second one are selected. */
+const fresh = async (page) => {
+  await page.evaluate(() => window.__documentState?.markClean('test'));
+  await createNewDocument(page);
+  await page.evaluate(() => {
+    ['first line', 'one two three', 'last line'].forEach((line, para) => {
+      if (para) window.__wasm.splitParagraph(0, para - 1, window.__wasm.getParagraphLength(0, para - 1));
+      window.__wasm.insertText(0, para, 0, line);
+    });
+    window.__eventBus.emit('document-changed');
+    window.__inputHandler.focus();
+    window.__inputHandler.moveCursorTo({ sectionIndex: 0, paragraphIndex: 1, charOffset: 0 });
+  });
+  await settle(page);
+  await page.keyboard.down('Shift');
+  for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+};
+/** A new first paragraph, so that all others have the next number. */
+const addParagraph = async (page) => { await wasm(page, 'splitParagraph', 0, 0, 0); await wasm(page, 'insertText', 0, 0, 0, 'new'); };
+const addText = (page, para = 1) => wasm(page, 'insertText', 0, para, 0, 'zero ');
+/** A second section before the first one. */
+const addSection = async (page) => {
+  await page.evaluate(() => { window.__inputHandler.moveCursorTo({ sectionIndex: 0, paragraphIndex: 0, charOffset: 0 }); });
+  await run(page, 'page:section-break');
+};
+
+runTest('Late edits in dialogs', async ({ page }) => {
+  await page.setViewport({ width: 1600, height: 1000 });
+  await loadApp(page);
+
+  setTestCase('Bookmark on a text');
+  const bookmarks = () => page.evaluate(() => window.__wasm.getBookmarks().map(({ name, para, start, end }) => [name, para, start, end].join()).join('|'));
+  await fresh(page);
+  await run(page, 'insert:bookmark');
+  await addParagraph(page);
+  await page.click('.bm-dialog .dialog-btn-primary');
+  await settle(page);
+  assert(/^[^|]+,2,0,3$/.test(await bookmarks()), `the bookmark is on the same text, one paragraph below: ${await bookmarks()}`);
+  await fresh(page);
+  await run(page, 'insert:bookmark');
+  await addText(page);
+  await page.click('.bm-dialog .dialog-btn-primary');
+  assert(await bookmarks() === '' && await said(page, CHANGED), `no bookmark on another text: ${await bookmarks()}`);
+  await page.keyboard.press('Escape');
+
+  setTestCase('A bookmark of the list');
+  await fresh(page);
+  await run(page, 'insert:bookmark');
+  await page.keyboard.type('Part');
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await run(page, 'insert:bookmark');
+  await page.click('.bm-item');
+  const answer = (dialog) => { void dialog.accept(); };
+  page.on('dialog', answer);
+  await page.evaluate(() => { const [one] = window.__wasm.getBookmarks(); window.__wasm.deleteBookmark(one); });
+  await page.click('.bm-icon-btn:nth-child(2)');
+  assert(await text(page, 1) === 'one two three' && await said(page, CHANGED), 'a bookmark that is away stays away, and the text stays');
+  page.off('dialog', answer);
+  await page.keyboard.press('Escape');
+
+  setTestCase('New number');
+  /** The paragraphs with a new number */
+  const numbers = () => page.evaluate(() => window.__wasm.getControlCodes(['새 쪽 번호']).map((one) => one.para).join());
+  await fresh(page);
+  await run(page, 'page:new-page-num');
+  await addText(page);
+  await accept(page);
+  assert(await numbers() === '' && await said(page, CHANGED), `no number in another text: ${await numbers()}`);
+  await fresh(page);
+  await run(page, 'page:new-page-num');
+  await addParagraph(page);
+  await accept(page);
+  assert(await numbers() === '2', `the number is in the same text, one paragraph below: ${await numbers()}`);
+
+  setTestCase('Text with a second text above it');
+  await fresh(page);
+  await run(page, 'insert:ruby');
+  await addText(page);
+  await page.evaluate(() => { for (const input of document.querySelectorAll('.form-dialog input[type="text"], .form-dialog input:not([type])')) { input.value ||= 'above'; input.dispatchEvent(new Event('input')); } });
+  await accept(page);
+  assert(await text(page, 1) === 'zero one two three' && await said(page, CHANGED), `the text stays: ${await text(page, 1)}`);
+
+  setTestCase('Columns and the shape of the comments of a section');
+  await fresh(page);
+  await wasm(page, 'setColumnDef', 0, 2, 0, 1, 2268);
+  await run(page, 'page:col-settings');
+  await page.click('.column-dialog input[value="three"]');
+  await wasm(page, 'setColumnDef', 0, 1, 0, 1, 0);
+  await accept(page);
+  assert((await wasm(page, 'getColumnDef', 0)).columnCount === 1 && await said(page, CHANGED), 'the columns of the other edit stay');
+  await fresh(page);
+  await run(page, 'insert:memo-shape');
+  const shape = await wasm(page, 'getMemoShape', 0);
+  await wasm(page, 'setMemoShape', 0, { ...shape, lineType: 3 });
+  await accept(page);
+  // A document with one section takes the shape for all sections, so the button is right here.
+  assert((await wasm(page, 'getMemoShape', 0)).lineType === shape.lineType, 'one section: the shape of the dialog is for the document');
+  await addSection(page);
+  if (await wasm(page, 'getSectionCount') === 2) {
+    await run(page, 'insert:memo-shape');
+    await wasm(page, 'setMemoShape', 0, { ...shape, lineType: 3 });
+    await wasm(page, 'setMemoShape', 1, { ...shape, lineType: 3 });
+    await accept(page);
+    const kinds = await Promise.all([0, 1].map(async (at) => (await wasm(page, 'getMemoShape', at)).lineType));
+    assert(kinds.join() === '3,3' && await said(page, CHANGED), `two sections: the shape of the other edit stays: ${kinds}`);
+  } else assert(false, 'the test needs two sections');
+
+  setTestCase('The object panel');
+  await fresh(page);
+  const table = await page.evaluate(() => {
+    const made = window.__wasm.createTable(0, 1, 0, 2, 2);
+    window.__eventBus.emit('document-changed');
+    return made;
+  });
+  await settle(page);
+  await page.evaluate(({ paraIdx, controlIdx }) => window.__inputHandler.moveCursorTo({
+    sectionIndex: 0, paragraphIndex: 0, charOffset: 0, parentParaIndex: paraIdx, controlIndex: controlIdx, cellIndex: 0, cellParaIndex: 0,
+  }), table);
+  await settle(page);
+  await page.click('#side-rail [data-panel="object"]');
+  // The first tab shows the cell.
+  await page.waitForFunction(() => {
+    document.querySelector('#side-panel-host [role="tab"]:not([aria-selected="true"])')?.click();
+    return [...document.querySelectorAll('#side-panel-host .sp-select select')].some((one) => one.getClientRects().length > 0);
+  });
+  const changed = await page.evaluate(({ paraIdx, controlIdx }) => {
+    const read = () => JSON.stringify(window.__wasm.getTableProperties(0, paraIdx, controlIdx));
+    window.__wasm.setTableProperties(0, paraIdx, controlIdx, { outerLeft: 1000 });
+    const before = read();
+    const select = [...document.querySelectorAll('#side-panel-host .sp-select select')].find((one) => one.getClientRects().length > 0);
+    select.selectedIndex = (select.selectedIndex + 1) % select.options.length;
+    select.dispatchEvent(new Event('change'));
+    return [before, read()];
+  }, table);
+  assert(changed[0] === changed[1], `the panel does not change an object that another edit changed: ${changed.join(' -> ')}`);
+  assert(await said(page, CHANGED_OBJECT), 'the panel says so');
+
+  setTestCase('The page panel');
+  await fresh(page);
+  await page.click('#side-rail [data-panel="page"]');
+  await page.waitForSelector('.sp-with-icons input[value="landscape"]');
+  const pages = await page.evaluate(() => {
+    const read = () => Array.from({ length: window.__wasm.getSectionCount() }, (_, at) => window.__wasm.getPageDef(at).landscape);
+    window.__wasm.splitSection(0, 1, 0);
+    const before = read();
+    document.querySelector('.sp-with-icons input[value="landscape"]').click();
+    return [before, read()];
+  });
+  assert(pages[0].length === 2 && pages[1].join() === pages[0].join(), `the panel does not turn the page of another section: ${pages.join(' -> ')}`);
+  assert(await said(page, CHANGED_OBJECT, '#side-panel-host'), 'the panel says so');
+});

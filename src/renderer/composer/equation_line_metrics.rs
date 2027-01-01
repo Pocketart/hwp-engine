@@ -573,10 +573,20 @@ fn source_inline_box_height(
         .filter(|height| *height > 0)
 }
 
-/// 줄 캐시가 없는 단일 TAC 수식·양식 개체 호스트의 같은 구성 결과를 세 소비자에 공급한다.
+/// The height of the highest form that stands in a line.
+fn height_of_form_in_line(para: &Paragraph) -> Option<i32> {
+    (para.controls.iter())
+        .filter_map(|control| match control {
+            Control::Form(form) if form.common.treat_as_char => Some(form.height as i32),
+            _ => None,
+        })
+        .max()
+}
+
+/// Makes the line of a paragraph without text that has one equation or a form in it, if the file has no line.
 ///
-/// rhwp가 합성한 줄은 HWPX에 저장하지 않으므로, 양식 개체만 든 문단을 저장했다가 다시 열면
-/// 줄이 하나도 없어 개체가 그려지지 않았다. 양식 개체 줄은 재조판처럼 개체 높이를 줄 높이로 쓴다.
+/// A HWPX file does not have the lines that the engine made. Without this line, no page shows the form after a save and a
+/// new opening. The line is as high as the form, as after an edit.
 fn try_refresh_single_tac_host_row<S: crate::storage::Storage>(
     composed: &mut ComposedParagraph,
     para: &Paragraph,
@@ -585,8 +595,10 @@ fn try_refresh_single_tac_host_row<S: crate::storage::Storage>(
 ) -> Result<(), S::Error> {
     let form_height = match para.controls.as_slice() {
         [Control::Equation(e)] if e.common.treat_as_char => 0,
-        [Control::Form(f)] if f.common.treat_as_char => f.height as i32,
-        _ => return Ok(()),
+        _ => match height_of_form_in_line(para) {
+            Some(height) => height,
+            None => return Ok(()),
+        },
     };
     // 직접 IR 편집 뒤 남은 합성 수식 줄은 정상 한컴 저장 줄의 근거가 아니다.
     // 단일 양식의 실제 높이와 같은 결과로 다시 잰다. 정상 저장 LineSeg는 보존한다.

@@ -187,6 +187,19 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
     [before, after]
 }
 
+/// Each thing is visible after the command and in a saved file of each format. Use `proof` if you can. This is for
+/// documents whose pages or page numbers are not the same after a new opening. FORK.md has rows for them.
+pub fn stays_visible(name: &str, doc: &mut HwpDocument, act: impl FnOnce(&mut HwpDocument)) {
+    let before = hidden(doc, true);
+    act(doc);
+    shows_everything(name, "", doc, &before);
+    let files = [("HWPX", doc.export_hwpx_native().unwrap()), ("HWP", doc.export_hwp().unwrap())];
+    for (format, bytes) in files {
+        let opened = HwpDocument::from_bytes(&bytes).unwrap();
+        shows_everything(name, &format!(": a {format} file"), &opened, &before);
+    }
+}
+
 /// What can be different after a command: the numbers that a reference shows, the name of a second bookmark and the name
 /// of a second style. Without `looks`, also the format, because the text can take that of the document.
 pub fn plain(lines: impl IntoIterator<Item = String>, looks: bool) -> Vec<String> {

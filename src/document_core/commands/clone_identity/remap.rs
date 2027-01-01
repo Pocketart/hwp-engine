@@ -64,6 +64,7 @@ pub(crate) fn reidentify_clipboard(
     crate::document_core::queries::memo_query::renumber_memos(paras, next_memo);
     crate::document_core::queries::memo_query::prune_incomplete_memos(paras)
         .map_err(|error| HwpError::RenderError(error.message))?;
+    crate::document_core::commands::field_ends::close_copied_fields(paras);
     Ok(())
 }
 

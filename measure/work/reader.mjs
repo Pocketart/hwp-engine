@@ -206,9 +206,9 @@ const lookText = (look = {}) => Object.entries(look).filter(([, value]) => value
 /**
  * One line for each thing in a table or in a list of paragraphs. Two equal lists have the same content and the same look. With
  * `letters`, each letter has its own line, and the notes and the ends of the paragraphs do not count. Without `raised`, a superscript
- * letter is the same as a normal one.
+ * letter is the same as a normal one. Without `exact`, the size and the font of Latin letters do not count.
  */
-export function linesOf(paragraphs, { letters = false, raised = true, looks = true, sizes = true, places = true, fills = true, borders = true } = {}) {
+export function linesOf(paragraphs, { letters = false, raised = true, exact = true, looks = true, sizes = true, places = true, fills = true, borders = true } = {}) {
   const lines = []
   const add = (list, step) => {
     for (const para of list) {
@@ -228,7 +228,8 @@ export function linesOf(paragraphs, { letters = false, raised = true, looks = tr
     }
   }
   add(paragraphs, '')
-  return raised ? lines : lines.map((line) => line.replace(/, su[pb]script true/g, ''))
+  const out = [...(raised ? [] : [/, su[pb]script true/g]), ...(exact ? [] : [/, latin [^,|]*/g, /, size [\d.]+/g])]
+  return out.length ? lines.map((line) => out.reduce((text, part) => text.replace(part, ''), line)) : lines
 }
 /** The lines that are only in the first list, and those that are only in the second one. */
 export function differences(wanted, found) {
@@ -239,6 +240,22 @@ export function differences(wanted, found) {
   return { lost: [...count].flatMap(([line, times]) => Array(times).fill(line.trim())), more }
 }
 
+/** The texts that are on other texts, so that nobody can read them: each pair on each page. */
+export function onEachOther(engine) {
+  const found = []
+  for (let page = 0; page < engine.pageCount(); page++) {
+    let open = []
+    for (const one of JSON.parse(engine.getPageTextLayout(page)).runs.filter(({ text, w }) => text.trim() && w > 0).sort((a, b) => a.y - b.y)) {
+      open = open.filter((other) => other.y + other.h > one.y)
+      for (const other of open) {
+        const high = Math.min(one.y + one.h, other.y + other.h) - one.y, wide = Math.min(one.x + one.w, other.x + other.w) - Math.max(one.x, other.x)
+        if (wide > 2 && high > 0.3 * Math.min(one.h, other.h)) found.push(`"${other.text.trim()}" and "${one.text.trim()}"`)
+      }
+      open.push(one)
+    }
+  }
+  return found
+}
 /** The letters that each page shows, and the number of those that are below the paper. */
 export function visible(engine) {
   const pages = []

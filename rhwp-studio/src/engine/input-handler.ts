@@ -369,6 +369,7 @@ export class InputHandler {
   private protectedCellHitCache: { key: string; protected: boolean } | null = null;
   private protectedCellHoverEl: HTMLDivElement | null = null;
   private deferredPaginationFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private newPagesTimer: ReturnType<typeof setTimeout> | undefined;
   private deferredPaginationPending = false;
   private deferredPaginationNeedsIdleFlush = false;
   private readonly deferredPaginationRunner: DeferredPaginationRunner;
@@ -3868,7 +3869,7 @@ export class InputHandler {
 
   private startDeferredPaginationFlushTimer(): void {
     this.deferredPaginationFlushTimer = setTimeout(() => {
-      this.flushDeferredPaginationIfNeeded('idle-auto');
+      this.flushDeferredPaginationBetweenKeys('idle-auto');
     }, DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS);
   }
 
@@ -3941,7 +3942,7 @@ export class InputHandler {
 
   private fallbackFromResumablePagination(): void {
     // 구버전 WASM 또는 fast-path 비대상 문서는 기존 동기 barrier 의미론을 유지한다.
-    this.flushDeferredPaginationIfNeeded('resumable-fallback');
+    this.flushDeferredPaginationBetweenKeys('resumable-fallback');
   }
 
   private resetRawTextMutationEffects(): void {
@@ -3981,6 +3982,20 @@ export class InputHandler {
       console.warn('[InputHandler] 지연 페이지네이션 flush 실패:', err);
       return false;
     }
+  }
+
+  /**
+   * Completes the layout while the person types. The new pages follow in a task of their own, so that a key that waits
+   * comes between the two.
+   */
+  private flushDeferredPaginationBetweenKeys(reason: string): void {
+    if (!this.flushDeferredPaginationIfNeeded(reason, false)) return;
+    const document = this.wasm.documentGeneration;
+    clearTimeout(this.newPagesTimer);
+    this.newPagesTimer = setTimeout(() => {
+      if (this.wasm.documentGeneration !== document) return;
+      this.eventBus.emit('document-changed', `deferred-pagination-flush:${reason}`, this.lastEditedParagraph);
+    });
   }
 
   /**
@@ -4910,6 +4925,7 @@ export class InputHandler {
     // 이전 문서의 one-shot reveal 예약을 다음 문서로 넘기지 않는다.
     this.caretLayoutReveal.clear();
     this.cancelDeferredPaginationFlush();
+    clearTimeout(this.newPagesTimer);
     this.deferredPaginationRunner.cancel();
     this.deferredPaginationPending = false;
     this.resetRawTextMutationEffects();
@@ -4972,6 +4988,7 @@ export class InputHandler {
     this.pointerHover?.dispose();
     this.firstEdit?.dispose();
     this.cancelDeferredPaginationFlush();
+    clearTimeout(this.newPagesTimer);
     this.deferredPaginationRunner.cancel();
     this.deferredPaginationPending = false;
     this.resetRawTextMutationEffects();

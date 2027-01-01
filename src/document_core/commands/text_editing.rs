@@ -7,6 +7,7 @@ use super::super::queries::rendering::FocusedPageTreePatch;
 use super::body_edit_pages::BodyEditPages;
 use super::cell_edit_pages::CellEditPages;
 use super::clipboard::text_to_split_logical_offset;
+use super::field_ends;
 use super::formatting::restore_para_meta;
 use super::object_numbers::can_count;
 use crate::document_core::{
@@ -261,6 +262,7 @@ fn delete_cell_range(
     } else {
         cell_boundary_has_objects(last, 0, end_offset)?
     };
+    let ends = field_ends::ends_in(&paragraphs[start_para..=end_para]);
     // 끝 경계까지 검증을 마친 뒤에만 원문을 바꿔 실패 시 부분 삭제를 막는다.
     if start_para == end_para {
         delete_paragraph_boundary(
@@ -281,6 +283,7 @@ fn delete_cell_range(
         let next = paragraphs.remove(start_para + 1);
         paragraphs[start_para].merge_from(&next);
     }
+    field_ends::keep_ends_at(ends, paragraphs, (start_para, start_offset));
     Ok(true)
 }
 
@@ -380,6 +383,8 @@ fn delete_cell_range_logical(
         logical_paragraph_length(first)
     };
     let first_boundary = logical_cell_boundary(first, start_offset, first_end)?;
+    let first_offset = first_boundary.0;
+    let ends = field_ends::ends_in(&paragraphs[start_para..=end_para]);
     if start_para == end_para {
         if start_offset == end_offset {
             return Ok(false);
@@ -394,6 +399,7 @@ fn delete_cell_range_logical(
         let next = paragraphs.remove(start_para + 1);
         paragraphs[start_para].merge_from(&next);
     }
+    field_ends::keep_ends_at(ends, paragraphs, (start_para, first_offset));
     Ok(true)
 }
 
@@ -4584,6 +4590,9 @@ impl DocumentCore {
             let retained_origin = self.terminal_float_edit_origin(section_idx, start_para);
             let mut reflowed_split_float = None;
             self.document.sections[section_idx].raw_stream = None;
+            let field_ends = field_ends::ends_in(
+                &self.document.sections[section_idx].paragraphs[start_para..=end_para],
+            );
             // ─── 본문 deleteRange ───
             if start_para == end_para {
                 // 같은 문단 내 삭제
@@ -4601,6 +4610,11 @@ impl DocumentCore {
                         boundaries.is_some(),
                         first_form_range,
                     )?;
+                    field_ends::keep_ends_in_body(
+                        field_ends,
+                        &mut self.document.sections,
+                        (section_idx, start_para, start_offset),
+                    );
                     // [Task #2299] 리셋 판별용 — reflow 이전 저장 흐름 end 캡처.
                     let stored_end_for_reset = crate::renderer::composer::paragraph_flow_end(
                         &self.document.sections[section_idx].paragraphs[start_para],
@@ -4734,6 +4748,11 @@ impl DocumentCore {
                         &source_table_controls,
                     )?;
                 }
+                field_ends::keep_ends_in_body(
+                    field_ends,
+                    &mut self.document.sections,
+                    (section_idx, start_para, start_offset),
+                );
                 // [Task #2299] 리셋 판별용 — reflow 이전 저장 흐름 end 캡처([#9593] 끝 문단 기준, 줄이 없으면 시작 문단).
                 let stored_end_for_reset = end_stored_end.or_else(|| {
                     crate::renderer::composer::paragraph_flow_end(
@@ -5775,6 +5794,12 @@ impl DocumentCore {
         let removed = self.document.sections[section_idx]
             .paragraphs
             .remove(para_idx);
+        let ends = field_ends::ends_in(std::slice::from_ref(&removed));
+        let place = match para_idx.checked_sub(1) {
+            Some(previous) => (section_idx, previous, usize::MAX),
+            None => (section_idx, 0, 0),
+        };
+        field_ends::keep_ends_in_body(ends, &mut self.document.sections, place);
         if can_count(&[removed]) {
             self.objects_changed_in(section_idx);
         }

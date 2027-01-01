@@ -116,13 +116,14 @@ globalThis.setTimeout = callback => { timers.set(nextTimer, callback); return ne
 globalThis.clearTimeout = timer => timers.delete(timer);
 const runTimers = () => { for (const [timer, callback] of [...timers]) { timers.delete(timer); callback(); } };
 let flushes = 0;
+let shown = 0;
 const none = { ok: true, status: 'none', revision: 0, fragmentsProcessed: 0, pageCount: 252 };
 const editor = Object.create(InputHandler.prototype);
 Object.assign(editor, {
   deferredPaginationPending: false, deferredPaginationNeedsIdleFlush: false, deferredPaginationFlushTimer: null,
-  wasm: { pageCount: 252, flushDeferredPagination: () => { flushes++; }, beginDeferredPagination: () => none,
+  wasm: { pageCount: 252, documentGeneration: 1, flushDeferredPagination: () => { flushes++; }, beginDeferredPagination: () => none,
     cancelDeferredPagination: () => false },
-  cursor: { invalidateFocusedCellCursorGeometry() {} }, eventBus: { emit() {} },
+  cursor: { invalidateFocusedCellCursorGeometry() {} }, eventBus: { emit: name => { shown += name === 'document-changed'; } },
 });
 editor.deferredPaginationRunner = new DeferredPaginationRunner(editor.wasm, () => {}, () => editor.fallbackFromResumablePagination());
 const letter = { documentPaginationPending: true, flowChanged: false, paginationCompleted: false };
@@ -133,13 +134,28 @@ for (let i = 0; i < 5; i++) type({ ...letter, needsIdleFlush: true });
 assert.equal(flushes, 0);
 runTimers();
 assert.equal(flushes, 1);
+assert.equal(shown, 0, 'a key that waits comes between the layout and the pages');
+runTimers();
+assert.equal(shown, 1);
 assert.equal(editor.hasDeferredPaginationPending(), false);
 // A higher cell: the engine has no job in steps, so the editor also uses the flush.
 type({ ...letter, flowChanged: true, needsIdleFlush: true });
 runTimers();
 assert.equal(flushes, 2);
+assert.equal(shown, 1);
+runTimers();
+assert.equal(shown, 2);
+// Two layouts before the pages need the pages one time. The pages of a closed document need no work.
+for (let i = 0; i < 2; i++) { type({ ...letter, flowChanged: true, needsIdleFlush: true }); editor.fallbackFromResumablePagination(); }
+runTimers();
+assert.deepEqual([flushes, shown], [4, 3]);
+type({ ...letter, flowChanged: true, needsIdleFlush: true });
+runTimers();
+editor.wasm.documentGeneration++;
+runTimers();
+assert.deepEqual([flushes, shown], [5, 3]);
 // A table in the body keeps the page limit.
 type(letter);
 runTimers();
-assert.equal(flushes, 2);
+assert.equal(flushes, 5);
 console.log('OK');

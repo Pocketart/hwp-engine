@@ -5,7 +5,7 @@
  */
 export function watch() {
   if (window.__watch || !window.PerformanceObserver) return
-  const w = window.__watch = { inputs: [], frames: [], saved: [], painted: 0 }
+  const w = window.__watch = { inputs: [], frames: [], saved: [] }
   const now = () => performance.now()
 
   // What changed since the last frame: the canvases, the selection, the caret and the pictures.
@@ -50,7 +50,6 @@ export function watch() {
     const frame = { begin, end }
     for (const [canvas, { last: at }] of drawn) {
       if (!canvas.isConnected) continue
-      w.painted++
       const box = canvas.getBoundingClientRect()
       if (box.bottom > 0 && box.top < innerHeight && box.width > 200) frame.page = Math.max(frame.page ?? 0, at)
     }
@@ -102,6 +101,11 @@ export function watch() {
       if (kind !== 'keydown') continue
       let end = i + 1
       while (end < inputs.length && inputs[end][0] !== 'keydown') end++
+      // The keyboard confirms a Korean syllable just before the next key. The page shows the syllable already, so nothing changes there.
+      if (inputs[end - 1][0] === 'compositionend') {
+        const confirmed = inputs.slice(i + 1, end).findLastIndex(([kind]) => kind === 'compositionupdate')
+        if (confirmed > 0) end = i + 1 + confirmed
+      }
       // Tab only moves the caret to the next cell.
       const frame = frameAfter(key === 'Tab' ? ['page', 'caret'] : ['page'], inputs[end - 1][2])
       times.push(frame ? frame.end - pressed : null)

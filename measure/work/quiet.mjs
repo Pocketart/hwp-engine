@@ -9,6 +9,8 @@ import { promisify } from 'node:util'
 
 /** The processors that all other programs can use together, on average. */
 export const LIMIT = 0.5
+/** The time that no program of the list has: macOS itself, and this check. Without any work on the computer it is this large. */
+const BASE = 0.3
 const run = promisify(execFile)
 const wait = (ms) => new Promise((ready) => setTimeout(ready, ms))
 /** The seconds that all processors worked since the computer started. It also has the programs that ended between two looks. */
@@ -44,8 +46,10 @@ export async function watch(parts = []) {
     await looks
     const used = [...last.values()].map((one) => ({ ...one, used: one.used - first.get(one.pid) }))
     const mine = used.filter(({ pid }) => ours.has(pid)).reduce((sum, one) => sum + one.used, 0)
+    const theirs = used.filter(({ pid }) => !ours.has(pid)).reduce((sum, one) => sum + one.used, 0)
     const names = used.filter(({ pid, used }) => !ours.has(pid) && used / seconds > 0.05).sort((a, b) => b.used - a.used).slice(0, 4).map(({ name, used }) => `${name} ${(used / seconds).toFixed(2)}`)
-    return { others: Math.max(0, all - mine) / seconds, names }
+    // A short program can start and end between two looks. Then only the processors know of its work.
+    return { others: theirs / seconds + Math.max(0, (all - mine - theirs) / seconds - BASE), names }
   }
 }
 

@@ -37,6 +37,8 @@ export function numbers(times) {
 export const lanes = (quick) => Number(process.env.WORK_LANES ?? (quick ? Math.max(1, Math.min(4, Math.floor(os.cpus().length / 3))) : 1))
 /** About how many seconds a part needs, with its check. A part is shorter with a slow processor. */
 const needed = ({ seconds, slow = 100 }, rate) => (rate > 1 ? slow : seconds + 20)
+/** The seconds that a part waits for a quiet computer. */
+const WAIT = 90
 const results = new Map()
 
 /** Does one part in a new browser, and looks at the other programs while the person works. */
@@ -73,14 +75,14 @@ async function measure({ packages, quick, turn, jobs }) {
   const lane = async () => {
     for (let job; (job = open.find((one) => one.seconds < left())) && !open.stopped;) {
       open.splice(open.indexOf(job), 1)
-      for (let time = 1; ; time++) {
-        if (count === 1 && !await quiet(Math.min(300, left() - job.seconds))) { open.push(job); open.stopped = true; break }
-        const result = await work(job)
-        const good = count > 1 || result.others < LIMIT
-        console.error(`  ${path.basename(path.dirname(job.folder))} ${job.name} ${job.rate}x, ${result.seconds.join(' + ')} s, others ${result.others.toFixed(2)}${result.problems.length ? `, ${result.problems.length} faults` : ''}${good ? '' : `: not quiet (${result.names.join(', ')}), so it is measured again`}`)
-        if (good) { results.set(keyOf(job, turn), result); if (fileOf(job, turn)) fs.writeFileSync(fileOf(job, turn), JSON.stringify(result)); break }
-        if (time === 3 || job.seconds > left()) { open.push(job); open.stopped = true; break }
-      }
+      // All other work on the computer waits for this, so a busy computer ends it soon.
+      if (count === 1 && !await quiet(Math.min(WAIT, left() - job.seconds))) { open.push(job); open.stopped = true; break }
+      const result = await work(job)
+      const good = count > 1 || result.others < LIMIT
+      console.error(`  ${path.basename(path.dirname(job.folder))} ${job.name} ${job.rate}x, ${result.seconds.join(' + ')} s, others ${result.others.toFixed(2)}${result.problems.length ? `, ${result.problems.length} faults` : ''}${good ? '' : `: not quiet (${result.names.join(', ')}), so it is measured again`}`)
+      if (good) { results.set(keyOf(job, turn), result); if (fileOf(job, turn)) fs.writeFileSync(fileOf(job, turn), JSON.stringify(result)) }
+      // It comes again after the other parts, three times at most.
+      else if (open.push(job), (job.again = (job.again ?? 0) + 1) === 3) open.stopped = true
     }
   }
   await Promise.all(Array.from({ length: Math.min(count, open.length) }, lane))
@@ -100,7 +102,7 @@ export async function round({ folder, packages = [folder], quick, turn = 0 }) {
   const only = process.env.WORK_PARTS?.split(',')
   const jobs = PARTS.filter((one) => (only ? only.includes(one.name) || only.includes(one.scene) : !quick || one.quick))
     .flatMap((one) => RATES.filter((rate) => rate === 1 || (!quick && !one.fast)).map((rate) => ({ name: one.name, rate, size: quick || rate > 1 ? 'quick' : 'full', seconds: needed(one, rate) })))
-    .sort((a, b) => b.seconds - a.seconds)
+    .sort((a, b) => (lanes(quick) > 1 ? b.seconds - a.seconds : a.seconds - b.seconds))
   await measure({ packages, quick, turn, jobs })
   const mineOf = jobs.map((job) => results.get(keyOf({ ...job, folder }, turn)))
   const scenes = {}

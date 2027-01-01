@@ -4754,30 +4754,24 @@ impl LayoutEngine {
             row_y[i + 1] = row_y[i] + row_heights[i] + cell_spacing;
         }
 
-        // 부모 셀 조각이 전달한 viewport보다 큰 손자 표는, source-unit split이 따로
-        // 없는 경우에도 이 조각에서 실제 보이는 행까지만 생성한다. 종전에는 이 경우
-        // 전체 행을 RenderTree에 넣은 다음 조상 Cell clip으로만 숨겼다. clip은 SVG
-        // 잉크는 가리지만 쪽 하단 밖 TextLine까지 없애지는 않아, 다음 쪽 소유인 줄이
-        // 현재 쪽의 `LAYOUT_OVERFLOW_CELL`로 계상됐다(#3637 p28).
+        // A table in a cell can be higher than the part of the cell on this page, and have no split of its own.
+        // Then make only the rows that this page shows. The clip of the cell hides the other rows, but their lines
+        // would still be in the page tree below the page (#3637 p28).
         //
-        // 저장된 split은 source 소유를 표현하므로 항상 우선한다. 여기의 geometry
-        // fallback은 split 부재 + 실제 중첩 표(depth>0)로 한정한다. 저장 파일은 이
-        // 크기의 표에도 `treat_as_char` 비트를 남길 수 있으므로 그 비트로 제외하지
-        // 않으며, 다음 조각은 부모 RowBreak viewport가 다시 호출해 소유한다.
-        let inferred_viewport_split = if nested_split.is_none()
+        // A given split always has priority. This one is only for a table in a cell (depth > 0). It can also be an
+        // inline table. The next part of the cell shows the other rows.
+        let whole_height = row_y.last().copied().unwrap_or(0.0);
+        let inferred_viewport_split = (nested_split.is_none()
             && depth > 0
             && col_area.height > 0.0
-            && row_y.last().copied().unwrap_or(0.0) > col_area.height + 0.5
-        {
-            Some(calc_nested_split_rows(
-                &row_heights,
-                cell_spacing,
-                0.0,
-                col_area.height,
-            ))
-        } else {
-            None
-        };
+            && whole_height > col_area.height + 0.5)
+            .then(|| calc_nested_split_rows(&row_heights, cell_spacing, 0.0, col_area.height))
+            // No later page shows what the last part of a cell leaves out: a row, or the last lines of the last row.
+            .filter(|split| self.cell_goes_on.get() || split.end_row >= row_count)
+            .map(|split| NestedTableSplit {
+                terminal: !self.cell_goes_on.get(),
+                ..split
+            });
         if crate::diagnostics::env::var("RHWP_DIAG_TAC").is_ok() {
             eprintln!(
                 "[DIAG_TAC viewport] depth={} meta={:?} col_area=({:.1},{:.1},{:.1},{:.1}) y_start={:.1} row_y_end={:.1} explicit_split={:?} inferred={:?}",
@@ -4802,7 +4796,8 @@ impl LayoutEngine {
             &row_heights,
         );
 
-        // 중첩 표 부분 렌더링: row_y를 시프트하여 보이는 행만 표시
+        // A part of a table in a cell: move row_y, so that only the visible rows show.
+        let mut last_row_is_cut = false;
         let (row_y_shift, split_row_range, split_y_offset) = if let Some(split) = nested_split {
             let sr = split.start_row.min(row_count);
             let er = split.end_row.min(row_count);
@@ -4830,6 +4825,7 @@ impl LayoutEngine {
             } else {
                 row_y[er]
             };
+            last_row_is_cut = !split.terminal && cap_y + 0.5 < row_y[er];
             for i in er..=row_count {
                 row_y[i] = cap_y;
             }
@@ -4838,8 +4834,9 @@ impl LayoutEngine {
         } else {
             (0.0, None, 0.0)
         };
-        // [#3658] 종료 조각 여부 — 셀 하단 초과 줄 드롭 예외 판정에 사용.
+        // [#3658] The last part keeps the lines below the end of a cell.
         let split_terminal = nested_split.is_some_and(|s| s.terminal);
+        let _cells_go_on = self.enter_cell_that_goes_on(false);
         // PR #4122의 재귀 child cursor가 있으면 자식 RowCut이 continuation 소유권을
         // 직접 결정한다. 기존 1×1 위치/정렬 보정은 그 cursor가 없는 scalar fallback
         // continuation에서만 적용해 같은 흐름 오프셋을 두 번 소비하지 않는다.
@@ -5284,6 +5281,7 @@ impl LayoutEngine {
             scalar_force_source_start_cut,
             scalar_preserve_source_cut_origin,
             split_terminal,
+            last_row_is_cut,
             clamp_header_negative_para_offset,
             matches!(
                 col_node.node_type,
@@ -12361,6 +12359,7 @@ content_cell_y + pad_top + match cell.vertical_align {
         force_source_start_cut: bool,
         preserve_source_cut_origin: bool,
         split_terminal: bool,
+        last_row_is_cut: bool,
         clamp_header_negative_para_offset: bool,
         header_or_master_cell: bool,
         inline_table_flow_y_shift: f64,
@@ -12388,9 +12387,13 @@ content_cell_y + pad_top + match cell.vertical_align {
                     continue;
                 }
             }
-            // 셀 내용과 테두리는 같은 조각의 행 범위를 소유한다. 저장 rowspan의
-            // 원래 시작 행을 그대로 쓰면 이어받은 셀의 윗변은 앞 쪽 좌표에 남는다.
-            // 반복 제목행은 위에서 필터를 해제했으므로 원래 행 범위를 유지한다.
+            // A later page shows more of the cell only if the cell goes past the last row, or if that row is cut.
+            self.cell_goes_on.set(row_filter.is_some_and(|(_, end)| {
+                !split_terminal && (cell_end_row > end || (last_row_is_cut && cell_end_row == end))
+            }));
+            // The content and the borders of a cell use the rows of this part. With the first row of a merged cell,
+            // the top of a cell that goes on would stay at its place on the page before.
+            // A repeated header row has no filter, so it keeps its rows.
             let (frame_start_row, frame_end_row) = row_filter
                 .map(|(start, end)| (r.max(start), cell_end_row.min(end)))
                 .unwrap_or((r, cell_end_row));
@@ -13442,10 +13445,13 @@ content_cell_y + pad_top + match cell.vertical_align {
                 );
                 if row_filter.is_none() && !single_row_fragment {
                     let space = text_y_start - content_cell_y - pad_top;
-                    if use_top_vpos_anchor {
-                        Self::show_text_below_its_cell(&mut cell_node, space, cell_y + cell_h);
-                    } else {
+                    if !use_top_vpos_anchor {
                         Self::lift_clipped_cell_text(&mut cell_node, space, cell_y + cell_h);
+                    }
+                    // A table with a fixed size hides the text that its cells have no space for.
+                    let is_complete = !self.cell_goes_on.get() && !table.common.size_protect;
+                    if is_complete || (use_top_vpos_anchor && space > 0.0) {
+                        Self::show_text_below_its_cell(&mut cell_node, cell_y + cell_h);
                     }
                 }
             } // else (가로쓰기)

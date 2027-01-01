@@ -3036,8 +3036,15 @@ impl LayoutEngine {
                 width: inner_width,
                 height: inner_height,
             };
-            // [#10460] 이 칸 안 개체의 상대 크기는 칸을 종이로, 칸 안쪽을 쪽으로 잰다.
+            // [#10460] For the relative size of an object in this cell, the cell is the paper and its inner box the page.
             let _cell_object_size_frame = self.enter_cell_object_size_frame(cell, table);
+            // The next part of this cell starts in this paragraph. So a table in a paragraph before it is complete.
+            let next_part = cut_units.and_then(|(_, end)| {
+                let units = self.cell_units(cell, table, styles);
+                units.get(end).map(|unit| unit.para_idx)
+            });
+            let _cell_goes_on = self.enter_cell_that_goes_on(next_part.is_some());
+            let mut complete_nodes = 0;
 
             // 셀 내 문단 + 컨트롤 통합 레이아웃
             // 분할 셀에서 실제 렌더링되는 마지막 문단 인덱스 계산
@@ -3359,6 +3366,11 @@ impl LayoutEngine {
             });
             for cp_idx in loop_start..loop_end_excl {
                 let para = &cell.paragraphs[cp_idx];
+                let goes_on = next_part.is_some_and(|next| next <= cp_idx);
+                self.cell_goes_on.set(goes_on);
+                if next_part.is_none_or(|next| next >= cp_idx) {
+                    complete_nodes = cell_node.children.len();
+                }
                 let no_overlap_square_stack = if deferred_opening_picture_height.is_some() {
                     crate::renderer::float_placement::cell_no_overlap_square_stack(
                         &para.controls,
@@ -5812,6 +5824,14 @@ cell_y + pad_top + match cell.vertical_align {
                                             0.0,
                                             available_h,
                                         ))
+                                        // No later page shows what the last part of a cell leaves out.
+                                        .filter(|split| goes_on || split.end_row >= nrow)
+                                        .map(|split| {
+                                            NestedTableSplit {
+                                                terminal: !goes_on,
+                                                ..split
+                                            }
+                                        })
                                     } else {
                                         None
                                     };
@@ -6928,7 +6948,14 @@ cell_y + pad_top + match cell.vertical_align {
                 }
             }
 
-            // 셀 테두리를 엣지 그리드에 수집 (인접 셀 중복 제거)
+            if next_part.is_none_or(|next| next >= loop_end_excl) {
+                complete_nodes = cell_node.children.len();
+            }
+            if !table.common.size_protect {
+                Self::show_complete_text(&mut cell_node, complete_nodes, next_part.is_some());
+            }
+
+            // Collect the borders of the cell in the grid of edges, so that two cells do not both draw one.
             {
                 let cell_end_row_idx = cell_row + cell.row_span as usize;
                 let first_ri = render_rows.iter().position(|&r| r == cell_row).or_else(|| {

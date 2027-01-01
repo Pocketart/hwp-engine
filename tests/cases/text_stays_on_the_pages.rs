@@ -31,3 +31,11 @@ fn text_of_the_paragraph_of_a_table() {
     let in_the_line = "samples/issue7344/36312980_broken_cell_ladder_center.hwpx";
     check(in_the_line, Edit::Letter, (0, 4), &[]);
 }
+
+/// The last part of a cell did not show the end of a table in it: "the next page shows the rest", but no page did.
+#[test]
+fn the_last_part_of_a_table_in_a_cell() {
+    let tables = "samples/table-complex.hwp";
+    check(tables, Edit::TextToTable, (1, 0), &[]);
+    check(tables, Edit::TextToTable, (2, 0), &[]);
+}

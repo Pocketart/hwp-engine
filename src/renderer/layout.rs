@@ -4260,6 +4260,18 @@ impl Drop for CellObjectSizeFrameGuard<'_> {
     }
 }
 
+/// Sets `cell_goes_on` while one cell is drawn, and then puts the old value back.
+pub(crate) struct CellGoesOnGuard<'a> {
+    slot: &'a std::cell::Cell<bool>,
+    previous: bool,
+}
+
+impl Drop for CellGoesOnGuard<'_> {
+    fn drop(&mut self) {
+        self.slot.set(self.previous);
+    }
+}
+
 pub struct LayoutEngine {
     section_column_spacing_hu: std::cell::Cell<Option<i32>>,
     /// DPI
@@ -4331,6 +4343,8 @@ pub struct LayoutEngine {
     collect_cell_para_borders: std::cell::Cell<bool>,
     /// [#10460] 지금 배치하는 표 칸의 상대 크기 기준. 칸 밖(본문·글상자)에서는 `None`.
     cell_object_size_frame: std::cell::Cell<Option<CellObjectSizeFrame>>,
+    /// If a later page shows more of the cell that is drawn now. If not, nothing in it can wait for a later page.
+    cell_goes_on: std::cell::Cell<bool>,
     /// 문단 외곽선 box geometry override (Task #463): wrap=Square 호스트 문단의
     /// 텍스트는 좁은 wrap_area 에서 layout 되지만, 외곽선은 원래 col_area 의
     /// 전체 너비로 그려야 PDF 와 일치한다 (인라인 floating 표를 박스가 둘러쌈).
@@ -4729,6 +4743,13 @@ impl LayoutEngine {
         }
     }
 
+    pub(crate) fn enter_cell_that_goes_on(&self, goes_on: bool) -> CellGoesOnGuard<'_> {
+        CellGoesOnGuard {
+            slot: &self.cell_goes_on,
+            previous: self.cell_goes_on.replace(goes_on),
+        }
+    }
+
     pub fn new(dpi: f64) -> Self {
         Self {
             dpi,
@@ -4753,6 +4774,7 @@ impl LayoutEngine {
             paragraph_spacing_consumed: std::cell::RefCell::new(std::collections::HashMap::new()),
             collect_cell_para_borders: std::cell::Cell::new(false),
             cell_object_size_frame: std::cell::Cell::new(None),
+            cell_goes_on: std::cell::Cell::new(false),
             border_box_override: std::cell::Cell::new(None),
             layout_overflows: std::cell::RefCell::new(Vec::new()),
             layout_table_overlaps: std::cell::RefCell::new(Vec::new()),

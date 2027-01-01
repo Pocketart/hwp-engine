@@ -4567,7 +4567,8 @@ fn field_led_leading_control(
 /// control 앞의 실제 text 폭과 합쳐 현재 줄의 폭을 넘는 경우만 대상으로 한다.
 /// 같은 줄에 들어가는 작은 object와 복수 control 문단의 기존 reflow는 건드리지 않는다.
 ///
-/// 돌려주는 값은 (개체 글자 위치, 개체 원시 위치, 개체 줄 높이, 뒤 글자를 다음 줄로 넘기는지)다.
+/// The result is the place of the object in the text and in the file, the height of its line, and the letter that starts
+/// the line after it, if the text after the object does not fit beside it.
 fn inline_control_requires_own_line(
     para: &Paragraph,
     occupied_controls: &[(usize, u32, i32, i32)],
@@ -4578,7 +4579,7 @@ fn inline_control_requires_own_line(
     reflow_is_first_line: bool,
     styles: &ResolvedStyleSet,
     space_metric: SpaceMetric,
-) -> Option<(usize, u32, i32, bool)> {
+) -> Option<(usize, u32, i32, Option<usize>)> {
     let text_len = para.text.chars().count();
     let mut candidates = occupied_controls
         .iter()
@@ -4648,12 +4649,15 @@ fn inline_control_requires_own_line(
     } else {
         to_hwp(available_width_px)
     };
-    let suffix_end = (position..line.end_idx)
+    // A file of HWP 3 has the letter U+FFFC at the place of the object. Nobody sees it, so it needs no line.
+    let text_start = position + usize::from(text_chars.get(position) == Some(&'\u{FFFC}'));
+    let suffix_end = (text_start..line.end_idx)
         .rfind(|&i| !text_chars[i].is_whitespace())
-        .map_or(position, |i| i + 1);
-    let suffix_row = suffix_end > position
-        && control_width + width_of(position..suffix_end)
-            > row_hwp + line_break_tolerance_hwp(row_hwp);
+        .map_or(text_start, |i| i + 1);
+    let suffix_row = (suffix_end > text_start
+        && control_width + width_of(text_start..suffix_end)
+            > row_hwp + line_break_tolerance_hwp(row_hwp))
+    .then_some(text_start);
     Some((position, utf16_start, height, suffix_row))
 }
 
@@ -7910,13 +7914,10 @@ fn try_reflow_line_segs_impl<S: Storage>(
             apply_inline_control_line_height(&mut control_seg, height_hwp);
             new_line_segs.push(control_seg);
         }
-        if let Some((position, _, _, true)) = forced_inline_line
+        if let Some((_, _, _, Some(next))) = forced_inline_line
             .filter(|(position, ..)| control_after_text || *position == lb.start_idx)
         {
-            new_line_segs.push(make_line_seg(
-                char_index_to_utf16_offset(para, position),
-                fs,
-            ));
+            new_line_segs.push(make_line_seg(char_index_to_utf16_offset(para, next), fs));
         }
     }
 
@@ -8071,7 +8072,7 @@ pub(crate) fn recalculate_section_vpos(
         ignore_reset_range,
         SectionReflowStart {
             stored_end: start_stored_end,
-            retained_origin: None,
+            ..SectionReflowStart::default()
         },
         styles,
         dpi,
@@ -8079,9 +8080,12 @@ pub(crate) fn recalculate_section_vpos(
     )
 }
 
+#[derive(Default)]
 pub(crate) struct SectionReflowStart {
     pub(crate) stored_end: Option<i32>,
     pub(crate) retained_origin: Option<i32>,
+    /// The engine repairs a file that it opens. This moves no text for a person.
+    pub(crate) of_an_opened_file: bool,
 }
 
 pub(crate) fn recalculate_section_vpos_with_start(
@@ -8095,6 +8099,9 @@ pub(crate) fn recalculate_section_vpos_with_start(
 ) -> Vec<usize> {
     let mut moved = Vec::new();
     let mut start_stored_end = start.stored_end;
+    // Only an edit gives the old end of a paragraph or new paragraphs.
+    let from_an_edit =
+        !start.of_an_opened_file && (start_stored_end.is_some() || ignore_reset_range.is_some());
     if paragraphs.is_empty() || start_para >= paragraphs.len() {
         return moved;
     }
@@ -8194,6 +8201,21 @@ pub(crate) fn recalculate_section_vpos_with_start(
         let is_reset = is_original_lineseg
             && !is_ignored(pi)
             && prev_stored_bound.is_some_and(|bound| current_start < bound);
+
+        // The page before this page start has more or less text now, or the edit joined this paragraph with one of that
+        // page. Its last paragraph keeps this fact for the page layout.
+        if is_reset && from_an_edit {
+            if let Some(prev) = prev_idx {
+                let moved = if prev < start_para || is_ignored(prev) {
+                    true
+                } else if prev == start_para {
+                    start_stored_end.is_some_and(|end| end != next_vpos)
+                } else {
+                    prev_delta != 0
+                };
+                paragraphs[prev].stored_flow_shifted |= moved;
+            }
+        }
 
         // [#9620] 편집한 문단의 저장 첫 줄이 앞 자리차지 표의 바깥 상자 끝이면
         // 그 끝이 글줄 원점을 소유한다. 표 호스트의 줄 전진량만으로 다시 이으면
@@ -8304,7 +8326,7 @@ pub(crate) fn recalculate_section_vpos_with_start(
             }
             // Preserve the fact that this stored paragraph moved during an edit.
             // Saving can then publish a new page origin from actual pagination.
-            if start_stored_end.is_some() && !para_modified && is_original_lineseg {
+            if from_an_edit && !para_modified && is_original_lineseg {
                 paragraphs[pi].stored_flow_shifted = true;
             }
             let mut saved_line_end = None;

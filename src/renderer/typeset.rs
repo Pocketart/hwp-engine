@@ -5324,7 +5324,8 @@ impl TypesetEngine {
         let clearance = side_wrap_placement.map_or(clearance, |placement| placement.clearance);
         // 그림 회피로 확정한 물리 줄은 저장 host 줄높이가 작아도 축소되지 않는다.
         // 렌더만 아래로 옮기고 fit에는 짧은 host 높이를 쓰면 쪽 하단을 넘는다.
-        let table_outgrew_saved_row = st.profile.session_edited()
+        let table_outgrew_saved_row = (st.profile.session_edited()
+            || self.render_normalization.table_text_edited(table))
             && ft.effective_height > hwpunit_to_px(table.common.height as i32, self.dpi) + 0.5;
         let mut table_height = if side_wrap_placement.is_some() || table_outgrew_saved_row {
             // Edited cell content can outgrow its saved object row even when

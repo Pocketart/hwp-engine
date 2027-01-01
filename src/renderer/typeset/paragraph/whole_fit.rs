@@ -300,6 +300,7 @@ pub(super) fn inspect(
             dpi,
         );
     let saved_object_frame_reset = !boundary_already_consumed
+        && !stored_frame_prefix_consumed
         && page.col_count == 1
         && (page.profile.hwpx_stored_layout() || page.profile.hwp5_stored_pagination_layout())
         && !page.current_items.is_empty()

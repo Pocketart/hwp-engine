@@ -59,6 +59,13 @@
       ]
     },
     {
+      "path": "tests/cases/pages_are_full_after_an_edit.rs",
+      "allowBlockers": [
+        "path_attr",
+        "root_mod"
+      ]
+    },
+    {
       "path": "tests/cases/text_stays_on_the_pages.rs",
       "allowBlockers": [
         "path_attr",

@@ -1,0 +1,203 @@
+//! After new lines or a deletion, a page ends where it is full, and not where a page of the saved file ended.
+//!
+//! A saved file tells where each of its pages starts. An edit before such a place makes the page longer or shorter. If the
+//! layout still starts a page there, the page before it ends with a large empty space.
+#![cfg(not(target_arch = "wasm32"))]
+use rhwp::model::paragraph::ColumnBreakType;
+use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
+use rhwp::DocumentCore;
+
+use lost_letters::{hidden, more};
+
+#[path = "../../measure/lost_letters.rs"]
+#[allow(dead_code)]
+mod lost_letters;
+
+#[derive(Default)]
+struct Page {
+    /// The lower side of the body, or the upper side of the notes.
+    bottom: f64,
+    /// The lower side of the last thing in the body.
+    content: f64,
+    /// Top, height, section, paragraph and line of the first text in the body. None: the page starts with a table.
+    first: Option<(f64, f64, Option<[usize; 3]>)>,
+}
+
+fn read(node: &RenderNode, in_body: bool, page: &mut Page) {
+    let in_body = in_body || matches!(node.node_type, RenderNodeType::Body { .. });
+    let (top, height) = (node.bbox.y, node.bbox.height);
+    let first = |page: &mut Page, line: Option<[usize; 3]>| {
+        if page.first.is_none_or(|first| top < first.0) {
+            page.first = Some((top, height, line));
+        }
+    };
+    match &node.node_type {
+        RenderNodeType::Body { .. } => page.bottom = top + height,
+        RenderNodeType::FootnoteArea => {
+            page.bottom = page.bottom.min(top);
+            return;
+        }
+        RenderNodeType::Header | RenderNodeType::Footer => return,
+        RenderNodeType::TextLine(line) if in_body => {
+            page.content = page.content.max(top + height);
+            if let (Some(section), Some(para)) = (line.section_index, line.para_index) {
+                let line = line.line_index.unwrap_or(0) as usize;
+                first(page, Some([section, para, line]));
+            }
+        }
+        RenderNodeType::Table(_) => {
+            page.content = page.content.max(top + height);
+            first(page, None);
+            return;
+        }
+        RenderNodeType::Image(_) | RenderNodeType::Group(_) | RenderNodeType::Rectangle(_) => {
+            page.content = page.content.max(top + height);
+        }
+        _ => {}
+    }
+    for child in &node.children {
+        read(child, in_body, page);
+    }
+}
+
+/// The pages that end although the first line of the next page has more than enough space on them: page, paragraph, space.
+fn early_ends(doc: &DocumentCore) -> Vec<(usize, usize, i32)> {
+    let pages: Vec<Page> = (0..doc.page_count())
+        .map(|number| {
+            let mut page = Page::default();
+            read(
+                &doc.build_page_render_tree(number).unwrap().root,
+                false,
+                &mut page,
+            );
+            page
+        })
+        .collect();
+    let mut found = Vec::new();
+    for (number, two) in pages.windows(2).enumerate() {
+        let Some((_, height, Some([section, para, line]))) = two[1].first else {
+            continue;
+        };
+        let paragraphs = &doc.document().sections[section].paragraphs;
+        // The paragraph, or the one before it, can ask for a page start.
+        let attribute = |para: usize| {
+            let shapes = &doc.document().doc_info.para_shapes;
+            shapes[usize::from(paragraphs[para].para_shape_id)].attr1
+        };
+        let asked = line == 0
+            && (para == 0
+                || paragraphs[para].column_type != ColumnBreakType::None
+                || attribute(para) >> 19 & 1 == 1
+                || attribute(para - 1) >> 17 & 1 == 1);
+        let space = two[0].bottom - two[0].content;
+        if !asked && space > 3.0 * height + 60.0 {
+            found.push((number, para, space as i32));
+        }
+    }
+    found
+}
+
+fn new_lines(doc: &mut DocumentCore) {
+    let paragraphs = &doc.document().sections[0].paragraphs;
+    let para = (paragraphs.iter())
+        .position(|para| para.controls.is_empty())
+        .unwrap();
+    for _ in 0..5 {
+        doc.split_paragraph_native(0, para, 0, None).unwrap();
+    }
+}
+
+fn a_deletion(doc: &mut DocumentCore) {
+    let paragraphs = &doc.document().sections[0].paragraphs;
+    let para = (paragraphs.windows(6))
+        .position(|six| {
+            (six.iter())
+                .all(|para| para.controls.is_empty() && para.column_type == ColumnBreakType::None)
+        })
+        .unwrap();
+    doc.delete_range_native(0, para, 0, para + 5, 0, None)
+        .unwrap();
+}
+
+fn check(edit: fn(&mut DocumentCore), documents: &[&str]) {
+    for name in documents {
+        let name = format!("samples/{name}");
+        let mut doc = DocumentCore::from_bytes(&std::fs::read(&name).unwrap()).unwrap();
+        let (before, hidden_before) = (early_ends(&doc), hidden(&doc, true));
+        edit(&mut doc);
+        let after = early_ends(&doc);
+        assert!(
+            after.len() <= before.len(),
+            "{name}: {before:?} -> {after:?}"
+        );
+        assert_eq!(more(&hidden_before, &hidden(&doc, true)), 0, "{name}");
+    }
+}
+
+#[test]
+fn new_lines_in_notices_and_forms() {
+    check(
+        new_lines,
+        &[
+            "issue10202/gne_bid_notice_qr_underline.hwp",
+            "public/21_2027 서울리빙디자인페어 모집 공고문_재공고.hwp",
+            "public/21_2027 서울리빙디자인페어 모집 공고문_재공고.hwpx",
+            "public/25_2027년 그린바이오 선도기업 육성 지원계획.hwp",
+            "public/25_2027년 그린바이오 선도기업 육성 지원계획.hwpx",
+            "issue5699/16758113_pruning_forms.hwp",
+            "issue9040/1371000-policy-research-application.hwp",
+        ],
+    );
+}
+
+#[test]
+fn new_lines_in_reports_and_press_releases() {
+    check(
+        new_lines,
+        &[
+            "hwpx/korean-public-institutions/mogef-youth-dialogue-2026.hwpx",
+            "hwpx/korean-public-institutions/moe-university-innovation-brief-2025.hwpx",
+            "hwpx/korean-public-institutions/nihhs-cabbage-storage-2025.hwpx",
+            "issue6797/156160455-social-pig-farm-income.hwp",
+            "issue7235/156086935_none_image_fill.hwp",
+            "issue8652/1740000-201700020_legislation_interim_summary.hwp",
+            "issue6718/27469-child-allowance-retroactive-support.hwp",
+            "docs1095/10607.hwp",
+            "HWP5-nopassword-123456.hwpx",
+        ],
+    );
+}
+
+#[test]
+fn a_deletion_in_notices_and_laws() {
+    check(
+        a_deletion,
+        &[
+            "public/01_(중소벤처기업부_공고_제2026-710호)_2027년_소상공인_고용보험료_지원사업_공고.hwp",
+            "public/05_2027년_「중소기업_스마트서비스_지원」_사업_주관기관_모집_공고.hwp",
+            "public/05_2027년_「중소기업_스마트서비스_지원」_사업_주관기관_모집_공고.hwpx",
+            "public/21_2027 서울리빙디자인페어 모집 공고문_재공고.hwpx",
+            "hwpx/korean-public-institutions/gumi-public-work-notice-2026.hwpx",
+            "issue6973/83818-appraisal-rules-amendment.hwpx",
+            "issue6060/30307_local_service_reform.hwp",
+            "issue6542/156678235_mid_para_vpos_rewind.hwp",
+        ],
+    );
+}
+
+#[test]
+fn a_deletion_in_reports_and_press_releases() {
+    check(
+        a_deletion,
+        &[
+            "hwpx/korean-public-institutions/nas-field-mechanization-2024.hwpx",
+            "hwpx/korean-public-institutions/mafra-cattle-levy-audit-2026.hwpx",
+            "hwpx/korean-public-institutions/mogef-family-announcement-2026.hwpx",
+            "issue6929/148776468_search_ad_terms_press_release.hwp",
+            "issue6921/148733091-briefing-stenographic-record.hwp",
+            "issue5724/2689441_wmf_contents_ole.hwp",
+            "issue8596/policy_committee_agenda.hwp",
+            "issue6140/156462405_smart_expo.hwp",
+        ],
+    );
+}

@@ -163,7 +163,7 @@ pub(in crate::renderer::typeset) fn stored_frame_prefix_consumed_before_page(
     index: usize,
     styles: &crate::renderer::style_resolver::ResolvedStyleSet,
 ) -> bool {
-    stored_frame_prefix(st, paragraphs, index, styles).is_some()
+    st.text_moved_by_an_edit || stored_frame_prefix(st, paragraphs, index, styles).is_some()
 }
 
 /// 사라진 prefix와 이미 이월한 prefix를 빈 꼬리의 점유 근거로 혼동하지 않는다.

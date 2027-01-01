@@ -284,7 +284,8 @@ impl TypesetEngine {
         }
         let stored =
             |p: &Paragraph| (0..p.line_segs.len()).any(|row| stored_row_position(p, row).is_some());
-        if stored(para) {
+        // After an edit, the saved place is old.
+        if stored(para) && !st.text_moved_by_an_edit {
             return Ok(());
         }
         // 다음 문단이 쪽·구역 나누기로 시작하면 어차피 다음 쪽에 놓이므로 함께 둘 대상이 없다.

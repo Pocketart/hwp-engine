@@ -465,6 +465,9 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn record_compacted_stored_rows(&mut self, delta: f64) {
         self.data.vpos_compacted_stored_delta += delta.max(0.0);
     }
+    pub(in crate::renderer::typeset) fn note_text_moved_by_an_edit(&mut self, moved: bool) {
+        self.data.text_moved_by_an_edit = moved;
+    }
     pub(in crate::renderer::typeset) fn request_vpos_reset_after_queued_footnote(&mut self) {
         self.data.reset_vpos_after_queued_table_footnote_page = true;
     }

@@ -165,6 +165,9 @@ node measure/charts.mjs && node measure/report.mjs
 node measure/charts.mjs --check && node measure/report.mjs --check
 ```
 
+**Functions.** [FEATURES.md](FEATURES.md) compares the functions of the editor with those of rhwp. After you add one, change `docs/features.tsv`
+and run `node scripts/features.mjs`. With `--check` it finds a table that does not show the data.
+
 **Layout**, against PDFs that Hancom's program made. It takes about 30 seconds, and with `--all` about
 3 minutes. A second run is faster, because it compares only the pages that changed:
 

@@ -39,6 +39,28 @@ Issues are public, so do not attach a private document. For your own changes, ma
 
 See also [what is not supported yet](#many-edits-and-several-people) and [what is known to be wrong](#what-is-known-to-be-wrong).
 
+## Features
+
+<!-- features groups -->
+| Group | Functions | rhwp: yes | rocket-hwp: yes | rhwp: partly | rocket-hwp: partly |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| File | 24 | 8 | **11** | 3 | 2 |
+| Edit | 23 | 7 | **13** | 6 | 5 |
+| View | 23 | 9 | **15** | 2 | 1 |
+| Insert | 23 | 4 | **7** | 5 | 7 |
+| Format | 23 | 10 | **14** | 6 | 4 |
+| Page | 16 | 3 | **10** | 6 | 1 |
+| Table | 29 | 11 | **16** | 8 | 6 |
+| Picture and shape | 32 | 11 | **15** | 6 | 5 |
+| Review | 10 | 3 | **4** | 0 | 0 |
+| Tools | 7 | 1 | 1 | 1 | 1 |
+| Reference | 16 | 4 | **9** | 0 | 1 |
+| Print and export | 11 | 2 | **3** | 4 | 4 |
+| Side panels | 12 | 0 | **7** | 0 | 2 |
+| Status bar | 8 | 2 | **5** | 3 | 0 |
+| **All** | 257 | 75 | **130** | 50 | 39 |
+<!-- end -->
+
 ## Speed
 
 Common edits in the middle of a plan with 252 pages:

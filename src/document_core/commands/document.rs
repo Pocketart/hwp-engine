@@ -583,6 +583,7 @@ impl DocumentCore {
             print_job_context: None,
             measured_tables: Vec::new(),
             balanced_pages: Default::default(),
+            own_columns: Default::default(),
             column_widths: Default::default(),
             new_text_alignment: Some(crate::model::style::Alignment::Left),
             paint_only_section: None,

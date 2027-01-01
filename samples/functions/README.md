@@ -8,6 +8,10 @@ got the function through its own menu, saved the document, and made the PDF in
 - `columns-own-widths`: columns of 40 mm and 98 mm with a gap of 12 mm
 - `columns-from-right`, `columns-facing`: the first column is at the right, or at the outer side of each page
 - `columns-balanced`, `columns-parallel`: the two other kinds of columns
+- `columns-parallel-rows`, `columns-parallel-spacing`, `columns-parallel-long-word`, `columns-parallel-three`: words with their
+  text beside them, in rows of `평행 단`. The second has space before and after each paragraph, the third has a word that is
+  longer than a page, and the last has three columns
+- `columns-balanced-rows`: `배분 단` with a column break after each paragraph
 - `columns-dashes`, `columns-double-line`: a line between the columns
 - `new-numbers`: `새 번호로 시작` for pages, pictures, footnotes, tables, endnotes and equations. `results.tsv` counts one page
   and three wrong lines, but the pages are correct: page 2 has only the numbers of the endnotes, and three lines of three

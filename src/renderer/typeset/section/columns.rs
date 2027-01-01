@@ -426,9 +426,13 @@ impl TypesetEngine {
         st: &mut TypesetState,
         para_idx: usize,
         paragraphs: &Body,
+        styles: &ResolvedStyleSet,
     ) {
         st.finish_deferred_column_shapes();
         st.flush_column();
+        if self.balances_bands {
+            st.leave_balanced_band();
+        }
 
         // 새 밴드로 들어갈 콘텐츠에 떠다니는(글자처럼 취급이 아닌) 개체가 있으면
         // 같은 페이지에 밴드를 만들지 않고 새 페이지로 넘긴다.
@@ -437,61 +441,69 @@ impl TypesetEngine {
             return;
         }
 
-        // 방금 닫힌 밴드의 높이 = 그 밴드 각 단의 마지막 문단 vpos_end 중 최댓값.
+        // The band ends at the bottom of its lowest line. The space after this line and after its paragraph does not
+        // count. The next band starts below it, at the distance that the section has between its columns.
         let zone_off = st.current_zone_y_offset;
-        let mut band_height_px = 0.0_f64;
-        if let Some(page) = st.pages.last() {
-            for cc in page.column_contents.iter().rev() {
-                if cc.zone_y_offset != zone_off {
-                    break;
-                }
-                let last_para_idx = cc.items.iter().rev().find_map(|it| match it {
-                    PageItem::FullParagraph { para_index }
-                    | PageItem::PartialParagraph { para_index, .. }
-                    | PageItem::Table { para_index, .. }
-                    | PageItem::PartialTable { para_index, .. }
-                    | PageItem::Shape { para_index, .. } => Some(*para_index),
-                    PageItem::EndnoteSeparator { .. } => None,
-                });
-                if let Some(pi) = last_para_idx {
-                    if let Some(seg) = paragraphs.get(pi).and_then(|p| p.line_segs.last()) {
-                        // The places of the lines that this engine made do not start at the top of the band.
-                        if seg.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0 {
-                            band_height_px = band_height_px.max(cc.used_height);
-                            continue;
-                        }
-                        let v = hwpunit_to_px(
-                            seg.vertical_pos
-                                .saturating_add(seg.line_height)
-                                .saturating_add(seg.line_spacing),
-                            self.dpi,
-                        );
-                        if v > band_height_px {
-                            band_height_px = v;
-                        }
-                    }
-                }
-            }
-        }
-        if band_height_px <= 0.0 {
-            band_height_px = st.current_height;
-        }
+        let bottom = (st.pages.last().into_iter())
+            .flat_map(|page| page.column_contents.iter().rev())
+            .take_while(|column| column.zone_y_offset == zone_off)
+            .filter_map(|column| self.bottom_of_last_line(column, paragraphs, styles))
+            .fold(0.0, f64::max);
+        let bottom = if bottom > 0.0 {
+            bottom
+        } else {
+            st.current_height
+        };
+        let gap = hwpunit_to_px(
+            self.section_column_spacing_hu.get().unwrap_or(1134),
+            self.dpi,
+        );
+        let first_line = (paragraphs.get(para_idx))
+            .and_then(|para| para.line_segs.first())
+            .map_or(1.0, |line| hwpunit_to_px(line.line_height.max(1), self.dpi));
 
-        let first_line_h = paragraphs
-            .get(para_idx)
-            .and_then(|p| p.line_segs.first())
-            .map(|s| hwpunit_to_px(s.line_height.saturating_add(s.line_spacing), self.dpi))
-            .filter(|h| *h > 0.0)
-            .unwrap_or(1.0);
-        let room_after_band = st.available_height() - band_height_px;
-
-        if room_after_band >= first_line_h {
-            st.advance_zone_origin(band_height_px);
+        if st.available_height() - bottom - gap >= first_line {
+            st.advance_zone_origin(bottom + gap);
             st.restart_zone_columns();
         } else {
             st.push_new_page();
         }
     }
+
+    /// The bottom of the last line of a column, from the top of its band (px).
+    fn bottom_of_last_line(
+        &self,
+        column: &crate::renderer::pagination::ColumnContent,
+        paragraphs: &Body,
+        styles: &ResolvedStyleSet,
+    ) -> Option<f64> {
+        let (para_idx, end) = column.items.iter().rev().find_map(|item| match item {
+            PageItem::PartialParagraph {
+                para_index,
+                end_line,
+                ..
+            } => Some((*para_index, *end_line)),
+            PageItem::FullParagraph { para_index }
+            | PageItem::Table { para_index, .. }
+            | PageItem::PartialTable { para_index, .. }
+            | PageItem::Shape { para_index, .. } => Some((*para_index, usize::MAX)),
+            PageItem::EndnoteSeparator { .. } => None,
+        })?;
+        let para = paragraphs.get(para_idx)?;
+        let lines = para.line_segs.len();
+        let line = para.line_segs.get(end.min(lines).checked_sub(1)?)?;
+        if !self.own_columns && line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0 {
+            // The places in a file start at the top of each column.
+            let bottom = line.vertical_pos.saturating_add(line.line_height);
+            return Some(hwpunit_to_px(bottom, self.dpi));
+        }
+        let style = styles.para_styles.get(usize::from(para.para_shape_id));
+        let after = style
+            .filter(|_| end >= lines)
+            .map_or(0.0, |style| style.spacing_after);
+        Some(column.used_height - hwpunit_to_px(line.line_spacing, self.dpi) - after)
+    }
+
     /// 명시적 단나누기 다음 밴드(= `para_idx` 부터 다음 나누기/새 ColumnDef 직전까지)에
     /// 떠다니는 개체(글자처럼 취급이 아닌 표/그림/그리기 개체)가 있는지.
     pub(in crate::renderer::typeset) fn upcoming_band_has_floating_object(

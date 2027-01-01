@@ -13,6 +13,7 @@ use crate::renderer::watched::{Body, ComposedBody};
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
+mod balance;
 mod band_below_frame;
 mod boundary;
 mod columns;
@@ -200,6 +201,7 @@ impl SectionLayoutCheckpoint {
         }
         let mut state = self.state.restore(shared, self.shared)?;
         state.balance_page(engine.balanced_page);
+        state.set_own_columns(engine.own_columns);
         Some(SectionLayoutCursor {
             table_slice: None,
             state,
@@ -504,6 +506,7 @@ impl TypesetEngine {
             column_def.column_type,
         );
         st.balance_page(self.balanced_page);
+        st.set_own_columns(self.own_columns);
         st.configure_footnote_placement(footnote_shape.placement);
         st.initialize_source(
             hide_empty_line,

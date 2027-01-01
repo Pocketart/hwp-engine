@@ -6765,6 +6765,7 @@ impl DocumentCore {
                 };
                 let balanced_page = self.balanced_pages.get(&idx).copied();
                 let column_widths = self.column_widths.get(&idx).cloned();
+                let own_columns = self.own_columns.get(&idx).copied();
                 let make_engine = || {
                     TypesetEngine::new_with_render_normalization(
                         self.dpi,
@@ -6773,6 +6774,7 @@ impl DocumentCore {
                     .with_section_column_spacing_hu(i32::from(section.section_def.column_spacing))
                     .with_balanced_page(balanced_page)
                     .with_column_widths(column_widths.clone())
+                    .with_own_columns(own_columns)
                     .with_kept_measures(kept_measures.clone())
                 };
                 let input = crate::renderer::typeset::SectionLayoutInput {

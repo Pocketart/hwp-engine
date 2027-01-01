@@ -136,6 +136,7 @@ impl TypesetEngine {
     ) -> Result<Option<notes::footnotes::boundary::NativeHwp5FootnoteBreak>, S::Error> {
         let issue2424_branch_started = issue2424_ts_enabled.then(std::time::Instant::now);
         let mut native_hwp5_footnote_break = None;
+        self.balance_band(st, para_idx, 0, paragraphs, styles);
         if !has_table {
             // --- 핵심: format → fits → place/split ---
             let col_w = st

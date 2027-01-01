@@ -479,6 +479,16 @@ pub struct LineSeg {
 crate::storage::clone_fields!(LineSeg, {text_start, vertical_pos, line_height, text_height, baseline_distance, line_spacing, column_start, segment_width, tag});
 
 impl LineSeg {
+    /// The file has these two whole lines at the same place, so they are in two columns. Two parts of one line also have
+    /// the same place, but their tags say that they are not whole.
+    pub(crate) fn is_beside(&self, other: &LineSeg) -> bool {
+        let whole = |line: &LineSeg| {
+            line.tag & Self::TAG_SINGLE_SEGMENT_LINE == Self::TAG_SINGLE_SEGMENT_LINE
+                && line.tag & Self::TAG_IMPLEMENTATION_PROPERTY == 0
+        };
+        self.vertical_pos == other.vertical_pos && whole(self) && whole(other)
+    }
+
     pub const TAG_FIRST_LINE_OF_PAGE: u32 = 1 << 0;
     pub const TAG_FIRST_LINE_OF_COLUMN: u32 = 1 << 1;
     pub const TAG_EMPTY_SEGMENT: u32 = 1 << 16;

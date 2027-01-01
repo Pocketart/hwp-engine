@@ -237,14 +237,11 @@ fn tops(core: &DocumentCore, sign: char) -> Vec<(u32, f64, f64)> {
     found
 }
 
-/// A list of words, each with its text beside it. A column break is before each word and each text.
-#[test]
-fn a_word_and_its_text_are_beside_each_other_in_parallel_columns() {
+/// A list of words, each with its text. A column break is before each word and each text.
+fn words_with_text(columns: &Value) -> DocumentCore {
     let mut core = DocumentCore::new_empty();
     core.create_blank_document_native().unwrap();
-    let mut wanted: Value = serde_json::from_str(&columns(&LEFT)).unwrap();
-    wanted["columnType"] = json!(2);
-    core.set_column_layout_native(0, &wanted.to_string())
+    core.set_column_layout_native(0, &columns.to_string())
         .unwrap();
     let mut para = 0;
     let mut add = |core: &mut DocumentCore, text: &str, column_break: bool| {
@@ -270,6 +267,60 @@ fn a_word_and_its_text_are_beside_each_other_in_parallel_columns() {
             add(&mut core, "% 다음 문단입니다.", false);
         }
     }
+    core
+}
+
+/// Each band starts 4 mm below the lowest line of the band before it, no line is below the text area of its page, and no
+/// letter is missing. `starts` has the first line of each band, as `tops` gives it.
+fn assert_bands(core: &DocumentCore, starts: &[(u32, f64, f64)], when: &str) {
+    let page_def = &core.document().sections[0].section_def.page_def;
+    let body = PageLayoutInfo::from_page_def_default(page_def, &definition(core)).body_area;
+    let mut lines = Vec::new();
+    let mut seen = 0;
+    for page in 0..core.page_count() {
+        let layout: Value =
+            serde_json::from_str(&core.get_page_text_layout_native(page).unwrap()).unwrap();
+        for run in layout["runs"].as_array().unwrap() {
+            let text = run["text"].as_str().unwrap();
+            seen += text.chars().filter(|one| !one.is_whitespace()).count();
+            let (top, height) = (run["y"].as_f64().unwrap(), run["h"].as_f64().unwrap());
+            if !text.trim().is_empty() {
+                assert!(
+                    top + height <= body.y + body.height + 0.5,
+                    "{when}: page {page} has a line that is too low: {run}"
+                );
+                lines.push((page, top, top + height));
+            }
+        }
+    }
+    assert_eq!(seen, letters(core), "{when}: letters on the pages");
+    let gap = 1134.0 / 75.0;
+    for (index, two) in starts.windows(2).enumerate() {
+        let ((before, from, _), (page, top, _)) = (two[0], two[1]);
+        // On a new page, the lines above this band are the rest of the band before it.
+        let from = if before == page { from } else { body.y };
+        let lowest = (lines.iter())
+            .filter(|(at, y, _)| *at == page && *y >= from - 0.1 && *y < top - 0.1)
+            .map(|(_, _, bottom)| *bottom)
+            .fold(f64::NAN, f64::max);
+        let wanted = if lowest.is_nan() {
+            body.y
+        } else {
+            lowest + gap
+        };
+        assert!(
+            (top - wanted).abs() < 0.5,
+            "{when}: band {} on page {page} starts at {top}, not at {wanted}",
+            index + 1
+        );
+    }
+}
+
+#[test]
+fn a_word_and_its_text_are_beside_each_other_in_parallel_columns() {
+    let mut wanted: Value = serde_json::from_str(&columns(&LEFT)).unwrap();
+    wanted["columnType"] = json!(2);
+    let core = words_with_text(&wanted);
     let saved = DocumentCore::from_bytes(&core.export_hwpx_native().unwrap()).unwrap();
     for sign in ['@', '#', '%'] {
         assert_eq!(tops(&core, sign), tops(&saved, sign), "{sign} after a save");
@@ -277,25 +328,88 @@ fn a_word_and_its_text_are_beside_each_other_in_parallel_columns() {
     for (core, when) in [(&core, "edited"), (&saved, "saved")] {
         let (words, texts) = (tops(core, '@'), tops(core, '#'));
         assert_eq!((words.len(), texts.len()), (30, 30), "{when}");
-        assert!(
-            core.page_count() <= 5,
-            "{when}: {} pages",
-            core.page_count()
-        );
         for (index, (word, text)) in words.iter().zip(&texts).enumerate() {
             assert_eq!(word, text, "{when}: word {index} and its text");
         }
-        let last = tops(core, '%');
-        assert_eq!(last.len(), 30, "{when}");
-        for (index, (page, top, _)) in words.iter().enumerate() {
-            assert!(
-                last.iter()
-                    .chain(&texts)
-                    .all(|(at, y, bottom)| at != page || y >= top || bottom <= top),
-                "{when}: word {index} is beside the text before it"
-            );
+        assert_eq!(tops(core, '%').len(), 30, "{when}");
+        assert_bands(core, &words, when);
+    }
+}
+
+/// In `배분 단`, each column break ends a band. The columns of a band have the same height, and the next band is below it.
+#[test]
+fn a_column_break_starts_a_new_band_in_balanced_columns() {
+    let mut wanted: Value = serde_json::from_str(&columns(&LEFT)).unwrap();
+    wanted["columnType"] = json!(1);
+    let core = words_with_text(&wanted);
+    let saved = DocumentCore::from_bytes(&core.export_hwpx_native().unwrap()).unwrap();
+    for sign in ['@', '#', '%'] {
+        assert_eq!(tops(&core, sign), tops(&saved, sign), "{sign} after a save");
+    }
+    for (core, when) in [(&core, "edited"), (&saved, "saved")] {
+        let mut bands = tops(core, '@');
+        bands.extend(tops(core, '#'));
+        assert_eq!(bands.len(), 60, "{when}");
+        bands.sort_by(|one, other| one.0.cmp(&other.0).then(one.1.total_cmp(&other.1)));
+        assert!(
+            core.page_count() <= 4,
+            "{when}: {} pages",
+            core.page_count()
+        );
+        assert_bands(core, &bands, when);
+    }
+}
+
+/// Hancom's program saved these documents with their lines. After an edit, this engine makes the rows and bands itself. The
+/// edit here changes nothing at the end, so each text must stay at its place.
+#[test]
+fn an_edit_keeps_the_rows_and_bands_of_hancoms_program() {
+    let places = |core: &DocumentCore| -> Vec<(u32, String, i64, i64)> {
+        let mut found = Vec::new();
+        for page in 0..core.page_count() {
+            let layout: Value =
+                serde_json::from_str(&core.get_page_text_layout_native(page).unwrap()).unwrap();
+            for run in layout["runs"].as_array().unwrap() {
+                let place = |axis: &str| run[axis].as_f64().unwrap().round() as i64;
+                let text = run["text"].as_str().unwrap().trim();
+                if !text.is_empty() {
+                    found.push((page, text.to_string(), place("x"), place("y")));
+                }
+            }
+        }
+        found
+    };
+    let mut wrong = Vec::new();
+    for name in [
+        "columns-balanced-rows",
+        "columns-parallel-rows",
+        "columns-parallel-spacing",
+        "columns-parallel-long-word",
+        "columns-parallel-three",
+    ] {
+        let mut of_hancom = Vec::new();
+        for ending in ["hwp", "hwpx"] {
+            let path = format!("samples/functions/{name}.{ending}");
+            let mut core = DocumentCore::from_bytes(&std::fs::read(&path).unwrap()).unwrap();
+            let opened = places(&core);
+            core.insert_text_native(0, 0, 0, "가").unwrap();
+            core.delete_text_native(0, 0, 0, 1).unwrap();
+            let edited = places(&core);
+            if of_hancom.is_empty() {
+                of_hancom = opened.clone();
+            }
+            for (now, when) in [(opened, "opened"), (edited, "edited")] {
+                let other: Vec<_> = (now.iter().zip(&of_hancom))
+                    .filter(|(now, then)| now != then)
+                    .collect();
+                if now.len() != of_hancom.len() || !other.is_empty() {
+                    let first = other.first();
+                    wrong.push(format!("{path} {when}: {} lines, {first:?}", other.len()));
+                }
+            }
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]

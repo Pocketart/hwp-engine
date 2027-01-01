@@ -1,4 +1,6 @@
 document	pages in the PDF	pages	pages after a save as HWP	pages after a save as HWPX	lines	lines not on their page
+columns-balanced-rows.hwp	2	2	2	2	108	0
+columns-balanced-rows.hwpx	2	2	2	2	108	0
 columns-balanced.hwp	4	4	4	4	314	0
 columns-balanced.hwpx	4	4	4	4	314	0
 columns-dashes.hwp	4	4	4	4	300	0
@@ -13,6 +15,14 @@ columns-left.hwp	4	4	4	4	317	0
 columns-left.hwpx	4	4	4	4	317	0
 columns-own-widths.hwp	5	5	5	5	324	0
 columns-own-widths.hwpx	5	5	5	5	324	0
+columns-parallel-long-word.hwp	2	2	2	2	73	0
+columns-parallel-long-word.hwpx	2	2	2	2	73	0
+columns-parallel-rows.hwp	3	3	3	3	128	0
+columns-parallel-rows.hwpx	3	3	3	3	128	0
+columns-parallel-spacing.hwp	3	3	3	3	86	0
+columns-parallel-spacing.hwpx	3	3	3	3	86	0
+columns-parallel-three.hwp	4	4	4	4	190	0
+columns-parallel-three.hwpx	4	4	4	4	190	0
 columns-parallel.hwp	8	8	8	8	300	0
 columns-parallel.hwpx	8	8	8	8	300	0
 columns-right.hwp	4	4	4	4	306	0

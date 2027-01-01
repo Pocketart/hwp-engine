@@ -422,6 +422,10 @@ pub(in crate::renderer::typeset) struct StateView {
     pub(in crate::renderer::typeset) current_zone_column_type: ColumnType,
     /// This page (from 0) has columns of this height (px), except for its last column.
     pub(in crate::renderer::typeset) balanced_page: Option<(usize, f64)>,
+    /// The engine decides the columns, so the places of the lines in the file give no spacing back.
+    pub(in crate::renderer::typeset) own_columns: bool,
+    /// The number of pages and the top of the last band with balanced columns.
+    pub(in crate::renderer::typeset) balanced_band: Option<(usize, f64)>,
     /// [Task #853] 현재 zone 의 "디자인 spacing"(px) — 1단 ColumnDef 의 `간격` 값.
     /// 한컴은 1단 ColumnDef 의 `간격`(가로 단 간격이지만 1단이라 무의미)을 zone 진입
     /// 세로 간격으로 쓴다(shortcut.hwp 1쪽 헤더 띠 = 10mm). zone 전환 시

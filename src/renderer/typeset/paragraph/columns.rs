@@ -157,6 +157,21 @@ pub(super) fn detect_breaks_with_storage<S: crate::storage::Storage>(
     })
 }
 
+/// A balanced column can have only one line. The next line then has the same place in the next column.
+pub(super) fn breaks_of_balanced_columns<S: crate::storage::Storage>(
+    para: &Paragraph,
+    mut breaks: Vec<usize>,
+    storage: &S,
+) -> Result<Vec<usize>, S::Error> {
+    for (index, two) in para.line_segs.windows(2).enumerate() {
+        if two[1].is_beside(&two[0]) {
+            storage.push(&mut breaks, index + 1)?;
+        }
+    }
+    breaks.sort_unstable();
+    Ok(breaks)
+}
+
 /// 범위가 구성 줄 수 밖이면 기존 루프를 종료한다. 별도의 fit 판단을 추가하지 않는다.
 pub(super) fn plan_fragment(
     para_idx: usize,

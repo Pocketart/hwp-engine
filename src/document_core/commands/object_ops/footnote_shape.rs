@@ -272,37 +272,25 @@ fn footnote_at<'a>(
             table_control_index,
             cell_path,
         } => {
-            let Control::Table(table) = paragraphs
+            let mut control = paragraphs
                 .get_mut(*para_index)?
                 .controls
-                .get_mut(*table_control_index)?
-            else {
-                return None;
-            };
-            let mut table = &mut **table;
-            let (last, steps) = cell_path.split_last()?;
-            for step in steps {
-                let Control::Table(inner) = table
-                    .cells
-                    .get_mut(step.cell_index)?
-                    .paragraphs
+                .get_mut(*table_control_index)?;
+            for step in cell_path {
+                let paragraphs = match control {
+                    Control::Table(table) => &mut table.cells.get_mut(step.cell_index)?.paragraphs,
+                    Control::Shape(shape) => {
+                        let shape = shape.textbox_shape_at_mut(step.cell_index)?;
+                        &mut shape.drawing_mut()?.text_box.as_mut()?.paragraphs
+                    }
+                    _ => return None,
+                };
+                control = paragraphs
                     .get_mut(step.cell_para_index)?
                     .controls
-                    .get_mut(step.control_index)?
-                else {
-                    return None;
-                };
-                table = &mut **inner;
+                    .get_mut(step.control_index)?;
             }
-            note(
-                table
-                    .cells
-                    .get_mut(last.cell_index)?
-                    .paragraphs
-                    .get_mut(last.cell_para_index)?
-                    .controls
-                    .get_mut(last.control_index)?,
-            )
+            note(control)
         }
         FootnoteSource::ShapeTextBox {
             para_index,

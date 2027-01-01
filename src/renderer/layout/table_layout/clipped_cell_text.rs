@@ -24,15 +24,48 @@ fn end(node: &RenderNode) -> f64 {
     (node.children.iter()).fold(own, |last, child| last.max(end(child)))
 }
 
+/// If the print has text below `bottom`. The print does not have the guide of an empty field.
+fn prints_text_below(node: &RenderNode, bottom: f64) -> bool {
+    !node.editor_only
+        && (matches!(&node.node_type, RenderNodeType::TextRun(run)
+            if !run.text.trim().is_empty() && node.bbox.y + run.baseline > bottom)
+            || (node.children.iter()).any(|child| prints_text_below(child, bottom)))
+}
+
 impl LayoutEngine {
-    /// `space` is the space that the file saved above the text. The text stays, and the cell does not
-    /// cut it.
-    pub(super) fn show_text_below_its_cell(cell: &mut RenderNode, space: f64, bottom: f64) {
-        if space > 0.0 && (cell.children.iter()).any(|child| last_baseline(child) > bottom) {
+    /// No other page shows the text below the end of this cell. The text stays, and the cell does not cut it.
+    pub(in crate::renderer::layout) fn show_text_below_its_cell(
+        cell: &mut RenderNode,
+        bottom: f64,
+    ) {
+        if (cell.children.iter()).any(|child| prints_text_below(child, bottom)) {
             if let RenderNodeType::TableCell(meta) = &mut cell.node_type {
                 meta.clip = false;
             }
         }
+    }
+
+    /// The same for a part of a cell. The first `complete` nodes have no text on a later page. If a later page shows
+    /// more of the cell, the cell becomes longer, because it must still cut the text of that page.
+    pub(in crate::renderer::layout) fn show_complete_text(
+        cell: &mut RenderNode,
+        complete: usize,
+        goes_on: bool,
+    ) {
+        let bottom = cell.bbox.y + cell.bbox.height;
+        if !goes_on {
+            Self::show_text_below_its_cell(cell, bottom);
+            return;
+        }
+        let complete = complete.min(cell.children.len());
+        let last = (cell.children[..complete].iter()).fold(bottom, |last, child| {
+            last.max(if last_baseline(child) > bottom {
+                end(child)
+            } else {
+                bottom
+            })
+        });
+        cell.bbox.height = last - cell.bbox.y;
     }
 
     /// `space` is the space that the alignment put above the text. `bottom` is the end of the cell.

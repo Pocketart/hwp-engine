@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use super::clipboard::text_to_split_logical_offset;
+use super::text_editing::shift_paragraph_vpos_origin;
 use crate::document_core::helpers::logical_paragraph_length;
 use crate::document_core::queries::bookmark_query::BookmarkPlace;
 use crate::document_core::DocumentCore;
@@ -451,7 +452,19 @@ impl DocumentCore {
             .map_or(0, |table| table.cells.len());
         for cell in 0..cells {
             path[depth].1 = cell;
-            self.reflow_cell_paragraph_by_path(place.section, root, &path, 0);
+            let Ok(content) = self.get_cell_paragraphs_mut_by_path(place.section, root, &path)
+            else {
+                continue;
+            };
+            // The text comes from a list, where its lines had another vertical position.
+            if let Some(first) = content.first_mut() {
+                shift_paragraph_vpos_origin(first, 0);
+            }
+            let last = content.len().saturating_sub(1);
+            for para in 0..=last {
+                self.reflow_cell_paragraph_by_path(place.section, root, &path, para);
+            }
+            self.place_new_cell_paragraphs(place.section, root, &path, 0..=last);
         }
         path[depth].1 = 0;
         if let Ok(table) = self.resolve_table_mut_by_cell_path(place.section, root, &path) {

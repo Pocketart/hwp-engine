@@ -568,7 +568,7 @@ fn apply_cell_vpos_ladder(
     }
 }
 
-fn shift_paragraph_vpos_origin(para: &mut Paragraph, target_vpos: i32) {
+pub(super) fn shift_paragraph_vpos_origin(para: &mut Paragraph, target_vpos: i32) {
     let Some(current_vpos) = para.line_segs.first().map(|seg| seg.vertical_pos) else {
         return;
     };
@@ -4181,8 +4181,25 @@ impl DocumentCore {
         cell_para.cell_lines_edited = true;
     }
 
-    /// [#2755] path 기반 셀 문단 vpos 재계산 (깊이 ≥ 2 중첩 표 지원).
-    /// `recalculate_cell_paragraph_vpos_native` 의 path 변형.
+    /// Paragraphs that come from another place keep their vertical position there. This puts each of them, and the text
+    /// after them, below the text before it. The first paragraph keeps its place.
+    pub(crate) fn place_new_cell_paragraphs(
+        &mut self,
+        section: usize,
+        root: usize,
+        path: &[(usize, usize, usize)],
+        new: std::ops::RangeInclusive<usize>,
+    ) {
+        if new.start() == new.end() {
+            return;
+        }
+        for para in new.start() + 1..=*new.end() {
+            self.recalculate_cell_paragraph_vpos_by_path(section, root, path, para - 1, Some(para));
+        }
+        self.recalculate_cell_paragraph_vpos_by_path(section, root, path, *new.end(), None);
+    }
+
+    /// [#2755] Gives the paragraphs of a cell their vertical positions, also in a table in a cell.
     pub(crate) fn recalculate_cell_paragraph_vpos_by_path(
         &mut self,
         section_idx: usize,

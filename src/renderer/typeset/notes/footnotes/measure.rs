@@ -82,6 +82,15 @@ impl BodyFootnoteMeasure<'_> {
             )
     }
 
+    /// The height of each line of the note and the space after it, as the painting places them.
+    pub fn line_heights(&self, st: &TypesetState, footnote: &Footnote) -> Vec<(f64, f64)> {
+        self.configured_layout(st).footnote_line_heights(
+            &footnote.paragraphs,
+            self.styles,
+            st.footnote_area_width(),
+        )
+    }
+
     /// 앵커 쪽에 반드시 남는 각주 첫 줄의 높이. 한/글은 각주를 줄 단위로 다음 쪽에
     /// 이어 놓을 수 있어 앵커 줄이 들어가는지는 이 높이로 판정한다.
     pub fn first_line_content_height(&self, st: &TypesetState, footnote: &Footnote) -> f64 {

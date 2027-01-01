@@ -2192,6 +2192,49 @@ impl LayoutEngine {
         total - origin_y
     }
 
+    /// The height of each line of a whole note and the space after it, as
+    /// [`Self::footnote_paragraphs_content_height`] adds them. The numbers of the lines are those
+    /// of a [`FootnoteFragment`].
+    pub(crate) fn footnote_line_heights(
+        &self,
+        paragraphs: &[Paragraph],
+        styles: &ResolvedStyleSet,
+        area_width: f64,
+    ) -> Vec<(f64, f64)> {
+        let mut lines = Vec::new();
+        for (number, para) in paragraphs.iter().enumerate() {
+            let composed = compose_footnote_paragraph(para, area_width, styles, self.dpi);
+            let count = composed.lines.len().max(1);
+            let placement = self.footnote_paragraph_placement(
+                para,
+                &composed,
+                styles,
+                None,
+                number > 0,
+                0..count,
+                lines.len() as f64,
+                area_width,
+            );
+            let first = lines.len();
+            if let Some(block) = placement.block_table {
+                lines.push((block.advance, block.trailing_line_spacing));
+            } else if placement.route == FootnoteParagraphRoute::StoredEmpty {
+                let height = hwpunit_to_px(composed.lines[0].line_height, self.dpi);
+                lines.push((height, 0.0));
+            } else if composed.lines.is_empty() {
+                lines.push((hwpunit_to_px(400, self.dpi), 0.0));
+            } else {
+                lines.extend((0..count).map(|index| {
+                    let line = self.footnote_line_metrics(para, &composed, index, styles);
+                    (line.flow_height, line.spacing)
+                }));
+            }
+            lines[first].0 += placement.spacing.before;
+            lines[first + count - 1].1 += placement.spacing.after;
+        }
+        lines
+    }
+
     pub(crate) fn footnote_with_block_table_content_height(
         &self,
         footnote: &crate::model::footnote::Footnote,
@@ -3099,34 +3142,13 @@ fn get_footnote_paragraphs<'a>(
             table_control_index,
             cell_path,
         } => {
-            let Some(Control::Table(table)) = paragraphs
-                .get(*para_index)
-                .and_then(|para| para.controls.get(*table_control_index))
-            else {
-                return &[];
-            };
-            let mut table = table.as_ref();
-            for (index, entry) in cell_path.iter().enumerate() {
-                let Some(control) = table
-                    .cells
-                    .get(entry.cell_index)
-                    .and_then(|cell| cell.paragraphs.get(entry.cell_para_index))
-                    .and_then(|para| para.controls.get(entry.control_index))
-                else {
-                    return &[];
-                };
-                if index + 1 == cell_path.len() {
-                    return match control {
-                        Control::Footnote(note) => &note.paragraphs,
-                        _ => &[],
-                    };
-                }
-                let Control::Table(child) = control else {
-                    return &[];
-                };
-                table = child;
+            let control = paragraphs.get(*para_index).and_then(|para| {
+                crate::renderer::pagination::control_at(para, *table_control_index, cell_path)
+            });
+            match control {
+                Some(Control::Footnote(note)) => &note.paragraphs,
+                _ => &[],
             }
-            &[]
         }
         FootnoteSource::ShapeTextBox {
             para_index,

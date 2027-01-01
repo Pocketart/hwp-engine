@@ -37,8 +37,40 @@ impl TypesetState {
             });
     }
 
-    /// 각 단 아래 각주를 너비가 다른 단에 이을 수 있으면, 그 단에서 각주를 다시 나눌 스타일을 둔다.
-    /// 구역 조판마다 한 번만 복제한다.
+    /// Gives a note that fits in the space of no page to the pages from this one on. Each page shows
+    /// the lines that fit, so no line of the note is lost.
+    pub(in crate::renderer::typeset) fn divide_footnote_over_pages(
+        &mut self,
+        note: FootnoteRef,
+        lines: Vec<(f64, f64)>,
+    ) {
+        let (start, end) = note
+            .fragment
+            .map_or((0, lines.len()), |part| (part.start_line, part.end_line));
+        let (start, end) = (start.min(lines.len()), end.min(lines.len()));
+        if start == end {
+            return;
+        }
+        let starts_here = !self.has_deferred_body_footnotes()
+            && self.footnote_fragment_fits_current_page(lines[start].0, true, 0.0);
+        let height = note_lines_fragment_height(&lines, start, end);
+        self.defer_splittable_body_footnote(note, height, lines, None);
+        if starts_here {
+            self.drain_deferred_body_footnotes();
+        }
+    }
+
+    /// True when the note fits on a page that has no text and no other note.
+    pub(in crate::renderer::typeset) fn footnote_fits_on_an_empty_page(&self, height: f64) -> bool {
+        height + self.data.footnote_separator_overhead
+            <= self.base_available_height()
+                - self.data.current_zone_y_offset
+                - self.data.current_bottom_fixed_exclusion
+                + 0.5
+    }
+
+    /// Keeps the styles for new line breaks, if a footnote below a column can go on in a column with another width.
+    /// Each layout of a section copies them one time.
     pub(in crate::renderer::typeset) fn prepare_note_refold(
         &mut self,
         styles: &crate::renderer::typeset::ResolvedStyleSet,

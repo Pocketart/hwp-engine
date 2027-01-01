@@ -328,6 +328,9 @@ pub(in crate::renderer::typeset) fn format_paragraph_for_flow_with_storage<
         tail_line_remaining_width,
         computed_host_lines,
         host_composition,
+        new_lines_of_table_host: recomposed
+            .filter(|_| (para.controls.iter()).any(|control| matches!(control, Control::Table(_))))
+            .map(std::sync::Arc::new),
         square_host_plan: None,
         total_height,
         line_heights,

@@ -695,6 +695,49 @@ impl TypesetState {
         }
     }
 
+    /// Gives the place of these whole tables to the line that holds them and some text. The line shows both.
+    /// It changes nothing if a table of the line is divided, or if they are not all in the same column.
+    pub(super) fn show_line_instead_of_tables(
+        &mut self,
+        para_index: usize,
+        line: usize,
+        tables: &[usize],
+        new_lines: Option<&std::sync::Arc<crate::renderer::composer::ComposedParagraph>>,
+    ) -> bool {
+        let is_table = |item: &PageItem, table: usize| {
+            matches!(item, PageItem::Table { para_index: owner, control_index }
+                if *owner == para_index && *control_index == table)
+        };
+        let holds = |items: &[PageItem]| {
+            (tables.iter()).all(|&table| items.iter().any(|item| is_table(item, table)))
+        };
+        let data = &mut *self.data;
+        let (items, lines_of_column) = if holds(&data.current_items) {
+            (&mut data.current_items, &mut data.host_compositions)
+        } else if let Some(column) = data.pages.newest_column_mut(|column| holds(&column.items)) {
+            (&mut column.items, &mut column.host_compositions)
+        } else {
+            return false;
+        };
+        if let Some(lines) = new_lines {
+            lines_of_column.insert(para_index, lines.clone());
+        }
+        let of_line = |item: &PageItem| tables.iter().any(|&table| is_table(item, table));
+        if let Some(first) = items.iter().position(of_line) {
+            items[first] = PageItem::PartialParagraph {
+                para_index,
+                start_line: line,
+                end_line: line + 1,
+            };
+            items.retain(|item| !of_line(item));
+        }
+        true
+    }
+
+    pub(super) fn insert_item(&mut self, position: usize, item: PageItem) {
+        self.data.current_items.insert(position, item);
+    }
+
     /// 같은 문단에서 이미 열었던 표가 현재 쪽에 이어질 때 고정 장식을
     /// 그 표의 첫 조각에 추가한다. 문단의 흐름 높이는 변경하지 않는다.
     pub(super) fn place_paper_overlay_on_opening_table_fragment<S: crate::storage::Storage>(

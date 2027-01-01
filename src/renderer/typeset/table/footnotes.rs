@@ -94,15 +94,28 @@ impl TypesetEngine {
                 }
             }
         }
-        self.register_unqueued_table_footnote_with_content_height(
-            st,
-            footnote,
-            source,
-            estimate_footnote_note_height(footnote, self.dpi),
-        );
-        // 원본 HWP5의 줄 정보 없는 각주는 400HU 추정 대신 실제 각주 조판의
-        // 폭·줄 높이·빈 문단·구분선 간격을 예약한다. 뒤 본문과 마지막 빈 줄이
-        // paint 영역을 다시 사용할 수 없도록 같은 결과를 페이지 예산에 싣는다.
+        let height = estimate_footnote_note_height(footnote, self.dpi);
+        if st.col_count == 1
+            && !st.footnote_fits_on_an_empty_page(height)
+            && native_hwp5_footnote_reset_fragments(footnote, self.dpi).is_none()
+        {
+            let lines = notes::footnotes::measure::BodyFootnoteMeasure {
+                engine: self,
+                styles,
+            }
+            .line_heights(st, footnote);
+            let note = FootnoteRef {
+                column_index: 0,
+                number: footnote.number,
+                source,
+                fragment: None,
+            };
+            st.divide_footnote_over_pages(note, lines);
+            return;
+        }
+        self.register_unqueued_table_footnote_with_content_height(st, footnote, source, height);
+        // A footnote of a HWP file without saved lines reserves the height that the painting uses, and not an
+        // estimate of 400 HU for each line. Then no text after it can use the same space.
         if st.col_count == 1
             && st.profile.hwp5_stored_pagination_layout()
             && footnote
@@ -479,6 +492,46 @@ impl TypesetEngine {
             }
             add_note(st, note, None, note.content_height);
             continuation.next_table_footnote += 1;
+        }
+    }
+
+    /// The notes of a table that ended before they had a place. A note that is longer than a page
+    /// is divided by its lines.
+    pub(in crate::renderer::typeset) fn register_rest_of_table_footnotes(
+        &self,
+        st: &mut TypesetState,
+        continuation: &mut TableContinuationCursor,
+        notes: &[TableCellFootnote],
+        source: crate::renderer::typeset::BlockTableContinuationSource<'_>,
+    ) {
+        let part = continuation.pending_table_footnote_fragment.take();
+        let rest = continuation.next_table_footnote..notes.len();
+        continuation.next_table_footnote = notes.len();
+        if part.is_none() && rest.is_empty() {
+            return;
+        }
+        let footnotes = crate::renderer::pagination::table_cell_footnotes(source.table);
+        let parts = part.map(|part| (part.note_index, Some(part.fragment)));
+        for (index, fragment) in parts.into_iter().chain(rest.map(|index| (index, None))) {
+            let (Some(note), Some((_, footnote))) = (notes.get(index), footnotes.get(index)) else {
+                continue;
+            };
+            let lines = notes::footnotes::measure::BodyFootnoteMeasure {
+                engine: self,
+                styles: source.styles,
+            }
+            .line_heights(st, footnote);
+            let note = FootnoteRef {
+                column_index: 0,
+                number: note.number,
+                source: FootnoteSource::table_cell_path(
+                    source.para_index,
+                    source.control_index,
+                    &note.cell_path,
+                ),
+                fragment,
+            };
+            st.divide_footnote_over_pages(note, lines);
         }
     }
 }

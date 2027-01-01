@@ -1387,6 +1387,12 @@ impl DocumentCore {
                             i,
                         );
                     }
+                    core.place_new_cell_paragraphs(
+                        section_idx,
+                        parent_para_idx,
+                        &path,
+                        cell_para_idx..=last,
+                    );
                 });
                 Ok((last, offset))
             },
@@ -1499,6 +1505,12 @@ impl DocumentCore {
                     for i in cell_para_idx..=last {
                         core.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
                     }
+                    core.place_new_cell_paragraphs(
+                        section_idx,
+                        parent_para_idx,
+                        path,
+                        cell_para_idx..=last,
+                    );
                 });
                 Ok((last, offset))
             },

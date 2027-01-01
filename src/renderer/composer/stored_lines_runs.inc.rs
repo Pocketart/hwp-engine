@@ -169,10 +169,14 @@ fn try_compose_lines<S: crate::storage::Storage>(
             utf16_end,
             para.text.chars().count(),
         );
+        // No text comes after the last line, also if the file has a wrong number of positions.
+        if line_idx + 1 == line_seg_count {
+            text_end = para.text.chars().count();
+        }
         if text_end < text_start {
             text_end = text_start;
         }
-        // 이 줄의 텍스트 추출
+        // The text of this line.
         let line_text = storage.chars(
             body_chars()
                 .skip(text_start)

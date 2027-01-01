@@ -6,6 +6,9 @@ samples/hml/exambank_math_equations_min.hwp	0	2
 samples/hml/exambank_math_equations_min.hwpx	0	2
 samples/hwp3-table-cell-order.hwp	181	0
 samples/hwp3-table-grid-gap.hwp	122	0
+samples/hwp_table_test-m.hwp	0	1
+samples/hwp_table_test.hwp	0	1
+samples/hwp_table_test_saved.hwp	0	1
 samples/hwpx/exam_social-p1.hwpx	2	0
 samples/hwpx/form-01.hwpx	0	1
 samples/hwpx/form-02.hwpx	0	1
@@ -22,12 +25,17 @@ samples/issue10403/A_s_min_after.hwpx	28	0
 samples/issue10403/A_se_grow_after.hwpx	32	0
 samples/issue10403/C_out_se_shrink_after.hwpx	46	0
 samples/issue10403/M_se_grow_after.hwpx	28	0
+samples/issue1835_tac_stale_height.hwp	0	1
 samples/issue1858_paper_anchor_float_stack.hwpx	0	279
 samples/issue2020/passport_application_lawgo.hwp	26	0
+samples/issue3587/b-table-repeated.hwp	0	1
+samples/issue3587/b-table-repeated.hwpx	0	1
 samples/issue3587/d-cost-textbox-derived.hwpx	36	0
 samples/issue4599/36374873_night_guard_log.hwpx	11	0
+samples/issue5755/rewind_overflow_page_break.hwpx	0	1
 samples/issue6133/156483831_poster_title_above_offset_float.hwp	1	0
 samples/issue6173/textbox_right_align_logos.hwpx	1	0
+samples/issue6267/kdt_result_para_float_table.hwpx	0	1
 samples/issue6861/3194097-performance-rating-roster.hwp	1	0
 samples/issue7216/tall_table_before.hwpx	10	0
 samples/issue8166/form_checkbox_width_1100.hwp	0	1
@@ -77,5 +85,6 @@ samples/semanticist21-20261123/textbox-notes.hwpx	1	0
 samples/table-in-tbox.hwp	36	0
 samples/task2070/hy_ladder3.hwpx	1	0
 samples/task2097/3023771_wichokjang.hwpx	15	0
+samples/task2137/156618554_petfood_press.hwp	0	2
 samples/수식-문자처럼취급-아님.hwp	0	1
 samples/수식-문자처럼취급-아님.hwpx	0	1

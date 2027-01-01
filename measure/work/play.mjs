@@ -157,7 +157,11 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
         const all = new Set()
         const compare = (how) => {
           const lines = (list) => linesOf(list, how).filter((line) => empty || !/^\s*P ""/.test(line))
-          const { lost, more } = differences(lines(wanted), lines(found.paragraphs))
+          const [must, has] = [lines(wanted), lines(found.paragraphs)]
+          const { lost, more } = differences(must, has)
+          // The same things in another order: for example, two amounts that changed their cells.
+          const moved = lost.length || more.length ? -1 : must.findIndex((line, i) => line !== has[i])
+          if (moved >= 0) { lost.push(`not at its place: ${must[moved].trim()}`); more.push(`at this place: ${has[moved].trim()}`) }
           for (const line of [...lost, ...more]) all.add(line)
           return [lost, more].map((list) => list.filter((line) => !known.has(line)))
         }

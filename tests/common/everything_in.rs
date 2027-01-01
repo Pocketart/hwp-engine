@@ -497,3 +497,83 @@ pub fn difference(before: &[String], after: &[String]) -> Value {
     };
     json!({"only before": missing(before, after), "only after": missing(after, before)})
 }
+
+/// What a saved file changed: as `difference`, and the lines that both lists have at different places. `difference` only
+/// counts lines. So two amounts that change their cells are a difference here, and not there.
+pub fn changes(before: &[String], after: &[String]) -> Value {
+    let mut answer = difference(before, after);
+    let rest: Vec<&String> = not_in_order(before, after);
+    let mut new: HashMap<&str, usize> = HashMap::new();
+    for line in answer["only after"].as_array().unwrap() {
+        *new.entry(line.as_str().unwrap()).or_default() += 1;
+    }
+    let is_new = |line: &&String| match new.get_mut(line.as_str()) {
+        Some(count) if *count > 0 => {
+            *count -= 1;
+            true
+        }
+        _ => false,
+    };
+    let moved: Vec<&String> = filter_out(rest, is_new);
+    answer["at another place"] = json!(moved);
+    answer
+}
+
+fn filter_out<T>(list: Vec<T>, mut out: impl FnMut(&T) -> bool) -> Vec<T> {
+    list.into_iter().filter(|one| !out(one)).collect()
+}
+
+/// The lines of `after` that are not in the longest row of lines that both lists have in the same order. This is the
+/// algorithm of Myers, which `diff` also uses.
+fn not_in_order<'a>(before: &[String], after: &'a [String]) -> Vec<&'a String> {
+    let same = |one: &[String], two: &[String]| one.iter().zip(two).take_while(|(a, b)| a == b).count();
+    let start = same(before, after);
+    let (before, after) = (&before[start..], &after[start..]);
+    let end = (before.iter().rev().zip(after.iter().rev())).take_while(|(a, b)| a == b).count();
+    let (before, after) = (&before[..before.len() - end], &after[..after.len() - end]);
+    // `far[middle + k]` is the farthest place in `before` on the diagonal `k`, after this number of changes.
+    let middle = before.len() + after.len() + 1;
+    let mut far = vec![0usize; 2 * middle + 1];
+    let mut steps: Vec<Vec<usize>> = Vec::new();
+    'search: for changes in 0..middle {
+        if changes > 5_000 {
+            // Two other documents. The search would need too much memory.
+            return after.iter().collect();
+        }
+        steps.push(far[middle - changes..=middle + changes].to_vec());
+        for at in (middle - changes..=middle + changes).step_by(2) {
+            let down = at == middle - changes || at != middle + changes && far[at - 1] < far[at + 1];
+            let mut x = if down { far[at + 1] } else { far[at - 1] + 1 };
+            let mut y = x + middle - at;
+            while x < before.len() && y < after.len() && before[x] == after[y] {
+                (x, y) = (x + 1, y + 1);
+            }
+            far[at] = x;
+            if x >= before.len() && y >= after.len() {
+                break 'search;
+            }
+        }
+    }
+    // The way back, from the end to the start.
+    let (mut x, mut y, mut found) = (before.len(), after.len(), Vec::new());
+    for (changes, far) in steps.iter().enumerate().skip(1).rev() {
+        let at = x + changes - y;
+        let value = |at: usize| far.get(at).copied().unwrap_or(0);
+        let down = at == 0 || at != 2 * changes && value(at - 1) < value(at + 1);
+        if down {
+            x = value(at + 1);
+            y = x + changes - (at + 1);
+            found.push(&after[y]);
+        } else {
+            x = value(at - 1);
+            y = x + changes - (at - 1);
+        }
+    }
+    found.reverse();
+    found
+}
+
+/// Nothing is lost, new or at another place.
+pub fn no_changes() -> Value {
+    json!({"only before": [], "only after": [], "at another place": []})
+}

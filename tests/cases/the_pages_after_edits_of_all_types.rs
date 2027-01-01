@@ -11,8 +11,10 @@ use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
-use everything_in::{difference, everything};
-use lost_letters::{hidden, hidden_from, more, numbers, of_each_page, rest, where_hidden, Things};
+use everything_in::{changes, everything};
+use lost_letters::{
+    hidden, hidden_from, more, numbers, of_each_page, rest, where_hidden, Page, Things,
+};
 use random_edits::{Editor, ALL};
 use rhwp::DocumentCore;
 
@@ -51,8 +53,9 @@ const SLOW: [&str; 2] = [
 /// 2. Those of them that are whole numbers.
 /// 3. The things that nobody can see after a save and a new opening.
 /// 4. Those of them that are whole numbers.
-/// 5. The pages that show something else after it.
-/// 6. The parts of the document that are different after it: paragraphs with their formats, tables, pictures, notes.
+/// 5. The pages that show something else after it, or a text of another place of the document.
+/// 6. The parts of the document that are different after it or at another place, for example an amount in another cell:
+///    paragraphs with their formats, tables, pictures, notes.
 ///
 /// Of two formats, the worse one counts.
 type Faults = [i64; 6];
@@ -113,11 +116,12 @@ fn faults(
         };
         let pages_after = of_each_page(&opened, true);
         let lost = rest(&now, &hidden_from(&opened, &pages_after));
-        let other = (pages.iter().zip(&pages_after)).filter(|(one, two)| one.all != two.all);
+        let same = |one: &Page, two: &Page| one.all == two.all && one.places() == two.places();
+        let other = (pages.iter().zip(&pages_after)).filter(|(one, two)| !same(one, two));
         let other = other.count() + pages.len().abs_diff(pages_after.len());
-        let parts = difference(&document, &everything(opened.document()));
-        let count = ["only before", "only after"].map(|side| parts[side].as_array().unwrap().len());
-        let worst = count[0].max(count[1]);
+        let parts = changes(&document, &everything(opened.document()));
+        let count = |side: &str| parts[side].as_array().unwrap().len();
+        let worst = count("only before").max(count("only after")) + count("at another place");
         if worst as i64 > limit[5] {
             let parts: String = parts.to_string().chars().take(900).collect();
             *what += &format!(", a saved file has other parts: {parts}");

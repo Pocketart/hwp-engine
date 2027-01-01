@@ -2,7 +2,8 @@
 // the finished editor beside the package, in ../rhwp-studio/dist. So it runs only with `--case work`.
 //
 // Some browsers work at the same time, each one in its own process. WORK_LANES is their number, WORK_PARTS are the only parts to do, and
-// WORK_SHOTS is a folder for pictures of the pasted tables.
+// WORK_SHOTS is a folder for pictures of the pasted tables. WORK_KEEP is a folder for the results of each part: a part that is there
+// is not measured again. So the complete case can have several short runs.
 import { fork } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -34,6 +35,13 @@ export async function round({ folder, quick }) {
   const jobs = PARTS.filter((one) => (only ? only.includes(one.name) || only.includes(one.scene) : !quick || one.quick))
     .flatMap(({ name, seconds, fast }) => RATES.filter((rate) => rate === 1 || (!quick && !fast)).map((rate) => ({ name, rate, size: quick || rate > 1 ? 'quick' : 'full', seconds })))
     .sort((a, b) => b.seconds - a.seconds)
+  const results = []
+  const keep = process.env.WORK_KEEP && path.join(process.env.WORK_KEEP, folder.replaceAll(path.sep, '_'))
+  const fileOf = ({ name, rate, size }) => path.join(keep, `${name}-${rate}-${size}.json`)
+  if (keep) {
+    fs.mkdirSync(keep, { recursive: true })
+    for (const job of jobs.splice(0)) if (fs.existsSync(fileOf(job))) results.push(JSON.parse(fs.readFileSync(fileOf(job), 'utf8'))); else jobs.push(job)
+  }
   const count = Math.min(jobs.length, Number(process.env.WORK_LANES ?? Math.max(1, Math.min(4, Math.floor(os.cpus().length / 3)))))
   if (jobs.some(({ name }) => name.startsWith('photos'))) {
     // The browsers share these files, so one of them makes them first.
@@ -41,14 +49,13 @@ export async function round({ folder, quick }) {
     await photosOf(await browser.newPage(), 42)
     await browser.close()
   }
-  const results = []
   await Promise.all(Array.from({ length: count }, () => new Promise((done, failed) => {
     const lane = fork(path.join(ROOT, 'measure/work/lane.mjs'), [folder, ...(process.env.WORK_SHOTS ? [process.env.WORK_SHOTS] : [])])
     let job
     lane.on('error', failed)
     lane.on('exit', () => { if (job) results.push({ ...job, steps: {}, facts: {}, pause: 0, cannot: [], problems: ['The browser stopped'] }); done() })
     lane.on('message', (result) => {
-      if (result !== 'ready') { results.push(result); job = undefined; console.error(`  ${result.name} ${result.rate}x, ${result.seconds.join(' + ')} s${result.problems.length ? `, ${result.problems.length} faults` : ''}`) }
+      if (result !== 'ready') { results.push(result); if (keep) fs.writeFileSync(fileOf(job), JSON.stringify(result)); job = undefined; console.error(`  ${result.name} ${result.rate}x, ${result.seconds.join(' + ')} s${result.problems.length ? `, ${result.problems.length} faults` : ''}`) }
       job = jobs.shift()
       if (job) lane.send(job)
       else lane.disconnect()

@@ -67,6 +67,10 @@ node scripts/writing.mjs                               # the documents, see WRIT
   signs, emojis and the letters of 16 languages in the paragraphs, cells, captions, text boxes and notes of each document. It also
   compares whole numbers and all parts of the document. Its list of known faults can only become shorter. If a new command can move
   text, add it to `random_edits.rs`. If a new kind of text is important, add it to `tests/common/characters.rs`.
+- `each_value_stays_in_its_cell` writes another amount into each cell of real documents. It looks for each amount in its row and its
+  column: in the saved files, on the pages, and after new and deleted rows and columns. A check that only counts does not
+  find two amounts that change their cells. So compare documents with `changes` in `tests/common/everything_in.rs`, and pages
+  with `places` in `measure/lost_letters.rs`.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
   takes about 15 seconds.
@@ -98,9 +102,20 @@ node scripts/writing.mjs                               # the documents, see WRIT
   cp output/public-results.tsv tests/fixtures/public/results.tsv
   ```
 
+- `the_edited_documents_match_hancom` compares 14 real documents that our engine edited with what HWP for Mac made from them: the
+  text of the PDF, and the saved file. Each one has numbers, signs, emojis and 16 languages in its text, cells, captions and notes.
+  The comment in `measure/edited_documents.rs` has the commands that make more of them.
 - `cargo test` and `cargo run` print the Korean texts of the command line, because the tests of rhwp read them.
   `.cargo/config.toml` sets `RHWP_LANG=ko` for this. The program that you build prints English.
 - `cargo +nightly fuzz run TARGET` in `fuzz` looks for input that stops the engine.
+
+**What the saved lists compare with.** No test compares with rhwp. Only the benchmarks do.
+
+| List in `tests/fixtures` | The engine must be |
+|---|---|
+| `public`, `stress`, `functions`, `edited`, `hancom_mac`, `oracle_page_count_baseline.tsv` | the same as Hancom's program. Each number that is different has a row |
+| `pages_after_edits.tsv`, `text_stays_on_the_pages.tsv` | the same after an edit or a save as before it. The rows have the faults of the last version, and they can only become fewer |
+| `body_overflow_baseline.tsv`, `off_canvas_baseline.tsv`, `text_overlap_baseline.tsv`, `overflow_cell_baseline.tsv` | not worse than the last version: the number of layout faults in each document |
 
 This repository has no server that runs the checks. The person or agent who pushes must run them.
 

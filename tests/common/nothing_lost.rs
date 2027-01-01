@@ -3,8 +3,8 @@
 // A document can have all its text while the pages do not show it. So the proof looks at the document and at the pages.
 //
 // A test includes this file in a module, beside `everything_in.rs`.
-use super::everything_in::{difference, everything};
-use lost_letters::{hidden, more, rest, where_hidden, Things};
+use super::everything_in::{changes, everything, no_changes};
+use lost_letters::{hidden, more, of_each_page, rest, where_hidden, Things};
 use rhwp::wasm_api::HwpDocument;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -63,13 +63,15 @@ fn cell_path(cell: usize) -> Value {
     json!([{"controlIndex": 0, "cellIndex": cell, "cellParaIndex": 0}])
 }
 
-/// The text of all pages. The order of the objects on a page can be different in the two formats.
+/// The text of all pages, and the place in the document of each text that a person sees. So a value in another cell is a
+/// difference. The order of the objects on a page can be different in the two formats.
 fn lines_of_pages(doc: &HwpDocument) -> Vec<Vec<String>> {
     let pages = (0..doc.page_count()).map(|page| doc.extract_page_text_native(page).unwrap());
-    let sorted = pages.map(|text| {
+    let sorted = pages.zip(of_each_page(doc, true)).map(|(text, page)| {
         let mut lines: Vec<String> = text.lines().map(str::trim).map(String::from).collect();
         lines.retain(|line| !line.is_empty());
         lines.sort();
+        lines.extend(page.places());
         lines
     });
     sorted.collect()
@@ -150,19 +152,18 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
         }
     };
     edit(doc);
-    let nothing = json!({"only before": [], "only after": []});
     let mut other_counts = 0;
     for (format, bytes) in [("HWPX", &file_after), ("HWP", &hwp_after)] {
         let mut opened = HwpDocument::from_bytes(bytes).unwrap();
-        let lost = difference(&after, &everything(opened.document()));
+        let changed = changes(&after, &everything(opened.document()));
         // What a save changes also without the command is no fault of the command.
-        let known = if lost != nothing && format == "HWPX" {
+        let known = if changed != no_changes() && format == "HWPX" {
             let opened = HwpDocument::from_bytes(&file_before).unwrap();
-            difference(&before, &everything(opened.document()))
+            changes(&before, &everything(opened.document()))
         } else {
-            nothing.clone()
+            no_changes()
         };
-        assert_eq!(lost, known, "{name}: a {format} file");
+        assert_eq!(changed, known, "{name}: a {format} file");
         shows_everything(name, &format!(": a {format} file"), &opened, &hidden_before);
         edit(&mut opened);
         let (pages_now, pages_after) = (show(&opened, format), show(doc, format));
@@ -173,7 +174,7 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
         let pages = pages_now;
         assert_eq!(pages.len(), pages_after.len(), "{name}: the number of pages of a {format} file");
         for (page, (found, wanted)) in pages.iter().zip(&pages_after).enumerate() {
-            let rest = difference(wanted, found);
+            let rest = changes(wanted, found);
             assert!(found == wanted, "{name}: page {page} of a {format} file: {rest:#}");
         }
     }

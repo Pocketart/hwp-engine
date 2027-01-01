@@ -15,6 +15,7 @@ mod everything_in {
 mod nothing_lost {
     include!("../common/nothing_lost.rs");
 }
+use nothing_lost::lost_letters::elsewhere;
 use nothing_lost::{open, proof, Pages};
 
 fn scenes() -> Value {
@@ -134,6 +135,25 @@ fn write(doc: &mut HwpDocument, place: &mut Place, text: &str) {
     }
 }
 
+/// As `proof`, and each text of a pasted table is in its own cell on the page, also after a save.
+fn proof_of_cells(
+    name: &str,
+    doc: &mut HwpDocument,
+    pages: Pages,
+    act: impl FnOnce(&mut HwpDocument),
+) {
+    let before = elsewhere(doc);
+    proof(name, doc, pages, act);
+    let saved = HwpDocument::from_bytes(&doc.export_hwpx_native().unwrap()).unwrap();
+    for (what, doc) in [("the document", &*doc), ("the saved file", &saved)] {
+        let now = elsewhere(doc);
+        assert!(
+            now.len() <= before.len(),
+            "{name}: {what} has texts in other cells: {now:#?}"
+        );
+    }
+}
+
 /// Makes an empty paragraph above a text of the body, as Return and the arrow up do.
 fn empty_above(doc: &mut HwpDocument, text: &str) -> Place {
     let place = find(doc, text);
@@ -229,7 +249,7 @@ fn a_moved_paragraph() {
 #[test]
 fn a_small_table_below_itself() {
     let mut doc = document("insurance");
-    proof("work: small table", &mut doc, Pages::OtherCount, |doc| {
+    proof_of_cells("work: small table", &mut doc, Pages::OtherCount, |doc| {
         paste_table(
             doc,
             &text("places/insurance/table"),
@@ -241,7 +261,7 @@ fn a_small_table_below_itself() {
 #[test]
 fn a_rich_table_below_itself() {
     let mut doc = document("form");
-    proof("work: rich table", &mut doc, Pages::Count, |doc| {
+    proof_of_cells("work: rich table", &mut doc, Pages::Count, |doc| {
         paste_table(doc, &text("places/form/rich"), &text("places/form/below"));
     });
 }
@@ -249,7 +269,7 @@ fn a_rich_table_below_itself() {
 #[test]
 fn a_table_of_three_pages_below_itself() {
     let mut doc = document("trip");
-    proof("work: large table", &mut doc, Pages::Count, |doc| {
+    proof_of_cells("work: large table", &mut doc, Pages::Count, |doc| {
         paste_table(doc, &text("places/trip/table"), &text("places/trip/below"));
     });
 }
@@ -259,7 +279,7 @@ fn a_table_of_three_pages_below_itself() {
 fn a_table_of_photos() {
     let mut doc = document("plan");
     let (rows, columns) = (3, 4);
-    proof("work: photos", &mut doc, Pages::Count, |doc| {
+    proof_of_cells("work: photos", &mut doc, Pages::Count, |doc| {
         let Place { section, para, .. } = empty_above(doc, &text("places/plan/photos"));
         doc.create_table_native(section, para, 0, rows, columns)
             .unwrap();

@@ -12,6 +12,12 @@ documents that show one function of Hancom's program. `--work` takes `work`, for
 `measure/work/references.mjs` makes. Then run the test `the_public_documents_match_hancom`. It writes the
 rows for `results.tsv`.
 
+    .venv/bin/python measure/add_document.py FOLDER --edited
+
+FOLDER has documents of `cargo run --example edited_documents` and the files that `tools/hancom_mac/export.sh` made from them.
+The documents, the texts of their PDFs and the files that Hancom's program saved go to `tests/fixtures/edited`, and the
+PDFs to `pdf/hancom-mac/edited`. Then run the test `the_edited_documents_match_hancom`.
+
 A Mac can write a Korean name with separate letters (NFD). Then other computers do not find the file. This tool writes
 each name in the usual form (NFC). HWP writes your login name into the files that it saves. This tool writes another name of the
 same length there. It refuses a file that still contains your login name, and a document that is already in `samples`.
@@ -116,6 +122,26 @@ def add(documents, pdf, group):
     print(f'{", ".join(name for _, name in documents)}: {len(pages)} pages, {len(rows)} lines')
 
 
+def add_edited(folder):
+    """Add documents that the engine edited, with the PDFs and the files that Hancom's program made from them."""
+    import pypdfium2
+    fixtures, pdfs = (os.path.join(ROOT, *to, 'edited') for to in (('tests', 'fixtures'), ('pdf', 'hancom-mac')))
+    for to in (fixtures, pdfs):
+        os.makedirs(to, exist_ok=True)
+    for file in sorted(os.listdir(folder)):
+        path, name = os.path.join(folder, file), unicodedata.normalize('NFC', file)
+        if not is_document(name) or '.typed.' in name:
+            continue
+        stem, ending = os.path.splitext(name)
+        write(os.path.join(fixtures, name), without_login(path))
+        write(os.path.join(fixtures, f'{stem}.hancom{ending}'), without_login(f'{path}.typed{ending}'))
+        write(os.path.join(pdfs, stem + '.pdf'), without_login(path + '.pdf'))
+        pages = [page.get_textpage().get_text_range().splitlines() for page in pypdfium2.PdfDocument(path + '.pdf')]
+        with open(os.path.join(fixtures, stem + '.txt'), 'w', encoding='utf-8') as out:
+            out.writelines(f'{number}\t{line}\n' for number, lines in enumerate(pages, 1) for line in lines if line.strip())
+        print(f'{name}: {len(pages)} pages')
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('document', help='a document, or a folder with documents and their PDFs')
@@ -125,7 +151,10 @@ def main():
                      help='adds to samples/stress')
     ask.add_argument('--functions', action='store_const', const='functions', dest='group', help='adds to samples/functions')
     ask.add_argument('--work', action='store_const', const='work', dest='group', help='adds to samples/work')
+    ask.add_argument('--edited', action='store_true', help='adds to tests/fixtures/edited')
     say = ask.parse_args()
+    if say.edited:
+        return add_edited(say.document)
 
     def name_of(path):
         return unicodedata.normalize('NFC', os.path.basename(path))

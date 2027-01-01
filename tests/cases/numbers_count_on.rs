@@ -1,6 +1,7 @@
 //! A new, moved or deleted object changes the numbers of the captions and the notes after it at once, and an undo brings
 //! the old numbers back. They are always the ones that the file has after it is opened again.
 #![cfg(not(target_arch = "wasm32"))]
+use rhwp::document_core::DocumentCore;
 use rhwp::wasm_api::HwpDocument;
 use std::collections::BTreeMap;
 
@@ -159,7 +160,7 @@ fn a_deleted_object_changes_the_numbers_after_it() {
         doc.delete_table_column_native(0, TABLE, 0, 1).unwrap();
     });
     counts_on("the table in a cell", &mut doc, |doc| {
-        let cells = rhwp::document_core::DocumentCore::delete_range_in_cell_by_path_logical_native;
+        let cells = DocumentCore::delete_range_in_cell_by_path_logical_native;
         cells(doc, 0, TABLE, &[(0, 1, 0)], 0, 0, 0, 1).unwrap();
     });
 }
@@ -211,4 +212,38 @@ fn the_next_section_counts_on() {
     counts_on("a table in the section before", &mut doc, |doc| {
         doc.delete_table_control_native(0, FIRST_TABLE, 0).unwrap();
     });
+}
+
+/// The numbers in all texts: of captions, notes and pages.
+fn numbers_in_texts(doc: &HwpDocument) -> Vec<String> {
+    let text = format!("{:?}", doc.document().sections);
+    let parts = text.split("assigned_number: ").skip(1);
+    parts
+        .map(|part| part.chars().take_while(char::is_ascii_digit).collect())
+        .collect()
+}
+
+/// A count gives the numbers that Hancom's program stored. One of these documents has a footnote in a caption, which the
+/// next footnote does not count.
+#[test]
+fn an_object_at_the_end_changes_no_number_before_it() {
+    let folder = std::path::Path::new("samples/contents_and_references");
+    let files = std::fs::read_dir(folder).unwrap().map(|file| file.unwrap());
+    for path in files.map(|file| file.path()) {
+        let mut doc = HwpDocument::from_bytes(&std::fs::read(&path).unwrap()).unwrap();
+        let before = (numbers(&doc), numbers_in_texts(&doc));
+        assert!(!before.1.is_empty(), "{path:?}");
+        let last = doc.document().sections[0].paragraphs.len() - 1;
+        let end = end_of(&doc, last);
+        doc.insert_equation_native(0, last, end, "a", 1000, 0)
+            .unwrap();
+        for bytes in [doc.export_hwpx_native().unwrap(), doc.export_hwp().unwrap()] {
+            let opened = HwpDocument::from_bytes(&bytes).unwrap();
+            assert_eq!(numbers_in_texts(&opened), before.1, "{path:?}");
+        }
+        let mut after = (numbers(&doc), numbers_in_texts(&doc));
+        after.0.get_mut("Equation").unwrap().pop();
+        after.0.retain(|_, list| !list.is_empty());
+        assert_eq!(after, before, "{path:?}");
+    }
 }

@@ -17,7 +17,8 @@
 
 mod auto_numbers;
 pub(crate) use auto_numbers::{
-    assign_auto_numbers, assign_auto_numbers_from_fields, object_category, AutoNumberCounters,
+    assign_auto_numbers, assign_auto_numbers_from_fields, count_object_numbers, object_category,
+    AutoNumberCounters,
 };
 
 pub mod bin_data;

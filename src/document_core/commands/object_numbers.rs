@@ -19,7 +19,7 @@ impl DocumentCore {
     /// Counts the objects and the notes, without a layout. `section` is the first one with a change. Returns the
     /// paragraphs with a new number, and the sections with a new number of an endnote.
     pub(crate) fn count_objects(&mut self, section: usize) -> (Vec<(usize, usize)>, Vec<usize>) {
-        let mut changed = crate::parser::assign_auto_numbers(&mut self.document);
+        let mut changed = crate::parser::count_object_numbers(&mut self.document);
         for (section, paragraphs) in self.number_footnotes(section, NoteCount::Numbers) {
             changed.extend(paragraphs.into_iter().map(|para| (section, para)));
         }

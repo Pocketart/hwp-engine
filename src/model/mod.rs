@@ -8,6 +8,7 @@ pub mod border_paint;
 pub mod color;
 pub mod contents_field;
 pub mod control;
+pub mod cross_reference;
 pub mod document;
 pub(crate) mod document_compatibility;
 pub mod event;

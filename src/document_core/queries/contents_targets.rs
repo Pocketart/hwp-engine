@@ -9,7 +9,7 @@ use crate::model::paragraph::Paragraph;
 use crate::model::shape::{Caption, ObjectNumberingType};
 use crate::model::style::HeadType;
 use crate::parser::{object_category, AutoNumberCounters, FileFormat};
-use crate::renderer::pagination::FootnoteSource;
+use crate::renderer::pagination::{FootnoteSource, PageItem};
 
 /// The two special spaces of Hancom's program, as the text of a paragraph contains them.
 const NO_BREAK_SPACE: char = '\u{a0}';
@@ -39,6 +39,8 @@ pub struct ContentsTarget {
     pub marker: String,
     /// The text of the heading, or of the caption with its number. For an object without a caption, its name and number.
     pub text: String,
+    /// The number of an object. An object without a category has none.
+    pub number: Option<u16>,
     /// [`Self::text`] with the spaces around it. Hancom's program writes them into a line too.
     pub(crate) raw: String,
     /// A line can link to it. Hancom's program makes no link to a heading without an outline level, and none to a
@@ -187,13 +189,74 @@ impl DocumentCore {
         pages.number(exact.or(first).or(host))
     }
 
+    /// The number of the page that shows a character of a paragraph. 0 if it is not known.
+    pub(crate) fn shown_page_of_text(
+        &self,
+        pages: &ShownPages,
+        place: &BookmarkPlace,
+        offset: usize,
+    ) -> u32 {
+        let first = self.shown_page_of(pages, place, None);
+        if place.header_footer.is_some() {
+            return first;
+        }
+        let (section, para) = (place.section, place.para);
+        if let Some(&(control, cell, inner)) = place.cell_path.first() {
+            if place.cell_path.len() > 1 {
+                return first;
+            }
+            let found = self
+                .find_pages_for_cell_position(section, para, control, cell, Some((inner, offset)))
+                .ok()
+                .and_then(|found| found.first().copied());
+            let table = matches!(
+                self.document.sections[section].paragraphs[para]
+                    .controls
+                    .get(control),
+                Some(Control::Table(_))
+            );
+            return match found.filter(|_| table) {
+                Some(page) => pages.number(Some(page)),
+                None => first,
+            };
+        }
+        let paragraph = &self.document.sections[section].paragraphs[para];
+        let at = match paragraph.char_offsets.get(offset) {
+            Some(at) => *at,
+            None => paragraph.char_count.saturating_sub(1),
+        };
+        let line = paragraph
+            .line_segs
+            .partition_point(|line| line.text_start <= at)
+            .saturating_sub(1);
+        let base = self.global_page_base_for_section(section);
+        let page = self.pagination.get(section).and_then(|result| {
+            result.pages.iter().position(|page| {
+                page.column_contents.iter().flat_map(|column| &column.items).any(|item| {
+                    matches!(item, PageItem::PartialParagraph { para_index, start_line, end_line }
+                        if *para_index == para && (*start_line..*end_line).contains(&line))
+                })
+            })
+        });
+        page.map_or(first, |page| pages.number(Some(base + page as u32)))
+    }
+
     /// Collects the headings and the objects with a number, in the order of the document. It leaves out the lines of
     /// each table of contents, empty headings, and paragraphs with the code "hide in the table of contents".
     ///
     /// As in Hancom's program, the category of an object decides its list, and an object without a caption is in the
     /// list too. Headings and objects in text boxes, headers, footers and notes are in the lists.
     pub(crate) fn contents_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
+        let mut found = self.collect_targets(filter);
         let pages = self.shown_pages();
+        for target in &mut found {
+            target.page = self.shown_page_of(&pages, &target.place, target.control);
+        }
+        found
+    }
+
+    /// The targets of [`Self::contents_targets`] without their pages.
+    pub(crate) fn collect_targets(&self, filter: &HeadingFilter) -> Vec<ContentsTarget> {
         let mut walk = Walk {
             core: self,
             filter,
@@ -210,11 +273,7 @@ impl DocumentCore {
             };
             walk.list(&content.paragraphs, &first);
         }
-        let mut found = walk.found;
-        for target in &mut found {
-            target.page = self.shown_page_of(&pages, &target.place, target.control);
-        }
-        found
+        walk.found
     }
 }
 
@@ -280,6 +339,7 @@ impl Walk<'_> {
             style: paragraph.style_id,
             marker: marker.trim().to_string(),
             text,
+            number: None,
             raw,
             linked: outline.is_some() && !marked,
             place: place.clone(),
@@ -385,6 +445,7 @@ impl Walk<'_> {
             style: 0,
             marker: String::new(),
             text: raw.trim().to_string(),
+            number: number.filter(|_| object_category(control) != Some(ObjectNumberingType::None)),
             raw,
             linked: true,
             place: place.clone(),
@@ -520,9 +581,24 @@ pub(crate) fn heading_text(paragraph: &Paragraph) -> String {
     one_line(paragraph, false)
 }
 
+/// The text of a caption as Hancom's program writes it into a reference: all paragraphs without a space between them.
+pub(crate) fn caption_text(caption: &Caption) -> String {
+    let paragraphs = caption.paragraphs.iter();
+    paragraphs.map(|p| letters(p, true, "")).collect()
+}
+
+/// The text of a paragraph with its automatic numbers.
+pub(crate) fn line_text(paragraph: &Paragraph) -> String {
+    one_line(paragraph, true)
+}
+
 /// The text of a paragraph on one line, with the text of its equations, and with its automatic numbers if `numbers` is
 /// true. As in Hancom's program, a line break becomes a space. Tabs and special spaces go away.
 fn one_line(paragraph: &Paragraph, numbers: bool) -> String {
+    letters(paragraph, numbers, " ")
+}
+
+fn letters(paragraph: &Paragraph, numbers: bool, line_break: &str) -> String {
     let mut chars: Vec<String> = paragraph.text.chars().map(String::from).collect();
     chars.push(String::new());
     let mut before = vec![String::new(); chars.len()];
@@ -553,7 +629,8 @@ fn one_line(paragraph: &Paragraph, numbers: bool) -> String {
         .iter()
         .zip(&chars)
         .flat_map(|(before, ch)| before.chars().chain(ch.chars()))
-        .map(|ch| if ch == '\n' { ' ' } else { ch })
-        .filter(|ch| !ch.is_control() && !matches!(*ch, '\u{fffc}' | NO_BREAK_SPACE | FIXED_SPACE))
-        .collect()
+        .filter(|ch| !matches!(*ch, '\u{fffc}' | NO_BREAK_SPACE | FIXED_SPACE))
+        .filter(|ch| *ch == '\n' || !ch.is_control())
+        .collect::<String>()
+        .replace('\n', line_break)
 }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 mod control_source;
 mod join_formats;
+mod link_number;
 mod marker_head;
 
 pub use join_formats::JoinFormats;
@@ -346,6 +347,9 @@ pub struct ParaMeta {
     /// Letter formats of both paragraphs before a join. Undo gives them back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_formats: Option<JoinFormats>,
+    /// The number of the paragraph before, if the join replaced it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_number: Option<u32>,
 }
 
 /// 문단 번호 시작 방식
@@ -636,6 +640,7 @@ pub fn tab_ext_is_placeholder(ext: &[u16; 7]) -> bool {
 pub const TAB_EXT_PLACEHOLDER: [u16; 7] = [0, 0, 0, 0, 0, 0, 0x0009];
 
 /// 경계(시작·끝)에 친 글자를 품지 않는 필드: 웹 링크와 날짜·파일 경로 코드.
+/// The next update of a cross reference replaces its text, so new text must be outside too.
 /// 한/글은 날짜·파일 경로 코드의 글을 문서를 열 때와 다른 이름으로 저장할 때 다시 쓴다.
 /// 코드 경계에서 친 글이 코드 안에 들어가면 그때 사라진다.
 fn keeps_boundary_text_outside(control: Option<&Control>) -> bool {
@@ -643,7 +648,11 @@ fn keeps_boundary_text_outside(control: Option<&Control>) -> bool {
     matches!(control, Some(Control::Field(field))
     if matches!(
         field.field_type,
-        FieldType::Hyperlink | FieldType::Date | FieldType::Path | FieldType::Bookmark
+        FieldType::Hyperlink
+            | FieldType::CrossRef
+            | FieldType::Date
+            | FieldType::Path
+            | FieldType::Bookmark
     ))
 }
 
@@ -2662,6 +2671,7 @@ impl Paragraph {
             raw_header_extra: self.raw_header_extra.clone(),
             tab_extended: self.tab_extended.clone(),
             join_formats: None,
+            previous_number: None,
         }
     }
 
@@ -3791,6 +3801,7 @@ impl Paragraph {
                                 field.field_type,
                                 FieldType::ClickHere
                                     | FieldType::Hyperlink
+                                    | FieldType::CrossRef
                                     | FieldType::Formula
                                     | FieldType::Date
                                     | FieldType::Path

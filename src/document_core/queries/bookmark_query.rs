@@ -385,7 +385,12 @@ impl DocumentCore {
     }
 
     /// 책갈피를 넣거나 빼면 같은 문단 또는 그 문단의 개체 안에 있는 활성 누름틀의 컨트롤 번호를 맞춘다.
-    fn shift_active_field(&mut self, place: &BookmarkPlace, ctrl_idx: usize, inserted: bool) {
+    pub(crate) fn shift_active_field(
+        &mut self,
+        place: &BookmarkPlace,
+        ctrl_idx: usize,
+        inserted: bool,
+    ) {
         // 활성 누름틀 주소는 본문에서 시작한다. 바탕쪽에는 누름틀 편집이 없다.
         let (host, path) = match place.header_footer {
             None => (place.para, place.cell_path.clone()),
@@ -426,7 +431,7 @@ impl DocumentCore {
     }
 
     /// 책갈피 편집 뒤 저장 원본을 버리고 다시 조판한다.
-    fn bookmark_edited(&mut self, place: &BookmarkPlace) {
+    pub(crate) fn bookmark_edited(&mut self, place: &BookmarkPlace) {
         let section = place.section;
         match place.header_footer {
             Some(hf) if master_page_slot(hf.apply_to).is_some() => {
@@ -644,19 +649,29 @@ impl DocumentCore {
     /// 내부: 모든 책갈피 수집(문서 순서). 구역마다 본문(그 안의 표·글상자·캡션·각주·미주·
     /// 숨은 설명·머리말·꼬리말 포함) 뒤에 바탕쪽을 훑는다.
     fn collect_bookmarks(&self) -> Vec<BookmarkInfo> {
-        let mut result = vec![];
-        for (sec_idx, section) in self.document.sections.iter().enumerate() {
-            let mut walk = BookmarkWalk {
+        let mut result = Vec::new();
+        self.visit_places(&mut |visit| {
+            if let Some(control) = visit.control {
+                result.extend(bookmark_info(visit, control));
+            }
+        });
+        result
+    }
+
+    /// Calls `visit` for each paragraph of the document and for each control, in the order of the document.
+    pub(crate) fn visit_places(&self, visit: &mut dyn FnMut(&PlaceVisit)) {
+        for (index, section) in self.document.sections.iter().enumerate() {
+            let mut walk = DocumentWalk {
                 core: self,
                 place: BookmarkPlace {
-                    section: sec_idx,
+                    section: index,
                     para: 0,
                     cell_path: Vec::new(),
                     header_footer: None,
                 },
                 areas: Vec::new(),
                 host: None,
-                out: &mut result,
+                visit: &mut *visit,
             };
             walk.list(&section.paragraphs);
             for (slot, master) in section.section_def.master_pages.iter().enumerate() {
@@ -668,8 +683,49 @@ impl DocumentCore {
                 walk.list(&master.paragraphs);
             }
         }
-        result
     }
+}
+
+fn bookmark_info(visit: &PlaceVisit, ctrl_idx: usize) -> Option<BookmarkInfo> {
+    let para = &visit.paragraphs[visit.para];
+    let position = || {
+        let positions = find_control_text_positions(para);
+        positions.get(ctrl_idx).copied().unwrap_or(0)
+    };
+    let (name, start, end) = match &para.controls[ctrl_idx] {
+        Control::Bookmark(bookmark) => (bookmark.name.clone(), position(), None),
+        Control::Field(field) if field.field_type == FieldType::Bookmark => {
+            let range = para
+                .field_ranges
+                .iter()
+                .find(|range| range.control_idx == ctrl_idx);
+            let end = match range {
+                Some(range) => Some((visit.para, range.end_char_idx)),
+                None => (field.field_id != 0)
+                    .then(|| orphan_end_of(visit.paragraphs, visit.para, field.field_id))
+                    .flatten()
+                    .map(|(end_para, end_idx)| {
+                        let end = &visit.paragraphs[end_para].orphan_field_ends[end_idx];
+                        (end_para, end.char_idx)
+                    }),
+            };
+            // A block without an end looks like a bookmark at its start.
+            let start = range.map_or_else(position, |range| range.start_char_idx);
+            (field.ctrl_data_name.clone().unwrap_or_default(), start, end)
+        }
+        _ => return None,
+    };
+    Some(BookmarkInfo {
+        name,
+        sec: visit.place.section,
+        para: visit.host.unwrap_or(visit.para),
+        ctrl_idx,
+        char_pos: if visit.host.is_some() { 0 } else { start },
+        place: visit.place.clone(),
+        areas: visit.areas.to_vec(),
+        end,
+        start,
+    })
 }
 
 /// 컨트롤 밖의 숨은 슬롯이 없는 구간에서만 책갈피 원시 위치를 확정한다.
@@ -723,71 +779,58 @@ fn bookmark_raw_start(paragraph: &Paragraph, control_idx: usize) -> Result<u32, 
     checked_start(start)
 }
 
-/// 책갈피 수집의 현재 문단 목록 주소. `place.para`·경로 마지막 항목의 문단 번호는 훑는 동안 바뀐다.
-struct BookmarkWalk<'a, 'b> {
+/// One paragraph of the document, or one control in it, with its address.
+pub(crate) struct PlaceVisit<'v> {
+    pub place: &'v BookmarkPlace,
+    /// The list that contains the paragraph.
+    pub paragraphs: &'v [Paragraph],
+    pub para: usize,
+    /// `None` for the paragraph, before its controls.
+    pub control: Option<usize>,
+    /// The types of the areas around the paragraph, for example a table and a caption.
+    areas: &'v [&'static str],
+    /// The body paragraph that contains the area. `None` for the body itself.
+    host: Option<usize>,
+}
+
+/// Visits each paragraph and each control, with the ones in tables, text boxes, captions, notes, headers and master
+/// pages. The order is the order of the document.
+struct DocumentWalk<'a, 'b> {
     core: &'a DocumentCore,
     place: BookmarkPlace,
     areas: Vec<&'static str>,
-    /// 옛 계약의 본문 문단(셀·주석·머리말 안이면 그 영역을 가진 본문 문단). None이면 본문 목록이다.
     host: Option<usize>,
-    out: &'b mut Vec<BookmarkInfo>,
+    visit: &'b mut dyn FnMut(&PlaceVisit),
 }
 
-impl BookmarkWalk<'_, '_> {
+impl DocumentWalk<'_, '_> {
     fn list(&mut self, paragraphs: &[Paragraph]) {
-        for (para_idx, para) in paragraphs.iter().enumerate() {
+        for (para, paragraph) in paragraphs.iter().enumerate() {
             match self.place.cell_path.last_mut() {
-                Some(entry) => entry.2 = para_idx,
-                None => self.place.para = para_idx,
+                Some(entry) => entry.2 = para,
+                None => self.place.para = para,
             }
-            let host = self.host.unwrap_or(para_idx);
-            let positions = find_control_text_positions(para);
-            for (ctrl_idx, ctrl) in para.controls.iter().enumerate() {
-                let position = positions.get(ctrl_idx).copied().unwrap_or(0);
-                let (name, start, end) = match ctrl {
-                    Control::Bookmark(bm) => (bm.name.clone(), position, None),
-                    Control::Field(field) if field.field_type == FieldType::Bookmark => {
-                        let range = para
-                            .field_ranges
-                            .iter()
-                            .find(|range| range.control_idx == ctrl_idx);
-                        let end = match range {
-                            Some(range) => Some((para_idx, range.end_char_idx)),
-                            None => (field.field_id != 0)
-                                .then(|| orphan_end_of(paragraphs, para_idx, field.field_id))
-                                .flatten()
-                                .map(|(end_para, end_idx)| {
-                                    (
-                                        end_para,
-                                        paragraphs[end_para].orphan_field_ends[end_idx].char_idx,
-                                    )
-                                }),
-                        };
-                        // 끝을 찾지 못한 블록은 시작 자리의 보통 책갈피처럼 보인다.
-                        let start = range.map_or(position, |range| range.start_char_idx);
-                        (field.ctrl_data_name.clone().unwrap_or_default(), start, end)
-                    }
-                    _ => {
-                        self.children(ctrl_idx, ctrl, host);
-                        continue;
-                    }
-                };
-                self.out.push(BookmarkInfo {
-                    name,
-                    sec: self.place.section,
-                    para: host,
-                    ctrl_idx,
-                    char_pos: if self.host.is_some() { 0 } else { start },
-                    place: self.place.clone(),
-                    areas: self.areas.clone(),
-                    end,
-                    start,
-                });
+            let host = self.host.unwrap_or(para);
+            self.visit(paragraphs, para, None);
+            for (index, control) in paragraph.controls.iter().enumerate() {
+                self.visit(paragraphs, para, Some(index));
+                self.children(index, control, host);
             }
         }
     }
 
-    /// 컨트롤이 품은 문단 목록을 훑는다. 본문의 머리말·꼬리말 정의는 그 머리말 주소로 가리킨다.
+    fn visit(&mut self, paragraphs: &[Paragraph], para: usize, control: Option<usize>) {
+        (self.visit)(&PlaceVisit {
+            place: &self.place,
+            paragraphs,
+            para,
+            control,
+            areas: &self.areas,
+            host: self.host,
+        });
+    }
+
+    /// The first header or footer of each type has its own address.
     fn children(&mut self, ctrl_idx: usize, ctrl: &Control, host: usize) {
         let body = self.place.cell_path.is_empty() && self.place.header_footer.is_none();
         if let (true, Control::Header(_) | Control::Footer(_)) = (body, ctrl) {
@@ -866,6 +909,42 @@ fn child_lists(ctrl: &Control) -> Vec<(usize, &'static str, &[Paragraph])> {
     lists
 }
 
+/// Puts a field around the characters `start..end` of a paragraph. Returns its control.
+pub(crate) fn insert_single_field(
+    paragraph: &mut Paragraph,
+    field: Field,
+    start: usize,
+    end: usize,
+) -> usize {
+    let positions = find_control_text_positions(paragraph);
+    let index = find_control_insert_index(paragraph, start);
+    let inner_slot_count = positions
+        .iter()
+        .skip(index)
+        .filter(|&&position| position < end)
+        .count();
+    paragraph.shift_for_inline_control_insert(index, start);
+    paragraph.char_count += 8;
+    paragraph.align_ctrl_data_records();
+    let end_field_id = field.instance_id.unwrap_or(0);
+    paragraph.controls.insert(index, Control::Field(field));
+    paragraph.ctrl_data_records.insert(index, None);
+    paragraph.shift_for_control_slot_insert(end);
+    paragraph.char_count += 8;
+    paragraph.field_ranges.push(FieldRange {
+        start_char_idx: start,
+        end_char_idx: end,
+        control_idx: index,
+        inner_slot_count,
+        // In HWPX, the end of a field repeats this number of its start.
+        end_field_id,
+    });
+    paragraph
+        .field_ranges
+        .sort_by_key(|range| (range.start_char_idx, range.control_idx));
+    index
+}
+
 /// `start` 문단에서 연 다단락 필드의 고아 끝 표지: (문단, 그 문단의 고아 끝 번호).
 pub(crate) fn orphan_end_of(
     paragraphs: &[Paragraph],
@@ -884,8 +963,16 @@ pub(crate) fn orphan_end_of(
         })
 }
 
-/// 문단 목록의 모든 필드 범위 ((시작 문단, 글자), (끝 문단, 글자)). 끝을 모르는 필드는 시작 자리에서 끝난다.
+/// The start and the end of each field in a list of paragraphs, as (paragraph, character).
 pub(crate) fn field_spans(paragraphs: &[Paragraph]) -> Vec<((usize, usize), (usize, usize))> {
+    field_spans_of(paragraphs, |_| true)
+}
+
+/// The same for the wanted fields only. A field without an end ends at its start.
+pub(crate) fn field_spans_of(
+    paragraphs: &[Paragraph],
+    wanted: impl Fn(&Field) -> bool,
+) -> Vec<((usize, usize), (usize, usize))> {
     let mut spans = Vec::new();
     for (para_idx, para) in paragraphs.iter().enumerate() {
         let positions = find_control_text_positions(para);
@@ -893,6 +980,9 @@ pub(crate) fn field_spans(paragraphs: &[Paragraph]) -> Vec<((usize, usize), (usi
             let Control::Field(field) = ctrl else {
                 continue;
             };
+            if !wanted(field) {
+                continue;
+            }
             if let Some(range) = para
                 .field_ranges
                 .iter()

@@ -1,8 +1,9 @@
 //! Hancom's program (HWP for Mac 12.30.0) made the documents of `samples/contents_and_references`, with a table of
 //! contents from its own dialog. This engine reads the same values and writes the same form.
 #![cfg(not(target_arch = "wasm32"))]
-use rhwp::document_core::ContentsOptions;
+use rhwp::document_core::{ContentsOptions, NewReference, ReferenceInfo, ReferenceTargetAddress};
 use rhwp::model::control::Control;
+use rhwp::model::cross_reference::{ReferenceContent, ReferenceKind};
 use rhwp::model::paragraph::{CharShapeRef, Paragraph};
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
@@ -365,4 +366,150 @@ fn new_numbers_are_large_enough_for_hancom() {
     doc.create_table_of_contents_native(0, list - 1, 0, &options)
         .unwrap();
     assert!(numbers(&doc).iter().all(|number| *number > 8));
+}
+
+/// Hancom's own references: to each kind of target, with each value that its dialog offers.
+#[test]
+fn an_update_of_the_references_of_hancom_changes_nothing() {
+    for path in [HWPX, HWP] {
+        let mut doc = open(path);
+        let before = doc.cross_references_native();
+        assert_eq!(before.len(), 26);
+        for reference in &before {
+            assert!(
+                reference.found && reference.content.is_some(),
+                "{reference:?}"
+            );
+        }
+        let report = doc.update_cross_references_native().unwrap();
+        assert_eq!((report.total, report.changed), (26, 0), "{path}");
+        assert!(report.unresolved.is_empty(), "{:?}", report.unresolved);
+        assert_eq!(doc.cross_references_native(), before, "{path}");
+    }
+}
+
+/// References between all lists of paragraphs: the body, cells, text boxes, headers and notes, with the content "above or
+/// below". And references to headings and captions with several paragraphs, line breaks, tabs and special spaces. Hancom's
+/// program wrote their text when it opened the file. It wrote `?` for the content "position" of a note, which it does not
+/// have. The update keeps this text.
+#[test]
+fn the_text_of_a_reference_is_the_one_of_hancom() {
+    for (name, all, unknown) in [
+        ("hancom-mac-positions", 144, 12),
+        ("hancom-mac-positions-2", 120, 10),
+        ("hancom-mac-reference-texts", 68, 0),
+    ] {
+        let mut doc = open(&format!("samples/contents_and_references/{name}.hwpx"));
+        let before = doc.cross_references_native();
+        let report = doc.update_cross_references_native().unwrap();
+        assert_eq!(
+            (report.total, report.unresolved.len()),
+            (all, unknown),
+            "{name}"
+        );
+        assert!(report.unresolved.iter().all(|one| one.text == "?"));
+        for (before, after) in before.iter().zip(doc.cross_references_native()) {
+            // The numbers of the notes in the last file were written by hand.
+            let made_by_hand = before.kind == Some(ReferenceKind::Footnote)
+                && before.content == Some(ReferenceContent::Number);
+            assert!(
+                before.text == after.text || made_by_hand,
+                "{name}: {before:?} -> {}",
+                after.text
+            );
+        }
+    }
+}
+
+#[test]
+fn a_new_reference_is_equal_to_the_one_of_hancom() {
+    /// The field, without its own number.
+    fn written(doc: &HwpDocument, reference: &ReferenceInfo) -> String {
+        let paragraph = &paragraphs(doc)[reference.place.para];
+        let Control::Field(field) = &paragraph.controls[reference.control] else {
+            unreachable!()
+        };
+        format!(
+            "{:?} {} {} {} {:?} {:?} {:?} {}",
+            field.field_type,
+            field.command,
+            field.properties,
+            field.extra_properties,
+            field.instance_id,
+            field.parameters,
+            paragraph
+                .field_ranges
+                .iter()
+                .find(|range| range.control_idx == reference.control)
+                .map(|range| range.end_field_id),
+            reference.text
+        )
+    }
+    for path in [HWPX, HWP] {
+        let mut doc = open(path);
+        let hancom = doc.cross_references_native();
+        let wanted: Vec<String> = hancom.iter().map(|r| written(&doc, r)).collect();
+        // Each new reference goes before the one of Hancom's program. From the last one, so that the places stay.
+        for reference in hancom.iter().rev() {
+            let Control::Field(field) =
+                &paragraphs(&doc)[reference.place.para].controls[reference.control]
+            else {
+                unreachable!()
+            };
+            let target = doc.reference_place_native(&field.command).unwrap();
+            let new = NewReference {
+                place: reference.place.clone(),
+                offset: reference.start,
+                at_caret: false,
+                target: ReferenceTargetAddress {
+                    kind: reference.kind.unwrap(),
+                    place: target.place,
+                    control: target.control,
+                    text: None,
+                },
+                content: reference.content.unwrap(),
+                link: reference.link,
+            };
+            let made = doc.insert_cross_reference_native(&new).unwrap();
+            assert!(made.ok, "{new:?} {made:?}");
+        }
+        let [hwpx, hwp] = saved(&doc);
+        let doc = if path == HWP { hwp } else { hwpx };
+        let both = doc.cross_references_native();
+        assert_eq!(both.len(), 2 * wanted.len());
+        for (pair, wanted) in both.chunks(2).zip(&wanted) {
+            assert_eq!(&written(&doc, &pair[0]), wanted, "{path}");
+            assert_eq!(&written(&doc, &pair[1]), wanted, "{path}");
+        }
+    }
+}
+
+/// A note has no text to show, and Hancom's program offers no position for an endnote.
+#[test]
+fn a_target_offers_the_values_of_the_dialog_of_hancom() {
+    let doc = open(HWPX);
+    let targets = doc.reference_targets_native();
+    let show = |kind: ReferenceKind| -> Vec<(String, String, usize)> {
+        let own = targets.iter().filter(|target| target.kind == kind);
+        own.map(|t| (t.number.clone(), t.text.clone(), t.contents.len()))
+            .collect()
+    };
+    let row = |number: &str, text: &str, contents| (number.to_string(), text.to_string(), contents);
+    assert_eq!(
+        show(ReferenceKind::Table),
+        [row("1", "표 1 분기별 결과", 4), row("2", "표 2", 4)]
+    );
+    assert_eq!(
+        show(ReferenceKind::Picture),
+        [row("1", "그림 1 시험에 쓴 그림", 4), row("2", "그림 2", 4)]
+    );
+    assert_eq!(
+        show(ReferenceKind::Equation),
+        [
+            row("1", "수식 1 넓이를 구하는 식", 4),
+            row("2", "수식 2", 4)
+        ]
+    );
+    assert_eq!(show(ReferenceKind::Footnote)[0].2, 3);
+    assert_eq!(show(ReferenceKind::Endnote)[0].2, 2);
 }

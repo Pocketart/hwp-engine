@@ -1019,6 +1019,7 @@ export class DeleteTextCommand implements EditCommand {
       const end = start + this.count;
       const context = wasm.getHyperlinkContext(target);
       if (context.links.some(link => start < link.end && link.start < end)
+        || context.codes?.some(([from, to]) => start < to && from < end)
         || touchesMemoAnchor(wasm.getMemoAnchors(), target, start, end)) {
         this.fragmentId = wasm.captureDeleteRange(target.section, target.para, target.para);
       }

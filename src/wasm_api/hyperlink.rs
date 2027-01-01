@@ -73,6 +73,8 @@ impl HwpDocument {
         Ok(serde_json::json!({
             "text": paragraph.text,
             "links": self.core.hyperlinks_native(&target)?,
+            "references": self.core.linked_references_native(&target)?,
+            "codes": self.core.code_ranges_native(&target)?,
         })
         .to_string())
     }

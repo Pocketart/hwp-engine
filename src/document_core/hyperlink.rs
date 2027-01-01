@@ -5,6 +5,7 @@
 use super::DocumentCore;
 use crate::error::HwpError;
 use crate::model::control::{Control, Field, FieldType, Parameter};
+use crate::model::cross_reference::ReferenceCommand;
 use crate::model::event::DocumentEvent;
 use crate::model::hyperlink::{
     bookmark_command, command_bookmark, command_uri, destination_command,
@@ -52,10 +53,56 @@ struct LinkEditTarget {
 }
 
 impl DocumentCore {
-    /// 지정 문단의 링크를 조회한다. 미지원 scheme도 원문 주소 그대로 반환한다.
+    /// The links of a paragraph. A link of an unknown type keeps its address.
     pub fn hyperlinks_native(
         &self,
         target: &HyperlinkTarget,
+    ) -> Result<Vec<HyperlinkInfo>, HwpError> {
+        self.fields_with_address(target, |field| {
+            (field.field_type == FieldType::Hyperlink).then(|| {
+                (
+                    command_uri(&field.command),
+                    command_bookmark(&field.command),
+                )
+            })
+        })
+    }
+
+    /// The cross references of a paragraph that are links to their target. `uri` is the command of the field.
+    pub fn linked_references_native(
+        &self,
+        target: &HyperlinkTarget,
+    ) -> Result<Vec<HyperlinkInfo>, HwpError> {
+        self.fields_with_address(target, |field| {
+            let command = (field.field_type == FieldType::CrossRef)
+                .then(|| ReferenceCommand::parse(&field.command))??;
+            command.link.then(|| (field.command.clone(), None))
+        })
+    }
+
+    /// The places of the texts that a program writes: cross references, and codes for a date or a file name. A letter that
+    /// comes back at their edge is outside, so an undo of a deletion needs the full paragraph.
+    pub fn code_ranges_native(
+        &self,
+        target: &HyperlinkTarget,
+    ) -> Result<Vec<(usize, usize)>, HwpError> {
+        let paragraph = self.hyperlink_paragraph(target)?;
+        let is_code = |control: Option<&Control>| {
+            matches!(control, Some(Control::Field(field))
+                if matches!(field.field_type, FieldType::CrossRef | FieldType::Date | FieldType::Path))
+        };
+        Ok(paragraph
+            .field_ranges
+            .iter()
+            .filter(|range| is_code(paragraph.controls.get(range.control_idx)))
+            .map(|range| (range.start_char_idx, range.end_char_idx))
+            .collect())
+    }
+
+    fn fields_with_address(
+        &self,
+        target: &HyperlinkTarget,
+        address: impl Fn(&Field) -> Option<(String, Option<String>)>,
     ) -> Result<Vec<HyperlinkInfo>, HwpError> {
         let p = self.hyperlink_paragraph(target)?;
         Ok(p.field_ranges
@@ -64,7 +111,8 @@ impl DocumentCore {
                 let Control::Field(field) = p.controls.get(range.control_idx)? else {
                     return None;
                 };
-                (field.field_type == FieldType::Hyperlink).then(|| HyperlinkInfo {
+                let (uri, bookmark) = address(field)?;
+                Some(HyperlinkInfo {
                     field_id: field.field_id,
                     start: range.start_char_idx,
                     end: range.end_char_idx,
@@ -74,8 +122,8 @@ impl DocumentCore {
                         .skip(range.start_char_idx)
                         .take(range.end_char_idx.saturating_sub(range.start_char_idx))
                         .collect(),
-                    uri: command_uri(&field.command),
-                    bookmark: command_bookmark(&field.command),
+                    uri,
+                    bookmark,
                 })
             })
             .collect())

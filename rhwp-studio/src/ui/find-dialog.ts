@@ -1,8 +1,13 @@
 import type { CommandServices } from '@/command/types';
-import type { DocumentPosition, SearchResult, ReplaceResult, ReplaceAllResult } from '@/core/types';
+import type { DocumentPosition, SearchResult, ReplaceResult } from '@/core/types';
+import { FIND_OPTIONS, lastFind, replaceEach, type FindOptions } from '../core/find-text.ts';
 
 import { t } from '../i18n/index.ts';
 export type FindMode = 'find' | 'replace';
+
+/** How to write the text for an option. The name alone does not say it. */
+export const hintOf = (option: keyof FindOptions): string =>
+  option === 'severalWords' ? t('ui.findPanel.severalWords.tooltip') : option === 'wildcards' ? t('ui.findPanel.wildcards.tooltip') : '';
 
 /**
  * [#3865] 검색 히트로 커서를 옮기고 매치를 선택 표시한다.
@@ -70,9 +75,6 @@ export function navigateToSearchHit(ih: ReturnType<CommandServices['getInputHand
  * ModalDialog와 달리 편집 영역 조작이 가능하도록 overlay를 사용하지 않는다.
  */
 export class FindDialog {
-  static lastQuery = '';
-  static lastCaseSensitive = false;
-
   private _open = false;
   private mode: FindMode;
   private services: CommandServices;
@@ -80,7 +82,6 @@ export class FindDialog {
   private wrap!: HTMLDivElement;
   private queryInput!: HTMLInputElement;
   private replaceInput!: HTMLInputElement;
-  private caseSensitiveCheck!: HTMLInputElement;
   private replaceRow!: HTMLDivElement;
   private replaceButtonRow!: HTMLDivElement;
   private matchCountLabel!: HTMLSpanElement;
@@ -110,8 +111,7 @@ export class FindDialog {
     this._open = true;
     this.build();
     document.body.appendChild(this.wrap);
-    this.queryInput.value = FindDialog.lastQuery;
-    this.caseSensitiveCheck.checked = FindDialog.lastCaseSensitive;
+    this.queryInput.value = lastFind.query;
     this.applyMode();
     this.installKeyCaptureHandler();
     // [Task #2339] undo/redo 로 문서가 되돌려지면 currentHit(sec/para/charOffset)이 stale 이
@@ -168,8 +168,7 @@ export class FindDialog {
 
   /** The panel at the right has a list of all results. */
   private showAll(): void {
-    FindDialog.lastQuery = this.queryInput.value;
-    FindDialog.lastCaseSensitive = this.caseSensitiveCheck.checked;
+    lastFind.query = this.queryInput.value;
     this.hide();
     for (const open of [false, true]) this.services.eventBus.emit('side-panel-toggle', 'find', open);
   }
@@ -247,28 +246,29 @@ export class FindDialog {
     this.replaceRow.appendChild(this.replaceInput);
     body.appendChild(this.replaceRow);
 
-    // 옵션 행
     const optRow = document.createElement('div');
-    optRow.className = 'find-dialog-row';
-    this.caseSensitiveCheck = document.createElement('input');
-    this.caseSensitiveCheck.type = 'checkbox';
-    this.caseSensitiveCheck.id = 'find-case-sensitive';
-    this.caseSensitiveCheck.addEventListener('change', () => {
-      this.currentHit = null;
-      this.searchedQuery = null;
-      this.clearMatchCount();
-      this.statusLabel.textContent = '';
-    });
-    const caseLabel = document.createElement('label');
-    caseLabel.htmlFor = 'find-case-sensitive';
-    caseLabel.textContent = t('dialog.find.caseLabel.text');
-    optRow.appendChild(this.caseSensitiveCheck);
-    optRow.appendChild(caseLabel);
+    optRow.className = 'find-dialog-row find-dialog-options';
+    for (const name of FIND_OPTIONS) {
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.dataset.option = name;
+      check.checked = lastFind.options[name];
+      check.addEventListener('change', () => {
+        lastFind.options[name] = check.checked;
+        this.currentHit = null;
+        this.searchedQuery = null;
+        this.clearMatchCount();
+        this.statusLabel.textContent = '';
+      });
+      const label = document.createElement('label');
+      label.append(check, t(`ui.findPanel.${name}`));
+      label.title = hintOf(name);
+      optRow.append(label);
+    }
 
     this.matchCountLabel = document.createElement('span');
     this.matchCountLabel.className = 'find-dialog-match-count';
     this.matchCountLabel.hidden = true;
-    optRow.appendChild(this.matchCountLabel);
 
     this.statusLabel = document.createElement('span');
     this.statusLabel.className = 'find-dialog-status';
@@ -276,7 +276,7 @@ export class FindDialog {
     body.appendChild(optRow);
     const statusRow = document.createElement('div');
     statusRow.className = 'find-dialog-status-row';
-    statusRow.appendChild(this.statusLabel);
+    statusRow.append(this.statusLabel, this.matchCountLabel);
     body.appendChild(statusRow);
 
     this.wrap.appendChild(body);
@@ -404,8 +404,7 @@ export class FindDialog {
       return;
     }
 
-    FindDialog.lastQuery = query;
-    FindDialog.lastCaseSensitive = this.caseSensitiveCheck.checked;
+    lastFind.query = query;
     this.searchedQuery = query;
 
     const ih = this.services.getInputHandler();
@@ -425,17 +424,8 @@ export class FindDialog {
     }
 
     const hadHit = Boolean(this.currentHit?.found);
-    const result = this.services.wasm.searchText(
-      query,
-      fromSec,
-      fromPara,
-      fromChar,
-      forward,
-      this.caseSensitiveCheck.checked,
-      // [#3865] 표 셀 안 텍스트도 찾는다. 아래 navigateToHit 이 cellContext 를 셀 좌표로
-      // 옮길 수 있으므로 켤 수 있다 — 못 옮기면 "찾았다는데 화면은 안 움직임"이 된다.
-      true,
-    );
+    const from = { sectionIndex: fromSec, paragraphIndex: fromPara, charOffset: fromChar };
+    const result = this.services.wasm.findNext(query, lastFind.options, from, forward);
 
     if (result.found) {
       this.currentHit = result;
@@ -464,9 +454,8 @@ export class FindDialog {
   private refreshMatchCount(): void {
     const query = this.queryInput.value;
     if (!query) { this.clearMatchCount(); return; }
-    const result = this.services.wasm.searchText(
-      query, 0, 0, 0, true, this.caseSensitiveCheck.checked, true,
-    );
+    const start = { sectionIndex: 0, paragraphIndex: 0, charOffset: 0 };
+    const result = this.services.wasm.findNext(query, lastFind.options, start, true);
     if (!result.found) this.showMatchCount(0);
     else if (typeof result.totalMatchCount === 'number') this.showMatchCount(result.totalMatchCount);
     else this.clearMatchCount();
@@ -544,25 +533,21 @@ export class FindDialog {
 
     // 모두 바꾸기는 문서 전역 치환 — snapshot 으로 기록해야 Ctrl+Z 로
     // 한 번에 되돌릴 수 있다.
-    let result: ReplaceAllResult = { ok: false };
+    let count = 0;
     const ih = this.services.getInputHandler();
     if (ih) {
       ih.executeOperation({ kind: 'snapshot', operationType: 'replaceAll', operation: (wasm) => {
-        result = wasm.replaceAll(query, newText, this.caseSensitiveCheck.checked);
+        count = replaceEach(wasm, query, newText, lastFind.options);
         return ih.getCursorPosition();
       }});
     } else {
-      result = this.services.wasm.replaceAll(
-        query, newText, this.caseSensitiveCheck.checked,
-      );
+      count = replaceEach(this.services.wasm, query, newText, lastFind.options);
       this.services.eventBus.emit('document-changed');
     }
 
-    if (result.ok) {
-      this.statusLabel.textContent = t('dialog.find.statusLabel.text.xf6f3e3', { p1: result.count });
-      this.currentHit = null;
-      this.clearMatchCount();
-    }
+    this.statusLabel.textContent = t('dialog.find.statusLabel.text.xf6f3e3', { p1: count });
+    this.currentHit = null;
+    this.clearMatchCount();
   }
 
   private makeDraggable(handle: HTMLElement): void {

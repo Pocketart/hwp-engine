@@ -88,7 +88,7 @@ export const MUTATING_METHODS: readonly string[] = [
   'insertMemo', 'insertMemoReply', 'updateMemo', 'removeMemo',
   'setFieldValue', 'setFieldValueByName', 'removeFieldAt', 'insertClickHereField',
   'updateClickHereProps', 'setFormValue', 'setFormValueInCell', 'applyFormActionUpdates',
-  'replaceText', 'replaceOne', 'replaceAll', 'replaceAllInNotesHeaders',
+  'replaceText', 'replaceOne', 'replaceAll', 'replaceAllWithOptions',
   'addBookmark', 'addBookmarkIn', 'deleteBookmark', 'renameBookmark', 'addCodeField', 'setMemoShape',
   'createTableOfContents', 'updateTableOfContents', 'insertCrossReference', 'updateCrossReferences',
   'convertTextToTable', 'convertTableToText', 'sortLinesOrRows', 'pasteCells', 'insertDocument',

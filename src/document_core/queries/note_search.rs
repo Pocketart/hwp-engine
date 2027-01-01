@@ -5,7 +5,7 @@
 //! 엉뚱한 본문 글자를 고친다. 그래서 별도 조회로 두고 영역 종류와 경로를 함께 준다.
 
 use super::memo_query::delete_text_at_keeping_memos;
-use super::search_query::find_matches;
+use super::search_pattern::Pattern;
 use crate::document_core::helpers::get_textbox_from_shape;
 use crate::document_core::{header_footer_apply_to_u8, DocumentCore};
 use crate::error::HwpError;
@@ -69,8 +69,7 @@ struct AreaParagraph {
 }
 
 struct AreaSearch<'a> {
-    query: &'a str,
-    case_sensitive: bool,
+    pattern: &'a Pattern<'a>,
     section: usize,
     host: usize,
     path: Vec<(usize, usize, usize)>,
@@ -130,7 +129,7 @@ impl AreaSearch<'_> {
         for (para_idx, para) in paragraphs.iter().enumerate() {
             self.path.push((control_idx, cell_idx, para_idx));
             if let Some(area) = area {
-                let matches = find_matches(&para.text, self.query, self.case_sensitive);
+                let matches = self.pattern.places(&para.text);
                 if !matches.is_empty() {
                     self.found.push(AreaParagraph {
                         section: self.section,
@@ -157,8 +156,12 @@ impl DocumentCore {
     /// 표의 글은 `search_all_text_native` 가 찾으므로 여기에는 없다. 수식 스크립트·바탕쪽·숨은
     /// 설명은 찾지 않는다.
     pub fn search_note_header_text_native(&self, query: &str, case_sensitive: bool) -> String {
-        let hits: Vec<String> = self
-            .find_note_header_paragraphs(query, case_sensitive)
+        let hits = self.note_hits_as_json(&Pattern::letters(query, case_sensitive));
+        format!("[{}]", hits.join(","))
+    }
+
+    pub(crate) fn note_hits_as_json(&self, pattern: &Pattern) -> Vec<String> {
+        self.find_note_header_paragraphs(pattern)
             .iter()
             .flat_map(|found| {
                 let path: Vec<String> = found
@@ -181,8 +184,7 @@ impl DocumentCore {
                     format!("{{{place},\"charOffset\":{offset},\"length\":{length}}}")
                 })
             })
-            .collect();
-        format!("[{}]", hits.join(","))
+            .collect()
     }
 
     /// `search_note_header_text_native` 가 찾는 글을 모두 바꾼다. 본문은 바꾸지 않는다.
@@ -194,8 +196,18 @@ impl DocumentCore {
         new_text: &str,
         case_sensitive: bool,
     ) -> Result<String, HwpError> {
+        let pattern = Pattern::letters(query, case_sensitive);
+        let count = self.replace_pattern_in_notes(&pattern, new_text)?;
+        Ok(format!("{{\"ok\":true,\"count\":{count}}}"))
+    }
+
+    pub(crate) fn replace_pattern_in_notes(
+        &mut self,
+        pattern: &Pattern,
+        new_text: &str,
+    ) -> Result<usize, HwpError> {
         let new_text = normalize_text_newlines(new_text);
-        let found = self.find_note_header_paragraphs(query, case_sensitive);
+        let found = self.find_note_header_paragraphs(pattern);
         let mut count = 0usize;
         // 뒤에서부터 바꾸고 문단마다 바로 줄을 나눈다. 안쪽 문단이 바깥 문단보다 뒤에 있으므로
         // 바깥 문단을 고치며 개체 번호가 달라져도 이미 처리한 경로만 어긋난다.
@@ -226,19 +238,18 @@ impl DocumentCore {
             self.paginate_if_needed();
             self.invalidate_page_tree_cache();
         }
-        Ok(format!("{{\"ok\":true,\"count\":{count}}}"))
+        Ok(count)
     }
 
-    fn find_note_header_paragraphs(&self, query: &str, case_sensitive: bool) -> Vec<AreaParagraph> {
+    fn find_note_header_paragraphs(&self, pattern: &Pattern) -> Vec<AreaParagraph> {
         let mut search = AreaSearch {
-            query,
-            case_sensitive,
+            pattern,
             section: 0,
             host: 0,
             path: Vec::new(),
             found: Vec::new(),
         };
-        if query.is_empty() {
+        if pattern.is_empty() {
             return search.found;
         }
         for (section_idx, section) in self.document.sections.iter().enumerate() {

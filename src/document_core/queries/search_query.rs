@@ -8,6 +8,8 @@ use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::paragraph::normalize_text_newlines;
 
+use super::search_pattern::{Pattern, SearchOptions};
+
 /// 병적으로 깊은 중첩(손상/악의적 문서)에서 순회가 스택을 태우지 않게 하는 상한.
 /// `grep` / `table_extract::MAX_NEST_DEPTH` / `explain` / `hidden_text` / `chart_extract` 와
 /// 같은 값 — 깊이 0..=7 만 방문한다. 검색과 grep 이 서로 다른 깊이를 보면 "grep 은 찾는데
@@ -186,11 +188,10 @@ fn push_container_hits(
     para_idx: usize,
     cell: Option<&CellHit>,
     is_text_box: bool,
-    query: &str,
-    case_sensitive: bool,
+    pattern: &Pattern,
     results: &mut Vec<SearchHit>,
 ) {
-    for (offset, length) in find_in_text(&container.text, query, case_sensitive) {
+    for (offset, length) in pattern.places(&container.text) {
         results.push(SearchHit {
             sec: sec_idx,
             para: para_idx,
@@ -206,7 +207,7 @@ fn push_container_hits(
     // 별도 equation_control 로 표시해 커서 이동 대상에서는 제외한다.
     for (equation_index, control) in container.controls.iter().enumerate() {
         if let Control::Equation(equation) = control {
-            for (offset, length) in find_in_text(&equation.script, query, case_sensitive) {
+            for (offset, length) in pattern.places(&equation.script) {
                 results.push(SearchHit {
                     sec: sec_idx,
                     para: para_idx,
@@ -235,8 +236,7 @@ fn search_nested_controls(
     sec_idx: usize,
     parent_para: usize,
     prefix: &mut Vec<(usize, usize, usize)>,
-    query: &str,
-    case_sensitive: bool,
+    pattern: &Pattern,
     results: &mut Vec<SearchHit>,
 ) {
     if prefix.len() >= MAX_NEST_DEPTH {
@@ -259,8 +259,7 @@ fn search_nested_controls(
                             parent_para,
                             Some(&hit),
                             false,
-                            query,
-                            case_sensitive,
+                            pattern,
                             results,
                         );
                         search_nested_controls(
@@ -268,8 +267,7 @@ fn search_nested_controls(
                             sec_idx,
                             parent_para,
                             prefix,
-                            query,
-                            case_sensitive,
+                            pattern,
                             results,
                         );
                         prefix.pop();
@@ -291,8 +289,7 @@ fn search_nested_controls(
                             parent_para,
                             Some(&hit),
                             true,
-                            query,
-                            case_sensitive,
+                            pattern,
                             results,
                         );
                         search_nested_controls(
@@ -300,8 +297,7 @@ fn search_nested_controls(
                             sec_idx,
                             parent_para,
                             prefix,
-                            query,
-                            case_sensitive,
+                            pattern,
                             results,
                         );
                         prefix.pop();
@@ -314,34 +310,17 @@ fn search_nested_controls(
 }
 
 /// 문서 전체를 순회하며 query와 일치하는 모든 위치를 반환
-fn search_all(doc: &DocumentCore, query: &str, case_sensitive: bool) -> Vec<SearchHit> {
+fn search_all(doc: &DocumentCore, pattern: &Pattern) -> Vec<SearchHit> {
     let mut results = vec![];
 
     for (sec_idx, section) in doc.document.sections.iter().enumerate() {
         for (para_idx, para) in section.paragraphs.iter().enumerate() {
             // 본문 문단 (자신의 텍스트 + 수식)
-            push_container_hits(
-                para,
-                sec_idx,
-                para_idx,
-                None,
-                false,
-                query,
-                case_sensitive,
-                &mut results,
-            );
+            push_container_hits(para, sec_idx, para_idx, None, false, pattern, &mut results);
 
             // 표 셀·글상자 — 중첩 표까지 내려간다
             let mut prefix = Vec::new();
-            search_nested_controls(
-                para,
-                sec_idx,
-                para_idx,
-                &mut prefix,
-                query,
-                case_sensitive,
-                &mut results,
-            );
+            search_nested_controls(para, sec_idx, para_idx, &mut prefix, pattern, &mut results);
         }
     }
     results
@@ -366,14 +345,35 @@ impl DocumentCore {
         case_sensitive: bool,
         include_cells: bool,
     ) -> Result<String, HwpError> {
-        if query.is_empty() {
-            return Ok(r#"{"found":false}"#.to_string());
-        }
+        let pattern = Pattern::letters(query, case_sensitive);
+        let from = (from_sec, from_para, from_char);
+        Ok(self.next_place(&pattern, from, forward, include_cells))
+    }
 
-        let all_hits = search_all(self, query, case_sensitive);
-        if all_hits.is_empty() {
-            return Ok(r#"{"found":false}"#.to_string());
+    /// The next place, or the one before, with the options of `찾기`. `from` is the section, the paragraph and the letter.
+    /// The answer has the form of `search_text_native` with the cells of tables.
+    pub fn find_next_native(
+        &self,
+        query: &str,
+        options: SearchOptions,
+        from: (usize, usize, usize),
+        forward: bool,
+    ) -> String {
+        self.next_place(&Pattern::new(query, options), from, forward, true)
+    }
+
+    fn next_place(
+        &self,
+        pattern: &Pattern,
+        (from_sec, from_para, from_char): (usize, usize, usize),
+        forward: bool,
+        include_cells: bool,
+    ) -> String {
+        let none = r#"{"found":false}"#.to_string();
+        if pattern.is_empty() {
+            return none;
         }
+        let all_hits = search_all(self, pattern);
 
         // [#3865] 표 셀 안에만 있는 단어가 "결과 없음"으로 나오던 원인이 이 필터였다.
         // 종전 주석의 사유는 "커서 이동 불가"였지만, 그 뒤 편집기가 셀 좌표를 다루게 되어
@@ -410,7 +410,7 @@ impl DocumentCore {
                 .collect()
         };
         if body_hits.is_empty() {
-            return Ok(r#"{"found":false}"#.to_string());
+            return none;
         }
         let total_match_count = body_hits.len();
 
@@ -421,8 +421,8 @@ impl DocumentCore {
                     || (h.sec == from_sec && h.para == from_para && h.char_offset > from_char)
             });
             match after {
-                Some(h) => Ok(format_search_hit(h, false, total_match_count)),
-                None => Ok(format_search_hit(body_hits[0], true, total_match_count)),
+                Some(h) => format_search_hit(h, false, total_match_count),
+                None => format_search_hit(body_hits[0], true, total_match_count),
             }
         } else {
             let before = body_hits.iter().rev().find(|h| {
@@ -431,12 +431,8 @@ impl DocumentCore {
                     || (h.sec == from_sec && h.para == from_para && h.char_offset < from_char)
             });
             match before {
-                Some(h) => Ok(format_search_hit(h, false, total_match_count)),
-                None => Ok(format_search_hit(
-                    body_hits[body_hits.len() - 1],
-                    true,
-                    total_match_count,
-                )),
+                Some(h) => format_search_hit(h, false, total_match_count),
+                None => format_search_hit(body_hits[body_hits.len() - 1], true, total_match_count),
             }
         }
     }
@@ -453,14 +449,36 @@ impl DocumentCore {
         case_sensitive: bool,
         include_cells: bool,
     ) -> Result<String, HwpError> {
-        if query.is_empty() {
-            return Ok("[]".to_string());
-        }
+        let hits = self.hits_as_json(&Pattern::letters(query, case_sensitive), include_cells);
+        Ok(format!("[{}]", hits.join(",")))
+    }
 
-        let all_hits = search_all(self, query, case_sensitive);
-        if all_hits.is_empty() {
-            return Ok("[]".to_string());
+    /// Finds all places with the options of `찾기`, in the text and in its tables. Then come those in notes, headers and
+    /// footers, as in `search_note_header_text_native`.
+    pub fn find_all_native(&self, query: &str, options: SearchOptions) -> String {
+        let pattern = Pattern::new(query, options);
+        let mut hits = self.hits_as_json(&pattern, true);
+        hits.extend(self.note_hits_as_json(&pattern));
+        format!("[{}]", hits.join(","))
+    }
+
+    /// Replaces all places of `find_all_native`. Returns their number.
+    pub fn replace_all_with_options_native(
+        &mut self,
+        query: &str,
+        new_text: &str,
+        options: SearchOptions,
+    ) -> Result<usize, HwpError> {
+        let pattern = Pattern::new(query, options);
+        let in_text = self.replace_pattern(&pattern, new_text, None)?;
+        Ok(in_text + self.replace_pattern_in_notes(&pattern, new_text)?)
+    }
+
+    fn hits_as_json(&self, pattern: &Pattern, include_cells: bool) -> Vec<String> {
+        if pattern.is_empty() {
+            return Vec::new();
         }
+        let all_hits = search_all(self, pattern);
 
         let hits: Vec<&SearchHit> = if include_cells {
             all_hits.iter().collect()
@@ -487,7 +505,7 @@ impl DocumentCore {
             ));
         }
 
-        Ok(format!("[{}]", json_parts.join(",")))
+        json_parts
     }
 
     /// 텍스트 치환 (단일)
@@ -583,14 +601,25 @@ impl DocumentCore {
         case_sensitive: bool,
         occurrence: Option<usize>,
     ) -> Result<String, HwpError> {
+        let pattern = Pattern::letters(query, case_sensitive);
+        let count = self.replace_pattern(&pattern, new_text, occurrence)?;
+        Ok(format!("{{\"ok\":true,\"count\":{}}}", count))
+    }
+
+    fn replace_pattern(
+        &mut self,
+        pattern: &Pattern,
+        new_text: &str,
+        occurrence: Option<usize>,
+    ) -> Result<usize, HwpError> {
         let normalized = normalize_text_newlines(new_text);
         let new_text = normalized.as_ref();
-        if query.is_empty() {
-            return Ok(r#"{"ok":true,"count":0}"#.to_string());
+        if pattern.is_empty() {
+            return Ok(0);
         }
 
         // 모든 매치를 찾되, 역순으로 치환 (오프셋 변동 방지)
-        let mut all_hits = search_all(self, query, case_sensitive);
+        let mut all_hits = search_all(self, pattern);
         if let Some(n) = occurrence {
             // 문서 순서 k번째 하나만 남긴다. 범위를 벗어나면 count 0 (판정은 데이터).
             all_hits = match all_hits.into_iter().nth(n) {
@@ -787,7 +816,7 @@ impl DocumentCore {
             }
         }
 
-        Ok(format!("{{\"ok\":true,\"count\":{}}}", count))
+        Ok(count)
     }
 
     /// 글로벌 쪽 번호에 해당하는 첫 번째 문단 위치를 반환

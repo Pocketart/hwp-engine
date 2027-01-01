@@ -86,6 +86,7 @@ pub use commands::{
     check_picture_props, check_shape_props, ComposeHost, ControlCode, TableColumnWidths,
     TableCreationOptions,
 };
+pub use queries::search_pattern::SearchOptions;
 pub mod converters;
 mod html_entities;
 pub(crate) mod html_table_import;

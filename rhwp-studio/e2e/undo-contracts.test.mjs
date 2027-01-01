@@ -258,7 +258,7 @@ runTest('편집 undo 계약 실동작 (Task #2301)', async ({ page }) => {
       const inputs = [...document.querySelectorAll('.find-dialog-input')];
       inputs[0].value = query;
       inputs[1].value = 'Z';
-      document.querySelector('#find-case-sensitive').checked = false;
+      document.querySelector('[data-option="caseSensitive"]').checked = false;
       const button = [...document.querySelectorAll('.find-dialog button, .dialog-btn')]
         .find(b => b.offsetParent !== null && b.textContent.trim() === '모두 바꾸기');
       if (!button) throw new Error('모두 바꾸기 버튼을 찾지 못함');

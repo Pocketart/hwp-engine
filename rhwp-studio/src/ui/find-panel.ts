@@ -5,9 +5,9 @@
  */
 import type { CommandServices } from '@/command/types';
 import type { PluginSidePanelSpec } from '@/plugin/types';
-import { canReplaceOne, excerptOf, findAll, replaceEach, replaceHit, samePlace, type FindOptions, type Hit } from '../core/find-text.ts';
+import { canReplaceOne, excerptOf, FIND_OPTIONS, findAll, lastFind, replaceEach, replaceHit, samePlace, type Hit } from '../core/find-text.ts';
 import { readSelectionText } from '../plugin/selection-text.ts';
-import { FindDialog, navigateToSearchHit } from './find-dialog.ts';
+import { hintOf, navigateToSearchHit } from './find-dialog.ts';
 import { livePanel } from './live-panel.ts';
 import { checkField, make, textField } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
@@ -24,7 +24,7 @@ const MAX_SELECTION = 80;
 
 export function findPanel(services: CommandServices, dispatch: (command: string) => void): PluginSidePanelSpec {
   const { wasm, eventBus } = services;
-  const options: FindOptions = { caseSensitive: false, wholeWord: false };
+  const { options } = lastFind;
   let query = '';
   let replacement = '';
   let hits: Hit[] = [];
@@ -43,8 +43,8 @@ export function findPanel(services: CommandServices, dispatch: (command: string)
       const what = textField({ label: t('ui.findPanel.query'), onChange: (text) => { query = text; message = ''; later(TYPING_PAUSE_MS); } });
       const by = textField({ label: t('ui.findPanel.replacement'), onChange: (text) => { replacement = text; } });
       const field = what.element.querySelector('input')!;
-      const caseSensitive = checkField({ label: t('ui.findPanel.caseSensitive'), onChange: (on) => { options.caseSensitive = on; search(); } });
-      const wholeWord = checkField({ label: t('ui.findPanel.wholeWord'), onChange: (on) => { options.wholeWord = on; search(); } });
+      const choices = FIND_OPTIONS.map((name) => ({ name, ...checkField({ label: t(`ui.findPanel.${name}`), onChange: (on) => { options[name] = on; search(); } }) }));
+      for (const { name, element } of choices) element.title = hintOf(name);
       const button = (key: string, run: () => void): HTMLButtonElement => {
         const element = make('button', 'sp-button', t(`ui.findPanel.${key}`));
         element.type = 'button';
@@ -62,7 +62,7 @@ export function findPanel(services: CommandServices, dispatch: (command: string)
       const list = make('div', 'sp-results');
       const more = button('more', () => { draw(shown + PAGE_OF_RESULTS); });
       const form = make('div', 'sp-find');
-      form.append(what.element, by.element, caseSensitive.element, wholeWord.element, buttons, status);
+      form.append(what.element, by.element, ...choices.map((one) => one.element), buttons, status);
       const body = make('div', 'sp-body');
       body.append(list, more);
 
@@ -75,8 +75,7 @@ export function findPanel(services: CommandServices, dispatch: (command: string)
         try { hits = findAll(wasm, query, options); } catch (error) { console.warn('[find-panel]', error); hits = []; }
         // The number of the last replacement is no longer true after an undo or with another option.
         if (hits.length !== before) message = '';
-        FindDialog.lastQuery = query;
-        FindDialog.lastCaseSensitive = options.caseSensitive;
+        lastFind.query = query;
         current = kept ? hits.findIndex((hit) => samePlace(hit, kept) && hit.charOffset === kept.charOffset) : -1;
         draw(PAGE_OF_RESULTS);
       };
@@ -209,11 +208,10 @@ export function findPanel(services: CommandServices, dispatch: (command: string)
           open = true;
           const range = services.getInputHandler()?.getSelection();
           const selected = (range && readSelectionText(wasm, range.start, range.end, MAX_SELECTION)) || undefined;
-          const start = selected && !selected.truncated && selected.text && !selected.text.includes('\n') ? selected.text : query || FindDialog.lastQuery;
+          const start = selected && !selected.truncated && selected.text && !selected.text.includes('\n') ? selected.text : query || lastFind.query;
           query = start;
-          options.caseSensitive ||= FindDialog.lastCaseSensitive;
           what.set(start);
-          caseSensitive.set(options.caseSensitive);
+          for (const one of choices) one.set(options[one.name]);
           search();
           field.focus();
           field.select();

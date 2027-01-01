@@ -5138,16 +5138,6 @@ export class WasmBridge {
 
   // ── 검색/치환 API ──
 
-  /**
-   * [#3865] includeCells 를 켜면 표 셀 안의 일반 텍스트 매치도 돌려준다. 그 결과에는
-   * cellContext 가 실리므로 호출자는 셀 좌표로 커서를 옮길 수 있어야 한다.
-   * 기본값은 종전대로 본문만 — 셀 이동을 못 하는 호출자가 무회귀로 남는다.
-   */
-  searchText(query: string, fromSec: number, fromPara: number, fromChar: number, forward: boolean, caseSensitive: boolean, includeCells: boolean = false): import('./types').SearchResult {
-    if (!this.doc || typeof (this.doc as any).searchText !== 'function') return { found: false };
-    return JSON.parse((this.doc as any).searchText(query, fromSec, fromPara, fromChar, forward, caseSensitive, includeCells));
-  }
-
   searchAllText(query: string, caseSensitive: boolean, includeCells: boolean = false): import('./types').SearchHit[] {
     if (!this.doc || typeof (this.doc as any).searchAllText !== 'function') return [];
     return JSON.parse((this.doc as any).searchAllText(query, caseSensitive, includeCells));
@@ -5168,8 +5158,19 @@ export class WasmBridge {
     return this.doc ? JSON.parse(this.doc.searchNoteHeaderText(query, caseSensitive)) : [];
   }
 
-  replaceAllInNotesHeaders(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceAllResult {
-    return this.doc ? JSON.parse(this.doc.replaceAllInNotesHeaders(query, newText, caseSensitive)) : { ok: false };
+  /** All places with the options of `찾기`: first those of the text, then those of notes, headers and footers. */
+  findAll(query: string, options: import('./find-text').FindOptions): import('./find-text').Hit[] {
+    return this.doc ? JSON.parse(this.doc.findAll(query, JSON.stringify(options))) : [];
+  }
+
+  /** The next place in the text and in its tables, or the one before. */
+  findNext(query: string, options: import('./find-text').FindOptions, from: { sectionIndex: number; paragraphIndex: number; charOffset: number }, forward: boolean): import('./types').SearchResult {
+    return this.doc ? JSON.parse(this.doc.findNext(query, JSON.stringify(options), from.sectionIndex, from.paragraphIndex, from.charOffset, forward)) : { found: false };
+  }
+
+  /** Replaces all places of `findAll`. Returns their number. */
+  replaceAllWithOptions(query: string, newText: string, options: import('./find-text').FindOptions): number {
+    return this.doc ? this.doc.replaceAllWithOptions(query, newText, JSON.stringify(options)) : 0;
   }
 
   replaceAll(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceAllResult {

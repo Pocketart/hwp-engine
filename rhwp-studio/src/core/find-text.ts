@@ -5,14 +5,16 @@ import type { CellPathEntry, SearchHit } from './types';
 /** A place in a note, a header or a footer. The engine has another function for these. */
 export interface NoteHit { area: 'footnote' | 'endnote' | 'header' | 'footer'; sec: number; para: number; cellPath: CellPathEntry[]; charOffset: number; length: number }
 export type Hit = (SearchHit & { area?: undefined }) | NoteHit;
-export interface FindOptions { caseSensitive: boolean; wholeWord: boolean }
+/** The options of `찾기`. The engine knows them under these names. */
+export const FIND_OPTIONS = ['caseSensitive', 'wholeWord', 'severalWords', 'ignoreSpaces', 'wildcards'] as const;
+export type FindOptions = Record<(typeof FIND_OPTIONS)[number], boolean>;
+/** The last text to find. The window, the panel and the keys for the next result have it in common. */
+export const lastFind = { query: '', options: Object.fromEntries(FIND_OPTIONS.map((one) => [one, false])) as FindOptions };
 /** The text around a result: before it, the result, and after it. */
 export type Excerpt = [string, string, string];
 
 const BEFORE = 24;
 const AFTER = 60;
-/** A letter of a word. In Korean, a particle belongs to the word: `문서` is no whole word in `문서를`. */
-const WORD = /[\p{L}\p{N}_]/u;
 
 const pathOf = (hit: Hit): CellPathEntry[] | undefined => {
   if (hit.cellPath?.length) return hit.cellPath;
@@ -40,20 +42,8 @@ export function excerptOf(wasm: WasmBridge, hit: Hit, query: string): Excerpt {
   return [(start > 0 ? '…' : '') + text.slice(0, at).join('').trimStart(), text.slice(at, at + hit.length).join(''), text.slice(at + hit.length).join('')];
 }
 
-/** Has the place no letter at both sides? */
-function isWholeWord(wasm: WasmBridge, hit: Hit): boolean {
-  const start = Math.max(0, hit.charOffset - 1);
-  const text = [...textAt(wasm, hit, start, hit.charOffset - start + hit.length + 1)];
-  const [before, after] = [hit.charOffset > 0 ? text[0] : '', text[hit.charOffset - start + hit.length] ?? ''];
-  return !WORD.test(before) && !WORD.test(after);
-}
-
 /** The places in the text and in its tables come first, then those in notes, headers and footers. */
-export function findAll(wasm: WasmBridge, query: string, { caseSensitive, wholeWord }: FindOptions): Hit[] {
-  if (!query) return [];
-  const hits: Hit[] = [...wasm.searchAllText(query, caseSensitive, true), ...wasm.searchNoteHeaderText(query, caseSensitive)];
-  return wholeWord ? hits.filter((hit) => isWholeWord(wasm, hit)) : hits;
-}
+export const findAll = (wasm: WasmBridge, query: string, options: FindOptions): Hit[] => (query ? wasm.findAll(query, options) : []);
 
 /** Can one place change alone? The engine changes notes and headers only all together. */
 export const canReplaceOne = (hit: Hit): boolean => !hit.area && hit.equationControl === undefined;
@@ -67,11 +57,5 @@ export function replaceHit(wasm: WasmBridge, hit: Hit, text: string): void {
   wasm.deleteTextInCellByPath(hit.sec, hit.para, place, hit.charOffset, hit.length);
 }
 
-/** Changes all places, and returns their number. Whole words of notes and headers stay. */
-export function replaceEach(wasm: WasmBridge, query: string, text: string, { caseSensitive, wholeWord }: FindOptions): number {
-  if (!wholeWord) return (wasm.replaceAll(query, text, caseSensitive).count ?? 0) + (wasm.replaceAllInNotesHeaders(query, text, caseSensitive).count ?? 0);
-  // From the last place to the first one, so that no change moves a place that is still to come.
-  const hits = findAll(wasm, query, { caseSensitive, wholeWord }).filter(canReplaceOne).reverse();
-  for (const hit of hits) replaceHit(wasm, hit, text);
-  return hits.length;
-}
+/** Changes all places, and returns their number. */
+export const replaceEach = (wasm: WasmBridge, query: string, text: string, options: FindOptions): number => wasm.replaceAllWithOptions(query, text, options);

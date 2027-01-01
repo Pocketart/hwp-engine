@@ -265,10 +265,12 @@ fn in_a_report(ways: &[&str]) {
     for how in ways {
         let mut doc = open(REPORT);
         let (notes, target) = (([0, 885, 0], [0, 0, 2, 1]), [0, 1136, 0]);
-        paste(how, &mut doc, Pages::Count, notes, (target, 4), how, None);
+        let name = format!("notes, {how}");
+        paste(&name, &mut doc, Pages::Count, notes, (target, 4), how, None);
         let (pictures, target) = (([0, 222, 0], [0, 0, 1, 1]), [0, 866, 0]);
+        let name = format!("pictures, {how}");
         paste(
-            how,
+            &name,
             &mut doc,
             Pages::Count,
             pictures,

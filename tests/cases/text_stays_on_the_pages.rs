@@ -1,11 +1,14 @@
-//! After an edit, each letter of the document is on a page.
+//! After an edit, each letter, number and object of the document is on a page.
+//!
+//! `tests/fixtures/text_stays_on_the_pages.tsv` has the faults of today. This list can only become shorter.
 //!
 //! `cargo run --release --example edits -- lost 5 samples` makes more edits at more places.
 #![cfg(not(target_arch = "wasm32"))]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use lost_letters::{hidden, make, more, out_of_sight, places, where_hidden, Edit};
+use lost_letters::{hidden, make, more, places, where_hidden, Edit};
 use rhwp::DocumentCore;
 
 #[path = "../../measure/lost_letters.rs"]
@@ -42,7 +45,7 @@ fn check_below_empty_lines(path: &str, lines: usize) {
         doc.split_paragraph_native(0, first, 0, None).unwrap();
     }
     let lost = more(&before, &hidden(&doc, true));
-    assert_eq!(lost, 0, "{path}: {:?}", out_of_sight(&doc));
+    assert_eq!(lost, 0, "{path}: {:?}", where_hidden(&doc));
 }
 
 /// The layout gave no place to the text of a paragraph with a table, when the paragraph got other lines.
@@ -75,11 +78,14 @@ fn the_last_line_of_a_divided_paragraph() {
     check("samples/추진일정.hwpx", Edit::Return, (0, 0), &[]);
 }
 
-/// A page showed fewer lines of a paragraph than the layout gave to it.
+/// A page showed fewer lines of a paragraph than the layout gave to it. The column is narrower than a letter, so its
+/// letters are on the page but not visible.
 #[test]
 fn a_paragraph_beside_an_object_of_the_page_before() {
-    let lane = "samples/issue10166/square_ole_right_lane.hwp";
-    check(lane, Edit::CellWords, (0, 7), &[(0, 1, 0)]);
+    let mut doc = open("samples/issue10166/square_ole_right_lane.hwp");
+    let before = hidden(&doc, false);
+    make(&mut doc, Edit::CellWords, &(0, 7, vec![(0, 1, 0)])).unwrap();
+    assert_eq!(more(&before, &hidden(&doc, false)), 0);
 }
 
 /// The layout did not look for footnotes in a text box that is in a cell.
@@ -155,45 +161,9 @@ const WORDS: &str = "가나다라마바사아자차카타파하 ";
 const PAGES: u32 = 3;
 const BYTES: u64 = 300_000;
 
-/// What still goes wrong after these edits, and in which documents. FORK.md has a row for each of them.
-const KNOWN: [(&str, &[&str]); 4] = [
-    (
-        "a form with one table as high as the page goes below the paper",
-        &[
-            "hwp3-table-cell-order.hwp",
-            "issue4599/36374873_night_guard_log.hwpx",
-            "issue7216/tall_table_before.hwpx",
-            "issue8692/tax_source_ledger_form.hwp",
-            "pr9349-cell-floats/photo-a5-height.hwp",
-            "task2070/hy_ladder3.hwpx",
-        ],
-    ),
-    (
-        "some tables of one paragraph move to the next page, and one of them goes above it",
-        &["issue-986-receipt.hwp"],
-    ),
-    (
-        "text goes out of a cell or a page that keeps its height",
-        &[
-            "issue10142/donghae_collection_deferral_notice.hwp",
-            "issue2020/passport_application_lawgo.hwp",
-            "issue3587/d-cost-textbox-derived.hwpx",
-            "issue8573/whitespace-host-negative-offset-table.hwp",
-            "issue8573/whitespace-host-two-tables-negative-offset.hwp",
-            "issue8782/stored_field_line_table.hwpx",
-            "legacy_chart_auto_axis/customs_trade_auto_axis_combo_chart.hwp",
-            "table-in-tbox.hwp",
-            "task2097/3023771_wichokjang.hwpx",
-        ],
-    ),
-    (
-        "text to table: tables in tables in a cell, and the cell is longer than a page",
-        &[
-            "opengov/36382399_결재문서본문_일반지출결의서_기간제 소블록 세척 작업용품 구매.hwpx",
-            "issue1858_paper_anchor_float_stack.hwpx",
-        ],
-    ),
-];
+/// A document, the things that nobody can see after the edits, and the things that are on no page after text to table.
+/// FORK.md tells why.
+const KNOWN: &str = "tests/fixtures/text_stays_on_the_pages.tsv";
 
 fn documents(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(folder).unwrap() {
@@ -202,7 +172,6 @@ fn documents(folder: &Path, found: &mut Vec<PathBuf>) {
             documents(&path, found);
         } else if matches!(path.extension(), Some(kind) if kind == "hwp" || kind == "hwpx")
             && path.metadata().unwrap().len() < BYTES
-            && !(KNOWN.iter()).any(|(_, names)| names.iter().any(|name| path.ends_with(name)))
         {
             found.push(path);
         }
@@ -224,7 +193,16 @@ const EDITS: [(Edit, usize); 8] = [
 fn part(number: usize) {
     let mut found = Vec::new();
     documents(Path::new("samples"), &mut found);
-    let mut faults = Vec::new();
+    let known: BTreeMap<String, [i64; 2]> = std::fs::read_to_string(KNOWN)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let parts: Vec<&str> = line.split('\t').collect();
+            let number = |at: usize| parts[at].parse().unwrap();
+            (parts[0].into(), [number(1), number(2)])
+        })
+        .collect();
+    let (mut rows, mut faults) = (String::new(), Vec::new());
     for path in parts::files_of_part(number, found, |path| path) {
         let Ok(mut doc) = DocumentCore::from_bytes(&std::fs::read(&path).unwrap()) else {
             continue;
@@ -232,6 +210,8 @@ fn part(number: usize) {
         if doc.page_count() > PAGES {
             continue;
         }
+        let name = path.to_str().unwrap();
+        let limit = known.get(name).copied().unwrap_or_default();
         let (seen, on_a_page) = (hidden(&doc, true), hidden(&doc, false));
         let mut made = Vec::new();
         let mut all = |doc: &mut DocumentCore, edit, count| {
@@ -244,18 +224,31 @@ fn part(number: usize) {
         for (edit, count) in EDITS {
             all(&mut doc, edit, count);
         }
-        let mut lost = more(&seen, &hidden(&doc, true));
-        if lost == 0 {
-            // A table in a table can still hide text that is on the page. FORK.md has the cases.
-            all(&mut doc, Edit::TextToTable, 1);
-            lost = more(&on_a_page, &hidden(&doc, false));
+        let edited = more(&seen, &hidden(&doc, true));
+        let mut places = Vec::new();
+        if edited > limit[0] {
+            places = where_hidden(&doc);
         }
-        if lost > 0 {
-            let path = path.display();
-            let places = where_hidden(&doc);
-            faults.push(format!("{path}: {lost} after {made:?}: {places:?}"));
+        // A table in a table can still hide text that is on the page. FORK.md has the cases.
+        all(&mut doc, Edit::TextToTable, 1);
+        let found = [edited, more(&on_a_page, &hidden(&doc, false))];
+        if found[1] > limit[1] {
+            places.extend(where_hidden(&doc));
+        }
+        if found != [0; 2] {
+            rows += &format!("{name}\t{}\t{}\n", found[0], found[1]);
+        }
+        if found[0] > limit[0] || found[1] > limit[1] {
+            faults.push(format!(
+                "{name}: {found:?}, before {limit:?}, after {made:?}: {places:?}"
+            ));
+        } else if limit != [0; 2] && found == [0; 2] {
+            faults.push(format!("{name}: repaired, take its row out of the list"));
         }
     }
+    let folder = Path::new("output/text-stays-on-the-pages");
+    std::fs::create_dir_all(folder).unwrap();
+    std::fs::write(folder.join(format!("{number:02}.tsv")), rows).unwrap();
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }
 

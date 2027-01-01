@@ -4718,6 +4718,12 @@ export class WasmBridge {
     return JSON.parse(this.doc.getObjectCount());
   }
 
+  /** The tables, pictures and shapes of the text, each with its page and its order from back to front. `para` counts through all sections. */
+  getObjectCycle(): { para: number; controlIndex: number; page: number; z: number }[] {
+    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    return JSON.parse(this.doc.getObjectCycle());
+  }
+
   /** All text of the document. A paragraph ends with CR LF. */
   getDocumentText(): string {
     if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
@@ -5130,6 +5136,15 @@ export class WasmBridge {
   replaceOne(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceOneResult {
     if (!this.doc || typeof (this.doc as any).replaceOne !== 'function') return { ok: false };
     return JSON.parse((this.doc as any).replaceOne(query, newText, caseSensitive));
+  }
+
+  /** The places in notes, headers and footers. `searchAllText` has the others. */
+  searchNoteHeaderText(query: string, caseSensitive: boolean): import('./find-text').NoteHit[] {
+    return this.doc ? JSON.parse(this.doc.searchNoteHeaderText(query, caseSensitive)) : [];
+  }
+
+  replaceAllInNotesHeaders(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceAllResult {
+    return this.doc ? JSON.parse(this.doc.replaceAllInNotesHeaders(query, newText, caseSensitive)) : { ok: false };
   }
 
   replaceAll(query: string, newText: string, caseSensitive: boolean): import('./types').ReplaceAllResult {

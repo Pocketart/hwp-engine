@@ -1,4 +1,5 @@
 import type { CommandDef } from './types';
+import { keyLabel } from './hancom-keys.ts';
 
 /** 커맨드 레지스트리: 모든 커맨드 정의를 보관 */
 export class CommandRegistry {
@@ -6,7 +7,8 @@ export class CommandRegistry {
 
   /** 커맨드 등록. 동일 ID 존재 시 덮어쓴다 (확장 오버라이드용) */
   register(def: CommandDef): void {
-    this.commands.set(def.id, def);
+    const shortcutLabel = keyLabel(def.id, def.shortcutLabel);
+    this.commands.set(def.id, shortcutLabel === def.shortcutLabel ? def : { ...def, shortcutLabel });
   }
 
   /** 여러 커맨드를 한번에 등록 */

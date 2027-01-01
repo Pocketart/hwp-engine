@@ -70,7 +70,8 @@ test('each tool is one element, in the row or in the panel', () => {
   const ids = Array.from(toolbar.matchAll(/ id="([^"]+)"/g), (match) => match[1]);
   assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), []);
   const commands = Array.from((row + toolbar.slice(more)).matchAll(/data-cmd="([^"]+)"/g), (match) => match[1]);
-  assert.deepEqual(commands.filter((command, index) => commands.indexOf(command) !== index), []);
+  // The first entry in the menu of the paste button does the same as the button.
+  assert.deepEqual(commands.filter((command, index) => commands.indexOf(command) !== index), ['edit:paste']);
   for (const side of ['left', 'center', 'right', 'justify', 'distribute', 'split']) {
     assert.ok(row.includes(`id="btn-align-${side}"`), `alignment ${side}`);
   }

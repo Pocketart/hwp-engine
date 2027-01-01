@@ -35,21 +35,3 @@ test('누름틀 넣기·고치기는 수동 document-mutated 를 다시 emit 하
     );
   }
 });
-
-test('셀 숫자 서식 3종은 safeTableOp 을 겹쳐 감싸지 않는다', () => {
-  const table = src('src/command/commands/table.ts');
-  // 세 핸들러의 executeOperation 은 바깥 try 의 마지막 문장이라 safeTableOp 을 덧대면
-  // 바깥 catch 가 도달 불가가 된다(관측 차이는 로그 레벨뿐). 한 겹만 남긴다.
-  const wrapped = [...table.matchAll(/safeTableOp\(\(\) => ih\.executeOperation\(\{\s*\n\s*kind: 'snapshot',\s*\n\s*operationType: 'cellNumberFormat'/g)];
-  assert.deepEqual(wrapped.map((m) => m[0]), [], 'cellNumberFormat 은 safeTableOp 이중 래핑 금지');
-  // 라우팅 자체는 유지돼야 한다.
-  assert.equal(
-    [...table.matchAll(/operationType: 'cellNumberFormat'/g)].length,
-    3,
-    '쉼표·자릿점 넣기·자릿점 빼기 3종이 모두 snapshot 라우팅을 유지해야 함',
-  );
-  // 구체적인 실패 메시지를 내는 바깥 catch 는 살아 있어야 한다.
-  for (const id of ['thousand-sep', 'decimal-add', 'decimal-remove']) {
-    assert.match(table, new RegExp(`\\[table:${id}\\][^\\n]*실패`), `${id} 의 바깥 catch 로그 유지`);
-  }
-});

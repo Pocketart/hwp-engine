@@ -10,4 +10,11 @@ export const helpCommands: CommandDef[] = [
     shortcutLabel: 'Ctrl+/',
     execute: (services) => services.eventBus.emit('open-command-search'),
   },
+  {
+    id: 'help:shortcuts',
+    opensDialog: true,
+    label: t('command.help.shortcuts.label'),
+    shortcutLabel: 'F1',
+    execute: (services) => services.eventBus.emit('open-shortcuts'),
+  },
 ];

@@ -48,6 +48,12 @@
 .icon-col-add { mask-image: url('../icons/col-add.svg'); }
 .icon-col-delete { mask-image: url('../icons/col-delete.svg'); }
 .icon-col-left { mask-image: url('../icons/col-left.svg'); }
+.icon-columns { mask-image: url('../icons/columns.svg'); }
+.icon-columns-1 { mask-image: url('../icons/columns-1.svg'); }
+.icon-columns-2 { mask-image: url('../icons/columns-2.svg'); }
+.icon-columns-3 { mask-image: url('../icons/columns-3.svg'); }
+.icon-columns-left { mask-image: url('../icons/columns-left.svg'); }
+.icon-columns-right { mask-image: url('../icons/columns-right.svg'); }
 .icon-comment { mask-image: url('../icons/comment.svg'); }
 .icon-compare { mask-image: url('../icons/compare.svg'); }
 .icon-copy { mask-image: url('../icons/copy.svg'); }
@@ -93,6 +99,8 @@
 .icon-para-mark { mask-image: url('../icons/para-mark.svg'); }
 .icon-para-shape { mask-image: url('../icons/para-shape.svg'); }
 .icon-paste { mask-image: url('../icons/paste.svg'); }
+.icon-paste-match { mask-image: url('../icons/paste-match.svg'); }
+.icon-paste-plain { mask-image: url('../icons/paste-plain.svg'); }
 .icon-pdf { mask-image: url('../icons/pdf.svg'); }
 .icon-plus { mask-image: url('../icons/plus.svg'); }
 .icon-print { mask-image: url('../icons/print.svg'); }

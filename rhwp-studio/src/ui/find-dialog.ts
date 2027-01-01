@@ -1,5 +1,5 @@
 import type { CommandServices } from '@/command/types';
-import type { SearchResult, ReplaceResult, ReplaceAllResult } from '@/core/types';
+import type { DocumentPosition, SearchResult, ReplaceResult, ReplaceAllResult } from '@/core/types';
 
 import { t } from '../i18n/index.ts';
 export type FindMode = 'find' | 'replace';
@@ -17,7 +17,18 @@ export function navigateToSearchHit(ih: ReturnType<CommandServices['getInputHand
   if (!ih || !hit.found) return;
 
   const cell = hit.cellContext;
-  const startPos = cell
+  const path = hit.cellPath;
+  const startPos: DocumentPosition = !cell && path?.length
+    ? {
+        ...path[path.length - 1],
+        sectionIndex: hit.sec!,
+        paragraphIndex: path[path.length - 1].cellParaIndex,
+        charOffset: hit.charOffset!,
+        parentParaIndex: hit.para!,
+        controlIndex: path[0].controlIndex,
+        cellPath: path,
+      }
+    : cell
     ? {
         sectionIndex: hit.sec!,
         paragraphIndex: cell.parentPara,
@@ -36,7 +47,7 @@ export function navigateToSearchHit(ih: ReturnType<CommandServices['getInputHand
 
   // 선택 영역으로 하이라이트: anchor → start, cursor → end
   const cursor = (ih as any).cursor;
-  if (cell) {
+  if (cell || path?.length) {
     // moveCursorTo 의 사전 검증은 본문 좌표만 본다(getCursorRect). 셀 위치를 넘기면
     // 바깥 문단을 검사해 엉뚱하게 거절될 수 있으므로, 셀 매치는 커서를 직접 옮긴다 —
     // rhwpDev.goto 가 이미 쓰는 경로다.
@@ -131,6 +142,8 @@ export class FindDialog {
     this.documentMutationOff?.();
     this.documentMutationOff = null;
     this.wrap?.remove();
+    // The next key belongs to the text again.
+    this.services.getInputHandler()?.focus?.();
   }
 
   focusInput(): void {
@@ -152,6 +165,14 @@ export class FindDialog {
   }
 
   // ── 내부 구현 ──
+
+  /** The panel at the right has a list of all results. */
+  private showAll(): void {
+    FindDialog.lastQuery = this.queryInput.value;
+    FindDialog.lastCaseSensitive = this.caseSensitiveCheck.checked;
+    this.hide();
+    for (const open of [false, true]) this.services.eventBus.emit('side-panel-toggle', 'find', open);
+  }
 
   private build(): void {
     this.wrap = document.createElement('div');
@@ -272,6 +293,7 @@ export class FindDialog {
     nextBtn.setAttribute('aria-label', nextBtn.title);
     btnRow.appendChild(prevBtn);
     btnRow.appendChild(nextBtn);
+    btnRow.appendChild(this.createButton(t('dialog.find.all'), () => this.showAll()));
     this.wrap.appendChild(btnRow);
 
     // 바꾸기 버튼 행

@@ -2,6 +2,7 @@
 import type { CommandDispatcher } from '@/command/dispatcher';
 import type { EventBus } from '@/core/event-bus';
 import { formatShortcutLabel } from '../engine/navigation-keymap.ts';
+import { keysInText } from './direction.ts';
 import { DropDown, moveWithArrows } from './drop-down.ts';
 
 /** The buttons whose state changes with each edit. The dispatcher refuses all others itself. */
@@ -12,8 +13,15 @@ export function initToolbarCommands(
   dispatcher: CommandDispatcher,
   eventBus: EventBus,
   openSearch: (anchor: HTMLElement) => void,
+  columnCommand: () => string | null,
 ): void {
   new DropDown(toolbar.querySelector('#btn-tb-zoom')!.parentElement!);
+  new DropDown(toolbar.querySelector('#paste-dropdown')!);
+  const columns = new DropDown(toolbar.querySelector('#columns-dropdown')!);
+  columns.onOpen = () => {
+    const now = columnCommand();
+    for (const item of columns.panel.querySelectorAll<HTMLElement>('[role="menuitemradio"]')) item.setAttribute('aria-checked', String(item.dataset.cmd === now));
+  };
   const more = new DropDown(toolbar.querySelector('#tb-more')!);
 
   // The selection of the text must stay. Only a text field and a list can take the focus with the mouse.
@@ -37,9 +45,9 @@ export function initToolbarCommands(
     moveWithArrows(toolbar, event, { next: ['ArrowRight'], previous: ['ArrowLeft'] });
   });
 
-  // "Bold (Ctrl+B)" is "Bold (⌘B)" on a Mac, as in the menus.
-  for (const element of toolbar.querySelectorAll<HTMLElement>('[title*="("]')) {
-    element.title = element.title.replace(/\(([^)]+)\)$/, (_, keys: string) => `(${formatShortcutLabel(keys)})`);
+  // "Bold (Ctrl+B)" is "Bold (⌘B)" on a Mac, as in the menus. The top bar has such buttons too. The button for the toolbox writes its own.
+  for (const element of document.querySelectorAll<HTMLElement>('[data-i18n-title][title*="("]:not(#toolbox-basic-toggle)')) {
+    element.title = element.title.replace(/\(([^)]+)\)$/, (_, keys: string) => `(${keysInText(formatShortcutLabel(keys))})`);
   }
 
   const changing = CAN_CHANGE.map((command) => ({ command, button: toolbar.querySelector(`[data-cmd="${command}"]`)! }));

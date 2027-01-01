@@ -11,6 +11,11 @@ export function readingKey(key: string, rightToLeft = isRightToLeft()): string {
   return key === 'ArrowLeft' ? 'ArrowRight' : key === 'ArrowRight' ? 'ArrowLeft' : key;
 }
 
+/** The keys of a shortcut for a tooltip. In a text from right to left, the marks keep their order: `Ctrl+/`. */
+export function keysInText(keys: string, rightToLeft = isRightToLeft()): string {
+  return rightToLeft ? `\u2066${keys}\u2069` : keys;
+}
+
 /** Puts an element with a fixed position at the start of a control, and keeps it in the window. Returns the distance to the edge. */
 export function placeAtStart(element: HTMLElement, control: DOMRect, width: number, edge = 8): number {
   const start = isRightToLeft() ? window.innerWidth - control.right : control.left;

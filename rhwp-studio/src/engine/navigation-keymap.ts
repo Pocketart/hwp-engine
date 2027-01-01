@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.ts';
+
 export type PlatformKind = 'mac' | 'other';
 
 export type NavigationAction =
@@ -124,15 +126,23 @@ export function shouldSuppressUnmappedNavigation(
     (key === 'ArrowLeft' || key === 'ArrowRight');
 }
 
+const MAC_SIGNS = { Ctrl: '⌘', Alt: '⌥', Shift: '⇧' } as const;
+/** The keys with a name of their own on a German, a French or a Spanish keyboard: Strg, Maj, Supr. */
+const KEY_NAMES = /(?<![A-Za-z])(Ctrl|Shift|Alt|Enter|Delete|Insert|PageUp|PageDown)(?![A-Za-z])/g;
+
+/**
+ * The keys of a command as the user sees them: with the names on the keyboard of the language, and with the signs of a Mac there.
+ * The code always has the English names. A text of a catalog can have the names of its language already.
+ */
 export function formatShortcutLabel(
   label: string,
   platform: PlatformKind = detectPlatformKind(),
 ): string {
-  if (platform !== 'mac') return label;
-  // #7281: Mac의 Delete 키는 Backspace이고 fn+Delete가 forward Delete다.
-  if (label === 'Alt+Delete') return '⌥+fn+Delete';
-  return label
-    .replace(/\bCtrl\+/g, '⌘')
-    .replace(/\bAlt\+/g, '⌥')
-    .replace(/\bShift\+/g, '⇧');
+  const own = (keys: string): string => keys.replace(KEY_NAMES, (name) => t(`key.${name}`));
+  if (platform !== 'mac') return own(label);
+  // The key Delete of a Mac erases to the left. With fn it erases to the right, as on other keyboards.
+  if (label === 'Alt+Delete') return own('⌥+fn+Delete');
+  let keys = label;
+  for (const [name, sign] of Object.entries(MAC_SIGNS)) keys = keys.replaceAll(`${name}+`, sign).replaceAll(`${t(`key.${name}`)}+`, sign);
+  return own(keys);
 }

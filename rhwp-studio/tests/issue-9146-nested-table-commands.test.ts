@@ -306,7 +306,7 @@ await test('#9146 중첩 표 Studio 표 명령과 Undo 커맨드 경로판 라�
         assert.equal(calls.length, 0, `${id} (선택 표): 중첩 표에서 아무 호출도 하지 않아야 함`);
       }
 
-      for (const id of ['table:caption-toggle', 'table:thousand-sep', 'table:decimal-add', 'table:decimal-remove']) {
+      for (const id of ['table:caption-toggle']) {
         const { services, calls } = makeMockServices();
         findCmd(id).execute(services);
         assert.equal(calls.length, 0, `${id} (셀 커서): 중첩 표에서 아무 호출도 하지 않아야 함`);

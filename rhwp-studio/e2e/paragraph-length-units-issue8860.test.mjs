@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createNewDocument, moveCursorTo, runTest } from './helpers.mjs';
+import { COMMAND_KEY, createNewDocument, moveCursorTo, runTest } from './helpers.mjs';
 
 async function chord(page, modifier, key) {
   await page.keyboard.down(modifier);
@@ -86,7 +86,7 @@ await runTest('문단 길이의 절대 입력과 CHAR 보존 (#8860)', async ({ 
   await page.evaluate(() => window.__inputHandler.focus());
   await chord(page, 'Control', 'KeyZ');
   await expectSaved(page, [-203, 201, 202, 'ABC']);
-  await chord(page, 'Control', 'KeyY');
+  await chord(page, COMMAND_KEY, 'KeyY');
   await expectSaved(page, [-202, 204, 202, 'ABC']);
   await paragraphDialog(page, { kind: 'normal' });
   await expectSaved(page, [0, 204, 202, 'ABC']);

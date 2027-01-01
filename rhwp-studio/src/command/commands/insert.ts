@@ -193,7 +193,6 @@ export const insertCommands: CommandDef[] = [
     id: 'insert:field',
     opensDialog: true,
     label: t('command.insert.field.label'),
-    shortcutLabel: 'Ctrl+K+E',
     canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
     // 이름·안내문·메모 등을 매개변수로 받으면 대화상자 없이 캐럿 위치에 바로 넣는다.
     runsWithoutDialog: (params) => hasFieldInsertParams(params),
@@ -303,7 +302,7 @@ export const insertCommands: CommandDef[] = [
     opensDialog: true,
     label: t('command.insert.symbols.label'),
     icon: 'icon-symbols',
-    shortcutLabel: 'Alt+F10',
+    shortcutLabel: 'Ctrl+F10',
     canExecute: (ctx) => ctx.hasDocument,
     execute(services) {
       if (!symbolsDialog) {
@@ -445,6 +444,7 @@ export const insertCommands: CommandDef[] = [
   {
     id: 'insert:arrange-front',
     label: t('command.insert.arrangeFront.registryLabel'),
+    shortcutLabel: 'Shift+PageUp',
     canExecute: (ctx) => ctx.inPictureObjectSelection,
     execute(services) {
       const ih = services.getInputHandler();
@@ -481,6 +481,7 @@ export const insertCommands: CommandDef[] = [
   {
     id: 'insert:arrange-back',
     label: t('command.insert.arrangeBack.registryLabel'),
+    shortcutLabel: 'Shift+PageDown',
     canExecute: (ctx) => ctx.inPictureObjectSelection,
     execute(services) {
       const ih = services.getInputHandler();
@@ -524,6 +525,7 @@ export const insertCommands: CommandDef[] = [
   {
     id: 'insert:group-shapes',
     label: t('command.insert.groupShapes.registryLabel'),
+    shortcutLabel: 'G',
     canExecute: (ctx) => ctx.inPictureObjectSelection,
     execute(services) {
       const ih = services.getInputHandler();
@@ -546,6 +548,7 @@ export const insertCommands: CommandDef[] = [
   {
     id: 'insert:ungroup-shapes',
     label: t('command.insert.ungroupShapes.registryLabel'),
+    shortcutLabel: 'U',
     canExecute: (ctx) => ctx.inPictureObjectSelection,
     execute(services) {
       const ih = services.getInputHandler();

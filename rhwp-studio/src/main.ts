@@ -20,9 +20,15 @@ import { Toolbar } from '@/ui/toolbar';
 import { initToolbarFit } from '@/ui/toolbar-fit';
 import { pagePanel } from '@/ui/page-panel';
 import { initSideRail } from '@/ui/side-rail';
+import { textPanel } from '@/ui/text-panel';
+import { objectPanel } from '@/ui/object-panel';
+import { findPanel } from '@/ui/find-panel';
+import { reviewPanel } from '@/ui/review-panel';
 import { initOutlinePanel } from '@/ui/outline-panel';
 import { initContextTools } from '@/ui/context-tools';
 import { initToolbarCommands } from '@/ui/toolbar-commands';
+import { initPasteChoice } from '@/ui/paste-choice';
+import { columnCommand } from '@/command/columns';
 import { MenuBar } from '@/ui/menu-bar';
 import { initThemeSwitch } from '@/ui/theme-switch';
 import { initDocumentName } from '@/ui/document-name';
@@ -50,6 +56,7 @@ import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
 import { documentToolCommands } from '@/command/commands/document-tools';
 import { cellReference } from '@/command/block-calculation-plan';
+import { openShortcutsDialog } from '@/ui/shortcuts-dialog';
 import { helpCommands } from '@/command/commands/help';
 import { installPwaFileHandling, type FileHandlingWindowLike } from '@/command/pwa-file-handling';
 import {
@@ -63,6 +70,7 @@ import { ContextMenu } from '@/ui/context-menu';
 import { CommandPalette } from '@/ui/command-palette';
 import { MODAL_DIALOG_CLOSED_EVENT } from '@/ui/dialog';
 import { showHmlImportWarning } from '@/ui/hml-import-warning';
+import { showStatusMessage } from '@/ui/status-message';
 import { showToast } from '@/ui/toast';
 import { showCommandFailure } from '@/ui/failure-toast';
 import { addRecentDoc, listRecentDocs } from '@/recent/recent-store';
@@ -319,7 +327,7 @@ function setEditMode(mode: EditorEditMode): void {
   document.querySelectorAll('[data-cmd="view:form-mode"]').forEach(el => {
     el.classList.toggle('active', mode === 'form');
   });
-  sbMessage().textContent = mode === 'form' ? t('ui.sbMessage.formMode') : t('ui.sbMessage.editMode');
+  showStatusMessage(mode === 'form' ? t('ui.sbMessage.formMode') : t('ui.sbMessage.editMode'));
   eventBus.emit('edit-mode-changed', mode);
   eventBus.emit('command-state-changed');
 }
@@ -334,7 +342,7 @@ const commandServices: CommandServices = {
   getViewportManager: () => canvasView?.getViewportManager() ?? null,
   gotoPage: (globalPage) => canvasView?.gotoPage(globalPage) ?? false,
   refreshDocumentStatus: () => {
-    sbMessage().textContent = t('ui.sbMessage.filePages', { p1: wasm.fileName, p2: wasm.pageCount });
+    showStatusMessage(t('ui.sbMessage.saved', { p1: wasm.fileName }));
   },
   setEditMode,
 };
@@ -476,14 +484,18 @@ for (const id of ['app-icon', 'app-save', 'toolbox-basic-toggle', 'outline-open'
   button?.addEventListener('click', () => dispatcher.dispatch(button.dataset.cmd!, { anchorEl: button }));
 }
 if (sidePanels) {
-  sidePanels.register(pagePanel(commandServices, (command) => { dispatcher.dispatch(command); }));
+  const run = (command: string, params?: Record<string, unknown>): void => { dispatcher.dispatch(command, params); };
+  const enabled = (command: string): boolean => dispatcher.isEnabled(command);
+  for (const panel of [
+    textPanel(commandServices, run), objectPanel(commandServices, run, enabled), pagePanel(commandServices, run),
+    findPanel(commandServices, run), reviewPanel(commandServices, run, enabled),
+  ]) sidePanels.register(panel);
   initSideRail(document.getElementById('side-rail')!, sidePanels, eventBus, (command) => { dispatcher.dispatch(command); });
 }
 const documentName = initDocumentName({
   document: wasm,
   isDirty: () => documentState.isDirty(),
   markDirty: () => documentState.markDirty('renamed'),
-  onRenamed: () => commandServices.refreshDocumentStatus(),
   leave: () => inputHandler?.focus(),
 });
 const showDocumentTitle = wasm.onFileNameChanged;
@@ -506,8 +518,6 @@ const sbMessage = () => document.getElementById('sb-message')!;
 const sbPage = () => document.getElementById('sb-page')!;
 const sbSection = () => document.getElementById('sb-section')!;
 const sbZoomVal = () => document.getElementById('sb-zoom-val')!;
-let autosaveStatusRestoreTimer: ReturnType<typeof setTimeout> | null = null;
-let autosavePreviousMessage: string | null = null;
 
 function autosaveScheduleFromUserSettings(): AutosaveScheduleSettings {
   const settings = userSettings.getAutosaveSettings();
@@ -520,41 +530,12 @@ function autosaveScheduleFromUserSettings(): AutosaveScheduleSettings {
 }
 
 function handleAutosaveStatus(status: AutosaveStatus): void {
-  const message = document.getElementById('sb-message');
-  if (!message) return;
-  if (autosaveStatusRestoreTimer) {
-    clearTimeout(autosaveStatusRestoreTimer);
-    autosaveStatusRestoreTimer = null;
-  }
-
-  if (status.state === 'saving') {
-    if (autosavePreviousMessage === null) {
-      autosavePreviousMessage = message.textContent ?? '';
-    }
-    message.textContent = t('status.autosave.saving');
-    return;
-  }
-
-  const restoreTarget = autosavePreviousMessage
-    ?? (status.state === 'blocked' ? message.textContent ?? '' : null);
-  autosavePreviousMessage = null;
-  let nextMessage: string;
-  if (status.state === 'saved') {
-    nextMessage = t(status.encrypted ? 'status.autosave.savedEncrypted' : 'status.autosave.saved', { p1: formatBytes(status.byteLength) });
-  } else if (status.state === 'blocked') {
-    // This is not a failure: the editor keeps no copy of a protected document.
-    nextMessage = t('status.autosave.blocked');
+  if (status.state === 'saving') showStatusMessage(t('status.autosave.saving'), { stays: true });
+  else if (status.state === 'saved') {
+    showStatusMessage(t(status.encrypted ? 'status.autosave.savedEncrypted' : 'status.autosave.saved', { p1: formatBytes(status.byteLength) }));
   } else {
-    nextMessage = t('status.autosave.failed');
-  }
-  message.textContent = nextMessage;
-  if (restoreTarget !== null && restoreTarget !== nextMessage) {
-    autosaveStatusRestoreTimer = setTimeout(() => {
-      if (message.textContent === nextMessage) {
-        message.textContent = restoreTarget;
-      }
-      autosaveStatusRestoreTimer = null;
-    }, status.state === 'saved' ? 1_600 : 4_000);
+    // "Blocked" is not a failure: the editor keeps no copy of a protected document.
+    showStatusMessage(t(status.state === 'blocked' ? 'status.autosave.blocked' : 'status.autosave.failed'));
   }
 }
 
@@ -866,6 +847,7 @@ async function initialize(): Promise<void> {
     const commandPalette = new CommandPalette(registry, dispatcher);
     inputHandler.setCommandPalette(commandPalette);
     eventBus.on('open-command-search', () => commandPalette.open());
+    eventBus.on('open-shortcuts', () => openShortcutsDialog(registry));
     inputHandler.setCellSelectionRenderer(
       new CellSelectionRenderer(
         container,
@@ -890,7 +872,10 @@ async function initialize(): Promise<void> {
       },
     });
 
-    initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor));
+    initToolbarCommands(document.getElementById('toolbar')!, dispatcher, eventBus, (anchor) => commandPalette.open(anchor), () => {
+      const section = inputHandler?.getCursorPosition().sectionIndex;
+      return section === undefined || wasm.pageCount === 0 ? null : columnCommand(wasm.getColumnDef(section));
+    });
     initContextTools(document.getElementById('context-tools'), {
       eventBus,
       dispatcher,
@@ -901,6 +886,7 @@ async function initialize(): Promise<void> {
       canCrop: () => !inputHandler?.isMultiPictureSelection() && inputHandler?.getSelectedPictureRef()?.type === 'image',
     });
     if (chromeMode !== 'embed') {
+      initPasteChoice(document.getElementById('scroll-content')!, eventBus, (mode) => inputHandler?.repaste(mode));
       initOutlinePanel({
         eventBus,
         source: () => (wasm.pageCount > 0 ? wasm : null),
@@ -909,6 +895,20 @@ async function initialize(): Promise<void> {
         pageNumber: (page) => wasm.getPageInfo(page).pageNumber || page + 1,
         jump: goToHeading,
         focusText: () => inputHandler?.focus(),
+        pages: {
+          pages: () => (wasm.pageCount > 0 ? wasm.getAllPageInfo() : []),
+          render: (page, canvas, scale) => wasm.renderPageToCanvas(page, canvas, scale),
+          goToPage: (page) => { canvasView?.gotoPage(page); },
+        },
+        bookmarks: {
+          bookmarks: () => wasm.getBookmarks(),
+          pageNumberOf: (section, paragraph) => {
+            const page = wasm.getPageOfPosition(section, paragraph).page;
+            return page === undefined ? null : wasm.getPageInfo(page).pageNumber || page + 1;
+          },
+          goTo: ({ sec, para }) => goToHeading({ section: sec, paragraph: para }),
+          edit: () => { dispatcher.dispatch('insert:bookmark'); },
+        },
       });
     }
 
@@ -1609,7 +1609,7 @@ async function initializeDocument(
     signal.throwIfAborted();
     inputHandler?.activateWithCaretPosition();
     // 최종 단계 뒤에는 비동기 작업이 없으므로 100% progress paint를 기다리지 않는다.
-    if (msg) msg.textContent = options.openedText?.(wasm.pageCount, layoutMs) ?? displayName;
+    if (msg) showStatusMessage(options.openedText?.(wasm.pageCount, layoutMs) ?? '');
     pendingInitialization = null;
     console.log('[initDoc] 9. 완료');
 
@@ -1784,7 +1784,7 @@ function restoreViewAfterFailedOpen(): void {
 function showLoadErrorUnlessCancelled(error: unknown): void {
   if (error === supersededOpen) return;
   if (isDocumentOpenCancelled(error)) {
-    sbMessage().textContent = t('error.open.cancelled');
+    showStatusMessage(t('error.open.cancelled'));
     restoreViewAfterFailedOpen();
     return;
   }
@@ -2149,14 +2149,14 @@ async function createNewDocument(): Promise<void> {
         { discardPreviousDraft: true },
       );
       // 빈 문서는 사용자 파일의 원본 글꼴이 없으므로 확인창 없이 바로 편집한다.
-      await initializeDocument(docInfo, t('ui.sbMessage.filePages', { p1: wasm.fileName, p2: docInfo.pageCount }), signal, {
+      await initializeDocument(docInfo, wasm.fileName, signal, {
         suppressLocalFontPrompt: true,
       });
       retireViewportSession();
     });
   } catch (error) {
     if (signal.aborted) return;
-    msg.textContent = describeFailure(t('status.newDocumentFailed'), error);
+    showStatusMessage(describeFailure(t('status.newDocumentFailed'), error));
   } finally {
     finishDocumentOpen(signal);
   }
@@ -2342,7 +2342,7 @@ async function isFileSchemeAccessAllowed(): Promise<boolean | null> {
  */
 function showFileUrlAccessGuidance(): void {
   const message = `${t('error.open.failed')}\n${t('error.open.fileUrl')}`;
-  sbMessage().textContent = message;
+  showStatusMessage(t('error.open.failed'));
   showToast({
     message,
     durationMs: 0, // the user closes it
@@ -2367,7 +2367,7 @@ function showFileUrlAccessGuidance(): void {
  */
 function showLoadError(error: unknown): void {
   const message = describeOpenFailure(error);
-  sbMessage().textContent = message;
+  showStatusMessage(message);
   restoreViewAfterFailedOpen();
   showToast({
     message,

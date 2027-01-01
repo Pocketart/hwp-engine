@@ -1,6 +1,7 @@
-import type { CommandDef, CommandServices } from '../types';
+import type { CommandDef, CommandServices, EditorContext } from '../types';
 import { FieldEditDialog } from '@/ui/field-edit-dialog';
 import { FindDialog, navigateToSearchHit } from '@/ui/find-dialog';
+import { openPasteSpecialDialog } from '@/ui/paste-choice';
 import { GotoDialog } from '@/ui/goto-dialog';
 import { HistoryDialog } from '@/ui/history-dialog';
 import { CompareDialog } from '@/ui/compare-dialog';
@@ -35,6 +36,9 @@ function findAgain(services: CommandServices, forward: boolean): void {
   );
   navigateToSearchHit(ih, hit);
 }
+
+/** These keys delete text of the body or of a cell. A header, a note and a form have their own caret. */
+const inText = (ctx: EditorContext): boolean => ctx.hasDocument && !ctx.isFormMode && !ctx.inHeaderFooter && !ctx.inNote;
 
 export const editCommands: CommandDef[] = [
   {
@@ -104,7 +108,28 @@ export const editCommands: CommandDef[] = [
     shortcutLabel: 'Ctrl+Shift+V',
     canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
     execute(services) {
-      services.getInputHandler()?.performPaste(true);
+      services.getInputHandler()?.performPaste('plain');
+    },
+  },
+  {
+    id: 'edit:paste-match',
+    label: t('command.edit.pasteMatch.label'),
+    icon: 'icon-paste-match',
+    shortcutLabel: 'Ctrl+Alt+Shift+V',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
+    execute(services) {
+      services.getInputHandler()?.performPaste('match');
+    },
+  },
+  {
+    id: 'edit:paste-special',
+    opensDialog: true,
+    label: t('command.edit.pasteSpecial.label'),
+    icon: 'icon-paste',
+    shortcutLabel: 'Ctrl+Alt+V',
+    canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
+    execute(services) {
+      openPasteSpecialDialog((mode) => services.getInputHandler()?.performPaste(mode));
     },
   },
   {
@@ -135,6 +160,26 @@ export const editCommands: CommandDef[] = [
     execute(services) {
       services.getInputHandler()?.performDelete();
     },
+  },
+  {
+    id: 'edit:delete-word',
+    label: t('command.edit.deleteWord.label'),
+    shortcutLabel: 'Ctrl+Delete',
+    canExecute: inText,
+    execute(services) { services.getInputHandler()?.deletePart('word'); },
+  },
+  {
+    id: 'edit:delete-line',
+    label: t('command.edit.deleteLine.label'),
+    canExecute: inText,
+    execute(services) { services.getInputHandler()?.deletePart('line'); },
+  },
+  {
+    id: 'edit:delete-line-end',
+    label: t('command.edit.deleteLineEnd.label'),
+    shortcutLabel: 'Alt+Y',
+    canExecute: inText,
+    execute(services) { services.getInputHandler()?.deletePart('line-end'); },
   },
   {
     id: 'edit:select-all',
@@ -212,7 +257,7 @@ export const editCommands: CommandDef[] = [
     id: 'edit:document-history',
     opensDialog: true,
     label: t('command.edit.documentHistory.label'),
-    shortcutLabel: 'Ctrl+Shift+H',
+    shortcutLabel: 'Ctrl+Alt+Shift+H',
     canExecute: () => true,
     execute(services) {
       if (!compareSessionStore) {

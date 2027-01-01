@@ -71,6 +71,9 @@ let _reporter = null;
 let _currentTC = '';
 let _lastScreenshot = null;
 
+/** The key for undo, redo and search. On a Mac, Control has the keys of Hancom's program: Control+Y deletes a line. */
+export const COMMAND_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
+
 /** 현재 테스트 케이스 이름 설정 (보고서 그룹화용) */
 export function setTestCase(name) {
   _currentTC = name;

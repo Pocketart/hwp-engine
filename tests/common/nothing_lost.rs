@@ -4,13 +4,13 @@
 //
 // A test includes this file in a module, beside `everything_in.rs`.
 use super::everything_in::{difference, everything};
-use lost_letters::{hidden, more, out_of_sight, Letters};
+use lost_letters::{hidden, more, rest, where_hidden, Things};
 use rhwp::wasm_api::HwpDocument;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 #[allow(dead_code)]
-mod lost_letters {
+pub mod lost_letters {
     include!("../../measure/lost_letters.rs");
 }
 
@@ -85,26 +85,42 @@ pub enum Pages {
     Count,
 }
 
-/// The commands that still hide letters, and how many. FORK.md has a row for them. This list can only become shorter.
-const HIDE_LETTERS: [(&str, i64); 10] = [
+/// The commands that still hide letters, numbers or objects, and how many. Most of them put content into narrow cells, and the
+/// cells become higher than a page. FORK.md has a row for them. This list can only become shorter.
+const HIDE_THINGS: [(&str, i64); 23] = [
     ("nothing", 13),
     ("letters", 13),
     ("HWPX into HWP, nothing", 13),
     ("HWP into HWPX, nothing", 13),
     ("HWP into HWP, nothing", 13),
-    ("into a cell, nothing", 49),
-    ("into a cell, styles", 49),
-    ("a part in a report", 3),
-    ("a report with its styles", 122),
-    ("a report with the styles of the document", 122),
+    ("into a cell, nothing", 587),
+    ("into a cell, styles", 591),
+    ("a part in a report", 5),
+    ("a report with its styles", 142),
+    ("a report with the styles of the document", 142),
+    ("left, HWPX", 132),
+    ("left, HWP", 132),
+    ("right, HWPX", 474),
+    ("right, HWP", 474),
+    ("nested, HWPX", 526),
+    ("nested, HWP", 526),
+    ("notes, left", 18),
+    ("notes, right", 18),
+    ("pictures, left", 348),
+    ("pictures, right", 293),
+    ("pictures, nested", 33),
+    ("rich: to a table", 8),
+    ("report: to a table", 59),
 ];
 
-/// Each letter of the document is visible on a page, except the letters that were hidden before.
-fn shows_each_letter(name: &str, file: &str, doc: &HwpDocument, before: &Letters) {
-    let lost = more(before, &hidden(doc, true));
-    let known = HIDE_LETTERS.iter().find(|(known, _)| *known == name).map_or(0, |(_, count)| *count);
-    let lines = if lost == known { Vec::new() } else { out_of_sight(doc) };
-    assert_eq!(lost, known, "{name}{file}: nobody can see some letters, for example in {lines:?}");
+/// Each letter, number and object of the document is visible on a page with its look, except those that were hidden before.
+fn shows_everything(name: &str, file: &str, doc: &HwpDocument, before: &Things) {
+    let now = hidden(doc, true);
+    let lost = more(before, &now);
+    let known = HIDE_THINGS.iter().find(|(known, _)| *known == name).map_or(0, |(_, count)| *count);
+    let places = if lost == known { Vec::new() } else { where_hidden(doc) };
+    let lost_things = rest(before, &now);
+    assert_eq!(lost, known, "{name}{file}: nobody can see {lost_things:?}, in {places:#?}");
 }
 
 /// Does the command, saves the document, undoes the command and repeats it. Gives all lines before and after it.
@@ -121,7 +137,7 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
     let undo = doc.save_snapshot_native();
     act(doc);
     let after = everything(doc.document());
-    shows_each_letter(name, "", doc, &hidden_before);
+    shows_everything(name, "", doc, &hidden_before);
     let file_after = doc.export_hwpx_native().unwrap();
     let hwp_after = doc.export_hwp().unwrap();
     let redo = doc.save_snapshot_native();
@@ -135,7 +151,7 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
         let mut opened = HwpDocument::from_bytes(bytes).unwrap();
         let lost = difference(&after, &everything(opened.document()));
         assert_eq!(lost, json!({"only before": [], "only after": []}), "{name}: a {format} file");
-        shows_each_letter(name, &format!(": a {format} file"), &opened, &hidden_before);
+        shows_everything(name, &format!(": a {format} file"), &opened, &hidden_before);
         edit(&mut opened);
         let (pages, pages_after) = (show(&opened, format), show(doc, format));
         assert_eq!(pages.len(), pages_after.len(), "{name}: the number of pages of a {format} file");

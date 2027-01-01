@@ -1,8 +1,11 @@
-// Makes simple edits at some places of a document, and looks for letters that leave the pages.
+// Looks for the things of a document that no page shows: letters, numbers, objects and the look of the letters. Makes
+// simple edits at some places, and looks again.
+//
+// It looks for each letter at its own place. So a number that the program adds cannot hide a number that is lost.
 //
 // `tests/common/nothing_lost.rs` uses it after each command.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use rhwp::document_core::TextToTable;
@@ -10,298 +13,991 @@ use rhwp::model::control::Control;
 use rhwp::model::document::Document;
 use rhwp::model::paragraph::Paragraph;
 use rhwp::model::shape::ShapeObject;
-use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
+use rhwp::model::style::{CharShape, UnderlineType};
+use rhwp::renderer::layout::CellContext;
+use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType, TextRunNode};
+use rhwp::renderer::TextStyle;
 use rhwp::DocumentCore;
 
-/// How many times each letter occurs.
-pub type Letters = BTreeMap<char, i64>;
-
-/// Only Hangul counts. Numbers and signs can also come from the program, and a page shows some signs as other ones.
-fn is_hangul(letter: char) -> bool {
-    ('가'..='힣').contains(&letter)
+/// One of the things that a person sees.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Thing {
+    /// Each character that has ink: all languages, digits, punctuation, symbols and emojis.
+    Letter(char),
+    /// A whole number, for example `1,234.5`.
+    Number(String),
+    /// `picture`, `table`, `cell`, `equation`, `note mark` and so on.
+    Object(&'static str),
+    /// A property of a character, for example `bold`, and its value.
+    Look(&'static str, i64),
 }
 
-fn add(letters: &mut Letters, text: &str) {
-    for letter in text.chars().filter(|&c| is_hangul(c)) {
-        *letters.entry(letter).or_default() += 1;
-    }
+/// How many times each thing occurs.
+pub type Things = BTreeMap<Thing, i64>;
+
+/// A paragraph: the section, the paragraph, and then the control, the cell and the paragraph for each level below it.
+/// For an object, the last level is the control, `OBJECT` and 0.
+type Paragraphs = Vec<(usize, usize, usize)>;
+type Spot = (usize, usize, Paragraphs);
+
+const CAPTION: usize = 65534;
+const NOTE: usize = 70_000;
+const OBJECT: usize = 80_000;
+const CELL: usize = 90_000;
+/// The most letters that the number of a note needs, for example `문12） `.
+const LONGEST_NUMBER: usize = 12;
+const ON_EACH_OTHER: &str = "letters on each other";
+
+/// White space has no ink, and the last three show nothing by themselves.
+fn has_ink(letter: char) -> bool {
+    !(letter.is_whitespace()
+        || letter.is_control()
+        || matches!(
+            letter,
+            '\u{200b}' | '\u{2060}' | '\u{feff}' | '\u{ad}' | '\u{fffc}'
+        ))
 }
 
-/// The letters that the pages must show: all but headers, footers, comments and memos.
-pub fn of_document(document: &Document) -> Letters {
-    let mut letters = Letters::new();
-    for section in &document.sections {
-        of_paragraphs(&mut letters, &section.paragraphs);
-    }
-    letters
-}
-
-fn of_paragraphs(letters: &mut Letters, paragraphs: &[Paragraph]) {
-    for paragraph in paragraphs {
-        add(letters, &paragraph.text);
-        for control in &paragraph.controls {
-            match control {
-                Control::Table(table) => {
-                    for cell in &table.cells {
-                        of_paragraphs(letters, &cell.paragraphs);
-                    }
-                    if let Some(caption) = &table.caption {
-                        of_paragraphs(letters, &caption.paragraphs);
-                    }
-                }
-                Control::Shape(shape) => of_shape(letters, shape),
-                Control::Picture(picture) => {
-                    if let Some(caption) = &picture.caption {
-                        of_paragraphs(letters, &caption.paragraphs);
-                    }
-                }
-                Control::Footnote(note) => of_paragraphs(letters, &note.paragraphs),
-                Control::Endnote(note) => of_paragraphs(letters, &note.paragraphs),
-                _ => {}
-            }
-        }
-    }
-}
-
-fn of_shape(letters: &mut Letters, shape: &ShapeObject) {
-    if let Some(drawing) = shape.drawing() {
-        if let Some(text) = &drawing.text_box {
-            of_paragraphs(letters, &text.paragraphs);
-        }
-        if let Some(caption) = &drawing.caption {
-            of_paragraphs(letters, &caption.paragraphs);
-        }
-    }
-    match shape {
-        ShapeObject::Group(group) => {
-            for child in &group.children {
-                of_shape(letters, child);
-            }
-        }
-        ShapeObject::Picture(picture) => {
-            if let Some(caption) = &picture.caption {
-                of_paragraphs(letters, &caption.paragraphs);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// The letters that the pages show. With `visible`, a line below the paper or outside its cell does not count.
-pub fn of_pages(doc: &DocumentCore, visible: bool) -> Letters {
-    sum(&of_each_page(doc, visible))
-}
-
-/// The same for each page.
-pub fn of_each_page(doc: &DocumentCore, visible: bool) -> Vec<Letters> {
-    let letters = |page| {
-        let mut letters = Letters::new();
-        if let Ok(tree) = doc.build_page_render_tree(page) {
-            let BoundingBox { y, height, .. } = tree.root.bbox;
-            let mut texts = Vec::new();
-            runs(&mut texts, &tree.root, visible.then_some((y, y + height)));
-            for (_, text) in texts {
-                add(&mut letters, &text);
-            }
-        }
-        letters
+/// Hancom's fonts have some signs at two codes, and a page can use the other one.
+fn is_same(one: char, other: char) -> bool {
+    let plain = |letter: char| match letter as u32 {
+        code @ 0xf_0000..=0xf_0fff => code - 0xf_0000 + 0xa000,
+        code => code,
     };
-    (0..doc.page_count()).map(letters).collect()
+    one == other || plain(one) == plain(other) || !has_ink(one) && !has_ink(other)
 }
 
-fn sum(pages: &[Letters]) -> Letters {
-    let mut all = Letters::new();
-    for (letter, count) in pages.iter().flatten() {
-        *all.entry(*letter).or_default() += count;
-    }
-    all
-}
-
-/// The texts of a page with the number of their node. With `shown`, only those between these heights and inside their cell.
-fn runs(out: &mut Vec<(u32, String)>, node: &RenderNode, mut shown: Option<(f64, f64)>) {
-    let BoundingBox { y, height, .. } = node.bbox;
-    match &node.node_type {
-        RenderNodeType::Header | RenderNodeType::Footer | RenderNodeType::MasterPage => return,
-        RenderNodeType::TableCell(cell) if cell.clip => {
-            if let Some((top, bottom)) = &mut shown {
-                (*top, *bottom) = (top.max(y), bottom.min(y + height));
+/// The numbers in a text, with their places. A comma, a point or a colon between two digits belongs to the number.
+fn numbers_in(text: &[char]) -> Vec<std::ops::Range<usize>> {
+    let digit = |at: usize| text.get(at).is_some_and(|letter| letter.is_numeric());
+    let mut found: Vec<std::ops::Range<usize>> = Vec::new();
+    for at in (0..text.len()).filter(|&at| digit(at)) {
+        match found.last_mut() {
+            Some(last) if last.end == at => last.end = at + 1,
+            Some(last) if last.end + 1 == at && matches!(text[last.end], ',' | '.' | ':') => {
+                last.end = at + 1
             }
+            _ => found.push(at..at + 1),
         }
-        RenderNodeType::TextRun(run) => {
-            let middle = y + height / 2.0;
-            if shown.is_none_or(|(top, bottom)| middle > top - 1.0 && middle < bottom + 1.0) {
-                out.push((node.id, run.text.clone()));
-            }
-        }
-        _ => {}
     }
-    for child in &node.children {
-        runs(out, child, shown);
-    }
+    found
 }
 
-/// The lines that a page has, but below the paper or outside their cell, with the number of the page.
-pub fn out_of_sight(doc: &DocumentCore) -> Vec<String> {
-    let mut lines = Vec::new();
-    for page in 0..doc.page_count() {
-        if let Ok(tree) = doc.build_page_render_tree(page) {
-            let (all, seen) = (&mut Vec::new(), &mut Vec::new());
-            let paper = tree.root.bbox;
-            runs(all, &tree.root, None);
-            runs(seen, &tree.root, Some((paper.y, paper.y + paper.height)));
-            let mut seen = seen.iter().peekable();
-            for run in all {
-                if seen.next_if_eq(&&*run).is_none() && run.1.chars().any(is_hangul) {
-                    lines.push(format!("page {}: {}", page + 1, run.1));
+fn add(things: &mut Things, thing: Thing) {
+    *things.entry(thing).or_default() += 1;
+}
+
+/// The properties of a character that a person sees.
+fn looks_of_style(style: &TextStyle) -> [(&'static str, i64); 6] {
+    [
+        ("bold", i64::from(style.bold)),
+        ("italic", i64::from(style.italic)),
+        ("underline", style.underline as i64),
+        ("strike", i64::from(style.strikethrough)),
+        ("color", i64::from(style.color)),
+        ("size", (style.font_size * 75.0).round() as i64),
+    ]
+}
+
+fn looks_of_shape(shape: &CharShape) -> [(&'static str, i64); 6] {
+    [
+        ("bold", i64::from(shape.bold)),
+        ("italic", i64::from(shape.italic)),
+        ("underline", shape.underline_type as i64),
+        ("strike", i64::from(shape.strikethrough)),
+        ("color", i64::from(shape.text_color)),
+        ("size", i64::from(shape.base_size)),
+    ]
+}
+
+/// A paragraph of the document, or an object in it.
+struct Wanted<'a> {
+    paragraph: Option<&'a Paragraph>,
+    letters: Vec<char>,
+    object: &'static str,
+    /// The rows and columns of a table.
+    size: (u16, u16),
+    /// How many times the pages show each letter, or the object.
+    shown: Vec<u32>,
+    /// The letters that a page shows with other properties.
+    other_look: Vec<&'static str>,
+    /// How many objects before the last text the page does not count.
+    left_out: usize,
+}
+
+/// The places in the document that the pages must show: all but headers, footers, comments and memos.
+struct Places<'a> {
+    document: &'a Document,
+    wanted: BTreeMap<Spot, Wanted<'a>>,
+}
+
+impl<'a> Places<'a> {
+    fn of(document: &'a Document) -> Self {
+        let mut places = Places {
+            document,
+            wanted: BTreeMap::new(),
+        };
+        for (index, section) in document.sections.iter().enumerate() {
+            places.paragraphs((index, 0, Vec::new()), &section.paragraphs);
+        }
+        places
+    }
+
+    fn object(&mut self, paragraph: &Spot, control: usize, cell: usize, object: &'static str) {
+        let (section, para, mut path) = paragraph.clone();
+        path.push((control, OBJECT + cell, 0));
+        let wanted = Wanted {
+            paragraph: None,
+            letters: Vec::new(),
+            object,
+            size: (0, 0),
+            shown: vec![0],
+            other_look: Vec::new(),
+            left_out: 0,
+        };
+        self.wanted.insert((section, para, path), wanted);
+    }
+
+    fn paragraphs(&mut self, mut spot: Spot, paragraphs: &'a [Paragraph]) {
+        for (index, paragraph) in paragraphs.iter().enumerate() {
+            match spot.2.last_mut() {
+                Some(last) => last.2 = index,
+                None => spot.1 = index,
+            }
+            let letters: Vec<char> = paragraph.text.chars().collect();
+            let wanted = Wanted {
+                paragraph: Some(paragraph),
+                shown: vec![0; letters.len()],
+                letters,
+                object: "",
+                size: (0, 0),
+                other_look: Vec::new(),
+                left_out: 0,
+            };
+            self.wanted.insert(spot.clone(), wanted);
+            let inner = |control: usize, cell: usize| {
+                let mut inner = spot.clone();
+                inner.2.push((control, cell, 0));
+                inner
+            };
+            for (number, control) in paragraph.controls.iter().enumerate() {
+                let caption = match control {
+                    Control::Table(table) => {
+                        self.object(&spot, number, 0, "table");
+                        let mut itself = spot.clone();
+                        itself.2.push((number, OBJECT, 0));
+                        self.wanted.get_mut(&itself).unwrap().size =
+                            (table.row_count, table.col_count);
+                        for (cell, content) in table.cells.iter().enumerate() {
+                            self.object(&spot, number, CELL + cell, "cell");
+                            self.paragraphs(inner(number, cell), &content.paragraphs);
+                        }
+                        &table.caption
+                    }
+                    Control::Picture(picture) => {
+                        self.object(&spot, number, 0, "picture");
+                        &picture.caption
+                    }
+                    Control::Shape(shape) => {
+                        self.object(&spot, number, 0, name_of_shape(shape));
+                        self.shape(shape, &mut 0, &inner, number);
+                        &None
+                    }
+                    Control::Footnote(note) => {
+                        self.object(&spot, number, 0, "note mark");
+                        self.paragraphs(inner(number, NOTE), &note.paragraphs);
+                        &None
+                    }
+                    Control::Endnote(note) => {
+                        self.object(&spot, number, 0, "note mark");
+                        self.paragraphs(inner(number, NOTE), &note.paragraphs);
+                        &None
+                    }
+                    Control::Equation(_) => {
+                        self.object(&spot, number, 0, "equation");
+                        &None
+                    }
+                    Control::Form(_) => {
+                        self.object(&spot, number, 0, "form");
+                        &None
+                    }
+                    Control::CharOverlap(_) => {
+                        self.object(&spot, number, 0, ON_EACH_OTHER);
+                        &None
+                    }
+                    _ => &None,
+                };
+                if let Some(caption) = caption {
+                    self.paragraphs(inner(number, CAPTION), &caption.paragraphs);
                 }
             }
         }
     }
-    lines
+
+    fn shape(
+        &mut self,
+        shape: &'a ShapeObject,
+        boxes: &mut usize,
+        inner: &impl Fn(usize, usize) -> Spot,
+        number: usize,
+    ) {
+        if let Some(drawing) = shape.drawing() {
+            if let Some(text) = &drawing.text_box {
+                self.paragraphs(inner(number, *boxes), &text.paragraphs);
+                *boxes += 1;
+            }
+            if let Some(caption) = &drawing.caption {
+                self.paragraphs(inner(number, CAPTION), &caption.paragraphs);
+            }
+        }
+        match shape {
+            ShapeObject::Group(group) => {
+                for child in &group.children {
+                    self.shape(child, boxes, inner, number);
+                }
+            }
+            ShapeObject::Picture(picture) => {
+                if let Some(caption) = &picture.caption {
+                    self.paragraphs(inner(number, CAPTION), &caption.paragraphs);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Takes one text of a page out of the list of things that the pages must still show.
+    fn see_text(&mut self, text: &Text) {
+        let Some(spot) = self.real_spot(&text.spot) else {
+            return;
+        };
+        let document = self.document;
+        let wanted = self.wanted.get_mut(&spot).unwrap();
+        let paragraph = wanted.paragraph.unwrap();
+        // An object in the line also has a place in the line.
+        let mut slots: Vec<usize> = (paragraph.controls.iter())
+            .zip(paragraph.control_text_positions())
+            .filter(|(control, _)| control.is_logical_inline())
+            .map(|(_, at)| at)
+            .collect();
+        slots.sort_unstable();
+        let before = |start: usize| {
+            let objects = slots.iter().enumerate();
+            objects.filter(|(index, at)| *at + index < start).count()
+        };
+        let fits = |start: usize, letters: &[(char, bool)]| {
+            (letters.iter().enumerate()).all(|(index, (letter, _))| {
+                (wanted.letters.get(start + index)).is_some_and(|&own| is_same(own, *letter))
+            })
+        };
+        // The number of a note is in its text, and it can be longer than its place. So the text after it has a later start.
+        let numbered = (paragraph.controls.iter()).any(|one| matches!(one, Control::AutoNumber(_)));
+        let number = if numbered { LONGEST_NUMBER } else { 0 };
+        let near = |start: usize, letters: &[(char, bool)]| {
+            let all = ([before(start).saturating_sub(wanted.left_out), before(start)].into_iter())
+                .chain(0..=paragraph.controls.len().max(number))
+                .filter_map(|objects| start.checked_sub(objects))
+                // A line without the white space at its start has an earlier place.
+                .chain([start + 1, start + 2])
+                .filter(|&start| fits(start, letters));
+            // The repeated header row of a table shows a text for the second time.
+            let new = |&start: &usize| wanted.shown[start..start + letters.len()].contains(&0);
+            all.clone().find(new).or_else(|| all.clone().next())
+        };
+        let length = text.letters.len();
+        let mut letters = &text.letters[..];
+        let start = match text.start {
+            Some(start) => near(start, letters).or_else(|| {
+                // An object in the line can have a letter without ink in the text.
+                let skips =
+                    (1..length).take_while(|&skip| numbered || !has_ink(letters[skip - 1].0));
+                let skip = skips.into_iter().find(|&skip| {
+                    let rest = &text.letters[skip..];
+                    rest.iter().any(|(letter, _)| has_ink(*letter))
+                        && near(start + skip, rest).is_some()
+                })?;
+                letters = &text.letters[skip..];
+                near(start + skip, letters)
+            }),
+            // The text of a table in a note has no place in its paragraph.
+            None => (0..(wanted.letters.len() + 1).saturating_sub(length))
+                .find(|&start| wanted.shown[start] == 0 && fits(start, letters)),
+        };
+        let Some(start) = start else { return };
+        if let Some(own) = text.start.map(|own| own + length - letters.len()) {
+            wanted.left_out = before(own).saturating_sub(own.saturating_sub(start));
+        }
+        let mut shapes = Vec::new();
+        for shape in &paragraph.char_shapes {
+            let at = (paragraph.char_offsets).partition_point(|&offset| offset < shape.start_pos);
+            shapes.push((at, shape.char_shape_id));
+        }
+        for (index, (letter, visible)) in letters.iter().enumerate() {
+            if !visible || !has_ink(*letter) {
+                continue;
+            }
+            let at = start + index;
+            wanted.shown[at] += 1;
+            let shape = shapes.iter().rev().find(|(from, _)| *from <= at);
+            let shape = shape.and_then(|(_, id)| document.doc_info.char_shapes.get(*id as usize));
+            let Some(shape) = shape else { continue };
+            for (&(look, shown), (_, own)) in text.looks.iter().zip(looks_of_shape(shape)) {
+                // Each script can have its own part of the size.
+                let part = |part: &u8| (own * i64::from(*part) / 100 - shown).abs() < 2;
+                if shown != own && !(look == "size" && shape.relative_sizes.iter().any(part)) {
+                    wanted.other_look.push(look);
+                }
+            }
+        }
+    }
+
+    /// A caption of a picture has the place of a text box.
+    fn real_spot(&self, spot: &Spot) -> Option<Spot> {
+        if self.wanted.contains_key(spot) {
+            return Some(spot.clone());
+        }
+        let mut spot = spot.clone();
+        spot.2.last_mut()?.1 = CAPTION;
+        self.wanted.contains_key(&spot).then_some(spot)
+    }
+
+    /// Takes one object of a page out of the list, and gives its place. Some objects on a page know their paragraph and their
+    /// control, but not each table around them. Then the first one of this kind counts that no page shows yet.
+    fn see_object(&mut self, seen: &Seen, tables: &[Option<Spot>]) -> Option<Spot> {
+        let drawn = |object: &str| matches!(object, "picture" | "shape" | "group" | "chart");
+        let is_kind = |wanted: &Wanted| {
+            wanted.object == seen.object || drawn(wanted.object) && drawn(seen.object)
+        };
+        let mut spot = seen.spot.clone();
+        if let Some(table) = seen.table {
+            // A cell has the place of its table.
+            let (section, para, mut path) = tables[table].clone()?;
+            path.last_mut()?.1 = spot.2.last()?.1;
+            spot = (section, para, path);
+        }
+        // All equations of a text box have the number of the first one.
+        let again = |wanted: &Wanted| seen.object == "equation" && wanted.shown[0] > 0;
+        if let Some(wanted) = (self.wanted.get_mut(&spot)).filter(|one| is_kind(one) && !again(one))
+        {
+            wanted.shown[0] += 1;
+            if seen.object != "table" || wanted.size == seen.size {
+                return Some(spot);
+            }
+            // A table with one cell shows the table in its cell, and that table has the place of the outer one.
+            let last = spot.2.last_mut()?;
+            last.1 = 0;
+            let inner = (self.wanted.range_mut(spot.clone()..))
+                .take_while(|(other, _)| other.2.starts_with(&spot.2))
+                .find(|(_, wanted)| wanted.object == "table" && wanted.size == seen.size);
+            let (found, wanted) = inner?;
+            wanted.shown[0] += 1;
+            return Some(found.clone());
+        }
+        if seen.table.is_some() {
+            return None;
+        }
+        let control = spot.2.last().map(|last| last.0);
+        let around = &spot.2[..spot.2.len() - 1];
+        let first = (spot.0, spot.1, Vec::new());
+        let end = (spot.0, spot.1 + 1, Vec::new());
+        let found = (self.wanted.range_mut(first..end))
+            .filter(|(_, wanted)| is_kind(wanted) && wanted.shown[0] == 0)
+            .min_by_key(|(other, _)| {
+                let (last, inner) = other.2.split_last().unwrap();
+                (
+                    inner != around,
+                    !inner.starts_with(around),
+                    Some(last.0) != control,
+                )
+            });
+        let found = match found {
+            None if seen.object == "note mark" => {
+                // In a cell, the mark of a note has only the number of the paragraph in the cell.
+                let section = (spot.0, 0, Vec::new())..(spot.0 + 1, 0, Vec::new());
+                (self.wanted.range_mut(section)).find(|(other, wanted)| {
+                    let (last, inner) = other.2.split_last().unwrap_or((&(0, 0, 0), &[]));
+                    wanted.object == "note mark"
+                        && wanted.shown[0] == 0
+                        && Some(last.0) == control
+                        && inner.last().is_some_and(|step| step.2 == spot.1)
+                })
+            }
+            found => found,
+        };
+        let (found, wanted) = found?;
+        wanted.shown[0] += 1;
+        Some(found.clone())
+    }
+
+    /// What the document has and the pages do not show.
+    fn hidden(&self) -> Things {
+        let mut hidden = Things::new();
+        for wanted in self.wanted.values() {
+            if wanted.paragraph.is_none() {
+                if wanted.shown[0] == 0 {
+                    add(&mut hidden, Thing::Object(wanted.object));
+                }
+                continue;
+            }
+            for (letter, shown) in wanted.letters.iter().zip(&wanted.shown) {
+                if *shown == 0 && has_ink(*letter) {
+                    add(&mut hidden, Thing::Letter(*letter));
+                }
+            }
+            for range in numbers_in(&wanted.letters) {
+                let mut shown = range.clone().map(|at| wanted.shown[at]);
+                if shown.any(|shown| shown == 0) {
+                    add(
+                        &mut hidden,
+                        Thing::Number(wanted.letters[range].iter().collect()),
+                    );
+                }
+            }
+            for look in &wanted.other_look {
+                add(&mut hidden, Thing::Look(look, 0));
+            }
+        }
+        hidden
+    }
 }
 
-/// The letters of the document that are on no page.
-pub fn hidden(doc: &DocumentCore, visible: bool) -> Letters {
+fn name_of_shape(shape: &ShapeObject) -> &'static str {
+    match shape {
+        ShapeObject::Group(_) => "group",
+        ShapeObject::Picture(_) => "picture",
+        ShapeObject::Ole(_) | ShapeObject::Chart(_) => "chart",
+        _ => "shape",
+    }
+}
+
+/// A text on a page, with its place in the document.
+struct Text {
+    spot: Spot,
+    /// The place in the line, where an object in the line counts as one letter.
+    start: Option<usize>,
+    /// The letters, and whether a person can see them.
+    letters: Vec<(char, bool)>,
+    looks: [(&'static str, i64); 6],
+}
+
+/// An object on a page, with its place in the document.
+struct Seen {
+    spot: Spot,
+    object: &'static str,
+    /// For a cell: the number of its table in the list of the page.
+    table: Option<usize>,
+    /// The rows and columns of a table.
+    size: (u16, u16),
+}
+
+/// What a page shows.
+#[derive(Default)]
+pub struct Page {
+    texts: Vec<Text>,
+    objects: Vec<Seen>,
+    /// All things on it, also those that the program adds: numbers of pages and lists, headers and footers.
+    pub all: Things,
+}
+
+/// The part of a page where a person sees something.
+#[derive(Clone, Copy)]
+struct Window {
+    left: f64,
+    right: f64,
+    top: f64,
+    bottom: f64,
+}
+
+impl Window {
+    const ALL: Window = Window {
+        left: f64::NEG_INFINITY,
+        right: f64::INFINITY,
+        top: f64::NEG_INFINITY,
+        bottom: f64::INFINITY,
+    };
+
+    fn inside(self, area: &BoundingBox) -> Self {
+        Window {
+            left: self.left.max(area.x),
+            right: self.right.min(area.x + area.width),
+            top: self.top.max(area.y),
+            bottom: self.bottom.min(area.y + area.height),
+        }
+    }
+
+    fn has(&self, x: f64, y: f64) -> bool {
+        x > self.left - 1.0 && x < self.right + 1.0 && y > self.top - 1.0 && y < self.bottom + 1.0
+    }
+
+    /// Whether a person sees a part of this area. A line has no height.
+    fn touches(&self, area: &BoundingBox) -> bool {
+        area.x < self.right + 1.0
+            && area.x + area.width > self.left - 1.0
+            && area.y < self.bottom + 1.0
+            && area.y + area.height > self.top - 1.0
+    }
+}
+
+struct Reader<'a> {
+    doc: &'a DocumentCore,
+    number: u32,
+    visible: bool,
+    page: Page,
+    /// The places of the notes that this page has.
+    notes: HashMap<(usize, usize), Option<Spot>>,
+}
+
+impl Reader<'_> {
+    /// The place of a paragraph. The paragraphs of notes have numbers that no paragraph of the body has.
+    fn spot(&mut self, section: usize, para: usize, path: Paragraphs) -> Option<Spot> {
+        let body = self.doc.document().sections.get(section);
+        if para < body.map_or(0, |section| section.paragraphs.len()) {
+            return Some((section, para, path));
+        }
+        let doc = self.doc;
+        let number = self.number;
+        let note = self.notes.entry((section, para)).or_insert_with(|| {
+            let (answer, inner) = if para > usize::MAX / 2 {
+                let answer = doc.get_page_footnote_info_native(number, section).ok()?;
+                (answer, Some(usize::MAX - 2000 - para))
+            } else {
+                (doc.get_endnote_source_at_native(section, para).ok()?, None)
+            };
+            let answer: serde_json::Value = serde_json::from_str(&answer).ok()?;
+            let read = |value: &serde_json::Value, name: &str| Some(value[name].as_u64()? as usize);
+            let mut path = Vec::new();
+            for step in answer["notePath"].as_array()? {
+                let control = read(step, "controlIndex")?;
+                path.push((
+                    control,
+                    read(step, "cellIndex")?,
+                    read(step, "cellParaIndex")?,
+                ));
+            }
+            let inner = inner.or_else(|| read(&answer, "noteParaIdx"))?;
+            path.push((read(&answer, "noteControlIdx")?, NOTE, inner));
+            Some((
+                read(&answer, "sectionIdx")?,
+                read(&answer, "paraIdx")?,
+                path,
+            ))
+        });
+        let (section, para, mut all) = note.clone()?;
+        all.extend(path);
+        Some((section, para, all))
+    }
+
+    fn object(
+        &mut self,
+        object: &'static str,
+        place: (Option<usize>, Option<usize>, Option<usize>),
+        path: Paragraphs,
+        cell: usize,
+    ) {
+        let (Some(section), Some(para), Some(control)) = place else {
+            return;
+        };
+        if let Some(mut spot) = self.spot(section, para, path) {
+            spot.2.push((control, OBJECT + cell, 0));
+            self.page.objects.push(Seen {
+                spot,
+                object,
+                table: None,
+                size: (0, 0),
+            });
+        }
+    }
+
+    fn text(&mut self, run: &TextRunNode, area: &BoundingBox, window: Window, own: bool) {
+        let count = run.text.chars().count();
+        let middle = area.y + area.height / 2.0;
+        let edges = run
+            .layout_positions
+            .as_ref()
+            .filter(|edges| edges.len() == count + 1);
+        let letters = run.text.chars().enumerate().map(|(index, letter)| {
+            let x = match edges {
+                _ if run.is_vertical || run.rotation != 0.0 => area.x + area.width / 2.0,
+                Some(edges) => area.x + (edges[index] + edges[index + 1]) / 2.0,
+                None => {
+                    // The space between two letters comes after the letter.
+                    let step = area.width / count as f64;
+                    area.x + step * index as f64 + step.min(run.style.font_size) / 2.0
+                }
+            };
+            (letter, window.has(x, middle))
+        });
+        let letters: Vec<(char, bool)> = letters.collect();
+        let looks = looks_of_style(&run.style);
+        for (letter, _) in letters
+            .iter()
+            .filter(|(letter, visible)| *visible && has_ink(*letter))
+        {
+            add(&mut self.page.all, Thing::Letter(*letter));
+            for (look, value) in looks {
+                add(&mut self.page.all, Thing::Look(look, value));
+            }
+        }
+        if !own {
+            return;
+        }
+        let path = path_of(&run.cell_context);
+        let para =
+            (run.cell_context.as_ref()).map_or(run.para_index, |cell| Some(cell.parent_para_index));
+        let (Some(section), Some(para)) = (run.section_index, para) else {
+            return;
+        };
+        let in_note_table = para > usize::MAX / 2 && !path.is_empty();
+        if run.char_start.is_none() && !in_note_table {
+            return;
+        }
+        let spot = self.spot(section, para, path);
+        if let Some(spot) = spot.filter(|_| !letters.is_empty()) {
+            let start = run.char_start;
+            self.page.texts.push(Text {
+                spot,
+                start,
+                letters,
+                looks,
+            });
+        }
+    }
+
+    /// `own`: this part of the page shows the document, and not a header, a footer or the master page.
+    fn read(&mut self, node: &RenderNode, mut window: Window, mut own: bool, table: Option<usize>) {
+        let (area, mut inner) = (&node.bbox, None);
+        let seen = window.touches(area);
+        let place = |section, para, control| (section, para, control);
+        match &node.node_type {
+            RenderNodeType::Header | RenderNodeType::Footer | RenderNodeType::MasterPage => {
+                own = false
+            }
+            RenderNodeType::TextLine(_) => self.numbers(node, window),
+            RenderNodeType::TextRun(run) => {
+                self.text(run, area, window, own);
+                if run.char_overlap.is_some() && own && seen {
+                    self.overlap(run);
+                }
+            }
+            RenderNodeType::TableCell(cell) => {
+                if let (Some(table), Some(index), true) = (table, cell.model_cell_index, seen) {
+                    let step = (0, OBJECT + CELL + index as usize, 0);
+                    self.page.objects.push(Seen {
+                        spot: (0, 0, vec![step]),
+                        object: "cell",
+                        table: Some(table),
+                        size: (0, 0),
+                    });
+                }
+                if cell.clip && self.visible {
+                    window = window.inside(area);
+                }
+            }
+            _ if !own || !seen => {}
+            RenderNodeType::Table(table) => {
+                // The place of a table in a cell has the table itself as its last level.
+                let (mut path, mut control) = (path_of(&table.cell_context), table.control_index);
+                let cell = table.cell_context.as_ref();
+                let para = cell.map_or(table.para_index, |cell| Some(cell.parent_para_index));
+                if let Some(last) = path.pop() {
+                    control = Some(last.0);
+                }
+                let count = self.page.objects.len();
+                self.object("table", place(table.section_index, para, control), path, 0);
+                if let Some(seen) = self.page.objects.get_mut(count) {
+                    seen.size = (table.row_count, table.col_count);
+                    inner = Some(count);
+                }
+            }
+            RenderNodeType::Image(node) => {
+                let path = match node.cell_context {
+                    Some(_) => path_of(&node.cell_context),
+                    None => one_level(
+                        node.outer_table_control_index,
+                        node.cell_index,
+                        node.cell_para_index,
+                    ),
+                };
+                let place = place(node.section_index, node.para_index, node.control_index);
+                self.object("picture", place, path, 0);
+            }
+            RenderNodeType::Equation(node) => {
+                let path = one_level(Some(0), node.cell_index, node.cell_para_index);
+                let place = place(node.section_index, node.para_index, node.control_index);
+                self.object("equation", place, path, 0);
+            }
+            RenderNodeType::FormObject(node) => {
+                let (para, path) = match node.cell_location {
+                    Some((para, control, cell, inner)) => (para, vec![(control, cell, inner)]),
+                    None => (node.para_index, Vec::new()),
+                };
+                let place = place(
+                    Some(node.section_index),
+                    Some(para),
+                    Some(node.control_index),
+                );
+                self.object("form", place, path, 0);
+            }
+            RenderNodeType::FootnoteMarker(node) => {
+                let path = node
+                    .source_run
+                    .as_ref()
+                    .map(|run| path_of(&run.cell_context));
+                let place = place(
+                    Some(node.section_index),
+                    Some(node.para_index),
+                    Some(node.control_index),
+                );
+                self.object("note mark", place, path.unwrap_or_default(), 0);
+            }
+            RenderNodeType::Group(node) => {
+                let place = place(node.section_index, node.para_index, node.control_index);
+                self.object("group", place, path_of(&node.cell_context), 0);
+            }
+            RenderNodeType::Line(node) => {
+                let path = one_level(
+                    node.outer_table_control_index,
+                    node.cell_index,
+                    node.cell_para_index,
+                );
+                self.object(
+                    "shape",
+                    place(node.section_index, node.para_index, node.control_index),
+                    path,
+                    0,
+                );
+            }
+            RenderNodeType::Rectangle(node) => {
+                let path = one_level(
+                    node.outer_table_control_index,
+                    node.cell_index,
+                    node.cell_para_index,
+                );
+                self.object(
+                    "shape",
+                    place(node.section_index, node.para_index, node.control_index),
+                    path,
+                    0,
+                );
+            }
+            RenderNodeType::Ellipse(node) => {
+                let path = one_level(
+                    node.outer_table_control_index,
+                    node.cell_index,
+                    node.cell_para_index,
+                );
+                self.object(
+                    "shape",
+                    place(node.section_index, node.para_index, node.control_index),
+                    path,
+                    0,
+                );
+            }
+            RenderNodeType::Path(node) => {
+                let path = one_level(
+                    node.outer_table_control_index,
+                    node.cell_index,
+                    node.cell_para_index,
+                );
+                self.object(
+                    "shape",
+                    place(node.section_index, node.para_index, node.control_index),
+                    path,
+                    0,
+                );
+            }
+            RenderNodeType::Placeholder(node) => {
+                if let Some(one) = &node.control_ref {
+                    let place = place(
+                        Some(one.section_index),
+                        Some(one.para_index),
+                        Some(one.control_index),
+                    );
+                    self.object("chart", place, path_of(&node.cell_context), 0);
+                }
+            }
+            RenderNodeType::RawSvg(node) => {
+                if let Some(one) = &node.control_ref {
+                    let place = place(
+                        Some(one.section_index),
+                        Some(one.para_index),
+                        Some(one.control_index),
+                    );
+                    self.object("chart", place, path_of(&node.cell_context), 0);
+                }
+            }
+            _ => {}
+        }
+        for child in &node.children {
+            self.read(child, window, own, inner.or(table));
+        }
+    }
+
+    /// The letters on each other have the place of their object in the line.
+    fn overlap(&mut self, run: &TextRunNode) {
+        let para =
+            (run.cell_context.as_ref()).map_or(run.para_index, |cell| Some(cell.parent_para_index));
+        let (Some(section), Some(para)) = (run.section_index, para) else {
+            return;
+        };
+        if let Some(mut spot) = self.spot(section, para, path_of(&run.cell_context)) {
+            spot.2.push((usize::MAX, OBJECT, 0));
+            self.page.objects.push(Seen {
+                spot,
+                object: ON_EACH_OTHER,
+                table: None,
+                size: (0, 0),
+            });
+        }
+    }
+
+    /// The whole numbers of a line, also those that the program adds.
+    fn numbers(&mut self, line: &RenderNode, window: Window) {
+        fn letters(out: &mut Vec<char>, node: &RenderNode, window: &Window) {
+            if let RenderNodeType::TextRun(run) = &node.node_type {
+                if window.touches(&node.bbox) {
+                    out.extend(run.display_or_text().chars());
+                }
+            }
+            node.children
+                .iter()
+                .for_each(|child| letters(out, child, window));
+        }
+        let mut text = Vec::new();
+        line.children
+            .iter()
+            .for_each(|child| letters(&mut text, child, &window));
+        for range in numbers_in(&text) {
+            add(
+                &mut self.page.all,
+                Thing::Number(text[range].iter().collect()),
+            );
+        }
+    }
+}
+
+fn path_of(cell: &Option<CellContext>) -> Paragraphs {
+    let steps = cell.iter().flat_map(|cell| &cell.path);
+    steps
+        .map(|step| (step.control_index, step.cell_index, step.cell_para_index))
+        .collect()
+}
+
+fn one_level(control: Option<usize>, cell: Option<usize>, para: Option<usize>) -> Paragraphs {
+    match (control, cell, para) {
+        (Some(control), Some(cell), Some(para)) => vec![(control, cell, para)],
+        _ => Vec::new(),
+    }
+}
+
+/// What each page shows. With `visible`, a thing outside the paper or outside its cell does not count.
+pub fn of_each_page(doc: &DocumentCore, visible: bool) -> Vec<Page> {
+    let page = |number| {
+        let mut reader = Reader {
+            doc,
+            number,
+            visible,
+            page: Page::default(),
+            notes: HashMap::new(),
+        };
+        if let Ok(tree) = doc.build_page_render_tree(number) {
+            let all = Window::ALL;
+            let window = if visible {
+                all.inside(&tree.root.bbox)
+            } else {
+                all
+            };
+            reader.read(&tree.root, window, true, None);
+        }
+        reader.page
+    };
+    (0..doc.page_count()).map(page).collect()
+}
+
+fn places_on<'a>(doc: &'a DocumentCore, pages: &[Page]) -> Places<'a> {
+    let mut places = Places::of(doc.document());
+    for page in pages {
+        page.texts.iter().for_each(|text| places.see_text(text));
+        let mut tables = Vec::new();
+        for object in &page.objects {
+            let spot = places.see_object(object, &tables);
+            tables.push(spot);
+        }
+    }
+    places
+}
+
+/// What the document has and no page shows, and the letters that a page shows with another look.
+pub fn hidden(doc: &DocumentCore, visible: bool) -> Things {
     hidden_from(doc, &of_each_page(doc, visible))
 }
 
 /// The same, for pages that are already there.
-pub fn hidden_from(doc: &DocumentCore, pages: &[Letters]) -> Letters {
-    let shown = sum(pages);
-    let mut hidden = of_document(doc.document());
-    hidden.retain(|letter, count| {
-        *count -= shown.get(letter).copied().unwrap_or(0);
-        *count > 0
-    });
-    hidden
+pub fn hidden_from(doc: &DocumentCore, pages: &[Page]) -> Things {
+    places_on(doc, pages).hidden()
 }
 
 /// The letters that the pages show too many times, for example in the repeated header row of a table.
-pub fn twice(doc: &DocumentCore) -> Letters {
-    let document = of_document(doc.document());
-    let mut shown = of_pages(doc, false);
-    shown.retain(|letter, count| {
-        *count -= document.get(letter).copied().unwrap_or(0);
+pub fn twice(doc: &DocumentCore) -> Things {
+    let mut twice = Things::new();
+    for wanted in places_on(doc, &of_each_page(doc, false)).wanted.values() {
+        for (letter, shown) in wanted.letters.iter().zip(&wanted.shown) {
+            if *shown > 1 {
+                *twice.entry(Thing::Letter(*letter)).or_default() += i64::from(shown - 1);
+            }
+        }
+    }
+    twice
+}
+
+/// How many things of `after` are not in `before`.
+pub fn more(before: &Things, after: &Things) -> i64 {
+    rest(before, after).values().sum()
+}
+
+/// The things of `after` that are not in `before`.
+pub fn rest(before: &Things, after: &Things) -> Things {
+    let mut rest = after.clone();
+    rest.retain(|thing, count| {
+        *count -= before.get(thing).copied().unwrap_or(0);
         *count > 0
     });
-    shown
+    rest
 }
 
-/// How many letters of `after` are not in `before`.
-pub fn more(before: &Letters, after: &Letters) -> i64 {
-    (after.iter())
-        .map(|(letter, count)| (count - before.get(letter).copied().unwrap_or(0)).max(0))
-        .sum()
+/// How many of these things are whole numbers.
+pub fn numbers(things: &Things) -> i64 {
+    let numbers = things
+        .iter()
+        .filter(|(thing, _)| matches!(thing, Thing::Number(_)));
+    numbers.map(|(_, count)| count).sum()
 }
 
-/// The first paragraphs whose start is on no page, with their places.
+/// The paragraphs and objects of which a part is on no page, with their places.
 pub fn where_hidden(doc: &DocumentCore) -> Vec<String> {
-    fn lines(node: &RenderNode, out: &mut String) {
-        if let RenderNodeType::TextRun(run) = &node.node_type {
-            out.extend(run.text.chars().filter(|c| ('가'..='힣').contains(c)));
-        }
-        node.children.iter().for_each(|child| lines(child, out));
+    let places = places_on(doc, &of_each_page(doc, true));
+    let mut found = Vec::new();
+    for ((section, para, path), wanted) in &places.wanted {
+        let missing = |at: &usize| {
+            wanted.shown[*at] == 0
+                && wanted
+                    .letters
+                    .get(*at)
+                    .is_none_or(|&letter| has_ink(letter))
+        };
+        let missing: Vec<usize> = (0..wanted.shown.len()).filter(missing).collect();
+        let text: String = match missing.first() {
+            Some(_) if wanted.paragraph.is_none() => wanted.object.into(),
+            Some(&first) => wanted.letters[first..].iter().take(24).collect(),
+            None if wanted.other_look.is_empty() => continue,
+            None => format!("other {}", wanted.other_look[0]),
+        };
+        found.push(format!(
+            "{section}/{para} {path:?}: {} of {}, {text}",
+            missing.len(),
+            wanted.shown.len()
+        ));
     }
-    fn list(out: &mut Vec<(String, String)>, path: &str, paragraphs: &[Paragraph]) {
-        for (index, paragraph) in paragraphs.iter().enumerate() {
-            let here = format!("{path}/{index}");
-            out.push((here.clone(), paragraph.text.clone()));
-            for (number, control) in paragraph.controls.iter().enumerate() {
-                match control {
-                    Control::Table(table) => {
-                        for (cell, content) in table.cells.iter().enumerate() {
-                            list(
-                                out,
-                                &format!(
-                                    "{here}.table{number}[{}x{}{} {:?}]cell{cell}",
-                                    table.row_count,
-                                    table.col_count,
-                                    if table.common.treat_as_char {
-                                        " in text"
-                                    } else {
-                                        ""
-                                    },
-                                    table.common.text_wrap
-                                ),
-                                &content.paragraphs,
-                            );
-                        }
-                        if let Some(caption) = &table.caption {
-                            list(out, &format!("{here}.caption{number}"), &caption.paragraphs);
-                        }
-                    }
-                    Control::Picture(picture) => {
-                        if let Some(caption) = &picture.caption {
-                            list(out, &format!("{here}.caption{number}"), &caption.paragraphs);
-                        }
-                    }
-                    Control::Shape(shape) => {
-                        if let Some(text) = shape.drawing().and_then(|d| d.text_box.as_ref()) {
-                            list(out, &format!("{here}.shape{number}"), &text.paragraphs);
-                        }
-                    }
-                    Control::Footnote(note) => {
-                        list(out, &format!("{here}.note{number}"), &note.paragraphs)
-                    }
-                    Control::Endnote(note) => {
-                        list(out, &format!("{here}.endnote{number}"), &note.paragraphs)
-                    }
-                    _ => {}
-                }
-            }
-        }
-    }
-    let mut shown = String::new();
-    for page in 0..doc.page_count() {
-        if let Ok(tree) = doc.build_page_render_tree(page) {
-            lines(&tree.root, &mut shown);
-        }
-        shown.push('|');
-    }
-    let mut all = Vec::new();
-    for (index, section) in doc.document().sections.iter().enumerate() {
-        list(&mut all, &index.to_string(), &section.paragraphs);
-    }
-    all.retain(|(_, text)| {
-        let text: String = text.chars().filter(|c| ('가'..='힣').contains(c)).collect();
-        let start: String = text.chars().take(8).collect();
-        let end: String = text
-            .chars()
-            .skip(text.chars().count().saturating_sub(8))
-            .collect();
-        !shown.contains(&start) || !shown.contains(&end)
-    });
-    all.into_iter()
-        .map(|(path, text)| {
-            let start = text.chars().take(24).collect::<String>();
-            format!("{path} {}{start}", items_of(doc, &path))
-        })
-        .collect()
-}
-
-/// The parts of a paragraph of the body that the pages have.
-fn items_of(doc: &DocumentCore, path: &str) -> String {
-    let mut path = path.split('/');
-    let section: u64 = path.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let paragraph = path
-        .next()
-        .and_then(|p| p.split('.').next()?.parse::<u64>().ok());
-    let pages = doc.dump_page_items_json(None);
-    let mut out = Vec::new();
-    for (number, page) in pages.as_array().into_iter().flatten().enumerate() {
-        if page["section"].as_u64() != Some(section) {
-            continue;
-        }
-        for column in page["columns"].as_array().into_iter().flatten() {
-            for item in column["items"].as_array().into_iter().flatten() {
-                if item["paraIndex"].as_u64() == paragraph {
-                    let kind = item["kind"].as_str().unwrap_or("?");
-                    out.push(format!("{number}:{kind}"));
-                }
-            }
-        }
-    }
-    format!("{out:?} ")
+    found
 }
 
 /// The simple edits that each person makes.

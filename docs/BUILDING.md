@@ -59,9 +59,14 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - `page_limits_of_all_samples` opens each sample one time and examines each page for four faults. Add a new check of all
   samples there. A new test that opens all samples again needs about 14 seconds more.
 - The test of a command uses `proof` in `tests/common/nothing_lost.rs`. Give it the document and the command. It looks for
-  lost content, for letters that no page shows, and for other pages after a save. Then it does an undo and a redo.
-- `the_pages_after_edits_of_all_types` makes edits in all samples. It looks for letters that no page shows, and for other pages
-  after a save. Its list of known faults can only become shorter. If a new command can move text, add it to `random_edits.rs`.
+  lost content, for things that no page shows, and for other pages after a save. Then it does an undo and a redo.
+- `hidden` in `measure/lost_letters.rs` finds each letter, number, sign, emoji, table, cell, picture, equation, form and note that
+  no page shows, and each letter with another look: bold, italic, underline, strikethrough, color or size. It looks for each one at
+  its own place. So a number that the program adds cannot hide a number that is lost.
+- `the_pages_after_edits_of_all_types` uses it with all samples: after the opening, after edits, and after a save. It writes numbers,
+  signs, emojis and the letters of 16 languages in the paragraphs, cells, captions, text boxes and notes of each document. It also
+  compares whole numbers and all parts of the document. Its list of known faults can only become shorter. If a new command can move
+  text, add it to `random_edits.rs`. If a new kind of text is important, add it to `tests/common/characters.rs`.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
   takes about 15 seconds.

@@ -47,6 +47,7 @@ const packages = args.map((one) => (one.includes('=') ? one.split('=') : [FORK, 
 const wrong = !packages.length ? 'Name a package.'
   : names.find((name) => !CASES[name]) ? `The cases are ${Object.keys(CASES).join(', ')}.`
     : packages.find(({ folder }) => !fs.existsSync(path.join(folder, 'rhwp_bg.wasm'))) ? 'A package is a folder with rhwp_bg.wasm.'
+      : save && names.includes('work') && work.lanes(quick) > 1 ? 'Saved times of `work` come from one browser. Do not set WORK_LANES.'
       : save && (only || group || rounds < needed) ? `Saved results have all documents and ${needed} rounds or more.` : undefined
 if (wrong) {
   console.error(`${wrong}\nnode measure/run.mjs [NAME=]PACKAGE ... [--quick] [--save] [--case NAMES] [--only NAMES] [--public | --stress] [--rounds N]`)
@@ -94,7 +95,7 @@ for (const name of names) {
       for (const p of order) {
         const more = { spots: one.spots, page: one.page, quick, checks: turn === 0 && !quick }
         const { folder } = packages[p]
-        results[d][p].push(await (where === 'editor' ? round({ folder, quick }) : where === 'browser' ? browser.run(name, folder, one.file, more)
+        results[d][p].push(await (where === 'editor' ? round({ folder, quick, turn, packages: packages.map((one) => one.folder) }) : where === 'browser' ? browser.run(name, folder, one.file, more)
           : round({ ...programIn(folder), bytes: bytesOf(one.file), image, ...more })))
       }
     }

@@ -1,5 +1,5 @@
-// One of the browsers that work at the same time. It is a process of its own, so its checks do not slow the keys of another one.
-// measure/cases/work.mjs starts it, and sends it one part after the other.
+// A browser with one part of the work. It is a process of its own, so the check of a part does not slow the keys of another one.
+// measure/cases/work.mjs starts it, sends it the part, and tells it when to check the result.
 import fs from 'node:fs'
 import path from 'node:path'
 import { play } from './play.mjs'
@@ -11,7 +11,8 @@ const server = await startServer(path.join(folder, '../rhwp-studio/dist'))
 const browser = await startChrome()
 process.on('exit', () => browser.process()?.kill('SIGKILL'))
 
-process.on('message', async ({ name, size, rate }) => {
+process.once('message', async ({ name, size, rate }) => {
+  const next = new Promise((ready) => process.once('message', ready))
   const part = PARTS.find((one) => one.name === name)
   const begin = performance.now()
   const editor = await openEditor(browser, server, { settings: part.settings })
@@ -20,8 +21,10 @@ process.on('message', async ({ name, size, rate }) => {
     shots: shots && (async (what, page) => fs.writeFileSync(path.join(shots, `${what.replace(/\W+/g, '-')}-${rate}x.png`), await page.screenshot())),
   })
   result.problems.push(...editor.errors.map((error) => `The page has an error: ${error}`))
-  await editor.close()
   const worked = performance.now()
+  process.send('worked')
+  await next
+  await editor.close()
   await result.check()
   const { steps, pause, facts, problems, cannot } = result
   process.send({ name, rate, steps, pause, facts, problems, cannot, seconds: [worked - begin, performance.now() - worked].map((ms) => Math.round(ms / 100) / 10) })

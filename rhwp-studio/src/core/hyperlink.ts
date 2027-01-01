@@ -16,7 +16,11 @@ export interface HyperlinkInfo {
   /** 문서 내부 책갈피 링크의 대상 이름. 이때 uri는 `?<이름>` 원문이다. */
   bookmark?: string;
 }
-export interface HyperlinkContext { text: string; links: HyperlinkInfo[] }
+/**
+ * `references` has the cross references that are links. Their `uri` is the command for `getReferencePlace`.
+ * `codes` has the start and the end of each text that a program writes: cross references, dates and file names.
+ */
+export interface HyperlinkContext { text: string; links: HyperlinkInfo[]; references?: HyperlinkInfo[]; codes?: [number, number][] }
 
 /** 캡션의 특수 셀 번호를 본문/글상자로 재해석하지 않는다. */
 export function hyperlinkTarget(pos: DocumentPosition): HyperlinkTarget {

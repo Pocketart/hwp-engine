@@ -2,7 +2,9 @@
 import type { CommandServices } from '@/command/types';
 import type { PluginSidePanelSpec } from '@/plugin/types';
 import { formatMemoDate, type MemoInfo } from '../core/memo-editor.ts';
+import { goToPlace } from './go-to-place.ts';
 import { livePanel } from './live-panel.ts';
+import { lostReferences, textAround } from './lost-references.ts';
 import { commandButtons, make, section } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
@@ -13,7 +15,7 @@ export function reviewPanel(services: CommandServices, dispatch: (command: strin
   return livePanel(services, dispatch, {
     id: REVIEW_PANEL_ID,
     title: t('ui.panels.review'),
-    events: ['picture-object-selection-changed', 'table-object-selection-changed', 'cursor-rect-updated'],
+    events: ['picture-object-selection-changed', 'table-object-selection-changed', 'cursor-rect-updated', 'references-updated'],
     build: () => {
       let memos: MemoInfo[] = [];
       let shown = '';
@@ -48,12 +50,47 @@ export function reviewPanel(services: CommandServices, dispatch: (command: strin
         }
         return element;
       };
+      const references = commandButtons([
+        { id: 'insert:cross-reference', text: t('command.insert.crossReference.label') }, { id: 'insert:references-update', text: t('command.insert.referencesUpdate.label') },
+      ], dispatch);
+      const lostNote = make('p', 'sp-note');
+      const lostList = make('ul', 'sp-list sp-lost');
+      let shownLost = '';
+      let changed = true;
+      for (const name of ['document-changed', 'document-mutated', 'history-jumped', 'document-swapped', 'references-updated']) services.eventBus.on(name, () => { changed = true; });
+      const showLost = (): void => {
+        // A move of the caret changes no reference.
+        if (!changed) return;
+        changed = false;
+        const { total, lost } = lostReferences.of(wasm);
+        const around = lost.map((one) => textAround(wasm, one));
+        const now = JSON.stringify([total > 0, lost, around]);
+        if (now === shownLost) return;
+        shownLost = now;
+        lostNote.textContent = lost.length ? t('ui.reviewPanel.lost') : t(total ? 'ui.reviewPanel.noneLost' : 'toast.references.none');
+        lostList.replaceChildren(...lost.map(({ place, start }, index) => {
+          const row = make('li');
+          const button = make('button', 'sp-result');
+          button.type = 'button';
+          const [before, found, after] = around[index];
+          const words = make('span', 'sp-result-text');
+          words.append(before, make('mark', '', found), after);
+          button.append(words);
+          button.addEventListener('click', () => {
+            const ih = services.getInputHandler();
+            if (ih) goToPlace(ih, wasm, place, start);
+          });
+          row.append(button);
+          return row;
+        }));
+      };
       const body = make('div', 'sp-body');
-      body.append(section(t('ui.reviewPanel.comments'), insert, note, list), section(t('ui.reviewPanel.documents'), others));
+      body.append(section(t('ui.reviewPanel.comments'), insert, note, list), section(t('dialog.eraseCodes.kind.crossReference'), references, lostNote, lostList), section(t('ui.reviewPanel.documents'), others));
       return {
         parts: [body],
         refresh: () => {
-          for (const buttons of [insert, others]) buttons.refresh(enabled);
+          for (const buttons of [insert, references, others]) buttons.refresh(enabled);
+          showLost();
           memos = wasm.getMemos();
           const text = JSON.stringify(memos);
           if (text === shown) return;

@@ -666,6 +666,13 @@ fn keeps_boundary_text_outside(control: Option<&Control>) -> bool {
     ))
 }
 
+/// A field that gets no new text when an edit removed all its text. The next update of a cross reference replaces the text
+/// in it, so a letter that a person types there would go away.
+fn stays_empty(control: Option<&Control>) -> bool {
+    matches!(control, Some(Control::Field(field))
+        if matches!(field.field_type, FieldType::Hyperlink | FieldType::CrossRef))
+}
+
 impl Paragraph {
     /// 재구성된 본문 축에서 단일 표가 저장 줄의 물리 상자 전체를 소유한다.
     pub(crate) fn rebased_single_table_row(&self) -> bool {
@@ -2068,8 +2075,7 @@ impl Paragraph {
                     let empty_link_before_object = range.start_char_idx == effective_char_offset
                         && range.end_char_idx == effective_char_offset
                         && range.control_idx < object_index
-                        && matches!(control,
-                            Some(Control::Field(field)) if field.field_type == FieldType::Hyperlink);
+                        && stays_empty(control);
                     ends_here_outside || empty_link_before_object
                 })
                 .count();
@@ -2131,8 +2137,7 @@ impl Paragraph {
                 .filter(|range| {
                     range.start_char_idx == text_len
                         && range.end_char_idx == text_len
-                        && matches!(self.controls.get(range.control_idx),
-                            Some(Control::Field(field)) if field.field_type == FieldType::Hyperlink)
+                        && stays_empty(self.controls.get(range.control_idx))
                 })
                 .map(|range| {
                     // 개체 뒤 입력에서 이미 센 링크 시작 슬롯은 다시 더하지 않는다.
@@ -2158,8 +2163,7 @@ impl Paragraph {
                 .iter()
                 .filter(|range| {
                     range.start_char_idx == range.end_char_idx
-                        && matches!(self.controls.get(range.control_idx),
-                            Some(Control::Field(field)) if field.field_type == FieldType::Hyperlink)
+                        && stays_empty(self.controls.get(range.control_idx))
                 })
                 .count() as u32;
             (self.controls.len() as u32 + empty_link_ends) * 8
@@ -2379,8 +2383,7 @@ impl Paragraph {
             // 글을 모두 지운 코드는 누름틀 문단의 첫 빈 필드 규칙처럼 친 글자를 품는다.
             let outside = keeps_boundary_text_outside(self.controls.get(fr.control_idx))
                 && (fr.start_char_idx < fr.end_char_idx
-                    || matches!(self.controls.get(fr.control_idx),
-                        Some(Control::Field(field)) if field.field_type == FieldType::Hyperlink));
+                    || stays_empty(self.controls.get(fr.control_idx)));
             let is_caret_memo = fr.start_char_idx == fr.end_char_idx
                 && is_memo_control(self.controls.get(fr.control_idx));
             // The text is before the object and therefore before a memo that opens
@@ -3793,6 +3796,7 @@ impl Paragraph {
             let order = |slot: Slot| gap.iter().position(|&s| s == slot);
             let first_empty = (ranges.iter().enumerate())
                 .filter(|(_, r)| empty_here(r) && Some(r.control_idx) != active)
+                .filter(|(_, r)| !stays_empty(self.controls.get(r.control_idx)))
                 .filter_map(|(ri, r)| order(Slot::Control(r.control_idx)).map(|p| (p, ri)))
                 .min()
                 .map(|(_, ri)| ri);

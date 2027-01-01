@@ -509,6 +509,10 @@ impl DocumentCore {
                 .find(|range| range.control_idx == control);
             let command = range.and_then(|_| ReferenceCommand::parse(&field.command));
             let (start, end) = range.map_or((0, 0), |r| (r.start_char_idx, r.end_char_idx));
+            // A person deleted its text. An update does not bring it back.
+            if range.is_some() && start == end {
+                return;
+            }
             references.push(Reference {
                 order,
                 info: ReferenceInfo {

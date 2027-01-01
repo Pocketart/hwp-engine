@@ -1,3 +1,4 @@
+import { goToPlace } from '../ui/go-to-place';
 import { navigateLink } from '../core/link-navigation';
 import type { LinkDestination } from '../core/link-navigation';
 import { showLinkDestinationDialog } from '../ui/link-destination-dialog';
@@ -10,7 +11,8 @@ import { openDesktopWebLink } from '@/desktop/desktop-host';
 import { t } from '../i18n/index.ts';
 import { showFailure } from '@/ui/failure-toast';
 
-type LinkHit = { target: HyperlinkTarget; link: HyperlinkInfo; position: DocumentPosition };
+/** `inside`: the link of a table of contents, or a cross reference. It goes to a place in this document. */
+type LinkHit = { target: HyperlinkTarget; link: HyperlinkInfo; position: DocumentPosition; inside: boolean };
 type PointerHit = { page: number; px: number; py: number; zoom: number; hit: HitTestResult | null };
 
 function linkDestination(wasm: { classifyHyperlinkDestination(uri: string): LinkDestination | null },
@@ -52,8 +54,10 @@ function hyperlinkFromHit(self: any, point: PointerHit | null): LinkHit | null {
   try {
     const target = hyperlinkTarget(hit);
     const context = self.wasm.getHyperlinkContext(target);
-    for (const link of context.links as HyperlinkInfo[]) {
-      if (!linkDestination(self.wasm, link)) continue;
+    const links = (context.links as HyperlinkInfo[]).map((link) => ({ link, inside: link.uri.startsWith('?#') }));
+    for (const link of (context.references ?? []) as HyperlinkInfo[]) links.push({ link, inside: true });
+    for (const { link, inside } of links) {
+      if (!inside && !linkDestination(self.wasm, link)) continue;
       // caret hit-test는 글자 오른쪽 절반에서 다음 offset을 반환할 수 있다.
       if (hit.charOffset < link.start || hit.charOffset > link.end) continue;
       const path = target.cellPath;
@@ -62,7 +66,7 @@ function hyperlinkFromHit(self: any, point: PointerHit | null): LinkHit | null {
         path[path.length - 1][2], link.start, path[path.length - 1][2], link.end)
         : self.wasm.getSelectionRects(target.section, target.para, link.start, target.para, link.end);
       if (rects.some((r: any) => r.pageIndex === page && px >= r.x && px <= r.x + r.width && py >= r.y && py <= r.y + r.height)) {
-        return { target, link, position: { ...hit, charOffset: link.start } };
+        return { target, link, position: { ...hit, charOffset: link.start }, inside };
       }
     }
   } catch { /* 미지원 문서 컨텍스트는 일반 글자 편집으로 처리한다. */ }
@@ -81,6 +85,11 @@ export function clearHyperlinkHover(self: any): void {
   }
 }
 
+function insideTitle(self: any, uri: string): string {
+  const found = self.wasm.getReferencePlace(uri);
+  return found ? t('ui.link.goToPage', { p1: found.page }) : t('error.link.targetMissing');
+}
+
 /** 링크가 가리키지 않은 위치만 표·그림 hover 판정으로 넘긴다. */
 export function hoverHyperlink(self: any, e: Pick<MouseEvent, 'clientX' | 'clientY'>): PointerHit | null {
   const links = canProbeHyperlink(self);
@@ -90,9 +99,11 @@ export function hoverHyperlink(self: any, e: Pick<MouseEvent, 'clientX' | 'clien
     clearHyperlinkHover(self);
     return point;
   }
-  if (self.container.title !== hit.link.uri) self.container.title = hit.link.uri;
+  // A reference of the same paragraph can go to the same place, and a move in it must not look for the place again.
+  const name = hit.inside ? `${hit.link.fieldId} ${hit.link.uri}` : hit.link.uri;
+  if (self.hyperlinkHover !== name) self.container.title = hit.inside ? insideTitle(self, hit.link.uri) : hit.link.uri;
   self.container.style.cursor = 'pointer';
-  self.hyperlinkHover = true;
+  self.hyperlinkHover = name;
   return null;
 }
 
@@ -112,6 +123,12 @@ export function followHyperlinkClick(self: any, e: MouseEvent): void {
   if (!current || current.link.fieldId !== pending.hit.link.fieldId || current.link.uri !== pending.hit.link.uri
     || JSON.stringify(current.target) !== JSON.stringify(pending.hit.target)) return;
   try {
+    if (current.inside) {
+      const found = self.wasm.getReferencePlace(current.link.uri);
+      if (found) goToPlace(self, self.wasm, found.place, found.offset);
+      else showToast({ message: t('error.link.targetMissing') });
+      return;
+    }
     const destination = linkDestination(self.wasm, current.link);
     if (!destination) return;
     const generation = self.wasm.documentGeneration;

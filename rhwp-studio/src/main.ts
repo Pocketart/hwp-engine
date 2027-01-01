@@ -1,3 +1,4 @@
+import { initContentsButton } from '@/ui/contents-button';
 import { installMemoMarkers } from '@/ui/memo-markers';
 import { DocumentOpenSession } from './core/document-open-session';
 import { setLinkHostHandler } from './core/link-navigation';
@@ -54,6 +55,7 @@ import { insertCommands } from '@/command/commands/insert';
 import { tableCommands } from '@/command/commands/table';
 import { pageCommands } from '@/command/commands/page';
 import { toolCommands } from '@/command/commands/tool';
+import { contentsCommands } from '@/command/commands/contents';
 import { documentToolCommands } from '@/command/commands/document-tools';
 import { cellReference } from '@/command/block-calculation-plan';
 import { openShortcutsDialog } from '@/ui/shortcuts-dialog';
@@ -141,6 +143,7 @@ import { keepDocumentForRestart, takeDocumentOfRestart } from '@/recent/document
 import { SidePanelController, createDomSidePanelView } from '@/view/side-panel-host';
 import { deleteStoredAiKeys } from '@/core/stored-ai-keys';
 import { navigateToSearchHit } from '@/ui/find-dialog';
+import { goToPlace } from '@/ui/go-to-place';
 import { DesktopHost, getDesktopTransport, isDesktopFormat, type DesktopState } from '@/desktop/desktop-host';
 
 // The texts of the page change to the language of the user before anything else uses them.
@@ -449,6 +452,7 @@ registry.registerAll(tableCommands);
 registry.registerAll(pageCommands);
 registry.registerAll(toolCommands);
 registry.registerAll(documentToolCommands);
+registry.registerAll(contentsCommands);
 registry.registerAll(helpCommands);
 
 /**
@@ -887,6 +891,11 @@ async function initialize(): Promise<void> {
     });
     if (chromeMode !== 'embed') {
       initPasteChoice(document.getElementById('scroll-content')!, eventBus, (mode) => inputHandler?.repaste(mode));
+      initContentsButton({
+        page: document.getElementById('scroll-content')!, canvas: canvasView, wasm, eventBus,
+        caret: () => (inputHandler?.canEditHyperlink() ? inputHandler.getCursorPosition() : null),
+        update: () => { dispatcher.dispatch('insert:contents-update'); },
+      });
       initOutlinePanel({
         eventBus,
         source: () => (wasm.pageCount > 0 ? wasm : null),
@@ -1191,12 +1200,7 @@ function setupFileInput(): void {
 
 /** Puts the caret at a heading, and the heading at the top of the window. */
 function goToHeading({ section, paragraph }: { section: number; paragraph: number }): void {
-  if (!inputHandler) return;
-  navigateToSearchHit(inputHandler, { found: true, sec: section, para: paragraph, charOffset: 0, length: 0 });
-  const container = document.getElementById('scroll-container')!;
-  const caret = container.querySelector('.caret');
-  if (caret) container.scrollTop += caret.getBoundingClientRect().top - container.getBoundingClientRect().top - 48;
-  inputHandler.focus();
+  if (inputHandler) goToPlace(inputHandler, wasm, { section, para: paragraph, cellPath: [] });
 }
 
 function setupZoomControls(): void {

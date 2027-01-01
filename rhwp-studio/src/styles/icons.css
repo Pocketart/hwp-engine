@@ -56,9 +56,11 @@
 .icon-columns-right { mask-image: url('../icons/columns-right.svg'); }
 .icon-comment { mask-image: url('../icons/comment.svg'); }
 .icon-compare { mask-image: url('../icons/compare.svg'); }
+.icon-contents { mask-image: url('../icons/contents.svg'); }
 .icon-copy { mask-image: url('../icons/copy.svg'); }
 .icon-crop { mask-image: url('../icons/crop.svg'); }
 .icon-crop-reset { mask-image: url('../icons/crop-reset.svg'); }
+.icon-cross-reference { mask-image: url('../icons/cross-reference.svg'); }
 .icon-ctrl-mark { mask-image: url('../icons/ctrl-mark.svg'); }
 .icon-cut { mask-image: url('../icons/cut.svg'); }
 .icon-delete { mask-image: url('../icons/delete.svg'); }
@@ -105,6 +107,7 @@
 .icon-plus { mask-image: url('../icons/plus.svg'); }
 .icon-print { mask-image: url('../icons/print.svg'); }
 .icon-redo { mask-image: url('../icons/redo.svg'); }
+.icon-refresh { mask-image: url('../icons/refresh.svg'); }
 .icon-rotate-ccw { mask-image: url('../icons/rotate-ccw.svg'); }
 .icon-rotate-cw { mask-image: url('../icons/rotate-cw.svg'); }
 .icon-row-above { mask-image: url('../icons/row-above.svg'); }

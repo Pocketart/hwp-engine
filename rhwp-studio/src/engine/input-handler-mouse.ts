@@ -1760,7 +1760,7 @@ export function onContextMenu(this: any, e: MouseEvent): void {
 
   let items: ContextMenuItem[] = inTable
     ? this.getTableContextMenuItems()
-    : this.getDefaultContextMenuItems();
+    : this.getDefaultContextMenuItems(hit);
 
   if (hit && this.canEditHyperlink() && !isProtectedCellHit(this, hit)) {
     try {

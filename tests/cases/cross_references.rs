@@ -1,6 +1,7 @@
 //! Cross references: the form in the file is the form of Hancom's program, and an update gives each reference the
 //! value of its target. The real documents have references that Hancom's program made.
 #![cfg(not(target_arch = "wasm32"))]
+use rhwp::document_core::hyperlink::HyperlinkTarget;
 use rhwp::document_core::queries::{BookmarkHeaderFooter, BookmarkPlace};
 use rhwp::document_core::{
     NewReference, ReferenceInfo, ReferenceInserted, ReferenceTarget, ReferenceTargetAddress,
@@ -362,6 +363,52 @@ fn a_reference_at_the_caret_keeps_its_side_of_a_note() {
             again.cross_references_native(),
             doc.cross_references_native()
         );
+    }
+}
+
+#[test]
+fn a_linked_reference_gives_its_characters_and_its_command() {
+    let mut doc = document(&["# First", "# Second", "See"]);
+    let second = target(&doc, Kind::Heading, "Second");
+    let linked = refer(&mut doc, 2, &second, Content::Text, true);
+    let plain = refer(&mut doc, 2, &second, Content::Number, false);
+    assert!(linked.ok && plain.ok);
+    let links = doc.linked_references_native(&HyperlinkTarget::body(0, 2));
+    let [link] = &links.unwrap()[..] else {
+        panic!("only one reference is a link");
+    };
+    let found = (link.field_id, link.start, link.end, link.text.as_str());
+    assert_eq!(found, (linked.field_id, linked.start, linked.end, "Second"));
+    assert_eq!(doc.reference_place_native(&link.uri).unwrap().place.para, 1);
+    // A dialog for links does not get the reference.
+    let other = doc.hyperlinks_native(&HyperlinkTarget::body(0, 2));
+    assert!(other.unwrap().is_empty());
+}
+
+#[test]
+fn a_reference_without_its_text_takes_no_new_text() {
+    for after in ["", " too"] {
+        let mut doc = document(&["# First", "See:"]);
+        let first = target(&doc, Kind::Heading, "First");
+        let made = refer(&mut doc, 1, &first, Content::Text, true);
+        doc.insert_text_native(0, 1, made.end, after).unwrap();
+        let place = HyperlinkTarget::body(0, 1);
+        let codes = |doc: &HwpDocument| doc.code_ranges_native(&place).unwrap();
+        assert_eq!(codes(&doc), [(made.start, made.end)]);
+        doc.delete_text_native(0, 1, made.start, 5).unwrap();
+        for (index, letter) in ["a", "b"].into_iter().enumerate() {
+            let at = made.start + index;
+            doc.insert_text_native(0, 1, at, letter).unwrap();
+        }
+        for mut doc in saved(&doc).into_iter().chain([doc]) {
+            assert!(doc.cross_references_native().is_empty());
+            assert_eq!(update(&mut doc).total, 0);
+            assert_eq!(text(&doc, 1), format!("See:ab{after}"));
+            let [(start, end)] = codes(&doc)[..] else {
+                panic!("the file keeps the empty field");
+            };
+            assert_eq!(start, end);
+        }
     }
 }
 

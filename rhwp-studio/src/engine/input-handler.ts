@@ -5,6 +5,7 @@ import { CommandErrorBoundary, type CommandErrorV1 } from '../core/command-error
 import { isBodyControl } from './picture-hit-policy';
 import { showToast } from '@/ui/toast';
 import { t } from '@/i18n/index';
+import { contentsAt } from '@/core/contents-place';
 import { WasmBridge } from '@/core/wasm-bridge';
 import type { BodyParagraphAddress } from '@/core/canvas-metric-session';
 import { isCharFormatError, CharFormatRecoveryError } from '@/core/char-format-error';
@@ -2115,8 +2116,9 @@ export class InputHandler {
     ];
   }
 
-  /** 일반 컨텍스트 메뉴 항목 */
-  private getDefaultContextMenuItems(): ContextMenuItem[] {
+  /** The menu of the right button in the text. `hit` is the place of the pointer. */
+  private getDefaultContextMenuItems(hit: DocumentPosition | null = null): ContextMenuItem[] {
+    const contents = hit && contentsAt(this.wasm.getTablesOfContents(), hit);
     return [
       { type: 'command', commandId: 'edit:cut' },
       { type: 'command', commandId: 'edit:copy' },
@@ -2133,6 +2135,7 @@ export class InputHandler {
       { type: 'command', commandId: 'format:para-num-shape', label: t('menu.context.paraNumShape') },
       { type: 'separator' },
       { type: 'command', commandId: 'insert:hyperlink' },
+      ...(contents ? [{ type: 'command', commandId: 'insert:contents-update', params: { fieldId: contents.fieldId } } satisfies ContextMenuItem] : []),
       { type: 'separator' },
       { type: 'command', commandId: 'edit:select-all' },
     ];

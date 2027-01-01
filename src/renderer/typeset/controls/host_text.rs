@@ -1,6 +1,6 @@
 //! The painting shows a line of text only if a page has an item for it, or if it shows the text with the table of
 //! the line. Not each way to place a table makes such an item. This is the last step for the paragraph of a table:
-//! each line of text that has no place gets one.
+//! each line of text that has no place gets one. A line that has only a form in it is a line of text here.
 
 use super::paragraph_flow::TableParagraphInput;
 use crate::model::{control::Control, paragraph::LineSeg, paragraph::Paragraph, shape::TextWrap};
@@ -12,10 +12,13 @@ use crate::renderer::float_placement::{
 use crate::renderer::height_measurer::is_tac_table_inline_in_styled_para;
 use crate::renderer::pagination::PageItem;
 use crate::renderer::style_resolver::ResolvedStyleSet;
-use crate::renderer::typeset::{para_has_non_whitespace_text, TypesetEngine, TypesetState};
+use crate::renderer::typeset::{
+    is_form_in_line, para_has_non_whitespace_text, para_has_only_forms_in_line, TypesetEngine,
+    TypesetState,
+};
 
-/// Each line with a letter that a person can see.
-fn lines_with_text(composed: &ComposedParagraph) -> Vec<bool> {
+/// Each line with a letter or a form that a person can see.
+fn lines_with_text(composed: &ComposedParagraph, para: &Paragraph) -> Vec<bool> {
     let can_be_seen = |letter: char| {
         letter > '\u{001f}'
             && !letter.is_whitespace()
@@ -23,11 +26,15 @@ fn lines_with_text(composed: &ComposedParagraph) -> Vec<bool> {
             && !('\u{e000}'..='\u{f8ff}').contains(&letter)
             && (letter as u32) < 0xf0000
     };
-    (composed.lines.iter())
-        .map(|line| {
-            line.runs
-                .iter()
-                .any(|run| run.text.chars().any(can_be_seen))
+    let has_form = para.controls.iter().any(is_form_in_line);
+    let form_in = |line: usize| {
+        (crate::renderer::layout::inline_controls_of_line(para, composed, line).iter())
+            .any(|&control| para.controls.get(control).is_some_and(is_form_in_line))
+    };
+    (composed.lines.iter().enumerate())
+        .map(|(index, line)| {
+            (line.runs.iter()).any(|run| run.text.chars().any(can_be_seen))
+                || (has_form && form_in(index))
         })
         .collect()
 }
@@ -102,7 +109,8 @@ fn lines_without_a_place<'a>(
     width: i32,
     edited: bool,
 ) -> Option<Vec<bool>> {
-    let mut missing = lines_with_text(composed);
+    let mut missing = lines_with_text(composed, para);
+    let only_forms = para_has_only_forms_in_line(para);
     let mut has_table = false;
     for item in items {
         match item {
@@ -115,7 +123,7 @@ fn lines_without_a_place<'a>(
                 let end = (*end_line).min(missing.len());
                 missing[(*start_line).min(end)..end].fill(false);
             }
-            item if shows_text(para, item, width, edited) => return None,
+            item if !only_forms && shows_text(para, item, width, edited) => return None,
             PageItem::Table { .. } | PageItem::PartialTable { .. } => has_table = true,
             _ => {}
         }
@@ -131,7 +139,8 @@ pub(super) fn place_lines_without_a_place(
     first_page: usize,
 ) {
     let (index, para) = (input.para_idx, input.para);
-    if !para_has_non_whitespace_text(para) || st.inline_flow_plans.contains_key(&index) {
+    let can_be_seen = para_has_non_whitespace_text(para) || para_has_only_forms_in_line(para);
+    if !can_be_seen || st.inline_flow_plans.contains_key(&index) {
         return;
     }
     let width = st.inline_flow_column().width;

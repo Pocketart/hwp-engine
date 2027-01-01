@@ -14254,6 +14254,7 @@ impl LayoutEngine {
                     });
                     if is_wrap_host
                         && !explicit_stored_fragment
+                        && !crate::renderer::typeset::para_has_only_forms_in_line(para)
                         && !host_text_follows_table
                         && !host_text_follows_coanchored_square
                         && !square_band_host_text_in_paragraph_items(
@@ -14299,13 +14300,20 @@ impl LayoutEngine {
                                 // 쪽 나눔이 정한 줄 범위가 현재 조합 줄 수보다 길 수 있다. 남은 줄만 본다.
                                 let end = (*end_line).min(comp.lines.len());
                                 let start = (*start_line).min(end);
+                                let form_in = |line: usize| {
+                                    inline_controls_of_line(para, comp, line).into_iter().any(
+                                        |ci| {
+                                            matches!(para.controls.get(ci), Some(Control::Form(_)))
+                                        },
+                                    )
+                                };
                                 comp.lines[start..end].iter().all(|line| {
                                     line.runs.iter().all(|r| {
                                         r.text.chars().all(|c| {
                                             c.is_whitespace() || c <= '\u{001F}' || c == '\u{FFFC}'
                                         })
                                     })
-                                })
+                                }) && !(start..end).any(form_in)
                             } else {
                                 false
                             };

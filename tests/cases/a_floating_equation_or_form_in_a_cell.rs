@@ -5,6 +5,7 @@
 
 use lost_letters::{hidden, make, Edit, Thing};
 use nothing_lost::{lost_letters, open, proof, Pages};
+use rhwp::model::control::Control;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
 
@@ -89,5 +90,93 @@ fn a_new_table_keeps_the_equations_and_forms_of_its_text_on_the_page() {
             .map(|page| on_page(&doc, page).len())
             .sum();
         assert_eq!(after, before, "{path}");
+    }
+}
+
+/// A paragraph without text has a table and a form in its line. Only its line shows the form, and no page had an item for
+/// this line. A HWPX file does not have the line.
+#[test]
+fn a_form_in_the_line_of_a_table() {
+    for path in [
+        "samples/form-01.hwp",
+        "samples/hwpx/form-02.hwpx",
+        "samples/issue8166/form_checkbox_width_3000.hwp",
+    ] {
+        for place in [
+            r#"{"textWrap":"TopAndBottom"}"#,
+            r#"{"textWrap":"Square"}"#,
+            r#"{"textWrap":"InFrontOfText"}"#,
+            r#"{"textWrap":"BehindText"}"#,
+            r#"{"treatAsChar":true}"#,
+        ] {
+            let mut doc = open(path);
+            let before: usize = (0..doc.page_count())
+                .map(|page| on_page(&doc, page).len())
+                .sum();
+            proof(&format!("{path} {place}"), &mut doc, Pages::Text, |doc| {
+                make(doc, Edit::Join, &(0, 1, Vec::new())).unwrap();
+                make(doc, Edit::TextToTable, &(0, 0, Vec::new())).unwrap();
+                let controls = &doc.document().sections[0].paragraphs[0].controls;
+                let table = controls
+                    .iter()
+                    .position(|control| matches!(control, Control::Table(_)))
+                    .unwrap();
+                assert!(
+                    controls[table + 1..]
+                        .iter()
+                        .any(|control| matches!(control, Control::Form(_))),
+                    "{path}"
+                );
+                doc.set_table_properties_native(0, 0, table, place).unwrap();
+            });
+            let after: usize = (0..doc.page_count())
+                .map(|page| on_page(&doc, page).len())
+                .sum();
+            assert_eq!(after, before, "{path}: {place}");
+        }
+    }
+}
+
+/// The line also shows the form if another object stands in it.
+#[test]
+fn a_form_beside_another_object_in_its_line() {
+    for path in ["samples/form-01.hwp", "samples/hwpx/form-02.hwpx"] {
+        for kind in ["equation", "rectangle", "ellipse"] {
+            let mut doc = open(path);
+            let before: usize = (0..doc.page_count())
+                .map(|page| on_page(&doc, page).len())
+                .sum();
+            proof(&format!("{path} {kind}"), &mut doc, Pages::Text, |doc| {
+                if kind == "equation" {
+                    doc.insert_equation_native(0, 1, 0, "a over b", 1000, 0)
+                        .unwrap();
+                } else {
+                    doc.create_shape_control_native(
+                        0,
+                        1,
+                        0,
+                        4000,
+                        3000,
+                        0,
+                        0,
+                        true,
+                        "Square",
+                        kind,
+                        false,
+                        false,
+                        &[],
+                    )
+                    .unwrap();
+                }
+            });
+            let after: usize = (0..doc.page_count())
+                .map(|page| on_page(&doc, page).len())
+                .sum();
+            assert_eq!(
+                after,
+                before + usize::from(kind == "equation"),
+                "{path}: {kind}"
+            );
+        }
     }
 }

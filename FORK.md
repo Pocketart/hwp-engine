@@ -180,6 +180,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A letter in a paragraph with a table, a picture or another object makes the pages of the section again, also if no line moves | Known | | | No |
 | In some documents, an underline or a color still lays out the section again. The engine rounds the width of each group of letters, so the line can become one pixel wider. An underline, 82 pages: 2.0 ms, and 0.2 ms in other documents | Known | | | Not checked |
 | An edit normalizes only the paragraphs near it, also in a document whose saved lines do not start again on each page | Done | A Return, 82 pages, together with the row about the pages after an edit: 16.2 → 1.9 ms. Normalized paragraphs: 839 → 9 | `fde235f4f4`: `an_edit_normalizes_few_paragraphs_without_saved_lines` | Not checked |
+| A table of contents composes only its own lines and the paragraphs that move, and it measures no other table | Done | In the section with most of the text of a report of 120 pages. Insert: 57 → 37 ms. Update of one line: 57 → 17 ms. Update without a change: 7.8 → 3.2 ms | `13bc4287f6`: `a_table_of_contents_in_a_long_document` | No table of contents |
 
 ## The interface of the editor
 

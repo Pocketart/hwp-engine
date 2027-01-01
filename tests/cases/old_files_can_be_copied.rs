@@ -1,5 +1,5 @@
-//! An old file can have pictures without a number of their own. Such a document can be a part of
-//! another one, and its cells can be pasted.
+//! An old file can have pictures without a number of their own, and a HWPML file has no HWP records. Such a document can be
+//! a part of another one, and its cells can be pasted.
 #![cfg(not(target_arch = "wasm32"))]
 use rhwp::model::control::Control;
 use rhwp::wasm_api::HwpDocument;
@@ -16,6 +16,7 @@ const OLD: [&str; 3] = [
     "issue5524_hangul2024_compat_letterhead.hwp",
     "issue9000/kaf_table_section.hwp",
 ];
+const HWPML: [&str; 2] = ["hml/issue_9031/190471.hwp", "hml/formatting_table.hml"];
 
 fn read(name: &str) -> Vec<u8> {
     std::fs::read(format!("samples/{name}")).unwrap()
@@ -31,7 +32,7 @@ fn sum(a: &Count, b: &Count) -> Count {
 
 #[test]
 fn an_old_document_can_be_a_part_of_another_one() {
-    for name in OLD {
+    for name in OLD.into_iter().chain(HWPML) {
         let data = read(name);
         let part = count(HwpDocument::from_bytes(&data).unwrap().document());
         for keep in ["nothing", "styles", "pages"] {

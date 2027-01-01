@@ -11,6 +11,8 @@
 //   --public | --stress    the documents of samples/public or of samples/stress
 //   --rounds N             3 if you do not say it
 //
+// `--case work` is what a person does with the editor. It needs the finished editor too: `npm run build` in rhwp-studio.
+//
 // The times of rhwp and of HWP for Mac are saved in measure/results, because those programs do not change. So nobody measures
 // them again. For a new case, measure rhwp one time with `rhwp=OLD/pkg --case NAME --save`.
 //
@@ -25,10 +27,11 @@ import * as batch from './cases/batch.mjs'
 import * as formats from './cases/formats.mjs'
 import * as program from './cases/program.mjs'
 import * as speed from './cases/speed.mjs'
+import * as work from './cases/work.mjs'
 import { median, now, time } from './engine.mjs'
 import { middle, read, show, tablesOf } from './report.mjs'
 
-const CASES = { speed, program, formats, batch }
+const CASES = { speed, program, formats, batch, work }
 const FORK = 'rocket-hwp'
 const args = process.argv.slice(2)
 const flag = (name) => args.includes(name) && Boolean(args.splice(args.indexOf(name), 1))
@@ -37,13 +40,14 @@ const quick = flag('--quick')
 const save = flag('--save')
 const group = ['public', 'stress'].find((name) => flag(`--${name}`))
 const only = (option('--only') ?? (quick && !group ? 'waste' : undefined))?.split(',')
-const rounds = Number(option('--rounds') ?? (quick ? 1 : 3))
-const names = option('--case')?.split(',') ?? Object.keys(CASES).filter((name) => !group || name !== 'program')
+const names = option('--case')?.split(',') ?? Object.keys(CASES).filter((name) => !CASES[name].named && (!group || name !== 'program'))
+const needed = Math.max(...names.map((name) => CASES[name]?.rounds ?? 3))
+const rounds = Number(option('--rounds') ?? (quick ? 1 : needed))
 const packages = args.map((one) => (one.includes('=') ? one.split('=') : [FORK, one])).map(([name, folder]) => ({ name, folder: path.resolve(folder) }))
 const wrong = !packages.length ? 'Name a package.'
   : names.find((name) => !CASES[name]) ? `The cases are ${Object.keys(CASES).join(', ')}.`
     : packages.find(({ folder }) => !fs.existsSync(path.join(folder, 'rhwp_bg.wasm'))) ? 'A package is a folder with rhwp_bg.wasm.'
-      : save && (only || group || rounds < 3) ? 'Saved results have all documents and 3 rounds or more.' : undefined
+      : save && (only || group || rounds < needed) ? `Saved results have all documents and ${needed} rounds or more.` : undefined
 if (wrong) {
   console.error(`${wrong}\nnode measure/run.mjs [NAME=]PACKAGE ... [--quick] [--save] [--case NAMES] [--only NAMES] [--public | --stress] [--rounds N]`)
   process.exit(2)
@@ -90,7 +94,7 @@ for (const name of names) {
       for (const p of order) {
         const more = { spots: one.spots, page: one.page, quick, checks: turn === 0 && !quick }
         const { folder } = packages[p]
-        results[d][p].push(await (where === 'browser' ? browser.run(name, folder, one.file, more)
+        results[d][p].push(await (where === 'editor' ? round({ folder, quick }) : where === 'browser' ? browser.run(name, folder, one.file, more)
           : round({ ...programIn(folder), bytes: bytesOf(one.file), image, ...more })))
       }
     }
@@ -125,6 +129,7 @@ else {
   console.log(`\nChanged by more than ${100 * noise} %, the slower ones first:\n${changed.map(([times, text]) => `${times > 1 ? 'slower' : 'faster'}  ${text}`).join('\n') || 'nothing'}`)
   // The checks of the batches: what fails in one of the builds only, or in another way.
   const failed = (tablesOf({ batch: measured.batch })['batch-failed'] ?? '').split('\n').slice(2).filter((row) => { const [, , a, b] = row.split('|'); return a !== b })
+  for (const [p, of] of (measured.work?.results[0] ?? []).entries()) for (const text of work.problems(of[0])) failed.push(`${packages[p].name}: ${text}`)
   if (failed.length) console.log(`\nThese checks have another result:\n${failed.join('\n')}`)
 }
 console.log(`\n${rounds} ${rounds === 1 ? 'round' : 'rounds'} in ${Math.round((now() - begin) / 1000)} s (${Object.entries(seconds).map(([name, s]) => `${name} ${s}`).join(', ')}). ${computer.processor}, load ${os.loadavg()[0].toFixed(0)}.`)

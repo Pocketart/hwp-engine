@@ -2,6 +2,7 @@
  * An edit between the open dialog and its button, as undo, an agent or another person can make it. The dialog must find its
  * text again, or change nothing and say so. Each edit goes directly to the engine, so the editor does not know of it.
  */
+import { fileURLToPath } from 'node:url';
 import { assert, createNewDocument, loadApp, runTest, setTestCase } from './helpers.mjs';
 import { settle } from './picture-helpers.mjs';
 
@@ -240,4 +241,69 @@ runTest('Late edits in dialogs', async ({ page }) => {
   await wasm(page, 'insertTextInCell', 0, 1, 0, 0, 0, 0, 'zero ');
   await accept(page);
   assert(await tables() === '1' && await said(page, CHANGED), 'another table stays');
+
+  setTestCase('Sort');
+  /** The second and the third paragraph are selected. */
+  const withLines = async () => {
+    await fresh(page);
+    await page.evaluate(() => {
+      const { cursor } = window.__inputHandler;
+      cursor.clearSelection();
+      cursor.moveTo({ sectionIndex: 0, paragraphIndex: 1, charOffset: 0 });
+      cursor.setAnchor();
+      cursor.moveTo({ sectionIndex: 0, paragraphIndex: 2, charOffset: 3 });
+    });
+    await run(page, 'edit:sort');
+  };
+  await withLines();
+  await addParagraph(page);
+  await accept(page);
+  assert(await all() === 'new|first line|last line|one two three', `the same lines, one paragraph below: ${await all()}`);
+  await withLines();
+  await addText(page);
+  await accept(page);
+  assert(await all() === 'first line|zero one two three|last line' && await said(page, CHANGED), `other lines keep their order: ${await all()}`);
+  /** A table with the rows `b` and `a`. The caret is in it. */
+  const withRows = async () => {
+    await fresh(page);
+    await page.evaluate(() => {
+      const { paraIdx, controlIdx } = window.__wasm.createTable(0, 1, 0, 2, 1);
+      ['b', 'a'].forEach((value, cell) => window.__wasm.insertTextInCell(0, paraIdx, controlIdx, cell, 0, 0, value));
+      window.__eventBus.emit('document-changed');
+      window.__inputHandler.moveCursorTo({ sectionIndex: 0, paragraphIndex: 0, charOffset: 0, parentParaIndex: paraIdx, controlIndex: controlIdx, cellIndex: 0, cellParaIndex: 0 });
+    });
+    await settle(page);
+    await run(page, 'edit:sort');
+  };
+  const column = () => page.evaluate(() => {
+    const [{ para, control }] = window.__wasm.getControlCodes(['표']);
+    return Array.from({ length: window.__wasm.getTableDimensions(0, para, control).cellCount }, (_, cell) => window.__wasm.getTextInCell(0, para, control, cell, 0, 0, 5)).join();
+  });
+  await withRows();
+  await addParagraph(page);
+  await accept(page);
+  assert(await column() === 'a,b', `the rows of the same table: ${await column()}`);
+  await withRows();
+  const host = await page.evaluate(() => window.__wasm.getControlCodes(['표'])[0]);
+  await wasm(page, 'insertTableRow', 0, host.para, host.control, 1, true);
+  await accept(page);
+  assert(await column() === 'b,a,' && await said(page, CHANGED), `a table with another row keeps its order: ${await column()}`);
+
+  setTestCase('Insert document');
+  const withFile = async () => {
+    await fresh(page);
+    await page.evaluate(() => { window.__inputHandler.cursor.clearSelection(); window.__inputHandler.moveCursorTo({ sectionIndex: 0, paragraphIndex: 1, charOffset: 3 }); });
+    const [chooser] = await Promise.all([page.waitForFileChooser(), page.evaluate(() => { window.__inputHandler.dispatcher.dispatch('insert:document'); })]);
+    await chooser.accept([fileURLToPath(new URL('../../tests/fixtures/functions/insert-document-simple.hwpx', import.meta.url))]);
+    await page.waitForSelector('.form-dialog');
+  };
+  await withFile();
+  await addParagraph(page);
+  await accept(page);
+  const joined = (await all()).split('|');
+  assert(joined.slice(0, 2).join('|') === 'new|first line' && joined[2].startsWith('one') && joined.at(-2).endsWith(' two three') && joined.at(-1) === 'last line' && joined.length > 4, `the document goes into the same text: ${joined.join('|')}`);
+  await withFile();
+  await addText(page);
+  await accept(page);
+  assert(await all() === 'first line|zero one two three|last line' && await said(page, CHANGED), `no document in another text: ${await all()}`);
 });

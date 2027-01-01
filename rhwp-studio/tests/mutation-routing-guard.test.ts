@@ -58,7 +58,7 @@ function bridgePublicMethods(): string[] {
 // 문서 변경을 시사하는 동사 접두어. MUTATING_METHODS 의 모든 이름을 커버해야
 // 하며(아래 자기정합 단언이 강제), 그래야 새 브리지 뮤테이터가 drift 에 걸린다.
 // find* 는 쿼리(findNextEditableControl 등)가 많아 findOrCreate 로 좁힌다.
-const MUTATING_VERB = /^(insert|delete|create|crop|apply|add|remove|move|resize|merge|split|update|toggle|replace|paste|assign|group|ungroup|change|clear|evaluate|transpose|promote|ensure|findOrCreate|reflow|setPage|setSection|setColumn|setCell|setTable|setPicture|setShape|setEquation|setNote|setChar|setPara|setField|setForm|setNumbering|setMemo|setHeaderFooter|setActiveField|renameBookmark|relocate|scaleTable|setDocumentSummary|erase)/;
+const MUTATING_VERB = /^(insert|delete|create|crop|apply|add|remove|move|resize|merge|split|update|toggle|replace|paste|assign|group|ungroup|change|clear|evaluate|transpose|promote|ensure|findOrCreate|reflow|setPage|setSection|setColumn|setCell|setTable|setPicture|setShape|setEquation|setNote|setChar|setPara|setField|setForm|setNumbering|setMemo|setHeaderFooter|setActiveField|renameBookmark|relocate|scaleTable|setDocumentSummary|erase|convert|sortLines)/;
 
 test('MUTATING_VERB 는 MUTATING_METHODS 전 항목을 커버한다(drift 사각 방지)', () => {
   // 목록에 있으나 동사 패턴에 안 걸리는 이름이 있으면, 그 계열의 신규 브리지
@@ -248,6 +248,9 @@ const BASELINE: Readonly<Record<string, number>> = {
   'src/command/caption-place.ts': 2, // A caption gets a place or goes away: both calls are inside an executeOperation snapshot.
   'src/command/commands/document-tools.ts': 9, // One helper, `change`, puts each of them into an executeOperation snapshot.
   'src/command/text-place.ts': 2, // Removes the selected text. The callers are inside the snapshot of document-tools.ts.
+  'src/command/commands/insert-document.ts': 1, // Inside the snapshot of `oneStep`, as the next two files.
+  'src/command/commands/sort.ts': 1,
+  'src/command/commands/table-text.ts': 2,
   'src/command/page-hide.ts': 1, // What a page hides, inside an executeOperation snapshot.
   'src/command/para-band.ts': 2, // The line across the paragraph and its look, in one executeOperation snapshot.
   'src/command/letter-format.ts': 4, // Clear format and indent: all four calls are inside an executeOperation snapshot.

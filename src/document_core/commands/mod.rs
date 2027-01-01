@@ -34,6 +34,7 @@ mod formatting;
 mod formatting_runs;
 mod header_footer_ops;
 mod html_import;
+pub mod insert_document;
 mod master_page_ops;
 mod new_text;
 mod numbering_char_shape;

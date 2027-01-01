@@ -67,6 +67,7 @@ pub use commands::cross_reference::{
     NewReference, ReferenceInfo, ReferenceInserted, ReferencePlace, ReferenceTarget,
     ReferenceTargetAddress, ReferencesReport,
 };
+pub use commands::insert_document::{InsertDocument, Keep};
 pub use commands::paragraph_block::{
     FillTemplateRequest, FillTemplateResult, ImportParagraphBlockLimits,
     ImportParagraphBlockPreview, ImportParagraphBlockRequest, ImportParagraphBlockResult,

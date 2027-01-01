@@ -1312,6 +1312,18 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         "The shared function changes the table and drops the bytes of the section.",
     ),
     (
+        "commands/insert_document.rs",
+        "insert_document_native",
+        Exempt::DelegatesTo("take_over"),
+        "It joins the styles of both documents, and drops the bytes of the styles and of each section that changes.",
+    ),
+    (
+        "commands/section_ops.rs",
+        "split_section_native",
+        Exempt::DelegatesTo("move_to_new_section"),
+        "The shared function makes the new section and drops the bytes of the old one.",
+    ),
+    (
         "commands/sort_text.rs",
         "sort_info_native",
         Exempt::SessionState,

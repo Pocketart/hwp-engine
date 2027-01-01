@@ -19,6 +19,7 @@ import type { CrossReferenceInfo, CrossReferenceInserted, CrossReferencesUpdated
 import type { ParagraphRange, Separator, TableFromText, TextFromTable } from './table-text';
 import type { SortInfo, SortKey, SortOptions, SortPart } from './sort';
 import type { CellsPlace, PastedCells } from './cell-paste';
+import type { InsertedDocument, KeptFormat } from './inserted-document';
 import type { TableOfContentsInfo, TableOfContentsOptions, TableOfContentsResult } from './contents';
 import { newDocumentSummary } from './document-counts.ts';
 import type { HyperlinkTarget, HyperlinkContext } from './hyperlink';
@@ -5292,27 +5293,36 @@ export class WasmBridge {
   // Text and tables
 
   /** Each paragraph of the range becomes a row. The text before and after the range stays in the paragraph of the table. */
-  textToTable(range: ParagraphRange, separator: Separator, keepSeparator = false): TableFromText {
-    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+  convertTextToTable(range: ParagraphRange, separator: Separator, keepSeparator = false): TableFromText {
+    if (!this.doc) throw new Error('No document is open');
     return JSON.parse(this.doc.textToTable(JSON.stringify({ range, separator, keepSeparator })));
   }
 
   /** Each row becomes a line. `place` is the paragraph that contains the table. */
-  tableToText(place: ControlPlace, control: number, separator: Separator): TextFromTable {
-    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+  convertTableToText(place: ControlPlace, control: number, separator: Separator): TextFromTable {
+    if (!this.doc) throw new Error('No document is open');
     return JSON.parse(this.doc.tableToText(JSON.stringify({ place, control, separator })));
   }
 
   /** What a sort of these lines or rows can compare. It changes nothing. */
   getSortInfo(part: SortPart): SortInfo {
-    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+    if (!this.doc) throw new Error('No document is open');
     return JSON.parse(this.doc.getSortInfo(JSON.stringify(part)));
   }
 
   /** `moved` is the number of lines or rows that have a new place. */
-  sort(part: SortPart, keys: SortKey[], options: SortOptions): { ok: boolean; moved: number } {
-    if (!this.doc) throw new Error('문서가 로드되지 않았습니다');
+  sortLinesOrRows(part: SortPart, keys: SortKey[], options: SortOptions): { ok: boolean; moved: number } {
+    if (!this.doc) throw new Error('No document is open');
     return JSON.parse(this.doc.sort(JSON.stringify({ part, keys, options })));
+  }
+
+  /**
+   * Puts the content of a HWP or HWPX file at the character `offset` of `place`. `keep` is the part of its format that
+   * stays as it is.
+   */
+  insertDocument(place: ControlPlace, offset: number, keep: KeptFormat, data: Uint8Array): InsertedDocument {
+    if (!this.doc) throw new Error('No document is open');
+    return JSON.parse(this.doc.insertDocument(JSON.stringify({ place, offset, keep }), data));
   }
 
   // Cross references

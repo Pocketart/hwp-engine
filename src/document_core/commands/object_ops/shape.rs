@@ -2995,17 +2995,25 @@ impl DocumentCore {
         }
         changed
     }
-    /// 문서의 미주 번호를 구역마다 미주 모양의 번호 매기기대로 다시 매긴다. 한/글처럼 "앞 구역에
-    /// 이어서"는 앞 구역의 번호를 잇고, "현재 구역부터 새로 시작"은 미주가 없는 구역이라도 그
-    /// 구역의 시작 번호에서 다시 센다. 번호가 바뀐 구역은 다시 조판한다. `edited` 구역은 호출자가
-    /// 이어서 다시 조판하므로 건너뛴다.
+    /// Gives all endnotes of the document their numbers, with the numbering of each section. "From the section before"
+    /// counts on. "From this section" starts at the first number of the section, also if it has no endnote. Sections with
+    /// new numbers get a new composition. The caller makes the one of the section `edited`.
     pub(crate) fn refresh_endnote_numbers(&mut self, edited: usize) {
+        for section in self.number_endnotes() {
+            if section != edited {
+                self.recompose_section(section);
+            }
+        }
+    }
+
+    /// The numbers of `refresh_endnote_numbers`, without a layout. Returns the sections with new numbers.
+    pub(crate) fn number_endnotes(&mut self) -> Vec<usize> {
         use crate::model::footnote::{FootnoteNumbering, FootnotePlacement};
 
         let mut counter = self.document.doc_properties.endnote_start_num.max(1) - 1;
         let mut document_end_changed = false;
-        for index in 0..self.document.sections.len() {
-            let section = &mut self.document.sections[index];
+        let mut changed = Vec::new();
+        for (index, section) in self.document.sections.iter_mut().enumerate() {
             let shape = &section.section_def.endnote_shape;
             if shape.numbering != FootnoteNumbering::Continue {
                 counter = shape.start_number.max(1) - 1;
@@ -3014,15 +3022,14 @@ impl DocumentCore {
             if Self::number_paragraph_endnotes(&mut section.paragraphs, &mut counter) {
                 section.raw_stream = None;
                 document_end_changed |= document_end;
-                if index != edited {
-                    self.recompose_section(index);
-                }
+                changed.push(index);
             }
         }
         if document_end_changed {
-            // 문서 끝 미주는 마지막 구역이 모아 그린다.
+            // The last section collects the notes at the end of the document.
             self.mark_section_dirty(self.document.sections.len() - 1);
         }
+        changed
     }
     /// HWP 직렬화가 읽는 문단 control stream의 구역 정의를 section 메타와 맞춘다.
     pub(crate) fn sync_section_def_controls_from_section(&mut self, section_idx: usize) {

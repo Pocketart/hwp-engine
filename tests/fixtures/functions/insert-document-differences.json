@@ -1,0 +1,159 @@
+{
+  "in-cell": {
+    "only after": [
+      "      P \"가로 구역의 글\" [바탕글 사본1] alignment=Left line_spacing_type=Percent line_spacing=200 | 0: 함초롬바탕 base_size=1300 text_color=12611584"
+    ],
+    "only before": [
+      "      P Section \"{section}{columns}가로 구역의 글\" [바탕글 사본1] alignment=Left line_spacing_type=Percent line_spacing=200 | 0: 함초롬바탕 base_size=1300 text_color=12611584",
+      "        section 59528x84186 landscape true margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "        columns 1 0 []"
+    ]
+  },
+  "letters": {
+    "only after": [
+      "P Section \"{section}{columns}{header}본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  section 59528x84186 landscape false margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "  columns 1 0 []",
+      "  header Both",
+      "    P \"본문의 머리말\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P \"본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "nothing": {
+    "only after": [
+      "P Section \"{section}{columns}{header}본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  section 59528x84186 landscape false margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "  columns 1 0 []",
+      "  header Both",
+      "    P \"본문의 머리말\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P \"본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "nothing-in-text": {
+    "only after": [
+      "P \"가로 구역의 끝\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "P Section \"{section}{columns}{header}첫 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  section 59528x84186 landscape false margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "  columns 1 0 []"
+    ],
+    "only before": [
+      "P \"가로 구역의 끝첫 문단{header}\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "numbers-nothing": {
+    "only after": [],
+    "only before": []
+  },
+  "numbers-pages": {
+    "only after": [
+      "P Section \"{section}{columns}본문 셋\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 Number 0Some((\"^1.\", 0)) | 0: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P Section \"{section}{columns}\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "P \"본문 셋\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 Number 0Some((\"^1.\", 0)) | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "numbers-paragraphs": {
+    "only after": [],
+    "only before": []
+  },
+  "numbers-styles": {
+    "only after": [],
+    "only before": []
+  },
+  "pages": {
+    "only after": [
+      "P Section \"{section}{columns}{header}본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  header Both",
+      "    P \"본문의 머리말\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P \"\" [바탕글] alignment=Right line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "P Section \"{section}{columns}\" [바탕글] alignment=Right line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "P \"본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "paragraphs": {
+    "only after": [
+      "P Section \"{section}{columns}{header}본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  section 59528x84186 landscape false margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "  columns 1 0 []",
+      "  header Both",
+      "    P \"본문의 머리말\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P \"본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "simple-letters": {
+    "only after": [
+      "P Section \"{section}{columns}본문 끼운 제목\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000 | 3: 함초롬바탕 base_size=2000 text_color=192 bold=true"
+    ],
+    "only before": [
+      "P Section \"{section}{columns}본문 끼운 제목\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "simple-nothing": {
+    "only after": [],
+    "only before": []
+  },
+  "simple-pages": {
+    "only after": [],
+    "only before": []
+  },
+  "simple-paragraphs": {
+    "only after": [
+      "P Section \"{section}{columns}본문 끼운 제목\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000 | 3: 함초롬바탕 base_size=2000 text_color=192 bold=true"
+    ],
+    "only before": [
+      "P Section \"{section}{columns}본문 끼운 제목\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "simple-styles": {
+    "only after": [
+      "P Section \"{section}{columns}본문 끼운 제목\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000 | 3: 함초롬바탕 base_size=2000 text_color=192 bold=true",
+      "P \"끼운 끝 문단첫 문단\" [바탕글 사본1] alignment=Left line_spacing_type=Percent line_spacing=200 | 0: 함초롬바탕 base_size=1300 text_color=12611584 | 7: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P Section \"{section}{columns}본문 끼운 제목\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "P \"끼운 끝 문단첫 문단\" [바탕글 사본1] alignment=Left line_spacing_type=Percent line_spacing=200 | 0: 함초롬바탕 base_size=1300 text_color=12611584"
+    ]
+  },
+  "styles": {
+    "only after": [
+      "P Section \"{section}{columns}{header}본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  section 59528x84186 landscape false margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "  columns 1 0 []",
+      "  header Both",
+      "    P \"본문의 머리말\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ],
+    "only before": [
+      "P \"본문 끝 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "styles-at-end": {
+    "only after": [
+      "P \"본문 끝 문단부분의 제목{header}\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000 | 7: 함초롬바탕 base_size=2000 text_color=192 bold=true"
+    ],
+    "only before": [
+      "P \"본문 끝 문단부분의 제목{header}\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000"
+    ]
+  },
+  "styles-in-text": {
+    "only after": [
+      "P Section \"{section}{columns}본문 부분의 제목{header}\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000 | 3: 함초롬바탕 base_size=2000 text_color=192 bold=true",
+      "P \"가로 구역의 끝\" [바탕글 사본1] alignment=Left line_spacing_type=Percent line_spacing=200 | 0: 함초롬바탕 base_size=1300 text_color=12611584",
+      "P Section \"{section}{columns}{header}첫 문단\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "  section 59528x84186 landscape false margins (8504, 8504, 5668, 4252, 4252, 4252) border  start 0 0 0 0",
+      "  columns 1 0 []"
+    ],
+    "only before": [
+      "P Section \"{section}{columns}본문 부분의 제목{header}\" [바탕글] alignment=Left line_spacing_type=Percent line_spacing=160 | 0: 함초롬바탕 base_size=1000",
+      "P \"가로 구역의 끝첫 문단{header}\" [바탕글 사본1] alignment=Left line_spacing_type=Percent line_spacing=200 | 0: 함초롬바탕 base_size=1300 text_color=12611584 | 8: 함초롬바탕 base_size=1000"
+    ]
+  }
+}

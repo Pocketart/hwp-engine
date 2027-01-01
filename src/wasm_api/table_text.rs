@@ -1,4 +1,4 @@
-//! Text to a table, a table to text, sort, and the paste of cells, for the editor. Requests and results are JSON.
+//! Text to a table, a table to text, sort, the paste of cells and the insert of a document, for the editor. Requests and results are JSON.
 use super::HwpDocument;
 use wasm_bindgen::prelude::*;
 
@@ -44,5 +44,12 @@ impl HwpDocument {
     #[wasm_bindgen(js_name = pasteCells)]
     pub fn paste_cells(&mut self, command: &str) -> Result<String, JsValue> {
         Ok(self.core.paste_cells_native(&request(command)?)?)
+    }
+
+    /// `{place, offset, keep}` and the bytes of a HWP or HWPX file give `{ok, section, paraIdx, charOffset}`, the end of
+    /// the new part, or `{ok: false, problem}`.
+    #[wasm_bindgen(js_name = insertDocument)]
+    pub fn insert_document(&mut self, command: &str, data: &[u8]) -> Result<String, JsValue> {
+        Ok(self.core.insert_document_native(&request(command)?, data)?)
     }
 }

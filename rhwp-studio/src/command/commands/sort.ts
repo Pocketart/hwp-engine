@@ -68,7 +68,7 @@ export const sortCommands: CommandDef[] = [{
         if (!found || services.wasm.getSortInfo(found).problem) { showToast({ message: t('toast.documentChanged') }); return true; }
         const caret = services.getInputHandler()!.getCursorPosition();
         oneStep(services, 'edit:sort', t('command.edit.sort.label'), (wasm) => {
-          const { moved } = wasm.sort(found.kind === 'lines' ? { ...found, separator, join } : found, keys, options);
+          const { moved } = wasm.sortLinesOrRows(found.kind === 'lines' ? { ...found, separator, join } : found, keys, options);
           if (moved === 0) return null;
           // The caret stays in its line of the page, or in its cell. Another text is there now.
           const inCell = found.kind === 'rows' && caret.cellPath ? { paragraphIndex: 0, cellParaIndex: 0, cellPath: caret.cellPath.map((step, depth, path) => (depth === path.length - 1 ? { ...step, cellParaIndex: 0 } : step)) } : {};

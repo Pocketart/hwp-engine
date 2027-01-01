@@ -470,11 +470,41 @@ impl DocumentCore {
         Ok(json_ok())
     }
 
-    /// `from_section`부터 각주 번호와 모양을 각 구역의 각주 모양대로 맞춘다. 앞 구역에 이어
-    /// 세는 뒤 구역까지 따라가고, 바뀐 구역은 다시 조판한다. 쪽마다 새로 시작하는 구역은 쪽
-    /// 배정을 마친 뒤 번호를 매기고, 번호 폭이 쪽 배정을 바꿀 수 있어 안정될 때까지(최대 3번)
-    /// 되풀이한다.
+    /// Gives the footnotes from `from_section` on the numbers and the look of their sections. A section that counts on
+    /// from the one before it gets new numbers too. Then it makes the layout of the changed paragraphs.
+    ///
+    /// A section that counts each page from 1 needs its pages first. A number with another width can change the pages, so
+    /// this step runs until nothing changes, at most three times.
     pub(crate) fn refresh_footnote_numbers(&mut self, from_section: usize) {
+        for (section, changed) in self.number_footnotes(from_section) {
+            self.recompose_paragraphs(section, changed);
+        }
+        self.paginate_if_needed();
+        if !self.batch_mode {
+            self.refresh_footnotes_of_pages(from_section);
+        }
+        self.invalidate_page_tree_cache();
+    }
+
+    /// The numbers of a section that counts each page from 1. Its pages must be ready.
+    pub(crate) fn refresh_footnotes_of_pages(&mut self, section: usize) {
+        let shape = &self.document.sections[section].section_def.footnote_shape;
+        if shape.numbering != FootnoteNumbering::RestartPage {
+            return;
+        }
+        for _ in 0..3 {
+            let changed = self.number_footnotes_per_page(section);
+            if changed.is_empty() {
+                break;
+            }
+            self.recompose_paragraphs(section, changed);
+            self.paginate();
+        }
+    }
+
+    /// The numbers and the look of `refresh_footnote_numbers`, without a layout. Returns the paragraphs of the body with
+    /// a changed footnote, for each section.
+    pub(crate) fn number_footnotes(&mut self, from_section: usize) -> Vec<(usize, Vec<usize>)> {
         let mut carry = self.document.sections[..from_section]
             .iter_mut()
             .rev()
@@ -489,7 +519,7 @@ impl DocumentCore {
                 last
             })
             .unwrap_or(self.document.doc_properties.footnote_start_num.max(1) - 1);
-        let mut per_page = Vec::new();
+        let mut all = Vec::new();
         for index in from_section..self.document.sections.len() {
             let section = &mut self.document.sections[index];
             let shape = section.section_def.footnote_shape.clone();
@@ -499,7 +529,7 @@ impl DocumentCore {
             let mut next = match shape.numbering {
                 FootnoteNumbering::Continue => carry.saturating_add(1),
                 FootnoteNumbering::RestartSection => shape.start_number.max(1),
-                // 쪽 배정 뒤 다시 센다. 지금은 모양만 맞춘다.
+                // The pages give these numbers. Here the notes get only their look.
                 FootnoteNumbering::RestartPage => 0,
             };
             let mut changed = Vec::new();
@@ -527,28 +557,12 @@ impl DocumentCore {
                     changed.push(para_idx);
                 }
             }
-            if shape.numbering == FootnoteNumbering::RestartPage {
-                per_page.push(index);
-            }
             if !changed.is_empty() {
                 section.raw_stream = None;
-                self.recompose_paragraphs(index, changed);
+                all.push((index, changed));
             }
         }
-        self.paginate_if_needed();
-        if !self.batch_mode {
-            for index in per_page {
-                for _ in 0..3 {
-                    let changed = self.number_footnotes_per_page(index);
-                    if changed.is_empty() {
-                        break;
-                    }
-                    self.recompose_paragraphs(index, changed);
-                    self.paginate();
-                }
-            }
-        }
-        self.invalidate_page_tree_cache();
+        all
     }
 
     /// Counts the footnotes of each page from 1. Returns the paragraphs of the body with a changed footnote.

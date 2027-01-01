@@ -38,7 +38,7 @@ export const tableTextCommands: CommandDef[] = [
         const lines = range();
         if (!lines) return changed();
         oneStep(services, 'table:from-text', t('command.table.fromText.label'), (wasm) => {
-          const made = wasm.textToTable(lines, separator, keep);
+          const made = wasm.convertTextToTable(lines, separator, keep);
           return firstCell(lines.place, made.paraIdx, made.controlIdx);
         });
         return true;
@@ -56,7 +56,7 @@ export const tableTextCommands: CommandDef[] = [
       openTableToTextDialog((separator) => {
         const found = table();
         if (!found) return changed();
-        oneStep(services, 'table:to-text', t('command.table.toText.label'), (wasm) => startOf(found.place, wasm.tableToText(found.place, found.control, separator).paraIdx));
+        oneStep(services, 'table:to-text', t('command.table.toText.label'), (wasm) => startOf(found.place, wasm.convertTableToText(found.place, found.control, separator).paraIdx));
         return true;
       });
     },

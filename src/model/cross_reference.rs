@@ -160,6 +160,24 @@ impl ReferenceCommand {
     }
 }
 
+/// The command of a reference or of a link in this document (`?#number;…` or `?name;…`) with another target. `None` if
+/// the command names something else, or if its target stays.
+pub fn command_with_target(
+    command: &str,
+    new: impl FnOnce(&ReferenceKey) -> Option<ReferenceKey>,
+) -> Option<String> {
+    let target = command.strip_prefix('?')?;
+    let end = address_end(target).unwrap_or(target.len());
+    let name = unescape(&target[..end]);
+    let number = name.strip_prefix('#').and_then(|id| id.parse().ok());
+    let key = number.map_or(ReferenceKey::Bookmark(name), ReferenceKey::Id);
+    let target_text = match new(&key)? {
+        ReferenceKey::Id(id) => format!("#{id}"),
+        ReferenceKey::Bookmark(name) => escape(&name),
+    };
+    Some(format!("?{target_text}{}", &target[end..]))
+}
+
 /// The first semicolon without a backslash before it.
 fn address_end(command: &str) -> Option<usize> {
     find_plain(command, ';')
@@ -285,6 +303,35 @@ mod tests {
             "#1;0;0;0;0;",
         ] {
             assert_eq!(ReferenceCommand::parse(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_command_keeps_its_form_when_its_target_changes() {
+        let change = |command: &str| {
+            command_with_target(command, |key| {
+                Some(match key {
+                    ReferenceKey::Id(7) => ReferenceKey::Id(70),
+                    ReferenceKey::Bookmark(name) if name == "a;b" => {
+                        ReferenceKey::Bookmark("a;b (2)".into())
+                    }
+                    _ => return None,
+                })
+            })
+        };
+        assert_eq!(change("?#7;5;0;1;2;").as_deref(), Some("?#70;5;0;1;2;"));
+        assert_eq!(change("?#7;0;1;0;").as_deref(), Some("?#70;0;1;0;"));
+        assert_eq!(
+            change("?a\\;b;0;0;0;").as_deref(),
+            Some("?a\\;b (2);0;0;0;")
+        );
+        for other in [
+            "?#8;5;0;1;2;",
+            "?a;6;0;0;0;",
+            "C\\:\\\\a.hwp?#7;5;0;0;0;",
+            "",
+        ] {
+            assert_eq!(change(other), None, "{other}");
         }
     }
 

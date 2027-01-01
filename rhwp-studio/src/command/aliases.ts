@@ -17,6 +17,7 @@ export const COMMAND_ALIASES: Record<string, string> = {
   'edit:erase-codes': 'remove all hyperlinks, remove breaks, 모두 지우기, 링크 제거',
   'insert:char-overlap': 'circled number, enclosed characters, 원 문자, 동그라미 숫자',
   'insert:ruby': 'ruby text, furigana, 루비, 윗주',
+  'insert:document': 'text from file, insert file, merge documents, join files, 파일의 텍스트, 파일 삽입, 문서 합치기',
   'insert:current-page': 'page number, 페이지 번호',
   'insert:total-pages': 'page count, 페이지 수',
   'insert:date-code': 'today, current date, update automatically, 오늘 날짜, 자동 업데이트',

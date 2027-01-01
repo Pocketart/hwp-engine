@@ -745,10 +745,22 @@ impl DocumentCore {
         }
     }
 
+    /// `settle_lines`, and the pages.
+    pub(crate) fn settle_paragraphs(
+        &mut self,
+        place: &BookmarkPlace,
+        start: usize,
+        changed: &[usize],
+        replaced: Option<(Range<usize>, Range<usize>)>,
+    ) {
+        self.settle_lines(place, start, changed, replaced);
+        self.paginate_if_needed();
+    }
+
     /// Calculates the lines of these paragraphs and the positions after them. `start` is the first paragraph whose
     /// position is correct. `changed` are old paragraphs with new text. `replaced` are the places of the paragraphs that
     /// are gone, and the places of the new ones.
-    pub(crate) fn settle_paragraphs(
+    pub(crate) fn settle_lines(
         &mut self,
         place: &BookmarkPlace,
         start: usize,
@@ -825,7 +837,6 @@ impl DocumentCore {
             }
             self.compose_changed_paragraphs(section, start, &moved, replaced);
         }
-        self.paginate_if_needed();
     }
 
     /// Composes the new, the changed and the moved paragraphs of the text. The other ones stay.

@@ -255,7 +255,8 @@ impl DocumentCore {
             sorted[0] = top;
         }
         self.replace_list(place, first..last + 1, sorted)?;
-        self.settle_paragraphs(place, first, &[], Some((first..last + 1, first..last + 1)));
+        self.settle_lines(place, first, &[], Some((first..last + 1, first..last + 1)));
+        self.count_again_and_paginate(place.section);
         self.event_log.push(DocumentEvent::ContentPasted {
             section: place.section,
             para: place.para,

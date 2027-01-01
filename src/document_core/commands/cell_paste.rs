@@ -6,6 +6,7 @@ use crate::document_core::queries::bookmark_query::BookmarkPlace;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::control::Control;
+use crate::model::event::DocumentEvent;
 use crate::model::table::{Cell, Table};
 
 const MAX_COLUMNS: usize = 256;
@@ -170,12 +171,20 @@ impl DocumentCore {
         self.with_path_heights(section, root, &path.clone(), |doc| {
             let table = doc.resolve_table_mut_by_cell_path(section, root, &path)?;
             let changed = edit(table)?;
+            table.rows_have_other_content();
             let counts: Vec<(usize, usize)> = changed
                 .iter()
                 .map(|&cell| (cell, table.cells[cell].paragraphs.len()))
                 .collect();
+            let measurer = doc.table_content_measurer();
             for (cell, count) in counts {
                 path[depth].1 = cell;
+                // A row needs the height of the tables in its cells.
+                let table = doc.resolve_table_mut_by_cell_path(section, root, &path)?;
+                let mut content = std::mem::take(&mut table.cells[cell].paragraphs);
+                doc.grow_tables(&mut content, &measurer);
+                let table = doc.resolve_table_mut_by_cell_path(section, root, &path)?;
+                table.cells[cell].paragraphs = content;
                 for para in 0..count {
                     doc.reflow_cell_paragraph_by_path(section, root, &path, para);
                 }
@@ -184,7 +193,16 @@ impl DocumentCore {
             Ok(())
         })?;
         self.document.sections[section].raw_stream = None;
-        self.finish_nested_table_edit(section, root, &path_to(place, control));
+        let (outer, outer_cell, _) = path_to(place, control)[0];
+        self.mark_cell_control_dirty(section, root, outer);
+        self.recompose_table_paragraph(section, root);
+        self.count_again_and_paginate(section);
+        self.event_log.push(DocumentEvent::CellTextChanged {
+            section,
+            para: root,
+            ctrl: outer,
+            cell: outer_cell,
+        });
         Ok(())
     }
 }

@@ -39,6 +39,7 @@ mod new_text;
 mod numbering_char_shape;
 mod numbering_define;
 mod numbering_restart;
+mod object_numbers;
 mod object_ops;
 pub(crate) mod paragraph_block;
 mod paragraph_format_path;

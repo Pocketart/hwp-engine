@@ -94,6 +94,9 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A picture with the wrap "square" moves no text if its place is on the paper and not at its paragraph | Known | | No |
 | A picture that left the text with the wrap "top and bottom" covered a line of its paragraph | Done | `picture_between_lines.rs` | Yes |
 | `표/셀 속성` gave all cells the borders and the background of the table when a person clicked OK. A cell now keeps what the person did not change | Done | `line_of_a_split_table.rs`: `new_borders_of_a_table_keep_the_background_of_a_cell_and_the_line_at_a_page_break`, `e2e/text-and-tables.test.mjs` | Not checked |
+| Pasted captions, footnotes and endnotes kept the numbers that they had before, until the file was opened again. They count on now, and the numbers after them too | Done | `moved_cells_lose_nothing.rs`: `pasted_objects_and_notes_count_on` | Not checked |
+| After new rows, or after a pasted table in a cell, the text below the table kept its place. The page breaks were different after a new opening | Done | `moved_cells_lose_nothing.rs`: `a_long_report_gets_rows`, `a_long_report_gets_a_table_in_a_cell` | Not checked |
+| A row kept the smallest height of the row that was at its place before. After a sort, an undo and a redo, a table was 42,000 units too high | Done | `moved_cells_lose_nothing.rs`: `a_sorted_row_has_the_height_of_its_own_text`, `sorted_rows_keep_everything` | Not checked |
 | In a table cell, a picture with the wrap "top and bottom" covers text of its paragraph. In an opened document, it does so in the body too if the picture is between two lines and gets another place | Known | | No |
 | A table from another program is a letter of the text after a paste. If it is longer than a page, its last rows are on no page | Known | | Not checked |
 | A bracket lies on the next letter in vertical text of a narrow cell | Known | | No |
@@ -115,6 +118,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | A save as HWP does not keep a changed drop cap of a chart. A save as HWPX keeps the old size in some chart objects | Known | | Not checked |
 | After larger letters, some documents have another number of pages when the saved file is opened again. Examples: `k-water-rfp-2024.hwp` and `issue8715/20579561_sangju_ltc_designation_criteria.hwp` | Known | | No |
 | After the undo of a deleted table, a row of this table can be lower than before. A saved state for undo does not have the row heights of the opened file. This changed the page in 16 of 35,216 undos and redos of random edits | Known | | Not checked |
+| In a HWP file, the first edit can move a footnote of a divided table to the next page. It goes back when the file is opened again | Known | | Not checked |
 
 `random_tables_keep_every_line_on_a_page` (`a4fd8e3f94`) checks that every line of 399 random tables is on a page.
 

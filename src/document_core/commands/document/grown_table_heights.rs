@@ -84,7 +84,7 @@ impl DocumentCore {
             .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay))
     }
 
-    fn has_cell_text_of_an_edit(&self, table: &Table) -> bool {
+    pub(crate) fn has_cell_text_of_an_edit(&self, table: &Table) -> bool {
         has_reflowed_cell_text(table) && !self.render_normalization.loaded_table_lines.has(table)
     }
 
@@ -204,6 +204,25 @@ impl DocumentCore {
             }
         }
         Ok(())
+    }
+
+    /// The height of a table in a cell is a part of the height of its row, so it comes first.
+    pub(crate) fn grow_tables(&self, paragraphs: &mut [Paragraph], measurer: &HeightMeasurer) {
+        let controls = paragraphs.iter_mut().flat_map(|para| &mut para.controls);
+        for control in controls {
+            let Control::Table(table) = control else {
+                continue;
+            };
+            for cell in &mut table.cells {
+                self.grow_tables(&mut cell.paragraphs, measurer);
+            }
+            if self.has_cell_text_of_an_edit(table) {
+                let measured = measurer.measure_table(table, 0, 0, &self.styles);
+                if let Some(height) = saved_height(table, content_height(&measured, self.dpi)) {
+                    table.sync_ctrl_height(height);
+                }
+            }
+        }
     }
 }
 

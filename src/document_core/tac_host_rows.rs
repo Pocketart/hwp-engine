@@ -344,11 +344,10 @@ pub(crate) fn move_block_below(
     let first = para.line_segs.first()?;
     let old_bottom =
         i64::from(first.vertical_pos) + i64::from(table.common.vertical_offset as i32) + declared;
-    let below = |seg: &LineSeg| {
-        seg.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0
-            && i64::from(seg.vertical_pos) >= old_bottom
-    };
-    let host_rows = para.line_segs.iter().position(below);
+    let below = |seg: &LineSeg| i64::from(seg.vertical_pos) >= old_bottom;
+    let saved = |seg: &LineSeg| seg.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0;
+    let host_rows = (para.line_segs.iter()).position(|seg| saved(seg) && below(seg));
+    // The line of this paragraph can come from this engine. If it is below the table, it contains the old height.
     let next_below = paragraphs
         .get(para_idx + 1)
         .and_then(|next| next.line_segs.first())

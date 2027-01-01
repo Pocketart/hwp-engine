@@ -379,13 +379,23 @@ impl DocumentCore {
             if let Some(inner) = inner_change {
                 change = change.clamp(inner.min(0), inner.max(0));
             }
+            // An earlier edit in a cell can have made the rows higher than the table. The save writes the height of the
+            // rows then, so the table gets it here too.
+            let edited = self
+                .path_table(section_idx, parent_para_idx, path, depth)
+                .is_some_and(|table| self.has_cell_text_of_an_edit(table));
+            let old = if edited {
+                declared.max(content_before)
+            } else {
+                declared
+            };
             self.settle_path_table_height(
                 section_idx,
                 parent_para_idx,
                 path,
                 depth,
                 declared,
-                declared + change,
+                old + change,
             );
             inner_change = Some(change);
         }

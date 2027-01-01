@@ -1234,7 +1234,7 @@ impl DocumentCore {
         for i in para_idx + 1..=last_para_idx {
             self.insert_composed_paragraph(section_idx, i);
         }
-        self.paginate_if_needed();
+        self.count_again_and_paginate(section_idx);
 
         self.event_log.push(DocumentEvent::ContentPasted {
             section: section_idx,
@@ -1331,56 +1331,70 @@ impl DocumentCore {
         super::clone_identity::reidentify_clipboard(&self.document, &mut clip_paras)?;
         let contains_field = clipboard_paragraphs_contain_field(&clip_paras);
 
-        let (last_para_idx, merge_point) = {
-            let section =
-                self.document.sections.get_mut(section_idx).ok_or_else(|| {
+        let path = [(control_idx, cell_idx, cell_para_idx)];
+        let (last_para_idx, merge_point) = self.with_heights_of_objects(
+            section_idx,
+            parent_para_idx,
+            &path,
+            &clip_paras,
+            |core| {
+                let section = core.document.sections.get_mut(section_idx).ok_or_else(|| {
                     HwpError::RenderError(format!("구역 {} 범위 초과", section_idx))
                 })?;
-            let para = section.paragraphs.get_mut(parent_para_idx).ok_or_else(|| {
-                HwpError::RenderError(format!("문단 {} 범위 초과", parent_para_idx))
-            })?;
-            let control = para.controls.get_mut(control_idx).ok_or_else(|| {
-                HwpError::RenderError(format!("컨트롤 {} 범위 초과", control_idx))
-            })?;
-            let cell_paras = match control {
-                Control::Table(t) => {
-                    &mut t
-                        .cells
-                        .get_mut(cell_idx)
-                        .ok_or_else(|| HwpError::RenderError(format!("셀 {} 범위 초과", cell_idx)))?
-                        .paragraphs
-                }
-                Control::Shape(s) => {
-                    &mut super::super::helpers::get_textbox_at_mut(s, cell_idx)
-                        .ok_or_else(|| HwpError::RenderError("글상자 없음".to_string()))?
-                        .paragraphs
-                }
-                Control::Picture(p) => {
-                    &mut p
-                        .caption
-                        .as_mut()
-                        .ok_or_else(|| HwpError::RenderError("캡션 없음".to_string()))?
-                        .paragraphs
-                }
-                _ => return Err(HwpError::RenderError("표/글상자/캡션이 아님".to_string())),
-            };
-            Self::paste_paragraphs_into_cell_paragraphs(
-                cell_paras,
-                cell_para_idx,
-                CellCaret::Text(char_offset),
-                &clip_paras,
-            )?
-        };
-
-        self.with_styles_resolved_once(|core| {
-            for i in cell_para_idx..=last_para_idx {
-                core.reflow_cell_paragraph(section_idx, parent_para_idx, control_idx, cell_idx, i);
-            }
-        });
+                let para = section.paragraphs.get_mut(parent_para_idx).ok_or_else(|| {
+                    HwpError::RenderError(format!("문단 {} 범위 초과", parent_para_idx))
+                })?;
+                let control = para.controls.get_mut(control_idx).ok_or_else(|| {
+                    HwpError::RenderError(format!("컨트롤 {} 범위 초과", control_idx))
+                })?;
+                let cell_paras = match control {
+                    Control::Table(t) => {
+                        &mut t
+                            .cells
+                            .get_mut(cell_idx)
+                            .ok_or_else(|| {
+                                HwpError::RenderError(format!("셀 {} 범위 초과", cell_idx))
+                            })?
+                            .paragraphs
+                    }
+                    Control::Shape(s) => {
+                        &mut super::super::helpers::get_textbox_at_mut(s, cell_idx)
+                            .ok_or_else(|| HwpError::RenderError("글상자 없음".to_string()))?
+                            .paragraphs
+                    }
+                    Control::Picture(p) => {
+                        &mut p
+                            .caption
+                            .as_mut()
+                            .ok_or_else(|| HwpError::RenderError("캡션 없음".to_string()))?
+                            .paragraphs
+                    }
+                    _ => return Err(HwpError::RenderError("표/글상자/캡션이 아님".to_string())),
+                };
+                let (last, offset) = Self::paste_paragraphs_into_cell_paragraphs(
+                    cell_paras,
+                    cell_para_idx,
+                    CellCaret::Text(char_offset),
+                    &clip_paras,
+                )?;
+                core.with_styles_resolved_once(|core| {
+                    for i in cell_para_idx..=last {
+                        core.reflow_cell_paragraph(
+                            section_idx,
+                            parent_para_idx,
+                            control_idx,
+                            cell_idx,
+                            i,
+                        );
+                    }
+                });
+                Ok((last, offset))
+            },
+        )?;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, control_idx);
         self.document.sections[section_idx].raw_stream = None;
         self.mark_section_dirty(section_idx);
-        self.paginate_if_needed();
+        self.count_again_and_paginate(section_idx);
 
         self.event_log.push(DocumentEvent::ContentPasted {
             section: section_idx,
@@ -1390,6 +1404,29 @@ impl DocumentCore {
             "\"cellParaIdx\":{},\"charOffset\":{},\"containsField\":{}",
             last_para_idx, merge_point, contains_field
         )))
+    }
+
+    /// A pasted table or picture can make a row much higher. The table takes this height and the text below it moves, as
+    /// after a new row. Plain text needs no measurement.
+    fn with_heights_of_objects<R>(
+        &mut self,
+        section: usize,
+        para: usize,
+        path: &[(usize, usize, usize)],
+        pasted: &[Paragraph],
+        paste: impl FnOnce(&mut Self) -> Result<R, HwpError>,
+    ) -> Result<R, HwpError> {
+        let object = |control: &Control| {
+            matches!(
+                control,
+                Control::Table(_) | Control::Picture(_) | Control::Shape(_) | Control::Equation(_)
+            )
+        };
+        if pasted.iter().flat_map(|para| &para.controls).any(object) {
+            self.with_path_heights(section, para, path, paste)
+        } else {
+            paste(self)
+        }
     }
 
     /// 내부 클립보드의 내용을 cellPath가 가리키는 중첩 표 셀에 붙여넣는다.
@@ -1443,33 +1480,35 @@ impl DocumentCore {
         let contains_field = clipboard_paragraphs_contain_field(&clip_paras);
 
         let cell_para_idx = path[path.len() - 1].2;
-        let (last_para_idx, merge_point) = {
-            let cell_paras =
-                self.get_cell_paragraphs_mut_by_path(section_idx, parent_para_idx, path)?;
-            Self::paste_paragraphs_into_cell_paragraphs(
-                cell_paras,
-                cell_para_idx,
-                caret,
-                &clip_paras,
-            )?
-        };
-
-        // [#2825] flat 형제 paste_internal_in_cell_native 는 붙여넣기 직후
-        // reflow_cell_paragraph 로 셀 폭 기준 재래핑을 하지만, path 버전은 이 호출이
-        // 없어 깊이 ≥2 중첩 셀에 붙여넣은 문단이 이전 line_segs 를 그대로 유지했다.
-        // #2755 가 delete/split/merge by_path 에 도입한 reflow_cell_paragraph_by_path
-        // 를 붙여넣기 경로에도 동일하게 적용한다.
-        self.with_styles_resolved_once(|core| {
-            for i in cell_para_idx..=last_para_idx {
-                core.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
-            }
-        });
+        let (last_para_idx, merge_point) = self.with_heights_of_objects(
+            section_idx,
+            parent_para_idx,
+            path,
+            &clip_paras,
+            |core| {
+                let cell_paras =
+                    core.get_cell_paragraphs_mut_by_path(section_idx, parent_para_idx, path)?;
+                let (last, offset) = Self::paste_paragraphs_into_cell_paragraphs(
+                    cell_paras,
+                    cell_para_idx,
+                    caret,
+                    &clip_paras,
+                )?;
+                // The pasted lines have the width of the place that they came from.
+                core.with_styles_resolved_once(|core| {
+                    for i in cell_para_idx..=last {
+                        core.reflow_cell_paragraph_by_path(section_idx, parent_para_idx, path, i);
+                    }
+                });
+                Ok((last, offset))
+            },
+        )?;
 
         let outer_ctrl = path[0].0;
         self.mark_cell_control_dirty(section_idx, parent_para_idx, outer_ctrl);
         self.document.sections[section_idx].raw_stream = None;
         self.mark_section_dirty(section_idx);
-        self.paginate_if_needed();
+        self.count_again_and_paginate(section_idx);
 
         self.event_log.push(DocumentEvent::ContentPasted {
             section: section_idx,
@@ -1756,7 +1795,7 @@ impl DocumentCore {
 
         // 리플로우 + 페이지네이션
         self.recompose_section(section_idx);
-        self.paginate_if_needed();
+        self.count_again_and_paginate(section_idx);
 
         self.event_log.push(DocumentEvent::ContentPasted {
             section: section_idx,

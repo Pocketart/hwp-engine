@@ -10,7 +10,9 @@ use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::event::DocumentEvent;
 use crate::model::paragraph::{CharShapeRef, ColumnBreakType, Paragraph};
+use crate::model::shape::CaptionDirection;
 use crate::model::table::Table;
+use crate::renderer::composer::auto_number_label;
 
 /// The layout keeps one column for each character of a long line. Hancom's program makes no wider table either.
 const MAX_COLUMNS: usize = 256;
@@ -143,7 +145,7 @@ fn cut_line(mut line: Paragraph, separator: &Separator, keep: bool) -> Vec<Parag
     let mut cells = Vec::new();
     for found in separator.find(&text).into_iter().rev() {
         let end = text_to_split_logical_offset(&line, found.end, false);
-        cells.push(line.split_at(end));
+        cells.push(line.split_at_with_marks(end));
         if !keep {
             line.delete_text_at(found.start, found.len());
         }
@@ -242,12 +244,13 @@ impl DocumentCore {
         host.merge_from(&after);
         self.replace_list(place, first..last + 1, vec![host])?;
         self.lay_out_cells(place, first, control);
-        self.settle_paragraphs(
+        self.settle_lines(
             place,
             first,
             &[first],
             Some((first + 1..last + 1, first + 1..first + 1)),
         );
+        self.count_again_and_paginate(place.section);
         self.event_log.push(DocumentEvent::ContentPasted {
             section: place.section,
             para: place.para,
@@ -259,6 +262,7 @@ impl DocumentCore {
 
     /// Writes the text of a table in its place. A row becomes a line, and the separator is between its cells. A cell
     /// with more paragraphs keeps them. The text around the table stays in the first and the last line.
+    /// A caption becomes a line above or below the rows. Hancom's program removes it.
     ///
     /// Gives `{"ok":true,"paraIdx":<first line>,"endParaIdx":<last line>}`.
     pub fn table_to_text_native(&mut self, command: &TableToText) -> Result<String, HwpError> {
@@ -272,11 +276,20 @@ impl DocumentCore {
         if lines.is_empty() {
             return Err(invalid("The table has no cells"));
         }
+        if let Some(caption) = &table.caption {
+            let text = caption.paragraphs.iter().map(with_plain_numbers);
+            match caption.direction {
+                CaptionDirection::Top | CaptionDirection::Left => {
+                    lines.splice(0..0, text);
+                }
+                CaptionDirection::Bottom | CaptionDirection::Right => lines.extend(text),
+            }
+        }
         // The text before the table begins the first line.
         let position = host.control_text_positions()[command.control];
         host.remove_control(command.control);
         let cut = text_to_split_logical_offset(&host, position, false);
-        let rest = host.split_at(cut);
+        let rest = host.split_at_with_marks(cut);
         let is_last = at + 1 == self.bookmark_list_mut(place)?.0.len();
         for line in &mut lines {
             place_in_list(line, false);
@@ -302,8 +315,16 @@ impl DocumentCore {
             place_in_list(line, is_last);
         }
         let count = lines.len();
+        let starts_page = lines[0].column_type != ColumnBreakType::None;
         self.replace_list(place, at..at + 1, lines)?;
-        self.settle_paragraphs(place, at, &[at], Some((at + 1..at + 1, at + 1..at + count)));
+        // A table that was too high for the rest of its page can be the first thing on the next page. Its text continues
+        // after the paragraph before it, if the user made no break there.
+        if starts_page {
+            self.settle_lines(place, at, &[at], Some((at + 1..at + 1, at + 1..at + count)));
+        } else {
+            self.settle_lines(place, at, &[], Some((at..at + 1, at..at + count)));
+        }
+        self.count_again_and_paginate(place.section);
         self.event_log.push(DocumentEvent::ContentPasted {
             section: place.section,
             para: place.para,
@@ -342,15 +363,15 @@ impl DocumentCore {
             return Err(invalid("The selection is not in this text"));
         }
         let mut before = list[first].clone();
-        let mut line = before.split_at(range.start);
+        let mut line = before.split_at_with_marks(range.start);
         if first == last {
-            let after = line.split_at(range.end - range.start);
+            let after = line.split_at_with_marks(range.end - range.start);
             return Ok((before, vec![line], after));
         }
         let mut lines = vec![line];
         lines.extend_from_slice(&list[first + 1..last]);
         let mut line = list[last].clone();
-        let after = line.split_at(range.end);
+        let after = line.split_at_with_marks(range.end);
         // The caret at the start of a line selects nothing of it.
         if range.end > 0 {
             lines.push(line);
@@ -442,6 +463,21 @@ fn push_table(host: &mut Paragraph, table: Table) -> usize {
     host.control_mask |= 1 << 0x0B;
     host.has_para_text = true;
     host.controls.len() - 1
+}
+
+/// A caption as plain text. Its number belongs to a table, so it becomes the characters that the page showed.
+fn with_plain_numbers(caption: &Paragraph) -> Paragraph {
+    let mut line = caption.clone();
+    for index in (0..line.controls.len()).rev() {
+        let Control::AutoNumber(number) = &line.controls[index] else {
+            continue;
+        };
+        let label = auto_number_label(number);
+        let place = line.control_text_positions()[index];
+        line.delete_text_at_removing_owned_controls(place, 1);
+        line.insert_text_at(place, &label);
+    }
+    line
 }
 
 /// One paragraph or more for each row. A merged cell is in the row where it starts.

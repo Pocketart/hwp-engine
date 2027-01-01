@@ -1779,6 +1779,70 @@ impl Paragraph {
         self.invalidate_layout_inputs();
     }
 
+    /// Puts a control before the character `offset`, after the other controls at this place.
+    pub(crate) fn insert_control_at(
+        &mut self,
+        offset: usize,
+        control: Control,
+        record: Option<Vec<u8>>,
+    ) {
+        let positions = self.control_text_positions();
+        let index = (positions.iter().position(|&position| position > offset))
+            .unwrap_or(self.controls.len());
+        self.insert_control(index, offset, control, record);
+    }
+
+    /// Puts a control before the character `offset`, as the control `index` of the paragraph.
+    pub(crate) fn insert_control(
+        &mut self,
+        index: usize,
+        offset: usize,
+        control: Control,
+        record: Option<Vec<u8>>,
+    ) {
+        self.shift_for_inline_control_insert(index, offset);
+        self.align_ctrl_data_records();
+        self.controls.insert(index, control);
+        self.ctrl_data_records.insert(index, record);
+        self.char_count += CTRL_CHAR_CODE_UNITS;
+        self.has_para_text = true;
+        self.control_mask =
+            Self::compute_control_mask_for(&self.text, &self.controls, &self.field_ranges);
+        self.invalidate_layout_inputs();
+    }
+
+    /// `split_at` for a caret, where the marks of the text after the caret go with this text. These are bookmarks, marks
+    /// for an index, hidden comments and new numbers.
+    pub(crate) fn split_at_with_marks(&mut self, char_offset: usize) -> Paragraph {
+        let text = self.split_text_pos_for_logical_offset(
+            char_offset,
+            &self.split_logical_control_positions(),
+        );
+        let positions = self.control_text_positions();
+        let mut marks = Vec::new();
+        for index in (0..self.controls.len()).rev() {
+            let is_mark = matches!(
+                self.controls[index],
+                Control::Bookmark(_)
+                    | Control::IndexMark(_)
+                    | Control::HiddenComment(_)
+                    | Control::NewNumber(_)
+            );
+            let Some(after) = positions[index].checked_sub(text) else {
+                continue;
+            };
+            if is_mark && (after > 0 || char_offset == 0) {
+                let record = (self.ctrl_data_records.get_mut(index)).and_then(Option::take);
+                marks.push((after, self.remove_control(index), record));
+            }
+        }
+        let mut rest = self.split_at(char_offset);
+        for (after, control, record) in marks.into_iter().rev() {
+            rest.insert_control_at(after, control, record);
+        }
+        rest
+    }
+
     /// `controls[control_idx]` 를 빼고 그 8유닛 자리를 걷어낸다.
     ///
     /// 그림·도형·수식·표 삭제 경로가 함께 쓴다. 자리 뒤의 글자·글자모양·영역 태그·줄 시작·

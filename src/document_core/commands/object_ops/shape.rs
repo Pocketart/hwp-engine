@@ -1156,6 +1156,7 @@ impl DocumentCore {
         Self::reflow_paragraph_line_segs_after_control_delete(para, &self.styles, self.dpi);
 
         section.raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
 
@@ -1633,6 +1634,7 @@ impl DocumentCore {
         }
 
         // 리플로우 + 페이지네이션
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
         // [#8399] 어울림 도형은 host 와 뒤 문단의 줄을 깎는다 — 그림 밴드와 같은 소유자가
@@ -2600,6 +2602,7 @@ impl DocumentCore {
 
         // 7) 리플로우 + 페이지네이션
         self.document.sections[section_idx].raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
 
@@ -2805,6 +2808,7 @@ impl DocumentCore {
 
         // 리플로우 + 페이지네이션
         self.document.sections[section_idx].raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.recompose_section(section_idx);
         self.paginate_if_needed();
 

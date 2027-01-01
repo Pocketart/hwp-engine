@@ -1568,6 +1568,7 @@ impl DocumentCore {
         if let Some(&(table_idx, _, _)) = dst_path.first() {
             self.mark_cell_control_dirty(dst_section, dst_para, table_idx);
         }
+        self.objects_changed_in(src_section.min(dst_section));
         for section_idx in [src_section, dst_section] {
             self.mark_section_dirty(section_idx);
             self.recompose_section(section_idx);
@@ -1667,6 +1668,7 @@ impl DocumentCore {
         Self::reflow_paragraph_line_segs_after_control_delete(para, &self.styles, self.dpi);
 
         section.raw_stream = None;
+        self.objects_changed_in(section_idx);
         self.compose_paragraph_of_object(section_idx, parent_para_idx);
         self.paginate_if_needed();
 
@@ -2055,6 +2057,7 @@ impl DocumentCore {
                     (new_ctrl_idx, logical_after)
                 };
 
+                self.objects_changed_in(section_idx);
                 self.compose_paragraph_of_object(section_idx, para_idx);
                 self.paginate_if_needed();
                 self.invalidate_page_tree_cache();
@@ -2126,6 +2129,7 @@ impl DocumentCore {
                 .unwrap_or_else(|| parent.text.chars().count())
                 + 1;
 
+            self.objects_changed_in(section_idx);
             self.compose_paragraph_of_object(section_idx, para_idx);
             self.paginate_if_needed();
             // [Task #1151 v9 결함 F] page tree cache invalidate — v5 와 동일 결함 (다른
@@ -2198,6 +2202,7 @@ impl DocumentCore {
             + 1;
         self.shift_active_field_for_control_insert(section_idx, para_idx, new_ctrl_idx);
 
+        self.objects_changed_in(section_idx);
         self.compose_paragraph_of_object(section_idx, para_idx);
         self.paginate_if_needed();
         // [Task #1151 v9 결함 F] page tree cache invalidate (v5 패턴).

@@ -43,18 +43,29 @@ fn endnote_counter_index(kind: AutoNumberType) -> Option<usize> {
 
 /// Gives each number of an object and of a page its value. Returns the sections and the paragraphs with a new value.
 pub(crate) fn assign_auto_numbers(doc: &mut Document) -> Vec<(usize, usize)> {
-    assign_auto_numbers_with_source(doc, true, true)
+    let counters = AutoNumberCounters::new(doc, true, true);
+    assign_auto_numbers_with_source(doc, counters)
 }
 
-/// HWPX의 각주·쪽 번호 캐시는 보존하고 개체에 종속된 표시 번호만 해석한다.
+/// As `assign_auto_numbers`, but the numbers in the texts of notes stay. The count of the notes gives them, and it does not
+/// count a note in a caption, as Hancom's program.
+pub(crate) fn count_object_numbers(doc: &mut Document) -> Vec<(usize, usize)> {
+    let mut counters = AutoNumberCounters::new(doc, true, true);
+    counters.keep_notes = true;
+    assign_auto_numbers_with_source(doc, counters)
+}
+
+/// Gives the objects their numbers. The stored numbers of notes and pages of an HWPX file stay.
 pub(crate) fn assign_object_numbers(doc: &mut Document) {
-    assign_auto_numbers_with_source(doc, true, false);
+    let counters = AutoNumberCounters::new(doc, true, false);
+    assign_auto_numbers_with_source(doc, counters);
 }
 
-/// 개체 번호 범주를 갖지 않는 입력의 필드 순서 계약을 보존한다.
-/// 해당 형식의 암묵적 개체 번호는 그 형식의 파서에서 정규화한다.
+/// Counts the number fields in the order of the document, for a file whose objects have no category. The parser of its
+/// format gives the objects without a field their numbers.
 pub(crate) fn assign_auto_numbers_from_fields(doc: &mut Document) {
-    assign_auto_numbers_with_source(doc, false, true);
+    let counters = AutoNumberCounters::new(doc, false, true);
+    assign_auto_numbers_with_source(doc, counters);
 }
 
 /// The numbers of the objects in the order of the document.
@@ -63,6 +74,8 @@ pub(crate) struct AutoNumberCounters {
     current_objects: [Option<u16>; 3],
     use_object_categories: bool,
     assign_other_fields: bool,
+    keep_notes: bool,
+    in_caption: bool,
     /// A number is not the same as before.
     changed: bool,
 }
@@ -110,6 +123,8 @@ impl AutoNumberCounters {
             current_objects: [None; 3],
             use_object_categories,
             assign_other_fields,
+            keep_notes: false,
+            in_caption: false,
             changed: false,
         }
     }
@@ -153,10 +168,8 @@ impl AutoNumberCounters {
 
 fn assign_auto_numbers_with_source(
     doc: &mut Document,
-    use_object_categories: bool,
-    assign_other_fields: bool,
+    mut counters: AutoNumberCounters,
 ) -> Vec<(usize, usize)> {
-    let mut counters = AutoNumberCounters::new(doc, use_object_categories, assign_other_fields);
     let mut changed = Vec::new();
     for (section_index, section) in doc.sections.iter_mut().enumerate() {
         counters.enter_section(&section.section_def);
@@ -190,6 +203,7 @@ fn assign_auto_numbers_in_controls(
         object_number: u16,
     ) {
         if let Some(caption) = caption {
+            let outside = std::mem::replace(&mut counters.in_caption, true);
             for para in &mut caption.paragraphs {
                 assign_auto_numbers_in_controls(
                     &mut para.controls,
@@ -198,6 +212,7 @@ fn assign_auto_numbers_in_controls(
                     Some(object_number),
                 );
             }
+            counters.in_caption = outside;
         }
     }
 
@@ -217,9 +232,9 @@ fn assign_auto_numbers_in_controls(
         let object_number = counters.enter_object(ctrl).unwrap_or(1);
         match ctrl {
             Control::AutoNumber(an) => {
-                // 독립 Print: 캡션은 개체 번호를 반복 표시하고, 개체 밖의 필드는
-                // 현재 번호를 읽는다. 필드 개수는 개체 순번을 증가시키지 않는다.
-                // NONE 개체의 캡션은 시작 번호와 무관하게 기본 표시1을 소유한다.
+                // As in the print of Hancom's program: a caption repeats the number of its object, and a field outside the
+                // objects shows the number of the last one. A field does not count. The caption of an object without a
+                // category shows 1, also if the numbers start with another one.
                 if counters.use_object_categories
                     && matches!(
                         an.number_type,
@@ -232,31 +247,27 @@ fn assign_auto_numbers_in_controls(
                         .unwrap_or(1);
                     counters.changed |= an.assigned_number != number;
                     an.assigned_number = number;
-                    // 저장된 number는 캐시이므로 표시 번호로 원본 값을 덮어쓰지 않는다.
+                    // The file stores `number` only as a copy, so the shown number does not replace it.
                     continue;
                 }
-                if !counters.assign_other_fields {
-                    continue;
-                }
-                // 실제 note 본문에 속하지 않은 표제는 원본에 저장된 번호를 표시한다.
-                // 각주/미주 본문에서는 owner의 카운터로 순차 번호를 할당한다.
-                if matches!(
+                let note = matches!(
                     an.number_type,
                     AutoNumberType::Footnote | AutoNumberType::Endnote
-                ) && counter_index(an.number_type).is_none()
-                    && an.number > 0
-                {
+                );
+                if !counters.assign_other_fields || (note && counters.keep_notes) {
+                    continue;
+                }
+                // A heading outside the text of a note shows the number that the file stores, and a note in a caption too. The
+                // text of each other note gets the next number.
+                let counts = counter_index(an.number_type).is_some() && !counters.in_caption;
+                if note && !counts && an.number > 0 {
                     counters.changed |= an.assigned_number != an.number;
                     an.assigned_number = an.number;
                     continue;
                 }
                 let index = counter_index(an.number_type).or_else(|| {
-                    matches!(
-                        an.number_type,
-                        AutoNumberType::Footnote | AutoNumberType::Endnote
-                    )
-                    .then(|| counter_index_for_notes(an.number_type))
-                    .flatten()
+                    note.then(|| counter_index_for_notes(an.number_type))
+                        .flatten()
                 });
                 if let Some(idx) = index {
                     counters.values[idx] += 1;

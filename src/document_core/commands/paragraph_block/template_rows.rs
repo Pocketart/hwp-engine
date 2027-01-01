@@ -123,6 +123,7 @@ impl DocumentCore {
         self.render_normalization
             .text_reflowed_tables
             .extend(inherited);
+        self.objects_changed_in(r.section_index);
         self.recompose_section(r.section_index);
         self.paginate_if_needed();
         self.event_log.push(DocumentEvent::TableRowInserted {

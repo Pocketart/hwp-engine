@@ -51,6 +51,7 @@ pub mod navigation;
 mod note_search;
 /// [#3719 §6-11] 공개 전 개인정보 탐지 — 읽기 전용 판정(마스킹은 CLI 의 치환 경로).
 pub mod pii_scan;
+pub(crate) mod search_pattern;
 pub(crate) mod search_query;
 pub(crate) mod section_carry;
 pub(crate) mod section_edits;

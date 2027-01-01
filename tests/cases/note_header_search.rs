@@ -3,7 +3,8 @@
 //! 주석 갱신 2026-12-17T00:20:00+09:00. 직전 커밋 7bd04dfaff7b68b070902f3b048262a6c5ae3139.
 //! 입력은 테스트가 만드는 합성 문서다. 한컴 화면과의 좌표 비교는 하지 않는다.
 
-use rhwp::document_core::DocumentCore;
+use rhwp::document_core::queries::BookmarkPlace;
+use rhwp::document_core::{DocumentCore, SearchOptions};
 use rhwp::model::control::Control;
 use serde_json::Value;
 
@@ -273,4 +274,143 @@ fn table_inside_a_note_is_searched_and_rewrapped() {
     core.replace_all_in_notes_headers_native("표 옛말", &long, true)
         .unwrap();
     assert!(lines(&core) > 1, "칸 폭으로 줄을 다시 나눈다");
+}
+
+/// Words with a particle, with a space in them and with other ends, in every area of the document.
+fn document_of_words() -> DocumentCore {
+    let mut core = document();
+    core.insert_text_native(0, 0, 0, "옛 말과 옛말을 새말 ")
+        .unwrap();
+    core
+}
+
+fn options(names: &[&str]) -> SearchOptions {
+    let set: serde_json::Map<String, Value> = names
+        .iter()
+        .map(|name| (name.to_string(), Value::Bool(true)))
+        .collect();
+    serde_json::from_value(Value::Object(set)).unwrap()
+}
+
+#[test]
+fn the_options_find_places_in_every_area() {
+    let core = document_of_words();
+    let count = |query: &str, names: &[&str]| {
+        let hits = parse(&core.find_all_native(query, options(names)));
+        hits.as_array().unwrap().len()
+    };
+    // `옛말을`, the text, the table, and five places in notes, headers and footers.
+    assert_eq!(count(OLD, &[]), 8);
+    assert_eq!(count(OLD, &["wholeWord"]), 7);
+    assert_eq!(count(OLD, &["ignoreSpaces"]), 8);
+    assert_eq!(count("옛 말", &["ignoreSpaces"]), 9);
+    assert_eq!(count("옛말, 새말", &["severalWords"]), 9);
+    assert_eq!(count("?말", &["wildcards"]), 9 + 2);
+    assert_eq!(count("옛*", &["wildcards"]), 9);
+    assert_eq!(count("옛 말", &["wholeWord", "ignoreSpaces"]), 7);
+    assert_eq!(count(", ;", &["severalWords"]), 0);
+}
+
+/// A paragraph of the first section, or one in its cells.
+fn caret(para: usize, cell_path: &[(usize, usize, usize)]) -> BookmarkPlace {
+    BookmarkPlace {
+        section: 0,
+        para,
+        cell_path: cell_path.to_vec(),
+        header_footer: None,
+    }
+}
+
+#[test]
+fn the_next_place_follows_the_options() {
+    let core = document_of_words();
+    let next = |from: usize, forward: bool| {
+        let hit = core.find_next_native(
+            "옛 말",
+            options(&["ignoreSpaces"]),
+            &caret(0, &[]),
+            from,
+            forward,
+        );
+        let hit = parse(&hit);
+        assert_eq!(hit["totalMatchCount"], 4, "the text and its table: {hit}");
+        (index(&hit, "charOffset"), index(&hit, "length"))
+    };
+    assert_eq!(next(5, false), (0, 3));
+    assert_eq!(next(0, true), (0, 3), "the place at the caret");
+    assert_eq!(next(3, true), (5, 2));
+    let none = core.find_next_native(OLD, options(&["wildcards"]), &caret(0, &[]), 0, true);
+    assert_eq!(parse(&none)["totalMatchCount"], 3);
+    assert_eq!(
+        core.find_next_native("", options(&["wildcards"]), &caret(0, &[]), 0, true),
+        r#"{"found":false}"#
+    );
+}
+
+/// All cells of a table are in one paragraph of the text. The search goes through them, also if a place starts where the
+/// last one ends.
+#[test]
+fn the_next_place_goes_through_the_cells_of_a_table() {
+    let mut core = DocumentCore::new_empty();
+    core.create_blank_document_native().unwrap();
+    core.insert_text_native(0, 0, 0, "한글한아").unwrap();
+    let table = parse(&core.create_table_native(0, 0, 4, 1, 3).unwrap());
+    let (para, control) = (index(&table, "paraIdx"), index(&table, "controlIdx"));
+    for (cell, text) in ["한국", "이 한옥", "한국 한복"].iter().enumerate() {
+        core.insert_text_in_cell_native(0, para, control, cell, 0, 0, text)
+            .unwrap();
+    }
+    let walk = |forward: bool| {
+        let (mut from, mut offset, mut found) = (caret(0, &[]), 0, Vec::new());
+        loop {
+            let hit = core.find_next_native("한?", options(&["wildcards"]), &from, offset, forward);
+            let hit = parse(&hit);
+            if hit["wrapped"] == true && !found.is_empty() {
+                break found;
+            }
+            let start = index(&hit, "charOffset");
+            let cell = hit.get("cellContext").map(|cell| index(cell, "cellIdx"));
+            let path: Vec<_> = cell.iter().map(|&cell| (control, cell, 0)).collect();
+            from = caret(index(&hit, "para"), &path);
+            // The caret is at the end of the selected place. For the way back, its start counts.
+            offset = start + if forward { index(&hit, "length") } else { 0 };
+            found.push((cell, start));
+        }
+    };
+    let all = [
+        (None, 0),
+        (None, 2),
+        (Some(0), 0),
+        (Some(1), 2),
+        (Some(2), 0),
+        (Some(2), 3),
+    ];
+    assert_eq!(walk(true), all);
+    let mut back = walk(false);
+    back.reverse();
+    assert_eq!(back, all);
+}
+
+#[test]
+fn a_replacement_with_options_changes_only_its_places() {
+    let mut core = document_of_words();
+    let before = pages(&core);
+    let undo = core.save_snapshot_native();
+    let count = core
+        .replace_all_with_options_native(OLD, NEW, options(&["wholeWord", "ignoreSpaces"]))
+        .unwrap();
+    assert_eq!(count, 7);
+    // The table divides the paragraph, and the word is after it.
+    let paragraphs = &core.document().sections[0].paragraphs;
+    assert_eq!(paragraphs[0].text, "옛 말과 옛말을 새말 본문 ");
+    assert_eq!(paragraphs.last().unwrap().text, NEW);
+    assert!(areas(&core, OLD).is_empty());
+    assert_eq!(areas(&core, NEW).len(), 5);
+    let saved = core.export_hwpx_native().unwrap();
+    let opened = DocumentCore::from_bytes(&saved).unwrap();
+    assert_eq!(areas(&opened, NEW), areas(&core, NEW));
+    let words = |core: &DocumentCore| core.find_all_native(NEW, options(&["wholeWord"]));
+    assert_eq!(words(&opened), words(&core));
+    core.restore_snapshot_native(undo).unwrap();
+    assert_eq!(pages(&core), before);
 }

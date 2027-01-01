@@ -217,6 +217,7 @@ impl DocumentCore {
         // 파생 상태 재구성 — 스냅샷 복원과 동일 경로(compose·paginate·캐시 비움).
         // 여기서 recalculate_section_vpos 를 다시 돌리지 않는다 — 원본 캐시 좌표가
         // 이미 조각으로 복원됐으므로 재계산은 오히려 바이트를 어긋나게 한다.
+        self.count_objects(frag.section_idx);
         self.rebuild_derived_state();
 
         // 성공한 경우에만 조각을 소비한다. 앞선 전제 오류에서는 저장소 항목을

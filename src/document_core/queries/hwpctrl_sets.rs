@@ -2609,6 +2609,7 @@ impl DocumentCore {
             // pagination invalidates page trees and the layout-session caches.
             self.mark_cell_control_dirty(section, host_para, control_index);
             self.mark_section_dirty(section);
+            self.objects_changed_in(section);
             self.paginate_if_needed();
         }
         Ok(format!(r#"{{"ok":true,"cleared":{}}}"#, cleared))

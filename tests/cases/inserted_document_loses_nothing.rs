@@ -97,7 +97,7 @@ fn each_option_keeps_everything() {
         });
         nothing_is_lost(keep, lines, &part, keep);
 
-        // A note in a caption has no place in the row of numbers, as in Hancom's program.
+        // A note in a caption has no place in the row of numbers, as in Hancom's program. It keeps the number 2 of its file.
         let found = numbers(&doc);
         let row = |count: usize| (1..=count).map(|n| n.to_string()).collect::<Vec<_>>();
         assert_eq!(found["Table"], row(22), "{keep}");
@@ -106,7 +106,7 @@ fn each_option_keeps_everything() {
         assert_eq!(found["Endnote"], row(2), "{keep}");
         assert_eq!(
             found["Footnote"],
-            ["1", "2", "3", "4", "5", "6", "6"],
+            ["1", "2", "3", "4", "5", "2", "6"],
             "{keep}"
         );
         let chapters = found["Heading"]

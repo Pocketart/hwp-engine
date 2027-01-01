@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use lost_letters::{hidden, make, more, places, where_hidden, Edit};
+use lost_letters::{elsewhere, hidden, make, more, places, where_hidden, Edit};
 use rhwp::DocumentCore;
 
 #[path = "../../measure/lost_letters.rs"]
@@ -30,6 +30,22 @@ fn check(path: &str, edit: Edit, (s, p): (usize, usize), cells: &[(usize, usize,
     let lost = more(&before, &hidden(&doc, true));
     let places = where_hidden(&doc);
     assert_eq!(lost, 0, "{path} {edit:?} {s} {p} {cells:?}: {places:?}");
+}
+
+/// The same, with empty lines before the first paragraph without an object. They move all text below them.
+fn check_below_empty_lines(path: &str, lines: usize) {
+    let mut doc = open(path);
+    let before = hidden(&doc, true);
+    let paragraphs = &doc.document().sections[0].paragraphs;
+    let first = paragraphs
+        .iter()
+        .position(|para| para.controls.is_empty())
+        .unwrap();
+    for _ in 0..lines {
+        doc.split_paragraph_native(0, first, 0, None).unwrap();
+    }
+    let lost = more(&before, &hidden(&doc, true));
+    assert_eq!(lost, 0, "{path}: {:?}", where_hidden(&doc));
 }
 
 /// The layout gave no place to the text of a paragraph with a table, when the paragraph got other lines.
@@ -109,6 +125,51 @@ fn text_that_moves_into_a_cell() {
     assert_eq!(more(&before, &hidden(&doc, true)), 0);
 }
 
+/// A row with 142 px stayed on a landscape page that had space for 6 px.
+#[test]
+fn a_row_at_the_end_of_a_landscape_page() {
+    check_below_empty_lines("samples/hwpctl_ParameterSetID_Item_v1.2.hwp", 14);
+}
+
+/// The page count left out the line spacing between the paragraphs of a column, and the pages did not.
+#[test]
+fn lines_at_the_end_of_a_column() {
+    check_below_empty_lines("samples/3-09월_교육_통합_2022.hwp", 14);
+    check_below_empty_lines("samples/3-11월_실전_통합_2022.hwp", 14);
+}
+
+/// The saved end of a page kept a long paragraph whole, also when it started 170 px lower than in the file.
+#[test]
+fn a_long_paragraph_that_ends_a_saved_page() {
+    check_below_empty_lines("samples/para-001.hwp", 14);
+}
+
+/// A table in front of the text went to the next page only if its first row had space on this page.
+#[test]
+fn the_only_row_of_a_table_in_front_of_the_text() {
+    let mut doc = open("samples/pr9349-cell-floats/grow-parent-padding0.hwpx");
+    let before = hidden(&doc, true);
+    doc.delete_table_row_native(0, 1, 0, 0).unwrap();
+    doc.insert_text_in_cell_native(0, 1, 0, 1, 0, 0, &WORDS.repeat(12))
+        .unwrap();
+    assert_eq!(more(&before, &hidden(&doc, true)), 0);
+}
+
+/// The rest of a table in front of the text went on no page if the next page has a table at its top.
+#[test]
+fn the_rest_of_a_table_in_front_of_a_table_of_the_next_page() {
+    let mut doc = open("samples/issue6969/synth_decoration_host_title.hwp");
+    let before = hidden(&doc, true);
+    doc.delete_table_row_native(0, 0, 2, 0).unwrap();
+    doc.insert_text_in_cell_native(0, 0, 2, 0, 0, 0, &WORDS.repeat(5))
+        .unwrap();
+    doc.insert_text_native(0, 0, 0, &WORDS.repeat(12)).unwrap();
+    assert_eq!(doc.page_count(), 2);
+    assert_eq!(more(&before, &hidden(&doc, true)), 0);
+}
+
+const WORDS: &str = "가나다라마바사아자차카타파하 ";
+
 /// Longer documents need too much time. `edits lost` also reads them.
 const PAGES: u32 = 3;
 const BYTES: u64 = 300_000;
@@ -186,6 +247,8 @@ fn part(number: usize) {
         let found = [edited, more(&on_a_page, &hidden(&doc, false))];
         if found[1] > limit[1] {
             places.extend(where_hidden(&doc));
+            places.extend(elsewhere(&doc));
+            places.push(format!("on no page: {:?}", hidden(&doc, false)));
         }
         if found != [0; 2] {
             rows += &format!("{name}\t{}\t{}\n", found[0], found[1]);

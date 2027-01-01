@@ -4,7 +4,10 @@
 //
 // Each document gets numbers, signs, emojis and the letters of many languages in its paragraphs, cells, captions and notes,
 // and formats of selections, as in `the_pages_after_edits_of_all_types`. OUT gets one file in the format of the document.
-// Save it with Hancom's program as PDF, and add both with `measure/add_document.py OUT --edited`.
+// Then make the PDFs and the saved files with Hancom's program, in the same folder, and add all of them:
+//
+//     cd OUT && tools/hancom_mac/export.sh . *.hwp *.hwpx
+//     .venv/bin/python measure/add_document.py OUT --edited
 
 use rhwp::DocumentCore;
 use std::path::Path;

@@ -3209,8 +3209,18 @@ impl TypesetEngine {
         let stored_cell_frames_require_split = stored_completed_row_frames.is_some()
             || stored_host_suffix_requires_split
             || self.stored_cell_page_frames_require_split(table, styles);
+        // A table beside visible text does not move the flow. If the tables above it push it below the page, it does not fit,
+        // also when the flow has space for it. The row scanner then starts it on the next page.
+        let pushed_below_the_page = para_has_visible_text(para)
+            && is_para_topbottom_float(&table.common)
+            && crate::renderer::typeset::controls::order::declared_float_band_overlaps_preceding(
+                para, ctrl_idx,
+            )
+            && st.current_height + whole_fit_table_total <= available
+            && st.pushed_stack_top(para_idx, ctrl_idx) + ft.effective_height > available + 0.5;
         let legacy_whole_fits = !painted_rowbreak_exceeds_paper
             && !stored_cell_frames_require_split
+            && !pushed_below_the_page
             && (st.current_height + whole_fit_table_total <= available
                 || fits_after_overlay_shapes
                 || declared_table_whole_fits

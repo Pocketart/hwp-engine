@@ -4199,6 +4199,8 @@ impl TypesetEngine {
             paragraphs.get(para_idx + 1),
             para_idx,
             has_table,
+            styles,
+            self.dpi,
         );
     }
 

@@ -102,6 +102,30 @@ pub(super) fn emitted_text_line_top(
     })
 }
 
+/// The space on the page between the first line of a paragraph and the text, tables and pictures of
+/// the paragraphs before it. An empty line is not painted, so `start` gives its top.
+pub(super) fn painted_space_above(
+    children: &[RenderNode],
+    section: usize,
+    para: usize,
+    start: f64,
+) -> Option<f64> {
+    let line_top = emitted_text_line_top(children, section, para, 0).unwrap_or(start);
+    let bottom = (children.iter())
+        .filter(|node| {
+            let owner = match &node.node_type {
+                RenderNodeType::TextLine(line) => line.para_index,
+                RenderNodeType::Table(table) => table.para_index,
+                RenderNodeType::Image(image) => image.para_index,
+                _ => None,
+            };
+            owner.is_some_and(|owner| owner < para)
+        })
+        .map(|node| node.bbox.y + node.bbox.height)
+        .reduce(f64::max)?;
+    Some(line_top - bottom)
+}
+
 /// #8480 각주 자동 번호 슬롯의 공백 한 칸으로는 실제 번호·장식의 폭을 잴 수 없다.
 /// 첫 제어의 원문 구간 안에서만 표시 문자열을 펼쳐 재조판하고, 동일한 물리 줄의
 /// 문자 경계만 가져온다. 원본 자동 번호와 세로 메트릭은 조합·출력에 그대로 넘긴다.

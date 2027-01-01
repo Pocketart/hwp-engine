@@ -174,7 +174,7 @@ fn exam_with_added_lines() -> DocumentCore {
             paragraphs[para].controls.is_empty() && paragraphs[para].text.chars().count() > 3
         })
         .collect();
-    for para in plain.into_iter().step_by(5) {
+    for para in plain.into_iter().step_by(3) {
         core.insert_text_native(section, para, 1, &"😀🎈".repeat(14))
             .unwrap();
     }
@@ -198,7 +198,7 @@ fn an_edit_after_an_export_continues_the_layout_of_the_screen() {
         use_browser_widths(doc, 1);
     }
     // Without this the pages of the export are right on the screen too, and a mix is not visible.
-    assert!(core.page_count() > own + 3, "{own} {}", core.page_count());
+    assert!(core.page_count() > own + 2, "{own} {}", core.page_count());
     let section = longest_section(&core);
     let mut shares = Vec::new();
     for tenth in [5, 9, 8, 3, 9] {

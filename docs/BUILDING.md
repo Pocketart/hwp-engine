@@ -90,11 +90,12 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
   test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
   Mac. They contain the login name of the person who made them, so replace it before you commit them.
-- `the_public_documents_match_hancom` compares the documents of `samples/public`, `samples/stress` and `samples/functions`
-  with PDFs that HWP for Mac made: the pages, the lines on each page, and the pages after a save. The first command below
+- `the_public_documents_match_hancom` compares the documents of `samples/public`, `samples/stress`, `samples/functions` and
+  `samples/work` with PDFs that HWP for Mac made: the pages, the lines on each page, and the pages after a save. The first command below
   adds the documents of a folder to `samples/public`. With `--stress` it adds them to `samples/stress`, which is for
   documents that load the engine. With `--functions` it adds them to `samples/functions`, for documents that show one function.
-  It corrects Korean file names from a Mac and removes your login name from the files. Then run the test, and copy the new rows:
+  `samples/work` has documents after the work of a person in the editor, and its README says how to make them again. `--work` adds them.
+  The tool corrects Korean file names from a Mac and removes your login name from the files. Then run the test, and copy the new rows:
 
   ```bash
   .venv/bin/python measure/add_document.py FOLDER         # or DOCUMENT.hwpx DOCUMENT.pdf
@@ -113,7 +114,7 @@ node scripts/writing.mjs                               # the documents, see WRIT
 
 | List in `tests/fixtures` | The engine must be |
 |---|---|
-| `public`, `stress`, `functions`, `edited`, `hancom_mac`, `oracle_page_count_baseline.tsv` | the same as Hancom's program. Each number that is different has a row |
+| `public`, `stress`, `functions`, `work`, `edited`, `hancom_mac`, `oracle_page_count_baseline.tsv` | the same as Hancom's program. Each number that is different has a row |
 | `pages_after_edits.tsv`, `text_stays_on_the_pages.tsv` | the same after an edit or a save as before it. The rows have the faults of the last version, and they can only become fewer |
 | `body_overflow_baseline.tsv`, `off_canvas_baseline.tsv`, `text_overlap_baseline.tsv`, `overflow_cell_baseline.tsv` | not worse than the last version: the number of layout faults in each document |
 

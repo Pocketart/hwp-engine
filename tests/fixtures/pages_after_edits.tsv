@@ -71,7 +71,6 @@ samples/contents_and_references/hancom-mac-positions.hwpx	edits	0	0	0	0	5	0
 samples/contents_and_references/hancom-mac-reference-texts.hwpx	edits	49	0	0	0	0	0
 samples/contents_and_references/hancom-mac-reference-texts.hwpx	opened	5	0	0	0	0	0
 samples/contents_and_references/hancom-mac.hwpx	edits	0	0	0	0	3	0
-samples/customs-aeo-chart-numlit/156793437-aeo-formatted-numlit-chart.hwpx	edits	0	0	0	0	2	0
 samples/docs1094/73498.hwp	lines	0	0	0	0	4	0
 samples/docs1094/82846.hwpx	lines	0	0	2	0	7	2
 samples/docs1095/10607.hwp	lines	73	11	0	0	34	0
@@ -119,7 +118,7 @@ samples/hwp/korean-public-institutions/nifs-fisheries-climate-2024-script-free.h
 samples/hwp/korean-public-institutions/seoul-west-delegation-rules-2023-script-free.hwp	edits	178	1	0	0	0	0
 samples/hwp3-curve.hwp	edits	0	0	74	24	3	18
 samples/hwp3-ellipse-empty-textbox.hwp	edits	0	0	0	0	1	3
-samples/hwp3-empty-cell.hwp	edits	745	31	0	0	0	2
+samples/hwp3-empty-cell.hwp	edits	0	0	0	0	4	2
 samples/hwp3-pagedef-1915.hwp	edits	0	0	0	0	0	1
 samples/hwp3-sample-hwp5.hwp	lines	731	17	0	0	14	0
 samples/hwp3-sample-hwpx.hwpx	lines	937	22	0	0	0	0
@@ -144,7 +143,7 @@ samples/hwp3-sample5-hwp5.hwp	lines	0	0	0	0	8	0
 samples/hwp3-sample5-hwpx.hwpx	lines	0	0	0	0	42	0
 samples/hwp3-sample5.hwp	lines	0	0	0	0	49	45
 samples/hwp3-table-caption.hwp	edits	502	27	0	0	1	1
-samples/hwp3-table-cell-order.hwp	edits	656	24	0	0	0	1
+samples/hwp3-table-cell-order.hwp	edits	417	8	1	0	2	1
 samples/hwp3-table-cell-overlap.hwp	edits	418	9	0	0	6	9
 samples/hwp3-table-grid-gap.hwp	edits	627	6	0	0	1	3
 samples/hwp5-tbl-attr-1916.hwp	edits	82	1	0	0	0	0
@@ -212,10 +211,10 @@ samples/hwpx/korean-public-institutions/moe-digital-safety-2026.hwpx	opened	2	0	
 samples/hwpx/korean-public-institutions/moe-education-network-2026.hwpx	edits	124	7	0	0	0	0
 samples/hwpx/korean-public-institutions/moe-education-network-2026.hwpx	opened	3	0	0	0	0	0
 samples/hwpx/korean-public-institutions/moe-high-tech-colleges-2026.hwpx	edits	14	0	0	0	6	0
-samples/hwpx/korean-public-institutions/moe-university-innovation-brief-2025.hwpx	edits	289	6	10	0	7	0
-samples/hwpx/korean-public-institutions/mogef-gender-budget-forum-2026.hwpx	edits	214	5	0	0	0	0
+samples/hwpx/korean-public-institutions/moe-university-innovation-brief-2025.hwpx	edits	187	4	10	0	3	0
+samples/hwpx/korean-public-institutions/mogef-gender-budget-forum-2026.hwpx	edits	0	0	214	5	2	0
 samples/hwpx/korean-public-institutions/mogef-youth-dialogue-2026.hwpx	edits	0	0	0	0	6	0
-samples/hwpx/korean-public-institutions/mois-public-impact-awards-2026.hwpx	edits	567	12	0	0	0	0
+samples/hwpx/korean-public-institutions/mois-public-impact-awards-2026.hwpx	edits	514	11	53	1	4	0
 samples/hwpx/korean-public-institutions/nas-field-mechanization-2024.hwpx	edits	22	0	0	0	0	0
 samples/hwpx/korean-public-institutions/nas-seed-conservation-2024.hwpx	edits	93	1	0	0	0	0
 samples/hwpx/korean-public-institutions/nihhs-grafted-cactus-2025.hwpx	edits	0	0	0	0	6	0
@@ -229,7 +228,7 @@ samples/hwpx/opengov/36383351_결재문서본문_관악산산악구조대급식�
 samples/hwpx/opengov/36384285_결재문서본문_[여의도] 2026년 6월 기본업무수행 급식비 지급.hwpx	edits	8	0	0	0	0	0
 samples/hwpx/opengov/36384689_결재문서본문_화재발생종합보고서(제2026-298호).hwpx	edits	686	8	78	0	1	0
 samples/hwpx/opengov/36385226_결재문서본문_제2처리장 슬러지인발용 에어리프트 브로워 2호기 소모품 교체 보고.hwpx	edits	0	0	1	0	2	0
-samples/hwpx/opengov/36385445_결재문서본문_화재발생종합보고서(제2026-189호, 2026. 5. 14.).hwpx	edits	542	7	67	0	2	0
+samples/hwpx/opengov/36385445_결재문서본문_화재발생종합보고서(제2026-189호, 2026. 5. 14.).hwpx	edits	485	3	68	0	1	0
 samples/hwpx/opengov/36385464_결재문서본문_근무변경(반포수난구조대, 2026-06).hwpx	edits	261	18	0	0	0	0
 samples/hwpx/opengov/36386761_백제학연구총서위탁판매의뢰목록.hwpx	edits	63	2	0	0	0	0
 samples/hwpx/opengov/36387103_결재문서본문_수질검사 신청 민원 처리 결과 안내.hwpx	edits	261	20	0	0	0	0
@@ -237,12 +236,12 @@ samples/hwpx/opengov/36388571_결재문서본문_2026년 6월 생일 축하품 �
 samples/hwpx/opengov/36388711_사회보장제도 신설 협의요청서(청년오피스)_260624.hwpx	edits	0	0	0	0	3	0
 samples/hwpx/opengov/36389298_결재문서본문_물품검사(수)조서(라벨테이프 등).hwpx	edits	95	3	0	0	1	0
 samples/hwpx/opengov/36389301_결재문서본문_직장훈련계획_덧말.hwpx	edits	134	1	0	0	0	0
-samples/hwpx/opengov/36389312_결재문서본문_특정소방대상물 화재발생 알림(화재번호 2026-177).hwpx	edits	261	1	0	0	2	0
+samples/hwpx/opengov/36389312_결재문서본문_특정소방대상물 화재발생 알림(화재번호 2026-177).hwpx	edits	15	0	0	0	0	0
 samples/hwpx/opengov/36392900_결재문서본문_일일굴착복구공사현황보고.hwpx	edits	10	1	0	0	1	0
 samples/hwpx/opengov/36395270_footer_overpush.hwpx	edits	347	16	0	0	0	0
 samples/hwpx/opengov/36398366_결재문서본문_PC 셧다운 제외 및 초과근무 인정 요청(데이터전략과).hwpx	edits	4	0	0	0	0	0
 samples/hwpx/pagenation-001.hwpx	edits	215	19	0	0	4	0
-samples/hwpx/pet-industry/mafra-pet-feed-center-2026.hwpx	lines	142	7	0	0	20	0
+samples/hwpx/pet-industry/mafra-pet-feed-center-2026.hwpx	lines	142	7	0	0	11	0
 samples/hwpx/pr-1674.hwpx	lines	30	4	0	0	0	0
 samples/hwpx/rural-administration/rda-administration-2026.hwpx	lines	0	0	0	0	2	0
 samples/hwpx/tb-img-03.hwpx	edits	0	0	0	0	2	0
@@ -275,7 +274,7 @@ samples/issue10157/kids_cover_viii_hcr_top_bottom.hwpx	edits	108	2	0	0	0	0
 samples/issue10157/kids_cover_viii_kopub_top.hwpx	edits	357	26	0	0	0	0
 samples/issue10166/square_ole_right_lane.hwp	edits	609	44	0	0	2	0
 samples/issue10170/behind_text_logo_host.hwp	edits	32	7	0	0	0	2
-samples/issue10183/anchor_line_inline_float.hwpx	edits	542	36	0	0	4	0
+samples/issue10183/anchor_line_inline_float.hwpx	edits	286	22	0	0	2	0
 samples/issue10183/anchor_line_split_host.hwpx	edits	8	0	0	0	0	0
 samples/issue10185/haccp_facility_consulting_report.hwp	lines	0	0	0	0	59	0
 samples/issue10185/split_picture_continuation.hwp	edits	0	0	0	0	2	0
@@ -345,7 +344,7 @@ samples/issue1891/80168_regulatory_analysis.hwpx	lines	0	0	0	0	28	0
 samples/issue1891/86712_regulatory_analysis.hwpx	lines	46	0	61	1	3	0
 samples/issue1891_external_bindata_link.hwpx	lines	0	0	0	0	52	4
 samples/issue1891_external_bindata_link.hwpx	opened	93	1	0	0	0	0
-samples/issue1892_hwp3_drawing_group_roundtrip.hwp	edits	411	18	5	1	5	3
+samples/issue1892_hwp3_drawing_group_roundtrip.hwp	edits	396	18	5	1	5	3
 samples/issue1892_hwp3_tab_roundtrip.hwp	edits	0	0	0	0	0	1
 samples/issue1893_clickhere_field_roundtrip.hwpx	opened	5	0	0	0	0	0
 samples/issue1921/59043_regulatory_analysis.hwp	lines	180	4	0	0	30	0
@@ -399,7 +398,7 @@ samples/issue4090/156492236_규제샌드박스_min.hwpx	lines	81	3	114	1	5	0
 samples/issue4490/148720174_111014(인력기획과)민간경력자_5급_일괄채용_필기_합격자_발표.hwp	edits	0	0	0	0	3	0
 samples/issue4491/30213_1.혼합단지등 제도개선 방안.hwp	lines	0	0	0	0	14	0
 samples/issue4514/sample1-repro.hwp	lines	45	0	0	0	19	0
-samples/issue4599/1790387_offset_float_split_min.hwpx	edits	0	0	0	0	1	1
+samples/issue4599/1790387_offset_float_split_min.hwpx	edits	58	6	0	0	4	1
 samples/issue4599/1790387_policy_progress.hwpx	lines	0	0	0	0	5	0
 samples/issue4599/1790387_rowspan_header_repeat.hwpx	edits	0	0	0	0	2	4
 samples/issue4599/1790387_tac_successor_after_split.hwpx	edits	0	0	0	0	4	1
@@ -421,7 +420,7 @@ samples/issue5601/2537593_supply_agreement_form.hwp	edits	1051	35	0	0	0	0
 samples/issue5637/2817919_emfplus_ole_preview.hwpx	edits	151	1	0	0	0	0
 samples/issue5679/10857_delegation_rules.hwp	lines	0	0	0	0	109	0
 samples/issue5699/16758113_pruning_forms.hwp	edits	227	10	0	0	0	0
-samples/issue5699/20099369_yeongwol_forms.hwp	edits	903	52	0	0	9	4
+samples/issue5699/20099369_yeongwol_forms.hwp	edits	474	28	0	0	5	4
 samples/issue5699/37787_regulatory_impact.hwp	lines	26	0	0	0	47	0
 samples/issue5701/1530000-200800002_slice_p139_tac_reset_tail.hwp	edits	0	0	0	0	9	2
 samples/issue5714/1490000-200800034_vietnam_labor_report.hwp	lines	101	1	0	0	26	0
@@ -434,7 +433,7 @@ samples/issue5729/stacked_tac_band_om_top.hwpx	edits	70	7	0	0	0	0
 samples/issue5730/underline_probe.hwp	edits	0	0	0	0	1	0
 samples/issue5731/cell_second_float_flow_anchor.hwpx	edits	110	13	0	0	0	0
 samples/issue5734/cell_float_stack_stored_vpos.hwpx	edits	0	0	1	0	0	0
-samples/issue5755/rewind_overflow_page_break.hwpx	edits	10	0	0	0	4	0
+samples/issue5755/rewind_overflow_page_break.hwpx	edits	10	0	0	0	1	0
 samples/issue5756/156732409_superscript_advance.hwp	edits	0	0	0	0	4	0
 samples/issue5757/nontac_declared_height_shrink.hwpx	edits	20	3	0	0	0	0
 samples/issue5782/2181727_press_guard_test_methods.hwp	edits	173	18	1	0	8	0
@@ -446,7 +445,6 @@ samples/issue5798/offcolumn_float_table_no_band.hwp	opened	18	0	0	0	0	0
 samples/issue5802/hf_cross_section_inherit.hwp	edits	0	0	0	0	0	2
 samples/issue5807/coanchored_float_tac_order.hwp	edits	2	0	0	0	0	0
 samples/issue5809/156518601_p1_square_host.hwpx	edits	132	5	0	0	0	0
-samples/issue5820/156560092_ecard_meeting_press.hwpx	edits	0	0	0	0	3	0
 samples/issue5825/shrunk_row_degenerate_baseline.hwpx	edits	887	108	0	0	0	0
 samples/issue5828/landscape_rowbreak_bleed.hwp	lines	0	0	0	0	17	0
 samples/issue5833/cell_multi_para_float_pics.hwp	edits	92	1	0	0	0	2
@@ -457,11 +455,11 @@ samples/issue5872/toc_midline_right_tab.hwpx	edits	20	0	0	0	0	0
 samples/issue5874/italic-repro.hwpx	edits	0	0	0	0	0	2
 samples/issue5875/nested_table_text_caption.hwp	edits	173	18	1	0	7	0
 samples/issue5877/fragment_ghost_vrules.hwp	lines	57	0	0	0	37	0
-samples/issue5880/rowbreak_fragment_overfill.hwpx	edits	414	21	0	0	13	0
+samples/issue5880/rowbreak_fragment_overfill.hwpx	edits	352	21	56	0	13	0
 samples/issue5880/rowbreak_fragment_overfill.hwpx	opened	1	0	0	0	0	0
 samples/issue5884/nested_row_first_line_height.hwpx	edits	16	0	0	0	0	0
 samples/issue5885/3171199_design_capability_criteria.hwp	edits	273	20	0	0	9	0
-samples/issue5916/05434_vehicle_log_form.hwp	edits	555	19	0	0	6	3
+samples/issue5916/05434_vehicle_log_form.hwp	edits	114	2	0	0	7	3
 samples/issue5941/1130000-200900012_anchor_delay_ulp.hwp	edits	0	0	0	0	1	0
 samples/issue5941/1480000-201900698-native-neartop-reset.hwp	lines	0	0	0	0	36	0
 samples/issue5941/1490000-201600081_roadmap_research.hwp	lines	0	0	0	0	170	0
@@ -474,7 +472,7 @@ samples/issue6030/2386771_agritech_review_form.hwp	edits	63	1	0	0	0	0
 samples/issue6031/3249937_asset_management_rules.hwpx	lines	76	1	0	0	65	0
 samples/issue6032/2912695_civil_petition_form.hwp	edits	0	0	0	0	2	0
 samples/issue6034/2912735_court_report_form.hwp	edits	55	0	0	0	0	0
-samples/issue6035/2804253_cosmetics_gmp_checklist.hwpx	edits	12	0	0	0	8	0
+samples/issue6035/2804253_cosmetics_gmp_checklist.hwpx	edits	0	0	0	0	15	0
 samples/issue6035/cgmp_evaluation_table.hwpx	lines	0	0	0	0	45	0
 samples/issue6036/156509073_police_press_release.hwpx	edits	0	0	0	0	8	0
 samples/issue6044/156513948.hwpx	lines	0	0	0	0	9	0
@@ -503,7 +501,6 @@ samples/issue6135/156544683_title_row_underfit.hwp	edits	0	0	0	0	0	2
 samples/issue614/issue614-bullet-end-char-shape.hwp	lines	0	0	0	0	23	0
 samples/issue6140/156462405_smart_expo.hwp	edits	207	6	0	0	0	12
 samples/issue6143/156555538_securities_settlement_review.hwpx	lines	0	0	0	0	7	0
-samples/issue6145/worklife_balance_index_156607916.hwpx	edits	0	0	0	0	2	0
 samples/issue6147/156741101_press_release_band.hwpx	edits	168	13	0	0	2	0
 samples/issue6172/2599643_port_call_form.hwp	edits	341	3	32	0	1	0
 samples/issue6175/seed_expo_square_float_body.hwpx	edits	0	0	0	0	7	0
@@ -530,10 +527,11 @@ samples/issue6284/child_policy_top_caption_charts.hwpx	opened	16	0	0	0	0	0
 samples/issue6298/copay_cap_tac_table_leading.hwpx	edits	301	32	0	0	0	0
 samples/issue6299/forest_press_wrap_seg_pairs.hwpx	edits	168	13	0	0	0	0
 samples/issue6300/trade_report_forced_break_object.hwp	lines	64	7	0	0	42	0
-samples/issue6310/press_release_cell_logo.hwpx	lines	94	14	0	0	2	0
+samples/issue6310/press_release_cell_logo.hwpx	lines	94	14	0	0	44	0
 samples/issue6312/fiscal_trend_float_table_anchor.hwpx	edits	62	3	0	0	0	0
 samples/issue6313/microbe_bank_cell_picture.hwpx	edits	0	0	0	0	3	0
 samples/issue6442/access_pass_form.hwp	edits	17	0	0	0	0	0
+samples/issue6451/underline_run_fragments.hwpx	edits	0	0	0	0	2	0
 samples/issue6465/press_release_footer_logos.hwpx	lines	136	9	0	0	1	4
 samples/issue6469/wmf_fill_shapes.hwpx	lines	0	0	0	0	2	0
 samples/issue6524/30098_float_host_split_lineseg.hwp	lines	107	14	0	0	6	0
@@ -546,7 +544,7 @@ samples/issue6551/113424_evaluation_guideline.hwpx	opened	6	0	0	0	0	0
 samples/issue6565/four-inline-tables.hwpx	edits	185	2	0	0	0	0
 samples/issue6575/156489219_satellite_pm_release.hwp	edits	95	6	0	0	8	0
 samples/issue6598/2744465_fingerprint_appraisal.hwp	edits	0	0	209	16	2	0
-samples/issue6601/36331407_side_by_side_tac_tables.hwpx	edits	284	1	0	0	3	0
+samples/issue6601/36331407_side_by_side_tac_tables.hwpx	edits	68	1	0	0	0	0
 samples/issue6639/issue6639-reference-input-140.hwpx	edits	57	0	0	0	0	0
 samples/issue6697/80550-agricultural-machinery-act-amendment.hwpx	lines	4	0	24	0	9	2
 samples/issue6712/중국어_2026년 8호 가정통신문_여름철 영유아 감염병 예방.hwp	edits	40	1	0	0	2	0
@@ -626,14 +624,14 @@ samples/issue7481/synth_square_host_full_width_table_no_ls.hwp	edits	131	0	0	0	1
 samples/issue7481/synth_square_host_full_width_table_no_ls.hwp	opened	14	0	0	0	0	0
 samples/issue7481/synth_square_host_title_no_ls.hwp	edits	1	0	0	0	1	0
 samples/issue7482/long-boundary-8.hwpx	edits	1	0	15	0	0	0
-samples/issue7482/margin1034.hwpx	edits	2	0	0	0	1	0
+samples/issue7482/margin1034.hwpx	edits	2	0	0	0	3	0
 samples/issue7482/original-no-ls-overlay-tac.hwp	edits	19	1	0	0	3	0
 samples/issue7482/tac-after-plain-paragraphs.hwpx	edits	42	0	0	0	0	0
 samples/issue7500/tac_table_host_spaces.hwp	edits	390	26	0	0	0	0
 samples/issue7500/tac_table_host_spaces.hwp	opened	33	0	0	0	0	0
 samples/issue7524/textbox_tac_picture_rows.hwp	edits	98	15	0	0	0	0
-samples/issue7535/g3_05.hwpx	edits	181	17	0	0	7	0
-samples/issue7536/7536-edited.hwpx	edits	0	0	0	0	7	0
+samples/issue7535/g3_05.hwpx	edits	89	13	0	0	5	0
+samples/issue7536/7536-edited.hwpx	edits	0	0	0	0	2	0
 samples/issue7536/g3.hwpx	edits	43	2	306	9	5	0
 samples/issue7537/ent_out.hwpx	edits	96	8	0	0	5	0
 samples/issue7587/track_change_deleted_sections.hwp	edits	0	0	0	0	1	0
@@ -652,7 +650,7 @@ samples/issue7840/156465345_footer_tac_logos.hwp	edits	90	12	0	0	14	0
 samples/issue7866/g_table_cell_before.hwpx	edits	0	0	0	0	5	0
 samples/issue7870/flow_37.hwpx	edits	0	0	0	0	1	0
 samples/issue7870/tac_37.hwpx	edits	0	0	0	0	1	0
-samples/issue7872/nested-tac-row-drop.hwpx	edits	74	3	779	42	2	0
+samples/issue7872/nested-tac-row-drop.hwpx	edits	853	45	0	0	1	0
 samples/issue7899/exam_math_8-edited.hwp	edits	0	0	0	0	0	11
 samples/issue7911/pdf-import-nested-table.hwp	edits	331	27	0	0	0	1
 samples/issue7911/pdf-import-nested-table.hwpx	edits	320	26	0	0	0	0
@@ -678,7 +676,6 @@ samples/issue8201/seal-delegation-form.hwp	edits	532	30	0	0	0	0
 samples/issue8271/tac_picture_topandbottom_textbox.hwpx	edits	0	0	0	0	1	0
 samples/issue8302/followup8438/followup-8333-court-roundtrip.hwp	edits	0	0	0	0	2	0
 samples/issue8302/followup8438/followup-8333-mid.hwpx	edits	87	0	0	0	0	0
-samples/issue8302/followup8438/followup-8333-worklife-roundtrip.hwpx	edits	0	0	0	0	2	0
 samples/issue8302/followup8438/followup-8333-worklife.hwp	edits	0	0	0	0	5	0
 samples/issue8312/order.hwp	edits	0	0	0	0	5	0
 samples/issue8320/hancom-affect-spacing-135.hwpx	edits	0	0	0	0	0	3
@@ -785,7 +782,7 @@ samples/issue8676/plain_between_v14.hwpx	edits	0	0	0	0	1	0
 samples/issue8676/plain_fixed_v12.hwpx	edits	0	0	0	0	1	0
 samples/issue8676/plain_fixed_v14.hwpx	edits	0	0	0	0	1	0
 samples/issue8677/1411000-201000007_final_report.hwp	lines	643	24	211	25	102	0
-samples/issue8679/stored_band_crossing_line.hwpx	edits	310	7	0	0	4	0
+samples/issue8679/stored_band_crossing_line.hwpx	edits	33	2	0	0	3	0
 samples/issue8679/stored_band_crossing_line.hwpx	opened	1	0	0	0	0	0
 samples/issue8682/ai_procurement_appendix.hwp	edits	4	0	0	0	3	0
 samples/issue8682/rental_approval_form.hwp	edits	0	0	0	0	2	0
@@ -810,7 +807,7 @@ samples/issue8701/tibetan-stacked-resaved-2024.hwpx	edits	0	0	0	0	7	0
 samples/issue8715/20579561_sangju_ltc_designation_criteria.hwp	edits	1	0	0	0	7	0
 samples/issue8732/1741000-202200045_second_interim_report.hwp	lines	67	2	30	0	92	0
 samples/issue8733/original.hwp	edits	71	2	161	19	7	0
-samples/issue8733/original.hwpx	edits	622	13	0	0	8	0
+samples/issue8733/original.hwpx	edits	195	8	0	0	7	0
 samples/issue8733/relative-width.hwpx	edits	25	0	308	2	2	0
 samples/issue8735/whitespace_host_approval_table.hwpx	edits	26	2	0	0	0	0
 samples/issue8742/36453591_approval_body.hwpx	edits	0	0	0	0	2	1
@@ -838,7 +835,7 @@ samples/issue8810/36400259-stale-cell-ladder.hwpx	edits	517	6	0	0	4	0
 samples/issue8836/page_float_host_spacing.hwpx	edits	240	11	0	0	0	0
 samples/issue8841/36414883-negative-tac-line-spacing.hwpx	edits	7	0	0	0	0	0
 samples/issue8842/1351000-201800239_hpv_cohort_final_report.hwp	lines	0	0	0	0	70	0
-samples/issue8843/synthetic_forward_tac_axis.hwpx	edits	178	0	0	0	2	0
+samples/issue8843/synthetic_forward_tac_axis.hwpx	edits	4	0	0	0	0	0
 samples/issue8845/36355707-unstored-rebase-tac.hwpx	edits	294	10	0	0	0	0
 samples/issue8853/insert-twice.hwpx	edits	0	0	0	0	2	0
 samples/issue8853/tac-row-inserted.hwp	edits	87	0	0	0	1	0
@@ -846,11 +843,11 @@ samples/issue8855/36388005-host-below-header-table.hwpx	edits	4	0	0	0	0	0
 samples/issue8858/missing_picture_print.hwpx	edits	55	2	0	0	0	0
 samples/issue8859/36379333-stored-text-above-offset-float.hwpx	edits	0	0	0	0	3	0
 samples/issue886/1660000-201400009-kobe-earthquake.hwp	lines	0	0	0	0	59	0
-samples/issue8864/36338125-bottom-fixed-table-margin.hwpx	edits	206	14	0	0	0	0
+samples/issue8864/36338125-bottom-fixed-table-margin.hwpx	edits	206	14	0	0	3	0
 samples/issue8864/36338125-bottom-fixed-table-margin.hwpx	opened	6	0	0	0	0	0
 samples/issue8877/36317264_approval.hwpx	edits	0	0	0	0	2	1
 samples/issue8878/36441289-tac-host-below-float.hwpx	edits	490	1	0	0	0	0
-samples/issue8882/36404364-reflowed-cell-tac-row-floor.hwpx	edits	221	4	0	0	3	0
+samples/issue8882/36404364-reflowed-cell-tac-row-floor.hwpx	edits	61	2	0	0	0	0
 samples/issue8883/36421178-long-word-first-char.hwpx	edits	55	0	0	0	0	0
 samples/issue8888/36384898-unstored-next-float-bottom-margin.hwpx	edits	9	0	0	0	0	0
 samples/issue8890/36400288_approval.hwpx	edits	9	0	0	0	0	0
@@ -861,7 +858,6 @@ samples/issue8904/36376635-synthetic-tail-saved-reset.hwpx	edits	8	0	0	0	0	0
 samples/issue8917/1471000-group-bullet-column-top.hwpx	edits	0	0	0	0	3	0
 samples/issue8917/44907-group-bullet-column-top.hwp	edits	1	0	0	0	0	0
 samples/issue8924/wide_tac_trailing_tail.hwp	edits	6	0	0	0	0	0
-samples/issue8925/36415413-page-break-tac-full-gap.hwpx	edits	236	5	0	0	4	0
 samples/issue8927/a4-inserted-HYhwpEQ.hwp	edits	0	0	0	0	2	0
 samples/issue8931/36341965-cell-square-picture-tac-title.hwpx	edits	1	0	0	0	8	0
 samples/issue8934/square_host_lane_tail.hwp	edits	12	0	0	0	0	0
@@ -1118,15 +1114,14 @@ samples/stored-nested-content-flow/flow-bottom.hwpx	edits	394	15	0	0	0	0
 samples/stored-nested-content-flow/flow-center.hwpx	edits	192	2	0	0	0	0
 samples/stored-nested-content-flow/flow-top.hwpx	edits	220	1	0	0	0	0
 samples/stored-nested-content-flow/overlay-center.hwpx	edits	487	24	0	0	0	0
-samples/stored-nested-content-flow/overlay-top.hwpx	edits	0	0	0	0	2	0
 samples/stored-nested-content-flow/pure-body--600.hwpx	edits	7	0	0	0	0	0
 samples/stored-nested-content-flow/pure-cell-bottom-collapsed.hwpx	edits	253	25	0	0	0	0
-samples/stored-nested-content-flow/pure-cell-bottom-intact.hwpx	edits	101	24	0	0	2	0
-samples/stored-nested-content-flow/pure-cell-center-collapsed.hwpx	edits	0	0	0	0	2	0
-samples/stored-nested-content-flow/pure-cell-center-intact.hwpx	edits	178	26	0	0	2	0
+samples/stored-nested-content-flow/pure-cell-bottom-intact.hwpx	edits	90	23	0	0	0	0
+samples/stored-nested-content-flow/pure-cell-center-intact.hwpx	edits	170	26	0	0	0	0
 samples/stored-nested-content-flow/square-center.hwpx	edits	767	37	0	0	0	0
 samples/stored-nested-content-flow/width-center.hwp	edits	18	2	0	0	0	0
 samples/stored-nested-content-flow/width-top.hwp	edits	226	15	0	0	0	0
+samples/stored-table-text-tail/native-8-0.hwpx	edits	0	0	0	0	2	0
 samples/stress/CottonCandy-025.hwp	lines	0	0	0	0	4	0
 samples/stress/CottonCandy-050.hwp	lines	0	0	0	0	9	0
 samples/stress/CottonCandy-100.hwp	lines	0	0	0	0	15	0
@@ -1169,7 +1164,7 @@ samples/tac_space_tail/at_table_n3.hwp	edits	43	0	0	0	0	0
 samples/task-001.hwp	edits	0	0	0	0	3	0
 samples/task1700/byeolpyo1_uujeong_wrap_singlepage.hwp	edits	274	12	0	0	0	0
 samples/task1700/myeonjeok_wrap_10page.hwp	edits	1407	238	0	0	11	0
-samples/task1706/empty_para_before_pagebreak.hwpx	edits	280	2	0	0	3	0
+samples/task1706/empty_para_before_pagebreak.hwpx	edits	225	1	0	0	0	0
 samples/task1706/empty_para_between_tac_tables.hwp	edits	19	0	0	0	2	0
 samples/task1716/table_scattered_header_rowbreak.hwpx	lines	3	0	0	0	44	0
 samples/task1718/table_giant_cell_overfill.hwp	lines	0	0	0	0	33	0
@@ -1204,11 +1199,11 @@ samples/task2156/width_ladder.hwpx	edits	3680	21	0	0	2	0
 samples/task2169/anchor_ladder.hwpx	edits	0	0	0	0	1	0
 samples/task2243/36382819_gyeoljae_pm_traffic.hwpx	edits	676	1	0	0	2	0
 samples/task2243/36386907_gyeoljae_sewoon.hwpx	edits	531	7	0	0	0	0
-samples/task2243/36395325_gyeoljae_consulting.hwpx	edits	174	1	0	0	7	2
+samples/task2243/36395325_gyeoljae_consulting.hwpx	edits	0	0	0	0	2	2
 samples/task2279/36353832_gyeoljae.hwpx	edits	8	0	0	0	0	0
 samples/task2279/36358528_gyeoljae.hwpx	edits	24	1	0	0	0	0
 samples/task2279/36365360_gyeoljae.hwpx	edits	8	0	0	0	0	0
-samples/task2279/36378128_gyeoljae.hwpx	edits	234	0	0	0	3	0
+samples/task2279/36378128_gyeoljae.hwpx	edits	9	0	0	0	0	0
 samples/task2279/36378481_gyeoljae.hwpx	edits	15	0	0	0	0	0
 samples/task2279/36394733_gyeoljae.hwpx	edits	219	10	0	0	0	0
 samples/task2279/36395825_gyeoljae.hwpx	edits	225	10	0	0	0	0
@@ -1255,7 +1250,7 @@ samples/title-table-after-empty-paragraph.hwpx	edits	0	0	0	0	5	0
 samples/title_flow_photo/title-flow-photo-row.hwp	edits	0	0	23	0	1	0
 samples/topbottom_photo_rows/topbottom-photo-rows.hwp	edits	0	0	12	0	3	0
 samples/valign_fixtures/cell_vcenter_multi_nested_overcount.hwpx	edits	442	24	0	0	0	0
-samples/wmf-zero-advance-replacement-char/156793334-jobs-admin-stats-chart.hwpx	lines	10	2	0	0	6	0
+samples/wmf-zero-advance-replacement-char/156793334-jobs-admin-stats-chart.hwpx	lines	10	2	0	0	5	0
 samples/work/format-table-study.hwp	lines	0	0	0	0	88	0
 samples/work/format-text-press.hwp	edits	0	0	0	0	14	0
 samples/work/format-text-press.hwpx	edits	0	0	0	0	9	0

@@ -22,6 +22,8 @@ const LAST_TABLE: usize = 53;
 const EQUATION: usize = 54;
 const PICTURE: usize = 74;
 const FOOTNOTE: usize = 48;
+/// The random commands of one test.
+const STEPS: usize = 24;
 
 /// The numbers of the objects and of the notes, and the captions on the pages.
 fn state(doc: &HwpDocument) -> (BTreeMap<String, Vec<String>>, Vec<String>) {
@@ -272,4 +274,114 @@ fn a_new_table_in_a_line_moves_no_object_and_no_format() {
     doc.create_table_ex_native(0, 0, 3, 1, 1, true, None, None)
         .unwrap();
     assert_eq!(letters(&doc), expected);
+}
+
+/// A paragraph that keeps its number gets no new layout. The plan has 252 pages and 228 numbers.
+#[test]
+fn a_count_in_a_long_document_composes_only_the_changed_paragraphs() {
+    use rhwp::diagnostics::perf_counters::thread_body_paragraphs_composed as composed;
+    let path = "samples/issue10455/cheonan-waste-plan-full-252p.hwp";
+    let mut doc = HwpDocument::from_bytes(&std::fs::read(path).unwrap()).unwrap();
+    let paragraphs = &doc.document().sections[0].paragraphs;
+    assert!(paragraphs.len() > 3000);
+    let last = paragraphs
+        .iter()
+        .rposition(|para| para.controls.is_empty() && !para.text.is_empty())
+        .unwrap();
+    let before = (numbers(&doc), composed());
+    doc.create_table_ex_native(0, last, 0, 2, 2, true, None, None)
+        .unwrap();
+    assert_ne!(numbers(&doc), before.0);
+    doc.delete_table_control_native(0, last, 0).unwrap();
+    assert_eq!(numbers(&doc), before.0);
+    let count = composed() - before.1;
+    assert!(count < 10, "{count} paragraphs");
+}
+
+/// The same row of random commands in each run. No letter and no object gets lost, the numbers are always those of the
+/// opened file, and each undo brings back the document of before.
+#[test]
+fn random_commands_count_on_and_lose_nothing() {
+    use everything_in::{difference, everything, letters_in};
+    let letters =
+        |doc: &HwpDocument| letters_in(doc.document(), &doc.document().sections[0].paragraphs);
+    let mut doc = rich();
+    let mut dice = 0x9E37_79B9_7F4A_7C15u64;
+    let mut below = |limit: usize| {
+        dice ^= dice << 13;
+        dice ^= dice >> 7;
+        dice ^= dice << 17;
+        (dice >> 11) as usize % limit
+    };
+    for step in 0..STEPS {
+        let before = (everything(doc.document()), state(&doc), letters(&doc));
+        let count = doc.document().sections[0].paragraphs.len();
+        // The first paragraph has the settings of the section.
+        let para = 1 + below(count - 1);
+        let offset = below(end_of(&doc, para) + 1);
+        let undo = doc.save_snapshot_native();
+        let (name, new) = match below(5) {
+            0 => {
+                doc.create_table_ex_native(0, para, offset, 2, 2, true, None, None)
+                    .unwrap();
+                (format!("a table at {para} {offset}"), Some("{table}"))
+            }
+            1 => {
+                doc.insert_footnote_native(0, para, offset).unwrap();
+                (format!("a note at {para} {offset}"), Some("{footnote}"))
+            }
+            2 => {
+                let (png, size, pixels) = (png(), (900, 900), (4, 4));
+                let in_text = DocumentCore::insert_picture_in_text_native;
+                in_text(
+                    &mut doc,
+                    0,
+                    para,
+                    &vec![],
+                    offset,
+                    &png,
+                    size,
+                    pixels,
+                    "png",
+                    "",
+                )
+                .unwrap();
+                (format!("a picture at {para} {offset}"), Some("{picture}"))
+            }
+            _ => {
+                let last = (para + below(6)).min(count - 1);
+                // The editor counts an object in the text as a letter.
+                let end = doc.get_logical_length(0, last as u32).unwrap() as usize;
+                doc.copy_selection_logical_native(0, para, 0, last, end)
+                    .unwrap();
+                let cut = doc.delete_range_logical_native(0, para, 0, last, end);
+                if cut.is_err() {
+                    // The engine refuses a part of a link. Then nothing changes.
+                    assert!(everything(doc.document()) == before.0, "{step}");
+                    continue;
+                }
+                let to = 1 + below(doc.document().sections[0].paragraphs.len() - 1);
+                doc.paste_internal_native(0, to, 0).unwrap();
+                (format!("{para} to {last} cut and pasted at {to}"), None)
+            }
+        };
+        let name = format!("command {step}, {name}");
+        let mut expected = before.2.clone();
+        expected.extend(new.map(String::from));
+        // A cut in a link makes two links of it, so there can be more objects than before.
+        let missing = &difference(&expected, &letters(&doc))["only before"];
+        assert_eq!(missing, &serde_json::json!([]), "{name}");
+        let after = (everything(doc.document()), state(&doc));
+        for bytes in [doc.export_hwpx_native().unwrap(), doc.export_hwp().unwrap()] {
+            let opened = HwpDocument::from_bytes(&bytes).unwrap();
+            assert_eq!(state(&opened), after.1, "{name}");
+        }
+        let redo = doc.save_snapshot_native();
+        doc.restore_snapshot_native(undo).unwrap();
+        assert_eq!(everything(doc.document()), before.0, "{name}: undo");
+        assert_eq!(state(&doc), before.1, "{name}: undo");
+        doc.restore_snapshot_native(redo).unwrap();
+        assert_eq!(everything(doc.document()), after.0, "{name}: redo");
+        assert_eq!(state(&doc), after.1, "{name}: redo");
+    }
 }

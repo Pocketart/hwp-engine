@@ -8,7 +8,8 @@
 //! `results.tsv` has one row for each document. If a number changes, the test fails and writes the new rows to
 //! `output/public-results.tsv`. If a row is worse, find out why before you replace the old one. For the documents of
 //! `samples/stress`, the folder and the file have `stress` in place of `public`. The same is true for `functions`: each of
-//! these small documents shows one function of Hancom's program, such as columns of different widths.
+//! these small documents shows one function of Hancom's program, such as columns of different widths. The documents of `work` are those
+//! that `measure/work/references.mjs` keeps after the work of a person in the editor.
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::DocumentCore;
@@ -85,6 +86,11 @@ fn the_pages_and_lines_of_large_documents_are_those_of_hancom() {
 #[test]
 fn the_pages_and_lines_of_each_function_are_those_of_hancom() {
     compare("functions");
+}
+
+#[test]
+fn the_pages_and_lines_after_the_work_of_a_person_are_those_of_hancom() {
+    compare("work");
 }
 
 fn compare(group: &str) {

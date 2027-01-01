@@ -92,7 +92,7 @@ use crate::model::paragraph::Paragraph;
 use crate::model::style::{Alignment, BorderLine, CenterLine};
 use crate::model::table::{TablePageBreak, VerticalAlign};
 use crate::renderer::float_placement::{
-    original_hwpx_column_rowbreak_equal_outer_margin_hu, signed_hwpunit,
+    floating_cell_object, original_hwpx_column_rowbreak_equal_outer_margin_hu, signed_hwpunit,
     topbottom_float_outer_margin_left_hu, topbottom_flow_vertical_offset_hu,
 };
 
@@ -3542,11 +3542,8 @@ impl LayoutEngine {
     ) -> f64 {
         controls
             .iter()
-            .map(|ctrl| match ctrl {
-                Control::Picture(pic) => self.non_inline_control_flow_height(&pic.common),
-                Control::Shape(shape) => self.non_inline_control_flow_height(shape.common()),
-                _ => 0.0,
-            })
+            .filter_map(floating_cell_object)
+            .map(|common| self.non_inline_control_flow_height(common))
             .fold(0.0, f64::max)
     }
 
@@ -3617,11 +3614,7 @@ impl LayoutEngine {
         let mut top_and_bottom_h = 0.0f64;
         let mut other_h = 0.0f64;
         for ctrl in controls {
-            let Some(common) = (match ctrl {
-                Control::Picture(pic) => Some(&pic.common),
-                Control::Shape(shape) => Some(shape.common()),
-                _ => None,
-            }) else {
+            let Some(common) = floating_cell_object(ctrl) else {
                 continue;
             };
             if common.treat_as_char {
@@ -3630,7 +3623,8 @@ impl LayoutEngine {
             if matches!(common.text_wrap, TextWrap::TopAndBottom) {
                 top_and_bottom_h =
                     top_and_bottom_h.max(self.non_inline_control_flow_height(common));
-            } else {
+            } else if !matches!(ctrl, Control::Equation(_) | Control::Form(_)) {
+                // An equation or a form beside the text needs no lines below the text.
                 other_h += self.cell_non_inline_control_flow_height(common);
             }
         }
@@ -3747,10 +3741,8 @@ impl LayoutEngine {
         let mut first = None;
         let mut last = None;
         for (control_idx, control) in controls.iter().enumerate() {
-            let common = match control {
-                Control::Picture(picture) => &picture.common,
-                Control::Shape(shape) => shape.common(),
-                _ => continue,
+            let Some(common) = floating_cell_object(control) else {
+                continue;
             };
             if common.treat_as_char || !matches!(common.text_wrap, TextWrap::TopAndBottom) {
                 continue;
@@ -3901,13 +3893,8 @@ impl LayoutEngine {
                 let probe_object_bottom = p
                     .controls
                     .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Picture(pic) => self.cell_wrap_object_visual_bottom(&pic.common),
-                        Control::Shape(shape) => {
-                            self.cell_wrap_object_visual_bottom(shape.common())
-                        }
-                        _ => 0.0,
-                    })
+                    .filter_map(floating_cell_object)
+                    .map(|common| self.cell_wrap_object_visual_bottom(common))
                     .fold(0.0f64, f64::max);
                 let objects_above_line = probe_object_bottom > 0.0
                     && prev_extent + probe_object_bottom <= first_vpos + 0.5;
@@ -3939,13 +3926,8 @@ impl LayoutEngine {
                 let object_bottom = p
                     .controls
                     .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Picture(pic) => self.cell_wrap_object_visual_bottom(&pic.common),
-                        Control::Shape(shape) => {
-                            self.cell_wrap_object_visual_bottom(shape.common())
-                        }
-                        _ => 0.0,
-                    })
+                    .filter_map(floating_cell_object)
+                    .map(|common| self.cell_wrap_object_visual_bottom(common))
                     .fold(0.0f64, f64::max);
                 let object_bottom =
                     crate::renderer::float_placement::parallel_cell_picture_band_height(
@@ -4035,10 +4017,9 @@ impl LayoutEngine {
             let object_bottom = p
                 .controls
                 .iter()
-                .filter_map(|ctrl| match ctrl {
-                    Control::Picture(pic) => Some((&pic.common, true)),
-                    Control::Shape(shape) => Some((shape.common(), false)),
-                    _ => None,
+                .filter_map(|ctrl| {
+                    let is_picture = matches!(ctrl, Control::Picture(_));
+                    Some((floating_cell_object(ctrl)?, is_picture))
                 })
                 .map(|(common, is_picture)| {
                     if common.treat_as_char {
@@ -8569,10 +8550,8 @@ impl LayoutEngine {
                 // 어울림 중첩 표도 같은 배제를 만든다(여권 발급 신청서 '배우자의
                 // 로마자 성' 칸: 상자 표 옆 안내문의 저장 cs=23596HU).
                 let common = match c {
-                    Control::Picture(pic) => Some(&pic.common),
-                    Control::Shape(shape) => Some(shape.common()),
                     Control::Table(table) => Some(&table.common),
-                    _ => None,
+                    _ => floating_cell_object(c),
                 };
                 common.is_some_and(|cm| {
                     !cm.treat_as_char
@@ -9108,7 +9087,7 @@ impl LayoutEngine {
                                 self.dpi,
                             ),
                         ),
-                        Control::Equation(eq) => (
+                        Control::Equation(eq) if eq.common.treat_as_char => (
                             true,
                             hwpunit_to_px(
                                 crate::renderer::equation::inline_box::horizontal_metrics(eq)
@@ -11025,6 +11004,21 @@ content_cell_y + pad_top + match cell.vertical_align {
                             }
                         }
                     }
+                    Control::Equation(_) | Control::Form(_)
+                        if floating_cell_object(ctrl).is_some() =>
+                    {
+                        self.layout_float_in_cell(
+                            tree,
+                            table_node,
+                            cell_node,
+                            (section_index, para, ctrl_idx, cell_context.as_ref()),
+                            &inner_area,
+                            [para_y_before_compose, para_y],
+                            styles,
+                        );
+                        rendered_top_and_bottom_non_inline |= floating_cell_object(ctrl)
+                            .is_some_and(|common| common.text_wrap == TextWrap::TopAndBottom);
+                    }
                     Control::Equation(eq) => {
                         // 수식 컨트롤: 글자처럼 인라인 배치
                         let eq_w = hwpunit_to_px(
@@ -12750,18 +12744,12 @@ content_cell_y + pad_top + match cell.vertical_align {
                                 );
                                 max_inline_height = max_inline_height.max(shape_h);
                             }
-                            Control::Equation(eq) => {
+                            Control::Equation(eq) if eq.common.treat_as_char => {
                                 let eq_h = hwpunit_to_px(
                                     crate::renderer::equation::flow_height_hwp(eq) as i32,
                                     self.dpi,
                                 );
-                                if eq.common.treat_as_char {
-                                    if eq_h > max_inline_height {
-                                        max_inline_height = eq_h;
-                                    }
-                                } else {
-                                    text_height += eq_h;
-                                }
+                                max_inline_height = max_inline_height.max(eq_h);
                             }
                             // [Task #1658] 중첩 표 높이를 composed(text_height)에 가산하지 않는다.
                             // 가산하면 stored vpos(last_seg_end, nested 포함) 및 아래 nested_bottom

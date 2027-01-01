@@ -1186,36 +1186,13 @@ impl LayoutEngine {
                 self.form_object_origin(&form.common, col_area, body_area, paper_area, para_y);
             let form_w = hwpunit_to_px(form.common.width.max(form.width) as i32, self.dpi);
             let form_h = hwpunit_to_px(form.common.height.max(form.height) as i32, self.dpi);
-            let form_node = RenderNode::new(
-                tree.next_id(),
-                RenderNodeType::FormObject(FormObjectNode {
-                    form_type: form.form_type,
-                    caption: form.caption.clone(),
-                    text: form.text.clone(),
-                    display_text: FormObjectNode::form_display_text(form),
-                    appearance: crate::renderer::form_appearance::FormAppearance::resolve(
-                        form,
-                        styles,
-                        para.char_shape_id_at(
-                            para.logical_control_positions()
-                                .get(control_index)
-                                .copied()
-                                .unwrap_or(0),
-                        )
-                        .unwrap_or(0),
-                        self.dpi,
-                    ),
-                    fore_color: super::paragraph_layout::form_color_to_css(form.fore_color),
-                    back_color: super::paragraph_layout::form_color_to_css(form.back_color),
-                    value: form.value,
-                    enabled: form.enabled,
-                    section_index,
-                    para_index,
-                    control_index,
-                    name: form.name.clone(),
-                    cell_location: None,
-                }),
+            let form_node = self.form_node(
+                tree,
+                form,
+                (section_index, para, control_index),
+                styles,
                 BoundingBox::new(form_x, form_y, form_w, form_h),
+                (para_index, None),
             );
             parent.children.push(form_node);
             return;

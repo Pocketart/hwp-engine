@@ -14,7 +14,7 @@ pub(crate) use table_wrapper::{
 };
 
 use super::composer::{compose_paragraph, ComposedParagraph, SingleLineOverflowCache};
-use super::float_placement::signed_hwpunit;
+use super::float_placement::{floating_cell_object, signed_hwpunit};
 use super::style_resolver::ResolvedStyleSet;
 use super::{hwpunit_to_px, DEFAULT_DPI};
 use crate::model::control::Control;
@@ -2534,13 +2534,8 @@ impl HeightMeasurer {
                 let probe_object_bottom = p
                     .controls
                     .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Picture(pic) => self.cell_wrap_object_visual_bottom(&pic.common),
-                        Control::Shape(shape) => {
-                            self.cell_wrap_object_visual_bottom(shape.common())
-                        }
-                        _ => 0.0,
-                    })
+                    .filter_map(floating_cell_object)
+                    .map(|common| self.cell_wrap_object_visual_bottom(common))
                     .fold(0.0f64, f64::max);
                 let objects_above_line = probe_object_bottom > 0.0
                     && prev_extent + probe_object_bottom <= first_vpos + 0.5;
@@ -2615,10 +2610,8 @@ impl HeightMeasurer {
                                 self.dpi,
                             )
                         }
-                        Control::Shape(shape) => {
-                            self.cell_wrap_object_visual_bottom(shape.common())
-                        }
-                        _ => 0.0,
+                        ctrl => floating_cell_object(ctrl)
+                            .map_or(0.0, |common| self.cell_wrap_object_visual_bottom(common)),
                     })
                     .fold(0.0f64, f64::max);
                 let object_bottom =
@@ -2701,11 +2694,7 @@ impl HeightMeasurer {
             let object_bottom = p
                 .controls
                 .iter()
-                .filter_map(|ctrl| match ctrl {
-                    Control::Picture(pic) => Some(&pic.common),
-                    Control::Shape(shape) => Some(shape.common()),
-                    _ => None,
-                })
+                .filter_map(floating_cell_object)
                 .map(|common| {
                     if common.treat_as_char {
                         if empty {
@@ -3326,10 +3315,8 @@ impl HeightMeasurer {
                 }
                 let mut bands: Vec<(i64, i64, f64)> = Vec::new();
                 for ctrl in &para.controls {
-                    let common = match ctrl {
-                        Control::Picture(pic) => &pic.common,
-                        Control::Shape(shape) => shape.common(),
-                        _ => continue,
+                    let Some(common) = floating_cell_object(ctrl) else {
+                        continue;
                     };
                     let height = self.non_inline_control_flow_height(common);
                     if height <= 0.0 {

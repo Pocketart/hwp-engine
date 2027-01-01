@@ -68,11 +68,16 @@ pub(super) fn prepare_no_table_host_wrap(
     next_para: Option<&Paragraph>,
     para_idx: usize,
     has_table: bool,
+    styles: &ResolvedStyleSet,
+    dpi: f64,
 ) {
     if !has_table {
         if let Some(band) = host_wrap::stored_candidate(para) {
             let col_w_hu = st.host_wrap_column_width_hu();
-            if host_wrap::can_arm(band, col_w_hu) {
+            let margins = (styles.para_styles.get(usize::from(para.para_shape_id)))
+                .map_or(0.0, |style| style.margin_left + style.margin_right);
+            let margins = crate::renderer::px_to_hwpunit(margins, dpi);
+            if host_wrap::can_arm(band, col_w_hu, margins) {
                 st.arm_stored_host_wrap(para_idx, band);
                 if let Some(anchor) = host_wrap::host_anchor(para, page_def, para_idx, band) {
                     st.register_host_wrap_anchor(para_idx, anchor);

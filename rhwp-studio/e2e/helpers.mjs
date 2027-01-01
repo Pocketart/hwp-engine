@@ -303,9 +303,7 @@ export async function openSampleInStandardEditor(page, sample) {
 
   const pending = new AbortController();
   const wait = { timeout: 90000, signal: pending.signal };
-  const fontChoice = page.waitForFunction(() => [...document.querySelectorAll('.modal-overlay .dialog-footer button')]
-    .find(button => button.getClientRects().length
-      && ['대체 글꼴로 보기', 'View with substitute fonts'].includes(button.textContent.trim())), wait)
+  const fontChoice = page.waitForSelector('.modal-overlay [data-font-choice="web-substitute"]', { ...wait, visible: true })
     .then(async button => {
       try {
         await button.evaluate(element => element.click());

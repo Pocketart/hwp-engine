@@ -11,6 +11,7 @@
 canvas,
 .ps-preview,
 .cs-preview,
+.column-preview,
 .sym-char-grid {
   direction: ltr;
 }
@@ -59,6 +60,10 @@ canvas,
   unicode-bidi: plaintext;
   text-align: right;
 }
+
+/* A choice has the direction of its own words: `0.12 mm`, not `mm 0.12`. */
+[dir='rtl'] option { unicode-bidi: plaintext; }
+[dir='rtl'] select { text-align: right; }
 
 /* The minus of a number stays at its left. The unit is at the end of the field, thus at the left. */
 [dir='rtl'] .sp-length > .sp-input {

@@ -1311,8 +1311,10 @@ pre.dialog-pdf-import-json { margin: 0; max-height: 160px; overflow: auto; }
 
 /* The columns of the page (ui/column-settings-dialog.ts). */
 .column-dialog > .sp-section { gap: 10px; }
-.column-dialog > .sp-grid { grid-template-columns: repeat(3, 1fr); }
-.column-dialog > .sp-section > .sp-grid { grid-template-columns: repeat(3, 1fr); }
+/* The number of the columns is short. The kinds and the directions have long names in some languages. */
+.column-dialog > .sp-grid { grid-template-columns: 3fr 5fr 5fr; }
+/* The kinds of lines have the longest names. */
+.column-dialog > .sp-section > .sp-grid { grid-template-columns: minmax(0, 1fr) 88px 128px; }
 .column-preview { display: flex; height: 72px; padding: 10px 14px; border: 1px solid var(--ui-border-light); border-radius: var(--radius-md); background: var(--doc-paper); }
 .column-preview > * { flex-basis: 0; min-width: 0; }
 .column-preview-text { background: repeating-linear-gradient(to bottom, #c3c9d6 0 3px, transparent 3px 8px); }

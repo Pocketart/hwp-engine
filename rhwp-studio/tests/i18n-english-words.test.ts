@@ -11,7 +11,8 @@ const WORDS: [RegExp, string][] = [
   [/\bthickness\b/i, 'weight'],
   [/\bTake place\b/, 'Top and bottom'],
   [/checkerboard/i, 'Tile'],
-  [/\boverwrite\b/i, 'Overtype'],
+  // "Overwrite cells" is a paste option of Word. The mode of the keyboard has another name.
+  [/\boverwrite\b(?! (cells|contents))/i, 'Overtype'],
   [/\bprotect object\b/i, 'Lock object'],
   [/\bflip center\b/i, 'Blur center'],
 ];

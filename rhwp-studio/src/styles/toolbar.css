@@ -205,6 +205,7 @@
   cursor: pointer;
 }
 
+.dd-item[hidden] { display: none; }
 .dd-item:hover { background: var(--ui-hover); }
 .dd-item > .icon { color: var(--color-text-muted); }
 .dd-item[aria-checked='true'] { background: var(--ui-selected); }

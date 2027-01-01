@@ -51,7 +51,7 @@ function setup(file: string, name: string, patternType: number | undefined, fill
   Object.assign(target, {
     tableCtx: { sec: 0, ppi: 0, ci: 0 }, cellIdx: 0, cellProps: { ...props }, tableProps: { ...props },
     mode: 'table', bgTarget: 'cell', borderTarget: 'cell', applyMode: 'each', selectionRange: null,
-    services: undefined, activeTabId: 'border', borderEdits: Array.from({ length: 4 }, () => ({ type: 1, width: 0, color: '#000000' })),
+    services: undefined, breakLine: null, activeTabId: 'border', borderEdits: Array.from({ length: 4 }, () => ({ type: 1, width: 0, color: '#000000' })),
     borderPaintSides: [true, false, false, false], borderScopeRadios: [], bgScopeRadios: [], diagScopeRadios: [],
     cellVAlignBtns: [], cellTextDirBtns: [], captionPosBtns: [],
     cellPaddingInputs: fields(), tablePaddingInputs: fields(), marginOuterInputs: fields(),

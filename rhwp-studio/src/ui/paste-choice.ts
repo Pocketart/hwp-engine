@@ -69,7 +69,6 @@ export function initPasteChoice(page: HTMLElement, eventBus: EventBus, repaste: 
   host.hidden = true;
   const button = make('button', 'tb-btn tb-with-arrow');
   button.type = 'button';
-  button.title = t('ui.pasteChoice.title');
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-expanded', 'false');
   const icon = make('span', 'icon icon-paste');
@@ -78,7 +77,6 @@ export function initPasteChoice(page: HTMLElement, eventBus: EventBus, repaste: 
   button.append(icon, arrow);
   const panel = make('div', 'dd-panel');
   panel.setAttribute('role', 'menu');
-  panel.setAttribute('aria-label', button.title);
   const items = [...MODES, ...CELL_MODES].map(({ mode, icon: name, text }) => {
     const item = make('button', 'dd-item');
     item.type = 'button';
@@ -105,6 +103,8 @@ export function initPasteChoice(page: HTMLElement, eventBus: EventBus, repaste: 
       one.item.setAttribute('aria-checked', String(one.mode === mode));
       one.item.hidden = isCellPaste(one.mode) !== isCellPaste(mode);
     }
+    button.title = t(isCellPaste(mode) ? 'ui.pasteCells.title' : 'ui.pasteChoice.title');
+    panel.setAttribute('aria-label', button.title);
     // The caret gets its new place with the next frame.
     requestAnimationFrame(() => {
       page.append(host);

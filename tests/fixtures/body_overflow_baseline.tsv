@@ -351,3 +351,6 @@ long-nested-tables/centered-cell-78.hwpx	1
 # at the same place (x=83), and no line of letters is below the body. Before, the "." was on no page.
 issue8084/8084-r2-edited.hwp	1
 nested_tac_table_wrap.hwp	1
+# The work of a person made a cell higher in this document (samples/work/README.md). The file has old places of the text below. HWP for Mac moves this text down, and the engine does not yet.
+work/tables-rich-form.hwp	1
+work/tables-rich-form.hwpx	1

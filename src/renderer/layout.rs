@@ -3496,6 +3496,9 @@ impl std::fmt::Display for LayoutTableOverlap {
 /// 전부 인접 표의 정상 접합이었다 (예: sample1 20쪽 1.7px).
 const TABLE_OVERLAP_THRESHOLD_PX: f64 = 2.0;
 
+/// A saved place can move the last table of a page so far below the end of the text area. A longer jump hides lines.
+const SAVED_JUMP_TOLERANCE_PX: f64 = 8.0;
+
 /// [#4515] 페이지 루트에서 최상위 표의 (para_index, y0, y1) 을 모은다.
 ///
 /// - Page 직계 `Table` = paper/overlay z-layer 로 배치된 표 (글앞/글뒤, 용지 기준)
@@ -9216,6 +9219,60 @@ impl LayoutEngine {
         self.whitespace_host_pending_frame.set(None);
     }
 
+    /// The height of a table, or of its first part, from the measured rows that also give the page count.
+    fn whole_or_first_part_height(
+        &self,
+        item: &PageItem,
+        paragraphs: &[Paragraph],
+        measured_tables: &[MeasuredTable],
+        styles: &ResolvedStyleSet,
+    ) -> Option<f64> {
+        let (PageItem::Table {
+            para_index,
+            control_index,
+        }
+        | PageItem::PartialTable {
+            para_index,
+            control_index,
+            ..
+        }) = item
+        else {
+            return None;
+        };
+        let measured = measured_tables.iter().find(|table| {
+            (table.para_index, table.control_index) == (*para_index, *control_index)
+        })?;
+        let PageItem::PartialTable {
+            end_row,
+            end_cut,
+            is_block_split,
+            end_row_height_override,
+            ..
+        } = item
+        else {
+            return Some(measured.total_height);
+        };
+        let last = end_row.checked_sub(1)?;
+        let Some(Control::Table(table)) = paragraphs.get(*para_index)?.controls.get(*control_index)
+        else {
+            return None;
+        };
+        let spacing = hwpunit_to_px(i32::from(table.cell_spacing), self.dpi);
+        let whole = measured.row_heights.get(..last)?.iter().sum::<f64>() + spacing * last as f64;
+        let cut = || {
+            if end_cut.is_empty() || last >= usize::from(table.row_count) {
+                return measured.row_heights.get(last).copied();
+            }
+            Some(if *is_block_split {
+                let (first, end) = table_partial::rowspan_block_range(table, last);
+                self.row_block_cut_row_content_height(table, first, end, last, &[], end_cut, styles)
+            } else {
+                self.row_cut_content_height(table, last, &[], end_cut, styles)
+            })
+        };
+        Some(whole + end_row_height_override.or_else(cut)?)
+    }
+
     fn build_single_column(
         &self,
         tree: &mut PageLayoutContext,
@@ -10612,6 +10669,28 @@ impl LayoutEngine {
                     );
                 }
                 hcursor.curr_item_is_table_fragment = false;
+                // The count of the pages put this table at the end of the flow of this page. A saved place from an older
+                // layout can move it down, and then its last lines are below the paper.
+                let jump = y_offset - y_before_vpos_adjust;
+                if jump > 0.0
+                    && item_ordinal + 1 == col_content.items.len()
+                    && matches!(
+                        item,
+                        PageItem::Table { .. }
+                            | PageItem::PartialTable {
+                                is_continuation: false,
+                                ..
+                            }
+                    )
+                    && self
+                        .whole_or_first_part_height(item, paragraphs, measured_tables, styles)
+                        .is_some_and(|height| {
+                            y_offset + height
+                                > col_area.y + col_area.height + SAVED_JUMP_TOLERANCE_PX
+                        })
+                {
+                    y_offset = y_before_vpos_adjust;
+                }
             } // !shape_jumped
               // [#5699 H1] 밴드-바닥 활성 단(사다리-미계상 표를 이 단에서 교정): 저장
               // vpos 는 표 밴드를 모르는 좌표계다. 후방 스냅은 순차 흐름과 바닥 중
@@ -14254,6 +14333,7 @@ impl LayoutEngine {
                     });
                     if is_wrap_host
                         && !explicit_stored_fragment
+                        && !crate::renderer::typeset::para_has_only_forms_in_line(para)
                         && !host_text_follows_table
                         && !host_text_follows_coanchored_square
                         && !square_band_host_text_in_paragraph_items(
@@ -14299,13 +14379,20 @@ impl LayoutEngine {
                                 // 쪽 나눔이 정한 줄 범위가 현재 조합 줄 수보다 길 수 있다. 남은 줄만 본다.
                                 let end = (*end_line).min(comp.lines.len());
                                 let start = (*start_line).min(end);
+                                let form_in = |line: usize| {
+                                    inline_controls_of_line(para, comp, line).into_iter().any(
+                                        |ci| {
+                                            matches!(para.controls.get(ci), Some(Control::Form(_)))
+                                        },
+                                    )
+                                };
                                 comp.lines[start..end].iter().all(|line| {
                                     line.runs.iter().all(|r| {
                                         r.text.chars().all(|c| {
                                             c.is_whitespace() || c <= '\u{001F}' || c == '\u{FFFC}'
                                         })
                                     })
-                                })
+                                }) && !(start..end).any(form_in)
                             } else {
                                 false
                             };

@@ -91,6 +91,7 @@ pub use queries::search_pattern::SearchOptions;
 pub mod converters;
 mod html_entities;
 pub(crate) mod html_table_import;
+mod html_table_place;
 mod html_table_width;
 /// 한글 클립보드 문서모델(hwpjson) → HWPX 변환
 pub mod hwpjson;

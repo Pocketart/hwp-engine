@@ -805,6 +805,16 @@ fn para_has_non_whitespace_text(para: &Paragraph) -> bool {
         || crate::renderer::is_unstored_whitespace_object_host(para)
 }
 
+/// A form that stands in the line. Only the line shows it.
+fn is_form_in_line(control: &Control) -> bool {
+    matches!(control, Control::Form(form) if form.common.treat_as_char)
+}
+
+/// A paragraph without letters that has a form in its line. No table shows this line.
+pub(crate) fn para_has_only_forms_in_line(para: &Paragraph) -> bool {
+    para.controls.iter().any(is_form_in_line) && !para_has_non_whitespace_text(para)
+}
+
 fn take_strict_plain_text_fit_after_empty_host_float_once(
     pending: &mut bool,
     para: &Paragraph,

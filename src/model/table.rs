@@ -1875,7 +1875,7 @@ impl Table {
         storage: &S,
     ) -> Result<Vec<HwpUnit>, S::Error> {
         let mut heights = self.get_raw_row_heights_with_storage(storage)?;
-        // 높이가 0인 행은 기본값 400 HWPUNIT
+        // A row without a height counts as 400 HWPUNIT.
         for h in &mut heights {
             if *h == 0 {
                 *h = 400;
@@ -1884,8 +1884,7 @@ impl Table {
         Ok(heights)
     }
 
-    /// 행별 높이를 추출한다 (fallback 없이 원본 값 그대로).
-    /// 병합 시 원본 height=0 (자동 맞춤) 보존용.
+    /// The height of each row as the cells give it. A row stays at 0 if its height comes from its content.
     pub fn get_raw_row_heights(&self) -> Vec<HwpUnit> {
         match self.get_raw_row_heights_with_storage(&crate::storage::Unbounded) {
             Ok(value) => value,
@@ -1899,10 +1898,10 @@ impl Table {
     ) -> Result<Vec<HwpUnit>, S::Error> {
         let mut heights = storage.filled(self.row_count as usize, 0u32)?;
         for cell in &self.cells {
+            // Some files have a negative height, which is a very large number here. It says nothing about the row.
+            let height = i32::try_from(cell.height).map_or(0, |_| cell.height);
             if cell.row_span == 1 && (cell.row as usize) < heights.len() {
-                if cell.height > heights[cell.row as usize] {
-                    heights[cell.row as usize] = cell.height;
-                }
+                heights[cell.row as usize] = heights[cell.row as usize].max(height);
             }
         }
         Ok(heights)

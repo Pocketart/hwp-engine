@@ -672,6 +672,7 @@ impl DocumentCore {
         {
             let paragraphs = self.get_hf_paragraphs_mut(section_idx, is_header, apply_to)?;
 
+            let ends = super::field_ends::ends_in(&paragraphs[start_para..=end_para]);
             // 끝 문단의 선택 뒤 suffix를 서식·인라인 컨트롤과 함께 보존한다.
             let suffix = {
                 let mut end_snapshot = paragraphs[end_para].clone();
@@ -699,6 +700,7 @@ impl DocumentCore {
                 cursor_offset = lines.last().map(|line| line.chars().count()).unwrap_or(0);
             }
             paragraphs[result_para].merge_from(&suffix);
+            super::field_ends::keep_ends_at(ends, paragraphs, (result_para, cursor_offset));
             cursor_para = result_para;
         }
 

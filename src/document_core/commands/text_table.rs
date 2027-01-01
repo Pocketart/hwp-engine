@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use super::clipboard::text_to_split_logical_offset;
+use super::field_ends;
 use super::text_editing::shift_paragraph_vpos_origin;
 use crate::document_core::helpers::logical_paragraph_length;
 use crate::document_core::queries::bookmark_query::BookmarkPlace;
@@ -217,7 +218,10 @@ impl DocumentCore {
             end,
         } = &command.range;
         let (first, last) = (place_in(place), *end_para);
-        let (mut before, lines, after) = self.cut_out(&command.range)?;
+        let (mut before, lines, mut after) = self.cut_out(&command.range)?;
+        // A field of a cell ends in this cell, and a field that began before the table ends before it.
+        let begins = field_ends::begins_in(&lines);
+        let ends = field_ends::ends_in(&lines);
         let mut rows = match &command.separator {
             Separator::Word(text) | Separator::Characters(text) if text.is_empty() => {
                 return Err(invalid("The separator is empty"));
@@ -252,15 +256,36 @@ impl DocumentCore {
             let mut content = content;
             place_in_list(&mut content, true);
             cell.paragraphs = vec![content];
+            field_ends::close_fields(&mut cell.paragraphs);
         }
         if new_border {
             self.take_added_styles();
         }
 
         let mut host = before;
+        if !ends.is_empty() {
+            let (list, _) = self.bookmark_list_mut(place)?;
+            let mut open = field_ends::begins_in(&list[..first]);
+            if place.cell_path.is_empty() {
+                let earlier = &self.document.sections[..place.section];
+                open.extend(
+                    earlier
+                        .iter()
+                        .flat_map(|one| field_ends::begins_in(&one.paragraphs)),
+                );
+            }
+            let end = host.text.chars().count();
+            field_ends::keep_ends(ends, |id| open.contains(&id), &mut host, end);
+        }
         let control = push_table(&mut host, table);
+        field_ends::remove_ends_of(&begins, std::slice::from_mut(&mut after));
         host.merge_from(&after);
         self.replace_list(place, first..last + 1, vec![host])?;
+        let without_end = if begins.is_empty() {
+            Vec::new()
+        } else {
+            self.remove_later_ends(place, first, &begins)?
+        };
         self.lay_out_cells(place, first, control);
         self.settle_lines(
             place,
@@ -268,6 +293,9 @@ impl DocumentCore {
             &[first],
             Some((first + 1..last + 1, first + 1..first + 1)),
         );
+        for (section, para) in without_end {
+            self.recompose_paragraph(section, para);
+        }
         self.count_again_and_paginate(place.section);
         self.event_log.push(DocumentEvent::ContentPasted {
             section: place.section,
@@ -287,9 +315,16 @@ impl DocumentCore {
         let place = &command.place;
         let (list, at) = self.bookmark_list_mut(place)?;
         let mut host = list[at].clone();
-        let Some(Control::Table(table)) = host.controls.get(command.control) else {
+        let Some(Control::Table(table)) = host.controls.get_mut(command.control) else {
             return Err(invalid("There is no table at this place"));
         };
+        let captions = (table.caption.iter_mut()).map(|caption| &mut caption.paragraphs);
+        for list in (table.cells.iter_mut())
+            .map(|cell| &mut cell.paragraphs)
+            .chain(captions)
+        {
+            field_ends::close_fields(list);
+        }
         let mut lines = lines_of_table(table, &command.separator.text());
         if lines.is_empty() {
             return Err(invalid("The table has no cells"));
@@ -351,6 +386,34 @@ impl DocumentCore {
             "\"paraIdx\":{at},\"endParaIdx\":{}",
             at + count - 1
         )))
+    }
+
+    /// Removes the ends of these fields from the paragraphs after a place. Gives the changed paragraphs of the body. Compose
+    /// them again when the composition of the section has all its paragraphs.
+    fn remove_later_ends(
+        &mut self,
+        place: &BookmarkPlace,
+        para: usize,
+        fields: &[u32],
+    ) -> Result<Vec<(usize, usize)>, HwpError> {
+        let (list, _) = self.bookmark_list_mut(place)?;
+        let changed = field_ends::remove_ends_of(fields, &mut list[para + 1..]);
+        if !place.cell_path.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut all: Vec<_> = (changed.into_iter())
+            .map(|index| (place.section, index + para + 1))
+            .collect();
+        for section in place.section + 1..self.document.sections.len() {
+            let content = &mut self.document.sections[section];
+            let changed = field_ends::remove_ends_of(fields, &mut content.paragraphs);
+            if !changed.is_empty() {
+                content.raw_stream = None;
+                self.mark_section_dirty(section);
+                all.extend(changed.into_iter().map(|index| (section, index)));
+            }
+        }
+        Ok(all)
     }
 
     /// A paragraph that had its format for the text that is gone.

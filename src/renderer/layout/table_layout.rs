@@ -92,7 +92,7 @@ use crate::model::paragraph::Paragraph;
 use crate::model::style::{Alignment, BorderLine, CenterLine};
 use crate::model::table::{TablePageBreak, VerticalAlign};
 use crate::renderer::float_placement::{
-    original_hwpx_column_rowbreak_equal_outer_margin_hu, signed_hwpunit,
+    floating_cell_object, original_hwpx_column_rowbreak_equal_outer_margin_hu, signed_hwpunit,
     topbottom_float_outer_margin_left_hu, topbottom_flow_vertical_offset_hu,
 };
 
@@ -2375,6 +2375,38 @@ fn stored_cell_fragment_groups(cell: &crate::model::table::Cell) -> Vec<(usize, 
     groups
 }
 
+/// The saved parts of a merged cell stay if the first page cuts less than this from its last line.
+const OLD_PART_TOLERANCE_PX: f64 = 4.0;
+
+/// The space between the line of this unit and the next line. A page can cut it.
+fn space_below(cell: &crate::model::table::Cell, unit: &CellUnit, dpi: f64) -> f64 {
+    if unit.following_line_advance > 0.0 || unit.nested_row.is_some() {
+        return unit.following_line_advance;
+    }
+    let lines = cell
+        .paragraphs
+        .get(unit.para_idx)
+        .map(|para| &para.line_segs);
+    let line = lines.and_then(|lines| lines.get(unit.vis_start));
+    let space = line.map_or(0.0, |line| hwpunit_to_px(line.line_spacing.max(0), dpi));
+    space.min(unit.height)
+}
+
+/// The number of units at the start of a cell that fit into this height.
+fn units_of_height(
+    cell: &crate::model::table::Cell,
+    units: &[CellUnit],
+    height: f64,
+    dpi: f64,
+) -> usize {
+    let mut end = 0.0;
+    let fits = |unit: &&CellUnit| {
+        end += unit.height;
+        end - space_below(cell, unit, dpi) <= height + 0.5
+    };
+    units.iter().take_while(fits).count()
+}
+
 /// 조각의 저장 높이(HWPUNIT) — 조각 안 줄들의 `vpos + line_height` 최댓값.
 fn stored_fragment_extent_hu(cell: &crate::model::table::Cell, group: (usize, usize)) -> i32 {
     cell.paragraphs[group.0..group.1]
@@ -2497,6 +2529,10 @@ struct SequentialNestedCellLayout {
 #[derive(Clone, Copy)]
 struct HorizontalCellVars {
     cell_idx: usize,
+    /// The number of the first paragraph, if a page shows only the later paragraphs of the cell.
+    first_para: usize,
+    /// The units of a merged cell that are in the rows of this page, if the page does not show all of them.
+    cut_of_rows: Option<(usize, usize)>,
     r: usize,
     cell_y: f64,
     cell_h: f64,
@@ -3542,11 +3578,8 @@ impl LayoutEngine {
     ) -> f64 {
         controls
             .iter()
-            .map(|ctrl| match ctrl {
-                Control::Picture(pic) => self.non_inline_control_flow_height(&pic.common),
-                Control::Shape(shape) => self.non_inline_control_flow_height(shape.common()),
-                _ => 0.0,
-            })
+            .filter_map(floating_cell_object)
+            .map(|common| self.non_inline_control_flow_height(common))
             .fold(0.0, f64::max)
     }
 
@@ -3617,11 +3650,7 @@ impl LayoutEngine {
         let mut top_and_bottom_h = 0.0f64;
         let mut other_h = 0.0f64;
         for ctrl in controls {
-            let Some(common) = (match ctrl {
-                Control::Picture(pic) => Some(&pic.common),
-                Control::Shape(shape) => Some(shape.common()),
-                _ => None,
-            }) else {
+            let Some(common) = floating_cell_object(ctrl) else {
                 continue;
             };
             if common.treat_as_char {
@@ -3630,7 +3659,8 @@ impl LayoutEngine {
             if matches!(common.text_wrap, TextWrap::TopAndBottom) {
                 top_and_bottom_h =
                     top_and_bottom_h.max(self.non_inline_control_flow_height(common));
-            } else {
+            } else if !matches!(ctrl, Control::Equation(_) | Control::Form(_)) {
+                // An equation or a form beside the text needs no lines below the text.
                 other_h += self.cell_non_inline_control_flow_height(common);
             }
         }
@@ -3747,10 +3777,8 @@ impl LayoutEngine {
         let mut first = None;
         let mut last = None;
         for (control_idx, control) in controls.iter().enumerate() {
-            let common = match control {
-                Control::Picture(picture) => &picture.common,
-                Control::Shape(shape) => shape.common(),
-                _ => continue,
+            let Some(common) = floating_cell_object(control) else {
+                continue;
             };
             if common.treat_as_char || !matches!(common.text_wrap, TextWrap::TopAndBottom) {
                 continue;
@@ -3901,13 +3929,8 @@ impl LayoutEngine {
                 let probe_object_bottom = p
                     .controls
                     .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Picture(pic) => self.cell_wrap_object_visual_bottom(&pic.common),
-                        Control::Shape(shape) => {
-                            self.cell_wrap_object_visual_bottom(shape.common())
-                        }
-                        _ => 0.0,
-                    })
+                    .filter_map(floating_cell_object)
+                    .map(|common| self.cell_wrap_object_visual_bottom(common))
                     .fold(0.0f64, f64::max);
                 let objects_above_line = probe_object_bottom > 0.0
                     && prev_extent + probe_object_bottom <= first_vpos + 0.5;
@@ -3939,13 +3962,8 @@ impl LayoutEngine {
                 let object_bottom = p
                     .controls
                     .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Picture(pic) => self.cell_wrap_object_visual_bottom(&pic.common),
-                        Control::Shape(shape) => {
-                            self.cell_wrap_object_visual_bottom(shape.common())
-                        }
-                        _ => 0.0,
-                    })
+                    .filter_map(floating_cell_object)
+                    .map(|common| self.cell_wrap_object_visual_bottom(common))
                     .fold(0.0f64, f64::max);
                 let object_bottom =
                     crate::renderer::float_placement::parallel_cell_picture_band_height(
@@ -4035,10 +4053,9 @@ impl LayoutEngine {
             let object_bottom = p
                 .controls
                 .iter()
-                .filter_map(|ctrl| match ctrl {
-                    Control::Picture(pic) => Some((&pic.common, true)),
-                    Control::Shape(shape) => Some((shape.common(), false)),
-                    _ => None,
+                .filter_map(|ctrl| {
+                    let is_picture = matches!(ctrl, Control::Picture(_));
+                    Some((floating_cell_object(ctrl)?, is_picture))
                 })
                 .map(|(common, is_picture)| {
                     if common.treat_as_char {
@@ -4389,6 +4406,7 @@ impl LayoutEngine {
             && table.row_count == 1
             && table.col_count == 1
             && table.cells.len() == 1
+            && table.caption.is_none()
             && !crate::renderer::height_measurer::wrapper_owns_paint_or_horizontal_frame(
                 table, styles,
             )
@@ -8466,6 +8484,8 @@ impl LayoutEngine {
         let parent_border_override = self.border_box_override.replace(None);
         let HorizontalCellVars {
             cell_idx,
+            first_para,
+            cut_of_rows,
             r,
             cell_y,
             cell_h,
@@ -8551,7 +8571,7 @@ impl LayoutEngine {
                 .max(start);
             Some((start, end))
         } else {
-            None
+            cut_of_rows
         };
         let fragment_line_ranges = fragment_cut_units
             .map(|(start, end)| self.cell_line_ranges_from_cut(cell, table, styles, start, end));
@@ -8569,10 +8589,8 @@ impl LayoutEngine {
                 // 어울림 중첩 표도 같은 배제를 만든다(여권 발급 신청서 '배우자의
                 // 로마자 성' 칸: 상자 표 옆 안내문의 저장 cs=23596HU).
                 let common = match c {
-                    Control::Picture(pic) => Some(&pic.common),
-                    Control::Shape(shape) => Some(shape.common()),
                     Control::Table(table) => Some(&table.common),
-                    _ => None,
+                    _ => floating_cell_object(c),
                 };
                 common.is_some_and(|cm| {
                     !cm.treat_as_char
@@ -8677,7 +8695,7 @@ impl LayoutEngine {
                 let mut new_ctx = ctx.clone();
                 if let Some(last) = new_ctx.path.last_mut() {
                     last.cell_index = cell_idx;
-                    last.cell_para_index = cp_idx;
+                    last.cell_para_index = first_para + cp_idx;
                     last.text_direction = cell.text_direction;
                 }
                 Some(new_ctx)
@@ -8688,7 +8706,7 @@ impl LayoutEngine {
                     path: vec![CellPathEntry {
                         control_index: ci,
                         cell_index: cell_idx,
-                        cell_para_index: cp_idx,
+                        cell_para_index: first_para + cp_idx,
                         text_direction: cell.text_direction,
                     }],
                 })
@@ -9108,7 +9126,7 @@ impl LayoutEngine {
                                 self.dpi,
                             ),
                         ),
-                        Control::Equation(eq) => (
+                        Control::Equation(eq) if eq.common.treat_as_char => (
                             true,
                             hwpunit_to_px(
                                 crate::renderer::equation::inline_box::horizontal_metrics(eq)
@@ -10931,7 +10949,14 @@ content_cell_y + pad_top + match cell.vertical_align {
                             };
                             // [Task #1138] 셀 컨텍스트 (section, outer_para, outer_table_ctrl, cell, cell_para, inner_ctrl)
                             let table_cell_ctx = table_meta.map(|(opi, otci)| {
-                                (section_index, opi, otci, cell_idx, cp_idx, ctrl_idx)
+                                (
+                                    section_index,
+                                    opi,
+                                    otci,
+                                    cell_idx,
+                                    first_para + cp_idx,
+                                    ctrl_idx,
+                                )
                             });
                             self.layout_cell_shape(
                                 tree,
@@ -10961,7 +10986,14 @@ content_cell_y + pad_top + match cell.vertical_align {
                             };
                             // [Task #1138] 셀 컨텍스트
                             let table_cell_ctx = table_meta.map(|(opi, otci)| {
-                                (section_index, opi, otci, cell_idx, cp_idx, ctrl_idx)
+                                (
+                                    section_index,
+                                    opi,
+                                    otci,
+                                    cell_idx,
+                                    first_para + cp_idx,
+                                    ctrl_idx,
+                                )
                             });
                             // HWP5가 셀 안의 번호 주석 앞에 남긴 음수 y offset은
                             // 다음 inline TopAndBottom 그림의 저장 줄을 거슬러 올라가는
@@ -11025,6 +11057,21 @@ content_cell_y + pad_top + match cell.vertical_align {
                             }
                         }
                     }
+                    Control::Equation(_) | Control::Form(_)
+                        if floating_cell_object(ctrl).is_some() =>
+                    {
+                        self.layout_float_in_cell(
+                            tree,
+                            table_node,
+                            cell_node,
+                            (section_index, para, ctrl_idx, cell_context.as_ref()),
+                            &inner_area,
+                            [para_y_before_compose, para_y],
+                            styles,
+                        );
+                        rendered_top_and_bottom_non_inline |= floating_cell_object(ctrl)
+                            .is_some_and(|common| common.text_wrap == TextWrap::TopAndBottom);
+                    }
                     Control::Equation(eq) => {
                         // 수식 컨트롤: 글자처럼 인라인 배치
                         let eq_w = hwpunit_to_px(
@@ -11083,7 +11130,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                                     para_index: table_meta.map(|(pi, _)| pi),
                                     control_index: Some(ctrl_idx),
                                     cell_index: Some(cell_idx),
-                                    cell_para_index: Some(cp_idx),
+                                    cell_para_index: Some(first_para + cp_idx),
                                     note_ref: None,
                                 }),
                                 BoundingBox::new(
@@ -12460,6 +12507,12 @@ content_cell_y + pad_top + match cell.vertical_align {
                 }
                 // 이 조각 위쪽으로 이미 앞 쪽들이 소비한 셀 높이
                 let consumed = (cell_y - raw_cell_y).max(0.0);
+                // An edit can make the text of the first page longer than its rows. Then the saved parts are old.
+                let first_page = if consumed > 0.0 { consumed } else { cell_h };
+                let first_part = stored_fragment_extent_hu(cell, groups[0]);
+                if hwpunit_to_px(first_part, self.dpi) > first_page + OLD_PART_TOLERANCE_PX {
+                    return None;
+                }
                 let mut used = 0.0f64;
                 let mut selected: Option<(usize, usize)> = None;
                 for &g in &groups {
@@ -12540,6 +12593,37 @@ content_cell_y + pad_top + match cell.vertical_align {
             let (mut pad_left, mut pad_right, pad_top, pad_bottom) =
                 self.resolve_stored_nested_cell_padding(cell, table, styles);
 
+            // No saved line says where the next page starts, for example after an edit. Then the rows of each page say
+            // which lines of a merged cell it shows.
+            let units_of_rows = row_filter
+                .filter(|&(start, end)| {
+                    cell.row_span > 1
+                        && cell.text_direction == 0
+                        && fragment_para_range.is_none()
+                        && (r < start || cell_end_row > end)
+                })
+                .map(|(_, last)| {
+                    let units = self.cell_units(cell, table, styles);
+                    let above = |height: f64| {
+                        units_of_height(cell, &units, height - pad_top - pad_bottom, self.dpi)
+                    };
+                    let before = (cell_y - raw_cell_y).max(0.0);
+                    let start = if before > 0.0 { above(before) } else { 0 };
+                    let end = if cell_end_row > last && !split_terminal {
+                        above(before + cell_h).max(start)
+                    } else {
+                        units.len()
+                    };
+                    let shown = &units[start..end];
+                    let height: f64 = shown.iter().map(|unit| unit.height).sum();
+                    let below =
+                        (shown.last()).map_or(0.0, |unit| space_below(cell, unit, self.dpi));
+                    (start, end, units.len(), height - below)
+                });
+            let cut_of_rows = units_of_rows
+                .filter(|&(start, end, all, _)| start < all && (start, end) != (0, all))
+                .map(|(start, end, ..)| (start, end));
+
             let mut composed_paras: Vec<_> = cell
                 .paragraphs
                 .iter()
@@ -12553,7 +12637,8 @@ content_cell_y + pad_top + match cell.vertical_align {
             // 저장 조각을 골라 넘긴 셀(#4698)은 이 조각이 소유하는 문단만 담고 있으므로
             // 비우지 않는다 — 비우면 그 문단이 어느 쪽에도 남지 않는다.
             if let Some((sr, _)) = row_filter {
-                if sr > 0 && r < sr && fragment_para_range.is_none() {
+                let shown = units_of_rows.is_none_or(|(start, _, all, _)| start == all);
+                if sr > 0 && r < sr && fragment_para_range.is_none() && shown {
                     composed_paras.clear();
                 }
             }
@@ -12750,18 +12835,12 @@ content_cell_y + pad_top + match cell.vertical_align {
                                 );
                                 max_inline_height = max_inline_height.max(shape_h);
                             }
-                            Control::Equation(eq) => {
+                            Control::Equation(eq) if eq.common.treat_as_char => {
                                 let eq_h = hwpunit_to_px(
                                     crate::renderer::equation::flow_height_hwp(eq) as i32,
                                     self.dpi,
                                 );
-                                if eq.common.treat_as_char {
-                                    if eq_h > max_inline_height {
-                                        max_inline_height = eq_h;
-                                    }
-                                } else {
-                                    text_height += eq_h;
-                                }
+                                max_inline_height = max_inline_height.max(eq_h);
                             }
                             // [Task #1658] 중첩 표 높이를 composed(text_height)에 가산하지 않는다.
                             // 가산하면 stored vpos(last_seg_end, nested 포함) 및 아래 nested_bottom
@@ -13216,11 +13295,15 @@ content_cell_y + pad_top + match cell.vertical_align {
                     .iter()
                     .flat_map(|paragraph| &paragraph.line_segs)
                     .any(|line| line.vertical_pos > 0);
+            let total_content_height = match (cut_of_rows, units_of_rows) {
+                (Some(_), Some((.., height))) => height,
+                _ => total_content_height,
+            };
             let cell_clipped_by_row_filter = row_filter.is_some_and(|(sr, er)| {
                 let cell_end_row = (r + cell.row_span as usize).min(row_count);
                 // 이미 선택한 원본 문단 조각은 앞쪽 내용을 다시 그리지 않는다.
                 // 남은 조각이 이 상자에 온전히 들어가면 원래 정렬도 그 조각이 소유한다.
-                (r < sr && !selected_source_frame_owns_alignment)
+                (r < sr && !selected_source_frame_owns_alignment && units_of_rows.is_none())
                     || (cell_end_row > er && total_content_height > inner_height)
             });
             let effective_valign = if cell_clipped_by_row_filter
@@ -13232,7 +13315,10 @@ content_cell_y + pad_top + match cell.vertical_align {
             } else {
                 cell.vertical_align
             };
-            let use_top_vpos_anchor = matches!(effective_valign, VerticalAlign::Top);
+            // The saved places of the lines count from the top of the complete cell.
+            let use_top_vpos_anchor =
+                matches!(effective_valign, VerticalAlign::Top) && cut_of_rows.is_none();
+            let trust_stored_cell_flow = trust_stored_cell_flow && cut_of_rows.is_none();
             // [#6630] 세로 가운데/아래 셀: 첫 문단의 위 여백(저장 vpos 상한)이 내용 높이에 없어
             // 정렬이 그만큼 위로 쏠린다 — 정렬 계산에만 넣는다. Top 셀은 text_y_start 가 저장
             // vpos 를 품고, 저장 흐름을 믿는 셀은 stored_flow_extent 가 그 값을 품는다.
@@ -13414,6 +13500,8 @@ content_cell_y + pad_top + match cell.vertical_align {
                     effective_valign,
                     HorizontalCellVars {
                         cell_idx,
+                        first_para: fragment_para_range.map_or(0, |(start, _)| start),
+                        cut_of_rows,
                         r,
                         cell_y,
                         cell_h,
@@ -13443,6 +13531,11 @@ content_cell_y + pad_top + match cell.vertical_align {
                         split_terminal,
                     },
                 );
+                let is_last_part =
+                    split_terminal || row_filter.is_some_and(|(_, end)| cell_end_row <= end);
+                if cut_of_rows.is_some() && is_last_part {
+                    Self::show_text_below_its_cell(&mut cell_node, cell_y + cell_h);
+                }
                 if row_filter.is_none() && !single_row_fragment {
                     let space = text_y_start - content_cell_y - pad_top;
                     if !use_top_vpos_anchor {
@@ -15150,13 +15243,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         if nt.common.treat_as_char
             || nt.row_count < 2
             || !matches!(nt.layout_page_break(), TablePageBreak::RowBreak)
-            || (nt.cells.iter().any(|cell| cell.row_span != 1)
-                && !(reflow_host
-                    && nt
-                        .cells
-                        .iter()
-                        .flat_map(|cell| &cell.paragraphs)
-                        .all(crate::renderer::para_has_no_stored_line_segs)))
             || !(profile.hwp5_stored_pagination_layout() || profile.hwpx_stored_layout())
         {
             return None;

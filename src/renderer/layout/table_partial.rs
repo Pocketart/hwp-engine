@@ -3775,7 +3775,7 @@ impl LayoutEngine {
                             crate::renderer::composer::inline_shape_occupied_size_hu(shape).0,
                             self.dpi,
                         ),
-                        Control::Equation(eq) => hwpunit_to_px(
+                        Control::Equation(eq) if eq.common.treat_as_char => hwpunit_to_px(
                             crate::renderer::equation::inline_box::horizontal_metrics(eq)
                                 .occupied_width_hwp(),
                             self.dpi,
@@ -3802,7 +3802,7 @@ impl LayoutEngine {
                                     self.dpi,
                                 ),
                             ),
-                            Control::Equation(eq) => (
+                            Control::Equation(eq) if eq.common.treat_as_char => (
                                 true,
                                 hwpunit_to_px(
                                     crate::renderer::equation::inline_box::horizontal_metrics(eq)
@@ -4103,11 +4103,13 @@ impl LayoutEngine {
                                     self.dpi,
                                 ))
                             }
-                            Control::Equation(eq) => Some(hwpunit_to_px(
-                                crate::renderer::equation::inline_box::horizontal_metrics(eq)
-                                    .occupied_width_hwp(),
-                                self.dpi,
-                            )),
+                            Control::Equation(eq) if eq.common.treat_as_char => {
+                                Some(hwpunit_to_px(
+                                    crate::renderer::equation::inline_box::horizontal_metrics(eq)
+                                        .occupied_width_hwp(),
+                                    self.dpi,
+                                ))
+                            }
                             _ => None,
                         })
                         .map(|width| width.min(inner_area.width))
@@ -5287,6 +5289,23 @@ cell_y + pad_top + match cell.vertical_align {
                                             };
                                     }
                                     para_y += shape_flow_h;
+                                }
+                            }
+                            Control::Equation(_) | Control::Form(_)
+                                if crate::renderer::float_placement::floating_cell_object(ctrl)
+                                    .is_some() =>
+                            {
+                                // The part of the cell with the first line of the paragraph has the object.
+                                if owns_paragraph_entry && start_line == 0 {
+                                    self.layout_float_in_cell(
+                                        tree,
+                                        table_node,
+                                        &mut cell_node,
+                                        (section_index, para, ctrl_idx, Some(&cell_context)),
+                                        &inner_area,
+                                        [para_y_before_compose, para_y],
+                                        styles,
+                                    );
                                 }
                             }
                             Control::Equation(eq) => {

@@ -1,6 +1,7 @@
 //! HTML 표 파싱 + BorderFill 생성 + 이미지 파싱 관련 native 메서드
 
 use super::helpers::*;
+use super::html_table_place::TablePlace;
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
@@ -16,7 +17,7 @@ impl DocumentCore {
         depth: u32,
     ) {
         use crate::model::control::Control;
-        use crate::model::table::{Cell, Table, TablePageBreak};
+        use crate::model::table::{Cell, Table};
 
         // --- 1. HTML 파싱: 행/셀 구조 추출 ---
         let table_lower = table_html.to_lowercase();
@@ -252,9 +253,14 @@ impl DocumentCore {
         // --- 3. 셀 크기 계산 ---
         // 폭을 적지 않은 열은 놓일 폭에서 표 바깥 좌우 여백을 뺀 폭을 고루 나눈다.
         // 표 만들기(create_table)·쪽 폭에 맞추기(fit_table_to_page_native)와 같은 기준이다.
-        let outer_margin: i16 = 283; // 바깥 여백 ~1mm
+        // A paste into a cell gives no width of the container.
+        let place = TablePlace::of_tag(
+            &table_html[..table_html.find('>').map_or(table_html.len(), |end| end + 1)],
+            depth == 0 && container_width > 0,
+        );
+        let [margin_left, margin_right, margin_top, margin_bottom] = place.margins;
         let table_width = container_width
-            .saturating_sub(2 * outer_margin as u32)
+            .saturating_sub(margin_left.max(0) as u32 + margin_right.max(0) as u32)
             .max(1);
         let default_col_width = table_width / col_count as u32;
         let default_row_height: u32 = 1000;
@@ -553,6 +559,7 @@ impl DocumentCore {
             &self.resolve_render_styles(),
             self.dpi,
         );
+        self.put_cell_paragraphs_below_each_other(&mut cells);
 
         // 행 우선 순서로 정렬
         cells.sort_by(|a, b| a.row.cmp(&b.row).then(a.col.cmp(&b.col)));
@@ -561,12 +568,6 @@ impl DocumentCore {
         let total_width: u32 = col_widths.iter().sum();
         let total_height: u32 = row_heights.iter().sum();
 
-        // table.attr: 기존 문서의 표와 동일한 패턴 사용
-        // 0x082A2311 = treat_as_char | vert_rel_to=Para | horz_rel_to=Column |
-        //              allow_overlap | width_criterion | various layout flags
-        // 정상 HWP 파일의 모든 표에서 사용되는 표준값
-        let table_attr: u32 = 0x082A2311;
-
         // raw_ctrl_data: CommonObjAttr 전체 (attr 포함, parse_common_obj_attr 정합)
         // [0..4] attr, [4..8] vertical_offset, [8..12] horizontal_offset,
         // [12..16] width, [16..20] height, [20..24] z_order,
@@ -574,16 +575,20 @@ impl DocumentCore {
         // [28..30] margin.top, [30..32] margin.bottom,
         // [32..36] instance_id, [36..38] desc_len(=0)
         let mut raw_ctrl_data = vec![0u8; 38]; // 32(base) + 2(desc_len) + 4(extra)
-        raw_ctrl_data[common_obj_offsets::FLAGS].copy_from_slice(&table_attr.to_le_bytes());
+        raw_ctrl_data[common_obj_offsets::FLAGS].copy_from_slice(&place.flags.to_le_bytes());
+        raw_ctrl_data[common_obj_offsets::V_OFFSET]
+            .copy_from_slice(&place.vertical_offset.to_le_bytes());
+        raw_ctrl_data[common_obj_offsets::H_OFFSET]
+            .copy_from_slice(&place.horizontal_offset.to_le_bytes());
         raw_ctrl_data[common_obj_offsets::WIDTH].copy_from_slice(&total_width.to_le_bytes());
         raw_ctrl_data[common_obj_offsets::HEIGHT].copy_from_slice(&total_height.to_le_bytes());
         // 바깥 여백 (left, right, top, bottom)
-        raw_ctrl_data[common_obj_offsets::MARGIN_LEFT].copy_from_slice(&outer_margin.to_le_bytes());
+        raw_ctrl_data[common_obj_offsets::MARGIN_LEFT].copy_from_slice(&margin_left.to_le_bytes());
         raw_ctrl_data[common_obj_offsets::MARGIN_RIGHT]
-            .copy_from_slice(&outer_margin.to_le_bytes());
-        raw_ctrl_data[common_obj_offsets::MARGIN_TOP].copy_from_slice(&outer_margin.to_le_bytes());
+            .copy_from_slice(&margin_right.to_le_bytes());
+        raw_ctrl_data[common_obj_offsets::MARGIN_TOP].copy_from_slice(&margin_top.to_le_bytes());
         raw_ctrl_data[common_obj_offsets::MARGIN_BOTTOM]
-            .copy_from_slice(&outer_margin.to_le_bytes());
+            .copy_from_slice(&margin_bottom.to_le_bytes());
         // [32..36] instance_id — 공용 할당기로 받은 고유 개체 id.
         //
         // [#7231] 종전에는 행·열 수와 셀 수·전체 폭·높이로 만든 해시를 썼다. 크기가 같은
@@ -626,7 +631,7 @@ impl DocumentCore {
         let tbl_rec_attr: u32 = 0x04000006; // bit 1(셀분리금지) + bit 2 + bit 26
 
         let mut table = Table {
-            attr: table_attr,
+            attr: place.flags,
             row_count,
             col_count,
             cell_spacing: 0,
@@ -636,16 +641,16 @@ impl DocumentCore {
             zones: Vec::new(),
             cells,
             cell_grid: Vec::new(),
-            page_break: TablePageBreak::None,
+            page_break: place.page_break,
             repeat_header: has_header_row,
             caption: None,
             // 하나의 바이너리 속성을 같은 parser로 해소한다. HWP5 raw에는
             // flowWithText가 있는데 HWPX common에는 없는 상태를 만들지 않는다.
             common: crate::parser::control::parse_common_obj_attr(&raw_ctrl_data),
-            outer_margin_left: outer_margin,
-            outer_margin_right: outer_margin,
-            outer_margin_top: outer_margin,
-            outer_margin_bottom: outer_margin,
+            outer_margin_left: margin_left,
+            outer_margin_right: margin_right,
+            outer_margin_top: margin_top,
+            outer_margin_bottom: margin_bottom,
             raw_ctrl_data,
             raw_ctrl_seal: None,
             raw_table_record_attr: tbl_rec_attr,
@@ -684,6 +689,15 @@ impl DocumentCore {
         // [6..10] instance_id=0x80000000
         table_raw_header_extra[6..10].copy_from_slice(&0x80000000u32.to_le_bytes());
 
+        // The line of the paragraph is as high as the table only if the table is a letter of it.
+        let line_height = if table.common.treat_as_char {
+            total_height.min(i32::MAX as u32) as i32
+        } else {
+            let shapes = &self.document.doc_info.char_shapes;
+            shapes
+                .get(default_char_shape_id as usize)
+                .map_or(1000, |shape| shape.base_size.max(400))
+        };
         let table_para = Paragraph {
             text: String::new(),
             char_count: 9, // 확장 제어문자(8 code units) + 문단끝(1 code unit)
@@ -695,9 +709,9 @@ impl DocumentCore {
             }],
             line_segs: vec![crate::model::paragraph::LineSeg {
                 text_start: 0,
-                line_height: total_height.min(i32::MAX as u32) as i32,
-                text_height: total_height.min(i32::MAX as u32) as i32,
-                baseline_distance: (total_height as f64 * 0.85).min(i32::MAX as f64) as i32,
+                line_height,
+                text_height: line_height,
+                baseline_distance: (f64::from(line_height) * 0.85) as i32,
                 line_spacing: 600,
                 segment_width: total_width.min(i32::MAX as u32) as i32,
                 tag: crate::model::paragraph::LineSeg::TAG_SINGLE_SEGMENT_LINE,

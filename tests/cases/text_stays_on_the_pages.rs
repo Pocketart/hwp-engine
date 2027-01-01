@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lost_letters::{hidden, make, more, places, where_hidden, Edit};
+use lost_letters::{hidden, make, more, out_of_sight, places, where_hidden, Edit};
 use rhwp::DocumentCore;
 
 #[path = "../../measure/lost_letters.rs"]
@@ -27,6 +27,22 @@ fn check(path: &str, edit: Edit, (s, p): (usize, usize), cells: &[(usize, usize,
     let lost = more(&before, &hidden(&doc, true));
     let places = where_hidden(&doc);
     assert_eq!(lost, 0, "{path} {edit:?} {s} {p} {cells:?}: {places:?}");
+}
+
+/// The same, with empty lines before the first paragraph without an object. They move all text below them.
+fn check_below_empty_lines(path: &str, lines: usize) {
+    let mut doc = open(path);
+    let before = hidden(&doc, true);
+    let paragraphs = &doc.document().sections[0].paragraphs;
+    let first = paragraphs
+        .iter()
+        .position(|para| para.controls.is_empty())
+        .unwrap();
+    for _ in 0..lines {
+        doc.split_paragraph_native(0, first, 0, None).unwrap();
+    }
+    let lost = more(&before, &hidden(&doc, true));
+    assert_eq!(lost, 0, "{path}: {:?}", out_of_sight(&doc));
 }
 
 /// The layout gave no place to the text of a paragraph with a table, when the paragraph got other lines.
@@ -101,6 +117,12 @@ fn text_that_moves_into_a_cell() {
     doc.copy_selection_native(0, 10, 0, 13, 2).unwrap();
     doc.paste_internal_in_cell_native(0, 0, 2, 1, 0, 0).unwrap();
     assert_eq!(more(&before, &hidden(&doc, true)), 0);
+}
+
+/// A row with 142 px stayed on a landscape page that had space for 6 px.
+#[test]
+fn a_row_at_the_end_of_a_landscape_page() {
+    check_below_empty_lines("samples/hwpctl_ParameterSetID_Item_v1.2.hwp", 14);
 }
 
 /// Longer documents need too much time. `edits lost` also reads them.

@@ -396,6 +396,13 @@ pub struct DocumentCore {
     pub(crate) measured_tables: Vec<Vec<MeasuredTable>>,
     /// True for a section that needs new pages.
     pub(crate) dirty_sections: Vec<bool>,
+    /// The last page of a section with balanced columns, and the height (px) of its columns.
+    pub(crate) balanced_pages: HashMap<usize, (usize, f64)>,
+    /// The sections in which the layout decides the column of each line, and not the file. `prepare_columns` sets them.
+    /// True for balanced columns with column breaks.
+    pub(crate) own_columns: HashMap<usize, bool>,
+    /// The sections whose layout folds each line at the width of its column. `prepare_columns` sets them.
+    pub(crate) column_widths: HashMap<usize, Arc<crate::renderer::column_widths::ColumnWidths>>,
     /// The alignment of the text in new documents and new objects. It is left. `None`: as Hancom's program does it.
     pub(crate) new_text_alignment: Option<crate::model::style::Alignment>,
     /// The section of an edit that cannot move text, while this edit runs.
@@ -904,6 +911,9 @@ impl DocumentCore {
             print_job_context: None,
             measured_tables: Vec::new(),
             dirty_sections: Vec::new(),
+            balanced_pages: HashMap::new(),
+            own_columns: HashMap::new(),
+            column_widths: HashMap::new(),
             new_text_alignment: Some(crate::model::style::Alignment::Left),
             paint_only_section: None,
             restores_snapshot: false,

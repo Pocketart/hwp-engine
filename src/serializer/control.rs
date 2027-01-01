@@ -401,6 +401,10 @@ fn field_parameter_loss_warning(field: &Field) -> Option<String> {
         .items
         .iter()
         .filter(|p| !matches!(parameter_name(p), Some("Command") | Some("Number")))
+        .filter(|p| {
+            parameter_name(p) != Some("Prop")
+                || field.parameters.property() != Some(field.extra_properties)
+        })
         .map(|p| parameter_name(p).unwrap_or("<이름 없음>").to_string())
         .collect();
     if lost.is_empty() {

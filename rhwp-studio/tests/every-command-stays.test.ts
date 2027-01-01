@@ -48,11 +48,6 @@ const OLD_PAGE: Record<string, string> = {
     toolbox-format zoom-100 zoom-125 zoom-150 zoom-200 zoom-300 zoom-50 zoom-500 zoom-75 zoom-dialog
     zoom-fit-page zoom-fit-width zoom-in zoom-out`,
 };
-/**
- * These two gave equal columns in place of a narrow and a wide one, because the engine has no width for each column.
- * They stay away until it has one.
- */
-const WRONG = ['page:col-left', 'page:col-right'];
 /** One command of the menus does the work of these: the dialog has the 66 old entries for headers and footers. */
 const REPLACED: Record<string, string> = {
   'page:apply-hf-template': 'page:header-footer',
@@ -72,12 +67,12 @@ test('each command of the old page is in a menu', () => {
     ...OLD_FORMATS.split(' ').map((name) => `format:${name}`),
   ];
   assert.equal(new Set(old).size, 153 + 8 /* bold, italic and underline are in both */, 'the list of the old page is complete');
-  assert.deepEqual(old.filter((id) => !now.has(REPLACED[id] ?? id) && !WRONG.includes(id)), []);
+  assert.deepEqual(old.filter((id) => !now.has(REPLACED[id] ?? id)), []);
 });
 
 test('each command of the page exists', () => {
   const folder = join(root, 'src/command/commands');
-  const files = [...readdirSync(folder).map((file) => join(folder, file)), join(root, 'src/view/window-parts.ts')];
+  const files = [...readdirSync(folder).map((file) => join(folder, file)), join(root, 'src/view/window-parts.ts'), join(root, 'src/command/columns.ts')];
   const source = files.map((file) => readFileSync(file, 'utf8')).join('\n');
   const missing = [...commandsOf(html)].filter((id) => {
     const [group, name] = id.split(':');
@@ -99,5 +94,6 @@ test('the menus have the order and the names of Hancom, and each command is in o
   const titles = Array.from(menus.matchAll(/class="menu-title"[^>]*>([^<]+)</g), (match) => match[1]);
   assert.deepEqual(titles, ['파일', '편집', '보기', '입력', '서식', '쪽', '보안', '도구', '표', '도움말']);
   const found = Array.from(menus.matchAll(/data-cmd="([^"]+)"/g), (match) => match[1]);
-  assert.deepEqual(found.filter((id, index) => found.indexOf(id) !== index), []);
+  // Hancom's program has the name of the file below 상용구 and below 날짜/시간/파일 이름.
+  assert.deepEqual(found.filter((id, index) => found.indexOf(id) !== index), ['insert:file-name']);
 });

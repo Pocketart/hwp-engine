@@ -1,5 +1,6 @@
 //! 저장 간격이 정하는 쪽 테두리 중심과 물리 선 묶음의 기하를 분리한다.
 use crate::model::page::{PageBorderBasis, PageBorderFill};
+use crate::model::style::BorderLineType;
 use crate::renderer::{
     hwpunit_to_px,
     page_layout::{LayoutRect, PageLayoutInfo},
@@ -14,6 +15,39 @@ pub(crate) fn double_line_parts(declared_width: f64) -> [(f64, f64); 2] {
     let stroke = (declared_width / (4.0 * grid)).round().max(1.0) * grid;
     let offset = stroke * 1.5;
     [(-offset, stroke), (offset, stroke)]
+}
+
+/// The lines of a border that has more than one: the distance of each one from the centre, and its width.
+pub(crate) fn strands(line_type: BorderLineType, width: f64) -> Option<Vec<(f64, f64)>> {
+    let two = || {
+        let total = width.max(3.0);
+        let (thin, thick, gap) = (
+            (total * 0.2).max(0.4),
+            (total * 0.4).max(0.6),
+            (total * 0.4).max(1.0),
+        );
+        (((gap + thin) / 2.0, thin), ((gap + thick) / 2.0, thick))
+    };
+    Some(match line_type {
+        BorderLineType::Double => double_line_parts(width).to_vec(),
+        BorderLineType::ThinThickDouble => {
+            let ((thin_offset, thin), (thick_offset, thick)) = two();
+            vec![(-thin_offset, thin), (thick_offset, thick)]
+        }
+        BorderLineType::ThickThinDouble => {
+            let ((thin_offset, thin), (thick_offset, thick)) = two();
+            vec![(-thick_offset, thick), (thin_offset, thin)]
+        }
+        BorderLineType::ThinThickThinTriple => {
+            let total = width.max(4.0);
+            let thin = (total * 0.15).max(0.4);
+            let thick = (total * 0.3).max(0.6);
+            let gap = (total * 0.15).max(0.8);
+            let outer = thick / 2.0 + gap + thin / 2.0;
+            vec![(-outer, thin), (0.0, thick), (outer, thin)]
+        }
+        _ => return None,
+    })
 }
 
 /// 선 묶음 중심의 박스. 선의 굵기와 인쇄 잉크 범위는 저장 간격을 바꾸지 않는다.

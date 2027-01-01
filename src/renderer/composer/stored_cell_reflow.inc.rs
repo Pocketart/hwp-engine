@@ -92,6 +92,7 @@ pub(crate) fn recompose_stored_lines_in_frame_with_known_square_band_with_storag
                     && (line_breaking::supports_tac_table_band_frame_controls(para)
                         || line_breaking::is_footnote_text_host(para))))
             && crate::renderer::para_has_no_stored_line_segs(para)
+            && !stored_row_fragments::has_lines_of_next_column(para)
         {
             let mut body = storage.clone_paragraph(para)?;
             body.replace_line_segs(Vec::new());

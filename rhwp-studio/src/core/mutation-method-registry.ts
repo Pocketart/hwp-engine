@@ -20,11 +20,11 @@
 /** 문서 IR(직렬화 결과)을 바꾸는 WasmBridge 공개 메서드 전수. */
 export const MUTATING_METHODS: readonly string[] = [
   // 쪽/구역/다단
-  'setPageDef', 'setPageMargin', 'setSectionDef', 'setSectionDefAll', 'setPageBorderFill', 'setColumnDef',
+  'setPageDef', 'setPageMargin', 'setSectionDef', 'setSectionDefAll', 'setPageBorderFill', 'setColumnDef', 'setColumnLayout',
   // 본문 텍스트/문단
   'insertText', 'insertTextLogical', 'replaceBodyTextLocal', 'deleteText', 'deleteRange', 'splitParagraph', 'mergeParagraph',
-  'insertPageBreak', 'insertColumnBreak', 'insertNewNumber', 'setNumberingRestart',
-  'insertColumnBreakByPath', 'insertNewNumberByPath', // #9747 표 셀(중첩 포함) 문단
+  'insertPageBreak', 'insertColumnBreak', 'insertNewNumberOfKind', 'setNumberingRestart',
+  'insertColumnBreakByPath',
   // 셀 텍스트/문단
   'insertTextInCell', 'insertTextInCellDeferredPagination', 'deleteTextInCell',
   'deleteTextInCellDeferredPagination', 'replaceTextInCellDeferredPagination',
@@ -89,7 +89,7 @@ export const MUTATING_METHODS: readonly string[] = [
   'setFieldValue', 'setFieldValueByName', 'removeFieldAt', 'insertClickHereField',
   'updateClickHereProps', 'setFormValue', 'setFormValueInCell', 'applyFormActionUpdates',
   'replaceText', 'replaceOne', 'replaceAll', 'replaceAllInNotesHeaders',
-  'addBookmark', 'deleteBookmark', 'renameBookmark',
+  'addBookmark', 'addBookmarkIn', 'deleteBookmark', 'renameBookmark', 'addCodeField', 'setMemoShape',
   'createTableOfContents', 'updateTableOfContents', 'insertCrossReference', 'updateCrossReferences',
   // lineseg 재계산 (#177 — 저장 lineseg 를 실제로 변경)
   'reflowLinesegs',

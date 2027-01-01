@@ -474,6 +474,16 @@ impl ParameterList {
         self.items.is_empty()
     }
 
+    /// The value of `Prop`. HWP has it as one byte after the properties of the field.
+    pub fn property(&self) -> Option<u8> {
+        self.items.iter().find_map(|item| match item {
+            Parameter::Integer { name, value } if name.as_deref() == Some("Prop") => {
+                u8::try_from(*value).ok()
+            }
+            _ => None,
+        })
+    }
+
     /// 캐노니컬 텍스트 형태로 직렬화한다(`<hp:{tag} cnt="N" name="...">...</hp:{tag}>`).
     ///
     /// 이 텍스트 형태는 HWPX 직렬화기와 HWP5 CTRL_DATA 보존(#4396) 양쪽이 공유하는

@@ -239,7 +239,15 @@
                 <div class="md-item" data-cmd="insert:note-close"><span class="md-icon icon-close"></span><span class="md-label" data-i18n="menu.insert.closeNote">주석 닫기</span></div>
               </div>
             </div>
-            <div class="md-item disabled" data-cmd="insert:date-text"><span class="md-label" data-i18n="command.insert.dateText.label">날짜/시간 문자열</span></div>
+            <div class="md-sub">
+              <span class="md-label" data-i18n="menu.insert.dateTimeFile">날짜/시간/파일 이름</span><span class="md-arrow">▶</span>
+              <div class="md-sub-panel">
+                <div class="md-item disabled" data-cmd="insert:date-text"><span class="md-label" data-i18n="command.insert.dateText.label">날짜/시간 문자열</span></div>
+                <div class="md-item disabled" data-cmd="insert:date-code"><span class="md-label" data-i18n="command.insert.dateCode.label">날짜/시간 코드</span></div>
+                <div class="md-sep"></div>
+                <div class="md-item disabled" data-cmd="insert:file-name"><span class="md-label" data-i18n="menu.insert.fileName">파일 이름 넣기</span></div>
+              </div>
+            </div>
             <div class="md-item disabled" data-cmd="insert:ruby"><span class="md-label" data-i18n="command.insert.ruby.label">덧말 넣기...</span></div>
             <div class="md-sep"></div>
             <div class="md-item" data-cmd="insert:symbols"><span class="md-icon icon-symbols"></span><span class="md-label" data-i18n="command.insert.symbols.label">문자표...</span></div>
@@ -249,6 +257,7 @@
               <div class="md-sub-panel">
                 <div class="md-item disabled" data-cmd="insert:memo-here"><span class="md-icon icon-comment"></span><span class="md-label" data-i18n="command.insert.comment.label">새 메모</span></div>
                 <div class="md-item disabled" data-cmd="insert:comment"><span class="md-icon icon-comment"></span><span class="md-label" data-i18n="dialog.memo.viewList">메모 내용 보기</span></div>
+                <div class="md-item disabled" data-cmd="insert:memo-shape"><span class="md-label" data-i18n="command.insert.memoShape.label">메모 모양...</span></div>
               </div>
             </div>
             <div class="md-item" data-cmd="insert:bookmark"><span class="md-icon icon-bookmark"></span><span class="md-label" data-i18n="command.insert.bookmark.label">책갈피...</span></div>
@@ -373,6 +382,8 @@
                 <div class="md-item" data-cmd="page:col-1"><span class="md-label" data-i18n="command.page.col1.label">하나</span></div>
                 <div class="md-item" data-cmd="page:col-2"><span class="md-label" data-i18n="command.page.col2.label">둘</span></div>
                 <div class="md-item" data-cmd="page:col-3"><span class="md-label" data-i18n="command.page.col3.label">셋</span></div>
+                <div class="md-item" data-cmd="page:col-left"><span class="md-label" data-i18n="command.page.colLeft.label">왼쪽</span></div>
+                <div class="md-item" data-cmd="page:col-right"><span class="md-label" data-i18n="command.page.colRight.label">오른쪽</span></div>
                 <div class="md-sep"></div>
                 <div class="md-item disabled" data-cmd="page:col-settings"><span class="md-label" data-i18n="command.page.colSettings.label">단 설정...</span></div>
               </div>
@@ -659,6 +670,8 @@
               <button type="button" class="dd-item" data-cmd="page:col-1" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-1" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.col1.label">하나</span></button>
               <button type="button" class="dd-item" data-cmd="page:col-2" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-2" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.col2.label">둘</span></button>
               <button type="button" class="dd-item" data-cmd="page:col-3" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-3" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.col3.label">셋</span></button>
+              <button type="button" class="dd-item" data-cmd="page:col-left" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-left" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.colLeft.label">왼쪽</span></button>
+              <button type="button" class="dd-item" data-cmd="page:col-right" data-closes role="menuitemradio" aria-checked="false"><span class="icon icon-columns-right" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.colRight.label">오른쪽</span></button>
               <div class="dd-sep" role="separator"></div>
               <button type="button" class="dd-item" data-cmd="page:col-settings" data-closes role="menuitem"><span class="icon icon-obj-props" aria-hidden="true"></span><span class="dd-label" data-i18n="command.page.colSettings.label">단 설정...</span></button>
             </div>

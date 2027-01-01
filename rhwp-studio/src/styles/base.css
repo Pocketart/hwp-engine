@@ -30,6 +30,9 @@
   --ui-note-text: #444444;
   --ui-memo-bg: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-ink) 7%);
   --ui-memo-active: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-ink) 17%);
+  /* The part of the color of the document in a comment */
+  --ui-memo-share: 100%;
+  --ui-memo-line-share: 100%;
   --ui-find-mark: #fde68a;
   --ui-warning-bg: #fffbea;
   --ui-warning-border: #f0d060;
@@ -180,6 +183,8 @@
   --ui-note-text: #dcdcdc;
   --ui-memo-bg: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-guide) 6%);
   --ui-memo-active: color-mix(in srgb, var(--ui-note-bg), var(--doc-memo-guide) 16%);
+  --ui-memo-share: 14%;
+  --ui-memo-line-share: 45%;
   --doc-memo-guide: #709967;
   --ui-find-mark: #6b5518;
   --ui-warning-bg: #433b1d;

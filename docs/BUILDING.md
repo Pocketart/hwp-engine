@@ -73,9 +73,10 @@ node scripts/writing.mjs                               # the documents, see WRIT
 - `the_page_counts_of_hancom_for_mac` compares page counts with files that HWP for Mac made. If a repair changes a count, the
   test shows the lines to change in `tests/fixtures/hancom_mac/known_faults.tsv`. `tools/hancom_mac/export.sh` makes more files on a
   Mac. They contain the login name of the person who made them, so replace it before you commit them.
-- `the_public_documents_match_hancom` compares the documents of `samples/public` and `samples/stress` with PDFs that HWP for
-  Mac made: the pages, the lines on each page, and the pages after a save. The first command below adds the documents of a
-  folder to `samples/public`. With `--stress` it adds them to `samples/stress`, which is for documents that load the engine.
+- `the_public_documents_match_hancom` compares the documents of `samples/public`, `samples/stress` and `samples/functions`
+  with PDFs that HWP for Mac made: the pages, the lines on each page, and the pages after a save. The first command below
+  adds the documents of a folder to `samples/public`. With `--stress` it adds them to `samples/stress`, which is for
+  documents that load the engine. With `--functions` it adds them to `samples/functions`, for documents that show one function.
   It corrects Korean file names from a Mac and removes your login name from the files. Then run the test, and copy the new rows:
 
   ```bash
@@ -172,7 +173,8 @@ python3 measure/layout.py --engine rhwp=OLD/target/release/rhwp --engine fork=ta
 ```
 
 The top of the script says how it selects the documents. All builds use the fonts of the computer. `--public` measures the
-documents of `samples/public` instead, and shows a row for each document. `--stress` does this with `samples/stress`.
+documents of `samples/public` instead, and shows a row for each document. `--stress` does this with `samples/stress`, and
+`--functions` with `samples/functions`.
 
 **Files**: this tool opens each document, saves it as HWP and as HWPX, and opens the saved files again. `check` writes one line for
 each document, with a hash of its pages, its content and each part of the saved files. Two builds that write the same lines open

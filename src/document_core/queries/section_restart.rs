@@ -78,6 +78,7 @@ struct SectionPoints {
     interval: usize,
     columns: ColumnDef,
     projected: bool,
+    balanced: Option<(usize, f64)>,
 }
 
 impl SectionPoints {
@@ -90,6 +91,7 @@ impl SectionPoints {
             interval: FIRST_INTERVAL,
             columns: input.column_def.clone(),
             projected,
+            balanced: None,
         }
     }
 
@@ -122,7 +124,9 @@ impl SectionPoints {
         let shared = self.shared.split_off(common);
         let passed: Vec<_> = input.paragraphs.iter().map(Passed::of).collect();
         let old_passed = std::mem::replace(&mut self.passed, passed);
-        let rest = self.end.take().and_then(|end| {
+        // The height of the balanced columns belongs to a page after the edit.
+        let same_balance = self.balanced == engine.balanced_page();
+        let rest = self.end.take().filter(|_| same_balance).and_then(|end| {
             let (count, old_count) = (input.paragraphs.len(), end.at.next_paragraph());
             let old_end = old_count.checked_sub(count.checked_sub(change.end)?)?;
             let mut points = after;
@@ -257,6 +261,7 @@ impl Rest {
         let mut searches = paragraphs.searches.iter().zip(self.same_answers);
         // A rule can ask if this is the first page.
         if new_count.pages == 0
+            || (engine.balanced_page().is_some() && moved.pages() != 0)
             || paragraphs.first < self.old_end
             || searches.any(|(first, same)| *first < self.old_end && !same)
             || used.changed < old_count.pages
@@ -334,12 +339,14 @@ impl SectionRestarts {
             return engine.run_layout_input_with_storage(input, notes, storage);
         }
         let old = (self.0[section].points.take())
-            .filter(|kept| kept.projected == projected && kept.columns == *input.column_def);
+            .filter(|kept| kept.projected == projected && kept.columns == *input.column_def)
+            .filter(|_| !engine.balances_bands());
         let mut cursor = engine.begin_section_layout(input, storage)?;
         let (mut kept, resumed, mut rest) = match (old, change) {
             (Some(old), Some(change)) => old.start_again(engine, input, &cursor, change),
             _ => (SectionPoints::new(input, projected), None, None),
         };
+        kept.balanced = engine.balanced_page();
         if let Some(resumed) = resumed {
             cursor = resumed;
         }

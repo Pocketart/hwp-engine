@@ -104,7 +104,7 @@ impl DocumentCore {
         }
         let insert_idx = insert_point_bookmark(paragraph, offset, name, None);
         self.shift_active_field(place, insert_idx, true);
-        self.bookmark_edited(place);
+        self.bookmark_edited(place, place.para);
         Ok(r#"{"ok":true}"#.to_string())
     }
 
@@ -121,7 +121,92 @@ impl DocumentCore {
         if let Some(error) = self.bookmark_name_error(name, None) {
             return Ok(error);
         }
+        let field = Field {
+            field_type: FieldType::Bookmark,
+            ctrl_id: tags::FIELD_BOOKMARK,
+            ctrl_data_name: Some(name.to_string()),
+            // 한컴 12.30 저장본처럼 수정됨 표식(dirty)과 매개변수 Prop=2를 둔다.
+            properties: 1 << 15,
+            extra_properties: 2,
+            parameters: ParameterList {
+                name: Some(String::new()),
+                items: vec![Parameter::Integer {
+                    name: Some("Prop".into()),
+                    value: 2,
+                }],
+            },
+            ..Default::default()
+        };
+        self.wrap_in_field(place, start, end_para, end, field)
+    }
+
+    /// `addCodeField`: makes the text from `start` to `end` of one paragraph a code that Hancom's program writes
+    /// again when it opens the document. `kind` is `date` or `fileName`. The fields are those of HWP 12.30.
+    pub fn add_code_field_native(
+        &mut self,
+        place: &BookmarkPlace,
+        start: usize,
+        end: usize,
+        kind: &str,
+    ) -> Result<String, HwpError> {
+        let text = |name: &str, value: &str| Parameter::String {
+            name: Some(name.into()),
+            value: value.into(),
+            preserve_space: false,
+        };
+        let (field_type, ctrl_id, command, more) = match kind {
+            "date" => (
+                FieldType::Date,
+                tags::FIELD_DATE,
+                ":1년 2월 3일",
+                vec![
+                    text("DateNation", "KOR"),
+                    text("DateFormat", "YYYY년 M월 D일"),
+                ],
+            ),
+            "fileName" => (
+                FieldType::Path,
+                tags::FIELD_PATH,
+                "$F",
+                vec![text("Format", "$F")],
+            ),
+            _ => return Err(invalid("모르는 코드 종류입니다")),
+        };
+        let mut items = vec![
+            Parameter::Integer {
+                name: Some("Prop".into()),
+                value: 8,
+            },
+            text("Command", command),
+        ];
+        items.extend(more);
+        let field = Field {
+            field_type,
+            ctrl_id,
+            command: command.into(),
+            extra_properties: 8,
+            parameters: ParameterList {
+                name: Some(String::new()),
+                items,
+            },
+            ..Default::default()
+        };
+        let last = place.cell_path.last().map_or(place.para, |entry| entry.2);
+        self.wrap_in_field(place, start, last, end, field)
+    }
+
+    /// Puts the text from `start` of the paragraph to `end` of the paragraph `end_para` of the same list in `field`.
+    fn wrap_in_field(
+        &mut self,
+        place: &BookmarkPlace,
+        start: usize,
+        end_para: usize,
+        end: usize,
+        mut field: Field,
+    ) -> Result<String, HwpError> {
         let field_id = self.next_click_here_field_id();
+        field.field_id = field_id;
+        let begin_ctrl_id = field.ctrl_id;
         let (list, idx) = self.bookmark_list_mut(place)?;
         let lengths = |p: &Paragraph| p.text.chars().count();
         if idx >= list.len() || end_para >= list.len() {
@@ -152,22 +237,6 @@ impl DocumentCore {
                     .to_string(),
             );
         }
-        let field = Field {
-            field_type: FieldType::Bookmark,
-            ctrl_id: tags::FIELD_BOOKMARK,
-            field_id,
-            ctrl_data_name: Some(name.to_string()),
-            // 한컴 12.30 저장본처럼 수정됨 표식(dirty)과 매개변수 Prop=2를 둔다.
-            properties: 1 << 15,
-            parameters: ParameterList {
-                name: Some(String::new()),
-                items: vec![Parameter::Integer {
-                    name: Some("Prop".into()),
-                    value: 2,
-                }],
-            },
-            ..Default::default()
-        };
         let paragraph = &mut list[idx];
         let positions = find_control_text_positions(paragraph);
         let insert_idx = find_control_insert_index(paragraph, start);
@@ -212,14 +281,14 @@ impl DocumentCore {
                 OrphanFieldEnd {
                     char_idx: end,
                     begin_id_ref: field_id,
-                    begin_ctrl_id: tags::FIELD_BOOKMARK,
+                    begin_ctrl_id,
                     ..Default::default()
                 },
             );
             last.invalidate_layout_inputs();
         }
         self.shift_active_field(place, insert_idx, true);
-        self.bookmark_edited(place);
+        self.bookmark_edited(place, end_para);
         Ok(r#"{"ok":true}"#.to_string())
     }
 
@@ -254,7 +323,7 @@ impl DocumentCore {
                 return Ok(r#"{"ok":false,"error":"해당 컨트롤이 책갈피가 아닙니다."}"#.to_string())
             }
         }
-        self.bookmark_edited(place);
+        self.bookmark_edited(place, place.para);
         Ok(r#"{"ok":true}"#.to_string())
     }
 
@@ -266,6 +335,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         let (list, idx) = self.bookmark_list_mut(place)?;
         let paragraph = list.get(idx).ok_or_else(|| invalid("문단 범위 초과"))?;
+        let mut last = idx;
         match paragraph.controls.get(ctrl_idx) {
             Some(Control::Bookmark(_)) => remove_point_bookmark(&mut list[idx], ctrl_idx)?,
             Some(Control::Field(field)) if field.field_type == FieldType::Bookmark => {
@@ -281,6 +351,7 @@ impl DocumentCore {
                         .then(|| orphan_end_of(list, idx, field_id))
                         .flatten()
                         .ok_or_else(|| invalid("블록 책갈피의 끝을 찾을 수 없습니다"))?;
+                    last = end.0;
                     let ok = list[idx].remove_unclosed_field_begin(ctrl_idx);
                     if ok {
                         list[end.0].remove_orphan_field_end(end.1);
@@ -297,7 +368,7 @@ impl DocumentCore {
             }
         }
         self.shift_active_field(place, ctrl_idx, false);
-        self.bookmark_edited(place);
+        self.bookmark_edited(place, last);
         Ok(r#"{"ok":true}"#.to_string())
     }
 
@@ -430,27 +501,34 @@ impl DocumentCore {
         }
     }
 
-    /// 책갈피 편집 뒤 저장 원본을 버리고 다시 조판한다.
-    pub(crate) fn bookmark_edited(&mut self, place: &BookmarkPlace) {
+    /// Drops the saved source after an edit of a bookmark, and composes the changed paragraphs again. `last` is the
+    /// last changed paragraph of the list with the bookmark.
+    pub(crate) fn bookmark_edited(&mut self, place: &BookmarkPlace, last: usize) {
         let section = place.section;
+        let mut changed = place.para..=place.para;
         match place.header_footer {
             Some(hf) if master_page_slot(hf.apply_to).is_some() => {
                 self.sync_section_def_controls_from_section(section);
+                // The section definition is in the first paragraph.
+                changed = 0..=0;
             }
             Some(hf) => {
                 if let Ok((host, path)) = self.header_footer_path(place, hf) {
+                    changed = host..=host;
                     self.mark_cell_control_dirty(section, host, path[0].0);
                 }
             }
             None => {
                 if let Some(&(control, _, _)) = place.cell_path.first() {
                     self.mark_cell_control_dirty(section, place.para, control);
+                } else {
+                    changed = place.para..=last;
                 }
             }
         }
         // 원본 스트림 무효화 — 비우지 않으면 저장기가 원본 바이트를 그대로 내 편집이 사라진다.
         self.document.sections[section].raw_stream = None;
-        self.recompose_section(section);
+        self.recompose_paragraphs(section, changed);
     }
 
     /// 책갈피 추가

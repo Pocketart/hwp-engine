@@ -1,4 +1,4 @@
-//! Compares the documents of `samples/public` and `samples/stress` with the PDFs that HWP for Mac made from them.
+//! Compares the documents of `samples/public`, `samples/stress` and `samples/functions` with the PDFs that HWP for Mac made from them.
 //!
 //! `measure/add_document.py` adds a document. It writes the lines of the PDF to `tests/fixtures/public/NAME.txt`, so this
 //! test reads no PDF. `NAME.hwp` and `NAME.hwpx` are the same document and have one PDF. A line is on the correct page if
@@ -7,7 +7,8 @@
 //!
 //! `results.tsv` has one row for each document. If a number changes, the test fails and writes the new rows to
 //! `output/public-results.tsv`. If a row is worse, find out why before you replace the old one. For the documents of
-//! `samples/stress`, the folder and the file have `stress` in place of `public`.
+//! `samples/stress`, the folder and the file have `stress` in place of `public`. The same is true for `functions`: each of
+//! these small documents shows one function of Hancom's program, such as columns of different widths.
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::DocumentCore;
@@ -79,6 +80,11 @@ fn the_pages_and_lines_are_those_of_hancom() {
 #[test]
 fn the_pages_and_lines_of_large_documents_are_those_of_hancom() {
     compare("stress");
+}
+
+#[test]
+fn the_pages_and_lines_of_each_function_are_those_of_hancom() {
+    compare("functions");
 }
 
 fn compare(group: &str) {

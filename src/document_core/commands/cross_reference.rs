@@ -721,7 +721,7 @@ impl DocumentCore {
             if let Some(header) = header {
                 // The paragraphs of a master page keep their lines.
                 let Ok((host, path)) = self.header_footer_path(place, header) else {
-                    self.bookmark_edited(place);
+                    self.bookmark_edited(place, place.para);
                     continue;
                 };
                 list = BookmarkPlace {

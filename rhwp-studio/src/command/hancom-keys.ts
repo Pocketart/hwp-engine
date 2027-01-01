@@ -57,7 +57,7 @@ const NEW: Readonly<Record<string, string>> = {
 export const CHORD_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   n: NEW,
   m: NEW,
-  k: { h: 'insert:hyperlink', b: 'insert:bookmark', n: 'format:para-num-shape', e: 'insert:field', d: 'insert:date-text' },
+  k: { h: 'insert:hyperlink', b: 'insert:bookmark', n: 'format:para-num-shape', e: 'insert:field', d: 'insert:date-text', c: 'insert:date-code' },
   g: { c: 'view:ctrl-mark', t: 'view:para-mark', p: 'view:zoom-fit-page', w: 'view:zoom-fit-width', q: 'view:zoom-100', z: 'view:full-screen' },
   q: { i: 'file:document-info', f: 'edit:find', a: 'edit:find-replace', l: 'edit:find-previous' },
   /** With Alt instead of Control. */

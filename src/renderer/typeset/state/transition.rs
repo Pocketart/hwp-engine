@@ -149,6 +149,9 @@ impl TypesetState {
                 current_column_wrap_around_paras: Vec::new(),
                 current_column_wrap_anchors: std::collections::HashMap::new(),
                 current_zone_column_type: column_type,
+                balanced_page: None,
+                own_columns: false,
+                balanced_band: None,
                 current_zone_design_spacing_px: 0.0,
                 current_zone_plain_text: false,
                 vpos_page_base: None,
@@ -314,6 +317,40 @@ impl TypesetState {
         available
     }
 
+    pub(in crate::renderer::typeset) fn balance_page(&mut self, page: Option<(usize, f64)>) {
+        self.data.balanced_page = page;
+    }
+
+    pub(in crate::renderer::typeset) fn set_own_columns(&mut self, own: bool) {
+        self.data.own_columns = own;
+    }
+
+    pub(in crate::renderer::typeset) fn has_balanced_page(&self) -> bool {
+        self.data.balanced_page.is_some()
+    }
+
+    /// Returns false if the columns of this band have their height already, or if there is no page.
+    pub(in crate::renderer::typeset) fn enter_balanced_band(&mut self) -> bool {
+        let here = (self.data.pages.len(), self.data.current_zone_y_offset);
+        if here.0 == 0 || self.data.balanced_band == Some(here) {
+            return false;
+        }
+        self.data.balanced_band = Some(here);
+        self.data.balanced_page = None;
+        true
+    }
+
+    /// The next band can use the whole rest of the page.
+    pub(in crate::renderer::typeset) fn leave_balanced_band(&mut self) {
+        self.data.balanced_page = None;
+    }
+
+    /// The columns of this band have this height (px), except for the last one.
+    pub(in crate::renderer::typeset) fn balance_columns_of_band(&mut self, height: f64) {
+        let bottom = self.data.current_zone_y_offset + height;
+        self.data.balanced_page = Some((self.data.pages.len() - 1, bottom));
+    }
+
     /// 본문 영역 위끝(용지 기준 px).
     pub(in crate::renderer::typeset) fn body_top(&self) -> f64 {
         self.data.layout.body_area.y
@@ -326,7 +363,16 @@ impl TypesetState {
 
     /// 기본 가용 높이 (각주/존 미차감)
     pub(in crate::renderer::typeset) fn base_available_height(&self) -> f64 {
-        self.data.layout.physical_body_height() + self.endnote_flow_tolerance()
+        let height = self.data.layout.physical_body_height() + self.endnote_flow_tolerance();
+        match self.data.balanced_page {
+            Some((page, balanced))
+                if self.data.pages.len() == page + 1
+                    && self.data.current_column + 1 < self.data.col_count =>
+            {
+                height.min(balanced + self.data.current_footnote_height)
+            }
+            _ => height,
+        }
     }
 
     pub(in crate::renderer::typeset) fn endnote_flow_tolerance(&self) -> f64 {
@@ -1305,6 +1351,25 @@ impl TypesetState {
                 self.data.endnote_para_sources.last()
             );
         }
+        // In parallel columns, text that fills its column goes on in the same column of the next page.
+        if self.data.current_zone_column_type == ColumnType::Parallel && self.data.col_count > 1 {
+            let column = self.data.current_column;
+            self.flush_column_with_storage(storage)?;
+            self.push_new_page_with_storage(storage)?;
+            self.data.current_column = column;
+            self.select_footnote_frame();
+            return Ok(());
+        }
+        self.start_next_column_with_storage(storage)
+    }
+
+    /// Goes on in the next column, or on the next page after the last column.
+    pub(in crate::renderer::typeset) fn start_next_column_with_storage<
+        S: crate::storage::Storage,
+    >(
+        &mut self,
+        storage: &S,
+    ) -> Result<(), S::Error> {
         self.flush_column_with_storage(storage)?;
         self.data.visible_float_exclusions.clear();
         self.data.page_anchored_bands.clear();

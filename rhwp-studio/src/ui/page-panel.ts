@@ -8,6 +8,7 @@ import type { CommandServices } from '@/command/types';
 import type { BorderLineProps, PageBorderFillSettings, PageDef } from '@/core/types';
 import type { PluginSidePanelSpec } from '@/plugin/types';
 import { hwpunitToMm, mmToHwpunit, PAPER_SIZES, paperOf } from '../core/paper.ts';
+import { LINE_KINDS, LINE_WIDTHS } from '../core/line-choices.ts';
 import { planPageBorder, planPageDef, sectionsOf, type PageChange, type PageScope } from '../core/page-scope.ts';
 import { livePanel } from './live-panel.ts';
 import { checkField, choiceField, colorField, grid, lengthField, make, section, selectField, switchRow, tabbed } from './panel-controls.ts';
@@ -24,8 +25,7 @@ const MARGIN_SETS: Record<string, readonly number[]> = {
 const SIDES = ['Left', 'Right', 'Top', 'Bottom'] as const;
 type Side = (typeof SIDES)[number];
 /** The number of a line in the document, and its name. The dialog of the page border has the same choices. */
-export const PAGE_LINES = [['0', 'none'], ['1', 'solid'], ['2', 'dash'], ['3', 'dot'], ['4', 'dashDot'], ['5', 'dashDotDot'], ['6', 'longDash'], ['8', 'double'], ['12', 'wave']] as const;
-const LINE_WIDTHS = [0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 1, 1.5, 2, 3, 4, 5];
+export const PAGE_LINES = LINE_KINDS;
 export const PAGE_PATTERNS = [['-1', 'none'], ['0', 'horizontal'], ['1', 'vertical'], ['2', 'backslash'], ['3', 'slash'], ['4', 'cross'], ['5', 'diagonalCross']] as const;
 const MAX_SPACING_MM = 25;
 
@@ -35,6 +35,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
   const { wasm, eventBus } = services;
   let scope: PageScope = 'section';
   let current = 0;
+  let total = 1;
   /** The kind of line for the next side that a person switches on. */
   let line: BorderLineProps = { type: 1, width: 0, color: '#000000' };
   let border: PageBorderFillSettings | undefined;
@@ -45,6 +46,12 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
   const run = (operationType: string, plan: (sections: number[]) => PageChange): void => {
     const input = services.getInputHandler();
     if (!input || !services.getContext().hasDocument) return;
+    // After an edit, another section can have this number.
+    if (wasm.getSectionCount() !== total) {
+      refresh();
+      message.textContent = t('toast.objectChanged');
+      return;
+    }
     const change = plan(sectionsOf(wasm, current, scope));
     message.textContent = change.refused ?? '';
     if (change.needed) {
@@ -271,7 +278,7 @@ export function pagePanel(services: CommandServices, dispatch: (command: string)
         parts: [...tabs.parts, message, where.element],
         flush,
         refresh: () => {
-          const total = wasm.getSectionCount();
+          total = wasm.getSectionCount();
           current = Math.min(services.getInputHandler()?.getCursorPosition().sectionIndex ?? 0, total - 1);
           page = wasm.getPageDef(current);
           border = wasm.getPageBorderFill(current);

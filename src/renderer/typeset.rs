@@ -400,6 +400,14 @@ pub struct TypesetEngine {
     table_call: std::cell::RefCell<Option<section::table_slice::TableCall>>,
     dpi: f64,
     section_column_spacing_hu: std::cell::Cell<Option<i32>>,
+    /// This page (from 0) has columns of this height (px), because it is the last one with balanced columns.
+    balanced_page: Option<(usize, f64)>,
+    /// This engine decides which line is in which column. Else the places of the lines in the file decide it.
+    own_columns: bool,
+    /// The section has balanced columns with column breaks, and this layout decides their heights.
+    balances_bands: bool,
+    /// The section has columns of different widths, and this layout folds each line at the width of its column.
+    column_widths: Option<std::sync::Arc<crate::renderer::column_widths::ColumnWidths>>,
     /// [#2403] 현재 조판 입력의 레이아웃 호환 프로파일 — typeset 진입 시 set.
     /// (HWPX 저장 시멘틱·HWP3 변환본 판단 등 소스분기의 단일 질의 표면.)
     profile: std::cell::Cell<crate::model::provenance::LayoutCompatibilityProfile>,
@@ -3834,6 +3842,10 @@ impl TypesetEngine {
             dpi,
             profile: std::cell::Cell::new(Default::default()),
             section_column_spacing_hu: std::cell::Cell::new(None),
+            balanced_page: None,
+            own_columns: false,
+            balances_bands: false,
+            column_widths: None,
             uniform_filler_ladder: std::cell::Cell::new(false),
             float_carve_evidence: std::cell::RefCell::new(Vec::new()),
             format_next_stored_vpos: std::cell::Cell::new(None),
@@ -3848,6 +3860,36 @@ impl TypesetEngine {
 
     pub(crate) fn with_section_column_spacing_hu(self, spacing: i32) -> Self {
         self.section_column_spacing_hu.set(Some(spacing));
+        self
+    }
+
+    pub(crate) fn with_balanced_page(mut self, page: Option<(usize, f64)>) -> Self {
+        self.balanced_page = page;
+        self
+    }
+
+    /// Only this page depends on the height.
+    pub(crate) fn balanced_page(&self) -> Option<(usize, f64)> {
+        self.balanced_page
+    }
+
+    /// `None`: the lines of the file decide the columns. `Some(true)`: balanced columns with column breaks.
+    pub(crate) fn with_own_columns(mut self, bands: Option<bool>) -> Self {
+        self.own_columns = bands.is_some();
+        self.balances_bands = bands == Some(true);
+        self
+    }
+
+    /// The text on a page then decides the lines of the page before it.
+    pub(crate) fn balances_bands(&self) -> bool {
+        self.balances_bands
+    }
+
+    pub(crate) fn with_column_widths(
+        mut self,
+        widths: Option<std::sync::Arc<crate::renderer::column_widths::ColumnWidths>>,
+    ) -> Self {
+        self.column_widths = widths;
         self
     }
 

@@ -14,6 +14,7 @@ import { pictureWrap, setPictureWrap, type PictureWrap } from '@/engine/picture-
 import { cellSizeUpdates } from '../core/cell-size.ts';
 import { hwpunitToMm, mmToHwpunit } from '../core/paper.ts';
 import { livePanel } from './live-panel.ts';
+import { showToast } from './toast.ts';
 import { checkField, choiceField, colorField, commandButtons, grid, lengthField, make, numberField, section, selectField, tabbed, textField, type NumberField } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
@@ -42,6 +43,13 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
   let props: Props = {};
   let update = (): void => {};
 
+  const propsOf = (one: Target): Props => {
+    if (one.kind === 'object') return one.ref.type === 'equation' ? {} : getObjectProps(wasm, one.ref);
+    if (one.kind !== 'table') return {};
+    const head = withCellPathTarget(one.path, one.cells[0] ?? 0);
+    return { ...wasm.getTablePropertiesByPath(one.sec, one.ppi, head), cell: one.cells.length > 0 ? wasm.getCellPropertiesByPath(one.sec, one.ppi, JSON.stringify(head), one.cells[0]) : undefined };
+  };
+
   const read = (): void => {
     target = { kind: 'none' };
     const input = services.getInputHandler();
@@ -52,7 +60,7 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
       // A line, a group and an embedded object have the properties of a shape.
       const shape = ['line', 'group', 'ole'].includes(picture.type);
       target = { kind: 'object', type: picture.type, ref: { ...picture, type: shape ? 'shape' : picture.type } as ObjectPropsRef };
-      props = picture.type === 'equation' ? {} : getObjectProps(wasm, target.ref);
+      props = propsOf(target);
       return;
     }
     const table = input.getSelectedTableRef();
@@ -64,14 +72,22 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
     const cell = path[path.length - 1].cellIndex;
     const cells = table || cell >= CAPTION_CELL ? [] : input.getResolvedCellSelection()?.cellIndices ?? [cell];
     target = { kind: 'table', sec: table?.sec ?? caret.sectionIndex, ppi: table?.ppi ?? caret.parentParaIndex!, path, cells };
-    const head = withCellPathTarget(path, cells[0] ?? 0);
-    props = { ...wasm.getTablePropertiesByPath(target.sec, target.ppi, head), cell: cells.length > 0 ? wasm.getCellPropertiesByPath(target.sec, target.ppi, JSON.stringify(head), cells[0]) : undefined };
+    props = propsOf(target);
   };
 
+  /** If an edit moved the object, another one can be at its old place. */
+  const isSame = (): boolean => {
+    try { return JSON.stringify(propsOf(target)) === JSON.stringify(props); } catch { return false; }
+  };
+  const refuse = (): void => {
+    update();
+    showToast({ message: t('toast.objectChanged') });
+  };
   /** One change is one step of undo. */
   const change = (operationType: string, apply: (wasm: WasmBridge) => void): void => {
     const input = services.getInputHandler();
     if (!input) return;
+    if (!isSame()) { refuse(); return; }
     const caret = input.getPositionOutsideSelectedPicture() ?? input.getCursorPosition();
     try {
       input.executeOperation({ kind: 'snapshot', operationType, operation: (wasm) => { apply(wasm); return caret; } });
@@ -91,6 +107,7 @@ export function objectPanel(services: CommandServices, dispatch: (command: strin
   const resizeCells = (size: { width?: number; height?: number }): void => {
     const now = target;
     if (now.kind !== 'table') return;
+    if (!isSame()) { refuse(); return; }
     const boxes = readTableCellInfosByPath(wasm, now.sec, now.ppi, now.path).map((info, cell) => {
       const { width, height } = wasm.getCellPropertiesByPath(now.sec, now.ppi, JSON.stringify(withCellPathTarget(now.path, cell)), cell);
       return { ...info, width, height };

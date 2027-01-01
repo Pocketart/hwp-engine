@@ -5,12 +5,14 @@ import type { WasmBridge } from '@/core/wasm-bridge';
 import { CONTROL_CODE_KINDS } from '@/core/control-code-kinds';
 import { countText } from '@/core/document-counts';
 import { downloadBlob } from '@/core/download';
+import { dateOfCode } from '@/core/hwp-constants';
 import { openOverlapDialog, openRubyDialog, type OverlapChoice, type RubyChoice } from '@/ui/compose-dialogs';
 import { openDocumentInfoDialog } from '@/ui/document-info-dialog';
 import { openEraseCodesDialog } from '@/ui/erase-codes-dialog';
+import { openMemoShapeDialog } from '@/ui/memo-shape-dialog';
 import { showCommandFailure } from '@/ui/failure-toast';
 import { showToast } from '@/ui/toast';
-import { textRange } from '../text-place';
+import { keptTextRange, textRange } from '../text-place';
 import { insertHfField } from './page';
 import { getLocale, t } from '../../i18n/index.ts';
 
@@ -60,13 +62,17 @@ function showDocumentInfo(services: CommandServices, first: 'summary' | 'counts'
 /** Puts a control of one place at the caret. The dialog starts with the selected text, and the control replaces it. */
 function compose<T>(services: CommandServices, actionId: string, open: (text: string, apply: (choice: T) => void) => void,
   put: (wasm: WasmBridge, at: NonNullable<ReturnType<typeof textRange>>['place'], choice: T) => void): void {
-  const range = textRange(services);
-  if (!range) { showToast({ message: t('toast.oneParagraph') }); return; }
-  open(range.text, (choice) => change(services, actionId, (wasm) => {
-    range.remove(wasm);
-    put(wasm, range.place, choice);
-    return { ...range.start, charOffset: range.start.charOffset + 1 };
-  }));
+  const found = keptTextRange(services);
+  if (!found) { showToast({ message: t('toast.oneParagraph') }); return; }
+  open(found()!.text, (choice) => {
+    const range = found();
+    if (!range) { showToast({ message: t('toast.documentChanged') }); return; }
+    change(services, actionId, (wasm) => {
+      range.remove(wasm);
+      put(wasm, range.place, choice);
+      return { ...range.start, charOffset: range.start.charOffset + 1 };
+    });
+  });
 }
 
 /** 현재 쪽 번호 or 전체 쪽수: a code in the body text, or the field of a header or a footer. */
@@ -87,16 +93,18 @@ const pageCode = (id: string, label: string, kind: 'current' | 'total'): Command
   },
 });
 
-/** Types text at the caret or over a short selection. */
-function typeText(services: CommandServices, actionId: string, text: string): void {
+/** Types text at the caret or over a short selection. `code` makes it a code: Hancom's program writes such a text again when it changes. */
+function typeText(services: CommandServices, actionId: string, text: string, code?: 'date' | 'fileName'): void {
   const range = textRange(services);
   if (!range) { showToast({ message: t('toast.oneParagraph') }); return; }
   change(services, actionId, (wasm) => {
     const { section, para, path, offset } = range.place;
+    const length = [...text].length;
     range.remove(wasm);
     if (path) wasm.insertTextInCellByPath(section, para, path, offset, text);
     else wasm.insertText(section, para, offset, text);
-    return { ...range.start, charOffset: range.start.charOffset + [...text].length };
+    if (code) wasm.addCodeField(range.place, length, code);
+    return { ...range.start, charOffset: range.start.charOffset + length };
   });
 }
 
@@ -164,7 +172,7 @@ export const documentToolCommands: CommandDef[] = [
     canExecute: (ctx) => ctx.hasDocument && (ctx.inHeaderFooter || inText(ctx)),
     execute(services) {
       if (services.getContext().inHeaderFooter) insertHfField(services, 3);
-      else typeText(services, 'insert:file-name', services.wasm.fileName);
+      else typeText(services, 'insert:file-name', services.wasm.fileName, 'fileName');
     },
   },
   {
@@ -172,5 +180,44 @@ export const documentToolCommands: CommandDef[] = [
     label: t('command.insert.dateText.label'),
     canExecute: inText,
     execute: (services) => typeText(services, 'insert:date-text', new Intl.DateTimeFormat(getLocale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date())),
+  },
+  {
+    id: 'insert:date-code',
+    label: t('command.insert.dateCode.label'),
+    canExecute: inText,
+    execute(services) {
+      typeText(services, 'insert:date-code', dateOfCode(new Date()), 'date');
+    },
+  },
+  {
+    id: 'insert:memo-shape',
+    opensDialog: true,
+    label: t('command.insert.memoShape.label'),
+    canExecute: (ctx) => ctx.hasDocument && ctx.isEditable && !ctx.isFormMode,
+    execute(services) {
+      const { wasm } = services;
+      const input = services.getInputHandler();
+      if (!input) return;
+      const { sectionIndex } = input.getCursorPosition();
+      const sections = wasm.getSectionCount();
+      const opened = JSON.stringify(wasm.getMemoShape(sectionIndex));
+      openMemoShapeDialog({
+        shape: wasm.getMemoShape(sectionIndex),
+        sectionIndex,
+        sections,
+        apply: (shape, scope) => {
+          // After an edit, another section can have this number.
+          if (scope === 'section' && (wasm.getSectionCount() !== sections || JSON.stringify(wasm.getMemoShape(sectionIndex)) !== opened)) {
+            showToast({ message: t('toast.documentChanged') });
+            return;
+          }
+          change(services, 'insert:memo-shape', (doc) => {
+            const at = input.getCursorPosition();
+            doc.setMemoShape(scope === 'document' ? null : sectionIndex, shape);
+            return at;
+          });
+        },
+      });
+    },
   },
 ];

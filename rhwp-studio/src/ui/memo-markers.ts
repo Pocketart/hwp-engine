@@ -1,5 +1,6 @@
 import type { EventBus } from '@/core/event-bus';
 import type { MemoInfo } from '@/core/memo-editor';
+import type { MemoShape } from '@/core/memo-shape';
 import type { CursorRect, SelectionRect } from '@/core/types';
 import type { WasmBridge } from '@/core/wasm-bridge';
 import type { CanvasView } from '@/view/canvas-view';
@@ -24,9 +25,16 @@ export function installMemoMarkers(
   content.append(highlightLayer);
   const virtual = canvas.getVirtualScroll();
   let marks: MemoMark[] | null = null;
+  const shapes = new Map<number, MemoShape>();
   let generation = -1;
   let scheduled = false;
   const margin = new MemoMargin(container, bus, open, schedule);
+
+  function shapeOf(section: number): MemoShape {
+    let shape = shapes.get(section);
+    if (!shape) shapes.set(section, shape = wasm.getMemoShape(section));
+    return shape;
+  }
 
   function update() {
     scheduled = false;
@@ -40,6 +48,7 @@ export function installMemoMarkers(
       margin.reset();
     }
     if (!marks) {
+      shapes.clear();
       const memos = wasm.pageCount > 0 ? wasm.getMemos() : [];
       const families = new Map<number, MemoInfo[]>();
       for (const memo of memos) {
@@ -72,7 +81,7 @@ export function installMemoMarkers(
     const draftAnchor = margin.draftAnchor;
     const draft = draftAnchor ? wasm.getMemoTarget(draftAnchor, true) : null;
     const located = marks.filter(({ rect }) => pages.has(rect.pageIndex))
-      .map(({ memo, rect, replies }) => ({ memo, replies, ...locate(rect) }));
+      .map(({ memo, rect, replies }) => ({ memo, replies, shape: shapeOf(memo.sectionIndex), ...locate(rect) }));
     if (margin.visible) {
       const paint = (rect: CursorRect, highlight: SelectionRect[], active: boolean, isDraft = false) => {
         for (const r of highlight.length ? highlight : [{ ...rect, width: 2 }]) {

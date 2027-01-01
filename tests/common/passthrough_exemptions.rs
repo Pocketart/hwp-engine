@@ -169,6 +169,30 @@ const EXEMPT: &[(&str, &str, Exempt, &str)] = &[
         "Changes the caret offset only. `insert_new_number_at` inserts the control and sets `raw_stream` to `None`.",
     ),
     (
+        "commands/column_layout.rs",
+        "set_column_layout_native",
+        Exempt::DelegatesTo("replace_column_def"),
+        "Reads and checks the values. `replace_column_def` writes them and sets `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/caret_insert.rs",
+        "insert_new_number_of_kind_native",
+        Exempt::DelegatesTo("insert_new_number_in_cell_at"),
+        "Selects the body or a cell. `insert_new_number_at` and `insert_new_number_in_cell_at` set `raw_stream` to `None`.",
+    ),
+    (
+        "commands/object_ops/common.rs",
+        "insert_new_number_by_path_native",
+        Exempt::DelegatesTo("insert_new_number_in_cell_at"),
+        "Gives the kind of the page only. `insert_new_number_in_cell_at` inserts the control and sets `raw_stream` to `None`.",
+    ),
+    (
+        "queries/bookmark_query.rs",
+        "add_code_field_native",
+        Exempt::DelegatesTo("wrap_in_field"),
+        "Makes the field only. `wrap_in_field` puts it into the text and sets `raw_stream` to `None`.",
+    ),
+    (
         "commands/object_ops/caret_insert.rs",
         "add_bookmark_logical_native",
         Exempt::DelegatesTo("add_bookmark_at_control"),

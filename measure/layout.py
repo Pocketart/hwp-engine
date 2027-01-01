@@ -7,7 +7,8 @@
 Without `--all` it takes each tenth document. `--jobs N` sets the number of processes.
 `output/layout-cache` keeps the comparison of each document. If an engine draws the same pages again, only the drawing takes time.
 `--public` takes the documents of `samples/public` instead, with the PDFs that HWP for Mac made, and shows a row for each.
-`--stress` does the same with the large documents of `samples/stress`.
+`--stress` does the same with the large documents of `samples/stress`, and `--functions` with the small ones of
+`samples/functions`.
 `--made FOLDER` measures something else: which lines of the documents from `measure/tables.mjs` are on no page.
 
 The rule that selects the documents does not look at a result:
@@ -401,6 +402,7 @@ def main():
     ask.add_argument('--all', action='store_true', help='all documents')
     ask.add_argument('--public', action='store_const', const='public', dest='group', help='the documents of samples/public')
     ask.add_argument('--stress', action='store_const', const='stress', dest='group', help='the documents of samples/stress')
+    ask.add_argument('--functions', action='store_const', const='functions', dest='group', help='the documents of samples/functions')
     ask.add_argument('--made', metavar='FOLDER', help='the documents that measure/tables.mjs made')
     ask.add_argument('--only', help='only sources with this text in their path')
     ask.add_argument('--jobs', type=int, default=os.cpu_count())

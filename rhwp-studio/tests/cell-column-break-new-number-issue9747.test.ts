@@ -45,8 +45,8 @@ test('새 번호는 표 안에서도 열리고 셀이면 경로를 넘긴다', (
   assert.match(block, /cellPath:\s*inCell \? cellPathForEdit\(pos\) : undefined/, '셀이면 셀 경로');
 });
 
-test('새 번호 대화상자는 셀 경로가 있으면 insertNewNumberByPath 로 간다', () => {
-  assert.match(dialogSrc, /cellPath\?\.length\s*\n?\s*\?\s*this\.wasm\.insertNewNumberByPath\(/, '셀 경로 분기');
-  assert.match(dialogSrc, /:\s*this\.wasm\.insertNewNumber\(sec, para, offset, num\)/, '본문은 종전 API');
-  assert.match(dialogSrc, /operationType:\s*'insertNewNumber'/, '같은 snapshot 라우팅');
+test('the dialog for a new number sends the path of the cell to the engine', () => {
+  assert.match(dialogSrc, /this\.wasm\.insertNewNumberOfKind\(sec, para \+ by, cellPath \?\? \[\], offset, this\.number, this\.kind\)/, 'one call for the body and for a cell');
+  assert.match(dialogSrc, /const by = this\.findPlace\(\);\s*if \(by === null\)/, 'nothing changes if the paragraph changed while the dialog was open');
+  assert.match(dialogSrc, /operationType:\s*'insertNewNumber'/, 'one step of undo');
 });

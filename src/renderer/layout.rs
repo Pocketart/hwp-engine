@@ -8074,7 +8074,18 @@ impl LayoutEngine {
                             )
                         })
                         .is_some();
-                if col_content.zone_y_offset > 0.0 && owns_narrative_boundary {
+                // A column break without other columns only starts a new band.
+                let same_columns = new_zone_first_para
+                    .and_then(|index| paragraphs.get(index))
+                    .is_some_and(|para| {
+                        !(para.controls.iter())
+                            .any(|control| matches!(control, Control::ColumnDef(_)))
+                    });
+                let owns_band = column_break_new_band
+                    && prev_zone_was_multi
+                    && new_band_is_multicol
+                    && same_columns;
+                if col_content.zone_y_offset > 0.0 && (owns_narrative_boundary || owns_band) {
                     // 소유한 경계는 쪽 수용 단계에서 확정한 단 원점을 그대로 사용한다.
                     current_zone_start_y = zone_layout.body_area.y + col_content.zone_y_offset;
                 } else if col_content.zone_y_offset > 0.0 {

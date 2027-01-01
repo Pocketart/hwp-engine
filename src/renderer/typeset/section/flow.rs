@@ -94,6 +94,31 @@ pub(super) fn trailing_blank_after_full_column_square_table(
 
 impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
+    /// The paragraph with the lines of the column in which it starts. If it ends there too, all its lines have that
+    /// width. Else the split folds the rest at each column.
+    fn fold_at_entry<S: crate::storage::Storage>(
+        &self,
+        st: &TypesetState,
+        para: &Paragraph,
+        width: f64,
+        styles: &ResolvedStyleSet,
+        storage: &S,
+    ) -> Result<Option<crate::renderer::typeset::paragraph::columns::Folded>, S::Error> {
+        if self.column_widths.is_none() {
+            return Ok(None);
+        }
+        let advances = (para.line_segs.iter()).map(|line| line.line_height + line.line_spacing);
+        let gap = para.line_segs.last().map_or(0, |line| line.line_spacing);
+        let height = hwpunit_to_px(advances.sum::<i32>() - gap, self.dpi);
+        let end = match st.current_height + height <= st.available_height() {
+            true => usize::MAX,
+            false => 1,
+        };
+        crate::renderer::typeset::paragraph::columns::fold_for_column(
+            para, 0, end, width, self, styles, storage,
+        )
+    }
+
     pub(super) fn place_paragraph_flow_with_storage<S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,
@@ -111,6 +136,7 @@ impl TypesetEngine {
     ) -> Result<Option<notes::footnotes::boundary::NativeHwp5FootnoteBreak>, S::Error> {
         let issue2424_branch_started = issue2424_ts_enabled.then(std::time::Instant::now);
         let mut native_hwp5_footnote_break = None;
+        self.balance_band(st, para_idx, 0, paragraphs, styles);
         if !has_table {
             // --- 핵심: format → fits → place/split ---
             let col_w = st
@@ -119,6 +145,11 @@ impl TypesetEngine {
                 .get(st.current_column as usize)
                 .map(|a| a.width)
                 .unwrap_or(st.layout.body_area.width);
+            let folded = self.fold_at_entry(st, para, col_w, styles, storage)?;
+            let (para, own_composed) = match &folded {
+                Some(folded) => (&folded.para, Some(&folded.composed)),
+                None => (para, composed.get(para_idx)),
+            };
             // NO_LS 문서의 Square 그림 어울림 합성.
             // 저장 lineseg 가 없으면 어울림 기계(저장 cs/sw 매칭)가 서지 않아 텍스트가
             // 그림 위로 흐른다. 그림 사각형을 페이지 공간으로 기억해 두고(가로
@@ -219,7 +250,7 @@ impl TypesetEngine {
             );
             let formatted = self.format_paragraph_with_known_square_band_with_storage(
                 para,
-                composed.get(para_idx),
+                own_composed,
                 styles,
                 Some(col_w),
                 st.wrap_around_derived_band
@@ -382,7 +413,7 @@ impl TypesetEngine {
                 st,
                 para_idx,
                 para,
-                composed.get(para_idx),
+                own_composed,
                 styles,
                 formatted.spacing_before,
             );

@@ -3,7 +3,7 @@
 use super::super::render_tree::*;
 use super::super::style_resolver::{ResolvedBorderStyle, ResolvedStyleSet};
 use super::super::{LineStyle, PathCommand, ShapeStyle, StrokeDash};
-use super::border_geometry::double_line_parts;
+use super::border_geometry::strands;
 use crate::model::style::{BorderLine, BorderLineType, CenterLine};
 use crate::model::table::{Cell, Table, TableZone, MAX_TABLE_GRID_CELLS};
 
@@ -1228,88 +1228,20 @@ pub(crate) fn create_box_border_line_nodes(
     }
 
     let base_width = border_width_to_px(border.width);
+    if let Some(strands) = strands(border.line_type, base_width) {
+        return create_parallel_lines(
+            tree,
+            border.color,
+            x1,
+            y1,
+            x2,
+            y2,
+            &strands,
+            StrokeDash::Solid,
+        );
+    }
 
     match border.line_type {
-        BorderLineType::None => vec![],
-
-        // 이중선 (동일 굵기)
-        BorderLineType::Double => {
-            let lines = double_line_parts(base_width);
-            create_parallel_lines(
-                tree,
-                border.color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &lines,
-                StrokeDash::Solid,
-            )
-        }
-
-        // 가는선-굵은선 이중선
-        BorderLineType::ThinThickDouble => {
-            let total = base_width.max(3.0);
-            let thin_w = (total * 0.2).max(0.4);
-            let thick_w = (total * 0.4).max(0.6);
-            let gap = (total * 0.4).max(1.0);
-            let thin_offset = -(gap + thin_w) / 2.0;
-            let thick_offset = (gap + thick_w) / 2.0;
-            create_parallel_lines(
-                tree,
-                border.color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &[(thin_offset, thin_w), (thick_offset, thick_w)],
-                StrokeDash::Solid,
-            )
-        }
-
-        // 굵은선-가는선 이중선
-        BorderLineType::ThickThinDouble => {
-            let total = base_width.max(3.0);
-            let thick_w = (total * 0.4).max(0.6);
-            let thin_w = (total * 0.2).max(0.4);
-            let gap = (total * 0.4).max(1.0);
-            let thick_offset = -(gap + thick_w) / 2.0;
-            let thin_offset = (gap + thin_w) / 2.0;
-            create_parallel_lines(
-                tree,
-                border.color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &[(thick_offset, thick_w), (thin_offset, thin_w)],
-                StrokeDash::Solid,
-            )
-        }
-
-        // 가는선-굵은선-가는선 삼중선
-        BorderLineType::ThinThickThinTriple => {
-            let total = base_width.max(4.0);
-            let thin_w = (total * 0.15).max(0.4);
-            let thick_w = (total * 0.3).max(0.6);
-            let gap = (total * 0.15).max(0.8);
-            let outer_offset = thick_w / 2.0 + gap + thin_w / 2.0;
-            create_parallel_lines(
-                tree,
-                border.color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &[
-                    (-outer_offset, thin_w),
-                    (0.0, thick_w),
-                    (outer_offset, thin_w),
-                ],
-                StrokeDash::Solid,
-            )
-        }
-
         BorderLineType::Circle => {
             let (diameter, pitch) = crate::renderer::stroke_pattern::border_circle(border.width);
             create_circle_dot_nodes(
@@ -1727,78 +1659,19 @@ fn create_diagonal_line_nodes(
     }
 
     let base_width = border_width_to_px(width_index);
+    if let Some(strands) = strands(line_type, base_width) {
+        return create_parallel_lines_perpendicular(
+            tree,
+            color,
+            x1,
+            y1,
+            x2,
+            y2,
+            &strands,
+            StrokeDash::Solid,
+        );
+    }
     match line_type {
-        BorderLineType::None => vec![],
-        BorderLineType::Double => {
-            let lines = double_line_parts(base_width);
-            create_parallel_lines_perpendicular(
-                tree,
-                color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &lines,
-                StrokeDash::Solid,
-            )
-        }
-        BorderLineType::ThinThickDouble => {
-            let total = base_width.max(3.0);
-            let thin_w = (total * 0.2).max(0.4);
-            let thick_w = (total * 0.4).max(0.6);
-            let gap = (total * 0.4).max(1.0);
-            let thin_offset = -(gap + thin_w) / 2.0;
-            let thick_offset = (gap + thick_w) / 2.0;
-            create_parallel_lines_perpendicular(
-                tree,
-                color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &[(thin_offset, thin_w), (thick_offset, thick_w)],
-                StrokeDash::Solid,
-            )
-        }
-        BorderLineType::ThickThinDouble => {
-            let total = base_width.max(3.0);
-            let thick_w = (total * 0.4).max(0.6);
-            let thin_w = (total * 0.2).max(0.4);
-            let gap = (total * 0.4).max(1.0);
-            let thick_offset = -(gap + thick_w) / 2.0;
-            let thin_offset = (gap + thin_w) / 2.0;
-            create_parallel_lines_perpendicular(
-                tree,
-                color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &[(thick_offset, thick_w), (thin_offset, thin_w)],
-                StrokeDash::Solid,
-            )
-        }
-        BorderLineType::ThinThickThinTriple => {
-            let total = base_width.max(4.0);
-            let thin_w = (total * 0.15).max(0.4);
-            let thick_w = (total * 0.3).max(0.6);
-            let gap = (total * 0.15).max(0.8);
-            let outer_offset = thick_w / 2.0 + gap + thin_w / 2.0;
-            create_parallel_lines_perpendicular(
-                tree,
-                color,
-                x1,
-                y1,
-                x2,
-                y2,
-                &[
-                    (-outer_offset, thin_w),
-                    (0.0, thick_w),
-                    (outer_offset, thin_w),
-                ],
-                StrokeDash::Solid,
-            )
-        }
         _ => {
             if let Some(dash) = border_line_type_to_dash(line_type, width_index) {
                 with_native_border_pattern(

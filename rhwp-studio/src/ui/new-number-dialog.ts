@@ -1,68 +1,57 @@
 import { ModalDialog } from './dialog';
+import type { WasmBridge } from '@/core/wasm-bridge';
 import type { EventBus } from '@/core/event-bus';
 import type { CommandServices } from '@/command/types';
-import { applyThroughRouter } from './dialog-apply';
 import type { CellPathEntry } from '@/core/types';
-
+import { keepPlaces } from '@/core/kept-place';
+import { NEW_NUMBER_KINDS, type NewNumberKind } from '@/core/new-number-kinds';
+import { applyThroughRouter } from './dialog-apply';
+import { showToast } from './toast';
+import { grid, make, numberField, selectField } from './panel-controls';
 import { t } from '../i18n/index.ts';
-export class NewNumberDialog extends ModalDialog {
-  private wasm: any;
-  private eventBus: EventBus;
-  /** 표 셀이면 para 는 표를 가진 본문 문단, cellPath 는 그 셀 문단 경로다(#9747). */
-  private cursorPos: { sec: number; para: number; offset: number; cellPath?: CellPathEntry[] };
-  private numInput!: HTMLInputElement;
 
-  constructor(wasm: any, eventBus: EventBus, pos: { sec: number; para: number; offset: number; cellPath?: CellPathEntry[] }, private services?: CommandServices) {
-    super(t('dialog.newNumber.title'), 300);
-    this.wasm = wasm;
-    this.eventBus = eventBus;
-    this.cursorPos = pos;
+/** 새 번호로 시작: the numbers of one kind start again at the caret. */
+export class NewNumberDialog extends ModalDialog {
+  private kind: NewNumberKind = 'page';
+  private number = 1;
+  private flush = (): void => {};
+  private readonly findPlace: () => number | null;
+
+  /** For a table cell, `para` is the paragraph with the table, and `cellPath` is the way to the paragraph in the cell. */
+  constructor(private readonly wasm: WasmBridge, private readonly eventBus: EventBus,
+    private readonly place: { sec: number; para: number; offset: number; cellPath?: CellPathEntry[] }, private readonly services?: CommandServices) {
+    super(t('dialog.newNumber.title'), 320);
+    const path = (place.cellPath ?? []).map(({ controlIndex, cellIndex, cellParaIndex }): [number, number, number] => [controlIndex, cellIndex, cellParaIndex]);
+    this.findPlace = keepPlaces(wasm, [{ section: place.sec, para: place.para, cellPath: path }]);
   }
 
   protected createBody(): HTMLElement {
-    const body = document.createElement('div');
-    body.style.padding = '16px';
-
-    const row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.alignItems = 'center';
-    row.style.gap = '8px';
-
-    const label = document.createElement('label');
-    label.textContent = t('dialog.newNumber.label.text');
-    label.style.whiteSpace = 'nowrap';
-
-    this.numInput = document.createElement('input');
-    this.numInput.type = 'number';
-    this.numInput.min = '1';
-    this.numInput.max = '65535';
-    this.numInput.value = '1';
-    this.numInput.style.width = '80px';
-    this.numInput.style.padding = '4px 8px';
-
-    row.appendChild(label);
-    row.appendChild(this.numInput);
-    body.appendChild(row);
-
+    const kind = selectField<NewNumberKind>({
+      label: t('dialog.newNumber.kind'),
+      choices: NEW_NUMBER_KINDS.map((name) => [name, t(`dialog.newNumber.kind.${name}`)] as const),
+      onChange: (value) => { this.kind = value; },
+    });
+    const start = numberField({ label: t('dialog.newNumber.start'), min: 1, max: 65535, step: 1, digits: 0, onChange: (value) => { this.number = Math.round(value); } });
+    kind.set(this.kind);
+    start.set(this.number);
+    this.flush = start.flush;
+    const body = make('div', 'form-dialog');
+    body.append(grid(kind.element, start.element));
     return body;
   }
 
   show(): void {
     super.show();
-    setTimeout(() => {
-      this.numInput.focus();
-      this.numInput.select();
-    }, 50);
+    this.dialog.querySelector('.dialog-btn-primary')!.textContent = t('dialog.newNumber.insert');
+    this.dialog.querySelector<HTMLElement>('.form-dialog select')?.focus();
   }
 
   protected onConfirm(): boolean {
-    const num = parseInt(this.numInput.value, 10);
-    if (isNaN(num) || num < 1 || num > 65535) return false;
-    // [새 번호 이관] snapshot 으로 라우팅(#2077 동형). services 미주입 시 직접 적용 fallback.
-    const { sec, para, offset, cellPath } = this.cursorPos;
-    const apply = () => (cellPath?.length
-      ? this.wasm.insertNewNumberByPath(sec, para, JSON.stringify(cellPath), offset, num)
-      : this.wasm.insertNewNumber(sec, para, offset, num));
+    this.flush();
+    const { sec, para, offset, cellPath } = this.place;
+    const by = this.findPlace();
+    if (by === null) { showToast({ message: t('toast.documentChanged') }); return true; }
+    const apply = () => this.wasm.insertNewNumberOfKind(sec, para + by, cellPath ?? [], offset, this.number, this.kind);
     return applyThroughRouter({
       services: this.services,
       label: 'NewNumberDialog',

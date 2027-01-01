@@ -2011,8 +2011,9 @@ fn parse_col_pr(e: &quick_xml::events::BytesStart) -> ColumnDef {
             b"type" => {
                 cd.column_type = match attr_text(&attr).as_ref() {
                     "NEWSPAPER" => ColumnType::Normal,
-                    "BalancedNewspaper" => ColumnType::Distribute,
-                    "Parallel" => ColumnType::Parallel,
+                    // The second name is that of HML. Older versions of this engine wrote it.
+                    "BALANCED_NEWSPAPER" | "BalancedNewspaper" => ColumnType::Distribute,
+                    "PARALLEL" | "Parallel" => ColumnType::Parallel,
                     _ => ColumnType::Normal,
                 };
             }
@@ -2150,16 +2151,20 @@ fn parse_hwpunit16_saturating(
     }
 }
 
+/// The line between columns. In HWPX the names DOT and DASH are those of the HWP numbers 2 and 3, as for the borders.
 fn parse_hwpx_line_type(value: &str) -> u8 {
     match value {
         "NONE" => 0,
-        "SOLID" => 1,
-        "DASH" => 2,
-        "DOT" => 3,
+        "DOT" => 2,
+        "DASH" => 3,
         "DASH_DOT" => 4,
         "DASH_DOT_DOT" => 5,
         "LONG_DASH" => 6,
         "CIRCLE" => 7,
+        "DOUBLE_SLIM" => 8,
+        "SLIM_THICK" => 9,
+        "THICK_SLIM" => 10,
+        "SLIM_THICK_SLIM" => 11,
         _ => 1,
     }
 }
@@ -5844,6 +5849,10 @@ fn parse_field_begin_attrs(e: &quick_xml::events::BytesStart) -> Field {
     // ClickHere 의 extra_properties 정답지 관찰값: 0x09
     if matches!(f.field_type, FieldType::ClickHere) {
         f.extra_properties = 0x09;
+    }
+    // `Prop` is the byte that HWP has after the properties of a field, as two files of one document show.
+    if let Some(value) = f.parameters.property() {
+        f.extra_properties = value;
     }
     // command 가 비어있으면 fieldBegin 의 name 사용 (CTRL_DATA name 으로도 활용)
     if f.command.is_empty() {
@@ -10939,8 +10948,8 @@ mod tests {
     fn test_task1124_col_line_type_and_width_mapping() {
         assert_eq!(parse_hwpx_line_type("NONE"), 0);
         assert_eq!(parse_hwpx_line_type("SOLID"), 1);
-        assert_eq!(parse_hwpx_line_type("DASH"), 2);
-        assert_eq!(parse_hwpx_line_type("DOT"), 3);
+        assert_eq!(parse_hwpx_line_type("DOT"), 2);
+        assert_eq!(parse_hwpx_line_type("DASH"), 3);
         assert_eq!(parse_hwpx_line_type("DASH_DOT"), 4);
         assert_eq!(parse_hwpx_line_type("DASH_DOT_DOT"), 5);
         assert_eq!(parse_hwpx_line_type("LONG_DASH"), 6);

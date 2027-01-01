@@ -3,12 +3,13 @@
 
     python3 -m venv .venv && .venv/bin/pip install pypdfium2 olefile
     .venv/bin/python measure/add_document.py DOCUMENT PDF [--name "NAME.hwpx"]
-    .venv/bin/python measure/add_document.py FOLDER [--stress]
+    .venv/bin/python measure/add_document.py FOLDER [--stress | --functions]
 
 In a folder, `NAME.pdf` belongs to `NAME.hwp`, to `NAME.hwpx`, or to both. The tool copies the documents to
 `samples/public`, the PDF to `pdf/hancom-mac/public`, and the lines of the PDF to `tests/fixtures/public`. `--stress` takes
-`stress` in place of `public`, for documents that someone made to load the engine. Then run the test
-`the_public_documents_match_hancom`. It writes the rows for `results.tsv`.
+`stress` in place of `public`, for documents that someone made to load the engine. `--functions` takes `functions`, for
+documents that show one function of Hancom's program. Then run the test `the_public_documents_match_hancom`. It writes the
+rows for `results.tsv`.
 
 A Mac can write a Korean name with separate letters (NFD). Then other computers do not find the file. This tool writes
 each name in the usual form (NFC). HWP writes your login name into the files that it saves. This tool writes another name of the
@@ -66,6 +67,15 @@ def without_login(path):
             for part in parts.infolist():
                 new.writestr(part, replaced(parts.read(part)), part.compress_type)
         data = made.getvalue()
+    if data[:4] == b'\xd0\xcf\x11\xe0':
+        # A small stream has parts at different places of the file, so the name can be in two parts.
+        made = io.BytesIO(data)
+        with olefile.OleFileIO(made) as parts:
+            for name in parts.listdir():
+                part = parts.openstream(name).read()
+                if replaced(part) != part:
+                    parts.write_stream(name, replaced(part))
+            data = made.getvalue()
     data = replaced(data)
     if any(login.encode(code) in part for part in contents(data) for code in ('utf-8', 'utf-16-le')):
         sys.exit(f'{path} contains the login name of this computer. Replace it first.')
@@ -112,6 +122,7 @@ def main():
     ask.add_argument('--name', help='the name in `samples`, if the file has another one')
     ask.add_argument('--stress', action='store_const', const='stress', default='public', dest='group',
                      help='adds to samples/stress')
+    ask.add_argument('--functions', action='store_const', const='functions', dest='group', help='adds to samples/functions')
     say = ask.parse_args()
 
     def name_of(path):

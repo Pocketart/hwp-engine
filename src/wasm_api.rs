@@ -2136,25 +2136,19 @@ impl HwpDocument {
             .map_err(|e| e.into())
     }
 
-    /// 현재 구역의 다단 설정을 JSON으로 반환한다.
+    /// The columns of a section as JSON: count, type, widths and gaps, direction and the line between them.
     #[wasm_bindgen(js_name = getColumnDef)]
     pub fn get_column_def(&self, section_idx: u32) -> Result<String, JsValue> {
-        let sec = self
-            .core
-            .document
-            .sections
-            .get(section_idx as usize)
-            .ok_or_else(|| JsValue::from_str("구역 인덱스 범위 초과"))?;
-        let col_def = HwpDocument::find_initial_column_def(&sec.paragraphs);
-        let col_type = match col_def.column_type {
-            crate::model::page::ColumnType::Normal => 0,
-            crate::model::page::ColumnType::Distribute => 1,
-            crate::model::page::ColumnType::Parallel => 2,
-        };
-        Ok(format!(
-            "{{\"columnCount\":{},\"columnType\":{},\"sameWidth\":{},\"spacing\":{}}}",
-            col_def.column_count, col_type, col_def.same_width, col_def.spacing,
-        ))
+        self.core
+            .get_column_layout_native(section_idx as usize)
+            .map_err(|e| e.into())
+    }
+
+    /// Changes the columns of a section. `json` has the keys of `getColumnDef`. A missing key keeps its value.
+    #[wasm_bindgen(js_name = setColumnLayout)]
+    pub fn set_column_layout(&mut self, section_idx: u32, json: &str) -> Result<String, JsValue> {
+        self.set_column_layout_native(section_idx as usize, json)
+            .map_err(|e| e.into())
     }
 
     /// 문서 정보를 JSON 문자열로 반환한다.
@@ -3685,6 +3679,37 @@ impl HwpDocument {
             &path,
             char_offset as usize,
             start_num as u16,
+        )
+        .map_err(|e| e.into())
+    }
+
+    /// Restarts the numbers of one kind at the caret: `page`, `picture`, `table`, `equation`, `footnote` or
+    /// `endnote`. `path_json` is the way to a paragraph in a table or a text box, and `[]` for the body.
+    #[wasm_bindgen(js_name = insertNewNumberOfKind)]
+    pub fn insert_new_number_of_kind(
+        &mut self,
+        section_idx: u32,
+        para_idx: u32,
+        path_json: &str,
+        caret_offset: u32,
+        start_num: u32,
+        kind: &str,
+    ) -> Result<String, JsValue> {
+        let start_num = u16::try_from(start_num)
+            .ok()
+            .filter(|number| *number > 0)
+            .ok_or_else(|| JsValue::from_str("start_num must be 1~65535"))?;
+        let path = match path_json {
+            "[]" => Vec::new(),
+            path => DocumentCore::parse_cell_path(path)?,
+        };
+        self.insert_new_number_of_kind_native(
+            section_idx as usize,
+            para_idx as usize,
+            &path,
+            caret_offset as usize,
+            start_num,
+            kind,
         )
         .map_err(|e| e.into())
     }
@@ -12651,6 +12676,26 @@ impl HwpDocument {
                 end_para as usize,
                 end as usize,
                 name,
+            )
+            .map_err(|e| e.into())
+    }
+
+    /// Makes the text from `start` to `end` of the paragraph a code for the date (`date`) or for the name of
+    /// the file (`fileName`).
+    #[wasm_bindgen(js_name = addCodeField)]
+    pub fn add_code_field(
+        &mut self,
+        place_json: &str,
+        start: u32,
+        end: u32,
+        kind: &str,
+    ) -> Result<String, JsValue> {
+        self.core
+            .add_code_field_native(
+                &crate::document_core::queries::parse_bookmark_place(place_json)?,
+                start as usize,
+                end as usize,
+                kind,
             )
             .map_err(|e| e.into())
     }

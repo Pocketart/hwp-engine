@@ -3,6 +3,7 @@
 //!   edits check SEEDS STEPS PLACE...   random edits: one line for each edit, with a hash of the document and its pages
 //!   edits undo SEEDS STEPS PLACE...    random edits, each with an undo and a redo: one line for each one with other pages
 //!   edits saved LETTERS PLACE...       a letter in some paragraphs: the lines that a save moves, or that undo leaves moved
+//!   edits lost COUNT PLACE...          simple edits at COUNT places of each type: the letters that leave all pages
 //!   edits show SEED STEP FILE          the paragraphs and the boxes of all pages after this edit of `check`
 //!   edits time ROUNDS FILE...          the median time and the work of common edits
 //!
@@ -27,6 +28,9 @@ use rhwp::DocumentCore;
 
 #[path = "hash.rs"]
 mod hash;
+#[path = "lost_letters.rs"]
+#[allow(dead_code)]
+mod lost_letters;
 #[path = "random_edits.rs"]
 #[allow(dead_code)]
 mod random_edits;
@@ -34,6 +38,9 @@ mod random_edits;
 mod saved_letters;
 
 struct Check {
+    visible: bool,
+    twice: bool,
+    edits: Vec<lost_letters::Edit>,
     seeds: usize,
     steps: usize,
     every: usize,
@@ -541,6 +548,21 @@ fn saved(path: &Path, _: usize, options: &Check, out: &mut Vec<String>) {
 
 type Act = fn(&Path, usize, &Check, &mut Vec<String>);
 
+fn lost(path: &Path, _: usize, options: &Check, out: &mut Vec<String>) {
+    let Ok(bytes) = std::fs::read(path) else {
+        return;
+    };
+    let options = lost_letters::Options {
+        count: options.steps,
+        pages: options.pages,
+        visible: options.visible,
+        twice: options.twice,
+        edits: options.edits.clone(),
+    };
+    let name = path.display().to_string();
+    lost_letters::check(&name, &bytes, &options, out);
+}
+
 fn find(place: &Path, found: &mut Vec<PathBuf>) {
     if place.is_file() {
         found.push(place.to_path_buf());
@@ -578,21 +600,41 @@ fn main() {
         .iter()
         .position(|arg| arg == "--small")
         .map(|at| args.remove(at));
+    let visible = args.iter().position(|arg| arg == "--visible");
+    let visible = visible.map(|at| args.remove(at)).is_some();
+    let twice = args.iter().position(|arg| arg == "--twice");
+    let twice = twice.map(|at| args.remove(at)).is_some();
+    let edits = kinds.iter().filter(|_| args[0] == "lost");
+    let edits = edits.flat_map(|names| names.split(','));
+    let mut edits: Vec<_> = edits
+        .map(|name| {
+            let known = |edit: &lost_letters::Edit| format!("{edit:?}") == name;
+            lost_letters::ALL.into_iter().find(known).unwrap()
+        })
+        .collect();
+    if edits.is_empty() {
+        edits.extend(lost_letters::ALL);
+    }
+    let kinds = kinds.filter(|_| args[0] != "lost");
     let kinds = kinds.map_or(ALL.to_vec(), |names| {
         let known = |name: &str| ALL.into_iter().find(|kind| format!("{kind:?}") == name);
         names.split(',').map(|name| known(name).unwrap()).collect()
     });
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words.as_slice() {
-        ["saved", steps, places @ ..] | ["check" | "undo", _, steps, places @ ..]
+        ["saved" | "lost", steps, places @ ..] | ["check" | "undo", _, steps, places @ ..]
             if !places.is_empty() =>
         {
             let (act, seeds): (Act, _) = match words[0] {
                 "saved" => (saved, "1"),
+                "lost" => (lost, "1"),
                 "undo" => (undo, words[1]),
                 _ => (check, words[1]),
             };
             let options = Check {
+                visible,
+                twice,
+                edits,
                 seeds: seeds.parse().unwrap(),
                 steps: steps.parse().unwrap(),
                 every,
@@ -642,6 +684,6 @@ fn main() {
                 time(rounds.parse().unwrap(), Path::new(path), small.is_none());
             }
         }
-        _ => eprintln!("edits check|undo SEEDS STEPS PLACE...  |  edits saved LETTERS PLACE...  |  edits show SEED STEP FILE  |  edits time ROUNDS FILE..."),
+        _ => eprintln!("edits check|undo SEEDS STEPS PLACE...  |  edits saved LETTERS PLACE...  |  edits lost COUNT PLACE...  |  edits show SEED STEP FILE  |  edits time ROUNDS FILE..."),
     }
 }

@@ -24,6 +24,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | An inline picture was drawn on two pages | Done | `c2717390a8`: `two_inline_pictures_on_two_lines_are_drawn_once_each` | No |
 | A picture moved to the next page because only the space below it did not fit | Done | `e442797d8c`: `an_inline_object_that_closes_a_page_leaves_its_line_spacing_behind` | No |
 | A table that became longer than a page after an edit moved to the next page without end, and the engine stopped | Done | `761c3551`: `a_table_that_became_longer_than_a_page_is_divided_with_all_of_its_text` | Not checked |
+| After one letter in a paragraph with a table, the text of this paragraph was on no page | Done | `text_stays_on_the_pages.rs`: `text_of_the_paragraph_of_a_table` | Not checked |
 | The cells of a table in a later section, or of a table in a cell, were those of another table | Done | `9d321922` `930c6e47`: `cells_of_a_table_are_found_in_its_own_section.rs` | Not checked |
 | A table whose outer margins are less than zero stopped the engine when it was laid out without its saved lines | Done | `6116757f`: `negative_table_margins_never_stop_the_engine.rs` | Not checked |
 | Vertical text in a cell with a floating picture or shape stopped the engine | Done | `79887102`: `vertical_text_beside_a_floating_object_never_stops_the_engine.rs` | Not checked |

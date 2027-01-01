@@ -114,6 +114,20 @@ pub(in crate::renderer::typeset) fn place_with_storage<S: crate::storage::Storag
     input: TableParagraphInput<'_>,
     storage: &S,
 ) -> Result<(), S::Error> {
+    let (_, first_page) = st.table_paragraph_flow_position();
+    place_controls_with_storage(engine, st, &input, storage)?;
+    if !engine.table_call_suspended() {
+        super::host_text::place_lines_without_a_place(engine, st, &input, first_page);
+    }
+    Ok(())
+}
+
+fn place_controls_with_storage<S: crate::storage::Storage>(
+    engine: &TypesetEngine,
+    st: &mut TypesetState,
+    input: &TableParagraphInput<'_>,
+    storage: &S,
+) -> Result<(), S::Error> {
     let TableParagraphInput {
         para_idx,
         para,
@@ -123,7 +137,7 @@ pub(in crate::renderer::typeset) fn place_with_storage<S: crate::storage::Storag
         measured_tables,
         paragraphs_all,
         composed_all,
-    } = input;
+    } = *input;
     st.trace_table_paragraph_entry(para_idx);
     let page_band_host_line = para.controls.iter().enumerate().find_map(|(ci, control)| {
         let Control::Table(table) = control else {

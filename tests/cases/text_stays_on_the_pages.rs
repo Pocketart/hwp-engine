@@ -1,0 +1,33 @@
+//! After an edit, each letter of the document is on a page.
+//!
+//! `cargo run --release --example edits -- lost 5 samples` makes more edits at more places.
+#![cfg(not(target_arch = "wasm32"))]
+
+use lost_letters::{hidden, make, more, where_hidden, Edit};
+use rhwp::DocumentCore;
+
+#[path = "../../measure/lost_letters.rs"]
+#[allow(dead_code)]
+mod lost_letters;
+
+fn open(path: &str) -> DocumentCore {
+    DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn check(path: &str, edit: Edit, (s, p): (usize, usize), cells: &[(usize, usize, usize)]) {
+    let mut doc = open(path);
+    let before = hidden(&doc, true);
+    make(&mut doc, edit, &(s, p, cells.to_vec())).unwrap();
+    let lost = more(&before, &hidden(&doc, true));
+    let places = where_hidden(&doc);
+    assert_eq!(lost, 0, "{path} {edit:?} {s} {p} {cells:?}: {places:?}");
+}
+
+/// The layout gave no place to the text of a paragraph with a table, when the paragraph got other lines.
+#[test]
+fn text_of_the_paragraph_of_a_table() {
+    let summary = "samples/issue8652/1740000-201700020_legislation_interim_summary.hwp";
+    check(summary, Edit::Letter, (0, 66), &[]);
+    let in_the_line = "samples/issue7344/36312980_broken_cell_ladder_center.hwpx";
+    check(in_the_line, Edit::Letter, (0, 4), &[]);
+}

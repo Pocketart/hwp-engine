@@ -8044,6 +8044,7 @@ mod issue_3780_line_advance_oob {
             tail_line_remaining_width: None,
             computed_host_lines: None,
             host_composition: None,
+            new_lines_of_table_host: None,
             square_host_plan: None,
             total_height: 0.0,
             line_heights: vec![10.0; lines],

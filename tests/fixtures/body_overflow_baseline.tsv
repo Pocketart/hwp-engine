@@ -347,3 +347,7 @@ issue8329/meal-table-anonymous.hwpx	1
 # centered-cell-78, page 2: the engine paints the table at its declared height (921 px), and the text after the table starts higher.
 # The engine had the same case before the repairs of long nested tables. HWP 12.30 for Mac draws the line after the table below it.
 long-nested-tables/centered-cell-78.hwpx	1
+# The line of the "." beside the table on page 4 (page 5 of 8084-r2-edited) is 3 px higher than the page. Hancom's PDF has the "."
+# at the same place (x=83), and no line of letters is below the body. Before, the "." was on no page.
+issue8084/8084-r2-edited.hwp	1
+nested_tac_table_wrap.hwp	1

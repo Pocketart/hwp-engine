@@ -1539,6 +1539,26 @@ fn tac_offsets_for_line(
         .collect()
 }
 
+/// The controls that the painting puts between the letters of this line.
+pub(crate) fn inline_controls_of_line(
+    para: &Paragraph,
+    composed: &ComposedParagraph,
+    line: usize,
+) -> Vec<usize> {
+    if let Some(lines) = crate::renderer::composer::composed_tac_line_assignment(para, composed) {
+        let of_line = |&(control, owner): &(usize, usize)| (owner == line).then_some(control);
+        return lines.iter().filter_map(of_line).collect();
+    }
+    let controls: Vec<_> = (composed.tac_controls.iter())
+        .map(|&(position, width, control)| (position, f64::from(width), control))
+        .collect();
+    (repeated_empty_tac_line_offset(composed, &controls, line))
+        .unwrap_or_else(|| tac_offsets_for_line_width(composed, &controls, line))
+        .into_iter()
+        .map(|(_, _, control)| control)
+        .collect()
+}
+
 /// 본문과 글상자 개체가 공유하는 가운데 정렬의 말미 공백 수용 조건.
 pub(crate) fn center_alignment_excludes_trailing_space(
     alignment: Alignment,

@@ -1,4 +1,5 @@
 /** The cross references that have no target, for the panel 검토. */
+import { excerptOf, type Excerpt } from '@/core/find-text';
 import type { CrossReferenceInfo } from '@/core/references';
 import type { WasmBridge } from '@/core/wasm-bridge';
 
@@ -16,3 +17,12 @@ export const lostReferences = {
     return { total: all.length, lost: all.filter(({ found, fieldId }) => !found || ids.has(fieldId)) };
   },
 };
+
+/** The words around a reference. In a header or a footer, only its own text. */
+export function textAround(wasm: WasmBridge, { place, start, end, text }: CrossReferenceInfo): Excerpt {
+  const alone: Excerpt = ['', text, ''];
+  if (place.headerFooter) return alone;
+  const cellPath = place.cellPath.map(([controlIndex, cellIndex, cellParaIndex]) => ({ controlIndex, cellIndex, cellParaIndex }));
+  const around = excerptOf(wasm, { sec: place.section, para: place.para, cellPath, charOffset: start, length: end - start }, text);
+  return around[1] === text ? around : alone;
+}

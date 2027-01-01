@@ -211,6 +211,8 @@ runTest('Table of contents and cross references in the editor', async ({ page })
   await run(page, 'insert:references-update');
   assert(await said(page, '참조 대상이 없는 상호 참조: 1개'), 'the message counts the references without a target');
   await page.waitForSelector('#side-panel-host .sp-lost button');
+  const row = await page.$eval('#side-panel-host .sp-lost button', (button) => [button.textContent, button.querySelector('mark').textContent]);
+  assert(row.join('|') === '보기: 첫째 하나 참고|첫째 하나', `the list shows the words around the reference: ${row}`);
   assert((await texts(page))[0] === '보기: 첫째 하나 참고', 'the reference keeps its text');
   await page.click('#side-panel-host .sp-lost button');
   await settle(page);

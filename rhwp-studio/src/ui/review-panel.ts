@@ -4,7 +4,7 @@ import type { PluginSidePanelSpec } from '@/plugin/types';
 import { formatMemoDate, type MemoInfo } from '../core/memo-editor.ts';
 import { goToPlace } from './go-to-place.ts';
 import { livePanel } from './live-panel.ts';
-import { lostReferences } from './lost-references.ts';
+import { lostReferences, textAround } from './lost-references.ts';
 import { commandButtons, make, section } from './panel-controls.ts';
 import { t } from '../i18n/index.ts';
 
@@ -63,14 +63,19 @@ export function reviewPanel(services: CommandServices, dispatch: (command: strin
         if (!changed) return;
         changed = false;
         const { total, lost } = lostReferences.of(wasm);
-        const now = JSON.stringify([total > 0, lost]);
+        const around = lost.map((one) => textAround(wasm, one));
+        const now = JSON.stringify([total > 0, lost, around]);
         if (now === shownLost) return;
         shownLost = now;
         lostNote.textContent = lost.length ? t('ui.reviewPanel.lost') : t(total ? 'ui.reviewPanel.noneLost' : 'toast.references.none');
-        lostList.replaceChildren(...lost.map(({ place, start, text }) => {
+        lostList.replaceChildren(...lost.map(({ place, start }, index) => {
           const row = make('li');
-          const button = make('button', 'sp-result', text);
+          const button = make('button', 'sp-result');
           button.type = 'button';
+          const [before, found, after] = around[index];
+          const words = make('span', 'sp-result-text');
+          words.append(before, make('mark', '', found), after);
+          button.append(words);
           button.addEventListener('click', () => {
             const ih = services.getInputHandler();
             if (ih) goToPlace(ih, wasm, place, start);

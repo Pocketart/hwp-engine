@@ -7,7 +7,7 @@ import { keepPlaces } from '@/core/kept-place';
 import { NEW_NUMBER_KINDS, type NewNumberKind } from '@/core/new-number-kinds';
 import { applyThroughRouter } from './dialog-apply';
 import { showToast } from './toast';
-import { grid, make, numberField, selectField } from './panel-controls';
+import { make, numberField, selectField } from './panel-controls';
 import { t } from '../i18n/index.ts';
 
 /** 새 번호로 시작: the numbers of one kind start again at the caret. */
@@ -36,7 +36,8 @@ export class NewNumberDialog extends ModalDialog {
     start.set(this.number);
     this.flush = start.flush;
     const body = make('div', 'form-dialog');
-    body.append(grid(kind.element, start.element));
+    // `Numéro de note de bas de page` needs the full width.
+    body.append(kind.element, start.element);
     return body;
   }
 

@@ -23,10 +23,8 @@ pub(super) fn prepare_section<'a>(
     }
     // All sections (including raw-reused and later sections) reserve their IDs.
     // A single allocator is retained across the entire output document.
-    let allocator = allocator.get_or_insert_with(|| Allocator {
-        used: identity::used_instance_ids(document),
-        next: 1,
-    });
+    let allocator =
+        allocator.get_or_insert_with(|| Allocator::new(identity::used_instance_ids(document)));
     let mut staged = section.clone();
     let mut order = 0u32;
     let mut assign = |node: &mut Node<'_>| {

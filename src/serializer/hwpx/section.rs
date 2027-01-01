@@ -831,7 +831,7 @@ where
         // 첫 문단 `<hp:p>` 태그를 IR 기반 속성으로 교체
         // (#1933) 본문 경로는 종전에 style_id 를 reference 하지 않았다 — emit 만
         // 강등해 미등록 ID 방출을 막고, 참조 집합/assert 동작은 종전 유지한다.
-        let pid = ctx.next_para_id();
+        let pid = ctx.paragraph_id(p);
         let sid = ctx.effective_style_id(p.style_id);
         let new_p_tag = render_hp_p_open_with_storage(p, pid, sid, storage)?;
         out = xml_replacen(out, TEMPLATE_FIRST_P_TAG, &new_p_tag, 1, storage)?;
@@ -904,7 +904,7 @@ where
                 render_paragraph_parts_with_storage(p, vert_cursor, ctx, storage)?;
             ctx.check_storage()?;
             vert_cursor = advance;
-            let pid = ctx.next_para_id();
+            let pid = ctx.paragraph_id(p);
             let sid = ctx.effective_style_id(p.style_id);
             storage
                 .push_str(
@@ -942,14 +942,10 @@ where
     Ok(out.into_bytes())
 }
 
-/// IR의 Paragraph를 기반으로 `<hp:p>` 시작 태그를 생성.
+/// Makes the start tag of `<hp:p>`. `id` comes from [`SerializeContext::paragraph_id`].
 ///
-/// `id` 는 문단 순서 기반(0, 1, 2, ...)로 할당한다. 한컴 샘플은 랜덤 해시도 쓰지만
-/// 파서는 id 를 무시하므로 순차값으로 충분.
-///
-/// `style_id_ref` 는 호출자가 `ctx.effective_style_id(p.style_id)` 로 강등한 값
-/// (미등록 스타일 → 0, #1933). 전 문단 경로가 이 함수를 거치므로 여기가 단일
-/// 방출 지점이다.
+/// `style_id_ref` comes from `SerializeContext::effective_style_id`: a style that is not in the document becomes 0.
+/// All paragraphs use this function.
 pub(crate) fn render_hp_p_open(p: &Paragraph, id: u32, style_id_ref: u8) -> String {
     render_hp_p_open_with_storage(p, id, style_id_ref, &crate::storage::Unbounded)
         .expect("unbounded section XML")
@@ -3810,7 +3806,7 @@ where
                                 storage,
                             )?;
                         vert_cursor = advance;
-                        let pid = ctx.next_para_id();
+                        let pid = ctx.paragraph_id(para);
                         storage
                             .push_str(
                                 out,
@@ -4046,6 +4042,11 @@ fn generated_field_parameters(field: &Field) -> Option<String> {
     }
     if field.command.is_empty() {
         return None;
+    }
+    let own = crate::model::contents_field::parameters_of(field)
+        .or_else(|| crate::model::cross_reference::parameters_of(field));
+    if let Some(parameters) = own {
+        return Some(parameters.render_xml("parameters"));
     }
     // HWP5-origin memo fields have their whole identity in the command. Hancom's
     // HWPX shape carries the same values as named parameters; emitting only
@@ -4391,7 +4392,7 @@ where
         let (runs, linesegs, advance) =
             render_detached_paragraph_parts_with_storage(p, vert_cursor, ctx, storage)?;
         vert_cursor = advance;
-        let pid = ctx.next_para_id();
+        let pid = ctx.paragraph_id(p);
         let sid = ctx.effective_style_id(p.style_id);
         storage
             .push_str(
@@ -5301,7 +5302,7 @@ where
         let (runs, linesegs, advance) =
             render_detached_paragraph_parts_with_storage(p, vert_cursor, ctx, storage)?;
         vert_cursor = advance;
-        let pid = ctx.next_para_id();
+        let pid = ctx.paragraph_id(p);
         let sid = ctx.effective_style_id(p.style_id);
         storage
             .push_str(
@@ -5355,7 +5356,7 @@ where
         let (runs, linesegs, advance) =
             render_detached_paragraph_parts_with_storage(p, vert_cursor, ctx, storage)?;
         vert_cursor = advance;
-        let pid = ctx.next_para_id();
+        let pid = ctx.paragraph_id(p);
         storage
             .push_str(
                 &mut out,

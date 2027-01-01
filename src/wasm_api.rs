@@ -48,6 +48,7 @@ use crate::renderer::DEFAULT_DPI;
 #[cfg(target_arch = "wasm32")]
 mod bitmap_raster;
 mod canvas_metrics;
+mod contents;
 mod footnote_shape;
 mod form_action;
 mod host_font_environment;
@@ -60,6 +61,7 @@ mod pdf_request;
 #[cfg(target_arch = "wasm32")]
 mod print_image_sampling;
 /// 어떤 렌더 export가 교체 가능한 경계 뒤에 있는지 선언하는 곳 (#4577, #4642).
+mod references;
 mod render_patch_boundary;
 #[cfg(target_arch = "wasm32")]
 mod static_svg_raster;

@@ -597,7 +597,7 @@ impl DocumentCore {
         let instance_id: u32 = {
             let mut used = crate::model::identity::used_instance_ids(&self.document);
             used.extend(crate::model::identity::paragraph_ids(paragraphs));
-            crate::model::identity::Allocator { used, next: 1 }
+            crate::model::identity::Allocator::new(used)
                 .id()
                 .unwrap_or(0)
         };

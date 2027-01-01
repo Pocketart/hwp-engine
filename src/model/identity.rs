@@ -38,11 +38,7 @@ fn reserve_raw(used: &mut BTreeSet<u32>, slot: Option<&[u8]>) {
 /// Unknown opaque payloads are not decoded here; this does not certify arbitrary
 /// block cloning. No persisted counter can become stale after a direct IR edit.
 pub(crate) fn next_instance_id(document: &Document) -> Result<u32, HwpError> {
-    Allocator {
-        used: used_instance_ids(document),
-        next: 1,
-    }
-    .id()
+    Allocator::new(used_instance_ids(document)).id()
 }
 
 pub(crate) fn used_instance_ids(document: &Document) -> BTreeSet<u32> {
@@ -218,15 +214,25 @@ pub(crate) fn subject_alias(common_id: u32) -> u32 {
     }
 }
 
+/// The first number for a new object or paragraph. The dialog for cross references in Hancom's program does not accept a
+/// target with a number of 8 or less.
+pub(crate) const FIRST_NEW_ID: u32 = 16;
+
 pub(crate) struct Allocator {
     pub(crate) used: BTreeSet<u32>,
-    pub(crate) next: u64,
+    next: u64,
 }
 
 impl Allocator {
+    pub(crate) fn new(used: BTreeSet<u32>) -> Self {
+        Self {
+            used,
+            next: u64::from(FIRST_NEW_ID),
+        }
+    }
+
     pub(crate) fn id(&mut self) -> Result<u32, HwpError> {
-        // First unused positive ID. The cursor is shared for an entire clone,
-        // avoiding repeated rescans from 1 for every nested object.
+        // The cursor is shared for an entire clone, so nested objects do not scan the used numbers again.
         while self.next <= u32::MAX as u64 {
             let candidate = self.next as u32;
             self.next += 1;

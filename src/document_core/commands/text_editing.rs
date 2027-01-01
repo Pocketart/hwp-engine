@@ -5131,8 +5131,8 @@ impl DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
 
         // 문단 분리
-        let new_para =
-            self.document.sections[section_idx].paragraphs[para_idx].split_at(char_offset);
+        let new_para = self.document.sections[section_idx].paragraphs[para_idx]
+            .split_at_join(char_offset, None);
         let new_para_idx = para_idx + 1;
         self.document.sections[section_idx]
             .paragraphs
@@ -5335,8 +5335,8 @@ impl DocumentCore {
         self.document.sections[section_idx].raw_stream = None;
 
         // 문단 분리
-        let new_para =
-            self.document.sections[section_idx].paragraphs[para_idx].split_at(char_offset);
+        let new_para = self.document.sections[section_idx].paragraphs[para_idx]
+            .split_at_join(char_offset, None);
         let new_para_idx = para_idx + 1;
         self.document.sections[section_idx]
             .paragraphs
@@ -5577,7 +5577,7 @@ impl DocumentCore {
                 .capture_join_meta(&self.document.sections[section_idx].paragraphs[prev_idx]),
         );
         let merge_point =
-            self.document.sections[section_idx].paragraphs[prev_idx].merge_from(&current_para);
+            self.document.sections[section_idx].paragraphs[prev_idx].join_next(&current_para);
         self.inherit_text_reflowed_table_controls(
             section_idx,
             prev_idx,
@@ -6078,14 +6078,14 @@ impl DocumentCore {
                     let removed = cap.paragraphs.remove(cell_para_idx);
                     removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
                     merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
-                    cap.paragraphs[prev_idx].merge_from(&removed);
+                    cap.paragraphs[prev_idx].join_next(&removed);
                 } else {
                     let removed = table.cells[cell_idx].paragraphs.remove(cell_para_idx);
                     removed_meta =
                         removed.capture_join_meta(&table.cells[cell_idx].paragraphs[prev_idx]);
                     merge_point =
                         logical_paragraph_length(&table.cells[cell_idx].paragraphs[prev_idx]);
-                    table.cells[cell_idx].paragraphs[prev_idx].merge_from(&removed);
+                    table.cells[cell_idx].paragraphs[prev_idx].join_next(&removed);
                 }
             }
             Some(Control::Shape(shape)) if cell_idx == 65534 => {
@@ -6095,14 +6095,14 @@ impl DocumentCore {
                 let removed = cap.paragraphs.remove(cell_para_idx);
                 removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
                 merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
-                cap.paragraphs[prev_idx].merge_from(&removed);
+                cap.paragraphs[prev_idx].join_next(&removed);
             }
             Some(Control::Shape(shape)) => {
                 if let Some(tb) = super::super::helpers::get_textbox_at_mut(shape, cell_idx) {
                     let removed = tb.paragraphs.remove(cell_para_idx);
                     removed_meta = removed.capture_join_meta(&tb.paragraphs[prev_idx]);
                     merge_point = logical_paragraph_length(&tb.paragraphs[prev_idx]);
-                    tb.paragraphs[prev_idx].merge_from(&removed);
+                    tb.paragraphs[prev_idx].join_next(&removed);
                 } else {
                     return Err(HwpError::RenderError(
                         "지정된 Shape 컨트롤에 텍스트 박스가 없습니다".to_string(),
@@ -6114,7 +6114,7 @@ impl DocumentCore {
                     let removed = cap.paragraphs.remove(cell_para_idx);
                     removed_meta = removed.capture_join_meta(&cap.paragraphs[prev_idx]);
                     merge_point = logical_paragraph_length(&cap.paragraphs[prev_idx]);
-                    cap.paragraphs[prev_idx].merge_from(&removed);
+                    cap.paragraphs[prev_idx].join_next(&removed);
                 } else {
                     return Err(HwpError::RenderError(
                         "지정된 그림 컨트롤에 캡션이 없습니다".to_string(),
@@ -7728,7 +7728,7 @@ impl DocumentCore {
                 removed_meta = Some(removed.capture_join_meta(&paragraphs[prev_idx]));
                 let previous = &mut paragraphs[prev_idx];
                 merge_point = logical_paragraph_length(previous);
-                previous.merge_from(&removed);
+                previous.join_next(&removed);
                 break;
             }
             para = paragraphs

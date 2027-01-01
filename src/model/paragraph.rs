@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 mod control_source;
 mod join_formats;
+mod link_number;
 mod marker_head;
 
 pub use join_formats::JoinFormats;
@@ -346,6 +347,9 @@ pub struct ParaMeta {
     /// Letter formats of both paragraphs before a join. Undo gives them back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_formats: Option<JoinFormats>,
+    /// The number of the paragraph before, if the join replaced it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_number: Option<u32>,
 }
 
 /// 문단 번호 시작 방식
@@ -636,6 +640,7 @@ pub fn tab_ext_is_placeholder(ext: &[u16; 7]) -> bool {
 pub const TAB_EXT_PLACEHOLDER: [u16; 7] = [0, 0, 0, 0, 0, 0, 0x0009];
 
 /// 경계(시작·끝)에 친 글자를 품지 않는 필드: 웹 링크와 날짜·파일 경로 코드.
+/// The next update of a cross reference replaces its text, so new text must be outside too.
 /// 한/글은 날짜·파일 경로 코드의 글을 문서를 열 때와 다른 이름으로 저장할 때 다시 쓴다.
 /// 코드 경계에서 친 글이 코드 안에 들어가면 그때 사라진다.
 fn keeps_boundary_text_outside(control: Option<&Control>) -> bool {
@@ -643,7 +648,11 @@ fn keeps_boundary_text_outside(control: Option<&Control>) -> bool {
     matches!(control, Some(Control::Field(field))
     if matches!(
         field.field_type,
-        FieldType::Hyperlink | FieldType::Date | FieldType::Path | FieldType::Bookmark
+        FieldType::Hyperlink
+            | FieldType::CrossRef
+            | FieldType::Date
+            | FieldType::Path
+            | FieldType::Bookmark
     ))
 }
 
@@ -980,6 +989,13 @@ impl Paragraph {
         }
 
         positions
+    }
+
+    /// The last place of a split: the letters and the objects in the line.
+    pub(crate) fn split_end(&self) -> usize {
+        let objects = self.controls.iter();
+        let objects = objects.filter(|control| Self::occupies_split_slot(control));
+        self.text.chars().count() + objects.count()
     }
 
     fn split_text_pos_for_logical_offset(
@@ -1521,6 +1537,21 @@ impl Paragraph {
             seg.text_start = seg.text_start.saturating_sub(released);
         }
         self.char_count = self.char_count.saturating_sub(released);
+    }
+
+    /// The number of this paragraph in the document. Links and cross references to a heading use it. `None` if the
+    /// paragraph has none: Hancom's program writes 0 or 0x80000000 for many paragraphs.
+    pub fn instance_id(&self) -> Option<u32> {
+        let raw = self.raw_header_extra.get(6..10)?;
+        let id = u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+        (id != 0 && id != 0x8000_0000).then_some(id)
+    }
+
+    pub fn set_instance_id(&mut self, id: u32) {
+        if self.raw_header_extra.len() < 10 {
+            self.raw_header_extra.resize(10, 0);
+        }
+        self.raw_header_extra[6..10].copy_from_slice(&id.to_le_bytes());
     }
 
     /// 구역 첫 자리에 들어서는 문단(`self`)이 밀려난 옛 첫 문단에서 구역 시작을 넘겨받는다.
@@ -2640,6 +2671,7 @@ impl Paragraph {
             raw_header_extra: self.raw_header_extra.clone(),
             tab_extended: self.tab_extended.clone(),
             join_formats: None,
+            previous_number: None,
         }
     }
 
@@ -3644,6 +3676,28 @@ impl Paragraph {
         )
     }
 
+    /// [`Self::replace_text_keeping_slots`] for text inside a field: the new text has the letters of the old one, also
+    /// at the end of the field.
+    pub(crate) fn replace_field_text(
+        &mut self,
+        start: usize,
+        count: usize,
+        text: &str,
+        field: Option<usize>,
+    ) {
+        let letters = self.char_shape_id_at(start).filter(|_| count > 0);
+        self.replace_text_keeping_slots(start, count, text, field, false);
+        let end = start + text.chars().count();
+        if let Some(char_shape_id) = letters.filter(|_| end > start) {
+            let run = CharShapeRun {
+                start_offset: start,
+                end_offset: end,
+                char_shape_id,
+            };
+            self.restore_char_shape_runs(start, end, &[run]);
+        }
+    }
+
     pub(crate) fn replace_text_at_control_boundary(
         &mut self,
         char_offset: usize,
@@ -3747,6 +3801,7 @@ impl Paragraph {
                                 field.field_type,
                                 FieldType::ClickHere
                                     | FieldType::Hyperlink
+                                    | FieldType::CrossRef
                                     | FieldType::Formula
                                     | FieldType::Date
                                     | FieldType::Path

@@ -17032,8 +17032,10 @@ content_cell_y + pad_top + match cell.vertical_align {
         let Some(para) = cell.paragraphs.get(entry.cell_para_index) else {
             return false;
         };
-        let Some(Control::Table(child)) = para.controls.get(entry.control_index) else {
-            return false;
+        let child = match para.controls.get(entry.control_index) {
+            Some(Control::Table(child)) => Some(child),
+            Some(Control::Shape(_)) => None,
+            _ => return false,
         };
         if cell.row as usize >= end_row {
             return false;
@@ -17049,54 +17051,57 @@ content_cell_y + pad_top + match cell.vertical_align {
         let Some(&end_unit) = end_cut.get(cut_index) else {
             return false;
         };
-        let mixed = self.mixed_nested_split_from_cut(
-            cell,
-            table,
-            styles,
-            0,
-            end_unit,
-            entry.cell_para_index,
-        );
-        let nested = self.nested_table_split_from_cut_units(
-            cell,
-            table,
-            styles,
-            0,
-            end_unit,
-            entry.cell_para_index,
-        );
-        if let Some(cut) = mixed
-            .as_ref()
-            .and_then(|split| split.recursive_cut.as_ref())
-            .or_else(|| {
-                nested
-                    .as_ref()
-                    .and_then(|split| split.recursive_cut.as_ref())
-            })
-        {
-            return self.table_footnote_path_precedes_cut(
-                child,
+        // A shape is always whole.
+        if let Some(child) = child {
+            let mixed = self.mixed_nested_split_from_cut(
+                cell,
+                table,
                 styles,
-                remaining,
-                cut.end_row,
-                &cut.end_cut,
+                0,
+                end_unit,
+                entry.cell_para_index,
             );
-        }
-        if let Some((_, child_end_row)) = self.nested_row_range_from_cut_units(
-            cell,
-            table,
-            styles,
-            0,
-            end_unit,
-            entry.cell_para_index,
-        ) {
-            return self.table_footnote_path_precedes_cut(
-                child,
+            let nested = self.nested_table_split_from_cut_units(
+                cell,
+                table,
                 styles,
-                remaining,
-                child_end_row,
-                &[],
+                0,
+                end_unit,
+                entry.cell_para_index,
             );
+            if let Some(cut) = mixed
+                .as_ref()
+                .and_then(|split| split.recursive_cut.as_ref())
+                .or_else(|| {
+                    nested
+                        .as_ref()
+                        .and_then(|split| split.recursive_cut.as_ref())
+                })
+            {
+                return self.table_footnote_path_precedes_cut(
+                    child,
+                    styles,
+                    remaining,
+                    cut.end_row,
+                    &cut.end_cut,
+                );
+            }
+            if let Some((_, child_end_row)) = self.nested_row_range_from_cut_units(
+                cell,
+                table,
+                styles,
+                0,
+                end_unit,
+                entry.cell_para_index,
+            ) {
+                return self.table_footnote_path_precedes_cut(
+                    child,
+                    styles,
+                    remaining,
+                    child_end_row,
+                    &[],
+                );
+            }
         }
         // 원자 인라인 개체는 부모의 해당 구성 줄이 수용된 경우에만 통째 소유된다.
         // 기존 compose/cell-unit 투영을 사용하며 픽셀 영역으로 줄을 고르지 않는다.

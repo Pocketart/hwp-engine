@@ -285,17 +285,18 @@ fn same_cell_path(a: &[TableFootnotePathEntry], b: &[TableFootnotePathEntry]) ->
         })
 }
 
-pub(crate) fn resolve_endnote_at<'a>(
+/// The control at the end of a path through the cells of tables and the text boxes of shapes.
+pub(crate) fn control_at<'a>(
     host: &'a Paragraph,
     control_index: usize,
     cell_path: &[TableFootnotePathEntry],
-) -> Option<&'a Endnote> {
+) -> Option<&'a Control> {
     let mut control = host.controls.get(control_index)?;
     for step in cell_path {
-        // 표는 셀, 글상자는 셀 0의 글상자 문단을 지난다.
         let paragraphs = match control {
             Control::Table(table) => &table.cells.get(step.cell_index)?.paragraphs,
-            Control::Shape(shape) if step.cell_index == 0 => {
+            Control::Shape(shape) => {
+                let shape = shape.textbox_shape_at(step.cell_index)?;
                 &shape.drawing()?.text_box.as_ref()?.paragraphs
             }
             _ => return None,
@@ -305,7 +306,15 @@ pub(crate) fn resolve_endnote_at<'a>(
             .controls
             .get(step.control_index)?;
     }
-    match control {
+    Some(control)
+}
+
+pub(crate) fn resolve_endnote_at<'a>(
+    host: &'a Paragraph,
+    control_index: usize,
+    cell_path: &[TableFootnotePathEntry],
+) -> Option<&'a Endnote> {
+    match control_at(host, control_index, cell_path)? {
         Control::Endnote(endnote) => Some(&**endnote),
         _ => None,
     }
@@ -992,8 +1001,8 @@ impl ActiveHeaderFooter {
     }
 }
 
-/// 표 안에서 각주까지 내려가는 실제 control 경로의 한 단계.
-/// 마지막 단계는 각주 control, 앞 단계들은 중첩 표 control을 가리킨다.
+/// One step of the path from a table to a footnote in it. The last step gives the note. Each step before it gives a
+/// table in the cell, or a shape. After a shape, `cell_index` is the number of its text box.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TableFootnotePathEntry {
     pub cell_index: usize,
@@ -1086,14 +1095,14 @@ impl crate::storage::CloneWithStorage for FootnoteSource {
 }
 
 /// 편집 주소와 같은 깊이 우선 글상자 번호로 도형 안 각주를 방문한다.
-pub(crate) fn visit_shape_textbox_footnotes<E>(
-    shape: &ShapeObject,
-    mut visit: impl FnMut(usize, usize, usize, &Footnote) -> Result<(), E>,
+pub(crate) fn visit_shape_textbox_footnotes<'a, E>(
+    shape: &'a ShapeObject,
+    mut visit: impl FnMut(usize, usize, usize, &'a Footnote) -> Result<(), E>,
 ) -> Result<(), E> {
-    fn visit_shape<E>(
-        shape: &ShapeObject,
+    fn visit_shape<'a, E>(
+        shape: &'a ShapeObject,
         next_textbox: &mut usize,
-        visit: &mut impl FnMut(usize, usize, usize, &Footnote) -> Result<(), E>,
+        visit: &mut impl FnMut(usize, usize, usize, &'a Footnote) -> Result<(), E>,
     ) -> Result<(), E> {
         if let ShapeObject::Group(group) = shape {
             for child in &group.children {
@@ -1161,7 +1170,7 @@ impl FootnoteSource {
     }
 }
 
-/// 저장 셀/control 순서를 유지하면서 중첩 표 안의 각주도 같은 수집 경로로 반환한다.
+/// The footnotes of the cells in the order of the file, also those of tables and text boxes in the cells.
 pub(crate) fn table_cell_footnotes(
     table: &crate::model::table::Table,
 ) -> Vec<(Vec<TableFootnotePathEntry>, &Footnote)> {
@@ -1197,6 +1206,19 @@ pub(crate) fn table_cell_footnotes_with_storage<'a, S: crate::storage::Storage>(
                             storage.push(notes, (copied, note))?;
                         }
                         Control::Table(child) => collect(child, path, notes, storage)?,
+                        Control::Shape(shape) => visit_shape_textbox_footnotes(
+                            shape,
+                            |cell_index, cell_para_index, control_index, note| {
+                                let mut path = crate::storage::try_clone(path, storage)?;
+                                let step = TableFootnotePathEntry {
+                                    cell_index,
+                                    cell_para_index,
+                                    control_index,
+                                };
+                                storage.push(&mut path, step)?;
+                                storage.push(notes, (path, note))
+                            },
+                        )?,
                         _ => {}
                     }
                     path.pop();

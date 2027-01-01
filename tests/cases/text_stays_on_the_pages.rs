@@ -52,3 +52,11 @@ fn a_paragraph_beside_an_object_of_the_page_before() {
     let lane = "samples/issue10166/square_ole_right_lane.hwp";
     check(lane, Edit::CellWords, (0, 7), &[(0, 1, 0)]);
 }
+
+/// The layout did not look for footnotes in a text box that is in a cell.
+#[test]
+fn a_footnote_of_a_text_box_in_a_cell() {
+    let note = "samples/footnote-tbox-01.hwp";
+    check(note, Edit::TextToTable, (0, 0), &[]);
+    check(note, Edit::TextToTable, (0, 1), &[]);
+}

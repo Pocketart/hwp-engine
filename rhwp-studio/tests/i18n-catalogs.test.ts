@@ -77,6 +77,26 @@ test('the commands for the commas between the thousands have other names than th
   }
 });
 
+test('a table of contents and a cross reference have the words of the editor for a hyperlink, a caption and a number', async () => {
+  const pairs = [
+    ['dialog.contents.links', 'dialog.hyperlink.show.title'], ['dialog.crossReference.link', 'dialog.hyperlink.show.title'],
+    ['dialog.crossReference.text.caption', 'ui.objectPanel.caption'], ['dialog.contents.equations', 'dialog.equationProps.buildBasicPanel.label.x1d74f5'],
+    ['dialog.crossReference.headingNumber', 'dialog.contents.headings'], ['dialog.newNumber.kind.table', 'command.table.create.tooltip'],
+    ['dialog.newNumber.kind.picture', 'command.insert.image.tooltip'], ['dialog.newNumber.kind.footnote', 'command.insert.footnote.label'],
+  ];
+  const wrong: string[] = [];
+  for (const language of languages as string[]) {
+    // Hancom's program says 개요 번호 for the number of a heading.
+    if (language === 'ko') continue;
+    const texts = await readCatalog(language) as Catalog;
+    for (const [key, word] of pairs) {
+      // The end of a word can change: гиперссылка, гиперссылки.
+      if (commonPart(texts[key].toLowerCase(), texts[word].toLowerCase()).length < texts[word].length / 2) wrong.push(`${language} ${key}: ${texts[key]}, not ${texts[word]}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test('a catalog imports nothing, because the main file waits for it', () => {
   for (const language of languages as string[]) {
     const source = readFileSync(join(import.meta.dirname, '..', 'src', 'i18n', 'locales', `${language}.ts`), 'utf8');

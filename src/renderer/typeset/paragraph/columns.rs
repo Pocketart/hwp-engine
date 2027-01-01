@@ -5,7 +5,10 @@ use super::placement::ParagraphFragment;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::renderer::column_widths::ColumnWidths;
 use crate::renderer::composer::ComposedParagraph;
+use crate::renderer::hwpunit_to_px;
 use crate::renderer::pagination::PageItem;
+use crate::renderer::typeset::TypesetState;
+use crate::renderer::watched::Body;
 
 /// 첫 줄도 수용하지 못한 단을 떠나면 참조 번호와 본문은 새 단의 폭을 함께 쓴다.
 /// 앞 단의 문자 컷을 버릴 수 있는 경우는 아직 소비한 줄이 없을 때뿐이다.
@@ -106,6 +109,66 @@ pub(super) fn format_in_next_column<S: crate::storage::Storage>(
             storage,
         )
         .map(Some)
+}
+
+/// The top of this paragraph in the column, if the places of the lines say that it ends below the column.
+///
+/// The page count leaves out the line spacing between the paragraphs of a column with saved lines. In a file, a line
+/// that starts again at the top says where the next column starts. An edit moves this line. Without the place from
+/// here, the column then gets more lines than it has space for.
+pub(super) fn top_of_paragraph_below_column(
+    st: &TypesetState,
+    para_idx: usize,
+    para: &Paragraph,
+    paragraphs: &Body,
+    spacing_before: f64,
+    dpi: f64,
+) -> Option<f64> {
+    // Nobody reads an empty line, and Hancom's program can keep it below the column.
+    let is_empty = para.text.is_empty() && para.controls.is_empty();
+    if st.col_count < 2 || st.current_endnote_flow || is_empty {
+        return None;
+    }
+    let (first, first_line) = match st.current_items.first()? {
+        PageItem::FullParagraph { para_index } => (*para_index, 0),
+        PageItem::PartialParagraph {
+            para_index,
+            start_line,
+            ..
+        } => (*para_index, *start_line),
+        _ => return None,
+    };
+    let origin = paragraphs
+        .get(first)?
+        .line_segs
+        .get(first_line)?
+        .vertical_pos;
+    let place = |units: i32| hwpunit_to_px(units.saturating_sub(origin), dpi);
+    let last = para.line_segs.last()?;
+    let top = place(para.line_segs.first()?.vertical_pos) - spacing_before;
+    let end = place(last.vertical_pos.saturating_add(last.line_height));
+    if first >= para_idx || top <= st.current_height || end <= st.available_height() + 1.0 {
+        return None;
+    }
+    // Each line is below the line before it, so all of them are in one column. Only the line spacing that the page
+    // count left out is between its place and this one, and no object.
+    let (mut line_above, mut left_out) = (origin, 0);
+    for (index, para) in paragraphs.get(first..para_idx)?.iter().enumerate() {
+        let skip = if index == 0 { first_line } else { 0 };
+        for line in para.line_segs.iter().skip(skip) {
+            if line.vertical_pos < line_above {
+                return None;
+            }
+            line_above = line.vertical_pos;
+        }
+        left_out += para.line_segs.last()?.line_spacing.max(0);
+    }
+    let follows = (para.line_segs.iter()).all(|line| {
+        let below = line.vertical_pos >= line_above;
+        line_above = line.vertical_pos;
+        below
+    });
+    (follows && top - st.current_height <= hwpunit_to_px(left_out, dpi) + 1.0).then_some(top)
 }
 
 pub(super) fn detect_breaks(

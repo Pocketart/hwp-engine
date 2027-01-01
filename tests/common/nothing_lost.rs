@@ -89,17 +89,15 @@ pub enum Pages {
 
 /// The commands that still hide letters, numbers or objects, and how many. Most of them put content into narrow cells, and the
 /// cells become higher than a page. FORK.md has a row for them. This list can only become shorter.
-const HIDE_THINGS: [(&str, i64); 23] = [
+const HIDE_THINGS: [(&str, i64); 21] = [
     ("nothing", 13),
     ("letters", 13),
     ("HWPX into HWP, nothing", 13),
     ("HWP into HWPX, nothing", 13),
     ("HWP into HWP, nothing", 13),
-    ("into a cell, nothing", 587),
-    ("into a cell, styles", 591),
+    ("into a cell, nothing", 533),
+    ("into a cell, styles", 537),
     ("a part in a report", 5),
-    ("a report with its styles", 142),
-    ("a report with the styles of the document", 142),
     ("left, HWPX", 132),
     ("left, HWP", 132),
     ("right, HWPX", 474),

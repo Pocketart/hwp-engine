@@ -179,6 +179,23 @@ fn fragment_vpos_origin(
         .max(0)
 }
 
+/// The first paragraph in this part of a cell has no saved line, for example the host of a long table that started on
+/// the page before. Then [`fragment_vpos_origin`] is 0, and a saved place is no distance from the top of this part.
+fn fragment_origin_is_unknown(
+    cell: &crate::model::table::Cell,
+    line_ranges: Option<&[(usize, usize)]>,
+) -> bool {
+    line_ranges
+        .and_then(|ranges| ranges.iter().position(|&(start, end)| start < end))
+        .is_some_and(|first| {
+            first > 0
+                && cell
+                    .paragraphs
+                    .get(first)
+                    .is_some_and(|para| para.line_segs.is_empty())
+        })
+}
+
 /// 셀의 실제 텍스트 하단 경계.
 ///
 /// `text_y_start`에는 세로 정렬 offset이 포함되므로 여기에 전체 `cell_h`를 더하면
@@ -6841,7 +6858,13 @@ cell_y + pad_top + match cell.vertical_align {
                                 } - next_spacing_before;
                                 let cell_content_bottom =
                                     cell_content_bottom(cell_y, cell_h, pad_bottom);
-                                para_y = para_y.max(next_vpos_y.min(cell_content_bottom));
+                                // At the bottom of the cell, nobody can see the next paragraph. If the saved place has no
+                                // known start, the text stays below the table.
+                                if next_vpos_y < cell_content_bottom
+                                    || !fragment_origin_is_unknown(cell, line_ranges.as_deref())
+                                {
+                                    para_y = para_y.max(next_vpos_y.min(cell_content_bottom));
+                                }
                             }
                         }
                     }

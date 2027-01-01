@@ -331,19 +331,35 @@ impl LayoutEngine {
                             // [Task #1079] 파일 vpos 가 이미 그림 공간을 반영(그림 para 줄 앞
                             // gap ≥ 그림 높이)하면 그림 높이 추가 진행 생략(typeset pushdown
                             // 게이트와 동일 조건). #409 계열(gap 작음)은 현행 유지.
-                            // [편집 세션] 이 게이트의 근거(파일 vpos gap)는 저장
-                            // 시점 형상이다 — 셀 편집으로 앞 문단(표 host)이 자라면
-                            // gap 은 이미 소비된 공간이라, 그림을 gap 안(base 위)으로
-                            // 올리면 커진 표 하단에 겹친다(셀 Enter 재현: 그림이
-                            // 표 하단 위에 그려짐).
-                            let vpos_accounts_for_height = !self.profile.get().session_edited()
-                                && crate::renderer::stored_gap_holds_own_topbottom_object(
+                            // After an edit, a table above can use the saved gap. Then the picture
+                            // goes below the line. While the page still has the full gap, the picture
+                            // stays in it, as the page count says.
+                            let gap_is_free = || {
+                                let saved = crate::renderer::stored_previous_flow_end_hu(
+                                    crate::renderer::watched::Body::new(paragraphs),
+                                    para_index,
+                                )
+                                .zip(paragraphs[para_index].line_segs.first())
+                                .map(|(end, line)| {
+                                    hwpunit_to_px(line.vertical_pos - end, self.dpi)
+                                });
+                                picture_footnote::painted_space_above(
+                                    &col_node.children,
+                                    page_content.section_index,
+                                    para_index,
+                                    para_base_y,
+                                )
+                                .zip(saved)
+                                .is_some_and(|(painted, saved)| painted >= saved - 1.0)
+                            };
+                            let vpos_accounts_for_height =
+                                crate::renderer::stored_gap_holds_own_topbottom_object(
                                     crate::renderer::watched::Body::new(paragraphs),
                                     para_index,
                                     &pic.common,
                                     hwpunit_to_px(pic.common.height as i32, self.dpi),
                                     self.dpi,
-                                );
+                                ) && (!self.profile.get().session_edited() || gap_is_free());
                             // [#5715] #1079 gap 휴리스틱은 그 gap 이 **현재 쪽에 물리적으로
                             // 실재**할 때만 유효하다. 쪽 리셋 뒤 유령 사다리(앞 lineage 의
                             // vpos 65410 이 리셋 0-기저 쪽에 섞임)가 만든 가짜 gap 이면

@@ -202,6 +202,59 @@ pub(super) fn repair(
     }
 }
 
+/// If the line of an object covers the paragraph after it, also if that paragraph is not at the top of a new page.
+fn object_covers_next(pair: &[Paragraph]) -> bool {
+    let lines = [&pair[0].line_segs, &pair[1].line_segs];
+    let (Some(first), Some(line), Some(next)) =
+        (lines[0].first(), lines[0].last(), lines[1].first())
+    else {
+        return false;
+    };
+    pair[0]
+        .controls
+        .iter()
+        .any(Control::is_treat_as_char_object)
+        && pair[1].cell_vpos_reset != Some(true)
+        && !next.is_first_line_of_page()
+        && next.vertical_pos > first.vertical_pos
+        && line.line_spacing >= 0
+        && next.vertical_pos + next.line_height / 2 < line.vertical_pos + line.line_height
+}
+
+/// The text of a cell is below each object that is in a line above it. An editor can write a new table into a cell and leave
+/// the old places of the text below it in the file. Hancom's program places this text again when it opens the file.
+pub(super) fn move_text_below_objects(
+    document: &mut crate::model::document::Document,
+    styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    dpi: f64,
+) -> Result<(), crate::error::HwpError> {
+    use crate::model::identity::walk::{walk, Node};
+    let hwp3 = document.layout_profile().hwp3_layout();
+    for section in &mut document.sections {
+        walk(&mut section.paragraphs, |node| {
+            let Node::Control(Control::Table(table)) = node else {
+                return Ok(());
+            };
+            for cell in &mut table.cells {
+                for para in 0..cell.paragraphs.len().saturating_sub(1) {
+                    if object_covers_next(&cell.paragraphs[para..para + 2]) {
+                        super::super::text_editing::recalculate_cell_paragraph_vpos(
+                            &mut cell.paragraphs,
+                            para,
+                            None,
+                            styles,
+                            dpi,
+                            hwp3,
+                        );
+                    }
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(())
+}
+
 /// 이전 rhwp 저장본에서 그림자 몫이 빠진 셀의 줄을 같은 셀 상자에서 다시 짠다.
 pub(super) fn repair_legacy_cell_shape_ladders(
     document: &mut crate::model::document::Document,

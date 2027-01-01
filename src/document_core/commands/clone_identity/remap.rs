@@ -214,13 +214,9 @@ fn remap_picture(
     pic.common.instance_id = allocator.common()?;
     subject_common(subjects, old, pic.common.instance_id);
     pic.instance_id = allocator.id()?;
-    if !pic.raw_picture_extra.is_empty() {
-        let raw = pic.raw_picture_extra.get_mut(1..5).ok_or_else(|| {
-            HwpError::RenderError(
-                "truncated picture identity payload in copied control tree".into(),
-            )
-        })?;
-        raw.copy_from_slice(&pic.instance_id.to_le_bytes());
+    // An old file has up to four bytes here, and no number in them.
+    if let Some(number) = pic.raw_picture_extra.get_mut(1..5) {
+        number.copy_from_slice(&pic.instance_id.to_le_bytes());
     }
     Ok(())
 }
@@ -233,15 +229,8 @@ fn remap_common_raw(
 ) -> Result<(), HwpError> {
     let sealed_and_valid = seal.is_some_and(|digest| digest == record_digest(common));
     common.instance_id = allocator.common()?;
-    if !raw.is_empty() {
-        let slot = raw
-            .get_mut(common_obj_offsets::INSTANCE_ID)
-            .ok_or_else(|| {
-                HwpError::RenderError(
-                    "truncated common identity payload in copied control tree".into(),
-                )
-            })?;
-        slot.copy_from_slice(&common.instance_id.to_le_bytes());
+    if let Some(number) = raw.get_mut(common_obj_offsets::INSTANCE_ID) {
+        number.copy_from_slice(&common.instance_id.to_le_bytes());
     }
     // A previously stale seal must stay stale. Re-sealing it would revive other
     // obsolete raw properties. An unsealed source keeps its legacy raw policy.

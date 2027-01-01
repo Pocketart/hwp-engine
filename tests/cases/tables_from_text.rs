@@ -200,6 +200,55 @@ fn the_text_around_the_selection_stays_in_the_paragraph_of_the_table() {
     }
 }
 
+/// The lines of a diagram go away, but no letter and no object.
+#[test]
+fn a_diagram_becomes_a_table_with_all_its_objects() {
+    let mut doc = with_ends(&[
+        "┌────┬────┐",
+        "│ 가 │ 나 │",
+        "├────┼────┤",
+        "│다│라│  ",
+        "  │마│바",
+        "",
+        "└────┴────┘",
+        "끝",
+    ]);
+    // A note before the first line of a row, one after the last line, one between two rows, and one in an empty line.
+    for (para, offset) in [(5, 0), (3, 7), (2, 11), (1, 0)] {
+        doc.insert_footnote_native(0, para, offset).unwrap();
+    }
+    to_table(&mut doc, range((0, 0), (7, 1)), Separator::Lines, false);
+    let made = table(&doc, 0);
+    let cells: Vec<(&str, usize)> = made
+        .cells
+        .iter()
+        .map(|cell| {
+            (
+                cell.paragraphs[0].text.as_str(),
+                cell.paragraphs[0].controls.len(),
+            )
+        })
+        .collect();
+    assert_eq!((made.row_count, made.col_count), (6, 2));
+    assert_eq!(
+        cells,
+        [
+            (" 가 ", 1),
+            (" 나 ", 0),
+            ("├────┼────┤", 1),
+            ("", 0),
+            ("다", 0),
+            ("라  ", 1),
+            ("마", 0),
+            ("바", 0),
+            ("", 1),
+            ("", 0),
+            ("끝", 0),
+            ("", 0),
+        ]
+    );
+}
+
 fn to_text(doc: &mut HwpDocument, para: usize, separator: Separator) -> String {
     let place = serde_json::from_value(json!({"section": 0, "para": para})).unwrap();
     let command = TableToText {

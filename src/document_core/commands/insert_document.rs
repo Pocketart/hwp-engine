@@ -113,7 +113,7 @@ fn invalid(message: &str) -> HwpError {
 }
 
 impl DocumentCore {
-    /// Puts the document of a HWP or HWPX file at the caret.
+    /// Puts the document of a HWP, HWPX or HWPML file at the caret.
     ///
     /// Gives `{"ok":true,"section":<section>,"paraIdx":<paragraph in its list>,"charOffset":<offset>}`, the end of the new
     /// part. Or `{"ok":false,"problem":"password"|"protected"}`: a person must open such a file first.
@@ -126,7 +126,7 @@ impl DocumentCore {
         let format = crate::parser::detect_format(data);
         if !matches!(
             format,
-            FileFormat::Hwp | FileFormat::Hwpx | FileFormat::Hwp3
+            FileFormat::Hwp | FileFormat::Hwpx | FileFormat::Hwp3 | FileFormat::Hml
         ) {
             return Err(HwpError::InvalidFile("The file is no document".into()));
         }

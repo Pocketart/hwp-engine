@@ -1,8 +1,8 @@
 #!/bin/sh
-# Checks the documents, the charts, the tables of the results and the format of the Rust code before each push.
+# Checks the documents, the charts, the tables of the results and functions, and the format of the Rust code before each push.
 # Turn it on once: git config core.hooksPath .githooks
 top=$(git rev-parse --show-toplevel) && cd "$top" || exit 1
-node measure/charts.mjs --check && node measure/report.mjs --check && node scripts/writing.mjs || exit 1
+node measure/charts.mjs --check && node measure/report.mjs --check && node scripts/features.mjs --check && node scripts/writing.mjs || exit 1
 # The format takes about 20 seconds, so only a push with changed Rust files checks it.
 git diff --quiet origin/main HEAD -- '*.rs' && exit 0
 node scripts/rust-test-suite-manifest.mjs --prepare > /dev/null && cargo fmt --all -- --check > /dev/null && exit 0

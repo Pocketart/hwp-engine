@@ -3409,7 +3409,8 @@ fn forbidden_tail_before_oversized_run(
     while tail > *start_idx + 1 && is_line_start_forbidden(text_chars[tail - 1]) {
         tail -= 1;
     }
-    if tail == *end_idx {
+    // In a narrow cell, the line can start inside this token. A break there would put nothing on the line, without an end.
+    if tail == *end_idx || tail <= line_start_idx {
         return None;
     }
     let mut run_width_hwp = 0;

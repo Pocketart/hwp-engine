@@ -2342,7 +2342,9 @@ function pasteExternalHtml(this: any, html: string, text: string, hasSelection: 
 
 /** Content with a format can have another look. A small button at its end offers that (ui/paste-choice.ts). */
 function offerPasteChoice(this: any, mode: PasteMode): void {
-  if (this.pasteSource) this.eventBus.emit('content-pasted', mode);
+  if (!this.pasteSource) return;
+  this.pasteSource.step = this.history.peekUndoTop();
+  this.eventBus.emit('content-pasted', mode);
 }
 
 /** Puts the picture of the clipboard into the text at the caret, also in a table cell. */

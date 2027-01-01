@@ -39,3 +39,9 @@ fn the_last_part_of_a_table_in_a_cell() {
     check(tables, Edit::TextToTable, (1, 0), &[]);
     check(tables, Edit::TextToTable, (2, 0), &[]);
 }
+
+/// The last line of a divided paragraph lost its text.
+#[test]
+fn the_last_line_of_a_divided_paragraph() {
+    check("samples/추진일정.hwpx", Edit::Return, (0, 0), &[]);
+}

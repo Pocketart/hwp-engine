@@ -3193,14 +3193,21 @@ impl Paragraph {
         let ctrl_code_units: u32 =
             (self.controls.len() + self.field_ranges.len() + self.orphan_field_ends.len()) as u32
                 * 8;
-        self.char_count = kept_text_code_units + ctrl_code_units + 1; // +1 for paragraph end marker
+        // A position before the text can have no control in the model. It still counts, because the last line ends here.
+        let end_of_text = |offsets: &[u32], text: &str| {
+            (offsets.last().zip(text.chars().last()))
+                .map_or(0, |(last, letter)| last + Self::char_stream_len(letter) + 1)
+        };
+        // +1 for paragraph end marker
+        self.char_count = (kept_text_code_units + ctrl_code_units + 1)
+            .max(end_of_text(&self.char_offsets, &self.text));
         let new_char_count = new_text_code_units
             + (new_controls.len() + new_field_ranges.len() + new_orphan_ends.len()) as u32 * 8
             + 1
             - u32::from(moved_number_placeholder);
 
-        // 7. has_para_text: 빈 문단(텍스트 없고 컨트롤 없음)이면 PARA_TEXT 불필요
-        //    HWP 프로그램은 cc=1(빈 문단)에 PARA_TEXT가 있으면 파일 손상으로 판단
+        // 7. has_para_text: an empty paragraph without controls needs no PARA_TEXT.
+        //    For Hancom's program, a file is damaged if such a paragraph (cc=1) has one.
         self.has_para_text = !(self.text.is_empty() && self.controls.is_empty());
         let new_has_para_text = !new_text.is_empty() || !new_controls.is_empty();
 
@@ -3280,6 +3287,8 @@ impl Paragraph {
             new_para.remove_gap_slot(char_idx);
         }
         new_para.reserve_split_gap_slots(moved_gap_controls);
+        new_para.char_count =
+            (new_para.char_count).max(end_of_text(&new_para.char_offsets, &new_para.text));
         new_para
     }
 

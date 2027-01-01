@@ -373,6 +373,8 @@ export class InputHandler {
   private readonly deferredPaginationRunner: DeferredPaginationRunner;
   private rawTextMutationEffects = new TextMutationEffectAccumulator();
   private pendingTextEditDamage: TextMutationEffects | null = null;
+  /** The last edit changed only the text of this paragraph. The layout after it needs no other new widths. */
+  private lastEditedParagraph: EditedParagraph | undefined;
   /** 쪽/단 나누기 뒤 CanvasView의 새 page offset이 준비되면 캐럿을 다시 드러낸다. */
   private readonly caretLayoutReveal = new CaretLayoutReveal();
 
@@ -3746,6 +3748,7 @@ export class InputHandler {
   /** 편집 후 처리: 재렌더링 + 캐럿 갱신 */
   private afterEdit(flushDeferredPagination = true, editedParagraph?: EditedParagraph): void {
     this.pendingTextEditDamage = null;
+    this.lastEditedParagraph = editedParagraph;
     if (flushDeferredPagination) {
       this.flushDeferredPaginationIfNeeded('before-full-edit', false);
     } else if (this.deferredPaginationPending) {
@@ -3771,6 +3774,7 @@ export class InputHandler {
       ? [editedParagraph] : [undefined, editedParagraph];
     const { affectedPageIndex, focusedPagePatch, documentPaginationPending } = this.pendingTextEditDamage ?? {};
     this.pendingTextEditDamage = null;
+    this.lastEditedParagraph = editedParagraph;
     if (this.flushDeferredPaginationForCellOverflow()) return;
 
     const pageIndex = affectedPageIndex ?? this.cursor.getRect()?.pageIndex;
@@ -3825,7 +3829,7 @@ export class InputHandler {
       this.lastCellKey = null;
       this.protectedCellHitCache = null;
       this.eventBus.emit('document-mutated', 'input-handler-cell-overflow');
-      this.eventBus.emit('document-changed', 'cell-overflow-pagination');
+      this.eventBus.emit('document-changed', 'cell-overflow-pagination', this.lastEditedParagraph);
       this.cursor.moveTo(this.cursor.getPosition());
       this.updateCaret();
       return true;
@@ -3914,7 +3918,7 @@ export class InputHandler {
     this.lastCellKey = null;
     this.protectedCellHitCache = null;
     this.eventBus.emit('document-mutated', 'input-handler-resumable-pagination');
-    this.eventBus.emit('document-changed', 'deferred-pagination-complete');
+    this.eventBus.emit('document-changed', 'deferred-pagination-complete', this.lastEditedParagraph);
     const position = this.cursor.getPosition();
     this.cursor.invalidateFocusedCellCursorGeometry();
     this.cursor.moveTo(position);
@@ -3955,7 +3959,7 @@ export class InputHandler {
       this.deferredPaginationPending = false;
       this.cursor.invalidateFocusedCellCursorGeometry();
       if (emitChange) {
-        this.eventBus.emit('document-changed', `deferred-pagination-flush:${reason}`);
+        this.eventBus.emit('document-changed', `deferred-pagination-flush:${reason}`, this.lastEditedParagraph);
       }
       return true;
     } catch (err) {

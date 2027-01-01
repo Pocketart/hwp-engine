@@ -1403,7 +1403,7 @@ export class CanvasView {
           pageIndex,
           width: page.width,
           height: page.height,
-          layerCount: this.pageRenderer.getCanvasSurfaceLayerCount(pageIndex),
+          layerCount: this.pageRenderer.getCanvasSurfaceLayerCount(pageIndex, visibleSet.has(pageIndex)),
           visible: visibleSet.has(pageIndex),
           focused: this.editingPageIndex === pageIndex,
           distanceFromFocus: Math.abs(pageIndex - focusPage),

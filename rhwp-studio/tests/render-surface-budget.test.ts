@@ -300,7 +300,7 @@ test('CanvasView는 가시 집합과 포커스 변경 후 budget plan을 갱신�
     source,
     /environmentKey !== this\.renderSurfaceEnvironmentKey[\s\S]*?previousEffectiveDpr\.clear\(\)/,
   );
-  assert.match(source, /getCanvasSurfaceLayerCount\(pageIndex\)/);
+  assert.match(source, /getCanvasSurfaceLayerCount\(pageIndex, visibleSet\.has\(pageIndex\)\)/);
   assert.doesNotMatch(
     readFileSync(new URL('../src/view/render-surface-budget.ts', import.meta.url), 'utf8'),
     /pagesPerRow|OVERVIEW_PAGES_PER_ROW/,

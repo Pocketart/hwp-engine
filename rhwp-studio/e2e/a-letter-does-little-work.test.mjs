@@ -1,6 +1,8 @@
 /**
  * A letter that a person types changes one line. This test counts the work that the editor does for it: no ruler, no
  * list of the comments or of the tables of contents, no look at the letters of the other paragraphs, and no second layout.
+ * A new line in a cell needs a new layout, and the letter waits for it. Thus the same task does not look for widths
+ * again, and it does not make pages that nobody sees.
  * It counts calls and no time, because each computer has another speed.
  */
 import { assert, createNewDocument, runTest, setTestCase } from './helpers.mjs';
@@ -15,6 +17,22 @@ const watch = (page) => page.evaluate((names) => {
   };
   window.__work = {};
   for (const name of names) count(Object.getPrototypeOf(window.__wasm.doc), name);
+  const engine = Object.getPrototypeOf(window.__wasm.doc);
+  const { flushDeferredPagination: flush, getPageOverlayImages: images } = engine;
+  let inTask = false;
+  window.__lines = 0;
+  engine.flushDeferredPagination = function (...args) {
+    window.__lines += 1;
+    inTask = true;
+    setTimeout(() => { inTask = false; });
+    return flush.apply(this, args);
+  };
+  engine.getPageOverlayImages = function (page, ...args) {
+    if (inTask && !window.__canvasView.currentVisiblePages.includes(page)) {
+      window.__work['a hidden page'] = (window.__work['a hidden page'] ?? 0) + 1;
+    }
+    return images.call(this, page, ...args);
+  };
   for (const id of ['h-ruler', 'v-ruler']) count(document.getElementById(id).getContext('2d'), 'setTransform', id);
 }, LARGE);
 /** The work since the last call, as text */
@@ -65,4 +83,13 @@ runTest('A letter does little work', async ({ page }) => {
       ? window.__wasm.getTextInCell(0, at.parentParaIndex, 0, 0, 0, 0, 20) : window.__wasm.getTextRange(0, at.paragraphIndex, 0, 20)), place);
     assert(text.includes(name === 'a cell' ? 'xabc가🎈' : 'xabc가🚀'), `the letters are there in their order: ${text}`);
   }
+  setTestCase('A new line in a cell');
+  const before = await page.evaluate(() => window.__lines);
+  await type(page, ' a person types some more words here until the line of this cell is full');
+  // The layout waits a moment for the next letter.
+  await rest(page);
+  const done = await work(page);
+  assert(await page.evaluate(() => window.__lines) > before, 'the cell has a new line, and the pages have a new layout');
+  const again = done.split(', ').filter((name) => /Metric|hidden/.test(name)).join(', ');
+  assert(again === '', `no new look for widths and no hidden page: ${again || 'none'}`);
 });

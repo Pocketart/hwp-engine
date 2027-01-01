@@ -30984,6 +30984,17 @@ content_cell_y + pad_top + match cell.vertical_align {
             && !terminal
             && !first_visible_starts_after_table
             && !compensation_would_consume_fragment;
+        // An inline table gives two units: its line, and then the table again. The part before shows the table, but
+        // not the text below it. To go past the second unit would leave out this text.
+        let starts_with_table = units[lo..hi]
+            .iter()
+            .filter(|unit| {
+                unit.para_idx == para_idx
+                    && unit.mixed_nested_fragment
+                    && !unit.mixed_nested_trailing
+            })
+            .nth(1)
+            .is_some_and(|unit| unit.mixed_nested_starts_after_table);
         let offset_within_start = if recursive_cut.is_some() {
             (offset - first_visible_content_height).max(0.0)
         } else if compensate_first_visible {
@@ -30992,6 +31003,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             && terminal
             && offset > 0.5
             && !first_visible_starts_after_table
+            && !starts_with_table
             && cell.paragraphs.get(para_idx).is_some_and(|paragraph| {
                 paragraph.controls.iter().any(|control| {
                     matches!(control, Control::Table(nested) if nested.row_count == 1 && nested.col_count == 1)

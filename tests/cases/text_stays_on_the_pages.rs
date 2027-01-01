@@ -46,6 +46,13 @@ fn the_last_part_of_a_table_in_a_cell() {
     check(tables, Edit::TextToTable, (2, 0), &[]);
 }
 
+/// The last part of a form in a cell went past the text below its inline table.
+#[test]
+fn the_text_below_an_inline_table_in_a_divided_form() {
+    let form = "samples/hwpx/hcar-001.hwpx";
+    check(form, Edit::TextToTable, (2, 1), &[]);
+}
+
 /// The last line of a divided paragraph lost its text.
 #[test]
 fn the_last_line_of_a_divided_paragraph() {
@@ -186,7 +193,9 @@ fn part(number: usize) {
                 }
             }
         };
-        EDITS.map(|(edit, count)| all(&mut doc, edit, count));
+        for (edit, count) in EDITS {
+            all(&mut doc, edit, count);
+        }
         let mut lost = more(&seen, &hidden(&doc, true));
         if lost == 0 {
             // A table in a table can still hide text that is on the page. FORK.md has the cases.

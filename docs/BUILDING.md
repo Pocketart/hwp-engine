@@ -58,6 +58,10 @@ node scripts/writing.mjs                               # the documents, see WRIT
   add `--test-threads NUMBER`.
 - `page_limits_of_all_samples` opens each sample one time and examines each page for four faults. Add a new check of all
   samples there. A new test that opens all samples again needs about 14 seconds more.
+- The test of a command uses `proof` in `tests/common/nothing_lost.rs`. Give it the document and the command. It looks for
+  lost content, for letters that no page shows, and for other pages after a save. Then it does an undo and a redo.
+- `the_pages_after_edits_of_all_types` makes edits in all samples. It looks for letters that no page shows, and for other pages
+  after a save. Its list of known faults can only become shorter. If a new command can move text, add it to `random_edits.rs`.
 - A new test is a file in `tests/cases`. After you add or remove one, run the first command again.
 - `node scripts/run-rust-test.mjs NAME` runs one file of `tests/cases`. **Use it while you work.** After a changed line it
   takes about 15 seconds.

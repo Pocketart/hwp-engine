@@ -118,7 +118,7 @@ struct SectionChange {
 
 impl SectionChange {
     /// If both have the same number of paragraphs, each place is compared. If not, the paragraphs
-    /// between the equal start and the equal end are different.
+    /// between the equal start and the equal end are different, and some single ones in the end.
     fn find(section: usize, now: &[Paragraph], then: &[SharedParagraph]) -> Self {
         let mut replaced: Vec<(Range<usize>, Range<usize>)> = Vec::new();
         let (mut moved, mut other_lines) = (Vec::new(), Vec::new());
@@ -137,19 +137,27 @@ impl SectionChange {
                 if same(index, index) {
                     continue;
                 }
-                match replaced.last_mut() {
-                    Some((a, b)) if a.end == index => (a.end, b.end) = (index + 1, index + 1),
-                    _ => replaced.push((index..index + 1, index..index + 1)),
-                }
+                push_place(&mut replaced, index, index);
             }
         } else {
             let common = now.len().min(then.len());
             let start = (0..common).find(|&index| !same(index, index));
             let start = start.unwrap_or(common);
-            let end = (0..common - start)
-                .find(|&index| !same(now.len() - 1 - index, then.len() - 1 - index));
-            let end = end.unwrap_or(common - start);
+            // Behind the changed place, a new number can change single paragraphs, for example a caption.
+            let (mut end, mut single) = (0, Vec::new());
+            for index in 0..common - start {
+                if same(now.len() - 1 - index, then.len() - 1 - index) {
+                    single.extend(end..index);
+                    end = index + 1;
+                } else if index - end == MAX_CHANGED_IN_A_ROW {
+                    break;
+                }
+            }
             replaced.push((start..now.len() - end, start..then.len() - end));
+            for index in single.into_iter().rev() {
+                let (a, b) = (now.len() - 1 - index, then.len() - 1 - index);
+                push_place(&mut replaced, a, b);
+            }
         }
         Self {
             section,
@@ -177,6 +185,17 @@ impl SectionChange {
             let new = then[from.clone()].iter().map(SharedParagraph::to_paragraph);
             paragraphs.splice(place.clone(), new);
         }
+    }
+}
+
+/// More different paragraphs than these, one after the other, are the place of the edit.
+const MAX_CHANGED_IN_A_ROW: usize = 4;
+
+/// Adds one paragraph behind the last place.
+fn push_place(replaced: &mut Vec<(Range<usize>, Range<usize>)>, now: usize, then: usize) {
+    match replaced.last_mut() {
+        Some((a, b)) if a.end == now && b.end == then => (a.end, b.end) = (now + 1, then + 1),
+        _ => replaced.push((now..now + 1, then..then + 1)),
     }
 }
 

@@ -30,7 +30,7 @@ fn pictures(doc: &DocumentCore, page: u32) -> Vec<ImageNode> {
     let mut all = Vec::new();
     nodes(&tree.root, &mut all);
     let image = |node: &RenderNodeType| match node {
-        RenderNodeType::Image(image) => Some(image.as_ref().clone()),
+        RenderNodeType::Image(image) => Some(image.clone()),
         _ => None,
     };
     all.into_iter().filter_map(image).collect()

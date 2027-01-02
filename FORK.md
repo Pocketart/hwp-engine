@@ -71,6 +71,7 @@ Each change of the engine is one commit with a test that fails without it. The f
 | Undo of Backspace or Delete gave the letters back without their own format | Done | `e75d3bf1`: `undo-delete-format.test.ts` | Not checked |
 | Undo of a deleted emoji put the caret one place too far | Done | `4f7a0313`: `undo-delete-caret.test.ts` | Not checked |
 | Backspace at the start of a paragraph used a wrong joint if the paragraph before had a footnote or an inline object | Done | `3d01df04`: `merge-paragraph-joint.test.ts` | Not checked |
+| On a Mac, one Tab or arrow key did its work two times after a Korean syllable that was not complete, so Tab went past a cell. In the order of events on Linux, one Return after such a syllable made no paragraph | Done | `ime-navigation.test.mjs` | Not checked |
 | Tab and Shift+Enter went to a wrong place after a footnote or an inline object, and undo left the tab in the text | Done | `5c445ee9`: `tab-line-break-caret.test.ts` | Not checked |
 | A new footnote, endnote, equation, bookmark or number went too far to the right after an inline object | Done | `5488fe75`: `insert-object-caret.test.ts` | Not checked |
 | Letters typed quickly in two cells of a nested table became one undo step, so undo deleted a wrong letter | Done | `ff0bfc45`: `undo-merge-nested-cell.test.ts` | Not checked |

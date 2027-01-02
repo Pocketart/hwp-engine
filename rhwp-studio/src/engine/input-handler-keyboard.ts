@@ -756,7 +756,7 @@ export function onKeyDown(this: any, e: KeyboardEvent): void {
     return;
   }
 
-  // fcitx forwards the same physical key after its Process/compositionend sequence.
+  // fcitx and Chrome on a Mac send the same physical key again after the end of the composition.
   if (this._imeNavigationGuard?.consume(e)) {
     e.preventDefault();
     return;
@@ -894,7 +894,7 @@ export function onKeyDown(this: any, e: KeyboardEvent): void {
         key: e.key, code: e.code, shiftKey: e.shiftKey,
         ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey,
       };
-      this._imeNavigationGuard?.queue(this._pendingNavAfterIME);
+      this._imeNavigationGuard?.queue(this._pendingNavAfterIME, e.timeStamp);
     }
     return;
   }

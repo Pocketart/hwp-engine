@@ -173,9 +173,13 @@ async function writeCell(c) {
 async function writeColumns(c) {
   const script = scripts(!c.full).exam
   await c.open(DOCUMENTS.exam)
+  // Each Return moves the equations and the other column, so the report shows its own time.
+  c.facts.returns = {}
   for (const [language, place] of Object.entries(PLACES.exam)) {
     await caret(c, place)
+    const from = c.count('new paragraph')
     c.change(typedAt(place, await c.type('letter', script[language])))
+    c.facts.returns[language] = c.times('new paragraph', from)
   }
   await c.keep('two columns')
 }

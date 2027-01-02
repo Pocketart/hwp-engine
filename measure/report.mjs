@@ -254,6 +254,15 @@ function workTables({ packages, results: [programs] }) {
     const found = all.map((one) => one[scene]?.[1].steps[kind])
     return [`${name}: ${kind}`, found.map((one) => one?.count ?? '–').join(' → '), ...['median', 'slow', 'worst'].map((key) => pair(found.map((one) => one?.[key])))]
   }))
+  // The exam has two columns with equations. HWP types the same texts one after the other.
+  const returns = all.map((one) => one.write?.[1].facts['write-columns']?.returns)
+  const languages = Object.entries(returns.find(Boolean) ?? {})
+  if (languages.length) {
+    const hancom = read('hancom-mac-work.json')?.parts['write-columns']
+    const theirs = hancom && !hancom.problems.length ? hancom.times['new paragraph'] : undefined
+    tables['work-returns'] = table(['Return in the exam with two columns, ms', ...names, ...(theirs ? ['HWP for Mac'] : [])], languages.flatMap(([language, times], l) => times.map((_, i) =>
+      [`${language[0].toUpperCase()}${language.slice(1)} text, Return ${i + 1}`, ...returns.map((one) => (one ? time(one[language][i]) : FAILED)), ...(theirs ? [time(theirs[languages.slice(0, l).reduce((sum, [, list]) => sum + list.length, i)])] : [])])))
+  }
   tables['work-formats'] = table(['ms', ...names], [...new Set(all.flatMap((one) => Object.keys(one.format?.[1].steps ?? {})))].filter((kind) => kind.startsWith('format: ')).map((kind) => [kind.slice(8), ...all.map((one) => time(one.format?.[1].steps[kind]?.median))]))
   const photos = all.map((one) => one.photos?.[1].facts['photos-report'] ?? one.photos?.[1].facts['photos-plan'])
   const cells = photos.find(Boolean)?.cells ?? []

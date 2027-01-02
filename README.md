@@ -70,81 +70,38 @@ Of the 257 functions of HWP for Mac that we examined, **130** work fully in this
 
 ## Speed
 
-Common edits in the middle of a [plan with 252 pages](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
+One number for each kind of work in a [plan with 252 pages](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/program-waste-faster-dark.svg">
-  <img src="docs/charts/program-waste-faster-light.svg" alt="How many times faster than rhwp this fork is for common edits in a plan with 252 pages" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/overview-faster-dark.svg">
+  <img src="docs/charts/overview-faster-light.svg" alt="How many times faster than rhwp this fork is for eight kinds of work in a plan with 252 pages" width="100%">
 </picture>
 
-The same edits in milliseconds, also in Hancom's own program:
+The same work in milliseconds, also in Hancom's own program. Each number is the geometric mean of the named steps:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/program-waste-dark.svg">
-  <img src="docs/charts/program-waste-light.svg" alt="Times of common edits in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
-</picture>
-
-A letter takes less than half the time that HWP needs, in plain text and in a table. A new row takes less than a third, and a new table less
-than a tenth. A new paragraph and bold letters take about 10 ms, and 14 to 16 ms in HWP. HWP is still faster in [one giant table](samples/issue1949_giant_cell_nested_tables_perf.hwp), and for the undo of a large paste.
-
-The time of a letter depends on its place. The median of the pages of this plan is 15 ms in rhwp and about 6 ms here.
-
-The engines ran in a browser, and all pages are correct after each edit. For HWP it is the processor time of the full program, so compare
-only large differences.
-
-Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" is the time until the letter is on the screen:
-
-<!-- table speed -->
-| ms | [Exam paper, two columns](/samples/exam_kor.hwp), 20 pages | [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages |
+<!-- table overview -->
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 81 → **48** | 167 → **88** | 329 → **215** |
-| Open it and show page 1 | 141 → **88** | 184 → **102** | 338 → **225** |
-| A letter in plain text, visible | 17 → 16 | 1.1 → **0.5** | 6.3 → 6.6 |
-| A letter in plain text, with all pages | 27 → **18** | 48 → **0.5** | 50 → **6.6** |
-| A letter in a long table, visible | 23 → **22** | 7.6 → **6.1** | 9.9 → **8.6** |
-| A letter in a long table, with all pages | 27 → **22** | 59 → **6.1** | 54 → **14** |
-| A letter in a table in a table, visible | 53 → **45** | 52 → **3.9** | – |
-| A letter in a table in a table, with all pages | 53 → **47** | 53 → **3.9** | – |
-| A new row in a table | 17 → **9.3** | 151 → **12** | 178 → **15** |
-| Paint a page | 11 → 11 | 0.6 → 0.6 | 3.5 → 3.6 |
-| Paint one line of a page | 4.0 → 4.0 | 0.2 → **0.1** | 2.5 → **2.3** |
+| **Open the document.** Open it with all its pages | 401 | 291 | 749 |
+| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 6.5 | 13 |
+| **Format text.** Bold, color, size, font and more | 180 | 2.6 | 16 |
+| **Edit tables.** A new table, a new row, a deleted row, and the undo of the table | 182 | 10 | 61 |
+| **Paste and undo.** About two pages of text and tables | 103 | 57 | 50 |
+| **Save.** Save it as HWP | 63 | 53 | 1,395 |
+| **1,000 edits in one batch.** Words in text, words in cells, bold letters, and formats of all types | 831 | 146 | – |
+| **20 people in one document.** All steps, one after the other | 37,450 | 1,861 | – |
 <!-- end -->
 
-### Formats of letters
+The engines ran in a browser or in Node.js, and all pages are correct after each step. For HWP it is the processor time of the full program, so
+compare only large differences. HWP is still faster in [one giant table](samples/issue1949_giant_cell_nested_tables_perf.hwp).
 
-Bold, italic, underline, strikethrough, highlight, color, size, font and more, in the same [plan](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/formats-faster-dark.svg">
-  <img src="docs/charts/formats-faster-light.svg" alt="How many times faster than rhwp this fork is for 14 formats of letters in a plan with 252 pages" width="100%">
-</picture>
-
-A format that moves no letter takes 0.2 ms, also in a table cell: underline, strikethrough, highlight and color. All others take about 5 ms, and
-about 180 ms in rhwp. HWP takes 14 to 18 ms. [docs/BENCHMARKS.md](docs/BENCHMARKS.md#3-formats-of-letters) has the times for three documents.
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md) has each step in five documents, and the test conditions. All values are medians, measured on 31
+December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `5e7cb7f3c`.
 
 ### Many edits, and several people
 
-An agent can make 1,000 edits in one batch, and the pages follow one time at the end:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/agent-waste-dark.svg">
-  <img src="docs/charts/agent-waste-light.svg" alt="Times for 1,000 edits in one batch in a plan with 252 pages: rhwp and rocket-hwp" width="100%">
-</picture>
-
-Twenty people edit the same [plan](samples/issue10455/cheonan-waste-plan-full-252p.hwp) in turns. They type, make tables and pictures, and paste three pages with their tables:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/people-waste-dark.svg">
-  <img src="docs/charts/people-waste-light.svg" alt="Times of each step when 20 people edit a plan with 252 pages: rhwp and rocket-hwp" width="100%">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/people-waste-faster-dark.svg">
-  <img src="docs/charts/people-waste-faster-light.svg" alt="How many times faster than rhwp this fork is when 20 people edit a plan with 252 pages" width="100%">
-</picture>
-
-The full work of these 20 people takes 1.9 seconds, and 37 seconds in rhwp. In one batch it takes 0.19 seconds, and 4.8 seconds in rhwp. Words in
-plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms if it adds no line, and about 5 ms if it adds one.
+An agent can make 1,000 edits in one batch, and the pages follow one time at the end. Twenty people can edit one document in turns: they type,
+make tables and pictures, and paste three pages with their tables. In the plan with 252 pages, all their work takes 1.9 seconds, and 37 seconds in rhwp.
 
 **These parts fail or are not supported.** They are targets for later work, not promises:
 
@@ -154,9 +111,6 @@ plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms
 - **Not supported:** a batch with a wrong edit is not taken back as a whole. The edits before the wrong one stay.
 - **Not supported:** undo for one person. A saved state restores the full document, so it also removes the later work of others.
 - **Not supported:** two different edits of the same place are not merged. The program around the engine must put them in an order.
-
-All values are medians, measured on 31 December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `5e7cb7f3c`.
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md) has all documents, all numbers and the test conditions.
 
 ## Layout
 

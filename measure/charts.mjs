@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { ROOT } from './browser.mjs'
 import { FORMATS } from './cases/formats.mjs'
 import { median } from './engine.mjs'
-import { read } from './report.mjs'
+import { overviewOf, read } from './report.mjs'
 
 const FOLDER = 'docs/charts'
 /** This fork has the colors of the brand. Only Hancom's program has a second color, and rhwp is gray, so the eye goes to the result. */
@@ -146,6 +146,12 @@ export function charts(speed, batch, program, formats, work, correctness) {
   const programs = (data) => data.packages.map((one) => one.name)
   const page = (count) => `${count} pages`
   const both = (where) => ({ note: [where], where })
+  if (program && formats && batch) {
+    const { title, pages, programs, rows } = overviewOf({ program, formats, batch })
+    const where = `${title}. Each bar is the geometric mean of the steps of one kind of work. All pages are correct after each step.`
+    all.overview = { title: `Work in a document of ${page(pages)}`, note: [where, 'HWP for Mac: the processor time of the full program, so only large differences mean something.'],
+      what: `A document of ${page(pages)}`, where, unit: 'ms', programs, rows }
+  }
   if (speed) {
     const names = { open: 'Open the document', text: 'Letter, shown', textAll: 'Letter, all pages', table: 'Letter in a long table',
       nested: 'Letter in a nested table', row: 'New table row' }

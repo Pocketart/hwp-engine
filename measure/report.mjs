@@ -38,6 +38,39 @@ const pages = (count) => `${count} pages`
 /** The name of a test document, as a link to the file, so that a reader can open it. */
 const linked = ({ title, file }) => `[${title}](/${encodeURI(file)})`
 
+/** One number for each kind of work in the longest document: what the kind contains, and which steps of the results it has. */
+const KINDS_OF_WORK = {
+  'Open the document': ['Open it with all its pages', ({ step }) => [step('open')]],
+  Type: ['A letter and a new paragraph in text, and a letter in a table', ({ step }) => ['letter', 'return', 'letter in a cell'].map(step)],
+  'Format text': ['Bold, color, size, font and more', ({ format }) => Object.keys(FORMATS).map(format)],
+  'Edit tables': ['A new table, a new row, a deleted row, and the undo of the table', ({ step }) => ['new table', 'undo the new table', 'new row', 'delete the row'].map(step)],
+  'Paste and undo': ['About two pages of text and tables', ({ step }) => ['paste about two pages', 'undo the paste'].map(step)],
+  Save: ['Save it as HWP', ({ step }) => [step('save')]],
+  '1,000 edits in one batch': ['Words in text, words in cells, bold letters, and formats of all types', ({ batch }) => ['word', 'cell', 'bold', 'format'].map((kind) => batch((x) => x.agent[`${kind} 1000`]?.batch))],
+  '20 people in one document': ['All steps, one after the other', ({ batch }) => [batch((x) => x.mixed?.[20]?.steps?.all.total)]],
+}
+/** The geometric mean: a step that is two times faster counts the same in a short step and in a long one. */
+const mean = (list) => (list.some((x) => typeof x !== 'number') ? null : Math.exp(list.reduce((sum, x) => sum + Math.log(x), 0) / list.length))
+
+/** The categories of the README, with one value for rhwp, for this fork and for HWP for Mac. */
+export function overviewOf({ program, formats, batch }, name = 'waste') {
+  const at = (data) => data.documents.findIndex((one) => one.name === name)
+  const { file, title } = program.documents[at(program)]
+  const hancom = read('hancom-mac.json').documents[file]
+  const theirs = (key) => (hancom[key] ? median(hancom[key]) : null)
+  const values = (data, find) => data.results[at(data)].map((rounds) => middle(rounds.map(find)))
+  const find = { step: (key) => [...values(program, (x) => x[key]), theirs(key)],
+    format: (one) => [...values(formats, (x) => x.text[one]), theirs(one === 'Bold' ? 'bold' : one)],
+    batch: (take) => [...values(batch, take), null] }
+  return { title, file, pages: program.results[at(program)][0][0].place.of, programs: [...program.packages.map((one) => one.name), 'HWP for Mac'],
+    rows: Object.entries(KINDS_OF_WORK).map(([kind, [what, steps]]) => {
+      const known = steps(find)
+      // HWP does not have a time for each step. Then the mean has only the steps that all programs have.
+      const all = known.some((one) => one[2] !== null) ? known.filter((one) => one[2] !== null) : known
+      return { name: kind, what, values: [0, 1, 2].map((p) => mean(all.map((one) => one[p]))) }
+    }) }
+}
+
 /** Counts of faults. The smaller one is bold when the difference is more than 5 %. */
 const fewer = ([a, b]) => `${whole(a)} → ${b < a * 0.95 ? `**${whole(b)}**` : whole(b)}`
 const whole = (value) => value.toLocaleString('en-US')
@@ -113,6 +146,10 @@ export function tablesOf({ speed, program, formats, batch, work, correctness }) 
   const theirs = (one, key) => (hancom[one.file]?.[key] ? show(median(hancom[one.file][key])) : '–')
   /** The middle value of each program for a document. */
   const each = (data, d, find) => data.results[d].map((rounds) => middle(rounds.map(find)))
+  if (program && formats && batch) {
+    const { rows, programs: names, ...one } = overviewOf({ program, formats, batch })
+    tables.overview = table([`${linked(one)}, ${pages(one.pages)}`, ...names], rows.map(({ name, what, values }) => [`**${name}.** ${what}`, ...values.map(time)]))
+  }
   if (program) {
     for (const [d, one] of program.documents.entries()) {
       const [[first]] = program.results[d]

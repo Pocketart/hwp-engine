@@ -8,7 +8,8 @@ use crate::model::paragraph::LineSeg;
 
 /// The layout reads only the line and the page of this control. The new lines of the paragraph contain its width.
 ///
-/// A table, a picture, a shape or an equation has its own place on the page, and the text can go around it.
+/// An equation, a picture or a shape can stand in the line like a letter. If not, it has its own place on the page, and
+/// the text can go around it. This is also so for a table.
 fn only_needs_its_line(control: &Control) -> bool {
     match control {
         Control::SectionDef(_)
@@ -24,10 +25,10 @@ fn only_needs_its_line(control: &Control) -> bool {
         | Control::Bookmark(_)
         | Control::IndexMark(_)
         | Control::Field(_) => true,
+        Control::Equation(_) | Control::Picture(_) | Control::Shape(_) => {
+            control.stands_in_the_line()
+        }
         Control::Table(_)
-        | Control::Shape(_)
-        | Control::Picture(_)
-        | Control::Equation(_)
         | Control::AutoNumber(_)
         | Control::Ruby(_)
         | Control::CharOverlap(_)
@@ -170,6 +171,15 @@ impl DocumentCore {
                         {
                             owns = true;
                         }
+                        // An object in the line gets its place when the page is drawn.
+                        PageItem::Shape {
+                            para_index,
+                            control_index,
+                        } if *para_index == para_idx
+                            && para
+                                .controls
+                                .get(*control_index)
+                                .is_some_and(Control::stands_in_the_line) => {}
                         item if item.para_index() == para_idx => return None,
                         _ => {}
                     }

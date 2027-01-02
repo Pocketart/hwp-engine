@@ -5,6 +5,7 @@
  * The time says nothing on a busy computer. So the tests count the work for each key: the calls to the engine, and those of them
  * that draw a page. Both must be as small in a report of 252 pages as in a short letter.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert, closeBrowser, launchBrowser, setTestCase } from './helpers.mjs';
@@ -14,6 +15,9 @@ import { openEditor, startServer } from '../../measure/work/stage.mjs';
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../pkg');
 const url = process.env.VITE_URL || 'http://localhost:7700';
+/** A folder for a picture after each paste and after the photos. */
+const folder = process.env.WORK_SHOTS;
+const shots = folder && (async (what, page) => fs.writeFileSync(path.join(folder, `${what.replace(/\W+/g, '-')}.png`), await page.screenshot()));
 /** The most work for one key, about two times as much as the worst part needs. A letter paints its page, and sometimes also the next one. */
 const LIMITS = { pages: 4, calls: 400 };
 
@@ -26,8 +30,6 @@ const KNOWN = [
   'keep the lines, widths, fills and places of the cells of a table that comes from another document',
   'keep the notes of a text that comes from another document. Each note becomes a new line',
   'keep superscript letters of a table that comes from another document',
-  'paste a table into a cell. The cell does not grow, and the table covers its text',
-  'show all of a table of a full page in a cell. Its end is below the paper',
   'leave the caret in the cell after Delete removes a photo. The caret goes below the table',
 ];
 
@@ -56,7 +58,7 @@ export async function testWork(...names) {
       await page.waitForFunction(() => window.__wasm?.doc, { timeout: 60000 });
       await count(page);
       const most = { pages: 0, calls: 0 };
-      const result = await play(part, { me, folder: pkg, size: 'short', work: async (act) => {
+      const result = await play(part, { me, folder: pkg, size: 'short', shots, work: async (act) => {
         const before = await page.evaluate(() => ({ ...window.__work }));
         const keys = await act();
         const after = await page.evaluate(() => ({ ...window.__work }));

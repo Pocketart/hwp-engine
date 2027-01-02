@@ -396,7 +396,9 @@ def session(work, texts, places, files, seconds=180):
                 one.press('command+z', kind='edit')
                 one.press('command+shift+z', kind='edit')
             if n % 3 == 2 and (n - 2) // 3 < len(place['rows']):
-                one.caret(place['rows'][(n - 2) // 3])
+                # These cells are so low that each click is near a line and selects the cell. Escape ends this, and the caret stays there.
+                one.caret(place['rows'][(n - 2) // 3], middle=True)
+                one.press('Escape')
                 one.press('Tab')
                 one.type('letter', f'{n} 확인')
                 one.caret(f'{n}) ' + visible(sentences[n * 3 % len(sentences)])[:20], after=True)

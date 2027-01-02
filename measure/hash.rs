@@ -1,5 +1,8 @@
 //! Hashes of documents for the tools that compare two builds.
 
+// Each tool uses only a part of these hashes.
+#![allow(dead_code)]
+
 use rhwp::DocumentCore;
 
 /// FNV-1a with 64 bits. It is the same in each build and needs no library.

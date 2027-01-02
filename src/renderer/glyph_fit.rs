@@ -194,6 +194,7 @@ pub(crate) fn hft_quote_ink_offset(
 /// 한/글 2020 Print(1490000-200800034 베트남 노동 보고서 66쪽, 12pt)의 1,200dpi
 /// 외곽은 원점 기준 -6.90pt..+1.02pt, 중심 -0.245em이다. 표시 글꼴의 윤곽은
 /// 늘리거나 누르지 않고 그 중심에만 맞춘다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn standalone_enclosing_square_ink_offset(
     style: &TextStyle,
     cluster: &str,
@@ -227,6 +228,7 @@ pub(crate) fn standalone_enclosing_square_ink_offset(
 ///   advance에 맞춘다.
 /// - `fixed_glyph_advances` 텍스트(HFT 자동 쪽번호)는 원본 폭 점유 계약이라
 ///   종전처럼 상자 폭을 맞추고, ASCII는 양방향으로 맞춘다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn canvas_cluster_fit(
     style: &TextStyle,
     cluster: &str,

@@ -2,14 +2,6 @@
 
 use crate::model::{control::Control, paragraph::Paragraph};
 
-/// 현재 단에 전체 계획이 들어가지 않으면 기존 행 분할 소유자가 처리한다.
-pub(crate) fn standalone_table_fragment_owner(para: &Paragraph) -> bool {
-    match standalone_table_fragment_owner_with_storage(para, false, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn standalone_table_fragment_owner_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     legacy_symbols: bool,
@@ -34,15 +26,6 @@ pub(crate) fn standalone_table_fragment_owner_with_storage<S: crate::storage::St
                 && table.row_count > 1
                 && table.layout_page_break() == crate::model::table::TablePageBreak::RowBreak)
         }))
-}
-
-/// Reflowed TAC rows also own the text preceding, separating and following
-/// their objects. Stored rows and controls with other owners retain that path.
-pub(crate) fn supports_table_text_rows(para: &Paragraph) -> bool {
-    match supports_table_text_rows_with_storage(para, false, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn supports_table_text_rows_with_storage<S: crate::storage::Storage>(

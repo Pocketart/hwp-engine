@@ -395,6 +395,8 @@ The model is a plain word processor in the browser. The names, the menus and the
 | Tests that compare the page counts of 89 documents with HWP for Mac, and the tools that drive it: [tools/hancom_mac](tools/hancom_mac) | Done | `a37b58d1`: `the_page_counts_of_hancom_for_mac` | No |
 | Measurements of batch edits, of several people and of HWP for Mac, also for formats of letters and for tables, with their charts | Done | `fbb60260` `03805d95` `b56aca5f` `6ae8777a`: `measure/cases/batch.mjs`, `measure/cases/program.mjs`, `measure/charts.mjs` | No |
 | After a changed line, the build and the run of all 15,275 engine tests are faster: 579 → 299 seconds. The build alone: 348 → 22 seconds | Done | `Cargo.toml`: `[profile.release-test]` | No |
+| The engine and its PDF part use one version of each SVG, picture and font library, not two. A build from nothing: 186 → 156 seconds, and 843 → 605 seconds of work for the processors. The program: 71.9 → 68.3 MB | Done | `Cargo.toml`, `vendor/svg2pdf/Cargo.toml` | No |
+| The compiler names each part of the engine that nothing uses. It found 9,835 lines that are gone now. `Cargo.toml` turned these warnings off before | Done | `Cargo.toml`, `src/lib.rs` | No |
 | All 15,543 engine tests run in 215 seconds, not in 380. One pass over the samples does the work of four, with the same counts, and the longest tests start first. The longest test needs 54 seconds, not 84. The number of processors of the computer decides how many tests run at the same time | Done | `8eac91249b` `803242fe3d` `defb20a03a`: `page_limits_of_all_samples.rs`, `tests/common/parts.rs`, `.config/nextest.toml` | No |
 | All 202 browser tests run in 329 seconds, not in 480. The processors and the memory of the computer decide how many run at the same time, and the longest tests start first | Done | `1b6ce28998`: `rhwp-studio/e2e/run.mjs` | No |
 | A check that types a letter, then compares the screen with the saved file and with the page after an undo. It found the faults of tables above. 5,912 letters need about one minute | Done | `fbded9cb4f`: `measure/saved_letters.rs` | No |
@@ -427,6 +429,8 @@ also keeps all test documents and PDFs. It does not have these parts of rhwp:
 - The parts of the PDF package `pdf_oxide` that the import does not use: the converters for Office files, the writer, the
   signatures, and the interfaces for C, Python and JavaScript. An old `zip` package with known security problems went with them.
 - The module `render_backend`, a common interface for the drawing code that nothing used.
+- The drawing code for letters in several colors that nothing used, and the programs of the command line in the package for the
+  browser.
 - The AI panel of the editor, which sent parts of a document to a provider with the key of the user. The editor deletes a key
   that the panel stored in the browser (`tests/no-ai-panel.test.ts`).
 

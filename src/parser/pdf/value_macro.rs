@@ -8,6 +8,7 @@ macro_rules! request_json {
         Ok::<serde_json::Value, $crate::parser::pdf::allocation::Failure>(serde_json::Value::Array(items))
     }};
     (@value $a:ident {$($items:tt)*}) => {{
+        #[allow(unused_mut)]
         let mut object=$a.object()?;
         request_json!(@object $a object $($items)*);
         Ok::<serde_json::Value, $crate::parser::pdf::allocation::Failure>(serde_json::Value::Object(object))

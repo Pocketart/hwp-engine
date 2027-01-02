@@ -1,8 +1,8 @@
 //! 확정 페이지의 빈 꼬리·머리말·꼬리말·쪽 번호를 마무리한다.
 use crate::renderer::typeset::paragraph::stored_line_overflows_body;
 use crate::renderer::typeset::{
-    stored_vpos_top_collision, ColumnBreakType, Control, HeaderFooterApply, HeaderFooterRef,
-    PageContent, PageItem, Paragraph,
+    stored_vpos_top_collision, ColumnBreakType, HeaderFooterApply, HeaderFooterRef, PageContent,
+    PageItem, Paragraph,
 };
 /// 끝 페이지가 가시 내용이나 명시적인 쪽/구역 나누기 없이 빈 문단만 가진 경우
 /// 제거한다.

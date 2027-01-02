@@ -21,29 +21,19 @@ impl TypesetEngine {
             table,
             styles,
             cut_row_h,
-            whole_row_fit_h,
             rowspan_touched,
             start_cut,
             straddle_page_bands,
             v,
-            table_storage_declares_splits,
             ..
         } = input;
         let BlockRowScanVars {
             cursor_row,
-            row_count,
             cs,
             can_intra_split,
             is_continuation,
             avail_for_rows,
             header_overhead,
-            landscape_rowbreak_bleed,
-            landscape_whole_row_tolerance,
-            landscape_short_row_tolerance,
-            landscape_short_row_max_height,
-            strict_painted_bottom_fit,
-            source_first_fragment_overflow_allowance,
-            source_first_fragment_row_end,
             start_cut_is_block,
             start_row_height_override,
             ..
@@ -51,7 +41,7 @@ impl TypesetEngine {
         let ScanProgress {
             mut r,
             scan,
-            mut bleed_absorbed_row_height,
+            bleed_absorbed_row_height,
         } = progress;
         let BlockTableRowScan {
             source_frame_band,
@@ -86,8 +76,6 @@ impl TypesetEngine {
             b_start,
             b_end,
             block_size,
-            protected,
-            rowbreak_rowspan_block,
             rowbreak_use_row_offsets,
             ..
         } = block;
@@ -146,23 +134,6 @@ impl TypesetEngine {
             // 페이지 시작 행(r==cursor_row)은 더 미룰 수 없으므로 무조건 분할.
             let genuinely_page_larger =
                 block_h > (st.base_available_height() - header_overhead).max(0.0);
-            // [#2097 진단] 블록 컷/이월 결정 입력 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                "DIAG_SCAN BLOCK_DECIDE r={} b={}..{} block_h={:.1} rest={:.1} budget={:.1} cut_h={:.1} fully={} hard={} rbrb={} pglarger={}",
-                r,
-                b_start,
-                b_end,
-                block_h,
-                avail_for_rows - consumed,
-                budget,
-                res.consumed_height,
-                res.fully_consumed,
-                res.hit_hard_break,
-                rowbreak_rowspan_block,
-                genuinely_page_larger
-            );
-            }
             let cut_query = table::scan::block_fit::BlockCutQuery {
                 rows: &block_query,
                 block: &block,
@@ -208,18 +179,6 @@ impl TypesetEngine {
                     &offsets,
                     styles,
                 );
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                    "DIAG_SCAN BLOCK_BAND? r={} b={}..{} budget={:.1} cut_h={:.1} fully={} end_cut={:?}",
-                    r,
-                    b_start,
-                    b_end,
-                    budget,
-                    res2.consumed_height,
-                    res2.fully_consumed,
-                    res2.end_cut
-                );
-                }
                 if !res2.fully_consumed {
                     let candidate = Some((res2, offsets));
                     let selected = table::scan::block_fragment::SelectedBlockCut::select(

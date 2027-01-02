@@ -1,6 +1,5 @@
 //! 저장 줄에 포함된 개체 높이와 쪽 원점을 재구성 사다리에 연결한다.
 
-use crate::model::control::Control;
 use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
 
 /// 명시적 쪽 나누기부터 다음 독립 프레임 전까지 변경된 줄의 영향을 전달한다.

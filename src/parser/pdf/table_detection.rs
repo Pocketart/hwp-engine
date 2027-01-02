@@ -7,7 +7,7 @@ use pdf_oxide::{
     geometry::Rect,
     layout::TextSpan,
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod cell_regions;

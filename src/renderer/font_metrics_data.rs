@@ -100,8 +100,9 @@ mod symbol_slot_chars;
 #[path = "font_metric_nimbus_roman.rs"]
 mod nimbus_roman;
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
+pub(crate) use legacy_faces::centered_bar_advance_em as original_hft_centered_bar_advance_em;
 pub(crate) use legacy_faces::{
-    centered_bar_advance_em as original_hft_centered_bar_advance_em,
     is_metric_face as is_legacy_hft_metric_face, metric_face_name as legacy_hft_metric_face,
 };
 

@@ -62,32 +62,6 @@ pub(crate) fn measured_reflow_inline_table_with_storage<S: crate::storage::Stora
         .map(Some)
 }
 
-/// 저장 줄 없는 본문도 셀과 같은 표 실측을 현재 줄의 소유 정보로 발행한다.
-/// 캡션을 제외한 본체 높이는 앵커용이며, 줄의 전체 점유는 기존 조판기가 측정한다.
-pub(crate) fn reflow_inline_table_heights(
-    paragraph: &Paragraph,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Vec<(usize, u32)> {
-    if !crate::renderer::para_has_no_stored_line_segs(paragraph) {
-        return Vec::new();
-    }
-    paragraph
-        .controls
-        .iter()
-        .enumerate()
-        .filter_map(|(index, control)| {
-            let Control::Table(table) = control else {
-                return None;
-            };
-            let measured = measured_reflow_inline_table(table, styles, dpi)?;
-            let body = measured.total_height - measured.caption_height;
-            let height = u32::try_from(crate::renderer::px_to_hwpunit(body, dpi)).ok()?;
-            (height > 0).then_some((index, height))
-        })
-        .collect()
-}
-
 pub(crate) fn reflow_inline_table_heights_with_storage<S: crate::storage::Storage>(
     paragraph: &Paragraph,
     styles: &ResolvedStyleSet,

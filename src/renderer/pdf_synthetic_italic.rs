@@ -1,6 +1,7 @@
 //! Synthetic oblique for upright faces selected by the compatibility PDF backend.
 
-use super::style_usvg as usvg;
+use super::pdf_synthetic_bold::{attribute_position, insertions};
+use resvg::usvg;
 
 use std::collections::HashMap;
 
@@ -87,29 +88,6 @@ fn collect_decisions(
             _ => {}
         }
     }
-}
-
-pub(super) fn insertions(svg: &str, mut edits: Vec<(usize, String)>) -> String {
-    edits.sort_by_key(|edit| edit.0);
-    let extra: usize = edits.iter().map(|edit| edit.1.len()).sum();
-    let mut result = String::with_capacity(svg.len() + extra);
-    let mut cursor = 0;
-    for (at, value) in edits {
-        result.push_str(&svg[cursor..at]);
-        result.push_str(&value);
-        cursor = at;
-    }
-    result.push_str(&svg[cursor..]);
-    result
-}
-
-pub(super) fn attribute_position(svg: &str, node: roxmltree::Node<'_, '_>) -> usize {
-    // roxmltree has already validated the XML; only locate the end of its QName.
-    let start = node.range().start + 1;
-    start
-        + svg[start..]
-            .find(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/')
-            .expect("validated XML opening tag")
 }
 
 /// Parse a PDF page while retaining searchable text and synthesizing missing italic faces.

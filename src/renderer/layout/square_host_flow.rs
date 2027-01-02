@@ -115,8 +115,6 @@ impl LayoutEngine {
                             table_para,
                             Some(comp),
                             styles,
-                            styles.hwp3_variant
-                                && self.endnote_para_source_for(table_para_index).is_none(),
                             &wrap_area,
                             table_y_start,
                             paragraph_layout::ParagraphLineRange::Partial {
@@ -195,14 +193,6 @@ impl LayoutEngine {
             return host_flow_end;
         };
 
-        // 어울림 텍스트 영역: col_area를 cs/sw 기반으로 조정
-        let wrap_area = LayoutRect {
-            x: wrap_text_x,
-            y: col_area.y,
-            width: wrap_text_width,
-            height: col_area.height,
-        };
-
         for wp in &related {
             let para = match paragraphs.get(wp.para_index) {
                 Some(p) => p,
@@ -255,7 +245,6 @@ impl LayoutEngine {
                     para,
                     comp,
                     styles,
-                    styles.hwp3_variant && self.endnote_para_source_for(wp.para_index).is_none(),
                     &strip_area,
                     para_y,
                     start_line,

@@ -382,7 +382,7 @@ mod tests {
     //! 누름틀 쪽 set_field_value_*(field_query.rs)는 같은 불변식을 이미 지킨다.
 
     use crate::document_core::DocumentCore;
-    use crate::model::control::{Control, FormObject};
+    use crate::model::control::Control;
     use crate::model::document::{Document, Section};
     use crate::model::paragraph::Paragraph;
     use crate::model::table::{Cell, Table};

@@ -855,11 +855,12 @@ pub(crate) fn convert_char_shape(
     cs
 }
 
+#[cfg(test)]
 pub(crate) fn convert_para_shape(
     hwp3_ps: &crate::parser::hwp3::records::Hwp3ParaShape,
     doc_tab_defs: &mut Vec<crate::model::style::TabDef>,
 ) -> crate::model::style::ParaShape {
-    convert_para_shape_with_layout_contract(hwp3_ps, doc_tab_defs, false)
+    convert_para_shape_with_layout_contract(hwp3_ps, doc_tab_defs)
 }
 
 /// HWP3 문단 모양을 공통 IR로 변환한다.
@@ -870,7 +871,6 @@ pub(crate) fn convert_para_shape(
 fn convert_para_shape_with_layout_contract(
     hwp3_ps: &crate::parser::hwp3::records::Hwp3ParaShape,
     doc_tab_defs: &mut Vec<crate::model::style::TabDef>,
-    use_decrypted_layout_contract: bool,
 ) -> crate::model::style::ParaShape {
     let mut ps = crate::model::style::ParaShape::default();
     // HWP3 여백/들여쓰기 단위는 hunit(1/1800인치)이다. 공통 ParaShape IR은
@@ -1026,7 +1026,6 @@ fn hwp3_para_line_box(
 
     let margin_left = hwp3_ir_para_metric_to_line_box(ps.margin_left);
     let margin_right = hwp3_ir_para_metric_to_line_box(ps.margin_right);
-    let indent = hwp3_ir_para_metric_to_line_box(ps.indent);
 
     // [#7172] `margin_left` 는 위에서 **첫 줄 기준**으로 정규화됐다(음수 들여쓰기면
     // `left_margin + indent`). 여기서 들여쓰기를 다시 더하면 이중 적용이 된다.
@@ -2384,7 +2383,6 @@ fn parse_object_control_char(
     pic_name_to_id: &mut std::collections::HashMap<String, u16>,
     body_left_hu: i32,
     column_width_hu: i32,
-    body_height_hu: i32,
     ch: u16,
     para_info: &Hwp3ParaInfo,
     mut i: usize,
@@ -3329,11 +3327,8 @@ fn parse_paragraph_list_inner(
     // section 단위 누적 vpos (HWP5 IR 표준: page 상단 기준 절대값).
     // 새 paragraph 시작 시 이 값을 첫 LineSeg vpos 로 사용.
     let mut acc_section_vpos: i32 = 0;
-    // body_left/right_hu 는 column_width_hu 로 사용
-    let _section_acc_marker = 0;
 
     loop {
-        let para_start_pos = body_cursor.position();
         let para_info = Hwp3ParaInfo::read(&mut *body_cursor)?;
         if para_info.char_count == 0 {
             break; // 빈 문단, 리스트 끝
@@ -3341,11 +3336,7 @@ fn parse_paragraph_list_inner(
 
         if para_info.follow_prev_para_shape == 0 {
             if let Some(ref hwp3_ps) = para_info.para_shape {
-                let mut ps = convert_para_shape_with_layout_contract(
-                    hwp3_ps,
-                    doc_tab_defs,
-                    use_decrypted_layout_contract,
-                );
+                let mut ps = convert_para_shape_with_layout_contract(hwp3_ps, doc_tab_defs);
                 if let Some(bf) = hwp3_para_shape_border_fill(hwp3_ps) {
                     // 1-based (렌더러 규칙). 테두리를 먼저 정리해야 문단모양 정리가
                     // 의미를 갖는다 — 문단마다 새 id 가 붙으면 같은 문단모양도 전부
@@ -3399,7 +3390,6 @@ fn parse_paragraph_list_inner(
             if i < hwp3_char_to_utf16_pos.len() {
                 hwp3_char_to_utf16_pos[i] = utf16_len;
             }
-            let ch_pos = body_cursor.position();
             let ch = body_cursor
                 .read_u16::<LittleEndian>()
                 .map_err(|e| Hwp3Error::IoError { source: e })?;
@@ -3470,7 +3460,6 @@ fn parse_paragraph_list_inner(
                             pic_name_to_id,
                             body_left_hu,
                             column_width_hu,
-                            body_height_hu,
                             ch,
                             &para_info,
                             i,
@@ -4482,7 +4471,7 @@ fn parse_hwp3_inner(
     apply_hwp3_compressed_flag(doc_info.compressed, &mut doc.header);
 
     // 2. 문서 요약 파싱 (1008 바이트)
-    let doc_summary = Hwp3DocSummary::read(&mut cursor)?;
+    Hwp3DocSummary::read(&mut cursor)?;
 
     // 3. 정보 블록 파싱 (`doc_info.info_block_length` 만큼)
     let mut info_blocks = Vec::new();
@@ -4611,7 +4600,6 @@ fn parse_hwp3_inner(
         doc_para_shapes.push(convert_para_shape_with_layout_contract(
             &style.para_shape,
             &mut doc_tab_defs,
-            use_decrypted_layout_contract,
         ));
         let p_id = (doc_para_shapes.len() - 1) as u16;
 
@@ -6198,7 +6186,7 @@ mod tests {
             "문단 간격은 저장 vpos와 같은 스케일로 누적해야 한다"
         );
 
-        let password_ps = convert_para_shape_with_layout_contract(&hwp3_ps, &mut Vec::new(), true);
+        let password_ps = convert_para_shape_with_layout_contract(&hwp3_ps, &mut Vec::new());
         assert_eq!(
             (password_ps.spacing_before, password_ps.spacing_after),
             (ps.spacing_before, ps.spacing_after),
@@ -6244,7 +6232,7 @@ mod tests {
         assert_eq!(ps.margin_right, 0, "오른쪽 여백은 이 정규화 범위 밖");
 
         // 암호 경로도 같은 값이어야 한다 — 더 이상 갈리지 않는다.
-        let password_ps = convert_para_shape_with_layout_contract(&hwp3_ps, &mut Vec::new(), true);
+        let password_ps = convert_para_shape_with_layout_contract(&hwp3_ps, &mut Vec::new());
         assert_eq!(password_ps.margin_left, ps.margin_left);
         assert_eq!(password_ps.indent, ps.indent);
 
@@ -6446,7 +6434,6 @@ mod tests {
             &mut pic_name_to_id,
             0,
             0,
-            0,
             5,
             &para_info,
             0,
@@ -6519,7 +6506,6 @@ mod tests {
             &mut doc_border_fills,
             &mut doc_tab_defs,
             &mut pic_name_to_id,
-            0,
             0,
             0,
             5,
@@ -6616,7 +6602,6 @@ mod tests {
             &mut pic_name_to_id,
             0,
             0,
-            0,
             6,
             &para_info,
             0,
@@ -6695,7 +6680,6 @@ mod tests {
             &mut border_fills,
             &mut tab_defs,
             &mut pic_name_to_id,
-            0,
             0,
             0,
             15,
@@ -7055,7 +7039,7 @@ mod tests {
         };
         f.read_to_end(&mut data).unwrap();
 
-        let mut core = DocumentCore::from_bytes(&data).expect("HWP3 load failed");
+        let core = DocumentCore::from_bytes(&data).expect("HWP3 load failed");
 
         let hwp5_bytes = core.export_hwp_with_adapter().expect("HWP5 export failed");
 

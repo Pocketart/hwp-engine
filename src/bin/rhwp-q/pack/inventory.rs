@@ -4,9 +4,7 @@ use rhwp::model::control::Control;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-use super::envelope::{
-    envelope, load_core, parse_one_file, print_json, write_stdout, EXIT_OK, EXIT_RUNTIME,
-};
+use super::envelope::{envelope, load_core, parse_one_file, print_json, write_stdout};
 
 fn walk_kind(
     doc: &rhwp::model::document::Document,
@@ -264,7 +262,7 @@ pub fn new_numbers(args: &[String]) -> i32 {
     };
     let doc = core.document();
     let items = walk_kind(doc, |c| match c {
-        Control::NewNumber(v) => Some(json!({"ok": true})),
+        Control::NewNumber(_) => Some(json!({"ok": true})),
         _ => None,
     });
     emit(
@@ -289,7 +287,7 @@ pub fn page_num_ctrls(args: &[String]) -> i32 {
     };
     let doc = core.document();
     let items = walk_kind(doc, |c| match c {
-        Control::PageNumCtrl(v) => Some(json!({"ok": true})),
+        Control::PageNumCtrl(_) => Some(json!({"ok": true})),
         _ => None,
     });
     emit(
@@ -314,7 +312,7 @@ pub fn page_number_pos(args: &[String]) -> i32 {
     };
     let doc = core.document();
     let items = walk_kind(doc, |c| match c {
-        Control::PageNumberPos(v) => Some(json!({"ok": true})),
+        Control::PageNumberPos(_) => Some(json!({"ok": true})),
         _ => None,
     });
     emit(
@@ -339,7 +337,7 @@ pub fn column_defs(args: &[String]) -> i32 {
     };
     let doc = core.document();
     let items = walk_kind(doc, |c| match c {
-        Control::ColumnDef(v) => Some(json!({"ok": true})),
+        Control::ColumnDef(_) => Some(json!({"ok": true})),
         _ => None,
     });
     emit(
@@ -364,7 +362,7 @@ pub fn unknown_ctrls(args: &[String]) -> i32 {
     };
     let doc = core.document();
     let items = walk_kind(doc, |c| match c {
-        Control::Unknown(v) => Some(json!({"ok": true})),
+        Control::Unknown(_) => Some(json!({"ok": true})),
         _ => None,
     });
     emit(
@@ -1097,7 +1095,7 @@ pub fn section_defs(args: &[String]) -> i32 {
     };
     let doc = core.document();
     let items = walk_kind(doc, |c| match c {
-        Control::SectionDef(v) => Some(json!({"ok": true})),
+        Control::SectionDef(_) => Some(json!({"ok": true})),
         _ => None,
     });
     emit(

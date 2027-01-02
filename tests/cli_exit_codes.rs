@@ -4,6 +4,14 @@
 //! (인자 없음, 알 수 없는 옵션, 알 수 없는 명령, 페이지 범위 초과).
 //! 3(`--verify` IR 차이)·4(`--verify-pages` 페이지 수 불일치)는 기존 문서화 계약이라
 //! 본 테스트가 다루지 않는다 — `tests/issue_1638_convert_verify_gate.rs` 참조.
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
 #![cfg(not(target_arch = "wasm32"))]
 
 #[path = "support/cli_exit_code_support.rs"]

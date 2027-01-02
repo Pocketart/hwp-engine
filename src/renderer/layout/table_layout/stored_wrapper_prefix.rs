@@ -75,14 +75,6 @@ impl LayoutEngine {
                     .iter()
                     .any(|control| matches!(control, Control::Table(_)))
             }) else {
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SCAN DEFER_WRAPPER_PREFIX? r={} c={} child_paras={} inner_table_para=none",
-                        row,
-                        wrapper_cell.col,
-                        child_cell.paragraphs.len(),
-                    );
-                }
                 continue;
             };
 
@@ -92,20 +84,6 @@ impl LayoutEngine {
                     && !unit.mixed_nested_trailing
                     && unit.mixed_nested_source_para_idx == Some(first_inner_table_para)
             }) else {
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SCAN DEFER_WRAPPER_PREFIX? r={} c={} child_inner_para={} units={} mixed_sources={:?}",
-                        row,
-                        wrapper_cell.col,
-                        first_inner_table_para,
-                        wrapper_units.len(),
-                        wrapper_units
-                            .iter()
-                            .filter(|unit| unit.mixed_nested_fragment && !unit.mixed_nested_trailing)
-                            .filter_map(|unit| unit.mixed_nested_source_para_idx)
-                            .collect::<Vec<_>>(),
-                    );
-                }
                 continue;
             };
             if inner_table_start == 0 {
@@ -117,12 +95,6 @@ impl LayoutEngine {
                 .copied()
                 .unwrap_or(wrapper_units.len())
                 .min(wrapper_units.len());
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                    "DIAG_SCAN DEFER_WRAPPER_PREFIX? r={} c={} inner_start={} partial_end={} start_cut={:?} end_cut={:?}",
-                    row, wrapper_cell.col, inner_table_start, partial_end, start_cut, end_cut,
-                );
-            }
             if partial_end == 0 || partial_end >= inner_table_start {
                 continue;
             }
@@ -152,12 +124,6 @@ impl LayoutEngine {
             // 갱신되지 않은 경로가 있다. 현재 `TypesetState`가 보유한 fresh 본문
             // 높이를 호출자가 넘겨야 실제 다음 페이지 수용성을 판정할 수 있다.
             let body_height = fresh_body_height;
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                    "DIAG_SCAN DEFER_WRAPPER_PREFIX_FIT r={} prefix={:.1} body={:.1} prefix_end={:?}",
-                    row, prefix_height, body_height, prefix_end,
-                );
-            }
             // 86712 r27의 926.2 / 971.3px처럼 사실상 한 page를 이루는 prefix만
             // atomic start로 다룬다. 59043 r5의 569.1 / 971.3px 도입부는 PDF에서
             // 앞 page에 남아야 하므로 이 임계값 아래에서는 기존 분할을 보존한다.

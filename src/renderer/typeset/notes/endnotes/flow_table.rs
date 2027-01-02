@@ -123,13 +123,6 @@ impl TypesetEngine {
             let measured = measured_tables.iter().find(|measured| {
                 measured.para_index == para_index && measured.control_index == control_index
             });
-            if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
-                eprintln!(
-                    "EN_FLOW_TABLE pi={para_index} ci={control_index} origin={origin:.3} rows={:?} available={:.3}",
-                    formatted_table.row_heights,
-                    st.available_height(),
-                );
-            }
             if single_inline_table {
                 self.typeset_tac_table(
                     st,
@@ -161,7 +154,6 @@ impl TypesetEngine {
                         &formatted_table.row_heights,
                         origin,
                         self.dpi,
-                        st.profile.hwpx_stored_layout(),
                     )
                 })
                 .flatten();

@@ -10,6 +10,15 @@
 //! 2. **순서를 판정한다** — 계열-major 문서에서 계열·카테고리가 전치되지 않는다(결함 2).
 //! 3. **라벨은 이름일 뿐이다** — 숫자가 섞인 라벨이 모양을 흔들지 않는다(결함 3).
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "support/issue_4055_chart_probe.rs"]
 mod chart_probe_support;
 

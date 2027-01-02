@@ -213,24 +213,12 @@ impl TypesetState {
                     first_line.vertical_pos.saturating_sub(base),
                     dpi,
                 );
-                let bottom = crate::renderer::hwpunit_to_px(
-                    last.vertical_pos
-                        .saturating_add(last.line_height)
-                        .saturating_sub(base),
-                    dpi,
-                );
                 if (top - self.data.current_height).abs() <= dpi / 7200.0 {
                     if let Some(height) = measured_note_area(self) {
                         let capacity = self.base_available_height()
                             - height
                             - self.data.current_zone_y_offset
                             - self.data.current_bottom_fixed_exclusion;
-                        if crate::diagnostics::env::var_os("RHWP_DIAG_FLOW").is_some() {
-                            eprintln!(
-                                "DIAG_EMPTY_FRAME first={first} reset={reset} base={base} source_bottom={source_bottom:?} actual_top={top} actual_bottom={bottom} current={} note={height} capacity={capacity}",
-                                self.data.current_height
-                            );
-                        }
                         if height.is_finite()
                             && height > 0.0
                             && top >= 0.0

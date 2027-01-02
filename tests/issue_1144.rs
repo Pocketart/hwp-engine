@@ -4,6 +4,15 @@
 //! native Skia export, and CanvasKit direct replay all consume the same
 //! filename-resolved layer state through `build_page_layer_tree`.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "support/issue_1144_support.rs"]
 mod issue_1144_support;
 

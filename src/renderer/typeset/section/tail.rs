@@ -8,36 +8,6 @@ use crate::renderer::typeset::{
 };
 use crate::renderer::watched::Body;
 impl TypesetEngine {
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn absorb_section_tail(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        para: &Paragraph,
-        paragraphs: &Body,
-        styles: &ResolvedStyleSet,
-        has_table: bool,
-        last_content_para_idx: Option<usize>,
-        para_style_break: bool,
-        force_page_break: bool,
-    ) -> bool {
-        match self.absorb_section_tail_with_storage(
-            st,
-            para_idx,
-            para,
-            paragraphs,
-            styles,
-            has_table,
-            last_content_para_idx,
-            para_style_break,
-            force_page_break,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn absorb_section_tail_with_storage<S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,

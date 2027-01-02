@@ -11,8 +11,6 @@
 //! - 자동 보정은 **사용자 명시적 선택 후에만**
 //! - rhwp 자신도 비표준을 **새로 생산하지 않음**
 
-#![allow(dead_code)]
-
 use std::collections::HashMap;
 use std::fmt;
 

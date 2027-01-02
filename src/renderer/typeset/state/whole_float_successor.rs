@@ -1,7 +1,7 @@
 //! 앞 단의 자리차지 표 뒤에서 수용한 문단 간격을 출력에도 전달한다.
 
 use super::TypesetState;
-use crate::model::{control::Control, paragraph::Paragraph, table::TablePageBreak};
+use crate::model::{control::Control, table::TablePageBreak};
 use crate::renderer::pagination::PageItem;
 use crate::renderer::watched::Body;
 use crate::renderer::{float_placement::is_para_topbottom_float, hwpunit_to_px};

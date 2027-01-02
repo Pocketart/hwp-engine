@@ -7,40 +7,6 @@ use crate::renderer::typeset::{
 };
 use crate::renderer::watched::{Body, ComposedBody};
 impl TypesetEngine {
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn place_paragraph_controls(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        para: &Paragraph,
-        paragraphs: &Body,
-        styles: &ResolvedStyleSet,
-        composed: &ComposedBody,
-        measured_tables: &[crate::renderer::height_measurer::MeasuredTable],
-        section_index: usize,
-        has_table: bool,
-        picture_host_origin: (usize, u16, f64, bool),
-        native_hwp5_footnote_break: Option<notes::footnotes::boundary::NativeHwp5FootnoteBreak>,
-    ) {
-        match self.place_paragraph_controls_with_storage(
-            st,
-            para_idx,
-            para,
-            paragraphs,
-            styles,
-            composed,
-            measured_tables,
-            section_index,
-            has_table,
-            picture_host_origin,
-            native_hwp5_footnote_break,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn place_paragraph_controls_with_storage<S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,

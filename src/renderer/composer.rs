@@ -4,12 +4,11 @@
 //! CharShapeRef 경계에 따라 다중 TextRun으로 분할한다.
 //! 인라인 컨트롤(표/도형) 삽입 위치를 식별한다.
 
-use super::layout::{
-    control_line_seg_index, estimate_text_width, estimate_text_width_unrounded,
-    hancom_regenerated_space_width, map_pua_bullet_char, resolved_to_text_style,
-};
+use super::layout::{control_line_seg_index, estimate_text_width, map_pua_bullet_char};
+#[cfg(test)]
+use super::layout::{estimate_text_width_unrounded, hancom_regenerated_space_width};
 use super::style_resolver::{detect_lang_category, ResolvedStyleSet};
-use super::{hwpunit_to_px, px_to_hwpunit, TextStyle};
+use super::{hwpunit_to_px, TextStyle};
 use crate::model::control::Control;
 use crate::model::document::Section;
 pub use crate::model::paragraph::SpaceMetric;
@@ -31,14 +30,13 @@ mod inline_table_frame;
 mod nested_table_frames;
 mod vertical_cell_lines;
 pub(crate) use inline_table_frame::{
-    inline_table_needs_reflow_measurement, inline_table_needs_reflow_measurement_with_storage,
-    inline_table_width_cache_is_stale, inline_table_width_cache_is_stale_with_storage,
+    inline_table_needs_reflow_measurement, inline_table_width_cache_is_stale,
     measured_reflow_inline_table, measured_reflow_inline_table_with_storage,
-    reflow_inline_table_heights, reflow_inline_table_heights_with_storage,
+    reflow_inline_table_heights_with_storage,
 };
 pub(crate) use nested_table_frames::{
     compose_cell_paragraph_with_storage, recompose_cell_lines_with_nested_tables,
-    recompose_cell_lines_with_nested_tables_with_storage, table_cells_have_no_stored_lines,
+    table_cells_have_no_stored_lines,
 };
 pub(crate) use vertical_cell_lines::compose_vertical_cell_lines;
 mod inline_frame_admission;
@@ -57,10 +55,8 @@ pub(crate) use inline_picture_metrics::{
 pub(crate) use stored_tac_host_frame::stored_tac_host_frame;
 pub(crate) use stored_word_tail::{has_scoped_natural_runs, hidden_field_guide_fits_one_row};
 pub(crate) use stored_word_tail::{
-    project_current_body_box_rows, project_current_body_box_rows_with_storage,
-    project_current_marker_geometry_rows, project_current_marker_geometry_rows_with_storage,
-    project_current_source_program_rows, project_current_source_program_rows_with_storage,
-    project_stored_soft_wraps, project_stored_soft_wraps_with_storage,
+    project_current_body_box_rows_with_storage, project_current_marker_geometry_rows_with_storage,
+    project_current_source_program_rows_with_storage, project_stored_soft_wraps_with_storage,
     projects_current_marker_geometry, stored_fixed_bullet_keeps_rows,
 };
 mod note_line_slots;
@@ -203,10 +199,7 @@ mod conjoining_jamo;
 pub(crate) use auto_number_projection::keep_label_out_of_symbol_slot;
 pub(crate) use auto_number_projection::label as auto_number_label;
 pub(crate) use auto_number_projection::project_caption as project_caption_auto_numbers;
-pub(crate) use conjoining_jamo::{
-    project_stored_rows_with_selected_program,
-    project_stored_rows_with_selected_program_with_storage,
-};
+pub(crate) use conjoining_jamo::project_stored_rows_with_selected_program_with_storage;
 mod equation_line_metrics;
 pub(crate) use equation_line_metrics::saved_single_equation_owns_line;
 mod mapped_symbol_fonts;
@@ -336,14 +329,6 @@ impl SingleLineOverflowCache {
             .copied()
     }
 
-    #[inline]
-    fn insert(&self, para: &Paragraph, width_key: u32, overflowed: bool) {
-        match self.insert_with_storage(para, width_key, overflowed, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn insert_with_storage<S: crate::storage::Storage>(
         &self,
         para: &Paragraph,
@@ -398,18 +383,19 @@ mod picture_anchor_projection;
 pub(crate) use line_breaking::{
     can_break_after_text_token, control_is_line_content_marker, control_is_square_float_object,
     control_is_width_neutral_marker, frame_metrics_for_line, is_footnote_text_host,
-    line_flow_advance_hu, paragraph_end_font_size_px, text_word_ranges,
-    text_word_ranges_with_storage, unstored_bordered_empty_row,
-    word_compat_empty_paragraph_font_size, word_compat_line_font_size,
+    line_flow_advance_hu, paragraph_end_font_size_px, text_word_ranges_with_storage,
+    unstored_bordered_empty_row, word_compat_empty_paragraph_font_size, word_compat_line_font_size,
 };
 pub mod lineseg_compare;
 
+#[cfg(test)]
+pub(crate) use line_breaking::is_line_end_forbidden;
 pub(crate) use line_breaking::{
-    control_owns_body_band, is_line_end_forbidden, is_line_start_forbidden,
-    layout_container_picture_band, layout_paragraph_in_frame,
-    layout_paragraph_in_frame_with_storage, layout_picture_anchor_in_frame, layout_picture_band,
-    paragraph_flow_end, recalculate_section_vpos, recalculate_section_vpos_with_start,
-    reflow_line_segs, reflow_line_segs_after_cell_split, reflow_line_segs_after_cell_text_edit,
+    control_owns_body_band, is_line_start_forbidden, layout_container_picture_band,
+    layout_paragraph_in_frame, layout_paragraph_in_frame_with_storage,
+    layout_picture_anchor_in_frame, layout_picture_band, paragraph_flow_end,
+    recalculate_section_vpos, recalculate_section_vpos_with_start, reflow_line_segs,
+    reflow_line_segs_after_cell_split, reflow_line_segs_after_cell_text_edit,
     reflow_line_segs_from, reflow_line_segs_in_stored_section, restamp_indentation,
     row_is_carved_from_box, supports_picture_band_frame_controls, tokenize_paragraph, BreakToken,
     SectionReflowStart, StoredRowMissPolicy,

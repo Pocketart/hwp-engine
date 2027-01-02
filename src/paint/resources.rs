@@ -396,6 +396,7 @@ fn resource_hash(bytes: impl AsRef<[u8]>) -> u64 {
     hash
 }
 
+#[cfg(test)]
 fn resource_fingerprint(bytes: impl AsRef<[u8]>) -> [u8; 16] {
     let digest = blake3::hash(bytes.as_ref());
     let mut fingerprint = [0; 16];

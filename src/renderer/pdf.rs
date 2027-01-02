@@ -4,27 +4,17 @@
 //! opt-in direct backend records PageLayerTree replay into a Skia PDF canvas.
 //! Both backends support single and multiple pages and are native-only.
 
-// 같은 판정 소스를 각 usvg 버전이 실제 선택한 face에 적용한다.
-use usvg as style_usvg;
-
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-skia"))]
 pub(crate) use super::pdf_outline::PdfHeadingTags;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use super::pdf_outline::PdfOutlineEntry;
 
 #[cfg(not(target_arch = "wasm32"))]
-#[path = "pdf_synthetic_bold.rs"]
-mod synthetic_bold;
+#[doc(hidden)]
+pub use super::pdf_synthetic_bold::{prepare_svg_with_synthetic_bold, PdfBoldReport};
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]
-pub use synthetic_bold::{prepare_svg_with_synthetic_bold, PdfBoldReport};
-
-#[cfg(not(target_arch = "wasm32"))]
-#[path = "pdf_synthetic_italic.rs"]
-mod synthetic_italic;
-#[cfg(not(target_arch = "wasm32"))]
-#[doc(hidden)]
-pub use synthetic_italic::{parse_svg_with_synthetic_italic, PdfItalicReport};
+pub use super::pdf_synthetic_italic::{parse_svg_with_synthetic_italic, PdfItalicReport};
 
 /// Native PDF implementation selected by callers such as `export-pdf`.
 #[cfg(not(target_arch = "wasm32"))]
@@ -2793,7 +2783,7 @@ where
 
     for pd in &page_datas {
         let page_ref = alloc.bump();
-        let content_ref = alloc.bump();
+        alloc.bump();
         page_refs.push(page_ref);
 
         // chunk 재번호화

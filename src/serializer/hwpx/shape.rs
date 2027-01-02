@@ -12,17 +12,11 @@
 //! - 글상자(drawText) 문단은 본문·셀과 동일한 `render_paragraph_parts` 공유 경로로
 //!   직렬화한다 (컨트롤 슬롯 + run 분할 + lineseg IR 보존).
 
-#![allow(dead_code)]
-
-use super::section::{
-    build_secpr_run_with_storage, render_hp_p_open_with_storage,
-    render_paragraph_parts_with_storage,
-};
+use super::section::{render_hp_p_open_with_storage, render_paragraph_parts_with_storage};
 use super::table::write_caption_with_storage;
 use super::utils::{
     empty_tag_with_storage, end_tag_with_storage, start_tag_attrs_with_storage,
-    start_tag_with_storage, text_with_storage, write_xml_decl_with_storage, xml_error,
-    xml_escape_with_storage, xml_value,
+    start_tag_with_storage, text_with_storage, xml_error, xml_value,
 };
 use std::io::Write;
 
@@ -37,9 +31,6 @@ use crate::model::style::{Fill, FillType, ImageFillMode, ShapeBorderLine, SolidF
 use crate::model::ColorRef;
 
 use super::context::SerializeContext;
-use super::section::{render_hp_p_open, render_paragraph_parts};
-use super::table::write_caption;
-use super::utils::{empty_tag, end_tag, start_tag, start_tag_attrs, text};
 use super::SerializeError;
 
 // =====================================================================
@@ -437,6 +428,7 @@ where
 // extent·shape_attr 를 빠뜨렸다. 그 결과 라운드트립에서 OLE 데이터 참조가 소실되어
 // 렌더가 placeholder 로 강등됐다(143E: RawSvg→Placeholder). picture 패턴으로 복원한다.
 // =====================================================================
+#[cfg(test)]
 pub(crate) fn write_ole<W: Write>(
     w: &mut Writer<W>,
     ole: &OleShape,
@@ -481,8 +473,6 @@ where
         OleDrawingAspect::DocPrint => "DOCPRINT",
         OleDrawingAspect::Content => "CONTENT",
     };
-    // [#2931] 개체 잠금(lock) — IR(common.locked)을 보존(종전 "0" 하드코딩 제거).
-    let lock = if c.locked { "1" } else { "0" };
     // [#5716] groupLevel — 컨테이너와 동형. IR(drawing.shape_attr.group_level)을
     // 보존한다(종전 "0" 하드코딩은 그룹 내 OLE 의 중첩 레벨을 저장 시 유실).
     let group_level = xml_value(storage, ole.drawing.shape_attr.group_level)?;
@@ -530,21 +520,6 @@ where
     Ok(())
 }
 
-// =====================================================================
-// <hp:chart> — HWPX OOXML 차트 원형 재방출 (#3546)
-// 파서는 hp:chart 를 OLE 모델(bin_data_id=60000+N)로 변환한다. 종전 저장은
-// 이를 일반 OLE 로 방출해 hp:chart → hp:ole 치환·Chart/chartN.xml →
-// BinData/image6000N.ooxml_chart 이동이 일어났고, 한컴오피스가 차트 XML 을
-// OLE 복합문서로 해석했다. chart_id_ref 표식이 있으면 원형 구조로 되쓴다.
-// =====================================================================
-pub(crate) fn write_ole_or_chart<W: Write>(
-    w: &mut Writer<W>,
-    ole: &OleShape,
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_ole_or_chart_with_storage(w, ole, ctx, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_ole_or_chart_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     ole: &OleShape,
@@ -563,15 +538,6 @@ where
 /// hp:chart 재방출 — 원본이 <hp:switch> 래핑(fallback OLE 보유)이었으면 같은
 /// 구조로, bare <hp:chart> 였으면 같은 형태로 되쓴다.
 const OOXML_CHART_REQUIRED_NS: &str = "http://www.hancom.co.kr/hwpml/2016/ooxmlchart";
-
-fn write_chart_switch<W: Write>(
-    w: &mut Writer<W>,
-    ole: &OleShape,
-    chart_id_ref: &str,
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_chart_switch_with_storage(w, ole, chart_id_ref, ctx, &crate::storage::Unbounded)
-}
 
 pub(super) fn write_chart_switch_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
@@ -602,15 +568,6 @@ where
         }
         None => write_chart_element_with_storage(w, ole, chart_id_ref, ctx, storage),
     }
-}
-
-fn write_chart_element<W: Write>(
-    w: &mut Writer<W>,
-    ole: &OleShape,
-    chart_id_ref: &str,
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_chart_element_with_storage(w, ole, chart_id_ref, ctx, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_chart_element_with_storage<W: Write, S: crate::storage::Storage>(
@@ -779,16 +736,6 @@ where
 // ShapeComponentAttr 하위 요소 (offset / orgSz / curSz / flip / rotationInfo / renderingInfo)
 // =====================================================================
 
-/// AbstractShapeComponentType 의 좌표계 블록을 한컴 순서로 방출한다:
-/// offset → orgSz → curSz → flip → rotationInfo → renderingInfo.
-/// 누락 시 회전/뒤집힘·그룹 내 좌표가 소실되어 렌더가 어긋난다(ellipse/arc/polygon/curve 공용).
-pub(crate) fn write_shape_component_block<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_shape_component_block_with_storage(w, sa, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_shape_component_block_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     sa: &ShapeComponentAttr,
@@ -804,13 +751,6 @@ where
     write_rotation_info_with_storage(w, sa, storage)?;
     write_rendering_info_with_storage(w, sa, storage)?;
     Ok(())
-}
-
-pub(super) fn write_offset<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_offset_with_storage(w, sa, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_offset_with_storage<W: Write, S: crate::storage::Storage>(
@@ -829,13 +769,6 @@ where
     let x = xml_value(storage, sa.offset_x as u32)?;
     let y = xml_value(storage, sa.offset_y as u32)?;
     empty_tag_with_storage(w, "hp:offset", &[("x", &x), ("y", &y)], storage)
-}
-
-fn write_org_sz<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_org_sz_with_storage(w, sa, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_org_sz_with_storage<W: Write, S: crate::storage::Storage>(
@@ -872,13 +805,6 @@ where
     )
 }
 
-fn write_cur_sz<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_cur_sz_with_storage(w, sa, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_cur_sz_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     sa: &ShapeComponentAttr,
@@ -912,10 +838,6 @@ where
     )
 }
 
-fn write_flip<W: Write>(w: &mut Writer<W>, sa: &ShapeComponentAttr) -> Result<(), SerializeError> {
-    write_flip_with_storage(w, sa, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_flip_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     sa: &ShapeComponentAttr,
@@ -933,13 +855,6 @@ where
         ],
         storage,
     )
-}
-
-fn write_rotation_info<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_rotation_info_with_storage(w, sa, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_rotation_info_with_storage<W: Write, S: crate::storage::Storage>(
@@ -964,16 +879,6 @@ where
         ],
         storage,
     )
-}
-
-/// `<hp:renderingInfo>` — `raw_rendering` (cnt u16 LE + trans 6×f64 + cnt×(sca, rot))
-/// 를 디코드해 행렬을 재구성한다 (`parse_rendering_info` 의 역). raw 비정합/빈 경우
-/// HWP와 같은 편집 변환을 생성한다. pic 자식도 공유 (그룹 내 자식 transMatrix 보존).
-pub(crate) fn write_rendering_info<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_rendering_info_with_storage(w, sa, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_rendering_info_with_storage<W: Write, S: crate::storage::Storage>(
@@ -1009,11 +914,6 @@ where
 
 type RenderMatrices = ([f64; 6], Vec<([f64; 6], [f64; 6])>);
 
-fn decode_raw_rendering(raw: &[u8]) -> Option<RenderMatrices> {
-    decode_raw_rendering_with_storage(raw, &crate::storage::Unbounded)
-        .expect("unbounded XML writer")
-}
-
 pub(super) fn decode_raw_rendering_with_storage<S: crate::storage::Storage>(
     raw: &[u8],
     storage: &S,
@@ -1047,12 +947,6 @@ where
     Ok(Some((trans, pairs)))
 }
 
-/// 행렬 값 포맷: 정수는 정수 문자열, 비정수는 f32 정밀도 (파서가 f32 로 적재 —
-/// 원본 "1.579917" 보존).
-fn fmt_matrix_val(v: f64) -> String {
-    fmt_matrix_val_with_storage(v, &crate::storage::Unbounded).expect("unbounded XML writer")
-}
-
 pub(super) fn fmt_matrix_val_with_storage<S: crate::storage::Storage>(
     v: f64,
     storage: &S,
@@ -1065,14 +959,6 @@ where
     } else {
         xml_value(storage, format_args!("{}", v as f32))?
     })
-}
-
-fn write_matrix<W: Write>(
-    w: &mut Writer<W>,
-    name: &str,
-    m: &[f64; 6],
-) -> Result<(), SerializeError> {
-    write_matrix_with_storage(w, name, m, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_matrix_with_storage<W: Write, S: crate::storage::Storage>(
@@ -1111,6 +997,7 @@ where
 
 /// `<hp:lineShape>` — `parse_line_shape_attr` 의 역매핑.
 /// alpha 는 한컴처럼 0~255 정수다. headStyle/tailStyle 은 bit 10~21 에서 복원한다(#2956).
+#[cfg(test)]
 pub(crate) fn write_line_shape<W: Write>(
     w: &mut Writer<W>,
     bl: &ShapeBorderLine,
@@ -1224,6 +1111,7 @@ fn arrow_size_str(v: u32) -> &'static str {
 /// `<hc:fillBrush><hc:winBrush .../></hc:fillBrush>` 를 방출하는 단일 소유 함수.
 /// FillType::Solid 경로와 보존된 빈 채우기(FillType::None + solid 존재) 경로가
 /// 동일한 직렬화를 쓰도록 한 곳에 모은다(균일 규칙).
+#[cfg(test)]
 pub(crate) fn write_fill_brush<W: Write>(
     w: &mut Writer<W>,
     fill: &Fill,
@@ -1243,8 +1131,7 @@ where
 {
     use super::utils::{
         empty_tag_with_storage as empty_tag, end_tag_with_storage as end_tag,
-        start_tag_attrs_with_storage as start_tag_attrs, start_tag_with_storage as start_tag,
-        xml_value,
+        start_tag_with_storage as start_tag,
     };
     let face = color_to_hex_with_storage(solid.background_color, storage)?;
     let hatch = color_to_hex_with_storage(solid.pattern_color, storage)?;
@@ -1440,16 +1327,6 @@ where
     super::utils::xml_value(storage, alpha)
 }
 
-/// `<hp:shadow>` — `parse_shape_shadow_attr` 의 역매핑.
-/// 전 필드 0 이면 원본에 shadow 부재로 간주하여 미방출.
-/// alpha 는 정수 방출 (파서의 `>1.0` 경로와 정합 — 0/1 경계값만 비가역).
-pub(crate) fn write_shadow<W: Write>(
-    w: &mut Writer<W>,
-    d: &DrawingObjAttr,
-) -> Result<(), SerializeError> {
-    write_shadow_with_storage(w, d, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_shadow_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     d: &DrawingObjAttr,
@@ -1489,14 +1366,6 @@ where
 // 꼭짓점 / shapeComment
 // =====================================================================
 
-fn write_rect_pts<W: Write>(
-    w: &mut Writer<W>,
-    x: &[i32; 4],
-    y: &[i32; 4],
-) -> Result<(), SerializeError> {
-    write_rect_pts_with_storage(w, x, y, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_rect_pts_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     x: &[i32; 4],
@@ -1512,16 +1381,6 @@ where
         empty_tag_with_storage(w, name, &[("x", &px), ("y", &py)], storage)?;
     }
     Ok(())
-}
-
-/// `<hp:shapeComment>` 직렬화 — 도형(rect)·그림(#1392)·수식(#1392)·묶음(#1392) 공유.
-///
-/// 빈 description 은 미방출 (한컴 원본도 설명 부재 시 요소 없음).
-pub(super) fn write_shape_comment<W: Write>(
-    w: &mut Writer<W>,
-    c: &CommonObjAttr,
-) -> Result<(), SerializeError> {
-    write_shape_comment_with_storage(w, c, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_shape_comment_with_storage<W: Write, S: crate::storage::Storage>(
@@ -1543,10 +1402,6 @@ where
 // =====================================================================
 // 공통 자식 요소 (sz / pos / outMargin)
 // =====================================================================
-
-fn write_sz<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_sz_with_storage(w, c, &crate::storage::Unbounded)
-}
 
 pub(super) fn write_sz_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
@@ -1605,10 +1460,6 @@ pub(super) fn height_criterion_str(c: SizeCriterion) -> &'static str {
     }
 }
 
-fn write_pos<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_pos_with_storage(w, c, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_pos_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     c: &CommonObjAttr,
@@ -1643,10 +1494,6 @@ where
     )
 }
 
-fn write_out_margin<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_out_margin_with_storage(w, c, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_out_margin_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     c: &CommonObjAttr,
@@ -1667,11 +1514,6 @@ where
     )
 }
 
-/// ColorRef (0xAABBGGRR) → "#RRGGBB" / "#AARRGGBB". 0xFFFFFFFF → "#FFFFFFFF" (한글 2018 호환).
-/// `parse_color_str` 의 역매핑 (header.rs `color_hex` 와 동일 규칙).
-pub(crate) fn color_to_hex(c: ColorRef) -> String {
-    color_to_hex_with_storage(c, &crate::storage::Unbounded).expect("unbounded color")
-}
 pub(super) fn color_to_hex_with_storage<S: crate::storage::Storage>(
     c: ColorRef,
     storage: &S,

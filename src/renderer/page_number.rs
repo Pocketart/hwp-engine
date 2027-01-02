@@ -68,6 +68,7 @@ impl<'a> PageNumberAssigner<'a> {
     ///
     /// 한 페이지에 적용 가능한 NewNumber 가 여러 개 있어도 **마지막 1개만** 적용한다
     /// (소유 문단 인덱스 오름차순 — Vec 순서대로 평가하면 자연히 마지막이 우선).
+    #[cfg(test)]
     pub fn assign(&mut self, page: &PageContent) -> u32 {
         match self.assign_with_storage(page, &crate::storage::Unbounded) {
             Ok(v) => v,
@@ -130,11 +131,6 @@ impl<'a> PageNumberAssigner<'a> {
         self.last_restarted
     }
 
-    /// 다음 페이지에 적용될 카운터 값 (구역 carry 용).
-    pub fn next_counter(&self) -> u32 {
-        self.counter
-    }
-
     /// NewNumber가 존재하지만 아직 발화되지 않은 상태인지 판별한다.
     /// true이면 이 페이지에 쪽번호를 표시하지 않아야 한다 (한컴 호환).
     pub fn should_hide_page_number(&self) -> bool {
@@ -174,16 +170,6 @@ pub(crate) struct PageControlEvents {
 }
 
 impl PageControlEvents {
-    pub fn collect(
-        pages: &[PageContent],
-        paragraphs: &[crate::model::paragraph::Paragraph],
-    ) -> Self {
-        match Self::collect_with_storage(pages, paragraphs, &crate::storage::Unbounded) {
-            Ok(v) => v,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn collect_with_storage<S: crate::storage::Storage>(
         pages: &[PageContent],
         paragraphs: &[crate::model::paragraph::Paragraph],

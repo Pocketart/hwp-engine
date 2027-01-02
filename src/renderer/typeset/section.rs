@@ -2,12 +2,12 @@
 use super::state::moved::{Moved, StateNotes};
 use super::state::shared::{SharedCount, SharedLayout};
 use crate::renderer::typeset::{
-    column_def_design_spacing_px, footnote_between_notes_margin_px, footnote_separator_overhead_px,
-    hwpunit_to_px, is_synthetic_line_seg, ladder_spacing_omitted_signature,
-    para_has_non_whitespace_text, para_is_empty_topbottom_table_anchor, table, ColumnDef,
-    ComposedParagraph, DeferredTableFlushPoint, EndnoteDeferral, FootnoteShape,
-    Issue2424TypesetProfile, MeasuredTable, PageDef, PageLayoutInfo, PaginationResult, Paragraph,
-    ResolvedStyleSet, TypesetEngine, TypesetState, MIN_TOP_KEEP_PX,
+    column_def_design_spacing_px, footnote_between_notes_margin_px, hwpunit_to_px,
+    is_synthetic_line_seg, ladder_spacing_omitted_signature, para_has_non_whitespace_text,
+    para_is_empty_topbottom_table_anchor, table, ColumnDef, ComposedParagraph,
+    DeferredTableFlushPoint, EndnoteDeferral, FootnoteShape, Issue2424TypesetProfile,
+    MeasuredTable, PageDef, PageLayoutInfo, PaginationResult, Paragraph, ResolvedStyleSet,
+    TypesetEngine, TypesetState, MIN_TOP_KEEP_PX,
 };
 use crate::renderer::watched::{Body, ComposedBody};
 use std::num::NonZeroUsize;
@@ -92,9 +92,6 @@ pub(crate) struct SectionLayoutCheckpoint {
 impl SectionLayoutCheckpoint {
     pub(crate) fn next_paragraph(&self) -> usize {
         self.next_paragraph
-    }
-    pub(crate) fn closed_page_count(&self) -> usize {
-        self.shared.pages
     }
     pub(crate) fn shared(&self) -> SharedCount {
         self.shared
@@ -540,12 +537,6 @@ impl TypesetEngine {
             st.classify_omitted_spacing(ladder_spacing_omitted_signature(
                 paragraphs, styles, self.dpi,
             ));
-            if crate::diagnostics::env::var("RHWP_DIAG_OMITSIG").is_ok() {
-                eprintln!(
-                    "DIAG_OMITSIG sec={} eager={}",
-                    section_index, st.omit_fresh_recalc_doc
-                );
-            }
             // 사전 판별 문서군은 #2391 분할 진입 full-advance 계보도 동일하게
             // 적용 대상 — lazy 판별(#2383)의 상위 집합으로 승격만 한다.
             if st.omit_fresh_recalc_doc {
@@ -618,7 +609,6 @@ impl TypesetEngine {
             composed,
             styles,
             page_def,
-            column_def,
             section_index,
             measured_tables,
             profile,
@@ -767,20 +757,11 @@ impl TypesetEngine {
             // 그 문단이 잔여에 들어가면 분할 루프가 그대로 현재 쪽에 놓는다. 넘긴
             // 주체인 pi=102 자신은 표 경로라 그 판정을 아예 지나지 않는다.
             if st.col_count == 1 && !st.current_items.is_empty() {
-                let own_stored_vpos = para
-                    .line_segs
-                    .iter()
-                    .find(|seg| !is_synthetic_line_seg(seg))
-                    .map(|seg| seg.vertical_pos);
-                let next_stored_vpos = paragraphs
-                    .get(para_idx + 1)
-                    .and_then(|next| {
-                        next.line_segs
-                            .iter()
-                            .find(|seg| !is_synthetic_line_seg(seg))
-                    })
-                    .map(|seg| seg.vertical_pos);
-                if let (Some(own), Some(next)) = (own_stored_vpos, next_stored_vpos) {
+                let has_stored_line =
+                    |para: &Paragraph| para.line_segs.iter().any(|seg| !is_synthetic_line_seg(seg));
+                if has_stored_line(para)
+                    && paragraphs.get(para_idx + 1).is_some_and(has_stored_line)
+                {
                     // ① **표를 단 문단**만. #3837 되감김 규칙이 닿지 못하는 계보가
                     //    정확히 이것이고(표 경로는 그 판정을 지나지 않는다), 위 네
                     //    문서의 후보 52곳 중 표를 단 문단은 sample16 한 곳뿐이다.
@@ -790,28 +771,12 @@ impl TypesetEngine {
                         st.base_available_height(),
                         self.dpi,
                     );
-                    // ② 저장 자리가 본문 바닥을 **근소하게** 넘을 것. 크게 넘는 사다리는
-                    //    쪽 리셋이 아니라 구역 누적 좌표계라 판정의 전제가 깨진다
-                    //    (sample16 pi=738: 3567.4px / 가용 971.3px).
-                    let own_px = hwpunit_to_px(own, self.dpi);
                     let body_bottom = st.base_available_height();
                     // ③ 이 쪽에 조각이 될 만한 잔여가 남아 있을 것. 잔여가 그보다 작으면
                     //    통상 fit 이 어차피 다음 쪽으로 넘긴다 — 거기서 또 끊으면 빈 쪽이
                     //    하나 더 생긴다(3075729 #1880: 잔여 10.4px, 13쪽 → 14쪽).
                     let page_room_left = body_bottom - st.current_height;
                     if defers && !para.stored_flow_shifted && page_room_left > MIN_TOP_KEEP_PX {
-                        if crate::diagnostics::env::var("RHWP_DIAG_VPOS_OVF").is_ok() {
-                            eprintln!(
-                                "[VPOS_OVF] pi={} own={} ({:.1}px) next={} avail={:.1} cur_h={:.1} items={}",
-                                para_idx,
-                                own,
-                                own_px,
-                                next,
-                                body_bottom,
-                                st.current_height,
-                                st.current_items.len()
-                            );
-                        }
                         st.advance_column_or_new_page_with_storage(storage)?;
                     }
                 }
@@ -878,19 +843,8 @@ impl TypesetEngine {
                             .saturating_add(line.line_spacing)
                     }),
             );
-            if crate::diagnostics::env::var("RHWP_FLOW_DBG").is_ok() {
-                eprintln!(
-                    "FLOW_DBG pi={} page={} cur_h={:.1}",
-                    para_idx,
-                    st.pages.len(),
-                    st.current_height
-                );
-            }
             // 표 컨트롤 감지
             let has_table = self.paragraph_has_table(para, styles);
-            if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
-                eprintln!("DIAG_ROUTE pi={} has_table={}", para_idx, has_table);
-            }
 
             let Some(boundary) = self.prepare_paragraph_boundary_with_storage(
                 st,
@@ -899,12 +853,10 @@ impl TypesetEngine {
                 paragraphs,
                 styles,
                 page_def,
-                column_def,
                 profile,
                 variant_prev_para_idx,
                 body_height_hu_for_variant,
                 force_break_before,
-                has_table,
                 storage,
             )?
             else {
@@ -917,7 +869,6 @@ impl TypesetEngine {
                 para,
                 paragraphs,
                 styles,
-                has_table,
                 hwp3_origin_page_tolerance,
                 profile,
                 body_height_hu_for_variant,

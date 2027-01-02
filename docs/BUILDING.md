@@ -19,6 +19,8 @@ cargo build --release --features native-skia           # also writes PNG, and PD
 scripts/wasm-pack-locked.sh --target web --out-dir pkg # the WebAssembly package in pkg/
 ```
 
+A build shows no warning. If you see one for code that nothing uses, delete this code.
+
 The WebAssembly package uses the SIMD instructions of the browser. Chrome 91, Firefox 89, Safari 16.4 and all later
 versions have them. An older browser cannot open the package. To make a package for it, set `RHWP_WASM_SIMD=0`:
 

@@ -105,6 +105,7 @@ pub(crate) struct ReplaySpan {
 }
 
 impl ReplayPlanes {
+    #[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
     pub(crate) fn for_tree(root: &LayerNode) -> Self {
         Self::classify(root, None, |_| true, None, None)
     }
@@ -173,6 +174,7 @@ impl ReplayPlanes {
     }
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn layer_node_has_replay_plane(node: &LayerNode, target: PaintReplayPlane) -> bool {
     ReplayPlanes::classify(node, None, |_| true, Some(target), None).contains(target)
 }

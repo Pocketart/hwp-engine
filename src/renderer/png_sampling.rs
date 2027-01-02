@@ -96,6 +96,7 @@ pub(crate) fn plain_rgb_bitmap(data: &[u8]) -> bool {
     data.starts_with(b"BM") && data.get(28..34) == Some(&[24, 0, 0, 0, 0, 0])
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn plain_rgb_bitmap_crop_sampling(data: &[u8]) -> bool {
     declaration(data) == Some((8, 1))
 }

@@ -185,13 +185,6 @@ impl LayoutEngine {
             let units = self.cell_units(cell, table, styles);
             let start = start_cut.get(index).copied().unwrap_or(0);
             let end = end_cut[index];
-            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                eprintln!(
-                    "DIAG_SCAN BLOCK_TEXT_FRAME_OWNER row={} col={} units={} start={} end={} next_frame={}",
-                    cell.row, cell.col, units.len(), start, end,
-                    units.get(end).is_some_and(|unit| unit.page_frame_reset_before),
-                );
-            }
             if start > end || end > units.len() {
                 return false;
             }

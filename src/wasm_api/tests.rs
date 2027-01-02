@@ -5908,7 +5908,7 @@ fn test_roundtrip_saved_file() {
     let max_ps = doc.document.doc_info.para_shapes.len();
     let max_cs = doc.document.doc_info.char_shapes.len();
     let max_bf = doc.document.doc_info.border_fills.len();
-    for (si, section) in doc.document.sections.iter().enumerate() {
+    for section in &doc.document.sections {
         for (pi, para) in section.paragraphs.iter().enumerate() {
             if para.para_shape_id as usize >= max_ps {
                 eprintln!(
@@ -6554,7 +6554,6 @@ fn test_docinfo_comparison_p2_p3() {
 /// DocInfo 라운드트립 테스트: raw_stream 제거 후 직렬화→재파싱 시 데이터 보존 검증
 #[test]
 fn test_docinfo_roundtrip_charshape_preservation() {
-    use crate::parser::cfb_reader::CfbReader;
     use crate::parser::record::Record;
     use crate::parser::tags;
 
@@ -6645,7 +6644,7 @@ fn test_docinfo_roundtrip_charshape_preservation() {
 
     // 3) 재파싱
     match crate::parser::doc_info::parse_doc_info(&serialized_no_raw) {
-        Ok((reparsed_di, reparsed_dp)) => {
+        Ok((reparsed_di, _)) => {
             eprintln!(
                 "  Re-parsed: char_shapes={} para_shapes={} border_fills={} styles={}",
                 reparsed_di.char_shapes.len(),
@@ -8340,7 +8339,6 @@ fn test_table3_deep_comparison() {
 
     // Compare record-by-record, finding first divergence
     eprintln!("\n--- Record-by-record comparison ---");
-    let min_len = orig_table_recs.len().min(saved_table_recs.len());
     let mut first_diverge = None;
     let mut extra_saved_recs = Vec::new();
 
@@ -9769,7 +9767,7 @@ fn test_trace_charshape_loss() {
 /// rp-006 BodyText 레코드 분석: dangling CharShape/ParaShape 참조 검출
 #[test]
 fn test_rp006_dangling_references() {
-    use crate::parser::cfb_reader::{decompress_stream, CfbReader};
+    use crate::parser::cfb_reader::CfbReader;
     use crate::parser::record::Record;
     use crate::parser::tags;
 
@@ -10037,8 +10035,6 @@ fn test_template_comparison() {
                     char_count, msb, cm, ps_id, style
                 )
             } else if rec.tag_id == tags::HWPTAG_CTRL_HEADER && rec.data.len() >= 4 {
-                let ctrl_id =
-                    u32::from_le_bytes([rec.data[0], rec.data[1], rec.data[2], rec.data[3]]);
                 let rev: Vec<u8> = rec.data[0..4].iter().rev().cloned().collect();
                 let ctrl_str = String::from_utf8_lossy(&rev);
                 if rec.data.len() >= 8 {
@@ -11342,7 +11338,6 @@ fn test_charshape_preservation_after_paste() {
 fn test_rp005_pasted_table_analysis() {
     use crate::parser::record::Record;
     use crate::parser::tags;
-    use std::collections::HashMap;
 
     let orig_path = "pasts/20250130-hongbo-p2.hwp";
     let saved_path = "pasts/20250130-hongbo_saved-rp-005.hwp";
@@ -11925,7 +11920,6 @@ fn test_rp005_pasted_table_analysis() {
             } else {
                 0
             };
-            let style_id = if ph.data.len() >= 11 { ph.data[10] } else { 0 };
 
             // para_shape_id validity
             if (para_shape_id as usize) >= saved_ps {
@@ -12882,7 +12876,7 @@ fn test_step2_paste_area() {
     // ============================================================
     // Print detailed record info
     // ============================================================
-    fn print_record_detail(label: &str, idx: usize, rec: &Record) {
+    fn print_record_detail(idx: usize, rec: &Record) {
         let tag_name = tags::tag_name(rec.tag_id);
         eprintln!(
             "  [{:>3}] lvl={} tag={:<20} size={:<6} tag_id={}",
@@ -13173,7 +13167,7 @@ fn test_step2_paste_area() {
     eprintln!("{}", "=".repeat(120));
 
     for i in v_range_start..v_range_end {
-        print_record_detail("VALID", i, &valid_recs[i]);
+        print_record_detail(i, &valid_recs[i]);
     }
 
     eprintln!("\n{}", "=".repeat(120));
@@ -13185,7 +13179,7 @@ fn test_step2_paste_area() {
     eprintln!("{}", "=".repeat(120));
 
     for i in d_range_start..d_range_end {
-        print_record_detail("DAMAGED", i, &damaged_recs[i]);
+        print_record_detail(i, &damaged_recs[i]);
     }
 
     // ============================================================
@@ -14770,7 +14764,6 @@ fn test_empty_hwp_editing_area() {
 fn test_save_text_only() {
     // 단계 2: 빈 HWP에 텍스트만 삽입 → 저장 → 바이트 비교
     use crate::parser::record::Record;
-    use crate::parser::tags;
 
     let path = "template/empty.hwp";
     if !std::path::Path::new(path).exists() {
@@ -17774,9 +17767,6 @@ fn test_save_pic_in_table() {
 #[test]
 fn test_inject_table_into_existing() {
     use crate::model::control::Control;
-    use crate::model::paragraph::{CharShapeRef, LineSeg, Paragraph};
-    use crate::model::table::{Cell, Table};
-    use crate::model::Padding;
 
     let path = "samples/20250130-hongbo.hwp";
     if !std::path::Path::new(path).exists() {
@@ -18655,7 +18645,6 @@ fn test_diag_msb_pattern_kwater() {
 /// 엔터 2회 후 저장 시 파일 손상 재현 진단 테스트
 #[test]
 fn test_diag_double_enter_save() {
-    use crate::parser::cfb_reader::CfbReader;
     use crate::parser::record::Record;
     use crate::parser::tags;
 
@@ -20225,7 +20214,6 @@ fn test_task110_multi_column_reflow_diag() {
 fn test_diag_tb_err_003() {
     use crate::model::control::Control;
     use crate::parser::body_text::parse_body_text_section;
-    use crate::serializer::body_text::serialize_section;
 
     // 두 파일 모두 분석
     let files = vec!["saved/tb-err-003.hwp", "saved/tb-err-003-s.hwp"];
@@ -21729,7 +21717,7 @@ fn test_task228_highlight_render_tree() {
 /// Task 229: field-01.hwp 필드 컨트롤 파싱 분석
 #[test]
 fn test_task229_field_parsing() {
-    use crate::model::control::{Control, FieldType};
+    use crate::model::control::Control;
 
     let data = std::fs::read("samples/field-01.hwp").expect("파일 읽기 실패");
     let doc = crate::parser::parse_hwp(&data).expect("파싱 실패");
@@ -21816,7 +21804,7 @@ fn test_task229_field_parsing() {
 
 #[test]
 fn test_task229_field_roundtrip() {
-    use crate::model::control::{Control, FieldType};
+    use crate::model::control::Control;
 
     // 원본 파싱
     let data = std::fs::read("samples/field-01.hwp").expect("파일 읽기 실패");
@@ -21944,8 +21932,6 @@ fn test_task230_get_field_value() {
     let data = std::fs::read("samples/field-01.hwp").expect("파일 읽기 실패");
     let hwp_doc = HwpDocument::from_bytes(&data).expect("HwpDocument 생성 실패");
 
-    // 필드 목록에서 첫 번째 필드 ID 추출
-    let json = hwp_doc.get_field_list_json();
     let fields = hwp_doc.collect_all_fields();
     assert!(!fields.is_empty(), "필드가 있어야 함");
 
@@ -22420,7 +22406,7 @@ fn test_task231_field_name_change_preserves_guide() {
 
     // 변경 후 command 확인
     {
-        use crate::model::control::{Control, FieldType};
+        use crate::model::control::Control;
         let para = &doc.document.sections[0].paragraphs[7];
         if let Control::Field(f) = &para.controls[0] {
             eprintln!("[after update] command={:?}", f.command);
@@ -22434,7 +22420,7 @@ fn test_task231_field_name_change_preserves_guide() {
     // 다시 읽기
     let doc2 = HwpDocument::from_bytes(&saved).expect("다시 읽기 실패");
 
-    use crate::model::control::{Control, FieldType};
+    use crate::model::control::Control;
     let para = &doc2.document.sections[0].paragraphs[7];
     if let Control::Field(f) = &para.controls[0] {
         eprintln!("[reloaded] command={:?}", f.command);
@@ -23469,7 +23455,7 @@ fn diag_field07_vs_field03h() {
 /// 한컴에서 page 2 ClickHere 필드의 안내문이 빈 문자열로 표시되는 원인 분석
 #[test]
 fn diag_field10_comparison() {
-    use crate::model::control::{Control, FieldType};
+    use crate::model::control::Control;
 
     let files: &[(&str, &str)] = &[
         ("saved/field-10.hwp", "OUR_SAVED"),

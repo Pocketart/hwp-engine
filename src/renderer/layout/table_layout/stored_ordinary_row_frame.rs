@@ -630,12 +630,6 @@ impl LayoutEngine {
             } else {
                 0.0
             };
-            #[cfg(not(target_arch = "wasm32"))]
-            if crate::diagnostics::env::var_os("RHWP_DIAG_ROW_TAIL").is_some() {
-                eprintln!(
-                    "DIAG_ROW_TAIL stored row={row} declared={declared:.6} content={content:.6} frame={height:.6} accepted={accepted:.6} carried={carried:?} minimum={minimum:.6} cut={cut:?}"
-                );
-            }
             return Some(height.max(minimum));
         }
         // 같은 행을 다시 나누면 이전 조각까지 차감한 커서의 물리 잔여를 쓴다.

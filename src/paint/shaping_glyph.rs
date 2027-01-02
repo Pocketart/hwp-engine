@@ -50,6 +50,7 @@ pub(crate) enum HorizontalShapingGlyphLoweringRejectReason {
 }
 
 impl HorizontalShapingGlyphLoweringRejectReason {
+    #[cfg(test)]
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::MissingSourceNode => "missingSourceNode",
@@ -78,17 +79,21 @@ impl HorizontalShapingGlyphLoweringRejectReason {
 /// node and a typed reason; raw text, font bytes, and host paths are excluded.
 #[derive(Debug, Clone)]
 pub(crate) struct HorizontalShapingGlyphLoweringReport {
+    #[cfg_attr(not(test), expect(dead_code))]
     pub source_node_id: Option<u32>,
     pub glyph_run: Option<LayerGlyphRunPaint>,
     /// Q3 producer-resolved variable outline candidate. Q3-E4 publishes this
     /// atomically with the request-bound GlyphRun.
     pub glyph_outline: Option<LayerGlyphOutlinePaint>,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub variable_outline_proof: Option<HorizontalShapingVariableOutlineProof>,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub reject_reason: Option<HorizontalShapingGlyphLoweringRejectReason>,
     /// Successful-attempt work that scans or parses the exact portable font.
     /// D5 uses this internal-only counter to prove that resource preparation is
     /// charged to a unique source rather than to every emitted run. It is not
     /// serialized and does not change renderer selection.
+    #[cfg_attr(not(test), expect(dead_code))]
     pub portable_source_work: HorizontalShapingPortableSourceWork,
     /// A successful common run owns the one GlyphRun alternative. D4 must use
     /// this bit to skip the nominal lowerer for the same TextRun fallback.
@@ -140,11 +145,17 @@ pub(crate) const MAX_HORIZONTAL_SHAPING_OUTLINE_COMMANDS_PER_RUN: usize = 262_14
 
 #[derive(Debug, Clone)]
 pub(crate) struct HorizontalShapingVariableOutlineProof {
+    #[cfg_attr(not(test), expect(dead_code))]
     pub settings_sha256: String,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub canonical_variations: Vec<VariationAxisValue>,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub glyph_count: usize,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub command_count: usize,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub bbox_mismatch_count: usize,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub run_local_bbox: BoundingBox,
 }
 
@@ -221,10 +232,12 @@ impl HorizontalShapingPreparedSourceCache {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn entry_count(&self) -> usize {
         self.entries.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn total_source_bytes(&self) -> usize {
         self.total_source_bytes
     }
@@ -957,6 +970,7 @@ fn register_prepared_portable_face(
 
 /// Lower one exact page-local decision without adding it to a product layer.
 /// The original TextRun operation is owned by the caller and is never removed.
+#[cfg(test)]
 pub(crate) fn lower_horizontal_shaping_layer_node_shadow(
     node: &LayerNode,
     bbox: BoundingBox,
@@ -977,6 +991,7 @@ pub(crate) fn lower_horizontal_shaping_layer_node_shadow(
     )
 }
 
+#[cfg(test)]
 pub(crate) fn lower_horizontal_shaping_layer_node_shadow_with_prepared_sources(
     node: &LayerNode,
     bbox: BoundingBox,

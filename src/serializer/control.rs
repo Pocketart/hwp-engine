@@ -349,6 +349,7 @@ enum ControlPayload<'a> {
     Common(&'a CommonObjAttr),
     Table(&'a Table),
     Cell(&'a Cell),
+    #[cfg(test)]
     CellExtra(&'a Cell),
     Caption(&'a Caption),
     Picture(&'a Picture),
@@ -369,6 +370,7 @@ impl super::byte_writer::BinaryProducer for ControlPayload<'_> {
             Self::Common(value) => write_serialize_common_obj_attr(value, writer),
             Self::Table(value) => write_serialize_table_record(value, writer),
             Self::Cell(value) => write_cell_list(value, writer),
+            #[cfg(test)]
             Self::CellExtra(value) => write_cell_list_extra(value, writer),
             Self::Caption(value) => write_caption_list(value, writer),
             Self::Picture(value) => write_picture_data(value, writer),
@@ -670,16 +672,6 @@ fn write_section_def<W: std::io::Write>(
     Ok(())
 }
 
-pub(crate) fn serialize_master_page(
-    master_page: &MasterPage,
-    level: u16,
-    records: &mut Vec<Record>,
-) {
-    match try_serialize_master_page(master_page, level, records, &crate::storage::Unbounded) {
-        Ok(()) => (),
-        Err(never) => match never {},
-    }
-}
 pub(crate) fn try_serialize_master_page<S: crate::storage::Storage>(
     master_page: &MasterPage,
     level: u16,
@@ -742,10 +734,6 @@ pub(crate) fn master_page_list_kind(master_page: &MasterPage) -> (u16, u32) {
     )
 }
 
-fn serialize_page_def(pd: &PageDef) -> Vec<u8> {
-    plain_control_payload(ControlPayload::Page(pd))
-}
-
 fn write_serialize_page_def<W: std::io::Write>(
     pd: &PageDef,
     w: &mut ByteWriter<W>,
@@ -771,10 +759,6 @@ fn write_serialize_page_def<W: std::io::Write>(
     Ok(())
 }
 
-fn serialize_footnote_shape(fs: &FootnoteShape) -> Vec<u8> {
-    plain_control_payload(ControlPayload::Footnote(fs))
-}
-
 fn write_serialize_footnote_shape<W: std::io::Write>(
     fs: &FootnoteShape,
     w: &mut ByteWriter<W>,
@@ -797,10 +781,6 @@ fn write_serialize_footnote_shape<W: std::io::Write>(
     w.write_u8(fs.separator_line_width)?;
     w.write_color_ref(fs.separator_color)?;
     Ok(())
-}
-
-fn serialize_page_border_fill(pbf: &PageBorderFill) -> Vec<u8> {
-    plain_control_payload(ControlPayload::PageBorder(pbf))
 }
 
 fn write_serialize_page_border_fill<W: std::io::Write>(
@@ -1005,10 +985,6 @@ fn table_record_attr(table: &Table) -> u32 {
     attr
 }
 
-fn serialize_table_record(table: &Table) -> Vec<u8> {
-    plain_control_payload(ControlPayload::Table(table))
-}
-
 fn write_serialize_table_record<W: std::io::Write>(
     table: &Table,
     w: &mut ByteWriter<W>,
@@ -1053,12 +1029,6 @@ fn write_serialize_table_record<W: std::io::Write>(
     Ok(())
 }
 
-fn serialize_cell(cell: &Cell, level: u16, records: &mut Vec<Record>) {
-    match try_serialize_cell(cell, level, records, &crate::storage::Unbounded) {
-        Ok(()) => (),
-        Err(never) => match never {},
-    }
-}
 fn try_serialize_cell<S: crate::storage::Storage>(
     cell: &Cell,
     level: u16,
@@ -1156,6 +1126,7 @@ fn raw_cell_field_name_matches(cell: &Cell) -> bool {
 ///   [17..]   UTF-16LE 필드 이름
 ///   [+8]     00 ×8
 /// 파서 대칭: parser::control::parse_cell_field_name (offset 15/17).
+#[cfg(test)]
 fn build_cell_list_extra(cell: &Cell) -> Vec<u8> {
     plain_control_payload(ControlPayload::CellExtra(cell))
 }
@@ -3106,14 +3077,6 @@ fn write_shape_component_base<W: std::io::Write>(
 
     write_shape_rendering(w, attr)?;
     Ok(())
-}
-
-/// HWP와 HWPX가 같은 저장 변환을 소비한다. 원본 행렬은 그대로 보존하고,
-/// 편집으로 raw 캐시가 사라진 개체는 기존 HWP 계약으로 회전·축척을 발행한다.
-pub(crate) fn shape_rendering_bytes(attr: &ShapeComponentAttr) -> Vec<u8> {
-    let mut writer = ByteWriter::new();
-    write_shape_rendering(&mut writer, attr).expect("Vec binary writer");
-    writer.into_bytes()
 }
 
 pub(crate) fn try_shape_rendering_bytes<S: crate::storage::Storage>(

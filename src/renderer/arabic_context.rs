@@ -93,12 +93,6 @@ struct Glyph {
     owners: Vec<(usize, f64)>,
 }
 
-fn apply_lookup(glyphs: &mut Vec<Glyph>, rules: &[Rule]) {
-    match apply_lookup_with_storage(glyphs, rules, &crate::storage::Unbounded) {
-        Ok(()) => (),
-        Err(never) => match never {},
-    }
-}
 fn apply_lookup_with_storage<S: crate::storage::Storage>(
     glyphs: &mut Vec<Glyph>,
     rules: &[Rule],

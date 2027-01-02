@@ -1,5 +1,12 @@
 //! rhwp — Rust HWP 뷰어/에디터
 
+// Three builds use only a part of the engine: the tests, the browser, and a build without the PDF import. The normal
+// build and the build with Skia show a warning for each part that nothing uses.
+#![cfg_attr(
+    any(test, target_arch = "wasm32", not(feature = "pdf-import")),
+    allow(dead_code)
+)]
+
 #[cfg(feature = "wasm-api")]
 use wasm_bindgen::prelude::*;
 

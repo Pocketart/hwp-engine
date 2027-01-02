@@ -1,8 +1,8 @@
 //! 표 도메인 조정. 기존 평가·상태 쓰기 순서를 보존한다.
 
 use crate::renderer::typeset::{
-    paragraph, table, BlockTableContinuationContext, BlockTableContinuationSource,
-    Issue2424TypesetProfile, TypesetEngine, TypesetState,
+    BlockTableContinuationContext, BlockTableContinuationSource, Issue2424TypesetProfile,
+    TypesetEngine, TypesetState,
 };
 
 use super::fragment::FragmentProfile;
@@ -58,11 +58,9 @@ impl TypesetEngine {
         source: BlockTableContinuationSource<'_>,
     ) {
         let para_idx = source.para_index;
-        let ctrl_idx = source.control_index;
         let para = source.paragraph;
         let table = source.table;
         let row_geometry_table = source.row_geometry_table;
-        let mt = source.measured_table;
         let styles = source.styles;
         let _geometry_rows = continuation_context
             .prepared

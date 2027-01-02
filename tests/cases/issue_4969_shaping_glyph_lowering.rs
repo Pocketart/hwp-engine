@@ -1,5 +1,14 @@
 //! Issue #4969 W10-Q2-D3: page sidecars lower losslessly but remain dormant.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "../../src/paint/font_size.rs"]
 mod font_size;
 #[path = "../../src/renderer/kerning.rs"]

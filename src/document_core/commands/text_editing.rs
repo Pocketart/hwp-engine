@@ -22,7 +22,7 @@ use crate::model::paragraph::{normalize_text_newlines, LineSeg, ParaMeta, Paragr
 use crate::model::shape::{ShapeObject, TextWrap, VertRelTo};
 use crate::model::style::Alignment;
 use crate::renderer::composer::{
-    compose_paragraph, control_owns_body_band, layout_picture_band, reflow_line_segs, ParagraphBox,
+    control_owns_body_band, layout_picture_band, reflow_line_segs, ParagraphBox,
 };
 use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::pagination::PageItem;
@@ -2073,19 +2073,6 @@ impl DocumentCore {
         self.delete_text_native_impl(section_idx, para_idx, char_offset, count, false)
     }
 
-    /// Delete text for a replacement whose new text is not empty. A memo whose
-    /// whole anchor is replaced keeps its field; a following insert expands the
-    /// range over the replacement.
-    pub(crate) fn delete_text_native_preserving_memos(
-        &mut self,
-        section_idx: usize,
-        para_idx: usize,
-        char_offset: usize,
-        count: usize,
-    ) -> Result<String, HwpError> {
-        self.delete_text_native_impl(section_idx, para_idx, char_offset, count, true)
-    }
-
     fn delete_text_native_impl(
         &mut self,
         section_idx: usize,
@@ -3498,29 +3485,6 @@ impl DocumentCore {
         );
     }
 
-    /// 셀 분할로 폭이 바뀌어 저장 LINE_SEG가 stale해진 문단만 재조판한다.
-    ///
-    /// 일반 편집 reflow는 원래 control host line을 보존해야 한다. split 경로만 한컴의
-    /// 좁아진 셀 규칙(본문 뒤 inline control을 별도 line으로 저장)을 opt-in한다.
-    pub(crate) fn reflow_cell_paragraph_after_split(
-        &mut self,
-        section_idx: usize,
-        parent_para_idx: usize,
-        control_idx: usize,
-        cell_idx: usize,
-        cell_para_idx: usize,
-    ) {
-        self.reflow_cell_paragraph_with_edit(
-            section_idx,
-            parent_para_idx,
-            control_idx,
-            cell_idx,
-            cell_para_idx,
-            None,
-            true,
-        );
-    }
-
     /// 저장 LineSeg가 유효한 셀 텍스트 edit의 영향 줄부터만 재래핑한다.
     fn reflow_cell_paragraph_after_text_edit(
         &mut self,
@@ -4880,32 +4844,6 @@ impl DocumentCore {
                 "\"paraIdx\":{},\"charOffset\":{}",
                 start_para, start_offset
             )))
-        }
-    }
-
-    /// 표 셀에 대한 가변 참조를 얻는다.
-    pub(crate) fn get_cell_mut(
-        &mut self,
-        section_idx: usize,
-        parent_para_idx: usize,
-        control_idx: usize,
-        cell_idx: usize,
-    ) -> Result<&mut crate::model::table::Cell, HwpError> {
-        let section = &mut self.document.sections[section_idx];
-        let para = section.paragraphs.get_mut(parent_para_idx).ok_or_else(|| {
-            HwpError::RenderError(format!("부모 문단 인덱스 {} 범위 초과", parent_para_idx))
-        })?;
-        let ctrl = para.controls.get_mut(control_idx).ok_or_else(|| {
-            HwpError::RenderError(format!("컨트롤 인덱스 {} 범위 초과", control_idx))
-        })?;
-        match ctrl {
-            Control::Table(ref mut table) => table
-                .cells
-                .get_mut(cell_idx)
-                .ok_or_else(|| HwpError::RenderError(format!("셀 인덱스 {} 범위 초과", cell_idx))),
-            _ => Err(HwpError::RenderError(
-                "테이블 컨트롤이 아닙니다".to_string(),
-            )),
         }
     }
 
@@ -7076,6 +7014,7 @@ impl DocumentCore {
     }
 }
 
+#[cfg(test)]
 fn find_text_y(node: &crate::renderer::render_tree::RenderNode, text: &str) -> Option<f64> {
     use crate::renderer::render_tree::RenderNodeType;
     if let RenderNodeType::TextRun(run) = &node.node_type {
@@ -8957,7 +8896,7 @@ mod tests {
         );
 
         // Enter를 500번 입력하여 페이지 오버플로우 유발
-        for i in 0..500 {
+        for _ in 0..500 {
             let para_count = core.document.sections[0].paragraphs.len();
             core.split_paragraph_native(0, para_count - 1, 0, None)
                 .unwrap();
@@ -9037,7 +8976,7 @@ mod tests {
 
         // 텍스트를 넣고 Enter로 문단 분리 반복 → 페이지 넘김 검증
         let text = "Line spacing 160 percent default.";
-        for i in 0..100 {
+        for _ in 0..100 {
             let para_count = core.document.sections[0].paragraphs.len();
             let last = para_count - 1;
             core.insert_text_native(0, last, 0, text).unwrap();
@@ -9066,7 +9005,7 @@ mod tests {
         core100
             .apply_para_format_native(0, 0, r#"{"lineSpacing":100}"#)
             .unwrap();
-        for i in 0..500 {
+        for _ in 0..500 {
             let para_count = core100.document.sections[0].paragraphs.len();
             let last = para_count - 1;
             core100.insert_text_native(0, last, 0, text).unwrap();
@@ -9087,7 +9026,7 @@ mod tests {
         core200
             .apply_para_format_native(0, 0, r#"{"lineSpacing":200}"#)
             .unwrap();
-        for i in 0..500 {
+        for _ in 0..500 {
             let para_count = core200.document.sections[0].paragraphs.len();
             let last = para_count - 1;
             core200.insert_text_native(0, last, 0, text).unwrap();
@@ -9124,7 +9063,7 @@ mod tests {
         core300
             .apply_para_format_native(0, 0, r#"{"lineSpacing":300}"#)
             .unwrap();
-        for i in 0..30 {
+        for _ in 0..30 {
             let para_count = core300.document.sections[0].paragraphs.len();
             let last = para_count - 1;
             core300.insert_text_native(0, last, 0, text).unwrap();
@@ -9141,7 +9080,7 @@ mod tests {
         // 160% 줄간격 (동일 문단 수)
         let mut core160 = DocumentCore::new_empty();
         core160.create_blank_document_native().unwrap();
-        for i in 0..30 {
+        for _ in 0..30 {
             let para_count = core160.document.sections[0].paragraphs.len();
             let last = para_count - 1;
             core160.insert_text_native(0, last, 0, text).unwrap();
@@ -9219,7 +9158,7 @@ mod tests {
         core.apply_para_format_native(0, 0, r#"{"lineSpacing":30,"lineSpacingType":"Fixed"}"#)
             .unwrap();
 
-        for i in 0..50 {
+        for _ in 0..50 {
             let para_count = core.document.sections[0].paragraphs.len();
             let last = para_count - 1;
             core.insert_text_native(0, last, 0, text).unwrap();

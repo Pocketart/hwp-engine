@@ -1,7 +1,7 @@
 //! 목차·조문 구조. `export-structure` 와 같은 코어를 읽기만 한다.
 
 use crate::envelope::{
-    envelope, load_core, one_file, print_json, read_file, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE,
+    envelope, load_core, print_json, read_file, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE,
 };
 use rhwp::document_core::queries::structure::{build_structure, StructureMode};
 use serde_json::json;

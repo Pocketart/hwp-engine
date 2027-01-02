@@ -2,9 +2,9 @@
 
 use crate::renderer::typeset::notes::footnotes::measure::composed_footnote_content_height;
 use crate::renderer::typeset::{
-    compose_paragraph, hwpunit_to_px, is_synthetic_line_seg, para_has_visible_text,
-    ColumnBreakType, Control, Footnote, FootnoteFragment, FootnoteSource, FormattedParagraph,
-    PageItem, Paragraph, TypesetState,
+    hwpunit_to_px, is_synthetic_line_seg, para_has_visible_text, ColumnBreakType, Control,
+    Footnote, FootnoteFragment, FootnoteSource, FormattedParagraph, PageItem, Paragraph,
+    TypesetState,
 };
 use crate::renderer::watched::Body;
 
@@ -641,18 +641,12 @@ pub(in crate::renderer::typeset) fn native_hwp5_existing_footnote_reset_boundary
                             + notes_margin
                             + leading
                             + note_measure.first_line_content_height(st, last)))
-                        .max(0.0)
+                    .max(0.0)
                 })
                 .unwrap_or(footnote_top);
             let flow_prev_bottom = flow_prev_top + fmt.line_heights[prev_idx];
             let flow_next_bottom =
                 flow_prev_top + fmt.line_advance(prev_idx) + fmt.line_heights[next_idx];
-            if crate::diagnostics::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
-                eprintln!(
-                    "DIAG_FN_RESET_OVERLAP line={next_idx} prev_bottom={flow_prev_bottom:.1} next_bottom={flow_next_bottom:.1} top={footnote_top:.1} anchored_top={anchored_footnote_top:.1} existing={actual_footnote_height:.1} current_notes={}",
-                    projected_current_notes.len()
-                );
-            }
             (flow_prev_bottom <= anchored_footnote_top + FOOTNOTE_BOUNDARY_TOLERANCE_PX
                 && flow_next_bottom > footnote_top + FOOTNOTE_BOUNDARY_TOLERANCE_PX)
                 .then_some(NativeHwp5FootnoteBodyBoundary {

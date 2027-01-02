@@ -34,7 +34,9 @@ use crate::renderer::composer::{
 };
 use crate::renderer::layout::LayoutEngine;
 use crate::renderer::page_layout::PageLayoutInfo;
-use crate::renderer::style_resolver::{resolve_styles_for_document, ResolvedStyleSet};
+#[cfg(test)]
+use crate::renderer::style_resolver::resolve_styles_for_document;
+use crate::renderer::style_resolver::ResolvedStyleSet;
 use crate::renderer::{px_to_hwpunit, DEFAULT_DPI};
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -382,18 +384,6 @@ impl DocumentCore {
             }
         }
 
-        // [#2279 실험 전용] 본문 저장 lineseg 전면 무시 → fresh 재계산.
-        // 기계생성 결재문서의 부분-사다리 불신 실험 계측용 (기본 no-op).
-        // 주의: 92셋 전수 실측(2026-07-18)에서 전면 fresh 는 88→76 광역 회귀 —
-        // 부분 사다리의 정합을 fresh 가 아직 대체하지 못함. 판별-자동화 금지.
-        if crate::diagnostics::env::var("RHWP_EXP_BODY_FRESH").is_ok() {
-            for sec in document.sections.iter_mut() {
-                for para in sec.paragraphs.iter_mut() {
-                    para.line_segs.clear();
-                }
-            }
-        }
-
         // [#7702] 저장 줄을 만든 제품 세대. 컨테이너가 기록한 마지막 저장만 본다 — HWPX 가
         // 원본 HWP5 요약 정보를 그대로 싣고 있어도(`36388711…청년오피스.hwpx`: 요약 8.0, 저장
         // 11.0) 그 줄은 HWPX 를 저장한 제품의 것이다. 메타데이터가 없으면 판정하지 않는다.
@@ -436,14 +426,6 @@ impl DocumentCore {
                 &styles,
                 DEFAULT_DPI,
             );
-            if crate::diagnostics::env::var_os("RHWP_DIAG_HFT_EVIDENCE").is_some() {
-                eprintln!(
-                    "[HFT_EVIDENCE] halfwidth={} proportional={} proves={}",
-                    witnesses.halfwidth,
-                    witnesses.proportional,
-                    witnesses.proves_halfwidth()
-                );
-            }
             if witnesses.proves_halfwidth() {
                 document.provenance.hft_ascii_halfwidth_witnessed = true;
                 styles.hft_ascii_halfwidth = true;
@@ -636,7 +618,7 @@ impl DocumentCore {
             #[cfg(feature = "pdf-import")]
             pdf_metadata,
             validation_report,
-            closed_pictures: Default::default(),
+            _closed_pictures: Default::default(),
         };
 
         tac_cache_repair::repair(&mut doc.document, &doc.styles, DEFAULT_DPI);
@@ -3601,36 +3583,6 @@ impl DocumentCore {
                             &self.styles,
                             storage,
                         )?;
-                        if crate::diagnostics::env::var_os("RHWP_DIAG_WRITEBACK").is_some() {
-                            let normalized_table = self
-                                .section_render_paragraphs(section_idx)
-                                .get(para_idx)
-                                .and_then(|p| p.controls.get(control_idx))
-                                .and_then(|c| {
-                                    if let Control::Table(t) = c {
-                                        Some(t)
-                                    } else {
-                                        None
-                                    }
-                                });
-                            if let Some(t) = normalized_table {
-                                if let Some(normalized_cell) = t.cells.get(cell_idx) {
-                                    let normalized_anchors = cut_engine
-                                        .cell_unit_line_anchors_with_storage(
-                                            normalized_cell,
-                                            t,
-                                            &self.styles,
-                                            storage,
-                                        )?;
-                                    eprintln!("WRITEBACK_UNITS section={section_idx} para={para_idx} control={control_idx} cell={cell_idx} live_paras={} render_paras={} live_units={} render_units={} anchors_equal={} cuts={units:?}", cell.paragraphs.len(), normalized_cell.paragraphs.len(), anchors.len(), normalized_anchors.len(), anchors == normalized_anchors);
-                                    for &unit in &units {
-                                        let lo = unit.saturating_sub(1);
-                                        let hi = (unit + 2).min(anchors.len());
-                                        eprintln!("WRITEBACK_CUT cell={cell_idx} cut={unit} live={:?} render={:?}", anchors.get(lo..hi), normalized_anchors.get(lo..hi));
-                                    }
-                                }
-                            }
-                        }
                         let keep_source_before = self
                             .render_normalization
                             .overlay
@@ -4744,7 +4696,6 @@ impl DocumentCore {
     /// invalidates every derived layout cache atomically. The existing
     /// composer still uses the default transaction, so product publication
     /// remains dormant until Q3-E activation is separately approved.
-    #[allow(dead_code)]
     pub(crate) fn set_horizontal_shaping_instance_request_dormant(
         &mut self,
         char_shape_id: u32,
@@ -5177,7 +5128,7 @@ impl DocumentCore {
 mod validate_linesegs_tests {
     use super::*;
     use crate::model::document::{Document, Section};
-    use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
+    use crate::model::paragraph::{LineSeg, Paragraph};
 
     #[test]
     fn from_bytes_retains_hml_import_metadata_outside_document_ir() {

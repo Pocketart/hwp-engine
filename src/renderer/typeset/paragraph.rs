@@ -39,8 +39,7 @@ use super::{
     native_hwp5_existing_footnote_reset_boundary, native_hwp5_first_footnote_overlap_break_line,
     native_hwp5_text_reset_before_large_tac_topbottom_picture_break_line, page_item_vpos_base,
     para_has_non_whitespace_text, para_has_visible_text, para_is_treat_as_char_picture_only,
-    preceding_stored_vpos, stored_body_reset_fragment_matches_current_flow, stored_vpos_rewinds,
-    TypesetState,
+    stored_body_reset_fragment_matches_current_flow, TypesetState,
 };
 use crate::model::page::ColumnType;
 use crate::model::paragraph::{ColumnBreakType, Paragraph};
@@ -131,28 +130,6 @@ fn spacing_restoration_unavailable(
         )
 }
 
-fn record_stored_column_top_spacing(
-    st: &mut TypesetState,
-    paragraphs: &Body,
-    para_idx: usize,
-    fmt: &FormattedParagraph,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) {
-    match record_stored_column_top_spacing_with_storage(
-        st,
-        paragraphs,
-        para_idx,
-        fmt,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 fn record_stored_column_top_spacing_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     paragraphs: &Body,
@@ -200,52 +177,6 @@ fn record_stored_column_top_spacing_with_storage<S: crate::storage::Storage>(
 pub(super) struct SplitSafety {
     pub entry: f64,
     pub continuation: f64,
-}
-
-/// 진입 fit 판단 뒤의 줄 분할을 조정한다. 쪽 전환 후 후보를 다시 계산하며,
-/// 전체 문단 재시도와 조각 배치 후 이월을 구분한다. 진입 시 고정한 기준 예산은 유지한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn place_split_paragraph(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    paragraphs: &Body,
-    styles: &ResolvedStyleSet,
-    line_count: usize,
-    base_available: f64,
-    safety: SplitSafety,
-    forced_page_break_line: Option<usize>,
-    native_hwp5_existing_footnote_boundary: Option<
-        super::notes::footnotes::boundary::NativeHwp5FootnoteBodyBoundary,
-    >,
-    current_page_vpos_base: Option<i32>,
-    is_tac_picture_stack: bool,
-    require_full_advance: bool,
-    engine: &super::TypesetEngine,
-) {
-    match place_split_paragraph_with_storage(
-        st,
-        para_idx,
-        para,
-        fmt,
-        paragraphs,
-        styles,
-        line_count,
-        base_available,
-        safety,
-        forced_page_break_line,
-        native_hwp5_existing_footnote_boundary,
-        current_page_vpos_base,
-        is_tac_picture_stack,
-        require_full_advance,
-        st.inline_flow_column().width,
-        engine,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
@@ -392,12 +323,6 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
                         .map(|line| line.vertical_pos)
                 })
         };
-        if crate::diagnostics::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
-            eprintln!(
-                "DIAG_SPLIT_BUDGET pi={para_idx} page={} line={cursor_line} entry={on_entry_page} reserve={reserve} available={avail_for_lines} current={}",
-                st.pages.len(), st.current_height,
-            );
-        }
 
         // 이어지는 쪽에서도 같은 문단의 다음 저장 reset 은 물리 쪽 경계다. 첫 조각과
         // 같은 원본·흐름 일치 근거(`stored_body_reset_fragment_matches_current_flow`)로
@@ -512,12 +437,6 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
                     (avail_for_lines - previous.map_or(0.0, |previous| previous.cost)).max(0.0);
                 let (candidate, used) = scan_with(level_avail, cap);
                 let valid = previous.is_none_or(|previous| candidate.end_line >= previous.line + 2);
-                if crate::diagnostics::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() {
-                    eprintln!(
-                        "DIAG_OWN_NOTES pi={para_idx} cursor={cursor_line} level={level} cap={cap:?} avail={level_avail:.1} end={} valid={valid}",
-                        candidate.end_line
-                    );
-                }
                 let reached_cap = cap.is_some_and(|cap| candidate.end_line >= cap);
                 if valid
                     && best
@@ -613,16 +532,6 @@ pub(super) fn place_split_paragraph_with_storage<S: crate::storage::Storage>(
             }
         }
         content::record_first_fragment_origin(st, &fragment.item, paragraphs);
-        if crate::diagnostics::env::var("RHWP_DIAG_SPLIT_BUDGET").is_ok() {
-            eprintln!(
-                "DIAG_FRAGMENT_COMMIT pi={} current={} height={} content={:?} item={:?}",
-                para_idx,
-                st.current_height,
-                fragment.height,
-                fragment.content_height,
-                fragment.item,
-            );
-        }
         if matches!(fragment.item, PageItem::FullParagraph { .. }) {
             if let Some(content_height) = fragment.content_height {
                 st.record_paragraph_content_bottom_with_storage(
@@ -721,38 +630,6 @@ pub(super) fn plan_stored_float_text_prefix(
         &[],
         false,
     )
-}
-
-/// 진입 fit을 통과한 전체 문단을 배치한다. 항목 순서 확정 뒤 흐름 메트릭을 계산한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn place_fitted_paragraph(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    paragraphs: &Body,
-    styles: &ResolvedStyleSet,
-    trim_spacing_before_for_flow: bool,
-    trimmed_sb_gate: f64,
-    body_bottom_vpos: Option<i32>,
-    dpi: f64,
-) {
-    match place_fitted_paragraph_with_storage(
-        st,
-        para_idx,
-        para,
-        fmt,
-        paragraphs,
-        styles,
-        trim_spacing_before_for_flow,
-        trimmed_sb_gate,
-        body_bottom_vpos,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(super) fn place_fitted_paragraph_with_storage<S: crate::storage::Storage>(
@@ -986,44 +863,6 @@ pub(super) fn place_fitted_paragraph_with_storage<S: crate::storage::Storage>(
     Ok(())
 }
 
-/// 일반 fit 실패 뒤 atomic → tail 순서로 시도한다. 성공 시 호출자는 즉시 반환한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn try_place_overflow_paragraph(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    paragraphs: &Body,
-    styles: &ResolvedStyleSet,
-    trim_spacing_before_for_flow: bool,
-    body_bottom_vpos: Option<i32>,
-    available: f64,
-    forced_page_break_line: Option<usize>,
-    stored_page_boundary_break: bool,
-    current_page_vpos_base: Option<i32>,
-    dpi: f64,
-) -> bool {
-    match try_place_overflow_paragraph_with_storage(
-        st,
-        para_idx,
-        para,
-        fmt,
-        paragraphs,
-        styles,
-        trim_spacing_before_for_flow,
-        body_bottom_vpos,
-        available,
-        forced_page_break_line,
-        stored_page_boundary_break,
-        current_page_vpos_base,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(super) fn try_place_overflow_paragraph_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     para_idx: usize,
@@ -1131,56 +970,6 @@ pub(super) fn try_place_overflow_paragraph_with_storage<S: crate::storage::Stora
         }
     }
     Ok(false)
-}
-
-/// 일반 fit/넘침 허용 실패 뒤 빈 구성 결과 또는 분할 진입을 조정한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn place_after_failed_fit(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    paragraphs: &Body,
-    styles: &ResolvedStyleSet,
-    trim_spacing_before_for_flow: bool,
-    trimmed_sb_gate: f64,
-    body_bottom_vpos: Option<i32>,
-    available: f64,
-    require_full_advance: bool,
-    mut safety: SplitSafety,
-    stored_vpos_rewind_break: bool,
-    stored_vpos_rewind_overflow_break: bool,
-    forced_page_break_line: Option<usize>,
-    native_hwp5_existing_footnote_boundary: Option<
-        super::notes::footnotes::boundary::NativeHwp5FootnoteBodyBoundary,
-    >,
-    current_page_vpos_base: Option<i32>,
-    engine: &super::TypesetEngine,
-) {
-    match place_after_failed_fit_with_storage(
-        st,
-        para_idx,
-        para,
-        fmt,
-        paragraphs,
-        styles,
-        trim_spacing_before_for_flow,
-        trimmed_sb_gate,
-        body_bottom_vpos,
-        available,
-        require_full_advance,
-        safety,
-        stored_vpos_rewind_break,
-        stored_vpos_rewind_overflow_break,
-        forced_page_break_line,
-        native_hwp5_existing_footnote_boundary,
-        current_page_vpos_base,
-        engine,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(super) fn place_after_failed_fit_with_storage<S: crate::storage::Storage>(
@@ -1359,31 +1148,6 @@ pub(super) struct FitBudget {
     pub available: f64,
 }
 
-/// 저장 꼬리 → 진단 → 편집 그림 이월 → 보정 소비 → float 배제 → 예산 순서를 보존한다.
-pub(super) fn prepare_fit_budget(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    paragraphs: &Body,
-    session_edited: bool,
-    dpi: f64,
-) -> FitBudget {
-    match prepare_fit_budget_with_storage(
-        st,
-        para_idx,
-        para,
-        fmt,
-        paragraphs,
-        session_edited,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(super) fn prepare_fit_budget_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     para_idx: usize,
@@ -1404,36 +1168,6 @@ pub(super) fn prepare_fit_budget_with_storage<S: crate::storage::Storage>(
         || st.available_height(),
     ) {
         st.fill_paragraph_entry_page_tail();
-    }
-
-    // [#2243 진단] 문단 진입 시 누적 높이 — 항목별 실소비 델타 추적용. 동작 불변.
-    if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
-        eprintln!(
-            "DIAG_FLOW pi={} cur_h={:.1} page={} items={} ct={:?} col={} start={} anchor={} page_base={:?} lazy_base={:?} stored={} dirty={} first={:?}",
-            para_idx,
-            st.current_height,
-            st.pages.len(),
-            st.current_items.len(),
-            para.column_type,
-            st.current_column,
-            st.current_start_height,
-            st.vpos_col_anchor,
-            st.vpos_page_base,
-            st.vpos_lazy_base,
-            st.vpos_page_base_stored,
-            st.vpos_ladder_dirty,
-            st.current_items.first(),
-        );
-        eprintln!(
-            "DIAG_FLOW_METRICS pi={} heights={:?} spacings={:?} total={} fit={} before={} after={}",
-            para_idx,
-            fmt.line_heights,
-            fmt.line_spacings,
-            fmt.total_height,
-            fmt.height_for_fit,
-            fmt.spacing_before,
-            fmt.spacing_after,
-        );
     }
 
     if entry::edited_picture_requires_transition(
@@ -1520,29 +1254,6 @@ pub(super) fn prepare_fit_budget_with_storage<S: crate::storage::Storage>(
     })
 }
 
-/// 다단 분기 전에만 검사한다. 흡수 시 항목이나 숨김 횟수를 추가하지 않는다.
-pub(super) fn try_absorb_rowbreak_guide(
-    st: &mut TypesetState,
-    prev_is_partial_table: bool,
-    para: &Paragraph,
-    paragraphs: &Body,
-    para_idx: usize,
-    dpi: f64,
-) -> bool {
-    match try_absorb_rowbreak_guide_with_storage(
-        st,
-        prev_is_partial_table,
-        para,
-        paragraphs,
-        para_idx,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(super) fn try_absorb_rowbreak_guide_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     prev_is_partial_table: bool,
@@ -1585,34 +1296,6 @@ pub(super) fn stored_line_overflows_body(para: &Paragraph, body_height: f64, dpi
     para.line_segs
         .first()
         .is_some_and(|ls| ls.vertical_pos.saturating_add(ls.line_height) > body_height_hu)
-}
-
-/// 다단 조판의 조기 반환 뒤에서만 실행한다. 숨김 옵션의 페이지 수명과 구역 끝 처리를 구분한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn try_absorb_empty_paragraph(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    paragraphs: &Body,
-    fmt: &FormattedParagraph,
-    is_last_in_section: bool,
-    available: f64,
-    layout_drift_safety_px: f64,
-) -> bool {
-    match try_absorb_empty_paragraph_with_storage(
-        st,
-        para_idx,
-        para,
-        paragraphs,
-        fmt,
-        is_last_in_section,
-        available,
-        layout_drift_safety_px,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(super) fn try_absorb_empty_paragraph_with_storage<S: crate::storage::Storage>(
@@ -1719,30 +1402,6 @@ pub(super) struct ForcedPageBoundary {
     pub current_page_vpos_base: Option<i32>,
     pub forced_page_break_line: Option<usize>,
     pub anchored_stored_body_reset_line: Option<usize>,
-}
-
-/// 기존 각주 경계를 먼저 조회하고, 저장/각주/그림 후보를 원래 단락 순서로 선택한다.
-/// 이 조정자는 읽기 전용이다. 각주 측정 helper의 좁은 관측 경계 분리는 R4에 남긴다.
-/// 일반 줄 분할과 구분되는 저장 다단 경로. 선택된 경계가 있으면 기존처럼 이 경로가
-/// 문단을 소비한다. 유효 조각이 없어 루프를 종료해도 일반 fit 경로로 재진입하지 않는다.
-pub(super) fn try_place_multicolumn_paragraph(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    dpi: f64,
-) -> bool {
-    match try_place_multicolumn_paragraph_with_storage(
-        st,
-        para_idx,
-        para,
-        fmt,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(super) fn try_place_multicolumn_paragraph_with_storage<S: crate::storage::Storage>(

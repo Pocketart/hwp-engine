@@ -1,9 +1,6 @@
 //! 빈 글줄만 소유한 저장 단 밴드의 닫힘 간격.
 
-use crate::model::{
-    control::Control, paragraph::LineSeg, paragraph::Paragraph,
-    provenance::LayoutCompatibilityProfile,
-};
+use crate::model::{control::Control, paragraph::LineSeg, provenance::LayoutCompatibilityProfile};
 use crate::renderer::{hwpunit_to_px, pagination::PageItem};
 
 /// 새 단 정의의 간격이 이어받는 후행 줄간격을 한 번만 제외한다.

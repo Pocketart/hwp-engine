@@ -54,26 +54,6 @@ fn original(paragraph: &Paragraph) -> bool {
         })
 }
 
-fn prove(
-    document: &Document,
-    owner: &Table,
-    parent: &Cell,
-    host_index: usize,
-    child: &Table,
-) -> Option<StoredNestedTextFrames> {
-    match prove_with_storage(
-        document,
-        owner,
-        parent,
-        host_index,
-        child,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn prove_with_storage<S: crate::storage::Storage>(
     document: &Document,
     owner: &Table,
@@ -283,19 +263,6 @@ pub(crate) fn prove_with_storage<S: crate::storage::Storage>(
     })
 }
 
-// 기존 부모 행 합과 후속 줄이 닫는 두 프레임을 정규화 원장으로 옮긴다.
-// HWP5 prove의 저장 host 계약을 완화하지 않고 독립된 원본 종료 증명을 사용한다.
-fn prove_parent_closed(
-    owner: &Table,
-    parent: &Cell,
-    child: &Table,
-) -> Option<StoredNestedTextFrames> {
-    match prove_parent_closed_with_storage(owner, parent, child, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn prove_parent_closed_with_storage<S: crate::storage::Storage>(
     owner: &Table,
     parent: &Cell,
@@ -380,13 +347,6 @@ pub(crate) fn prove_parent_closed_with_storage<S: crate::storage::Storage>(
             parent_opening_owns_bottom_padding: true,
         })
     })
-}
-
-pub(super) fn collect(document: &Document) -> HashMap<usize, Arc<StoredNestedTextFrames>> {
-    match collect_with_storage(document, std::iter::empty(), &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn collect_with_storage<'a, S: crate::storage::Storage>(

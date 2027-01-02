@@ -4,7 +4,9 @@
 // Copyright 2016 The PDFium Authors. Original copyright 2014 Foxit Software Inc.
 // BSD-style license: licenses/pdfium/LICENSE.
 
-use crate::renderer::render_tree::{BoundingBox, RectangleNode};
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
+use crate::renderer::render_tree::BoundingBox;
+use crate::renderer::render_tree::RectangleNode;
 
 pub(crate) fn eligible(rect: &RectangleNode) -> bool {
     rect.corner_radius == 0.0
@@ -16,6 +18,7 @@ pub(crate) fn eligible(rect: &RectangleNode) -> bool {
         && rect.style.shadow.is_none()
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 fn axis(start: f32, end: f32) -> Option<(f64, f64)> {
     if !start.is_finite() || !end.is_finite() || end < start {
         return None;
@@ -38,6 +41,7 @@ fn axis(start: f32, end: f32) -> Option<(f64, f64)> {
 }
 
 /// 실제 행렬을 사용해 float32 끝점과 채움 영역을 모든 backend에 공유한다.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn bounds(bbox: BoundingBox, [a, b, c, d, e, f]: [f64; 6]) -> Option<BoundingBox> {
     if ![bbox.x, bbox.y, bbox.width, bbox.height, a, b, c, d, e, f]
         .into_iter()

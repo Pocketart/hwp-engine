@@ -45,6 +45,7 @@ pub fn resolve_styles(doc_info: &DocInfo, dpi: f64) -> ResolvedStyleSet {
 /// Resolve styles with the document's format-specific style normalization.
 /// Layout provenance itself remains owned by `LayoutCompatibilityProfile` and
 /// is passed separately to consumers that need it.
+#[cfg(test)]
 pub(crate) fn resolve_styles_for_document(
     document: &Document,
     dpi: f64,
@@ -1139,23 +1140,6 @@ fn resolved_space_advance_em(
         .flatten()
 }
 
-/// CharShape + FontFace → ResolvedCharStyle 목록
-fn resolve_char_styles(doc_info: &DocInfo, dpi: f64) -> Vec<ResolvedCharStyle> {
-    doc_info
-        .char_shapes
-        .iter()
-        .map(|cs| resolve_single_char_style(cs, doc_info, dpi))
-        .collect()
-}
-
-/// 개별 CharShape 해소
-fn resolve_single_char_style(cs: &CharShape, doc_info: &DocInfo, dpi: f64) -> ResolvedCharStyle {
-    match try_resolve_single_char_style(cs, doc_info, dpi, &storage::Unbounded) {
-        Ok(style) => style,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn try_resolve_single_char_style<A: storage::Storage>(
     cs: &CharShape,
     doc_info: &DocInfo,
@@ -1683,6 +1667,7 @@ impl FontSubstitutionBoundary {
 pub(crate) struct FontNameDecision {
     pub(crate) environment_profile_id: Option<String>,
     pub(crate) language_slot: usize,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) font_id: u16,
     pub(crate) requested_face: Option<String>,
     pub(crate) alt_type: Option<u8>,
@@ -1983,6 +1968,7 @@ pub(crate) fn lookup_font_name_in_environment(
     decision
 }
 
+#[cfg(test)]
 fn lookup_font_name(doc_info: &DocInfo, lang_index: usize, font_id: u16) -> String {
     lookup_font_name_decision(doc_info, lang_index, font_id)
         .css_family_chain
@@ -1992,19 +1978,6 @@ fn lookup_font_name(doc_info: &DocInfo, lang_index: usize, font_id: u16) -> Stri
 /// 폰트명에서 원본(첫 번째) 폰트명만 추출 (폴백 제거)
 pub fn primary_font_name(font_family: &str) -> &str {
     font_family.split(',').next().unwrap_or(font_family).trim()
-}
-
-/// webhwp g_SubstFonts 기반 폰트 치환
-///
-/// HWP 문서의 원본 폰트 이름 + 타입(TTF/HFT) + 언어 카테고리를 기반으로
-/// @font-face에 등록된 최종 폰트로 치환한다.
-/// 체인이 이미 평탄화되어 1회 조회로 최종 결과를 반환한다.
-pub(crate) fn resolve_font_substitution(
-    name: &str,
-    alt_type: u8,
-    lang_index: usize,
-) -> Option<&'static str> {
-    resolve_font_substitution_decision(name, alt_type, lang_index).map(|(face, _, _)| face)
 }
 
 pub(crate) fn resolve_font_substitution_decision(
@@ -2131,27 +2104,6 @@ pub(crate) fn is_medium_weight_face(font_family: &str) -> bool {
         || lower.contains("태고딕")
         || lower.contains("mediumgothic")
         || lower.contains("hymedium")
-}
-
-/// ParaShape → ResolvedParaStyle 목록
-fn resolve_para_styles(doc_info: &DocInfo, dpi: f64) -> Vec<ResolvedParaStyle> {
-    resolve_para_styles_with_variant(doc_info, dpi, false)
-}
-
-/// [Task #1001] 변환본 인지 ParaShape 해소
-fn resolve_para_styles_with_variant(
-    doc_info: &DocInfo,
-    dpi: f64,
-    is_hwp3_variant: bool,
-) -> Vec<ResolvedParaStyle> {
-    let char_unit_hu = para_margin_char_unit_hu(doc_info);
-    doc_info
-        .para_shapes
-        .iter()
-        .map(|ps| {
-            resolve_single_para_style(ps, &doc_info.tab_defs, dpi, is_hwp3_variant, char_unit_hu)
-        })
-        .collect()
 }
 
 /// [#7816] 문단 여백의 «글자» 단위 하나가 몇 HWPUNIT 인가 — 바탕글 스타일 글자 크기의 1/200.
@@ -2319,15 +2271,6 @@ fn try_resolve_single_para_style<A: storage::Storage>(
         page_break_before: (ps.attr1 >> 19) & 1 != 0,
         line_wrap_squeeze: ps.attr2 & crate::model::style::PARA_ATTR2_LINE_WRAP_MASK == 1,
     })
-}
-
-/// BorderFill → ResolvedBorderStyle 목록
-fn resolve_border_styles(doc_info: &DocInfo, dpi: f64) -> Vec<ResolvedBorderStyle> {
-    doc_info
-        .border_fills
-        .iter()
-        .map(|bf| resolve_single_border_style(bf, dpi))
-        .collect()
 }
 
 /// 개별 BorderFill 해소

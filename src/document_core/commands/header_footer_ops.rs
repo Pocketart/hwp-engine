@@ -998,8 +998,8 @@ impl DocumentCore {
         let current_apply = header_footer_apply_from_u8(current_apply_to);
 
         for (si, section) in self.document.sections.iter().enumerate() {
-            for (pi, para) in section.paragraphs.iter().enumerate() {
-                for (ci, ctrl) in para.controls.iter().enumerate() {
+            for para in &section.paragraphs {
+                for ctrl in &para.controls {
                     let (is_header, apply) = match ctrl {
                         Control::Header(h) => (true, h.apply_to),
                         Control::Footer(f) => (false, f.apply_to),
@@ -1049,17 +1049,6 @@ impl DocumentCore {
             return Ok("{\"ok\":false}".to_string());
         }
 
-        // 현재 페이지의 머리말/꼬리말 참조 (동일 컨트롤 스킵용)
-        let current_ref = if let Ok((pc, _, _)) = self.find_page(current_page) {
-            if is_header {
-                pc.active_header.clone()
-            } else {
-                pc.active_footer.clone()
-            }
-        } else {
-            None
-        };
-
         let mut page = current_page as i64 + direction as i64;
         while page >= 0 && page < total as i64 {
             let p = page as u32;
@@ -1070,15 +1059,6 @@ impl DocumentCore {
                     &pc.active_footer
                 };
                 if let Some(hf) = hf_ref {
-                    // 다른 컨트롤이거나, 같은 컨트롤이라도 다른 페이지이면 이동 대상
-                    let is_different_control = match &current_ref {
-                        Some(cr) => {
-                            cr.para_index != hf.para_index
-                                || cr.control_index != hf.control_index
-                                || cr.source_section_index != hf.source_section_index
-                        }
-                        None => true,
-                    };
                     // 같은 컨트롤이라도 페이지가 달라지면 이동
                     let section_idx = hf.source_section_index;
                     let para_idx = hf.para_index;

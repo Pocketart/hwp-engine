@@ -56,7 +56,6 @@ use crate::model::table::Table;
 use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::float_placement::FloatLaneSet;
 use crate::renderer::height_measurer::MeasuredTable;
-use crate::renderer::hwpunit_to_px;
 use crate::renderer::style_resolver::ResolvedStyleSet;
 use crate::renderer::watched::Body;
 
@@ -270,44 +269,6 @@ pub(super) fn place_decoration_table_with_storage<S: crate::storage::Storage>(
     Ok(())
 }
 
-/// 저장 줄 경계의 이월을 먼저 적용한 뒤, 갱신된 단 상태로 장식 표 경로를 선택한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn prepare_table_control(
-    st: &mut TypesetState,
-    para: &Paragraph,
-    table: &Table,
-    para_idx: usize,
-    ctrl_idx: usize,
-    order_pos: usize,
-    next_para: Option<&Paragraph>,
-    following: &Body,
-    measured_tables: &[MeasuredTable],
-    has_tac: bool,
-    host_col_w: f64,
-    dpi: f64,
-    original_hwpx: impl FnOnce() -> bool,
-) -> bool {
-    match prepare_table_control_with_storage(
-        st,
-        para,
-        table,
-        para_idx,
-        ctrl_idx,
-        order_pos,
-        next_para,
-        following,
-        measured_tables,
-        has_tac,
-        host_col_w,
-        dpi,
-        original_hwpx,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(super) fn prepare_table_control_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     para: &Paragraph,
@@ -390,38 +351,6 @@ pub(super) fn prepare_table_control_with_storage<S: crate::storage::Storage>(
     ))
 }
 
-/// 모든 컨트롤 앵커 확정 뒤, TAC 높이 정산 전에 host 텍스트를 한 번 반영한다.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn place_decoration_host_text(
-    st: &mut TypesetState,
-    para_idx: usize,
-    para: &Paragraph,
-    next_para: Option<&Paragraph>,
-    fmt: &FormattedParagraph,
-    decoration_host_text_pending: bool,
-    flow_table_owns_host_text: bool,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    stored_layout: impl FnOnce() -> bool,
-) {
-    match place_decoration_host_text_with_storage(
-        st,
-        para_idx,
-        para,
-        next_para,
-        fmt,
-        decoration_host_text_pending,
-        flow_table_owns_host_text,
-        styles,
-        dpi,
-        stored_layout,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(super) fn place_decoration_host_text_with_storage<S: crate::storage::Storage>(
     st: &mut TypesetState,
     para_idx: usize,
@@ -469,11 +398,10 @@ pub(super) fn reconcile_tac_height(
 ) {
     let dpi = flow.dpi();
     let tac_reconcile::TacHeightCap {
-        tac_seg_total,
         cap,
-        stored_step_px,
         ladder_total,
         ladder_omits_spacing,
+        ..
     } = tac_reconcile::measure(
         para_idx,
         para,
@@ -485,39 +413,9 @@ pub(super) fn reconcile_tac_height(
         height_before,
         st.tac_height_page().profile,
         &flow,
-        |ci, prior_tac_count, lh, ls_extra| {
-            if crate::diagnostics::env::var("RHWP_DIAG_TACSIB").is_ok() {
-                eprintln!(
-                    "DIAG_TACSIB pi={} ci={} line_idx={} add={:.1} first_seg={:.1}",
-                    para_idx,
-                    ci,
-                    prior_tac_count,
-                    lh + ls_extra,
-                    para.line_segs
-                        .first()
-                        .map(|s0| hwpunit_to_px(
-                            s0.line_height.saturating_add(s0.line_spacing),
-                            dpi
-                        ))
-                        .unwrap_or(0.0),
-                );
-            }
-        },
     );
     if ladder_omits_spacing {
-        st.commit_tac_spacing_omission(|| {
-            if crate::diagnostics::env::var("RHWP_DIAG_LADSP").is_ok() {
-                eprintln!(
-                    "DIAG_LADSP pi={} OMIT step={:.1} cap={:.1} fmt_total={:.1} sb={:.1} sa={:.1}",
-                    para_idx,
-                    stored_step_px.unwrap_or(0.0),
-                    cap,
-                    fmt.total_height,
-                    fmt.spacing_before,
-                    fmt.spacing_after
-                );
-            }
-        });
+        st.commit_tac_spacing_omission();
     }
     let snapped_base = tac_reconcile::snapped_base(
         para,
@@ -554,19 +452,6 @@ pub(super) fn reconcile_tac_height(
     } else {
         cap
     };
-    if crate::diagnostics::env::var("RHWP_DIAG_TACCAP").is_ok() {
-        eprintln!(
-            "DIAG_TACCAP pi={} tac_seg_total={:.1} cap={:.1} fmt_total={:.1} sb={:.1} cur_h={:.1} snapped_base={:.1} clamp={}",
-            para_idx,
-            tac_seg_total,
-            cap,
-            fmt.total_height,
-            fmt.spacing_before,
-            st.tac_height_page().current_height,
-            snapped_base,
-            st.tac_height_page().current_height - snapped_base > cap
-        );
-    }
 
     let capped_bottom = tac_reconcile::capped_bottom(
         para_idx,

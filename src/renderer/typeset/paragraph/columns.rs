@@ -171,28 +171,6 @@ pub(super) fn top_of_paragraph_below_column(
     (follows && top - st.current_height <= hwpunit_to_px(left_out, dpi) + 1.0).then_some(top)
 }
 
-pub(super) fn detect_breaks(
-    para: &Paragraph,
-    col_count: u16,
-    current_column: u16,
-    current_endnote_flow: bool,
-    body_height_px: f64,
-    dpi: f64,
-) -> Vec<usize> {
-    match detect_breaks_with_storage(
-        para,
-        col_count,
-        current_column,
-        current_endnote_flow,
-        body_height_px,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(super) fn detect_breaks_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     col_count: u16,
@@ -266,26 +244,6 @@ pub(super) fn plan_fragment(
     })
 }
 
-/// [Task #2320] 비-0 단 시작 문단의 쪽/단 경계 되감김 감지.
-///
-/// 마지막 단에서 시작하는 문단의 문단 내 되감김은 "다음 쪽 단 0 으로 계속"의
-/// 쪽 경계 인코딩이다 — 단, **되감김 목표가 단 상단 근방**일 때만 인정한다
-/// (treatise pi=29: 4926HU ≈ 본문 높이 7%). 목표가 페이지 중간에 머무는
-/// 되감김(143E 신문 스크랩 pi=9: ≈40%)은 경계가 아니라 개체 어울림 흐름의
-/// 잔재이므로 제외한다. 단 0 시작 경로(`detect_column_breaks_in_paragraph`,
-/// 임계값 없는 any-decrease)는 건드리지 않는다.
-fn detect_near_top_rewind_breaks(para: &Paragraph, body_height_px: f64, dpi: f64) -> Vec<usize> {
-    match detect_near_top_rewind_breaks_with_storage(
-        para,
-        body_height_px,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 fn detect_near_top_rewind_breaks_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     body_height_px: f64,
@@ -308,14 +266,6 @@ fn detect_near_top_rewind_breaks_with_storage<S: crate::storage::Storage>(
         }
     }
     Ok(breaks)
-}
-
-/// 다단 레이아웃에서 문단 내 단 경계를 감지한다.
-fn detect_column_breaks_in_paragraph(para: &Paragraph) -> Vec<usize> {
-    match detect_column_breaks_in_paragraph_with_storage(para, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 fn detect_column_breaks_in_paragraph_with_storage<S: crate::storage::Storage>(

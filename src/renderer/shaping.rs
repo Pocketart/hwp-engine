@@ -19,18 +19,21 @@ pub(crate) const MAX_SHAPING_GLYPHS: usize = 4_096;
 pub(crate) const MAX_SHAPING_FEATURES: usize = 64;
 pub(crate) const MAX_SHAPING_VARIATION_AXES: usize = 16;
 pub(crate) const MAX_SHAPING_LANGUAGE_BYTES: usize = 35;
+#[cfg(test)]
 pub(crate) const MAX_SHAPING_ATTEMPT_TRACE_RECORDS: usize = 4_096;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ShapingExactSource<'a> {
     pub bytes: &'a [u8],
     pub face_index: u32,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub portable: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ShapingDirection {
     LeftToRight,
+    #[cfg_attr(not(test), expect(dead_code))]
     RightToLeft,
     TopToBottom,
 }
@@ -39,6 +42,7 @@ pub(crate) enum ShapingDirection {
 pub(crate) enum ShapingWritingMode {
     HorizontalTb,
     VerticalRl,
+    #[cfg_attr(not(test), expect(dead_code))]
     VerticalLr,
 }
 
@@ -74,6 +78,7 @@ pub(crate) enum ShapingDisposition {
     Unsupported,
     Malformed,
     BoundedLimit,
+    #[cfg_attr(not(test), expect(dead_code))]
     NonPortable,
 }
 
@@ -83,6 +88,7 @@ pub(crate) enum ShapingRejectReason {
     SourceUnavailable,
     FontByteLimitExceeded,
     MalformedSfnt,
+    #[cfg_attr(not(test), expect(dead_code))]
     NonPortableSource,
     TextCodePointLimitExceeded,
     FeatureLimitExceeded,
@@ -148,6 +154,7 @@ impl ShapingCapabilityDecision {
     }
 }
 
+#[cfg(test)]
 fn digest(bytes: &[u8]) -> String {
     let mut value = String::with_capacity(64);
     for byte in Sha256::digest(bytes) {
@@ -176,6 +183,7 @@ fn valid_language(language: &str) -> bool {
             .all(|subtag| !subtag.is_empty() && subtag.len() <= 8)
 }
 
+#[cfg(test)]
 pub(crate) fn validate_shaping_request(request: &ShapingRequest<'_>) -> ShapingCapabilityDecision {
     let Some(source) = request.source else {
         return ShapingCapabilityDecision::reject(
@@ -451,6 +459,7 @@ fn writing_mode_name(mode: ShapingWritingMode) -> &'static str {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn canonicalize_shaping_request(
     request: &ShapingRequest<'_>,
 ) -> Result<CanonicalShapingIdentity, ShapingCapabilityDecision> {
@@ -605,6 +614,7 @@ pub(crate) struct ShapingOutputDecision {
     pub glyphs: Vec<ShapingGlyphRecord>,
 }
 
+#[cfg(test)]
 fn rejected_output(decision: ShapingCapabilityDecision) -> ShapingOutputDecision {
     ShapingOutputDecision {
         disposition: decision.disposition,
@@ -691,6 +701,7 @@ pub(crate) fn shape_canonical_request_with_face(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn shape_bounded_request(request: &ShapingRequest<'_>) -> ShapingOutputDecision {
     let identity = match canonicalize_shaping_request(request) {
         Ok(identity) => identity,
@@ -761,12 +772,14 @@ pub(crate) struct TerminalShapingAttempt {
 }
 
 impl TerminalShapingAttempt {
+    #[cfg(test)]
     pub(crate) fn is_applied(&self) -> bool {
         self.trace.disposition == TerminalShapingDisposition::Applied && self.applied.is_some()
     }
 }
 
 /// Q1 output을 Q2의 terminal owner로 승격한다. 이 함수도 layout·paint를 바꾸지 않는다.
+#[cfg(test)]
 pub(crate) fn terminal_shaping_attempt(
     attempt_id: u32,
     request: &ShapingRequest<'_>,
@@ -847,6 +860,7 @@ pub(crate) fn terminal_shaping_attempt_from_output(
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum ShapingAttemptLedgerStatus {
@@ -855,6 +869,7 @@ pub(crate) enum ShapingAttemptLedgerStatus {
 }
 
 /// 페이지 공개 trace 후보를 고정 상한으로만 수집한다. applied glyph payload는 ledger에 넣지 않는다.
+#[cfg(test)]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BoundedShapingAttemptLedger {
@@ -864,6 +879,7 @@ pub(crate) struct BoundedShapingAttemptLedger {
     omitted_records: usize,
 }
 
+#[cfg(test)]
 impl Default for BoundedShapingAttemptLedger {
     fn default() -> Self {
         Self {
@@ -875,7 +891,9 @@ impl Default for BoundedShapingAttemptLedger {
     }
 }
 
+#[cfg(test)]
 impl BoundedShapingAttemptLedger {
+    #[cfg(test)]
     pub(crate) fn record(&mut self, trace: &ShapingAttemptTrace) {
         if self.records.len() < self.record_limit {
             self.records.push(trace.clone());
@@ -885,18 +903,22 @@ impl BoundedShapingAttemptLedger {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn record_count(&self) -> usize {
         self.records.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn status(&self) -> ShapingAttemptLedgerStatus {
         self.status
     }
 
+    #[cfg(test)]
     pub(crate) fn record_limit(&self) -> usize {
         self.record_limit
     }
 
+    #[cfg(test)]
     pub(crate) fn omitted_record_count(&self) -> usize {
         self.omitted_records
     }

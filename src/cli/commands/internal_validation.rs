@@ -72,9 +72,6 @@ pub(crate) fn run(args: &[String]) -> i32 {
         println!("  {} = \"{}\"", name, fi.value);
     }
 
-    // 3.5 pi=0 문단 텍스트 직접 확인
-    let para0 = &core.document().sections[0].paragraphs[0];
-
     // 4. 직렬화 → 저장
     let saved = match core.export_hwp_native() {
         Ok(b) => b,

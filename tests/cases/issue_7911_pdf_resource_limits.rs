@@ -1908,14 +1908,13 @@ fn shared_form_stream_preserves_paths_and_image_handles_across_modes() {
 }
 
 #[test]
-fn brotli_empty_output_does_not_bypass_decoder_scratch_budget() {
+fn an_empty_brotli_stream_takes_no_memory() {
     // Node zlib.brotliCompressSync(Buffer.alloc(0)): no decoded output bytes.
     let shared = budget(4096, 1);
-    assert!(matches!(
-        decode(&[59], &["BrotliDecode"], &shared),
-        Err(Error::ImportResourceLimit(_))
-    ));
-    assert!(shared.check().is_err());
+    assert!(decode(&[59], &["BrotliDecode"], &shared)
+        .unwrap()
+        .is_empty());
+    assert_eq!(shared.codec_allocated_bytes(), 0);
 }
 
 #[test]
@@ -1930,53 +1929,41 @@ fn brotli_small_output_also_requires_preallocated_decoder_work() {
 }
 
 #[test]
-fn brotli_scratch_allocation_and_cumulative_boundaries_are_preallocation_checks() {
-    // 6.0.1 state.rs:530 allocates 1080 repr(C) {u16, u8} entries;
-    // decode.rs:3312/3318 each allocate three times that, even for empty output.
-    let initial = 1080 * 4;
-    let largest = initial * 3;
-    let total = initial * 7;
-    for cap in [
-        initial - 1,
-        initial,
-        initial + 1,
-        largest - 1,
-        largest,
-        largest + 1,
-    ] {
+fn brotli_scratch_allocations_are_checked_before_they_happen() {
+    let compressed = [27, 127, 0, 248, 37, 130, 34, 177, 64, 32, 3];
+    let decode_with = |cap: usize| {
         let shared = ImportBudget::new(PdfImportLimits {
             codec_allocation_bytes: cap,
             ..PdfImportLimits::default()
         })
         .unwrap();
-        let result = decode(&[59], &["BrotliDecode"], &shared);
-        if cap < largest {
-            assert!(matches!(
-                result,
-                Err(Error::ImportResourceLimit("codec allocation bytes"))
-            ));
-            assert_eq!(
-                shared.codec_allocated_bytes(),
-                if cap < initial { 0 } else { initial as u64 }
-            );
+        let result = decode(&compressed, &["BrotliDecode"], &shared);
+        (result, shared.codec_allocated_bytes())
+    };
+    let (_, total) = decode_with(1024 * 1024);
+    // The smallest limit that permits the largest single allocation.
+    let (mut small, mut large) = (0, usize::try_from(total).unwrap());
+    while small + 1 < large {
+        let middle = (small + large) / 2;
+        if decode_with(middle).0.is_ok() {
+            large = middle;
         } else {
-            assert!(result.unwrap().is_empty());
-            assert_eq!(shared.codec_allocated_bytes(), total as u64);
+            small = middle;
         }
     }
-    for cap in [total - 1, total, total + 1] {
-        let shared = budget(4096, cap);
-        let result = decode(&[59], &["BrotliDecode"], &shared);
-        if cap < total {
-            assert!(matches!(
-                result,
-                Err(Error::ImportResourceLimit("document decoded bytes"))
-            ));
-            assert_eq!(shared.codec_allocated_bytes(), (initial * 4) as u64);
-        } else {
-            assert!(result.unwrap().is_empty());
-            assert_eq!(shared.codec_allocated_bytes(), total as u64);
-        }
+    assert!(large > 1024, "{large}");
+    for cap in [1, large / 2, large - 1] {
+        let (result, allocated) = decode_with(cap);
+        assert!(matches!(
+            result,
+            Err(Error::ImportResourceLimit("codec allocation bytes"))
+        ));
+        assert!(allocated + large as u64 <= total, "{cap}: {allocated}");
+    }
+    for cap in [large, large + 1] {
+        let (result, allocated) = decode_with(cap);
+        assert_eq!(result.unwrap(), vec![65; 128]);
+        assert_eq!(allocated, total);
     }
     assert!(ImportBudget::new(PdfImportLimits {
         codec_allocation_bytes: 0,

@@ -1,4 +1,4 @@
-use super::{tool, tool_with_optional_args};
+use super::tool_with_optional_args;
 
 pub(super) fn extend(tools: &mut Vec<serde_json::Value>) {
     tools.extend([

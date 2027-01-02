@@ -1,35 +1,9 @@
-fn missing_lineseg_legacy_bullet_requires_regenerated_space_metric(
-    para: &Paragraph,
-    composed: &ComposedParagraph,
-    styles: &ResolvedStyleSet,
-) -> bool {
-    let has_tight_leading_body_style = para.char_shapes.get(1).is_some_and(|cs_ref| {
-        cs_ref.start_pos <= 3
-            && styles
-                .char_styles
-                .get(cs_ref.char_shape_id as usize)
-                .map(|cs| cs.letter_spacing <= -3.0)
-                .unwrap_or(false)
-    });
-
-    para.line_segs.is_empty()
-        && para.controls.is_empty()
-        && para.text.starts_with('\u{F03C5}')
-        && has_tight_leading_body_style
-        && composed
-            .lines
-            .iter()
-            .flat_map(|line| &line.runs)
-            .any(|run| {
-                let style = run.text_style(styles);
-                hancom_regenerated_space_width(&style).is_some()
-            })
-}
 
 /// 단일 ComposedLine 을 셀 가용 너비에 맞춰 다중 ComposedLine 으로 분할.
 ///
 /// 분할 단위: 공백 단어 경계 우선, 단일 단어가 너비 초과 시 글자 단위 break.
 /// 각 분할 줄의 메타데이터 (line_height/baseline/segment_width 등) 는 원본 보존.
+#[cfg(test)]
 fn split_composed_line_by_width(
     src: &ComposedLine,
     first_width_px: f64,
@@ -152,20 +126,6 @@ fn split_composed_line_by_width(
             for ch in run.text.chars() {
                 let ch_str: String = std::iter::once(ch).collect();
                 let ch_width = text_width(&ch_str, &ts);
-                if crate::diagnostics::env::var("RHWP_RAZOR").is_ok()
-                    && src.runs.iter().any(|r| r.text.contains("도조례로 정하는"))
-                {
-                    eprintln!(
-                        "RZ: ch={:?} w={:.2} cur={:.2} spw={:.2} cnd={:.2} limit={:.2} fam={:?}",
-                        ch,
-                        ch_width,
-                        current_width,
-                        space_w,
-                        space_condense,
-                        limit(&result),
-                        ts.font_family.split(',').next().unwrap_or("")
-                    );
-                }
                 let eff = current_width - space_w * space_condense;
                 let over = eff + ch_width > limit(&result) + fit_tolerance_px && chars_in_line > 0;
                 if over && ch == ' ' && !hung {
@@ -355,8 +315,6 @@ fn split_composed_line_by_width(
         &mut chars_in_line,
         &mut current_width,
     );
-    space_w = 0.0;
-    hung = false;
 
     if result.is_empty() {
         // 안전장치: 절대 빈 결과 반환하지 않음

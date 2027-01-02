@@ -5,7 +5,6 @@
 //! feature, JSON·batch·MCP 참여 상태만 고정한다.
 
 /// `capabilities.commands[].category`의 현재 값.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Category {
     Batch,
@@ -18,7 +17,6 @@ pub(crate) enum Category {
 }
 
 impl Category {
-    #[allow(dead_code)]
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Batch => "batch",
@@ -33,7 +31,6 @@ impl Category {
 }
 
 /// 현재 명령이 help와 capabilities에 참여하는 방식.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Visibility {
     /// help와 capabilities에 모두 보이는 명령.
@@ -45,7 +42,6 @@ pub(crate) enum Visibility {
 }
 
 /// handler와 분리한 명령 표면 메타데이터.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct CommandSpec {
     pub(crate) name: &'static str,
@@ -60,11 +56,6 @@ pub(crate) struct CommandSpec {
 impl CommandSpec {
     pub(crate) const fn in_capabilities(self) -> bool {
         !matches!(self.visibility, Visibility::DispatchOnly(_))
-    }
-
-    #[allow(dead_code)]
-    pub(crate) const fn in_help(self) -> bool {
-        self.help_group().is_some()
     }
 
     /// 사람용 root help에서 표시할 그룹.

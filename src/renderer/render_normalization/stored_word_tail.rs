@@ -5,11 +5,7 @@ use crate::model::{
     paragraph::{ColumnBreakType, LineSeg, Paragraph},
 };
 use crate::renderer::{
-    composer::{
-        project_current_body_box_rows, project_current_marker_geometry_rows,
-        project_current_source_program_rows, project_stored_soft_wraps,
-        projects_current_marker_geometry, ParagraphBox,
-    },
+    composer::{projects_current_marker_geometry, ParagraphBox},
     page_layout::PageLayoutInfo,
     px_to_hwpunit,
     style_resolver::ResolvedStyleSet,
@@ -147,18 +143,6 @@ fn paragraph_owns_line_spacing(paragraph: &Paragraph) -> bool {
         })
 }
 
-/// 셀 선언보다 긴 정상 저장 줄들도 표 전체의 선언 상자를 정확히 닫을 수 있다.
-/// 온전한 원본 격자의 실제 줄 끝·안 여백으로 닫히는 행은 짧은 셀 선언만으로
-/// 낡은 캐시라고 판정하지 않는다. 쪽 재시작·병합·편집 셀은 이 인증을 갖지 않는다.
-fn stored_closed_table_row_frames(
-    table: &crate::model::table::Table,
-) -> Option<std::collections::HashMap<u16, u32>> {
-    match stored_closed_table_row_frames_with_storage(table, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn stored_closed_table_row_frames_with_storage<S: crate::storage::Storage>(
     table: &crate::model::table::Table,
     storage: &S,
@@ -207,31 +191,6 @@ struct NormalizationPolicy<'a> {
     settled: Option<&'a crate::renderer::layout::SettledTables>,
 }
 
-pub(crate) fn normalize(
-    original: &[Paragraph],
-    styles: &ResolvedStyleSet,
-    page: &PageDef,
-    initial_columns: &ColumnDef,
-    refresh_markers: bool,
-    dpi: f64,
-    previous_margin_styles: Option<&ResolvedStyleSet>,
-) -> Option<Vec<Paragraph>> {
-    match normalize_with_storage(
-        original,
-        styles,
-        page,
-        initial_columns,
-        refresh_markers,
-        dpi,
-        previous_margin_styles,
-        None,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     original: &[Paragraph],
     styles: &ResolvedStyleSet,
@@ -259,31 +218,6 @@ pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     )
 }
 
-/// 문단의 새 줄 구성과 뒤 문단의 원점은 같은 흐름에서 함께 발행한다.
-/// 본문은 단의 폭을, 셀은 자신의 정수 내용 상자를 소유한다.
-fn normalize_flow(
-    original: &[Paragraph],
-    styles: &ResolvedStyleSet,
-    mut width: Option<f64>,
-    body_page: Option<&PageDef>,
-    refresh_text: bool,
-    policy: NormalizationPolicy<'_>,
-    dpi: f64,
-) -> Option<Vec<Paragraph>> {
-    match normalize_flow_with_storage(
-        original,
-        styles,
-        width,
-        body_page,
-        refresh_text,
-        policy,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 fn normalize_flow_with_storage<S: crate::storage::Storage>(
     original: &[Paragraph],
     styles: &ResolvedStyleSet,

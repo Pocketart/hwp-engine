@@ -9,12 +9,13 @@ use super::kerning::{
     ExactFontPortableResourceIdentity, ExactFontSlot, ExactFontSourceHandle,
     ExactFontSourceRegistry, ExactFontSourceResolutionReason,
 };
+#[cfg(test)]
+use super::shaping::terminal_shaping_attempt;
 use super::shaping::{
     canonicalize_verified_shaping_request, shape_canonical_request_with_face,
-    terminal_shaping_attempt, terminal_shaping_attempt_from_output, AppliedShapingRun,
-    ShapingAttemptTrace, ShapingDirection, ShapingExactSource, ShapingFeature, ShapingRejectReason,
-    ShapingRequest, ShapingVariation, ShapingWritingMode, TerminalShapingAttempt,
-    TerminalShapingDisposition,
+    terminal_shaping_attempt_from_output, AppliedShapingRun, ShapingAttemptTrace, ShapingDirection,
+    ShapingExactSource, ShapingFeature, ShapingRejectReason, ShapingRequest, ShapingVariation,
+    ShapingWritingMode, TerminalShapingAttempt, TerminalShapingDisposition,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -28,6 +29,7 @@ pub(crate) const MAX_VERTICAL_SHAPING_FONT_BYTES_PER_PAGE: usize = 64 * 1024 * 1
 pub(crate) const NOTO_SANS_KR_REGULAR_SHA256: &str =
     "6e06a7fe5d696ca719894a23f36bb2b1be8c816a5937cd4ad0f23ca67780dd74";
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VerticalIntentSurface {
     Hwp5TableCell,
@@ -40,7 +42,9 @@ pub(crate) enum VerticalIntentSurface {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VerticalLatinOrientation {
+    #[cfg_attr(not(test), expect(dead_code))]
     NotApplicable,
+    #[cfg_attr(not(test), expect(dead_code))]
     Sideways,
     Upright,
 }
@@ -52,6 +56,7 @@ pub(crate) struct TypedVerticalIntent {
 }
 
 impl TypedVerticalIntent {
+    #[cfg(test)]
     pub(crate) fn horizontal() -> Self {
         Self {
             writing_mode: ShapingWritingMode::HorizontalTb,
@@ -66,6 +71,7 @@ impl TypedVerticalIntent {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn vertical_lr(latin_orientation: VerticalLatinOrientation) -> Self {
         Self {
             writing_mode: ShapingWritingMode::VerticalLr,
@@ -82,12 +88,14 @@ impl TypedVerticalIntent {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VerticalIntentDisposition {
     Supported(TypedVerticalIntent),
     UnsupportedRaw,
 }
 
+#[cfg(test)]
 pub(crate) fn adapt_hwp5_vertical_intent(
     surface: VerticalIntentSurface,
     raw: u8,
@@ -110,6 +118,7 @@ pub(crate) fn adapt_hwp5_vertical_intent(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn adapt_hwpx_vertical_intent(
     surface: VerticalIntentSurface,
     raw: &str,
@@ -230,13 +239,16 @@ pub(crate) struct VerticalShapingGeometry {
 
 #[derive(Debug, Clone)]
 pub(crate) struct DormantVerticalShapingTransaction {
+    #[cfg_attr(not(test), expect(dead_code))]
     trace: ShapingAttemptTrace,
     applied: Arc<AppliedShapingRun>,
     geometry: Arc<VerticalShapingGeometry>,
+    #[cfg_attr(not(test), expect(dead_code))]
     fallback_geometry: VerticalLegacyGeometry,
 }
 
 impl DormantVerticalShapingTransaction {
+    #[cfg(test)]
     pub(crate) fn trace(&self) -> &ShapingAttemptTrace {
         &self.trace
     }
@@ -257,6 +269,7 @@ impl DormantVerticalShapingTransaction {
         &self.geometry
     }
 
+    #[cfg(test)]
     pub(crate) fn fallback_geometry(&self) -> VerticalLegacyGeometry {
         self.fallback_geometry
     }
@@ -315,6 +328,7 @@ impl DormantVerticalShapingRejection {
         self.fallback_geometry
     }
 
+    #[cfg(test)]
     pub(crate) fn product_published(&self) -> bool {
         false
     }
@@ -355,14 +369,17 @@ impl VerticalShapingContext {
         Self { registry }
     }
 
+    #[cfg(test)]
     pub(crate) fn registry_generation(&self) -> u64 {
         self.registry.generation()
     }
 
+    #[cfg(test)]
     pub(crate) fn slot_count(&self) -> usize {
         self.registry.slot_count()
     }
 
+    #[cfg(test)]
     pub(crate) fn source_count(&self) -> usize {
         self.registry.source_count()
     }
@@ -490,6 +507,7 @@ pub(crate) struct VerticalShapingContextRequest<'a> {
 pub(crate) enum VerticalShapingContextRejectReason {
     SourceUnavailable,
     SourceIdentityMismatch,
+    #[cfg_attr(not(test), expect(dead_code))]
     CertificateFaceInvalid,
     Dormant(DormantVerticalShapingRejectReason),
 }
@@ -501,14 +519,17 @@ pub(crate) struct VerticalShapingContextRejection {
 }
 
 impl VerticalShapingContextRejection {
+    #[cfg(test)]
     pub(crate) fn reason(&self) -> VerticalShapingContextRejectReason {
         self.reason
     }
 
+    #[cfg(test)]
     pub(crate) fn fallback_geometry(&self) -> VerticalLegacyGeometry {
         self.fallback_geometry
     }
 
+    #[cfg(test)]
     pub(crate) fn product_published(&self) -> bool {
         false
     }
@@ -624,6 +645,7 @@ impl VerticalShapingSourceCertificate {
         self.registry_generation
     }
 
+    #[cfg(test)]
     pub(crate) fn slot(&self) -> ExactFontSlot {
         self.slot
     }
@@ -747,6 +769,7 @@ pub(crate) struct VerticalGlyphPublicationLeafShadow {
 }
 
 impl VerticalGlyphPublicationLeafShadow {
+    #[cfg(test)]
     pub(crate) fn source_node_id(&self) -> u32 {
         self.source_node_id
     }
@@ -763,6 +786,7 @@ impl VerticalGlyphPublicationLeafShadow {
         self.source_utf16_range.clone()
     }
 
+    #[cfg(test)]
     pub(crate) fn glyph_index(&self) -> usize {
         self.glyph_index
     }
@@ -775,6 +799,7 @@ impl VerticalGlyphPublicationLeafShadow {
         self.origin
     }
 
+    #[cfg(test)]
     pub(crate) fn bbox(&self) -> VerticalRect {
         self.bbox
     }
@@ -786,15 +811,21 @@ impl VerticalGlyphPublicationLeafShadow {
 
 #[derive(Debug, Clone)]
 pub(crate) struct VerticalGlyphPublicationShadow {
+    #[cfg_attr(not(test), expect(dead_code))]
     line_node_id: u32,
     leaves: Vec<VerticalGlyphPublicationLeafShadow>,
+    #[cfg_attr(not(test), expect(dead_code))]
     registry_generation: u64,
+    #[cfg_attr(not(test), expect(dead_code))]
     font_source_sha256: String,
+    #[cfg_attr(not(test), expect(dead_code))]
     font_bytes: usize,
+    #[cfg_attr(not(test), expect(dead_code))]
     face_index: u32,
 }
 
 impl VerticalGlyphPublicationShadow {
+    #[cfg(test)]
     pub(crate) fn line_node_id(&self) -> u32 {
         self.line_node_id
     }
@@ -803,22 +834,27 @@ impl VerticalGlyphPublicationShadow {
         &self.leaves
     }
 
+    #[cfg(test)]
     pub(crate) fn registry_generation(&self) -> u64 {
         self.registry_generation
     }
 
+    #[cfg(test)]
     pub(crate) fn font_source_sha256(&self) -> &str {
         &self.font_source_sha256
     }
 
+    #[cfg(test)]
     pub(crate) fn font_bytes(&self) -> usize {
         self.font_bytes
     }
 
+    #[cfg(test)]
     pub(crate) fn face_index(&self) -> u32 {
         self.face_index
     }
 
+    #[cfg(test)]
     pub(crate) fn product_published(&self) -> bool {
         false
     }
@@ -1063,6 +1099,7 @@ impl VerticalShapingPageSidecars {
         self.entries.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn registry_generation(&self) -> Option<u64> {
         self.registry_generation
     }
@@ -1234,6 +1271,7 @@ fn validate_dormant_vertical_shaping_request(
     Ok(run_class)
 }
 
+#[cfg(test)]
 pub(crate) fn prepare_dormant_vertical_shaping_transaction(
     request: DormantVerticalShapingRequest<'_>,
 ) -> Result<DormantVerticalShapingTransaction, DormantVerticalShapingRejection> {

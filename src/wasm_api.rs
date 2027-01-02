@@ -18,32 +18,19 @@ use web_sys::HtmlCanvasElement;
 mod canvas2d_outline_preview;
 
 use crate::document_core::helpers::parse_removed_para_meta;
+#[cfg(any(test, not(feature = "pdf-import")))]
+use crate::document_core::DEFAULT_FALLBACK_FONT;
 use crate::document_core::{
-    DeferredPaginationJobState, DeferredPaginationStepResult, DocumentCore, DEFAULT_FALLBACK_FONT,
+    DeferredPaginationJobState, DeferredPaginationStepResult, DocumentCore,
 };
 use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::document::{Document, Section};
 use crate::model::page::ColumnDef;
 use crate::model::paragraph::Paragraph;
-use crate::model::path::{path_from_flat, DocumentPath, PathSegment};
 use crate::model::shape::ShapeObject;
-use crate::renderer::canvas::CanvasRenderer;
-use crate::renderer::composer::{
-    compose_paragraph, compose_section, reflow_line_segs, restamp_indentation, ComposedParagraph,
-};
-use crate::renderer::height_measurer::{HeightMeasurer, MeasuredSection, MeasuredTable};
-use crate::renderer::html::HtmlRenderer;
-use crate::renderer::layout::LayoutEngine;
-use crate::renderer::page_layout::PageLayoutInfo;
-use crate::renderer::pagination::{PaginationResult, Paginator};
-use crate::renderer::render_tree::PageRenderTree;
+use crate::renderer::composer::restamp_indentation;
 use crate::renderer::scheduler::{RenderEvent, RenderObserver, RenderScheduler, Viewport};
-use crate::renderer::style_resolver::{
-    resolve_font_substitution, resolve_styles, ResolvedStyleSet,
-};
-use crate::renderer::svg::SvgRenderer;
-use crate::renderer::DEFAULT_DPI;
 
 #[cfg(target_arch = "wasm32")]
 mod bitmap_raster;
@@ -10178,7 +10165,6 @@ impl HwpDocument {
     /// json: {"name":"...", "englishName":"...", "nextStyleId":0}
     #[wasm_bindgen(js_name = updateStyle)]
     pub fn update_style(&mut self, style_id: u32, json: &str) -> bool {
-        use crate::document_core::helpers::json_i32;
         let styles = &mut self.core.document.doc_info.styles;
         let style = match styles.get_mut(style_id as usize) {
             Some(s) => s,

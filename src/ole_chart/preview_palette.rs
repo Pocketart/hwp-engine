@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use base64::Engine;
 use image::{DynamicImage, GenericImageView};
 
-use crate::ole_chart::OleChart;
 use crate::ooxml_chart::{BarGrouping, OoxmlChart, OoxmlChartType};
 
 /// 원본 OLE의 차트 자료와 현재 OOXML이 같은 제목·계열을 가리키는지 확인한다.

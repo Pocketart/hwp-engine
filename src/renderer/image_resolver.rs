@@ -432,7 +432,7 @@ pub(crate) fn with_decoded_handoff<R>(draw: impl FnOnce() -> R) -> R {
 }
 
 /// `bytes` 를 디코드하기 전에 부른다. 맡긴 픽셀 옆에서 풀기에 크면 맡긴 픽셀을 버린다.
-#[allow(unused_variables)]
+#[cfg_attr(not(any(target_arch = "wasm32", test)), expect(unused_variables))]
 fn make_room_for_decode(bytes: &[u8]) {
     #[cfg(any(target_arch = "wasm32", test))]
     DECODED_HANDOFF.with(|handoff| {
@@ -458,7 +458,7 @@ fn fits_beside(held: &image::DynamicImage, bytes: &[u8]) -> bool {
 /// `bytes` 를 `image::load_from_memory(bytes)?` 로 디코드한 것과 같은 픽셀을 맡긴다. The canvas
 /// makes RGBA of a few rows at a time, so a photo is not held a second time in four bytes a pixel.
 /// 캔버스는 형식을 추측해 디코드하므로 추측이 `format` 과 다르면 맡기지 않는다.
-#[allow(unused_variables)]
+#[cfg_attr(not(any(target_arch = "wasm32", test)), expect(unused_variables))]
 fn hand_off_decoded(
     bytes: &[u8],
     format: image::ImageFormat,
@@ -1813,9 +1813,9 @@ pub(crate) fn decode_image_with_format_limited(
 mod tests {
     use super::{
         bmp_bytes_to_png_bytes, emitted_image_bytes, grayscale_jpeg_bytes_to_png_bytes,
-        is_watermark_image, resolve_image_payload, take_decoded,
-        watermark_jpeg_bytes_to_hancom_baked_png_bytes, with_decoded_handoff, ConversionMemo,
-        CANVASKIT_MAX_IMAGE_DIMENSION, MOST_MEMO_BYTES, MOST_MEMO_ENTRIES,
+        resolve_image_payload, take_decoded, watermark_jpeg_bytes_to_hancom_baked_png_bytes,
+        with_decoded_handoff, ConversionMemo, CANVASKIT_MAX_IMAGE_DIMENSION, MOST_MEMO_BYTES,
+        MOST_MEMO_ENTRIES,
     };
     use crate::model::image::ImageEffect;
     use crate::paint::ResolvedImageKind;

@@ -783,7 +783,6 @@ struct PaintKind {
 /// 그러데이션 인스턴스 기하 (`Bg`/`Bh`).
 #[derive(Clone, Debug)]
 struct GradientInstance {
-    name: String,
     origin: (f64, f64),
     angle: f64,
     length: f64,
@@ -1228,7 +1227,6 @@ impl Interp {
                 } else {
                     // Bh 는 Bg 앞에 온다 — 값만 들고 있다가 Bg 에서 합친다.
                     self.gradient_instance = Some(GradientInstance {
-                        name: String::new(),
                         origin: (0.0, 0.0),
                         angle: 0.0,
                         length: 0.0,
@@ -1249,7 +1247,6 @@ impl Interp {
                     .unwrap_or((0.0, 0.0));
                 self.gs.fill = Source::Gradient(name.clone());
                 self.gradient_instance = Some(GradientInstance {
-                    name,
                     origin: (nums[1], nums[2]),
                     angle: nums[3],
                     length: nums[4],

@@ -1264,7 +1264,6 @@ mod tests {
         use crate::model::control::{Control, Equation};
         use crate::model::page::ColumnDef;
         use crate::model::shape::CommonObjAttr;
-        use crate::model::table::Table;
 
         let mut doc = Document::default();
         // Table::default() 의 border_fill_id(0) 가 검증을 통과하도록 등록
@@ -2295,7 +2294,6 @@ mod tests {
     #[test]
     fn table_control_roundtrip() {
         use crate::model::control::Control;
-        use crate::model::table::Table;
 
         let mut doc = Document::default();
         doc.doc_info

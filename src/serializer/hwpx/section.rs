@@ -24,8 +24,10 @@ use quick_xml::Writer;
 
 use crate::model::control::{
     AutoNumber, AutoNumberType, CharOverlap, Control, Equation, Field, NewNumber, PageHide,
-    PageNumCtrl, PageNumberPos, PageStartsOn, Ruby, EQUATION_LINE_MODE_BIT,
+    PageNumberPos, Ruby, EQUATION_LINE_MODE_BIT,
 };
+#[cfg(test)]
+use crate::model::control::{PageNumCtrl, PageStartsOn};
 use crate::model::document::{Document, Section, SectionDef};
 use crate::model::footnote::{Endnote, Footnote};
 use crate::model::header_footer::{Footer, Header, HeaderFooterApply};
@@ -52,13 +54,6 @@ use super::SerializeError;
 use super::{picture, table};
 
 pub(crate) const EMPTY_SECTION_XML: &str = include_str!("templates/empty_section0.xml");
-
-/// MEMO subList 여는 태그 (#1391) — 실물(aift) 고정 속성.
-/// `textDirection` 만 원본값 보존(가변); 나머지는 실측 고정 속성.
-fn render_sub_list_open(text_direction: Option<&str>) -> String {
-    render_sub_list_open_with_storage(text_direction, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
-}
 
 fn render_sub_list_open_with_storage<S: crate::storage::Storage>(
     text_direction: Option<&str>,
@@ -96,15 +91,6 @@ const TEMPLATE_BODY_COL_PR: &str = r#"<hp:ctrl><hp:colPr id="" type="NEWSPAPER" 
 // (특히 ="1" → "0") 선두 빈줄이 가시화되며 본문이 밀려 페이지네이션이 달라진다 (#1388 동형).
 const TEMPLATE_VISIBILITY: &str = r#"<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>"#;
 
-/// SectionDef 의 visibility 플래그를 `<hp:visibility>` 요소로 직렬화.
-///
-/// 파서가 IR 에 보존하는 6필드(hideFirstHeader/Footer/MasterPage·border·fill·
-/// hideFirstEmptyLine)만 치환하고, IR 미보존 필드(hideFirstPageNum·showLineNumber)는
-/// 템플릿 기본값("0")을 유지한다.
-fn render_visibility(sd: &SectionDef) -> String {
-    render_visibility_with_storage(sd, &crate::storage::Unbounded).expect("unbounded section XML")
-}
-
 fn render_visibility_with_storage<S: crate::storage::Storage>(
     sd: &SectionDef,
     storage: &S,
@@ -138,12 +124,6 @@ where
     )
 }
 
-/// 템플릿의 visibility 고정 문자열을 IR 기반 값으로 1회 치환.
-fn replace_visibility(xml: &str, sd: &SectionDef) -> String {
-    replace_visibility_with_storage(xml, sd, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 fn replace_visibility_with_storage<S: crate::storage::Storage>(
     xml: &str,
     sd: &SectionDef,
@@ -159,14 +139,6 @@ where
         1,
         storage,
     )
-}
-
-/// [#1987] 템플릿 secPr 의 하드코딩 스칼라(spaceColumns, outlineShapeIDRef, memoShapeIDRef 등)를
-/// IR 값으로 치환.
-/// 각 속성은 템플릿 secPr 여는 태그에 정확히 1회 등장하므로 replacen(1)로 안전하다.
-fn replace_secpr_scalars(xml: &str, sd: &SectionDef) -> String {
-    replace_secpr_scalars_with_storage(xml, sd, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn replace_secpr_scalars_with_storage<S: crate::storage::Storage>(
@@ -316,11 +288,6 @@ fn note_line_type_str(t: u8) -> &'static str {
     super::header::border_line_type_str(super::header::border_line_type_from_code(t))
 }
 
-/// [#1984] separator_color(0xBBGGRR LE) → "#RRGGBB" (parser noteLine color 역매핑).
-fn note_color_hex(c: u32) -> String {
-    note_color_hex_with_storage(c, &crate::storage::Unbounded).expect("unbounded section XML")
-}
-
 fn note_color_hex_with_storage<S: crate::storage::Storage>(
     c: u32,
     storage: &S,
@@ -329,12 +296,6 @@ where
     S::Error: std::fmt::Display,
 {
     super::shape::color_to_hex_with_storage(c, storage)
-}
-
-/// [#1984] FootnoteShape → `<hp:noteLine .../>` + `<hp:noteSpacing .../>` 두 요소.
-fn render_note_line_spacing(shape: &crate::model::footnote::FootnoteShape) -> (String, String) {
-    render_note_line_spacing_with_storage(shape, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn render_note_line_spacing_with_storage<S: crate::storage::Storage>(
@@ -382,11 +343,6 @@ fn note_numbering_str(numbering: crate::model::footnote::FootnoteNumbering) -> &
         RestartSection => "ON_SECTION",
         RestartPage => "ON_PAGE",
     }
-}
-
-fn render_note_numbering(shape: &crate::model::footnote::FootnoteShape) -> String {
-    render_note_numbering_with_storage(shape, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn render_note_numbering_with_storage<S: crate::storage::Storage>(
@@ -442,15 +398,6 @@ fn note_place_str(
     }
 }
 
-/// [#2779] FootnoteShape → `<hp:placement .../>` (place + beneathText).
-fn render_note_placement(
-    shape: &crate::model::footnote::FootnoteShape,
-    is_end_note: bool,
-) -> String {
-    render_note_placement_with_storage(shape, is_end_note, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 fn render_note_placement_with_storage<S: crate::storage::Storage>(
     shape: &crate::model::footnote::FootnoteShape,
     is_end_note: bool,
@@ -482,21 +429,6 @@ fn note_number_format_str(format: crate::model::footnote::NumberFormat) -> &'sta
     )
 }
 
-/// [#2742] 주석 장식 문자(IR `char`) → HWPX 속성값.
-///
-/// `'\0'` 은 "미지정" 규약이므로(`object_ops/note.rs` 가 `suffix_char == '\0'` 을 기본값
-/// 폴백으로 해석) 템플릿 기본값 `fallback` 을 유지한다. 파싱을 거치지 않은 문서에서
-/// IR 이 0 이면 템플릿 상수를 남기는 `tabStop`/`textDirection` 치환과 같은 패턴이다.
-///
-/// `'\0'` 외의 제어문자(< 0x20)도 같은 폴백으로 보낸다. HWP5 의 장식 문자는 WCHAR 원값이라
-/// 이론상 제어문자가 올 수 있고, 그대로 방출하면 XML 1.0 이 금지하는 문자가 되어 저장본을
-/// 한컴이 열지 못한다. 같은 파일 `render_hp_t_content` 도 `< 0x20` 을 방출 대상에서 뺀다.
-/// (코퍼스 828 note shape 의 장식 문자는 전부 `'\0'` 또는 출력 가능 문자였다.)
-fn note_deco_char_attr(c: char, fallback: &str) -> String {
-    note_deco_char_attr_with_storage(c, fallback, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 fn note_deco_char_attr_with_storage<S: crate::storage::Storage>(
     c: char,
     fallback: &str,
@@ -510,13 +442,6 @@ where
     } else {
         xml_escape_with_storage(&xml_value(storage, c)?, storage)?
     })
-}
-
-/// [#2742] FootnoteShape → `<hp:autoNumFormat .../>`.
-/// 속성 순서는 템플릿·한컴 실물과 같이 type → userChar → prefixChar → suffixChar → supscript.
-fn render_auto_num_format(shape: &crate::model::footnote::FootnoteShape) -> String {
-    render_auto_num_format_with_storage(shape, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn render_auto_num_format_with_storage<S: crate::storage::Storage>(
@@ -555,15 +480,6 @@ where
 const TEMPLATE_AUTO_NUM_FORMAT: &str =
     r#"<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>"#;
 
-/// `needle` 의 처음 두 출현을 각각 `first`/`second` 로 치환한다. 치환 결과가 needle
-/// 과 같아도 안전하다(연쇄 replacen 은 replacement==needle 일 때 두 번째가 첫 슬롯을
-/// 다시 잡는 버그가 있어 각주/미주 numbering 처럼 fn/en 템플릿 문자열이 동일한 경우
-/// 위치 기반 분할이 필요하다). needle 이 2회 미만이면 원본을 반환한다.
-fn replace_first_two(haystack: &str, needle: &str, first: &str, second: &str) -> String {
-    replace_first_two_with_storage(haystack, needle, first, second, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 fn replace_first_two_with_storage<S: crate::storage::Storage>(
     haystack: &str,
     needle: &str,
@@ -581,16 +497,6 @@ where
         }
         _ => xml_value(storage, haystack)?,
     })
-}
-
-/// [#1984] 템플릿 footNotePr/endNotePr 의 하드코딩 noteLine·noteSpacing 을 IR 값으로 치환.
-/// 미치환 시 각주 구분선 위/아래 여백·주석간격이 항상 기본값(aboveLine=850 등)으로 방출돼
-/// 각주 zone 높이가 달라지고, 각주 있는 페이지의 본문 가용높이가 어긋나 표 분할·페이지 수가
-/// 갈린다(1543000: 각주 overhead 32.83→19.39px → p141 표 1행/3행 → 192/190쪽). 파서는
-/// 값을 FootnoteShape 로 수집하나 직렬화가 템플릿 상수만 방출하던 결함.
-fn replace_footnote_shape(xml: &str, sd: &SectionDef) -> String {
-    replace_footnote_shape_with_storage(xml, sd, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn replace_footnote_shape_with_storage<S: crate::storage::Storage>(
@@ -942,15 +848,6 @@ where
     Ok(out.into_bytes())
 }
 
-/// Makes the start tag of `<hp:p>`. `id` comes from [`SerializeContext::paragraph_id`].
-///
-/// `style_id_ref` comes from `SerializeContext::effective_style_id`: a style that is not in the document becomes 0.
-/// All paragraphs use this function.
-pub(crate) fn render_hp_p_open(p: &Paragraph, id: u32, style_id_ref: u8) -> String {
-    render_hp_p_open_with_storage(p, id, style_id_ref, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 pub(super) fn render_hp_p_open_with_storage<S: crate::storage::Storage>(
     p: &Paragraph,
     id: u32,
@@ -997,26 +894,6 @@ pub(super) fn first_run_char_shape_id(p: &Paragraph) -> u32 {
     p.char_shapes.first().map(|r| r.char_shape_id).unwrap_or(0)
 }
 
-/// [#4056] 후속 구역(SectionDef)을 HWPX `<hp:secPr>` run 으로 방출한다.
-///
-/// HWP5 는 한 BodyText 섹션에 구역(secd)을 여럿 담을 수 있다(issue-505: 수식 4개가
-/// 각 구역 = 4쪽). 종전 HWPX 직렬화기는 `render_runs` 에서 **모든 SectionDef 를 드롭**해
-/// (첫 구역만 write_section 의 secPr 템플릿으로 살아남음) 뒤 구역들의 쪽나눔이 사라졌다
-/// (issue-505: 4→1쪽). HWPX 는 한 section0.xml 안에 secPr 를 여럿 둘 수 있으므로(한글
-/// 원본 실증: issue2019 10개·06544 63개), 뒤 구역마다 secPr 를 방출한다.
-///
-/// secPr 템플릿(`EMPTY_SECTION_XML`)에서 secPr 블록만 잘라 IR 값으로 치환한다 —
-/// 커스터마이즈 앵커(pagePr·visibility·scalars·footNotePr·pageBorderFill)가 모두 secPr
-/// 내부라 첫 구역과 같은 함수를 재사용한다. 바탕쪽(masterPage)은 이 경로에서 미지원
-/// (`masterPageCnt="0"` 유지) — 후속 구역의 바탕쪽은 드물다.
-///
-/// [#5873] 표 셀(subList) 안 문단도 같은 보완이 필요하다 —
-/// `table.rs::write_sub_list_paragraphs` 가 이 함수를 재사용한다.
-pub(super) fn build_secpr_run(sd: &SectionDef, first_cs: u32) -> String {
-    build_secpr_run_with_storage(sd, first_cs, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 pub(super) fn build_secpr_run_with_storage<S: crate::storage::Storage>(
     sd: &SectionDef,
     first_cs: u32,
@@ -1052,6 +929,7 @@ where
 /// - 비어있으면 **요소 자체를 방출 생략** (빈 문자열 반환) — 원본에 linesegarray 가
 ///   없는 문단의 보존 + rhwp 는 lineseg 를 새로 생산하지 않음. 한컴은 열 때 재계산
 ///
+#[cfg(test)]
 pub(crate) fn render_paragraph_parts(
     para: &Paragraph,
     vert_start: u32,
@@ -1446,12 +1324,6 @@ pub(crate) struct InlineCursor<'a> {
 }
 
 impl InlineCursor<'_> {
-    /// 현재 문자 위치에 걸린 제목 차례 표시를 전부 방출한다.
-    fn flush_marks_at_cursor(&mut self, t_xml: &mut String, buf: &mut String) {
-        self.flush_marks_at_cursor_with_storage(t_xml, buf, &crate::storage::Unbounded)
-            .expect("unbounded run XML")
-    }
-
     fn flush_marks_at_cursor_with_storage<S: crate::storage::Storage>(
         &mut self,
         t_xml: &mut String,
@@ -1523,14 +1395,6 @@ impl InlineCursor<'_> {
                 .unwrap_or(false)
     }
 
-    /// [#5537] 조각 말미에서 닫히는 run 소유의 표시만 방출한다 — 나머지는
-    /// 종전대로 다음 run 머리에서 flush 된다(한컴 실측 두 형태 공존).
-    /// [#6956] 조각 말미에서 현재 문자 위치에 걸린 형광펜 표지를 마저 낸다.
-    fn flush_markpen_at_fragment_end(&mut self, t_xml: &mut String, buf: &mut String) {
-        self.flush_markpen_at_fragment_end_with_storage(t_xml, buf, &crate::storage::Unbounded)
-            .expect("unbounded run XML")
-    }
-
     fn flush_markpen_at_fragment_end_with_storage<S: crate::storage::Storage>(
         &mut self,
         t_xml: &mut String,
@@ -1566,15 +1430,6 @@ impl InlineCursor<'_> {
         }
 
         Ok(())
-    }
-
-    fn flush_prev_owned_marks_at_fragment_end(&mut self, t_xml: &mut String, buf: &mut String) {
-        self.flush_prev_owned_marks_at_fragment_end_with_storage(
-            t_xml,
-            buf,
-            &crate::storage::Unbounded,
-        )
-        .expect("unbounded run XML")
     }
 
     fn flush_prev_owned_marks_at_fragment_end_with_storage<S: crate::storage::Storage>(
@@ -1614,6 +1469,7 @@ impl InlineCursor<'_> {
 /// 참조한다. 항목이 없으면 "데이터 없음" 마커(width=`TAB_NO_DATA_WIDTH_MARKER`=0, leader=0,
 /// type=1)를 방출한다(#4403) — 파서가 이를 인식해 `tab_extended` 를 만들지 않아야 렌더러가
 /// 실제 `TabDef` 기준으로 탭 정지를 다시 계산한다.
+#[cfg(test)]
 pub(crate) fn render_hp_t_content(
     text: &str,
     tab_extended: &[[u16; 7]],
@@ -1792,10 +1648,6 @@ impl RunSplitter {
         serialized.saturating_sub(self.residue_shift)
     }
 
-    fn new(para: &Paragraph) -> Self {
-        Self::new_with_storage(para, &crate::storage::Unbounded).expect("unbounded run XML")
-    }
-
     fn new_with_storage<S: crate::storage::Storage>(
         para: &Paragraph,
         storage: &S,
@@ -1834,12 +1686,6 @@ impl RunSplitter {
         self.next < self.segs.len() && self.segs[self.next].0 <= pos
     }
 
-    /// `pos` 이하 위치의 경계를 모두 적용 — 규칙 1 (경계 먼저, 콘텐츠는 새 run 소속).
-    fn cut_before(&mut self, pos: u32) {
-        self.cut_before_with_storage(pos, &crate::storage::Unbounded)
-            .expect("unbounded run XML")
-    }
-
     fn cut_before_with_storage<S: crate::storage::Storage>(
         &mut self,
         pos: u32,
@@ -1853,13 +1699,6 @@ impl RunSplitter {
         }
 
         Ok(())
-    }
-
-    /// 경계 1개만 적용한다 — 같은 위치에 여러 경계가 겹칠 때 그중 특정 run 에
-    /// 콘텐츠를 넣어야 하는 경우에 쓴다 (#3545 안내문 잔재 복원).
-    fn cut_one(&mut self) {
-        self.cut_one_with_storage(&crate::storage::Unbounded)
-            .expect("unbounded run XML")
     }
 
     fn cut_one_with_storage<S: crate::storage::Storage>(
@@ -1878,12 +1717,6 @@ impl RunSplitter {
     /// 현재 열려 있는 run 의 `charPrIDRef`.
     fn current_shape_id(&self) -> u32 {
         self.segs[self.next - 1].1
-    }
-
-    /// 현재 run 을 `<hp:run charPrIDRef>` 로 감싸 완성 목록에 추가.
-    fn close_run(&mut self) {
-        self.close_run_with_storage(&crate::storage::Unbounded)
-            .expect("unbounded run XML")
     }
 
     fn close_run_with_storage<S: crate::storage::Storage>(
@@ -1923,12 +1756,6 @@ impl RunSplitter {
         Ok(())
     }
 
-    /// 잔여 경계(콘텐츠 끝 이후 시작)를 빈 run 으로 방출하고 마지막 run 을 닫는다.
-    fn finish(mut self) -> String {
-        self.finish_with_storage(&crate::storage::Unbounded)
-            .expect("unbounded run XML")
-    }
-
     fn finish_with_storage<S: crate::storage::Storage>(
         mut self,
         storage: &S,
@@ -1943,12 +1770,6 @@ impl RunSplitter {
         self.close_run_with_storage(storage)?;
         Ok(self.runs)
     }
-}
-
-/// `<hp:ctrl><hp:fieldEnd beginIDRef=".."/></hp:ctrl>` 방출 공통 경로.
-fn emit_field_end(out: &mut String, para: &Paragraph, fr: &FieldRange) {
-    emit_field_end_with_storage(out, para, fr, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
 }
 
 fn emit_field_end_with_storage<S: crate::storage::Storage>(
@@ -1987,27 +1808,6 @@ where
     }
 
     Ok(())
-}
-
-/// [#3545] 적재 정규화가 지운 **초기 상태 누름틀의 안내문 본문 run** 을 되살린다.
-///
-/// 한컴은 미기입 누름틀(`dirty="0"`)의 안내문을 파일에는 begin~end 사이 본문 run 으로
-/// 유지하고 렌더·인쇄에서만 구분 취급한다 (`samples/hwpx/form-01.hwpx` 의
-/// `<hp:run charPrIDRef="6"><hp:t>여기에 입력</hp:t></hp:run>`). rhwp 는 적재 시
-/// `clear_initial_field_texts` 로 이를 빈 필드로 정규화하므로, 저장에서 되살리지 않으면
-/// 파일 차원에서 텍스트가 영구 소실된다(XSD 는 통과하는 조용한 내용 소실).
-///
-/// IR 위치는 바꾸지 않고 **방출 XML 에만** 텍스트를 되돌린다. 다만 호출자는 반환된
-/// UTF-16 길이를 직렬화 축에 반영해 뒤따르는 슬롯·lineseg를 실제 출력 위치에 맞춘다.
-/// 재적재하면 같은 정규화가 다시 지우므로 IR 은 저장→적재 고정점을 유지한다.
-fn emit_guide_residue(
-    splitter: &mut RunSplitter,
-    para: &Paragraph,
-    fr: &FieldRange,
-    pos: u32,
-) -> u32 {
-    emit_guide_residue_with_storage(splitter, para, fr, pos, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
 }
 
 fn emit_guide_residue_with_storage<S: crate::storage::Storage>(
@@ -2057,21 +1857,6 @@ where
     Ok(units)
 }
 
-/// `pos` 위치에서 경계를 적용하고 `fieldEnd` 를 방출한다.
-/// 0-length 필드면 그 직전에 안내문 잔재를 복원한다 (#3545).
-///
-/// 반환값은 방출한 안내문 잔재의 UTF-16 축 길이다. 호출자는 fieldEnd의 8유닛에 이 값을
-/// 더해 뒤따르는 슬롯과 lineseg의 실제 직렬화 축을 맞춘다.
-fn emit_field_end_at(
-    splitter: &mut RunSplitter,
-    para: &Paragraph,
-    fr: &FieldRange,
-    pos: u32,
-) -> u32 {
-    emit_field_end_at_with_storage(splitter, para, fr, pos, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
-}
-
 fn emit_field_end_at_with_storage<S: crate::storage::Storage>(
     splitter: &mut RunSplitter,
     para: &Paragraph,
@@ -2088,30 +1873,6 @@ where
     splitter.cut_before_with_storage(end_pos, storage)?;
     emit_field_end_with_storage(&mut splitter.content, para, fr, storage)?;
     Ok(guide_units)
-}
-
-/// 고아(다단락) fieldEnd 를 `<hp:ctrl><hp:fieldEnd .../></hp:ctrl>` 로 방출 (Task #1556).
-///
-/// [#5252] **여는 짝을 찾지 못한 종료 마커는 내지 않는다.** `link_orphan_field_ends` 가
-/// 섹션을 훑고도 `begin_id_ref` 를 채우지 못했다면 그 문서 어디에도 짝 `fieldBegin` 이
-/// 없다는 뜻이다(원본 HWP5 자체가 그렇게 만들어진 문서가 있다). 한글은 **열려 있지 않은
-/// 필드를 닫는 `fieldEnd` 를 참조 값과 무관하게 버리므로**, 그대로 내면 한글이 세는 문단
-/// 축만 8유닛 짧아진다. 그런데 `linesegarray` 는 원본 축을 담고 있어 줄이 축을 넘고,
-/// 한글이 **그 문단부터 본문을 통째로 폐기한다**.
-///
-/// 한글 2022 주입 검정(07276 h2x): 이 마커만 빼면 137쪽 → 224쪽, 본문 +100,393자.
-/// `beginIDRef` 를 실제 id 로 바꾸는 것으로는 해결되지 않는다 — 그 필드는 이미 자기
-/// 종료로 닫혀 있어 여전히 이중 닫기다(같은 검정에서 변화 0).
-/// `02899` 는 이 마커 2개를 빼면 한글 추출 텍스트가 원본과 **해시까지 일치**한다.
-///
-/// 위치 부기(`expected_utf16_pos += 8`)는 호출부에서 그대로 둔다 — IR 축은 슬롯을 세고
-/// 있고 `char_shapes`·`linesegarray` 도 그 축 위에 있으므로, 방출만 막는 것이 검정에서
-/// 통과한 모양이다.
-///
-/// 앞 문단에 진짜 `fieldBegin` 이 있는 정상 다단락 고아는 종전대로 방출한다.
-fn emit_orphan_field_end(out: &mut String, ofe: &OrphanFieldEnd) {
-    emit_orphan_field_end_with_storage(out, ofe, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
 }
 
 fn emit_orphan_field_end_with_storage<S: crate::storage::Storage>(
@@ -2138,15 +1899,6 @@ where
     }
 
     Ok(())
-}
-
-/// 문단 텍스트 전체를 char_shapes 경계로 분할하며 `splitter` 에 누적한다.
-///
-/// `char_offsets` 로 문자 idx → UTF-16 위치를 매핑하므로 IR 내 컨트롤(8 유닛 갭)이
-/// 있어도 경계 위치가 어긋나지 않는다.
-fn split_text_into(splitter: &mut RunSplitter, para: &Paragraph, cursor: &mut InlineCursor<'_>) {
-    split_text_into_with_storage(splitter, para, cursor, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
 }
 
 fn split_text_into_with_storage<S: crate::storage::Storage>(
@@ -2189,34 +1941,6 @@ where
     flush_trailing_title_marks_with_storage(splitter, cursor, running_pos, storage)?;
 
     Ok(())
-}
-
-/// [#5943] 슬롯을 방출하되 **XML 을 한 글자도 내지 않았으면** 그 위치를 기록한다.
-///
-/// HWP5 문단 축에서 확장 제어는 예외 없이 8유닛을 차지하지만, HWPX 에는 대응 요소가
-/// 문단 안에 없는 컨트롤이 있다 — 구역 정의(`hp:secPr` 은 문단이 아니라 구역 머리 run 이
-/// 싣는다)와 첫 문단이 템플릿에 흡수시킨 첫 단 정의가 그것이다. 이 슬롯들은 위치 계산을
-/// 위해 축을 8씩 전진시키지만 방출 XML 은 비어 있으므로, **한글이 세는 HWPX 축은 그만큼
-/// 짧다**. 어느 컨트롤이 비는지는 arm 유무와 consume-once 상태에 함께 걸려 있어 종류로
-/// 판정하면 틀리므로, 실제 방출 길이 변화로 본다.
-fn render_control_slot_tracked(
-    out: &mut String,
-    control: &Control,
-    ctx: &mut SerializeContext,
-    hwp5_pos: u32,
-    hwp5_only_slot_positions: &mut Vec<u32>,
-    collapsed_slot_positions: &mut Vec<u32>,
-) {
-    render_control_slot_tracked_with_storage(
-        out,
-        control,
-        ctx,
-        hwp5_pos,
-        hwp5_only_slot_positions,
-        collapsed_slot_positions,
-        &crate::storage::Unbounded,
-    )
-    .expect("unbounded run XML")
 }
 
 fn render_control_slot_tracked_with_storage<S: crate::storage::Storage>(
@@ -2319,25 +2043,6 @@ impl PositionedMarkpens<'_> {
         self.flush_with_storage(position, splitter, text, para, cursor, storage)
     }
 
-    fn flush(
-        &mut self,
-        position: u32,
-        splitter: &mut RunSplitter,
-        text: &mut String,
-        para: &Paragraph,
-        cursor: &mut InlineCursor<'_>,
-    ) {
-        self.flush_with_storage(
-            position,
-            splitter,
-            text,
-            para,
-            cursor,
-            &crate::storage::Unbounded,
-        )
-        .expect("unbounded run XML")
-    }
-
     fn flush_with_storage<S: crate::storage::Storage>(
         &mut self,
         position: u32,
@@ -2410,6 +2115,7 @@ impl PositionedMarkpens<'_> {
     }
 }
 
+#[cfg(test)]
 fn render_runs(
     para: &Paragraph,
     ctx: &mut SerializeContext,
@@ -2432,14 +2138,6 @@ where
     let result = render_runs_in_paragraph_scope_with_storage(para, ctx, storage);
     ctx.para_page_num_pos_emitted = parent;
     result.map_err(|error| SerializeError::XmlError(format!("HWPX run: {error}")))
-}
-
-fn render_runs_in_paragraph_scope(
-    para: &Paragraph,
-    ctx: &mut SerializeContext,
-) -> (String, bool, u32, Vec<u32>, Vec<u32>) {
-    render_runs_in_paragraph_scope_with_storage(para, ctx, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
 }
 
 fn render_runs_in_paragraph_scope_with_storage<S: crate::storage::Storage>(
@@ -3490,22 +3188,6 @@ pub(crate) fn is_hwpx_inline_slot(control: &Control) -> bool {
         )
 }
 
-fn flush_text_fragment(
-    out: &mut String,
-    text_buf: &mut String,
-    tab_extended: &[[u16; 7]],
-    cursor: &mut InlineCursor<'_>,
-) {
-    flush_text_fragment_with_storage(
-        out,
-        text_buf,
-        tab_extended,
-        cursor,
-        &crate::storage::Unbounded,
-    )
-    .expect("unbounded run XML")
-}
-
 fn flush_text_fragment_with_storage<S: crate::storage::Storage>(
     out: &mut String,
     text_buf: &mut String,
@@ -3581,25 +3263,6 @@ where
     )
 }
 
-/// 문단 끝에 남은 제목 차례 표시를 빈 `<hp:t>` 조각으로 방출한다.
-///
-/// 조각 경계에서 flush 를 건너뛰는 이유는 표시가 **다음** run 소속이기 때문인데,
-/// 다음 run 이 없는 문단 말미에서는 그 규칙이 그대로 유실이 된다.
-///
-/// [#8305] 표시는 UTF-16 축에서 8유닛을 차지한다. `pos` 는 첫 남은 표시의 시작
-/// 유닛이다. 표시마다 그 시작 유닛의 글자 모양 경계를 먼저 적용하고(규칙 1 — 경계와
-/// 같은 위치의 콘텐츠는 새 run 소속) 방출 뒤 8 을 진행한 위치를 돌려준다. 경계를 나중에
-/// 끊으면 표시가 앞 run 에 실려 재파싱 경계가 8 밀리고, 위치를 진행하지 않으면 표시
-/// 뒤 말미 슬롯(`newNum` 등)이 표시 끝 경계 앞 run 에 실린다(한컴 9.x HWPX 실측).
-fn flush_trailing_title_marks(
-    splitter: &mut RunSplitter,
-    cursor: &mut InlineCursor<'_>,
-    pos: u32,
-) -> u32 {
-    flush_trailing_title_marks_with_storage(splitter, cursor, pos, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
-}
-
 fn flush_trailing_title_marks_with_storage<S: crate::storage::Storage>(
     splitter: &mut RunSplitter,
     cursor: &mut InlineCursor<'_>,
@@ -3641,6 +3304,7 @@ where
     Ok(pos)
 }
 
+#[cfg(test)]
 fn render_control_slot(out: &mut String, control: &Control, ctx: &mut SerializeContext) {
     render_control_slot_with_storage(out, control, ctx, &crate::storage::Unbounded)
         .expect("unbounded run XML")
@@ -3986,12 +3650,6 @@ fn warn_if_unrepresentable_in_hwpx(control: &Control) {
     }
 }
 
-/// 덧말(Ruby) `<hp:dutmal>` 직렬화 (#1587). `parse_dutmal` 의 역매핑.
-/// 속성 순서는 한컴 실측(posType szRatio option styleIDRef align)을 따른다.
-fn render_dutmal(r: &Ruby) -> String {
-    render_dutmal_with_storage(r, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn render_dutmal_with_storage<S: crate::storage::Storage>(
     r: &Ruby,
     storage: &S,
@@ -4089,12 +3747,6 @@ fn generated_field_parameters(field: &Field) -> Option<String> {
         1 + usize::from(!property.is_empty()),
         xml_escape(&field.command),
     ))
-}
-
-/// 셀·글상자 subList 인라인 `<hp:ctrl><hp:colPr .../></hp:ctrl>` (#1379 3단계).
-/// `parse_col_pr` / `parse_col_line` / `parse_col_sz`(parser/hwpx/section.rs)의 역매핑.
-fn render_col_pr_ctrl(cd: &ColumnDef) -> String {
-    render_col_pr_ctrl_with_storage(cd, &crate::storage::Unbounded).expect("unbounded section XML")
 }
 
 fn render_col_pr_ctrl_with_storage<S: crate::storage::Storage>(
@@ -4210,13 +3862,6 @@ fn line_width_mm(w: u8) -> &'static str {
     }
 }
 
-/// `<hp:compose>` 글자겹침(CharOverlap) — `<hp:run>` 직접 자식 (<hp:ctrl> 비포장).
-/// `parse_compose`(parser/hwpx/section.rs)의 역매핑. charPr 목록은 미설정(u32::MAX)
-/// 항목 포함 원본 그대로 방출한다 (ID 참조 등록 비대상).
-fn render_compose(co: &CharOverlap) -> String {
-    render_compose_with_storage(co, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn render_compose_with_storage<S: crate::storage::Storage>(
     co: &CharOverlap,
     storage: &S,
@@ -4277,11 +3922,6 @@ where
     Ok(out)
 }
 
-/// 장식 문자(userChar/prefixChar/suffixChar)용 속성값. '\0'(미설정)은 빈 문자열.
-fn ctrl_char_attr(c: char) -> String {
-    ctrl_char_attr_with_storage(c, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn ctrl_char_attr_with_storage<S: crate::storage::Storage>(
     c: char,
     storage: &S,
@@ -4294,12 +3934,6 @@ where
     } else {
         xml_escape_with_storage(&xml_value(storage, c)?, storage)?
     })
-}
-
-/// `<hp:ctrl><hp:autoNum num=".." numType=".."><hp:autoNumFormat .../></hp:autoNum></hp:ctrl>`
-/// 자동 번호(AutoNumber) 컨트롤. format은 pageNum formatType과 동일한 코드→문자열 매핑.
-fn render_autonum(an: &AutoNumber) -> String {
-    render_autonum_with_storage(an, &crate::storage::Unbounded).expect("unbounded object XML")
 }
 
 fn render_autonum_with_storage<S: crate::storage::Storage>(
@@ -4340,18 +3974,6 @@ fn apply_page_type_to_str(a: HeaderFooterApply) -> &'static str {
         HeaderFooterApply::Even => "EVEN",
         HeaderFooterApply::Odd => "ODD",
     }
-}
-
-/// `<hp:ctrl><hp:{header|footer} applyPageType=".."><hp:subList ...>문단들</hp:subList>...`
-/// 머리말/꼬리말은 중첩 문단(subList)을 가진다 — render_note_sublist와 동일한 문단 직렬화
-/// 경로(render_paragraph_parts)를 쓰되, subList 텍스트 영역 속성은 IR 보존값을 사용한다.
-fn render_header_footer(
-    tag: &str,
-    h: HeaderFooterFields<'_>,
-    ctx: &mut SerializeContext,
-) -> String {
-    render_header_footer_with_storage(tag, h, ctx, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
 }
 
 fn render_header_footer_with_storage<S: crate::storage::Storage>(
@@ -4436,10 +4058,6 @@ fn hwpx_header_footer_id(raw_ctrl_extra: &[u8]) -> u32 {
         .unwrap_or(0)
 }
 
-fn render_header(h: &Header, ctx: &mut SerializeContext) -> String {
-    render_header_with_storage(h, ctx, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn render_header_with_storage<S: crate::storage::Storage>(
     h: &Header,
     ctx: &mut SerializeContext,
@@ -4465,10 +4083,6 @@ where
     )
 }
 
-fn render_footer(f: &Footer, ctx: &mut SerializeContext) -> String {
-    render_footer_with_storage(f, ctx, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn render_footer_with_storage<S: crate::storage::Storage>(
     f: &Footer,
     ctx: &mut SerializeContext,
@@ -4492,12 +4106,6 @@ where
         ctx,
         storage,
     )
-}
-
-/// `<hp:ctrl><hp:pageHiding .../></hp:ctrl>` — 감추기(PageHide) 컨트롤.
-/// `parse_page_hiding_attrs`의 역매핑. bool → "0"/"1" (한컴 정합).
-fn render_page_hiding(ph: &PageHide) -> String {
-    render_page_hiding_with_storage(ph, &crate::storage::Unbounded).expect("unbounded object XML")
 }
 
 fn render_page_hiding_with_storage<S: crate::storage::Storage>(
@@ -4549,6 +4157,7 @@ fn page_num_format_to_str(fmt: u8) -> &'static str {
 }
 
 /// `<hp:ctrl><hp:pageNum .../></hp:ctrl>` — 쪽 번호 위치(PageNumberPos) 컨트롤.
+#[cfg(test)]
 fn render_page_num(pn: &PageNumberPos) -> String {
     render_page_num_with_storage(pn, &crate::storage::Unbounded).expect("unbounded object XML")
 }
@@ -4594,11 +4203,6 @@ fn auto_number_type_to_str(t: AutoNumberType) -> &'static str {
         AutoNumberType::Equation => "EQUATION",
         AutoNumberType::TotalPage => "TOTAL_PAGE",
     }
-}
-
-/// `<hp:ctrl><hp:newNum .../></hp:ctrl>` — 새 번호 지정(NewNumber) 컨트롤.
-fn render_new_num(nn: &NewNumber) -> String {
-    render_new_num_with_storage(nn, &crate::storage::Unbounded).expect("unbounded object XML")
 }
 
 fn render_new_num_with_storage<S: crate::storage::Storage>(
@@ -4649,17 +4253,7 @@ where
     })
 }
 
-fn writer_to_string<F>(f: F) -> Result<String, SerializeError>
-where
-    F: FnOnce(&mut Writer<Vec<u8>>) -> Result<(), SerializeError>,
-{
-    let mut writer = Writer::new(Vec::new());
-    f(&mut writer)?;
-    let bytes = writer.into_inner();
-    String::from_utf8(bytes)
-        .map_err(|e| SerializeError::XmlError(format!("invalid UTF-8 from XML writer: {e}")))
-}
-
+#[cfg(test)]
 fn render_shape(shape: &ShapeObject, ctx: &mut SerializeContext) -> String {
     render_shape_with_storage(shape, ctx, &crate::storage::Unbounded).expect("unbounded object XML")
 }
@@ -4895,23 +4489,6 @@ where
     )
 }
 
-/// [#4676] `CurveShape` 의 점 목록을 OWPML `<hp:seg>` 체인으로 방출한다.
-///
-/// 한글은 `<hp:curve>` 안의 `<hc:pt>` 나열을 만나면 여는 도중 죽는다(COM RPC 0x800706BE,
-/// 10k 오라클 스윕에서 크래시 산출물 다수의 공통 원인). 한컴 원본은 언제나 seg 를 쓴다:
-///
-/// ```xml
-/// <hp:seg type="CURVE" x1="0" y1="1680" x2="10440" y2="0"/>
-/// <hp:seg type="LINE"  x1="10440" y1="0" x2="20940" y2="1800"/>
-/// ```
-///
-/// `segment_types[i]`는 인접한 두 점 사이의 구간 종류(0: 직선, 1: 곡선)다.
-/// HWP5와 HWPX가 같은 점 체인을 보존하며, 비어 있으면 기존 한글 호환 CURVE로 방출한다.
-fn curve_segs_xml(points: &[crate::model::Point], segment_types: &[u8]) -> String {
-    curve_segs_xml_with_storage(points, segment_types, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
-}
-
 fn curve_segs_xml_with_storage<S: crate::storage::Storage>(
     points: &[crate::model::Point],
     segment_types: &[u8],
@@ -4952,6 +4529,7 @@ fn arc_type_hwpx_str(arc_type: u8) -> &'static str {
     }
 }
 
+#[cfg(test)]
 fn render_common_shape_xml(
     tag: &str,
     c: &CommonObjAttr,
@@ -5170,22 +4748,6 @@ struct NoteAttrs {
     inst_id: u32,
 }
 
-/// [#2716] 각주/미주 ctrl 속성 문자열.
-///
-/// 한컴 저장본 실측 계약(samples 16파일 · note 828개, 3-09월_교육_통합_2023 의 HWP5/HWPX
-/// 쌍 46개 필드 단위 전수 대조 일치):
-/// - `number` / `suffixChar` / `instId` 는 항상 존재(828/828)
-/// - `prefixChar` 는 `before_decoration_letter != 0` 일 때만 존재(598/828)
-/// - `flag`(= HWP5 `numberShape`) 는 `number_shape != 0` 일 때만 존재(27/828)
-/// - 속성 순서는 `flag → number → prefixChar → suffixChar → instId`
-///
-/// `suffixChar` 를 생략하면 파서(`parse_ctrl_footnote`)가 기본값 `0x0029` `)` 를 넣어
-/// 닫는 장식이 없는(0) 각주가 오염된다 — HWP5 직렬화기가 `serializer/control.rs` 에서
-/// 같은 이유로 고친 문제이므로 0 이어도 항상 방출한다.
-fn render_note_attrs(attrs: &NoteAttrs) -> String {
-    render_note_attrs_with_storage(attrs, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn render_note_attrs_with_storage<S: crate::storage::Storage>(
     attrs: &NoteAttrs,
     storage: &S,
@@ -5269,16 +4831,6 @@ fn height_criterion_str(c: SizeCriterion) -> &'static str {
     }
 }
 
-fn render_note_sublist(
-    tag: &str,
-    attrs: NoteAttrs,
-    paragraphs: &[Paragraph],
-    ctx: &mut SerializeContext,
-) -> String {
-    render_note_sublist_with_storage(tag, attrs, paragraphs, ctx, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
-}
-
 fn render_note_sublist_with_storage<S: crate::storage::Storage>(
     tag: &str,
     attrs: NoteAttrs,
@@ -5326,16 +4878,6 @@ where
     Ok(out)
 }
 
-/// 숨은 설명(`<hp:hiddenComment>`) — 스키마상 `subList` 하나만 갖는다
-/// (ParaList XML schema.xml:217-224). 각주와 달리 속성이 없다.
-fn render_hidden_comment(
-    hc: &crate::model::control::HiddenComment,
-    ctx: &mut SerializeContext,
-) -> String {
-    render_hidden_comment_with_storage(hc, ctx, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
-}
-
 fn render_hidden_comment_with_storage<S: crate::storage::Storage>(
     hc: &crate::model::control::HiddenComment,
     ctx: &mut SerializeContext,
@@ -5373,11 +4915,6 @@ where
     Ok(out)
 }
 
-fn render_footnote(note: &Footnote, ctx: &mut SerializeContext) -> String {
-    render_footnote_with_storage(note, ctx, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
-}
-
 fn render_footnote_with_storage<S: crate::storage::Storage>(
     note: &Footnote,
     ctx: &mut SerializeContext,
@@ -5402,11 +4939,6 @@ where
         ctx,
         storage,
     )
-}
-
-fn render_endnote(note: &Endnote, ctx: &mut SerializeContext) -> String {
-    render_endnote_with_storage(note, ctx, &crate::storage::Unbounded)
-        .expect("unbounded object XML")
 }
 
 fn render_endnote_with_storage<S: crate::storage::Storage>(
@@ -5434,6 +4966,7 @@ where
     )
 }
 
+#[cfg(test)]
 fn render_equation(eq: &Equation) -> String {
     render_equation_with_storage(
         eq,
@@ -5553,10 +5086,6 @@ fn char_utf16_width(c: char) -> u32 {
     }
 }
 
-fn color_ref_to_hwpx(color: u32) -> String {
-    color_ref_to_hwpx_with_storage(color, &crate::storage::Unbounded).expect("unbounded object XML")
-}
-
 fn color_ref_to_hwpx_with_storage<S: crate::storage::Storage>(
     color: u32,
     storage: &S,
@@ -5625,18 +5154,6 @@ fn horz_align_to_hwpx(align: HorzAlign) -> &'static str {
     }
 }
 
-/// IR의 `line_segs` 를 그대로 XML로 직렬화 (9개 필드 전부 IR 값 사용).
-///
-/// rhwp 는 자신의 문서에서 비표준 lineseg 를 **새로 생산하지 않는다**.
-/// 원본 한컴 파일의 lineseg 값이 파서에 의해 `Paragraph.line_segs` 에 담겼다면,
-/// 저장 시 그 값을 훼손 없이 보존한다.
-/// [#5847] `vpos_override` 가 있으면 각 줄의 `vertpos` 를 그 값(원본 쪽-상대
-/// 좌표 스냅샷)으로 낸다 — reflow 재계산이 덮어쓴 IR 값 대신.
-fn render_lineseg_array_from_ir(segs: &[LineSeg], vpos_override: Option<&[i32]>) -> String {
-    render_lineseg_array_from_ir_with_storage(segs, vpos_override, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
-}
-
 fn render_lineseg_array_from_ir_with_storage<S: crate::storage::Storage>(
     segs: &[LineSeg],
     vpos_override: Option<&[i32]>,
@@ -5658,12 +5175,6 @@ where
             .map_err(xml_error)?;
     }
     Ok(out)
-}
-
-/// `<hp:lineseg>` 한 줄 — `textpos` 만 호출부가 정하고 나머지 8필드는 IR 값 그대로.
-fn render_one_lineseg(seg: &LineSeg, text_start: u32, vertical_pos: i32) -> String {
-    render_one_lineseg_with_storage(seg, text_start, vertical_pos, &crate::storage::Unbounded)
-        .expect("unbounded run XML")
 }
 
 fn render_one_lineseg_with_storage<S: crate::storage::Storage>(
@@ -5720,10 +5231,6 @@ fn next_vert_cursor_from_ir(
     }
 }
 
-fn flush_buf(t_xml: &mut String, buf: &mut String) {
-    flush_buf_with_storage(t_xml, buf, &crate::storage::Unbounded).expect("unbounded run XML")
-}
-
 fn flush_buf_with_storage<S: crate::storage::Storage>(
     t_xml: &mut String,
     buf: &mut String,
@@ -5740,14 +5247,6 @@ where
     }
 
     Ok(())
-}
-
-/// 템플릿의 첫 `<hp:linesegarray>...</hp:linesegarray>` **요소 전체**를
-/// `new_element` 로 치환한다. `new_element` 가 빈 문자열이면 요소가 제거된다
-/// (#1380 — line_segs 빈 문단의 linesegarray 방출 생략).
-fn replace_first_linesegs(xml: &str, new_element: &str) -> String {
-    replace_first_linesegs_with_storage(xml, new_element, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn replace_first_linesegs_with_storage<S: crate::storage::Storage>(
@@ -5782,6 +5281,7 @@ where
 /// 종전엔 템플릿 고정 여백(left/right=8504 등)이 그대로 출력되어 원본 여백이
 /// 변형됐다 (samples/hwpx 전수 51/74 섹션 영향, 본문 +56.7px 시프트·페이지 수 변동).
 /// gutterType ↔ binding 매핑은 parser/hwpx/section.rs `parse_page_pr` 의 역매핑.
+#[cfg(test)]
 fn replace_page_pr(xml: &str, page_def: &crate::model::page::PageDef) -> String {
     replace_page_pr_with_storage(xml, page_def, &crate::storage::Unbounded)
         .expect("unbounded section XML")
@@ -5846,21 +5346,6 @@ where
     })
 }
 
-/// 템플릿의 3개 `pageBorderFill`(BOTH/EVEN/ODD, 하드코딩 borderFillIDRef="1") 을 IR 값으로
-/// 치환한다. 누락 시 문서의 실제 쪽 테두리가 소실된다. 파서는 `type` 속성 값을 기준으로
-/// `page_border_fill`(BOTH) / `extra_page_border_fills`(EVEN/ODD) 슬롯을 배정한다(#2885).
-///
-/// `extra_page_border_fills` 에 실제 EVEN/ODD 데이터가 없는 경우(절대다수 — 실제 한컴
-/// 문서는 `pageBorderFill` 을 1개(BOTH)만 갖는다) `page_border_fill` 값을 그대로 복제해
-/// EVEN/ODD 자리를 채우면, 원본에 없던 요소가 왕복 후 생겨나고 그 값(=BOTH 복제본)이
-/// 재파싱 시 `extra_page_border_fills` 로 다시 흡수되어 존재하지 않던 필드가 왕복마다
-/// 늘어난다(#2896 CI 발견 — IR 필드 스윕 baseline 발산). 대신 그 자리는 템플릿에서
-/// 통째로 제거해 원본 문서 구조(단일 BOTH)를 보존한다.
-fn replace_page_border_fill(xml: &str, sec_def: &crate::model::document::SectionDef) -> String {
-    replace_page_border_fill_with_storage(xml, sec_def, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
-}
-
 fn replace_page_border_fill_with_storage<S: crate::storage::Storage>(
     xml: &str,
     sec_def: &crate::model::document::SectionDef,
@@ -5895,13 +5380,6 @@ where
         // 미일치 시 원본 유지(회귀 방지) — replace_page_pr 패턴과 동형.
     }
     Ok(out)
-}
-
-/// 단일 `pageBorderFill` 요소를 IR 에서 재구성한다. attr 비트 → textBorder/fillArea/
-/// headerInside/footerInside (parser `page_border_fill_attr` 의 역).
-fn render_page_border_fill(ty: &str, pbf: &crate::model::page::PageBorderFill) -> String {
-    render_page_border_fill_with_storage(ty, pbf, &crate::storage::Unbounded)
-        .expect("unbounded section XML")
 }
 
 fn render_page_border_fill_with_storage<S: crate::storage::Storage>(

@@ -9,10 +9,14 @@
 // Original code copyright 2014 Foxit Software Inc. http://www.foxitsoftware.com
 // The source license is preserved in licenses/pdfium/LICENSE.
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 const ONE: u32 = 1 << 16;
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 const MAX_PIXELS: usize = 32 * 1024 * 1024;
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 const MAX_DIMENSION: u32 = 8192;
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) struct DeviceRaster {
     pub left: i32,
     pub top: i32,
@@ -21,11 +25,13 @@ pub(crate) struct DeviceRaster {
     pub rgba: Vec<u8>,
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 struct Weight {
     first: usize,
     values: Vec<u32>,
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 fn weights(source: u32, destination: u32, bilinear: bool) -> Option<Vec<Weight>> {
     if source == 0 || destination == 0 {
         return None;
@@ -78,6 +84,7 @@ fn weights(source: u32, destination: u32, bilinear: bool) -> Option<Vec<Weight>>
 /// 이미 최종 장치 변환을 적용한 사각형을 실제 페이지 bitmap 격자에 대응시킨다.
 /// 출력 버퍼의 크기 올림은 물리 배율이 아니다. 변환된 좌표를 다시 늘리지 않는다.
 /// 부분 창 재생에서도 같은 장치 격자를 유지한다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn rasterize(
     rgba: &[u8],
     source: (u32, u32),
@@ -119,6 +126,7 @@ pub(crate) fn rasterize(
 }
 
 /// 불투명 전체 원본의 장치 표본. alpha·crop·회전은 별도 계약이다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn resample_opaque_rgba(
     source: &[u8],
     (width, height): (u32, u32),

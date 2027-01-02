@@ -40,7 +40,6 @@ struct Variant {
 
 #[derive(Debug, Default, Clone)]
 struct PatchCounts {
-    border_fills_seen: usize,
     target_border_fills: usize,
     attr_patches: usize,
     payload_patches: usize,
@@ -60,7 +59,6 @@ struct RecordMeta {
     tag: u16,
     level: u16,
     size: usize,
-    offset: usize,
     data_offset: usize,
 }
 
@@ -295,7 +293,6 @@ fn patch_doc_info(
     let generated_border_fills = border_fill_record_indices(&generated_records);
     let mut out = generated_raw.to_vec();
     let mut counts = PatchCounts {
-        border_fills_seen: generated_border_fills.len(),
         ..PatchCounts::default()
     };
 
@@ -498,7 +495,6 @@ fn parse_records(data: &[u8]) -> Vec<RecordMeta> {
             tag,
             level,
             size,
-            offset: pos,
             data_offset,
         });
         pos = data_offset + size;

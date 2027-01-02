@@ -58,8 +58,7 @@ pub(super) struct Kept {
     answer: Answer,
     /// The answers that the units of a cell were made from. They live as long as these units, so that the next edit in
     /// the cell finds them, also when many passes did not ask for them.
-    #[allow(dead_code)]
-    parts: Vec<Arc<Kept>>,
+    _parts: Vec<Arc<Kept>>,
     /// State of the tables that measuring changed, by their place in `KnownTable::tables`.
     left_behind: Vec<(usize, TableState)>,
     declared_trust_allowed: bool,
@@ -1106,7 +1105,7 @@ impl LayoutEngine {
         }
         let kept = Arc::new(Kept {
             answer,
-            parts,
+            _parts: parts,
             left_behind,
             declared_trust_allowed: self.declared_trust_allowed.get(),
         });

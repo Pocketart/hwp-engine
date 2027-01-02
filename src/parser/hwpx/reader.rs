@@ -61,6 +61,7 @@ pub const MAX_BINDATA_SIZE: usize = 512 * 1024 * 1024; // 512 MB
 ///
 /// `Read::take(max + 1)`을 사용해 오버플로를 감지하되, 버퍼는 실제 읽은
 /// 크기 + 1 이상으로 자라지 않는다.
+#[cfg(test)]
 fn read_limited<R: Read>(reader: &mut R, max: usize) -> io::Result<Vec<u8>> {
     read_limited_accounted(reader, max, &mut 0)
 }

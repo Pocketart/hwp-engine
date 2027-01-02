@@ -2560,10 +2560,6 @@ impl PageLayoutContext {
         self.horizontal_shaping_sidecars.len()
     }
 
-    pub(crate) fn horizontal_shaping_sidecar_registry_generation(&self) -> Option<u64> {
-        self.horizontal_shaping_sidecars.registry_generation()
-    }
-
     pub(crate) fn vertical_shaping_sidecar(
         &self,
         node_id: NodeId,
@@ -2573,10 +2569,6 @@ impl PageLayoutContext {
 
     pub(crate) fn vertical_shaping_sidecar_count(&self) -> usize {
         self.vertical_shaping_sidecars.len()
-    }
-
-    pub(crate) fn vertical_shaping_sidecar_registry_generation(&self) -> Option<u64> {
-        self.vertical_shaping_sidecars.registry_generation()
     }
 }
 

@@ -23,13 +23,6 @@ pub(crate) struct GeneratedFontRuleProjection {
     pub(crate) metric_entry_ids: &'static [&'static str],
 }
 
-pub(crate) const FONT_RULE_LAYOUT_NAME_SCHEMA_VERSION: &str =
-    crate::schema_registry::FONT_RULE_PROJECTION_SCHEMA_VERSION;
-pub(crate) const FONT_RULE_LAYOUT_NAME_INPUT_SHA256: &str =
-    "5ee6922694ed1f814e108c4e166dc8c084dace57e834ffbb489f7f4738ff544e";
-pub(crate) const FONT_RULE_LAYOUT_NAME_PROJECTION_SHA256: &str =
-    "749f9cefc71c00116a80b475324d8abbf2a0d43ad3709a5a45f813f50a642c1f";
-
 pub(crate) static FONT_RULE_LAYOUT_NAME_RULES: &[GeneratedFontRuleProjection] = &[
     GeneratedFontRuleProjection {
         rule_id: "rule.rust-style-resolution.fc3aabaf8bef3e4397ee",

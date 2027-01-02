@@ -31,10 +31,12 @@ fn script(text: &str) -> Option<u32> {
     }
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 fn is_stacked_script_base(ch: char) -> bool {
     matches!(ch, '\u{0f40}'..='\u{0f6c}' | '\u{1000}'..='\u{1021}')
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn is_single_stacked_script_base(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(is_stacked_script_base) && chars.next().is_none()
@@ -77,6 +79,7 @@ pub(crate) fn coalesce(clusters: Vec<(usize, String)>) -> Vec<(usize, String)> {
     result
 }
 
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn is_contextual(text: &str) -> bool {
     let mut chars = text.chars();
     script(text).is_some()

@@ -22,7 +22,7 @@ use crate::model::{
     },
     table::{Cell, Table, TablePageBreak, VerticalAlign},
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Source spans refer to document IDs, but glyph fitting only reads this page's

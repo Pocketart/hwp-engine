@@ -97,17 +97,6 @@ fn try_place_reflowed_table_rows_with_storage<S: crate::storage::Storage>(
     Ok(true)
 }
 
-pub(in crate::renderer::typeset) fn place(
-    engine: &TypesetEngine,
-    st: &mut TypesetState,
-    input: TableParagraphInput<'_>,
-) {
-    match place_with_storage(engine, st, input, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(in crate::renderer::typeset) fn place_with_storage<S: crate::storage::Storage>(
     engine: &TypesetEngine,
     st: &mut TypesetState,
@@ -196,7 +185,6 @@ fn place_controls_with_storage<S: crate::storage::Storage>(
         composed,
         styles,
         Some(host_col_w),
-        styles.hwp3_variant,
         false,
         storage,
     )?;

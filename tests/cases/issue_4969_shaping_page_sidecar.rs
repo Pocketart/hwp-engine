@@ -1,5 +1,14 @@
 //! Issue #4969 W10-Q2-D0: page-local shaping decisions are bounded and unpublished.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "../../src/renderer/kerning.rs"]
 mod kerning;
 #[path = "../../src/renderer/shaping.rs"]

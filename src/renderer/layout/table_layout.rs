@@ -66,11 +66,10 @@ mod stored_zero_origin;
 mod straddle_continuation;
 mod tac_host_end;
 pub(crate) use stored_zero_origin::SavedZeroOriginWitness;
-pub(super) mod unit_diagnostics;
 mod wrapper_cell_viewport;
 pub(super) use stored_nested_host_flow::StoredNestedHostFlow;
 
-use super::super::composer::{compose_paragraph, ComposedLine, ComposedParagraph};
+use super::super::composer::{ComposedLine, ComposedParagraph};
 use super::super::height_measurer::{
     fit_measured_table_declared_tail_to_declared_height,
     fit_measured_table_nested_tail_to_declared_height,
@@ -91,7 +90,7 @@ use super::super::style_resolver::{ResolvedBorderStyle, ResolvedStyleSet};
 use crate::model::bin_data::BinDataContent;
 use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
-use crate::model::style::{Alignment, BorderLine, CenterLine};
+use crate::model::style::{Alignment, CenterLine};
 use crate::model::table::{TablePageBreak, VerticalAlign};
 use crate::renderer::float_placement::{
     floating_cell_object, original_hwpx_column_rowbreak_equal_outer_margin_hu, signed_hwpunit,
@@ -376,14 +375,13 @@ fn stored_layout_relocated_empty_rowbreak_picture_resets_offset(
 }
 
 use super::super::composer::effective_text_for_metrics;
-use super::super::{hwpunit_to_px, ShapeStyle};
+use super::super::hwpunit_to_px;
 use super::border_rendering::{
     apply_table_border_overrides, build_row_col_x, collect_cell_borders,
     create_table_border_line_nodes, mark_cell_span_interior_covered, render_cell_diagonal,
     render_edge_borders, render_spaced_cell_borders, render_transparent_borders,
 };
 use super::text_measurement::{estimate_text_width, resolved_to_text_style};
-use super::utils::find_bin_data_bytes;
 use super::{para_has_visible_text, CellContext, CellPathEntry, LayoutEngine};
 
 // 표 수평 정렬: model::shape 타입 사용
@@ -1845,10 +1843,6 @@ fn cell_span_has_cellzone_diagonal(
     })
 }
 
-fn border_style_has_center_line(bs: &ResolvedBorderStyle) -> bool {
-    bs.center_line != CenterLine::None && bs.diagonal.diagonal_type != 0
-}
-
 fn table_grid_cell_has_own_diagonal(
     table: &crate::model::table::Table,
     styles: &ResolvedStyleSet,
@@ -2562,7 +2556,6 @@ struct HorizontalCellVars {
     /// The units of a merged cell that are in the rows of this page, if the page does not show all of them.
     cut_of_rows: Option<(usize, usize)>,
     r: usize,
-    cell_y: f64,
     cell_h: f64,
     content_cell_y: f64,
     pad_top: f64,
@@ -4844,7 +4837,7 @@ impl LayoutEngine {
 
         // A part of a table in a cell: move row_y, so that only the visible rows show.
         let mut last_row_is_cut = false;
-        let (row_y_shift, split_row_range, split_y_offset) = if let Some(split) = nested_split {
+        let (split_row_range, split_y_offset) = if let Some(split) = nested_split {
             let sr = split.start_row.min(row_count);
             let er = split.end_row.min(row_count);
             let shift = row_y[sr];
@@ -4876,9 +4869,9 @@ impl LayoutEngine {
                 row_y[i] = cap_y;
             }
             // start_row 내부 오프셋: 이미 이전 페이지에 표시된 부분만큼 위로 올림
-            (shift, Some((sr, er)), split.offset_within_start)
+            (Some((sr, er)), split.offset_within_start)
         } else {
-            (0.0, None, 0.0)
+            (None, 0.0)
         };
         // [#3658] The last part keeps the lines below the end of a cell.
         let split_terminal = nested_split.is_some_and(|s| s.terminal);
@@ -5318,7 +5311,6 @@ impl LayoutEngine {
             &mut v_span_covered,
             split_row_range,
             &repeated_headers.rows,
-            row_y_shift,
             split_y_offset,
             scalar_single_row_continuation,
             scalar_single_row_continuation_offset,
@@ -7068,26 +7060,6 @@ impl LayoutEngine {
             && target_row_sum >= declared_row_sum * Self::STALE_COMMON_HEIGHT_FACTOR
     }
 
-    /// 셀 문단들의 콘텐츠 높이 합산 (spacing + line_height + line_spacing)
-    pub(crate) fn calc_cell_paragraphs_content_height(
-        &self,
-        parent: &crate::model::table::Table,
-        paragraphs: &[Paragraph],
-        styles: &ResolvedStyleSet,
-        cell_inner_width_px: f64,
-        // 칸의 "한 줄로 입력"(SQUEEZE). 배치와 같은 저장 줄 판정을 쓴다.
-        line_wrap_squeeze: bool,
-    ) -> f64 {
-        let (line_based, object_based) = self.calc_cell_paragraphs_content_parts(
-            parent,
-            paragraphs,
-            styles,
-            cell_inner_width_px,
-            line_wrap_squeeze,
-        );
-        line_based.max(object_based)
-    }
-
     /// [Task #2211] 셀 콘텐츠 높이를 (줄 기반, 개체 기반)으로 분리 반환.
     /// 행 성장 판정에서 저장 LINE_SEG 줄 흐름은 pad 미가산, 개체(중첩 표·
     /// TopAndBottom flow·Square bottom) 지오메트리는 pad 가산이 한컴 정합 —
@@ -8458,12 +8430,6 @@ impl LayoutEngine {
                                 && y_start <= body_bottom + table_height + 0.5
                                 && y_start + table_height <= page_h_approx + 0.5))
                     {
-                        if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
-                            eprintln!(
-                                "DBG5699_J3 bodybottom-clamp release: clamped={clamped:.1} < y_start={y_start:.1}, keep pushed={:.1}",
-                                pushed.max(min_y)
-                            );
-                        }
                         pushed.max(min_y)
                     } else {
                         clamped
@@ -8529,7 +8495,6 @@ impl LayoutEngine {
             first_para,
             cut_of_rows,
             r,
-            cell_y,
             cell_h,
             content_cell_y,
             pad_top,
@@ -8555,6 +8520,7 @@ impl LayoutEngine {
             force_source_start_cut,
             preserve_source_cut_origin,
             split_terminal,
+            ..
         } = v;
         let stored_empty_picture_frame = (row_filter.is_none() && !single_row_fragment)
             .then(|| self.stored_empty_picture_cell_frame(cell, table, styles))
@@ -8890,20 +8856,6 @@ impl LayoutEngine {
             let use_saved_cell_para_vpos = use_top_vpos_anchor
                 || trust_stored_cell_flow
                 || has_initial_tac_shape_host(&cell.paragraphs);
-            if crate::diagnostics::env::var("RHWP_DIAG_CELL_ANCHOR").is_ok_and(|filter| {
-                filter == "all"
-                    || filter
-                        .split(',')
-                        .any(|id| id.parse::<u32>() == Ok(table.common.instance_id))
-            }) {
-                eprintln!("CELL_ANCHOR id={} cp={cp_idx} current={para_y} inner={inner_height} source={:?} rows={}/{} restart={local_vpos_restart_seen} anchor={has_stored_para_anchor} saved={use_saved_cell_para_vpos} single_column={} block_flow={stored_block_flow} frame_reflowed={}", table.common.instance_id, para.line_segs.first().map(|line| line.vertical_pos), composed.lines.len(), para.line_segs.len(), single_column_flow.is_some(), self.render_normalization.borrow().cell_frame_reflowed(table, cell));
-            }
-            if crate::diagnostics::env::var("RHWP_DIAG_5601B").is_ok() && trust_stored_cell_flow {
-                eprintln!(
-                    "DIAG5601B cp={cp_idx} use={use_saved_cell_para_vpos} anchor={has_stored_para_anchor} restart={local_vpos_restart_seen} para_y_in={para_y:.1} first_vpos={:?}",
-                    para.line_segs.first().map(|s| s.vertical_pos)
-                );
-            }
             let stored_before_visible_host =
                 (start_line == 0 && end_line >= 1 && composed.lines.len() == para.line_segs.len())
                     .then(|| self.stored_nested_before_visible_host(table, cell, cp_idx, styles))
@@ -9278,7 +9230,6 @@ impl LayoutEngine {
                     Some(bin_data_content),
                     stored_square_picture_wrap_anchor.as_ref(),
                     false,
-                    false,
                     (picture_closing_line.is_some()
                         || crate::renderer::cell_paragraph_spacing::nested_closing_line_fills_frame(
                             table, cell, cp_idx, styles, self.dpi,
@@ -9435,7 +9386,6 @@ impl LayoutEngine {
                         Some(para),
                         Some(bin_data_content),
                         stored_square_picture_wrap_anchor.as_ref(),
-                        false,
                         false,
                         None,
                         stored_text_origin,
@@ -9878,18 +9828,6 @@ impl LayoutEngine {
                                     }
                                 }
                                 let picture_y = tac_img_y + baseline_offset;
-                                if crate::diagnostics::env::var("RHWP_6313_DBG").is_ok()
-                                    && tac_img_y > 700.0
-                                {
-                                    let segs: Vec<(i32, i32)> = para
-                                        .line_segs
-                                        .iter()
-                                        .map(|s| (s.vertical_pos, s.line_height))
-                                        .collect();
-                                    eprintln!(
-                                        "[6313] tac_img_y={tac_img_y:.1} pybc={para_y_before_compose:.1} target_line={target_line} cur={current_tac_line} pic_h={pic_h:.1} segs={segs:?}",
-                                    );
-                                }
                                 let pic_area = LayoutRect {
                                     x: inline_x,
                                     y: picture_y,
@@ -10211,7 +10149,6 @@ content_cell_y + pad_top + match cell.vertical_align {
     crate::model::table::VerticalAlign::Center => slack / 2.0,
     crate::model::table::VerticalAlign::Bottom => slack,
 } }
-
                             } else if fragment_owned_square_flow {
                                 // 현재 조각이 소유한 원점에 측정과 같은 흐름 앞 공간을 더한다.
                                 // 이전 쪽의 음수 offset은 공통 판정이 제거하지만 원본의
@@ -10623,13 +10560,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                                     pic_y
                                 }
                             };
-                            if crate::diagnostics::env::var("RHWP_6313_DBG").is_ok()
-                                && pic_y > 700.0
-                            {
-                                eprintln!(
-                                    "[6313B] pic_y={pic_y:.1} pic_h={pic_h:.1} pic_x={pic_x:.1}"
-                                );
-                            }
                             // 겹침 허용 안 함인 어울림 그림은 같은 문단의 앞 그림과 겹치면 그 아래로
                             // 내려 놓는다(한컴: 그림 높이 간격으로 차례로 아래에 쌓임).
                             let pic_y = no_overlap_placer.place(
@@ -12439,7 +12369,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         v_span_covered: &mut [Vec<bool>],
         row_filter: Option<(usize, usize)>,
         repeated_header_rows: &[usize],
-        row_y_shift: f64,
         split_y_offset: f64,
         scalar_single_row_continuation: bool,
         single_row_continuation_offset: Option<f64>,
@@ -13545,7 +13474,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                         first_para: fragment_para_range.map_or(0, |(start, _)| start),
                         cut_of_rows,
                         r,
-                        cell_y,
                         cell_h,
                         content_cell_y,
                         pad_top,
@@ -13663,23 +13591,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         if !independent_border_nodes.is_empty() {
             table_node.children.extend(independent_border_nodes);
         }
-    }
-
-    pub(crate) fn calc_cell_controls_height(
-        &self,
-        cell: &crate::model::table::Cell,
-        styles: &ResolvedStyleSet,
-    ) -> f64 {
-        let measurer = super::super::height_measurer::HeightMeasurer::new(self.dpi)
-            .with_hwp3_variant(self.profile.get().hwp3_layout())
-            .with_stored_geometry_policy(self.profile.get().stored_geometry_policy())
-            .with_native_hwp5(self.profile.get().hwp5_stored_pagination_layout())
-            .with_hwpx_stored_layout(self.profile.get().hwpx_stored_layout())
-            .with_render_normalization(self.render_normalization_overlay());
-        if let Some(spacing) = self.section_column_spacing_hu.get() {
-            measurer.set_section_column_spacing_hu(spacing);
-        }
-        measurer.cell_controls_height(&cell.paragraphs, styles, 0, 0.0)
     }
 
     /// 중첩 표의 총 높이를 계산한다 (행 높이 합 + cell_spacing).
@@ -14311,416 +14222,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             .fold(0.0f64, f64::max)
     }
 
-    /// 셀의 content_offset 이후 실제 남은 콘텐츠 높이를 계산한다.
-    /// MeasuredCell과 동일한 높이 로직을 사용한다 (pagination 엔진이 MeasuredCell 기준으로
-    /// content_offset을 산출하므로 동일 기준이어야 함).
-    pub(crate) fn calc_cell_remaining_content_height(
-        &self,
-        cell: &crate::model::table::Cell,
-        styles: &ResolvedStyleSet,
-        content_offset: f64,
-    ) -> f64 {
-        // MeasuredCell과 동일한 높이 계산:
-        // 각 줄 h+ls, 단 셀의 마지막 줄(마지막 문단의 마지막 줄)은 ls 제외
-        let mut total = 0.0;
-        let cell_para_count = cell.paragraphs.len();
-        for (pidx, p) in cell.paragraphs.iter().enumerate() {
-            let comp = crate::renderer::composer::compose_paragraph_in_context(p, styles);
-            let para_style = styles.para_styles.get(p.para_shape_id as usize);
-            let is_last_para = pidx + 1 == cell_para_count;
-            let spacing_before = if pidx > 0 {
-                para_style.map(|s| s.spacing_before).unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            let spacing_after = if !is_last_para {
-                para_style.map(|s| s.spacing_after).unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            if comp.lines.is_empty() {
-                // 중첩 표 컨트롤 문단: 실제 중첩 표 높이로 계산
-                let nested_h: f64 = p
-                    .controls
-                    .iter()
-                    .map(|ctrl| {
-                        if let Control::Table(t) = ctrl {
-                            self.calc_nested_table_height(t, styles)
-                        } else {
-                            0.0
-                        }
-                    })
-                    .sum();
-                let h = if nested_h > 0.0 {
-                    nested_h
-                } else {
-                    hwpunit_to_px(400, self.dpi)
-                };
-                total += spacing_before + h + spacing_after;
-            } else {
-                // 중첩 표가 있는 문단: LINE_SEG 높이와 실제 중첩 표 높이 중 큰 값 사용
-                let has_table_in_para = p.controls.iter().any(|c| matches!(c, Control::Table(_)));
-                let line_count = comp.lines.len();
-                let line_based_h: f64 = comp
-                    .lines
-                    .iter()
-                    .enumerate()
-                    .map(|(li, line)| {
-                        let h = hwpunit_to_px(line.line_height, self.dpi);
-                        let is_cell_last_line = is_last_para && li + 1 == line_count;
-                        let ls = if !is_cell_last_line {
-                            hwpunit_to_px(line.line_spacing, self.dpi)
-                        } else {
-                            0.0
-                        };
-                        spacing_before * (if li == 0 { 1.0 } else { 0.0 })
-                            + h
-                            + ls
-                            + spacing_after * (if li + 1 == line_count { 1.0 } else { 0.0 })
-                    })
-                    .sum();
-                if has_table_in_para {
-                    let nested_h: f64 = p
-                        .controls
-                        .iter()
-                        .map(|ctrl| {
-                            if let Control::Table(t) = ctrl {
-                                self.calc_nested_table_height(t, styles)
-                            } else {
-                                0.0
-                            }
-                        })
-                        .sum();
-                    total += nested_h.max(line_based_h);
-                } else {
-                    total += line_based_h;
-                }
-            }
-        }
-        (total - content_offset).max(0.0)
-    }
-
-    /// 셀 내 문단 줄 높이로부터 content_offset/content_limit 기준 줄 범위를 계산한다.
-    pub(crate) fn compute_cell_line_ranges(
-        &self,
-        cell: &crate::model::table::Cell,
-        composed_paras: &[ComposedParagraph],
-        content_offset: f64,
-        content_limit: f64,
-        styles: &ResolvedStyleSet,
-    ) -> Vec<(usize, usize)> {
-        // 셀 콘텐츠의 cumulative position(누적 px) 기반 가시성 결정.
-        // - LINE_SEG.vpos 는 컬럼 리셋이 발생하므로 셀 시작부터의 누적 위치로 사용 불가 → line_height + line_spacing 누적 사용.
-        // - content_offset > 0: [0, content_offset) 영역의 콘텐츠는 이전 페이지 → 스킵.
-        // - content_limit > 0: [0, content_limit] 영역의 콘텐츠만 표시.
-        // - 중첩 표(atomic) 문단은 분할 불가 — 경계를 걸치면 한쪽 페이지에만 렌더링.
-        let has_offset = content_offset > 0.0;
-        let has_limit = content_limit > 0.0;
-
-        // [Task #991] 분할 시작/중간 페이지(has_offset)의 줄 컷을 독립 재계산하지
-        // 않고, 끝 페이지 패스(prefix 패스)에서 유도한다.
-        //
-        // 끝 페이지(`!has_offset`)와 시작 페이지가 분할 경계를 각자 계산하면,
-        // `limit_reached` 전파(Task #485)·vpos 리셋 컷(Task #697)·vpos 동기화
-        // (Task #700)가 두 경로에서 다르게 작동해 줄이 중복되거나 누락된다.
-        // 모든 컷을 동일한 prefix 패스(`cell_line_prefix_counts`)로 통일하면,
-        // - 시작 줄 = budget `content_offset` 안에 들어가는 prefix 줄 수
-        // - 끝 줄   = budget `content_offset + content_limit` 안의 prefix 줄 수
-        //   (limit 없으면 문단 전체)
-        // 가 되어, 끝 페이지 포함분과 정확히 상보가 된다(중복·누락 불가).
-        if has_offset {
-            let skip = self.cell_line_prefix_counts(cell, composed_paras, content_offset, styles);
-            let keep: Vec<usize> = if has_limit {
-                self.cell_line_prefix_counts(
-                    cell,
-                    composed_paras,
-                    content_offset + content_limit,
-                    styles,
-                )
-            } else {
-                composed_paras.iter().map(|c| c.lines.len()).collect()
-            };
-            return skip
-                .iter()
-                .zip(keep.iter())
-                .map(|(&s, &e)| (s, e.max(s)))
-                .collect();
-        }
-
-        let mut result = Vec::with_capacity(composed_paras.len());
-        let mut cum: f64 = 0.0;
-        // [Task #431] content_limit 은 현재 페이지에서 표시할 상대 길이(px) 의미이므로
-        // 절대 좌표(cum 기반)와 비교하려면 content_offset 을 더해 절대 끝 좌표로 변환한다.
-        // (Task #362 의 도입 시점에 단위 mismatch 가 있었음 — content_offset >= content_limit
-        // 케이스에서 셀 내 문단이 즉시 break 되어 빈 페이지로 출력되던 결함 정정.)
-        // [Task #656] abs_limit 그대로 사용 (epsilon 제거).
-        // - Task #485 의 SPLIT_LIMIT_EPSILON = 2.0px 휴리스틱 마진은 typeset/layout 의
-        //   trail_ls 비교 모델 어긋남을 흡수하던 임시방편이었음.
-        // - 본질 정정: break 비교 시 마지막 visible 줄의 trail_ls 제외 (line_break_pos = cum + h).
-        //   typeset 의 split_end_limit = avail_content 추정과 layout 의 셀 마지막 줄 trail_ls
-        //   미렌더 모델 (is_cell_last_line) 과 일관 → epsilon 마진 없이 폰트 무관하게 정합.
-        let abs_limit = if has_limit {
-            content_offset + content_limit
-        } else {
-            0.0
-        };
-
-        // [Task #485 Bug-1] abs_limit 도달 후 렌더 차단 플래그.
-        // 이전엔 inner break 만 빠져나와 다음 단락에서 같은 cum 으로 재평가 → 셀 마지막 단락(line_spacing 제외로 line_h 작아짐)이
-        // abs_limit 안에 fit 하여 통과하는 out-of-order 결함 발생. 한 번 도달하면 이후 단락 모두 미렌더로 처리.
-        let mut limit_reached = false;
-
-        let total_paras = composed_paras.len();
-        // [Task #700] 셀별 가드용 — 셀 첫 paragraph 의 LINE_SEG[0].vpos 가 0 이어야 한컴 정상 인코딩.
-        let cell_first_vpos = cell
-            .paragraphs
-            .first()
-            .and_then(|p| p.line_segs.first().map(|s| s.vertical_pos))
-            .unwrap_or(-1);
-
-        for (pi, (comp, para)) in composed_paras
-            .iter()
-            .zip(cell.paragraphs.iter())
-            .enumerate()
-        {
-            // [Task #700] paragraph 진입 시 cum 을 LINE_SEG.vpos 절대값으로 동기화.
-            // 한컴은 셀 콘텐츠 위치를 LINE_SEG.vpos 단위로 인코딩 (paragraph 사이 spacing 도 vpos
-            // 차분에 흡수). rhwp 의 line_height + line_spacing + spacing_before/after 누적은
-            // 한컴 vpos 단위와 ~수십 px 어긋나, split_end content_limit (한컴 vpos 단위) 와 비교 시
-            // cut 위치가 어긋나는 회귀 (예: inner-table-01 cell[11] p[17] 까지 cut 해야 하는데
-            // p[19] 까지 visible 처리). cum 을 vpos 절대값으로 동기화하여 한컴 정합화.
-            //
-            // [Task #697] 또한 한컴은 셀 내부 페이지 분할 위치에서 LINE_SEG.vpos 를 0 으로 리셋한
-            // 인코딩을 사용 (예: cell[11] p[20] vpos=0). vpos 리셋 검출 시 cum 을 abs_limit 까지
-            // 강제 진행시켜 후속 paragraph 들이 limit 초과로 cut.
-            //
-            // 가드:
-            // - cell_first_vpos == 0 — 한컴 정상 인코딩 케이스만 (다른 케이스 회피, 회귀 방지)
-            // - target_cum > cum — cum 만 전진 허용 (감소 금지, line metric 가 vpos 보다 큰 paragraph
-            //   영향 차단)
-            // - 차분 누적 (delta) 대신 절대 동기화 — paragraph 사이 spacing mismatch 누적으로 인한
-            //   회귀 (form-002 등) 회피.
-            if pi > 0 && cell_first_vpos == 0 {
-                let prev_para = &cell.paragraphs[pi - 1];
-                let prev_end_vpos = prev_para
-                    .line_segs
-                    .last()
-                    .map(|s| s.vertical_pos.saturating_add(s.line_height))
-                    .unwrap_or(-1);
-                let cur_first_vpos = para.line_segs.first().map(|s| s.vertical_pos).unwrap_or(-1);
-                if cur_first_vpos >= 0 && prev_end_vpos > 0 {
-                    if cur_first_vpos < prev_end_vpos {
-                        // vpos 리셋 — page-break 신호
-                        if has_limit && cum < abs_limit {
-                            cum = abs_limit;
-                        }
-                    } else {
-                        // 정상 누적 — cum 을 vpos 절대값으로 동기화 (전진만)
-                        let target_cum = hwpunit_to_px(cur_first_vpos, self.dpi);
-                        if target_cum > cum {
-                            cum = target_cum;
-                        }
-                    }
-                }
-            }
-
-            let para_style = styles.para_styles.get(para.para_shape_id as usize);
-            let is_last_para = pi + 1 == total_paras;
-            // MeasuredCell 규칙: 첫 문단은 spacing_before 없음, 마지막 문단은 spacing_after 없음
-            let raw_spacing_before = para_style.map(|s| s.spacing_before).unwrap_or(0.0);
-            let spacing_before = if pi > 0 {
-                raw_spacing_before
-            } else if raw_spacing_before > 0.0 {
-                let first_vpos = para
-                    .line_segs
-                    .first()
-                    .map(|ls| hwpunit_to_px(ls.vertical_pos, self.dpi))
-                    .unwrap_or(0.0)
-                    .max(0.0);
-                raw_spacing_before.min(first_vpos)
-            } else {
-                0.0
-            };
-            let spacing_after = if !is_last_para {
-                para_style.map(|s| s.spacing_after).unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            let line_count = comp.lines.len();
-
-            // [Task #485 Bug-1] 한도 초과 후 후속 단락은 강제 미렌더 (시각 순서 보존).
-            if limit_reached {
-                let visible_count = if line_count == 0 { 0 } else { line_count };
-                result.push((visible_count, visible_count));
-                continue;
-            }
-
-            // 중첩 표 포함 문단(atomic) — line_count==0 또는 has_table_in_para
-            let has_table_in_para = para.controls.iter().any(|c| matches!(c, Control::Table(_)));
-            if line_count == 0 || has_table_in_para {
-                // [#6776] **줄이 0개일 때만** TAC 그림을 함께 센다 — canonical 원장과 같은
-                // 누락이 이 투영 경로들에도 있었다. 한쪽만 고치면 회계와 컷이 어긋나
-                // 글자를 잃는다(실측 −324자). 줄이 있으면 TAC 그림은 이미 그 줄
-                // 높이에 들어 있어 이중 계상이 된다.
-                let nested_h: f64 = para
-                    .controls
-                    .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Table(t) => self.calc_nested_table_height(t, styles),
-                        Control::Picture(pic) if pic.common.treat_as_char && line_count == 0 => {
-                            hwpunit_to_px(pic.common.height.min(i32::MAX as u32) as i32, self.dpi)
-                                + hwpunit_to_px(pic.common.margin.top as i32, self.dpi)
-                                + hwpunit_to_px(pic.common.margin.bottom as i32, self.dpi)
-                        }
-                        _ => 0.0,
-                    })
-                    .sum();
-                let para_h = if line_count == 0 {
-                    let h = if nested_h > 0.0 {
-                        nested_h
-                    } else {
-                        hwpunit_to_px(400, self.dpi)
-                    };
-                    spacing_before + h + spacing_after
-                } else {
-                    let line_based_h: f64 = comp
-                        .lines
-                        .iter()
-                        .enumerate()
-                        .map(|(li, line)| {
-                            let h = hwpunit_to_px(line.line_height, self.dpi);
-                            let ls = hwpunit_to_px(line.line_spacing, self.dpi);
-                            let is_cell_last_line = is_last_para && li + 1 == line_count;
-                            let mut lh = if !is_cell_last_line { h + ls } else { h };
-                            if li == 0 {
-                                lh += spacing_before;
-                            }
-                            if li == line_count - 1 {
-                                lh += spacing_after;
-                            }
-                            lh
-                        })
-                        .sum();
-                    nested_h.max(line_based_h)
-                };
-
-                let para_start_pos = cum;
-                let para_end_pos = cum + para_h;
-                cum = para_end_pos;
-
-                // 가시성 결정: atomic — 한쪽 페이지에만 렌더링.
-                // - content_offset 영역 안에 끝나면(이전 페이지 전체 포함됨) → 스킵
-                // - content_limit 영역을 끝점이 초과하면 → 다음 페이지로 미룸
-                // - offset 경계를 걸치면 현재 페이지(continuation)에서 렌더링
-                //
-                // [Task #362] 한 페이지보다 큰 nested table 예외:
-                // para_h 가 content_limit 자체를 초과하는 경우 (한 페이지에 어떻게 해도 못 들어감)
-                // atomic 미루기 대신 visible 로 표시 (다음 페이지 PartialTable continuation 으로 분할).
-                // v0.7.3 의 처리 시멘틱과 동일.
-                let was_on_prev = has_offset && para_end_pos <= content_offset;
-                let bigger_than_page = has_limit && para_h > content_limit;
-                // [Task #431] abs_limit (= content_offset + content_limit) 와 비교 (단위 정합)
-                // [Task #656] epsilon 제거 — atomic 단락은 단일 단위로 visible/skip 결정
-                let exceeds_limit = has_limit && para_end_pos > abs_limit && !bigger_than_page;
-                let visible_count = if line_count == 0 { 0 } else { line_count };
-                if was_on_prev || exceeds_limit {
-                    // (n,n): 렌더 스킵 마커. line_count==0 이면 (0,0) 동일.
-                    result.push((visible_count, visible_count));
-                    // [Task #485 Bug-1] limit 초과 단락 발생 시 후속 단락 차단.
-                    if exceeds_limit {
-                        limit_reached = true;
-                    }
-                } else {
-                    result.push((0, visible_count));
-                }
-                let _ = para_start_pos; // 추적 변수 (미사용 경고 회피)
-                continue;
-            }
-
-            // 일반 문단: line 단위 누적 + 위치 기반 가시성
-            let mut para_start = 0;
-            let mut para_end = 0;
-            let mut started = false;
-
-            for (li, line) in comp.lines.iter().enumerate() {
-                let h = hwpunit_to_px(line.line_height, self.dpi);
-                let ls = hwpunit_to_px(line.line_spacing, self.dpi);
-                let is_cell_last_line = is_last_para && li + 1 == line_count;
-                let mut line_h = if !is_cell_last_line { h + ls } else { h };
-                if li == 0 {
-                    line_h += spacing_before;
-                }
-                if li == line_count - 1 {
-                    line_h += spacing_after;
-                }
-
-                let line_end_pos = cum + line_h;
-
-                if has_offset && line_end_pos <= content_offset {
-                    // 이전 페이지에서 완전히 렌더링됨 → 스킵
-                    cum = line_end_pos;
-                    para_start = li + 1;
-                    para_end = li + 1;
-                    continue;
-                }
-
-                // [Task #656] break 비교 시 마지막 visible 줄의 trail_ls 제외.
-                // - cum 누적은 line_h (h+ls) 그대로 (이전 줄들의 ls 는 다음 줄 직전 spacing 이므로 렌더)
-                // - break 비교는 line_break_pos = cum + h (이 줄의 ls 제외) 로 비교
-                //   → 이 줄이 visible 시 마지막 줄이면 trail_ls 미렌더 영역, abs_limit 안에 들어감
-                // typeset 의 split_end_limit = avail_content 추정과 정합. 셀
-                // is_cell_last_line 분기의 trail_ls 미렌더 모델과 동일 본질.
-                // (Task #485 의 epsilon 휴리스틱 본질 정정 — 휴리스틱 마진 없이 일관된 모델, 폰트 무관.)
-                let line_break_pos = cum + h;
-                if has_limit && line_break_pos > abs_limit {
-                    // [Task #485 Bug-1] outer 루프도 차단 — 후속 단락의 작은 line_h slip 방지.
-                    limit_reached = true;
-                    break;
-                }
-
-                cum = line_end_pos;
-                if !started {
-                    started = true;
-                    // para_start 는 첫 가시 줄의 인덱스에 고정됨 (위 루프에서 갱신됨)
-                }
-                para_end = li + 1;
-            }
-
-            if !started {
-                // 한 줄도 렌더링 안 됨: 모두 offset 영역에 있거나 limit 초과
-                // → 누적은 이미 라인별로 처리됨
-            }
-
-            result.push((para_start, para_end));
-        }
-
-        result
-    }
-
-    /// [Task #991] 셀 콘텐츠를 누적하며 예산 `budget_px` 안에 들어가는 문단별 prefix
-    /// 줄 수를 반환한다.
-    ///
-    /// 끝 페이지 패스(`compute_cell_line_ranges` 를 `offset=0, limit=budget` 로 호출)의
-    /// 결과에서 추출한다. `offset=0` 이므로 재귀 호출은 `has_offset=false` 경로(끝 페이지
-    /// 로직)를 타며 더 이상 재귀하지 않는다.
-    ///
-    /// 끝 페이지 결과 `(s, e)`:
-    /// - `s == 0`: `e` 가 budget 안에 들어간 prefix 가시 줄 수.
-    /// - `s != 0`: 한도 초과 스킵 마커 → prefix 0줄.
-    fn cell_line_prefix_counts(
-        &self,
-        cell: &crate::model::table::Cell,
-        composed_paras: &[ComposedParagraph],
-        budget_px: f64,
-        styles: &ResolvedStyleSet,
-    ) -> Vec<usize> {
-        let ranges = self.compute_cell_line_ranges(cell, composed_paras, 0.0, budget_px, styles);
-        ranges
-            .iter()
-            .map(|&(s, e)| if s == 0 { e } else { 0 })
-            .collect()
-    }
-
     /// [Task #993] 한 셀의 콘텐츠를 "유닛" 시퀀스로 평탄화한다.
     ///
     /// 유닛 1개 = 합성 줄 1개 또는 중첩 표 atom 1개(중첩 표 문단 = 유닛 1개,
@@ -14860,15 +14361,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             (start, None) if start == frames.reset_cut => Some(frames.closing_height),
             _ => None,
         };
-        if let Some(height) = height {
-            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                eprintln!(
-                    "DIAG_SCAN NESTED_SOURCE_FRAME start={start_cut:?} end={end_cut:?} height={height:.3} margins={:.3}/{:.3}",
-                    hwpunit_to_px(table.outer_margin_top as i32, self.dpi),
-                    hwpunit_to_px(table.outer_margin_bottom as i32, self.dpi),
-                );
-            }
-        }
         height
     }
 
@@ -15542,45 +15034,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             let canonical_stored_frame_profile = self.profile.get().hwp5_stored_pagination_layout()
                 || self.profile.get().hwp5_origin_hwpx()
                 || declared_opening_reset.is_some();
-            if let Ok(pattern) = crate::diagnostics::env::var("RHWP_DIAG_MIXFRAG") {
-                if cell
-                    .paragraphs
-                    .iter()
-                    .any(|paragraph| paragraph.text.contains(&pattern))
-                {
-                    let nested_controls = cell
-                        .paragraphs
-                        .iter()
-                        .flat_map(|paragraph| paragraph.controls.iter())
-                        .filter(|control| matches!(control, Control::Table(_)))
-                        .count();
-                    eprintln!(
-                        "DIAG_MIXFRAG_PROFILE paras={} units={} resets={} authoritative={} nested_ctrls={} table_h={:.1} body_h={:.1}",
-                        cell.paragraphs.len(),
-                        units.len(),
-                        stored_page_frame_boundaries,
-                        has_authoritative_frame_boundary,
-                        nested_controls,
-                        nested_table_height,
-                        page_height,
-                    );
-                    for (unit_idx, unit) in units.iter().enumerate() {
-                        eprintln!(
-                            "  unit[{unit_idx}] h={:.2} para={} lines={}..{} mixed={} trailing={} content_h={:.2} hard={} stored={} spacer={}",
-                            unit.height,
-                            unit.para_idx,
-                            unit.vis_start,
-                            unit.vis_end,
-                            unit.mixed_nested_fragment,
-                            unit.mixed_nested_trailing,
-                            unit.mixed_nested_content_height,
-                            unit.hard_break_before,
-                            unit.stored_frame_break_before,
-                            unit.empty_spacer,
-                        );
-                    }
-                }
-            }
             // [#4069 Stage 2/Task #3820 Stage 48] 저장 프레임 경계는 문단 내부인지
             // 문단 사이인지와 무관하게 하나라도 부모 원장에 보존한다. 작은 로컬 reset은
             // `is_stored_frame_rewind`의 저장 frame 판정에서 이미 제외된다.
@@ -16004,57 +15457,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             }
             if pad_bottom > 0.5 {
                 cell_units.push((pad_bottom, true, 0.0, false, None));
-            }
-            // [#2279 진단] 1×1 중첩 셀 프래그먼트 분해 — 동작 불변.
-            if let Ok(pat) = crate::diagnostics::env::var("RHWP_DIAG_MIXFRAG") {
-                if cell.paragraphs.iter().any(|p| p.text.contains(&pat)) {
-                    let total: f64 = cell_units.iter().map(|(h, _, _, _, _)| *h).sum();
-                    eprintln!(
-                        "DIAG_MIXFRAG cell paras={} units={} total={:.1} inner_w={:.2}",
-                        cell.paragraphs.len(),
-                        cell_units.len(),
-                        total,
-                        inner_width,
-                    );
-                    for (pi, para) in cell.paragraphs.iter().enumerate() {
-                        let mut comp =
-                            crate::renderer::composer::compose_paragraph_in_context(para, styles);
-                        if cell.text_direction == 0 {
-                            crate::renderer::composer::recompose_cell_lines_with_nested_tables(
-                                &mut comp,
-                                para,
-                                inner_width,
-                                styles,
-                                self.dpi,
-                                self.profile.get().stored_geometry_policy(),
-                                self.profile.get().native_hwp5_layout(),
-                                &self.single_line_overflow_cache,
-                                cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
-                                |nested| self.nested_table_body_height(nested, styles),
-                            );
-                        } else {
-                            crate::renderer::composer::recompose_cell_lines_in_frame(
-                                &mut comp,
-                                para,
-                                crate::renderer::composer::ParagraphBox::content_width_px(
-                                    inner_width,
-                                    self.dpi,
-                                ),
-                                styles,
-                                self.dpi,
-                                self.profile.get().stored_geometry_policy(),
-                            );
-                        }
-                        let nctl = para.controls.len();
-                        eprintln!(
-                            "  p[{pi}] lines={} text_len={} ctrls={} ls_stored={}",
-                            comp.lines.len(),
-                            para.text.chars().count(),
-                            nctl,
-                            para.line_segs.len(),
-                        );
-                    }
-                }
             }
             if cell_units.len() > row_units.len() {
                 row_units.resize(cell_units.len(), (0.0, true, 0.0, false, None));
@@ -16786,15 +16188,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                 coincident_closing_line || (shifted && !unit.stored_frame_break_before);
         }
         let units = std::sync::Arc::new(units);
-        if crate::diagnostics::env::var_os("RHWP_DIAG_CELL_UNITS").is_some() {
-            for (i, unit) in units.iter().enumerate() {
-                eprintln!("DIAG_CELL_UNIT id={} r={} c={} u={} p={} lines={}..{} h={:.6} empty={} hard={} frame={}",
-                    table.common.instance_id, cell.row, cell.col, i, unit.para_idx,
-                    unit.vis_start, unit.vis_end, unit.height, unit.empty_spacer,
-                    unit.hard_break_before, unit.stored_frame_break_before);
-            }
-        }
-        unit_diagnostics::trace_units(cell, &units);
         if let Some(started) = issue2424_started {
             use std::sync::atomic::Ordering::Relaxed;
             ISSUE2424_CELL_UNITS_MISSES.fetch_add(1, Relaxed);
@@ -17427,30 +16820,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             && child.cells[0].paragraphs.len() <= 3
             && parent_declared_height > 0.0
             && child_flow_height > parent_declared_height + 0.5;
-        if crate::diagnostics::env::var("RHWP_DIAG_SHORT_CHILD").is_ok()
-            && child.row_count == 1
-            && child.col_count == 1
-            && child.cells.len() == 1
-        {
-            eprintln!(
-                "DIAG_SHORT_CHILD eligible={} native={} parent=(rows={},h={:.1},wrap={:?},vert={:?},break={:?}) cell=(row={},span={},paras={}) child=(cols={},tac={},cells={},paras={},flow={:.1})",
-                eligible,
-                self.profile.get().hwp5_stored_pagination_layout(),
-                table.row_count,
-                parent_declared_height,
-                table.common.text_wrap,
-                table.common.vert_rel_to,
-                table.layout_page_break(),
-                cell.row,
-                cell.row_span,
-                cell.paragraphs.len(),
-                child.col_count,
-                child.common.treat_as_char,
-                child.cells.len(),
-                child.cells.first().map(|c| c.paragraphs.len()).unwrap_or(0),
-                child_flow_height,
-            );
-        }
         eligible
     }
 
@@ -20627,40 +19996,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                     let frags = source_frames
                         .clone()
                         .unwrap_or_else(|| self.nested_table_mixed_fragment_heights(nt, styles));
-                    if crate::diagnostics::env::var("RHWP_DIAG_NESTED_OWNER").is_ok()
-                        && nt.cells.len() == 1
-                        && nt.cells[0].paragraphs.iter().any(|paragraph| {
-                            paragraph
-                                .controls
-                                .iter()
-                                .any(|control| matches!(control, Control::Table(_)))
-                        })
-                    {
-                        eprintln!(
-                            "DIAG_NESTED_OWNER parent_pi={pi} child_paras={} fragments={}",
-                            nt.cells[0].paragraphs.len(),
-                            frags.len(),
-                        );
-                        for (fragment_index, fragment) in frags.iter().enumerate() {
-                            let is_child_table = fragment
-                                .source_para_idx
-                                .and_then(|source_pi| nt.cells[0].paragraphs.get(source_pi))
-                                .is_some_and(|paragraph| {
-                                    paragraph
-                                        .controls
-                                        .iter()
-                                        .any(|control| matches!(control, Control::Table(_)))
-                                });
-                            eprintln!(
-                                "  unit={fragment_index} source={:?} table={} h={:.1} trailing={} after_table={}",
-                                fragment.source_para_idx,
-                                is_child_table,
-                                fragment.height,
-                                fragment.trailing,
-                                fragment.starts_after_table,
-                            );
-                        }
-                    }
                     // 게이트: 콘텐츠가 **명백히 여러 페이지가 필요**(≥ MULTI_PAGE_PX)할 때만
                     // fragment 분해한다. 임계를 넉넉히(≈2 페이지) 두는 이유:
                     // - 한 페이지에 맞는 1×1 중첩 표(서식): fragment 렌더 미세차로 회귀(form-002).
@@ -22091,18 +21426,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         }
 
         let _ = (pad_top, pad_bottom); // [Task #1022] cell.height 필러 제거 — row_cut_content_height 가 셀별 max(cell.height, content+pad) 로 행 단계에서 정합.
-        if crate::diagnostics::env::var("RHWP_DIAG_6923").is_ok() && units.len() > 40 {
-            let mut cum = 0.0;
-            for (i, u) in units.iter().enumerate() {
-                cum += u.height;
-                eprintln!(
-                    "DIAG_6923 unit={i} para={} h={:.1} cum={:.1} vis={}..{} nested_row={:?} hard={} stored_frame={} mixed={} atom_lines={}",
-                    u.para_idx, u.height, cum, u.vis_start, u.vis_end, u.nested_row,
-                    u.hard_break_before, u.stored_frame_break_before, u.mixed_nested_fragment,
-                    u.vis_end.saturating_sub(u.vis_start)
-                );
-            }
-        }
         if self
             .stored_plain_closed_cell_height(cell, table, styles)
             .is_some()
@@ -22501,26 +21824,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         })
     }
 
-    /// [#7114] 셀 유닛 서수 → 저장 사다리에서 그 유닛이 여는 줄([`CellUnitLineAnchor`]).
-    ///
-    /// 컷 판정이 쓰는 `cell_units` 를 그대로 소비하므로 조판과 저장이 같은 유닛 정의를 본다.
-    pub(crate) fn cell_unit_line_anchors(
-        &self,
-        cell: &crate::model::table::Cell,
-        table: &crate::model::table::Table,
-        styles: &ResolvedStyleSet,
-    ) -> Vec<CellUnitLineAnchor> {
-        match self.cell_unit_line_anchors_with_storage(
-            cell,
-            table,
-            styles,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(v) => v,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn cell_unit_line_anchors_with_storage<S: crate::storage::Storage>(
         &self,
         cell: &crate::model::table::Cell,
@@ -22662,26 +21965,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             && line.tag & crate::model::paragraph::LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0
     }
 
-    /// Source rewinds that also order a deferred floating band cannot be
-    /// moved to an earlier text-capacity cut. That would move the picture
-    /// before text which the shared unit stream places ahead of it.
-    pub(crate) fn cell_deferred_picture_source_frames(
-        &self,
-        cell: &crate::model::table::Cell,
-        table: &crate::model::table::Table,
-        styles: &ResolvedStyleSet,
-    ) -> Vec<(usize, usize)> {
-        match self.cell_deferred_picture_source_frames_with_storage(
-            cell,
-            table,
-            styles,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(v) => v,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn cell_deferred_picture_source_frames_with_storage<S: crate::storage::Storage>(
         &self,
         cell: &crate::model::table::Cell,
@@ -22707,27 +21990,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                     .then_some((owner.para_idx, next.para_idx))
             }))?
         })
-    }
-
-    /// [#7114] 행 유닛이 host 줄의 줄간격을 계상하지 않은 중첩 표 host 문단들.
-    ///
-    /// 저장 되쓰기가 이 문단 뒤의 되감김을 없앨 때, 재열기 판정이 같은 결과를 내도록
-    /// 채울 간격을 정하는 데 쓴다. 컷 판정과 같은 `cell_units` 를 소비한다.
-    pub(crate) fn cell_uncharged_nested_hosts(
-        &self,
-        cell: &crate::model::table::Cell,
-        table: &crate::model::table::Table,
-        styles: &ResolvedStyleSet,
-    ) -> std::collections::BTreeSet<usize> {
-        match self.cell_uncharged_nested_hosts_with_storage(
-            cell,
-            table,
-            styles,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(v) => v,
-            Err(never) => match never {},
-        }
     }
 
     pub(crate) fn cell_uncharged_nested_hosts_with_storage<S: crate::storage::Storage>(
@@ -25415,7 +24677,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         table: &crate::model::table::Table,
         styles: &ResolvedStyleSet,
     ) -> Option<crate::renderer::float_placement::StoredEmptyOpeningRowFrame> {
-        use crate::model::paragraph::LineSeg;
         use crate::model::shape::{HorzRelTo, TextWrap, VertAlign, VertRelTo};
         use crate::model::table::TablePageBreak;
         let profile = self.profile.get();
@@ -28115,31 +27376,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                     break;
                 }
                 let unit_fit_height = u.height - self.nested_atom_invisible_tail(cell, u, styles);
-                unit_diagnostics::trace_reset_cut(
-                    cell,
-                    (start, j),
-                    (h, avail_height),
-                    u,
-                    strict_saved_frame_break,
-                    || self.stored_cut_has_zero_before_origin(cell, table, styles, j),
-                );
-                unit_diagnostics::trace_reset_owners(
-                    cell,
-                    (start, j),
-                    u,
-                    &[
-                        ("source_current", current_frame_cut),
-                        ("body", body_frame_reset),
-                        ("declared", declared_saved_frame_break),
-                        ("plain_zero", plain_zero_origin_boundary),
-                        ("nested_source", nested_source_frame),
-                        ("following_nested", follows_single_cell_nested_host),
-                        ("hwp_scale", hwp5_page_scale_cross_para_reset),
-                        ("hwpx_scale", hwpx_page_scale_cross_para_reset),
-                        ("shared_empty", shared_empty_frame),
-                        ("strict", strict_saved_frame_break),
-                    ],
-                );
                 if j > start
                     && ((current_frame_cut && u.hard_break_before)
                         || body_frame_reset
@@ -28184,15 +27420,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                             &mut h,
                         );
                     }
-                    if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
-                        let over = h + u.height - avail_height;
-                        if over > 0.0 && over <= 2.0 {
-                            eprintln!(
-                                "DIAG_6368 hard-cut pi={} j={} start={} h={:.2} u_h={:.2} avail={:.2} over={:.2}",
-                                u.para_idx, j, start, h, u.height, avail_height, over
-                            );
-                        }
-                    }
                     hit_hard_break = true;
                     break;
                 }
@@ -28201,15 +27428,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                 // 끝자리 초과만으로 한글과 달리 다음 쪽으로 이월되어 9개 쪽 경계의
                 // 줄 소유가 연쇄로 어긋났다. 관용 폭은 상수 문서 참조(0.5 는 실초과
                 // 0.19·0.4px 까지 삼켜 겹침·고아 가드 회귀를 냈다).
-                if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
-                    let over = h + u.height - avail_height;
-                    if j > start && over > 0.0 && over <= ROW_CUT_CAPACITY_FP_EPSILON_PX {
-                        eprintln!(
-                            "DIAG_6368 cap-absorb pi={} j={} start={} h={:.2} u_h={:.2} avail={:.2} over={:.4}",
-                            u.para_idx, j, start, h, u.height, avail_height, over
-                        );
-                    }
-                }
                 let candidate_height = source_opening_height.unwrap_or(h + u.height)
                     + u.overlay_cut_bottom_margin().unwrap_or(0.0);
                 let capacity_tolerance = capacity_tolerance::for_next_unit(
@@ -28226,15 +27444,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                         h += (u.height - excess).max(0.0);
                         j += 1;
                         break;
-                    }
-                    if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
-                        let over = h + u.height - avail_height;
-                        if over <= 2.0 {
-                            eprintln!(
-                                "DIAG_6368 cap-cut pi={} j={} start={} h={:.2} u_h={:.2} avail={:.2} over={:.2}",
-                                u.para_idx, j, start, h, u.height, avail_height, over
-                            );
-                        }
                     }
                     // [#5920] 마지막으로 놓이는 중첩 표 atom 유닛이 **상자 아래
                     // 보이지 않는 이송 여백** 때문에만 예산을 넘으면 현재 쪽에
@@ -28534,15 +27743,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                 // [#6368] `advance_row_cut_inner` 기본 컷과 같은 부동소수 끝자리
                 // 관용(80168_regulatory 실측 0.0133px) — 끝자리 초과만으로 마지막
                 // 줄이 다음 쪽으로 이월되지 않게 한다. 관용 폭은 상수 문서 참조.
-                if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
-                    let over = h + u.height - avail_height;
-                    if j > start && over > 0.0 && over <= ROW_CUT_CAPACITY_FP_EPSILON_PX {
-                        eprintln!(
-                            "DIAG_6368 block-absorb pi={} j={} start={} h={:.2} u_h={:.2} avail={:.2} over={:.4}",
-                            u.para_idx, j, start, h, u.height, avail_height, over
-                        );
-                    }
-                }
                 let capacity_tolerance = capacity_tolerance::for_next_unit(
                     cell,
                     u,
@@ -28552,15 +27752,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                     ROW_CUT_CAPACITY_FP_EPSILON_PX,
                 );
                 if j > start && h + u.height > avail_height + capacity_tolerance {
-                    if crate::diagnostics::env::var("RHWP_DIAG_6368").is_ok() {
-                        let over = h + u.height - avail_height;
-                        if over <= 2.0 {
-                            eprintln!(
-                                "DIAG_6368 block-cut pi={} j={} start={} h={:.2} u_h={:.2} avail={:.2} over={:.2}",
-                                u.para_idx, j, start, h, u.height, avail_height, over
-                            );
-                        }
-                    }
                     if Self::rewind_rowbreak_mixed_nested_table_tail_for_fresh_page(
                         table,
                         &units,
@@ -28635,28 +27826,6 @@ content_cell_y + pad_top + match cell.vertical_align {
                 consumed_height = h;
             }
             prev_row_h = prev_row_h.max(h);
-            // [#2097 진단] 셀별 walk 결과 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_BLKCUT").is_ok() {
-                let stop = if j >= units.len() {
-                    "end"
-                } else if units[j].hard_break_before {
-                    "hard"
-                } else {
-                    "budget"
-                };
-                eprintln!(
-                    "DIAG_BLKCUT cell[{}] r={} c={} units={} start={} j={} h={:.1} stop={} next_h={:.1}",
-                    i,
-                    cell.row,
-                    cell.col,
-                    units.len(),
-                    start,
-                    j,
-                    h,
-                    stop,
-                    units.get(j).map(|u| u.height).unwrap_or(0.0)
-                );
-            }
             end_cut.push(j);
         }
         RowCutResult {
@@ -29952,20 +29121,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             let (_, _, pad_top, pad_bottom) =
                 self.resolve_stored_nested_cell_padding(cell, table, styles);
             let h = content + pad_top + pad_bottom;
-            // [#2287 진단] start_cut 적용 잔여 평가 분해 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_BLKH").is_ok() && !start_cut.is_empty() {
-                eprintln!(
-                    "DIAG_BLKH cell[{}] r={} c={} units={} su={} eu={} content={:.1} h={:.1}",
-                    i,
-                    cell.row,
-                    cell.col,
-                    units.len(),
-                    su,
-                    eu,
-                    content,
-                    h
-                );
-            }
             if h > max_h {
                 max_h = h;
             }
@@ -33574,31 +32729,6 @@ content_cell_y + pad_top + match cell.vertical_align {
         padding
     }
 
-    /// [#5585] 행을 처음부터 그리는 조각의 위 안 여백 — 보이는 내용이 있는 `row_span == 1`
-    /// 칸 중 최댓값. 행을 쪽 경계에서 자르면 위 안 여백과 자른 지점까지의 내용 영역만
-    /// 이 쪽에 남고, 아래 안 여백은 행의 나머지와 함께 다음 쪽으로 간다.
-    pub(crate) fn row_visible_top_padding_height(
-        &self,
-        table: &crate::model::table::Table,
-        row: usize,
-        styles: &ResolvedStyleSet,
-    ) -> f64 {
-        table
-            .cells
-            .iter()
-            .filter(|c| c.row as usize == row && c.row_span == 1)
-            .filter(|cell| {
-                self.cell_units(cell, table, styles)
-                    .iter()
-                    .any(|unit| Self::cell_unit_has_visible_content(cell, unit))
-            })
-            .map(|cell| {
-                self.resolve_stored_nested_cell_padding(cell, table, styles)
-                    .2
-            })
-            .fold(0.0f64, f64::max)
-    }
-
     /// [#5585] 행을 선언 높이(`row_total`)로 그릴 때 보이는 내용이 있는 칸의 내용이 행 위에서
     /// 어디까지 내려오는가. `need` 는 행의 내용+안 여백 높이(칸 중 최댓값)다. 가운데·아래
     /// 정렬 칸은 남는 높이만큼 내용이 내려가므로 위 정렬보다 아래에서 끝난다. 칸별 내용이
@@ -33666,6 +32796,7 @@ content_cell_y + pad_top + match cell.vertical_align {
     /// 재시도마다 내용 예산을 줄이고, 선택 컷이 더 이상 바뀌지 않으면 종료한다.
     /// 분할할 수 없는 첫 유닛을 소비해 진행하는 기존 규칙은 유지하며, 호출자는
     /// 이와 동일한 컷으로 실제 배치 높이를 측정한다.
+    #[cfg(test)]
     pub(crate) fn advance_row_cut_with_mixed_nested_reserve(
         &self,
         table: &crate::model::table::Table,
@@ -33692,212 +32823,6 @@ content_cell_y + pad_top + match cell.vertical_align {
             }
             cut = next;
         }
-    }
-
-    /// 줄 범위(line_ranges)에 해당하는 셀 콘텐츠의 실제 렌더링 높이를 계산한다.
-    /// compute_cell_line_ranges()의 결과를 받아서, 렌더링될 줄들의 높이를 합산한다.
-    /// MeasuredCell 규칙: 첫 문단 spacing_before 없음, 마지막 문단 spacing_after 없음,
-    /// 셀 마지막 줄 line_spacing 제외.
-    pub(crate) fn calc_visible_content_height_from_ranges(
-        &self,
-        composed_paras: &[ComposedParagraph],
-        paragraphs: &[crate::model::paragraph::Paragraph],
-        line_ranges: &[(usize, usize)],
-        styles: &ResolvedStyleSet,
-    ) -> f64 {
-        self.calc_visible_content_height_from_ranges_with_offset(
-            composed_paras,
-            paragraphs,
-            line_ranges,
-            styles,
-            0.0,
-        )
-    }
-
-    /// calc_visible_content_height_from_ranges 의 확장판 — split_start 의 content_offset 을 받아서
-    /// 한 페이지보다 큰 nested table 의 잔여 높이를 정확히 계산한다.
-    /// [Task #362] split_start 시 nested table 잔여 높이 누락으로 row 높이가 잘못 계산되는 결함 정정.
-    pub(crate) fn calc_visible_content_height_from_ranges_with_offset(
-        &self,
-        composed_paras: &[ComposedParagraph],
-        paragraphs: &[crate::model::paragraph::Paragraph],
-        line_ranges: &[(usize, usize)],
-        styles: &ResolvedStyleSet,
-        content_offset: f64,
-    ) -> f64 {
-        let para_count = paragraphs.len();
-        let mut total = 0.0;
-        let mut cum_pos = 0.0f64; // 누적 콘텐츠 위치 (compute_cell_line_ranges 와 동일)
-        let first_visible_pi = line_ranges.iter().position(|&(s, e)| s < e);
-        let _last_visible_pi = line_ranges.iter().rposition(|&(s, e)| s < e);
-        for (pi, ((comp, para), &(start, end))) in composed_paras
-            .iter()
-            .zip(paragraphs.iter())
-            .zip(line_ranges.iter())
-            .enumerate()
-        {
-            let para_style = styles.para_styles.get(para.para_shape_id as usize);
-            let is_last_para = pi + 1 == para_count;
-            let line_count = comp.lines.len();
-            let spacing_before = crate::renderer::cell_paragraph_spacing::paragraph_before(
-                para,
-                pi,
-                para_style.map(|s| s.spacing_before).unwrap_or(0.0),
-                self.dpi,
-            )
-            .occupied_before();
-            let spacing_after = if !is_last_para {
-                para_style.map(|s| s.spacing_after).unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            let has_table_in_para = para.controls.iter().any(|c| matches!(c, Control::Table(_)));
-
-            // [Task #362] nested table paragraph 의 실제 콘텐츠 높이
-            // (compute_cell_line_ranges 와 동일한 시멘틱)
-            let para_h = if line_count == 0 || has_table_in_para {
-                // [#6776] **줄이 0개일 때만** TAC 그림을 함께 센다 — canonical 원장과 같은
-                // 누락이 이 투영 경로들에도 있었다. 한쪽만 고치면 회계와 컷이 어긋나
-                // 글자를 잃는다(실측 −324자). 줄이 있으면 TAC 그림은 이미 그 줄
-                // 높이에 들어 있어 이중 계상이 된다.
-                let nested_h: f64 = para
-                    .controls
-                    .iter()
-                    .map(|ctrl| match ctrl {
-                        Control::Table(t) => self.calc_nested_table_height(t, styles),
-                        Control::Picture(pic) if pic.common.treat_as_char && line_count == 0 => {
-                            hwpunit_to_px(pic.common.height.min(i32::MAX as u32) as i32, self.dpi)
-                                + hwpunit_to_px(pic.common.margin.top as i32, self.dpi)
-                                + hwpunit_to_px(pic.common.margin.bottom as i32, self.dpi)
-                        }
-                        _ => 0.0,
-                    })
-                    .sum();
-                if line_count == 0 {
-                    let h = if nested_h > 0.0 {
-                        nested_h
-                    } else {
-                        hwpunit_to_px(400, self.dpi)
-                    };
-                    spacing_before + h + spacing_after
-                } else {
-                    let line_based_h: f64 = comp
-                        .lines
-                        .iter()
-                        .enumerate()
-                        .map(|(li, line)| {
-                            let h = hwpunit_to_px(line.line_height, self.dpi);
-                            let ls = hwpunit_to_px(line.line_spacing, self.dpi);
-                            let is_cell_last_line = is_last_para && li + 1 == line_count;
-                            let mut lh = if !is_cell_last_line { h + ls } else { h };
-                            if li == 0 {
-                                lh += spacing_before;
-                            }
-                            if li == line_count - 1 {
-                                lh += spacing_after;
-                            }
-                            lh
-                        })
-                        .sum();
-                    nested_h.max(line_based_h)
-                }
-            } else {
-                0.0 // 일반 line 단위 처리는 아래 분기에서
-            };
-
-            // nested table paragraph 처리
-            if (line_count == 0 || has_table_in_para) && start < end {
-                // [Task #362] 한 페이지보다 큰 nested table 분할: 시작 위치가 offset 이전이면
-                // 잔여 = para_end_pos - max(content_offset, para_start_pos)
-                let para_start_pos = cum_pos;
-                let para_end_pos = cum_pos + para_h;
-                if content_offset > 0.0
-                    && para_start_pos < content_offset
-                    && para_end_pos > content_offset
-                {
-                    // 분할 케이스: offset 이후의 잔여만 누적
-                    total += para_end_pos - content_offset;
-                } else if content_offset > 0.0 && para_end_pos <= content_offset {
-                    // 이전 페이지에서 다 표시됨
-                } else {
-                    // 전체 표시
-                    total += para_h;
-                }
-                cum_pos = para_end_pos;
-                continue;
-            }
-
-            if start >= end {
-                // 보이지 않는 일반 paragraph: cum_pos 만 진행
-                if has_table_in_para || line_count == 0 {
-                    cum_pos += para_h;
-                } else {
-                    let line_based_h: f64 = comp
-                        .lines
-                        .iter()
-                        .enumerate()
-                        .map(|(li, line)| {
-                            let h = hwpunit_to_px(line.line_height, self.dpi);
-                            let ls = hwpunit_to_px(line.line_spacing, self.dpi);
-                            let is_cell_last_line = is_last_para && li + 1 == line_count;
-                            let mut lh = if !is_cell_last_line { h + ls } else { h };
-                            if li == 0 {
-                                lh += spacing_before;
-                            }
-                            if li == line_count - 1 {
-                                lh += spacing_after;
-                            }
-                            lh
-                        })
-                        .sum();
-                    cum_pos += line_based_h;
-                }
-                continue;
-            }
-
-            let is_visible_first = Some(pi) == first_visible_pi;
-            // spacing_before: 렌더링되는 첫 문단에서는 적용하지 않음
-            if start == 0 && !is_visible_first {
-                total += spacing_before;
-            }
-            for li in start..end {
-                if li < line_count {
-                    let line = &comp.lines[li];
-                    let h = hwpunit_to_px(line.line_height, self.dpi);
-                    let is_cell_last_line = is_last_para && li + 1 == line_count;
-                    if !is_cell_last_line {
-                        total += h + hwpunit_to_px(line.line_spacing, self.dpi);
-                    } else {
-                        total += h;
-                    }
-                }
-            }
-            // spacing_after: 마지막 문단에서는 적용하지 않음
-            if end == comp.lines.len() && end > start && !is_last_para {
-                total += spacing_after;
-            }
-            // cum_pos 갱신 (전체 paragraph 가 차지하는 위치)
-            let line_based_h: f64 = comp
-                .lines
-                .iter()
-                .enumerate()
-                .map(|(li, line)| {
-                    let h = hwpunit_to_px(line.line_height, self.dpi);
-                    let ls = hwpunit_to_px(line.line_spacing, self.dpi);
-                    let is_cell_last_line = is_last_para && li + 1 == line_count;
-                    let mut lh = if !is_cell_last_line { h + ls } else { h };
-                    if li == 0 {
-                        lh += spacing_before;
-                    }
-                    if li == line_count - 1 {
-                        lh += spacing_after;
-                    }
-                    lh
-                })
-                .sum();
-            cum_pos += line_based_h;
-        }
-        total
     }
 }
 
@@ -36011,7 +34936,7 @@ mod row_cut_tests {
                 0,
                 vec![visible_text_para(1, 0)],
             )]))));
-        let mut edited_table = rowbreak_table(vec![
+        let edited_table = rowbreak_table(vec![
             cell(0, 0, vec![visible_host]),
             cell(0, 1, vec![empty_host]),
             cell(1, 0, vec![visible_text_para(2, 0)]),
@@ -36106,7 +35031,7 @@ mod row_cut_tests {
         nested_host
             .controls
             .push(Control::Table(Box::new(nested_table)));
-        let mut edited_table = rowbreak_table(vec![
+        let edited_table = rowbreak_table(vec![
             cell(0, 0, vec![nested_host]),
             cell(0, 1, vec![visible_text_para(2, 0)]),
             cell(1, 0, vec![visible_text_para(2, 0)]),
@@ -36217,7 +35142,7 @@ mod row_cut_tests {
         nested_host
             .controls
             .push(Control::Table(Box::new(nested_table)));
-        let mut owner_table = rowbreak_table(vec![
+        let owner_table = rowbreak_table(vec![
             cell(0, 0, vec![nested_host]),
             cell(0, 1, vec![visible_text_para(2, 0)]),
         ]);

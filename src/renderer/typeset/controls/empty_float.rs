@@ -200,12 +200,6 @@ pub(super) fn prepare(
             )
         })
         .flatten();
-    if crate::diagnostics::env::var_os("RHWP_DIAG_FLOAT_FRAME").is_some() {
-        eprintln!(
-            "DIAG_FLOAT_FRAME pi={para_idx} ci={ctrl_idx} origin={para_start_height} height={} reflowed={table_reflowed} closed={closed_source_placement:?}",
-            ft.effective_height,
-        );
-    }
 
     let v_offset_px = hwpunit_to_px(signed_hwpunit(table.common.vertical_offset), dpi);
     // Square sibling 표는 HWP 페이지 좌표계의 저장 vpos를 공유한다. 이 값을 현재
@@ -584,12 +578,6 @@ pub(super) fn prepare(
         ft.effective_height + ft.host_spacing.after_for_fit
     };
     let lane_top = lanes.pushed_top(x_start, x_end, raw_top);
-    if crate::diagnostics::env::var_os("RHWP_DIAG_FLOAT_FRAME").is_some() {
-        eprintln!(
-            "DIAG_FLOAT_LANE pi={para_idx} ci={ctrl_idx} raw={raw_top} lane={lane_top} closed={closed_control_frame:?} before={} after={} reserved={reserved_height}",
-            ft.host_spacing.before, ft.host_spacing.after,
-        );
-    }
     let closed_source_resolved = closed_source_placement.map(|mut placement| {
         let shift = lane_top - placement.table_top;
         placement.anchor_y += shift;

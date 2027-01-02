@@ -1,6 +1,5 @@
 //! 미주 fit/advance 계산. 전달된 미주별 accumulator만 갱신한다.
 
-use crate::renderer::typeset::notes::endnotes::profile::EnSsotLevel;
 use crate::renderer::typeset::notes::endnotes::types::EnMetricsVars;
 use crate::renderer::typeset::{hwpunit_to_px, TypesetEngine};
 
@@ -12,7 +11,6 @@ impl TypesetEngine {
     pub(in crate::renderer::typeset) fn compute_endnote_metrics(
         &self,
         prev: Option<i32>,
-        emit: bool,
         current_endnote_had_inline_object_vpos_overestimate: &mut bool,
         v: EnMetricsVars,
     ) -> (f64, f64) {
@@ -24,7 +22,6 @@ impl TypesetEngine {
             current_column_has_tac_picture_only,
             current_height_for_metrics,
             dpi,
-            en_para_idx,
             h4f,
             has_treat_as_char_picture_shape,
             has_visible_endnote_separator,
@@ -38,12 +35,11 @@ impl TypesetEngine {
             new_endnote_between_notes_px,
             reserved_tail_spacing_px,
             no_separator_new_note_head_fits_current_column,
-            ssot_debug,
-            ssot_level,
             this_bottom_offset,
             this_first_offset,
             tot,
             trailing_ls_px,
+            ..
         } = v;
         if col_count > 1 {
             if let (Some(tf), Some(tb)) = (this_first_offset, this_bottom_offset) {
@@ -152,37 +148,13 @@ impl TypesetEngine {
                 // line_advances_sum 으로 올리지 않는다. 그 경로는 2023/2024
                 // 질문 흐름(1139·1375)과 overflow_cell 을 흔든다. 용지 밖
                 // 잔여는 `page_offcanvas_with_para` 단 전환으로만 막는다.
-                let acc = if ssot_level >= EnSsotLevel::A && internal_vpos_rewind {
+                let acc = if internal_vpos_rewind {
                     line_advances_sum.max(min_vpos_rewind_height)
                 } else {
                     acc_legacy
                 };
-                if emit && ssot_debug {
-                    eprintln!(
-                            "EN_SSOT pi={} rewind={} acc_legacy={:.1} acc={:.1} line_adv_sum={:.1} fit={:.1} h4f={:.1}",
-                            en_para_idx,
-                            internal_vpos_rewind,
-                            acc_legacy,
-                            acc,
-                            line_advances_sum,
-                            fit,
-                            h4f,
-                        );
-                }
                 (fit, acc)
             } else {
-                if emit && ssot_debug {
-                    eprintln!(
-                            "EN_SSOT pi={} rewind={} acc_legacy={:.1} acc={:.1} line_adv_sum={:.1} fit={:.1} h4f={:.1}",
-                            en_para_idx,
-                            internal_vpos_rewind,
-                            tot,
-                            tot,
-                            line_advances_sum,
-                            h4f,
-                            h4f,
-                        );
-                }
                 (h4f, tot)
             }
         } else {

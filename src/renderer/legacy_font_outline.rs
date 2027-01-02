@@ -2,21 +2,31 @@
 //! 줄 구성·전진폭은 기존 결과를 사용하며 이 모듈은 em 단위 윤곽만 돌려준다.
 
 use std::collections::{HashMap, HashSet};
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 use std::hash::Hash;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(target_arch = "wasm32")]
+use std::sync::Mutex;
 
 use sha2::{Digest, Sha256};
-use ttf_parser::{cff, Face, GlyphId, OutlineBuilder};
+use ttf_parser::Face;
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
+use ttf_parser::{cff, GlyphId, OutlineBuilder};
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 use super::{PathCommand, TextStyle};
 
 pub(crate) const MAX_SOURCE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FAMILIES: usize = 256;
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 const MAX_COMMANDS: usize = 8192;
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 const MAX_CACHE_BYTES: usize = 8 * 1024 * 1024;
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 const MAX_CACHE_ENTRIES: usize = 512;
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn supports_style(style: &TextStyle) -> bool {
     style.source_font_is_hft
         && !style.bold
@@ -43,11 +53,13 @@ pub(crate) fn first_family(family: &str) -> &str {
         .trim_matches(['\'', '"'])
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) struct ContourCache<K> {
     entries: HashMap<K, Arc<[PathCommand]>>,
     bytes: usize,
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 impl<K> Default for ContourCache<K> {
     fn default() -> Self {
         Self {
@@ -57,6 +69,7 @@ impl<K> Default for ContourCache<K> {
     }
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 impl<K: Eq + Hash> ContourCache<K> {
     pub(crate) fn get_or_build(
         &mut self,
@@ -82,6 +95,7 @@ impl<K: Eq + Hash> ContourCache<K> {
 }
 
 /// CFF1의 표준 em 행렬을 확인한다. CID의 별도 FD 행렬은 현재 지원하지 않는다.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn contour(
     table: &cff::Table<'_>,
     glyph: GlyphId,
@@ -131,6 +145,7 @@ pub(crate) fn face_contour(face: &Face<'_>, glyph: GlyphId) -> Option<Vec<PathCo
     (!builder.invalid && !builder.commands.is_empty()).then_some(builder.commands)
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 struct ContourBuilder {
     scale: f64,
     current: (f32, f32),
@@ -138,7 +153,9 @@ struct ContourBuilder {
     invalid: bool,
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 impl ContourBuilder {
+    #[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
     fn point(&mut self, x: f32, y: f32) -> (f64, f64) {
         if !x.is_finite() || !y.is_finite() {
             self.invalid = true;
@@ -146,6 +163,7 @@ impl ContourBuilder {
         (f64::from(x) * self.scale, -f64::from(y) * self.scale)
     }
 
+    #[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
     fn push(&mut self, command: PathCommand) {
         if self.commands.len() >= MAX_COMMANDS {
             self.invalid = true;
@@ -156,6 +174,7 @@ impl ContourBuilder {
     }
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 impl OutlineBuilder for ContourBuilder {
     fn move_to(&mut self, x: f32, y: f32) {
         let (px, py) = self.point(x, y);
@@ -196,6 +215,7 @@ struct SourceFace {
     face_index: u32,
 }
 
+#[cfg(target_arch = "wasm32")]
 type SourceGlyphKey = ([u8; 32], u32, u16);
 
 /// 호스트가 실제 FontFace에 적재한 프로그램만 보관한다. 파일 이름으로 다시 찾지 않는다.
@@ -209,6 +229,7 @@ pub(crate) struct HftOutlineFonts {
     print_primaries: HashMap<String, print_text::PrintPrimary>,
     #[cfg(target_arch = "wasm32")]
     print_complete_cff_families: HashSet<String>,
+    #[cfg(target_arch = "wasm32")]
     cache: Arc<Mutex<ContourCache<SourceGlyphKey>>>,
 }
 
@@ -332,6 +353,7 @@ impl HftOutlineFonts {
         Ok(true)
     }
 
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn glyph(&self, family: &str, character: char) -> Option<Arc<[PathCommand]>> {
         let sources = self.faces.get(&first_family(family).to_lowercase())?;
         for source in sources {

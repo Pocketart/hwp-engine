@@ -74,12 +74,6 @@ impl TypesetState {
             witness.flow_end,
             dpi,
         ) {
-            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                eprintln!(
-                    "DIAG_SCAN DEFERRED_TERMINAL_GAP pi={} ci={} next={} flow={:.3} gap={:.3}",
-                    witness.para_index, witness.control_index, para_index, witness.flow_end, gap,
-                );
-            }
             self.advance_flow_by(gap);
             self.record_stored_paragraph_flow_end(witness.para_index, self.data.current_height);
         } else if para.controls.is_empty() && !super::super::para_has_visible_text(para) {
@@ -290,12 +284,6 @@ impl TypesetState {
         );
         true
     }
-    pub(in crate::renderer::typeset) fn activate_next_column_stored_frames(&mut self) {
-        match self.activate_next_column_stored_frames_with_storage(&crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
 
     pub(in crate::renderer::typeset) fn activate_next_column_stored_frames_with_storage<
         S: crate::storage::Storage,
@@ -322,14 +310,6 @@ impl TypesetState {
         Ok(())
     }
 
-    /// 뒤 본문이 없거나 명시적 쪽 나눔이 있어도 이월 개체의 원래 쪽 소유를 닫는다.
-    pub(in crate::renderer::typeset) fn finish_next_column_stored_frames(&mut self) {
-        match self.finish_next_column_stored_frames_with_storage(&crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(in crate::renderer::typeset) fn finish_next_column_stored_frames_with_storage<
         S: crate::storage::Storage,
     >(
@@ -341,17 +321,6 @@ impl TypesetState {
             self.flush_column_with_storage(storage)?;
         }
         Ok(())
-    }
-    pub(in crate::renderer::typeset) fn apply_deferred_source_frame_body_page(
-        &mut self,
-        index: usize,
-    ) {
-        match self
-            .apply_deferred_source_frame_body_page_with_storage(index, &crate::storage::Unbounded)
-        {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(in crate::renderer::typeset) fn apply_deferred_source_frame_body_page_with_storage<
@@ -471,21 +440,6 @@ impl TypesetState {
     pub(in crate::renderer::typeset) fn request_vpos_reset_after_queued_footnote(&mut self) {
         self.data.reset_vpos_after_queued_table_footnote_page = true;
     }
-    /// 이어지는 쪽에서 저장 reset 으로 끝낸 문단 조각을 기록한다(그 안 표시의 각주 소유).
-    pub(in crate::renderer::typeset) fn record_stored_reset_note_fragment(
-        &mut self,
-        para_idx: usize,
-        start_line: usize,
-    ) {
-        match self.record_stored_reset_note_fragment_with_storage(
-            para_idx,
-            start_line,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     pub(in crate::renderer::typeset) fn record_stored_reset_note_fragment_with_storage<
         S: crate::storage::Storage,
     >(
@@ -601,51 +555,6 @@ impl TypesetState {
         storage.insert_map(&mut self.data.computed_paragraphs, index, body_row)?;
         self.data.current_column_wrap_anchors.remove(&index);
         Ok(())
-    }
-
-    pub(in crate::renderer::typeset) fn discard_pending_paragraph_origins(&mut self) {
-        self.data.pending_paragraph_origins.clear();
-    }
-    /// 같은 단에서 실제로 이웃한 전체 문단만 하나의 미확정 소비로 이어 받는다.
-    pub(in crate::renderer::typeset) fn queue_paragraph_origin(
-        &mut self,
-        paragraph_index: usize,
-        spacing_before: f64,
-        advance: f64,
-        tolerance: f64,
-    ) {
-        let data = &mut *self.data;
-        let continues = data.pending_paragraph_origins.last().is_some_and(|last| {
-            last.paragraph_index.checked_add(1) == Some(paragraph_index)
-                && (last.flow_end - data.current_height).abs() <= tolerance
-                && data.current_items.len().checked_sub(2).is_some_and(|index| {
-                    matches!(data.current_items.get(index), Some(PageItem::FullParagraph { para_index })
-                        if *para_index == last.paragraph_index)
-                })
-        });
-        if !continues {
-            data.pending_paragraph_origins.clear();
-        }
-        data.pending_paragraph_origins
-            .push(super::data::PendingParagraphOrigin {
-                paragraph_index,
-                spacing_before,
-                flow_start: data.current_height,
-                flow_end: data.current_height + advance,
-            });
-    }
-
-    /// 후속 원본 줄이 연속 소비를 입증한 뒤에만 배치 결과로 공개한다.
-    pub(in crate::renderer::typeset) fn confirm_pending_paragraph_origins(&mut self, base: i32) {
-        for pending in std::mem::take(&mut self.data.pending_paragraph_origins) {
-            self.record_paragraph_origin(crate::renderer::pagination::ParagraphOrigin {
-                paragraph_index: pending.paragraph_index,
-                spacing_before: pending.spacing_before,
-                source_vpos_base: base,
-                flow_start: pending.flow_start,
-                flow_end: pending.flow_end,
-            });
-        }
     }
 
     /// fit 뒤 확정한 문단 소비와 원본 단 축을 함께 기록한다.
@@ -873,21 +782,6 @@ impl TypesetState {
         storage.insert_map(&mut self.data.stored_paragraph_flow_ends, para_idx, end)?;
 
         Ok(())
-    }
-
-    pub(in crate::renderer::typeset) fn record_stored_column_top_spacing(
-        &mut self,
-        para_idx: usize,
-        frame: crate::renderer::float_placement::StoredColumnTopSpacing,
-    ) {
-        match self.record_stored_column_top_spacing_with_storage(
-            para_idx,
-            frame,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(in crate::renderer::typeset) fn record_stored_column_top_spacing_with_storage<

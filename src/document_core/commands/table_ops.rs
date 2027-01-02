@@ -1723,7 +1723,7 @@ impl DocumentCore {
         // 셀 id 복원만으로는 부족하다(undo 뒤 대각선 유령·소실).
         let mut zone_changes: Vec<(u16, u16, u16, u16, Option<u16>, Option<u16>)> = Vec::new();
         // 대상 셀의 적용 직전 id — 아래 borrow 블록이 정상 완료되면 채워진다.
-        let mut target_bf_before = 0u16;
+        let target_bf_before;
 
         let drawn_rows = top_u32("height")
             .filter(|_| container.is_empty())

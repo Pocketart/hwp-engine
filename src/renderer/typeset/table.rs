@@ -5,16 +5,10 @@ use super::{
     native_hwp5_footnote_reset_fragments, para_has_non_whitespace_text,
     queued_table_footnote_content_height, FormattedTable, TableCellFootnote,
 };
-use crate::model::control::Control;
 use crate::model::{paragraph::Paragraph, provenance::LayoutCompatibilityProfile, table::Table};
 use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::float_placement::is_para_topbottom_float;
-use crate::renderer::height_measurer::{
-    fit_measured_table_declared_tail_to_declared_height,
-    fit_measured_table_nested_tail_to_declared_height, fit_measured_table_to_declared_height,
-    fit_stored_hwpx_no_adjust_rowspans, fit_stored_inline_picture_frame,
-    trim_stored_hwpx_inline_row_trailing_spacing, MeasuredTable,
-};
+use crate::renderer::height_measurer::MeasuredTable;
 use crate::renderer::hwpunit_to_px;
 use crate::renderer::pagination::estimate_footnote_note_height;
 use crate::renderer::style_resolver::ResolvedStyleSet;
@@ -41,26 +35,6 @@ pub(super) struct TableFormatInput<'a> {
     pub(super) is_column_top: bool,
     pub(super) external_flow: Option<crate::renderer::float_placement::ReflowExternalTableFlow>,
     pub(super) unchanged_coanchored_frame: bool,
-}
-
-/// 측정 선택 → host 간격 → 측정값 복제 → 각주 수집 → 결과 조립 순서를 유지한다.
-/// profile과 TAC 질의는 원래 평가 위치에서만 호출한다. 각주 예약/페이지 배치는 하지 않는다.
-pub(super) fn format(
-    input: TableFormatInput<'_>,
-    dpi: f64,
-    profile: impl Fn() -> LayoutCompatibilityProfile,
-    uses_tac_flow: impl FnOnce() -> bool,
-) -> FormattedTable {
-    match format_with_storage(
-        input,
-        dpi,
-        profile,
-        uses_tac_flow,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(super) fn format_with_storage<S: crate::storage::Storage>(
@@ -129,43 +103,26 @@ pub(super) fn format_with_storage<S: crate::storage::Storage>(
         &profile,
     );
 
-    let (
-        row_heights,
-        cell_spacing,
-        effective_height,
-        caption_height,
-        cumulative_heights,
-        page_break,
-        cells,
-        header_row_count,
-    ) = if let Some(mt) = mt {
-        let hrc = if mt.repeat_header && mt.has_header_cells {
-            1
+    let (row_heights, cell_spacing, effective_height, caption_height, cumulative_heights, cells) =
+        if let Some(mt) = mt {
+            (
+                crate::storage::try_clone(&mt.row_heights, storage)?,
+                mt.cell_spacing,
+                mt.total_height,
+                mt.caption_height,
+                crate::storage::try_clone(&mt.cumulative_heights, storage)?,
+                crate::storage::try_clone(&mt.cells, storage)?,
+            )
         } else {
-            0
+            (
+                Vec::new(),
+                0.0,
+                0.0,
+                0.0,
+                storage.collect([0.0])?,
+                Vec::new(),
+            )
         };
-        (
-            crate::storage::try_clone(&mt.row_heights, storage)?,
-            mt.cell_spacing,
-            mt.total_height,
-            mt.caption_height,
-            crate::storage::try_clone(&mt.cumulative_heights, storage)?,
-            mt.page_break,
-            crate::storage::try_clone(&mt.cells, storage)?,
-            hrc,
-        )
-    } else {
-        (
-            Vec::new(),
-            0.0,
-            0.0,
-            0.0,
-            storage.collect([0.0])?,
-            Default::default(),
-            Vec::new(),
-            0,
-        )
-    };
 
     let effective_height = crate::renderer::height_measurer::whole_table_frame_height(
         table,
@@ -209,14 +166,11 @@ pub(super) fn format_with_storage<S: crate::storage::Storage>(
     Ok(FormattedTable {
         row_heights,
         cell_spacing,
-        header_row_count,
         host_spacing,
         effective_height,
         total_height,
         caption_height,
-        is_tac,
         cumulative_heights,
-        page_break,
         cells,
         table_footnote_height,
         table_footnote_count,

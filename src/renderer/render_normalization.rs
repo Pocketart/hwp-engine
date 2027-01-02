@@ -274,25 +274,6 @@ impl RenderNormalizationOverlay {
             .cloned()
     }
 
-    fn collect_nested_tables(
-        &mut self,
-        owner_table: &Table,
-        path: RenderPath,
-        owner_control_index: usize,
-        previous: &Self,
-    ) {
-        match self.collect_nested_tables_with_storage(
-            owner_table,
-            path,
-            owner_control_index,
-            previous,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn collect_nested_tables_with_storage<S: crate::storage::Storage>(
         &mut self,
         owner_table: &Table,
@@ -425,16 +406,6 @@ impl RenderNormalizationOverlay {
         self.nested_table_widths_by_path.len()
     }
 
-    /// Register one table from the current source or normalized snapshot.
-    /// Logical-path validation happens in DocumentCore before this hot-path
-    /// pointer is published.
-    pub(crate) fn register_text_reflowed_table(&mut self, table: &Table) {
-        match self.register_text_reflowed_table_with_storage(table, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn register_text_reflowed_table_with_storage<S: crate::storage::Storage>(
         &mut self,
         table: &Table,
@@ -511,25 +482,6 @@ impl RenderNormalizationOverlay {
             .and_then(|&(row, first)| (cell.row == row && cell.col == 0).then_some(first))
     }
 
-    /// render-only 재조판이 물리 슬롯도 바꾼 표는 원본 쪽 컷을 다시 인증할 수 없다.
-    /// 같은 물리 슬롯 안의 문자 경계만 갱신한 경우는 구분한다. 원본·파생 포인터와
-    /// 그 조각을 포함한 조상 표를 함께 갱신한다. 편집 IR은 변경하지 않는다.
-    pub(crate) fn register_rendered_text_partitions(
-        &mut self,
-        source: &[crate::model::paragraph::Paragraph],
-        rendered: &[crate::model::paragraph::Paragraph],
-        styles: &crate::renderer::style_resolver::ResolvedStyleSet,
-    ) -> (bool, bool) {
-        match self.register_rendered_text_partitions_with_storage(
-            source,
-            rendered,
-            styles,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     pub(crate) fn register_rendered_text_partitions_with_storage<S: crate::storage::Storage>(
         &mut self,
         source: &[crate::model::paragraph::Paragraph],
@@ -686,19 +638,6 @@ impl RenderNormalizationOverlay {
         Ok((changed, flow_changed))
     }
 
-    /// 앞 문단의 점유가 바뀌면 후속 block 표의 저장 쪽 컷도 같은 흐름의
-    /// 결과가 아니다. 명시적 쪽/단 경계까지 그 의존성을 전달한다.
-    /// 인라인 표의 내부 상자와 쪽 컷이 없는 표의 독립 기하는 유지한다.
-    fn register_rebased_source_frames(&mut self, source: &Table, rendered: &Table) -> bool {
-        match self.register_rebased_source_frames_with_storage(
-            source,
-            rendered,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     fn register_rebased_source_frames_with_storage<S: crate::storage::Storage>(
         &mut self,
         source: &Table,

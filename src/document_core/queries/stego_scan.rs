@@ -146,11 +146,6 @@ fn is_invisible_math(c: u32) -> bool {
     (0x2061..=0x2064).contains(&c)
 }
 
-/// 비트 채널에 흔히 쓰이는 제로폭 종류(태그·수학연산자 제외). PUA 조판 완화가 적용되는 집합.
-fn is_zero_width_bit(c: u32) -> bool {
-    matches!(c, 0x200B | 0x200C | 0x200D | 0x2060 | 0xFEFF | 0x180E)
-}
-
 /// 방향 제어 — 발췌 표기에서 드러내기 위한 판정(이 축이 직접 신고하진 않는다).
 fn is_bidi(c: u32) -> bool {
     (0x202A..=0x202E).contains(&c) || (0x2066..=0x2069).contains(&c)

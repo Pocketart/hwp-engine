@@ -33,26 +33,6 @@ pub(crate) fn stored_fixed_bullet_keeps_rows(
         })
 }
 
-/// 현재 번호·글머리표의 크기와 본문 시작을 공통 채움에 함께 반영한다.
-/// 줄 수가 같아도 마커 뒤의 문자 소속은 바뀔 수 있다. 가로 캐시만 갱신할
-/// 때에는 같은 높이의 원본 물리 줄 슬롯을 보존한다.
-pub(crate) fn project_current_marker_geometry_rows(
-    para: &Paragraph,
-    box_: &ParagraphBox,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_current_marker_geometry_rows_with_storage(
-        para,
-        box_,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 pub(crate) fn project_current_marker_geometry_rows_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     box_: &ParagraphBox,
@@ -198,26 +178,6 @@ pub(super) fn stored_rows_match_paragraph_box(para: &Paragraph, box_: &Paragraph
         })
 }
 
-/// 본문의 해소 가능한 여백 원점보다 앞에 놓인 저장 줄은 같은 상자가 아니다.
-/// 목록의 내어쓰기나 유효한 저장 원점을 버리지 않고, 같은 폭의 모순된
-/// 상자에서 현재 채움이 실제 문자 경계를 옮기는 경우만 다시 발행한다.
-pub(crate) fn project_current_body_box_rows(
-    para: &Paragraph,
-    box_: &ParagraphBox,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_current_body_box_rows_with_storage(
-        para,
-        box_,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 /// 미기입 필드의 안내문이 사라진 뒤 보이는 글자 없이 남은 줄 상자를 확인한다.
 /// 실제 폭에서 한 줄에 들어가면 저장한 첫 줄 메트릭을 유지할 수 있다.
 pub(crate) fn hidden_field_guide_fits_one_row<S: crate::storage::Storage>(
@@ -320,27 +280,6 @@ pub(crate) fn project_current_body_box_rows_with_storage<S: crate::storage::Stor
     })
 }
 
-/// 원본 TTF로 잰 같은 상자에서 저장 경계가 본문을 먼저 끊었는지 확인한다.
-/// 줄 수 감소나 글꼴 이름만으로 캐시를 버리지 않는다. 대체 선언과 달리 원본
-/// 프로그램을 실제 측정에 사용하고, 새 채움이 그 경계의 글자를 앞줄에 보존해야 한다.
-pub(crate) fn project_current_source_program_rows(
-    para: &Paragraph,
-    box_: &ParagraphBox,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_current_source_program_rows_with_storage(
-        para,
-        box_,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 /// 대체 프로그램을 명시했고 원래 프로그램의 cmap 결측이 확인된 글자만
 /// 저장 줄을 다시 나눌 근거로 쓴다. 표시용 폴백은 줄을 무효화하지 않는다.
 pub(crate) fn has_scoped_natural_runs(
@@ -389,12 +328,6 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
     storage: &S,
 ) -> Result<Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)>, S::Error> {
     crate::storage::with_optional(|failure| {
-        let trace = crate::diagnostics::env::var("RHWP_DIAG_SOURCE_ROWS").is_ok_and(|filter| {
-            filter == "all"
-                || filter
-                    .split(',')
-                    .any(|value| value.parse().ok() == Some(para.para_shape_id))
-        });
         if styles.source_program_projection_slots.is_empty()
             && !(styles.hangul2024_layout
                 && para.char_shapes.iter().any(|shape| {
@@ -407,9 +340,6 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
                         })
                 }))
         {
-            if trace {
-                eprintln!("SOURCE_ROWS shape={} no_slots", para.para_shape_id);
-            }
             return None;
         }
         // 각주 참조는 본문 폭을 사용하지만 각주 내용은 별도 프레임이 소유한다.
@@ -419,15 +349,6 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
             || !(crate::renderer::cell_paragraph_has_only_text_metadata(para) || footnote_host)
             || para.text.chars().any(char::is_control)
         {
-            if trace {
-                eprintln!(
-                    "SOURCE_ROWS shape={} guard box={} metadata={} control_text={}",
-                    para.para_shape_id,
-                    stored_rows_match_paragraph_box(para, box_),
-                    crate::renderer::cell_paragraph_has_only_text_metadata(para),
-                    para.text.chars().any(char::is_control)
-                );
-            }
             return None;
         }
         let composed = crate::storage::optional(
@@ -489,24 +410,9 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
                 .source_program_projection_slots
                 .get(&(run.char_style_id, run.lang_index))
             else {
-                if trace {
-                    eprintln!(
-                        "SOURCE_ROWS shape={} missing_slot cs={} lang={} inserted={}",
-                        para.para_shape_id,
-                        run.char_style_id,
-                        run.lang_index,
-                        run.inserted_control_text
-                    );
-                }
                 return None;
             };
             if run.inserted_control_text {
-                if trace {
-                    eprintln!(
-                        "SOURCE_ROWS shape={} inserted_control cs={} lang={}",
-                        para.para_shape_id, run.char_style_id, run.lang_index
-                    );
-                }
                 return None;
             }
             let original = styles.char_styles.get(run.char_style_id as usize)?;
@@ -533,12 +439,6 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
                     &actual_style,
                     &run.text,
                 ) {
-                    if trace {
-                        eprintln!(
-                            "SOURCE_ROWS shape={} unverified_glyph cs={} lang={}",
-                            para.para_shape_id, run.char_style_id, run.lang_index
-                        );
-                    }
                     return None;
                 }
             }
@@ -599,52 +499,12 @@ pub(crate) fn project_current_source_program_rows_with_storage<S: crate::storage
                 return None;
             }
         }
-        if trace {
-            let rows = crate::storage::optional(
-                line_breaking::layout_paragraph_in_frame_with_storage(
-                    para,
-                    &mut crate::storage::optional(
-                        crate::storage::try_clone(&frame, storage),
-                        failure,
-                    )?,
-                    styles,
-                    dpi,
-                    storage,
-                ),
-                failure,
-            )??;
-            eprintln!(
-                "SOURCE_ROWS shape={} declared={saw_declared_program} source={:?} fresh={:?}",
-                para.para_shape_id,
-                para.line_segs
-                    .iter()
-                    .map(|l| l.text_start)
-                    .collect::<Vec<_>>(),
-                rows.iter().map(|l| l.text_start).collect::<Vec<_>>()
-            );
-        }
         let projected = crate::storage::optional(
             project_stored_rows_with_storage(para, &frame, styles, dpi, false, true, storage),
             failure,
         )?;
-        if trace {
-            eprintln!(
-                "SOURCE_ROWS shape={} projected={:?}",
-                para.para_shape_id,
-                projected.as_ref().map(|(rows, _)| rows.len())
-            );
-        }
         projected
     })
-}
-
-/// 앞선 물리 경계가 없는 마지막 자동 어절의 캐시 원점 되감김인가.
-/// 명시적 쪽/단과 다른 가로 상자는 실제 프레임 소유자로 남긴다.
-pub(super) fn has_unmarked_final_word_rewind(para: &Paragraph) -> bool {
-    match has_unmarked_final_word_rewind_with_storage(para, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn has_unmarked_final_word_rewind_with_storage<S: crate::storage::Storage>(
@@ -684,24 +544,6 @@ pub(crate) fn has_unmarked_final_word_rewind_with_storage<S: crate::storage::Sto
     })
 }
 
-/// 저장 run과 현재 채움이 서로 다른 공백 전진을 사용하면 줄 분할도 재검토해야 한다.
-/// 같은 공백 메트릭의 정상 본문은 더 적은 줄로 들어간다는 이유만으로 무효화하지 않는다.
-pub(super) fn regenerated_spaces_change_metrics(
-    composed: &ComposedParagraph,
-    styles: &ResolvedStyleSet,
-    metric: SpaceMetric,
-) -> bool {
-    match regenerated_spaces_change_metrics_with_storage(
-        composed,
-        styles,
-        metric,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn regenerated_spaces_change_metrics_with_storage<S: crate::storage::Storage>(
     composed: &ComposedParagraph,
     styles: &ResolvedStyleSet,
@@ -725,30 +567,6 @@ pub(crate) fn regenerated_spaces_change_metrics_with_storage<S: crate::storage::
         }
         false
     })
-}
-
-/// 저장된 마지막 줄이 앞줄의 영숫자·한글 어절 중간에서 시작하는지 확인한다.
-/// 명시적 개행·실제 쪽/단 경계·어울림 상자의 경계는 재조판으로 합치지 않는다.
-/// 완결된 마지막 어절은 그대로 보존하며, 같은 번호 마커·스타일·가용 폭을 쓰는
-/// 프레임이 더 적은 줄로 수용할 때만 낡은 자동 줄 경계를 재검토한다.
-pub(super) fn can_rejoin_stored_word_tail(
-    para: &Paragraph,
-    frame: &LayoutFrame,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    supported_inline_picture: bool,
-) -> bool {
-    match can_rejoin_stored_word_tail_with_storage(
-        para,
-        frame,
-        styles,
-        dpi,
-        supported_inline_picture,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn can_rejoin_stored_word_tail_with_storage<S: crate::storage::Storage>(
@@ -792,27 +610,6 @@ pub(crate) fn can_rejoin_stored_word_tail_with_storage<S: crate::storage::Storag
     })
 }
 
-/// 같은 frame에서 자동 줄을 다시 구성한다. 줄 수 감소는 캐시 무효화 근거가 아니다.
-/// 호출자는 현재 마커 기하·공백 메트릭 등 갱신 이유와 후속 축 소유를 먼저 확인한다.
-pub(crate) fn project_stored_soft_wraps(
-    para: &Paragraph,
-    frame: &LayoutFrame,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    supported_inline_picture: bool,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_stored_soft_wraps_with_storage(
-        para,
-        frame,
-        styles,
-        dpi,
-        supported_inline_picture,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 pub(crate) fn project_stored_soft_wraps_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     frame: &LayoutFrame,
@@ -832,27 +629,6 @@ pub(crate) fn project_stored_soft_wraps_with_storage<S: crate::storage::Storage>
     )
 }
 
-fn project_stored_rows(
-    para: &Paragraph,
-    frame: &LayoutFrame,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    supported_inline_picture: bool,
-    refresh_physical_cache: bool,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_stored_rows_with_storage(
-        para,
-        frame,
-        styles,
-        dpi,
-        supported_inline_picture,
-        refresh_physical_cache,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 fn project_stored_rows_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     frame: &LayoutFrame,

@@ -98,6 +98,7 @@ pub(crate) fn raster_line_geometry(
 }
 
 /// 출력 변환 `[a, b, c, d]`의 역행렬에서 최소 단위 벡터 길이를 구한다.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn minimum_width([a, b, c, d]: [f64; 4]) -> Option<f64> {
     if ![a, b, c, d].iter().all(|value| value.is_finite()) {
         return None;
@@ -110,6 +111,7 @@ pub(crate) fn minimum_width([a, b, c, d]: [f64; 4]) -> Option<f64> {
     (unit.is_finite() && unit > 0.0).then_some(unit)
 }
 
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn width(source: f64, minimum: Option<f64>) -> f64 {
     minimum.map_or(source, |minimum| source.max(minimum))
 }

@@ -1,14 +1,12 @@
 //! 미주 렌더 위치·높이 Query. scratch 레이아웃을 사용하며 페이지 상태를 변경하지 않는다.
 
-use crate::renderer::typeset::notes::endnotes::profile::{
-    en_ssot_debug, en_ssot_level, EnSsotLevel,
-};
 use crate::renderer::typeset::{
-    compose_paragraph, endnote_first_local_paras, first_text_line, hwpunit_to_px,
-    page_item_para_index, para_has_treat_as_char_picture_or_shape, paragraph_by_global_index,
-    ComposedParagraph, HeightCursor, MeasuredTable, PageItem, Paragraph, ResolvedStyleSet,
-    TypesetEngine, TypesetState,
+    endnote_first_local_paras, hwpunit_to_px, page_item_para_index,
+    para_has_treat_as_char_picture_or_shape, paragraph_by_global_index, HeightCursor,
+    MeasuredTable, PageItem, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
 };
+#[cfg(test)]
+use crate::renderer::typeset::{first_text_line, ComposedParagraph};
 
 /// 같은 단 배치에서 생산한 흐름 예약 끝과 실제 줄·내용의 점유 끝이다.
 #[derive(Clone, Copy)]
@@ -161,7 +159,7 @@ impl TypesetEngine {
             return None;
         }
         // 실제 배치 재생만 같은 세대의 질의 결과를 재사용한다.
-        if !(en_ssot_level() >= EnSsotLevel::A3 || sequential_compact_rewind) {
+        if !sequential_compact_rewind {
             return self.replay_endnote_column(
                 st,
                 paragraphs,
@@ -234,8 +232,6 @@ impl TypesetEngine {
             }
         }
         let measured_tables = measured_tables.as_ref();
-        let ssot_level = en_ssot_level();
-        let ssot_debug = en_ssot_debug();
         // 이 단에 놓이는 문단의 원본. 실제 배치 재생은 복제본을 재생 사이에 보관하므로
         // 여기서는 빌려 두기만 한다.
         let mut local_sources: Vec<&Paragraph> = Vec::new();
@@ -271,7 +267,7 @@ impl TypesetEngine {
         // [#5886] B-level page_offcanvas 도 이 경로를 쓴다. HeightCursor 휴리스틱은
         // 저장 span/75% 되감김으로 순차 렌더(+69.7px)를 과소 계상해 알짜 풀이가
         // 용지 밖에 남았다. acc·A2 스냅은 그대로 휴리스틱.
-        if ssot_level >= EnSsotLevel::A3 || sequential_compact_rewind {
+        if sequential_compact_rewind {
             // 실제 paint와 같은 전역 문단 식별자를 보존한다. 로컬 재색인하면
             // 본문/미주 구분, 원본 소유자와 다음 문단의 trailing 간격이 달라진다.
             let future_count = future.map_or(0, |(tail, _, _)| tail.len());
@@ -559,15 +555,6 @@ impl TypesetEngine {
             // 실제 배치는 용지 좌표, typeset 예산은 현재 단 원점 기준이다.
             let flow_bottom = flow_bottom - col_area.y;
             let occupied_bottom = occupied_bottom.map(|bottom| bottom - col_area.y);
-            if ssot_debug {
-                eprintln!(
-                    "EN_COLSIM start_h={:.1} avail={:.1} items={} bottom={:.1}",
-                    st.current_start_height,
-                    available,
-                    local_indices.len(),
-                    flow_bottom,
-                );
-            }
             return Some(EndnoteColumnGeometry {
                 flow_bottom,
                 occupied_bottom,
@@ -715,36 +702,7 @@ impl TypesetEngine {
                     _ => 0.0,
                 }
             };
-            // [Task #1363 v3 Stage 1] A3: 휴리스틱 advance 추정 대신 scratch LayoutEngine 으로
-            // para 를 실제 레이아웃해 정확한 렌더 advance 를 측정한다(렌더 권위). ssot_debug 시
-            // 휴리스틱과의 diff 를 로그해 정합·drift 를 정량 확인한다.
-            let advance = if ssot_level >= EnSsotLevel::A3 {
-                let measured = self.measure_endnote_para_advance(
-                    item_para,
-                    &item_composed,
-                    styles,
-                    en_col_w,
-                    available,
-                    y,
-                    item,
-                    st.section_index,
-                    pi,
-                );
-                if ssot_debug {
-                    eprintln!(
-                        "EN_MEASURE pi={} y_top={:.1} heuristic={:.1} measured={:.1} diff={:.1}",
-                        pi,
-                        y,
-                        heuristic_advance,
-                        measured,
-                        measured - heuristic_advance,
-                    );
-                }
-                measured
-            } else {
-                heuristic_advance
-            };
-            y += advance;
+            y += heuristic_advance;
             let current_vpos_rewinds_from_prev = hc
                 .prev_layout_para
                 .and_then(|prev_local| {
@@ -940,6 +898,7 @@ impl TypesetEngine {
     /// **알려진 fidelity 한계(Stage 1 POC)**: `bin_data_content=None` — TAC 그림 intrinsic 사이징
     /// 미반영(명시 크기 그림은 무관). `endnote_para_base` 미설정 — 미주 가상 para 판정이 false 라
     /// overflow tolerance 만 다르고 advance 에는 무영향.
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(in crate::renderer::typeset) fn measure_endnote_para_advance(
         &self,
@@ -1007,7 +966,7 @@ impl TypesetEngine {
             item_para,
             Some(item_composed),
             styles,
-            false, // 미주 scratch는 저장 LineSeg 흐름을 보존한다.
+            // 미주 scratch는 저장 LineSeg 흐름을 보존한다.
             &col_area,
             y_start,
             start_line,

@@ -56,6 +56,7 @@ fn snap_base_right(edge: i32, pitch: i32) -> i32 {
 /// Saturating, unlike the plain `+` this replaced: it was the only arithmetic
 /// in this module that could overflow, two functions from a `checked_add`. See
 /// [`snap_base_right`] for the zero-pitch and rounding notes.
+#[cfg(test)]
 fn snap_base_left(edge: i32, pitch: i32) -> i32 {
     match edge.checked_rem_euclid(pitch) {
         Some(0) | None => edge,
@@ -541,12 +542,6 @@ impl LayoutFrame {
         }
     }
 
-    pub(crate) fn append_checkpoint(&self) -> FrameAppendCheckpoint {
-        match self.try_append_checkpoint(&crate::renderer::style_resolver::storage::Unbounded) {
-            Ok(checkpoint) => checkpoint,
-            Err(never) => match never {},
-        }
-    }
     pub(crate) fn try_append_checkpoint<S: crate::renderer::style_resolver::storage::Storage>(
         &self,
         storage: &S,
@@ -559,15 +554,6 @@ impl LayoutFrame {
             next_geometry_event: self.next_geometry_event,
             row_count: self.rows.len(),
         })
-    }
-    pub(crate) fn restore_append_checkpoint(&mut self, checkpoint: &FrameAppendCheckpoint) {
-        match self.try_restore_append_checkpoint(
-            checkpoint,
-            &crate::renderer::style_resolver::storage::Unbounded,
-        ) {
-            Ok(()) => (),
-            Err(never) => match never {},
-        }
     }
     pub(crate) fn try_restore_append_checkpoint<
         S: crate::renderer::style_resolver::storage::Storage,
@@ -803,6 +789,7 @@ impl LayoutFrame {
     ///
     /// A mismatch restores the exact entry state, so the frame is left exactly
     /// as the caller handed it in and a later pass may reuse it.
+    #[cfg(test)]
     pub(crate) fn try_admit_stored_rows(
         &mut self,
         line_segs: &[LineSeg],
@@ -1027,20 +1014,6 @@ impl LayoutFrame {
     /// that some geometry it cannot see has split.
     pub(crate) fn models_exclusions(&self) -> bool {
         !self.exclusions.is_empty()
-    }
-
-    /// [#7160] 공백만인 줄을 앞 줄이 흡수한다 — 한/글은 말미 공백에 줄상자를 주지 않는다.
-    ///
-    /// 저장 `PARA_LINE_SEG` 전수(`samples/` HWP5 614파일·문단 436,267)에서 말미가 공백인
-    /// 여러 줄 문단 5,786건 중 **공백만인 마지막 줄은 0건**이다(강제 개행 0x0D 제외). 앞 줄의
-    /// 마지막 조각이 그 공백까지 덮게 범위를 늘리고 그 줄을 뗀 뒤, 뒤 줄들을 그만큼 끌어올린다.
-    ///
-    /// 강제 개행이 든 줄은 한/글도 줄을 끝내는 자리라 대상이 아니다.
-    pub(crate) fn absorb_whitespace_only_rows(&mut self, text: &str, first_row: usize) -> usize {
-        match self.try_absorb_whitespace_only_rows(text, first_row, &Unbounded) {
-            Ok(count) => count,
-            Err(never) => match never {},
-        }
     }
 
     pub(crate) fn try_absorb_whitespace_only_rows<S: Storage>(

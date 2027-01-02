@@ -2,6 +2,14 @@
 //!
 //! 파일 전체를 native-skia로 게이트해 Native Skia job·classifier의 파일 게이트
 //! 규약이 이 target의 배선을 자동으로 강제한다.
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
 #![cfg(all(not(target_arch = "wasm32"), feature = "native-skia"))]
 
 #[path = "support/cli_exit_code_support.rs"]

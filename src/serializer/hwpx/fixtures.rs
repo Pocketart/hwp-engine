@@ -7,8 +7,6 @@
 //! - 동적 생성 결과가 한컴 템플릿과 등가인지 비교하는 단위 테스트
 //! - Stage 0의 `blank_hwpx.hwpx` 라운드트립 검증
 
-#![allow(dead_code)]
-
 pub const EMPTY_HEADER_XML: &str = include_str!("templates/empty_header.xml");
 pub const EMPTY_SECTION0_XML: &str = include_str!("templates/empty_section0.xml");
 pub const EMPTY_CONTENT_HPF: &str = include_str!("templates/empty_content.hpf");

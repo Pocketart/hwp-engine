@@ -79,7 +79,6 @@ impl DocumentCore {
     ) {
         use crate::model::shape::ConnectorControlPoint;
 
-        let mut routed = false;
         let section = match self.document.sections.get_mut(section_idx) {
             Some(s) => s,
             None => return,
@@ -110,8 +109,6 @@ impl DocumentCore {
         let sy = line.start.y;
         let ex = line.end.x;
         let ey = line.end.y;
-        let w = line.common.width as i32;
-        let h = line.common.height as i32;
 
         // 직선 연결선: 제어점 불필요
         if !conn.link_type.is_stroke() && !conn.link_type.is_arc() {
@@ -171,7 +168,6 @@ impl DocumentCore {
                     point_type: 26,
                 }, // 끝 앵커
             ];
-            routed = true;
         } else {
             // ─── 꺽인 연결선: 직각 꺾임점 ───
             let mut pts = Vec::new();
@@ -243,12 +239,9 @@ impl DocumentCore {
                 point_type: 26,
             });
             conn.control_points = pts;
-            routed = true;
         }
-        // [#2698] 제어점을 실제로 재구성한 경우에만 구역 패스스루를 무효화한다.
-        if routed {
-            section.raw_stream = None;
-        }
+        // The bytes that the file had do not fit the new control points (#2698).
+        section.raw_stream = None;
     }
     /// 구역 내 모든 연결선을 스캔하여 연결된 도형의 현재 위치에 맞게 갱신한다.
     pub fn update_connectors_in_section(&mut self, section_idx: usize) {

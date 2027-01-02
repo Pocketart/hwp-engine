@@ -104,7 +104,7 @@ function paragraphs(language, [from, to], few) {
  * so the first Return divides it. The space at their end is before the rest of this paragraph.
  */
 export const scripts = (few = false) => ({
-  new: `${TEXTS.title}\n${paragraphs('english', [0, 5], few)}\n${paragraphs('korean', [0, 5], few)}\n`,
+  new: `${TEXTS.title}\n${paragraphs('english', [0, 3], few)}\n${paragraphs('korean', [0, 3], few)}\n`,
   report: { body: `${paragraphs('english', [0, 5], few)} `, late: `${paragraphs('korean', [0, 5], few)} ` },
   exam: { english: `${paragraphs('english', [1, 4], few)} `, korean: `${paragraphs('korean', [1, 3], few)} ` },
   cell: `\n${paragraphs('korean', [0, 3], few)}\n${(few ? TEXTS.ends.english : TEXTS.english[2]).trimEnd()}`,
@@ -939,7 +939,8 @@ const photoTable = (file, before) => async (c) => {
 const AUTOSAVE = { autosave: { recoveryEnabled: true, recoveryIntervalMinutes: 1, idleSaveEnabled: false, idleDelaySeconds: 10 } }
 /**
  * `seconds` is about how long the full part needs at the normal speed, and `slow` how long the short part needs with the slow
- * processor. `quick` is a part of the quick case, and it also runs with the slow processor.
+ * processor. `quick` is a part of the quick case, and it also runs with the slow processor. `small` always does the quick work, because
+ * another part does all of it.
  */
 export const PARTS = [
   { name: 'session', quick: true, scene: 'session', seconds: 200, slow: 30, settings: AUTOSAVE, run: session },
@@ -956,7 +957,7 @@ export const PARTS = [
   { name: 'tables-rich', scene: 'tables', seconds: 23, run: tables(RICH, richPlaces) },
   { name: 'tables-large', scene: 'tables', seconds: 30, run: tables(LARGE, largePlaces) },
   { name: 'tables-part', scene: 'tables', seconds: 18, run: tablesPart },
-  { name: 'photos-plan', quick: true, scene: 'photos', seconds: 145, slow: 165, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
+  { name: 'photos-plan', quick: true, small: true, scene: 'photos', seconds: 60, slow: 165, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
   { name: 'photos-report', scene: 'photos', seconds: 145, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
 ]
 

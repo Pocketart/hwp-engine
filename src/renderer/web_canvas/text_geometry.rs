@@ -1,10 +1,14 @@
 //! Native와 같은 Print 기하 정책을 Canvas의 표준 래스터 힌트로 전달한다.
 use wasm_bindgen::JsValue;
-use web_sys::CanvasRenderingContext2d;
 
-pub(super) fn configure(context: &CanvasRenderingContext2d, preserve_geometry: bool) {
+use super::context::Context;
+
+pub(super) fn configure(context: &Context, preserve_geometry: bool) {
     let property = JsValue::from_str("textRendering");
-    if !js_sys::Reflect::has(context.as_ref(), &property).unwrap_or(false) {
+    if !context
+        .ask(|browser| js_sys::Reflect::has(browser, &property))
+        .unwrap_or(false)
+    {
         return;
     }
     let mode = if preserve_geometry {
@@ -12,5 +16,6 @@ pub(super) fn configure(context: &CanvasRenderingContext2d, preserve_geometry: b
     } else {
         "auto"
     };
-    let _ = js_sys::Reflect::set(context.as_ref(), &property, &JsValue::from_str(mode));
+    let _ = context
+        .change(|browser| js_sys::Reflect::set(browser, &property, &JsValue::from_str(mode)));
 }

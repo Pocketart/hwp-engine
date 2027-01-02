@@ -51,13 +51,15 @@ impl WebCanvasRenderer {
                 layer.render_text_run(&glyph.bbox, &glyph.run);
             }
             self.legacy_font_outlines = layer.legacy_font_outlines.take();
-            let _ = self.ctx.draw_image_with_html_canvas_element_and_dw_and_dh(
-                &canvas,
-                b.x,
-                b.y,
-                f64::from(canvas.width()) / scale,
-                f64::from(canvas.height()) / scale,
-            );
+            self.ctx.draw_picture(|browser| {
+                browser.draw_image_with_html_canvas_element_and_dw_and_dh(
+                    &canvas,
+                    b.x,
+                    b.y,
+                    f64::from(canvas.width()) / scale,
+                    f64::from(canvas.height()) / scale,
+                )
+            });
         }
         self.ctx.restore();
         true

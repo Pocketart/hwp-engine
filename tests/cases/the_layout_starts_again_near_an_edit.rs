@@ -180,6 +180,7 @@ fn a_return_lays_out_only_the_pages_near_it() {
     // The first edit after the start keeps the places where the next one can start.
     share_at(5);
     assert!(share_at(9) < 0.2);
-    assert!(share_at(1) < 0.1, "the pages after an early edit stay");
+    // The new line moves the text of each page up to one that has space for it. In this document, these are about 20 pages.
+    assert!(share_at(1) < 0.12, "the pages after an early edit stay");
     assert!(share_at(9) < 0.2, "an early edit keeps later places");
 }

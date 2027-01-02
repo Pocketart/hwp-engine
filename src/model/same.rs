@@ -19,6 +19,10 @@ use crate::model::document::{
     DocInfo, DocProperties, Document, FileHeader, HwpVersion, Preview, PreviewImage,
     PreviewImageFormat, RawRecord, Section, SectionDef, TrackedText,
 };
+use crate::model::edited_layout::{
+    CorrectedSpaces, FoldedLines, FoldedParagraphs, KeptRows, MarkedParagraph, MovedParagraphs,
+    ObjectLetters, OldPlaces, OwnHeights, OwnLines, RemeasuredTable, StateOfScreen,
+};
 use crate::model::footnote::{
     Endnote, Footnote, FootnoteNumbering, FootnotePlacement, FootnoteShape, NumberFormat,
 };
@@ -55,7 +59,7 @@ use crate::model::style::{
     SubstFont, TabDef, TabItem, UnderlineType,
 };
 use crate::model::table::{
-    Cell, LayoutPageBreakCache, Table, TablePageBreak, TableZone, VerticalAlign,
+    Cell, HeightBeforeEdits, LayoutPageBreakCache, Table, TablePageBreak, TableZone, VerticalAlign,
 };
 use crate::model::text_clip::{ClipCommand, TextClipPath};
 use crate::model::text_paint::TextPaint;
@@ -289,7 +293,19 @@ same_struct! {
     DocInfoSeal { model_digest, raw_digest, record_seals }
     SectionDef { flags, column_spacing, line_grid, char_grid, default_tab_spacing, page_num, page_num_type, picture_num, table_num, equation_num, page_def, footnote_shape, endnote_shape, page_border_fill, hide_header, hide_footer, hide_master_page, hide_border, hide_fill, first_page_border, first_page_fill, hide_empty_line, text_direction, outline_numbering_id, memo_shape_id, raw_ctrl_extra, extra_page_border_fills, extra_child_records, master_pages, tracked }
     SectionTail { records, memo_seal, projection_seal }
-    SectionSeal { model_digest, raw_digest, from_viewtext, preserves_source_line_cache, positions_kept }
+    RemeasuredTable { paragraph, control, cell_text, body_shift }
+    KeptRows { paragraph, control, heights, declared }
+    ObjectLetters { paragraph, letters }
+    MarkedParagraph { paragraph, marks }
+    MovedParagraphs { first, paragraphs, by }
+    OwnLines { paragraph, first_letter, lines }
+    OldPlaces { paragraph, places }
+    FoldedParagraphs { first, paragraphs, spaces }
+    FoldedLines { paragraph, spaces }
+    CorrectedSpaces { paragraph, first_letter, lines }
+    OwnHeights { table, height, cells }
+    StateOfScreen { rules, moved, own, marked, old_moved, old, folded, folded_lines, corrected, object_letters, heights, other_seals, edited_tables, measured, rows }
+    SectionSeal { model_digest, raw_digest, from_viewtext, preserves_source_line_cache, positions_kept, always_saved_rules, opened_after_edit, state_of_screen }
     PreviewImage { format, data }
     SubstFont { face, font_type, is_embedded, bin_item_id_ref, resolved_bin_data_id }
     BorderLine { line_type, width, color }
@@ -315,7 +331,8 @@ same_struct! {
     GradientFill { gradient_type, angle, center_x, center_y, blur, step_center, colors, positions }
     ImageFill { fill_mode, brightness, contrast, effect, bin_data_id }
     ColumnDef { column_type, column_count, direction, same_width, spacing, widths, gaps, proportional_widths, separator_type, separator_width, separator_color, raw_attr }
-    Table { attr, row_count, col_count, cell_spacing, padding, row_sizes, border_fill_id, zones, cells, cell_grid, page_break, repeat_header, caption, common, outer_margin_left, outer_margin_right, outer_margin_top, outer_margin_bottom, raw_ctrl_data, raw_ctrl_seal, raw_table_record_attr, raw_table_record_extra, layout_page_break_cache, rows_version }
+    Table { attr, row_count, col_count, cell_spacing, padding, row_sizes, border_fill_id, zones, cells, cell_grid, page_break, repeat_header, caption, common, outer_margin_left, outer_margin_right, outer_margin_top, outer_margin_bottom, raw_ctrl_data, raw_ctrl_seal, raw_table_record_attr, raw_table_record_extra, layout_page_break_cache, rows_version, height_before_edits }
+    HeightBeforeEdits { table, line }
     Picture { common, border_paint_fingerprint, shape_attr, border_color, border_width, border_attr, border_x, border_y, crop, padding, image_attr, href, border_opacity, instance_id, raw_picture_extra, effects, caption, img_dim, reverse, lock }
     Header { apply_to, paragraphs, raw_attr, raw_ctrl_extra, list_attr, text_width, text_height, text_ref, num_ref }
     Footer { apply_to, paragraphs, raw_attr, raw_ctrl_extra, list_attr, text_width, text_height, text_ref, num_ref }

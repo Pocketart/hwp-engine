@@ -120,6 +120,7 @@ impl DocumentCore {
             *lines = new.clone();
         }
         self.composed[section][para] = new;
+        self.render_normalization.edited.insert(section);
         // The next layout for a different reason measures the new runs, and it starts at them.
         self.mark_paragraph_dirty(section, para);
         if let Some(change) = &mut self.render_normalization.edits.known(section).change {

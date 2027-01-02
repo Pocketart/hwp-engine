@@ -1,4 +1,4 @@
-/** Replay the native Arch/fcitx Process -> compositionend -> forwarded keydown trace. */
+/** One key during a composition does its work one time, in the order of fcitx on Linux and in the order of Chrome on a Mac. */
 import assert from 'node:assert/strict';
 import { runTest, createNewDocument, clickEditArea, typeText, getCursorPosition, getParaText, assert as reportAssert } from './helpers.mjs';
 
@@ -59,8 +59,36 @@ await runTest('IME navigation executes once per physical key', async ({ page }) 
   assert.equal(released.position.charOffset, 6, 'keyup before commit preserves a new press');
 
   await setup();
-  const enter = await composeAndNavigate({ key: 'Enter' });
-  assert.equal(enter.position.paragraphIndex, 0, 'IME confirmation must not insert a paragraph');
+  const confirmed = await composeAndNavigate({ key: 'Enter', forwarded: false });
+  assert.equal(confirmed.position.paragraphIndex, 0, 'an input method that keeps Return makes no paragraph');
   assert.equal(await getParaText(page, 0, 0, 100), 'ABCDEF한글');
-  reportAssert(true, 'fcitx duplicate, single-dispatch control, subsequent keys, Shift, early keyup, Enter and Undo passed');
+
+  await setup();
+  const enter = await composeAndNavigate({ key: 'Enter' });
+  assert.deepEqual([enter.position.paragraphIndex, enter.position.charOffset], [1, 0], 'Return that comes again makes one paragraph');
+  assert.equal(await getParaText(page, 0, 0, 100), 'ABCDEF한글');
+
+  // Chrome on a Mac sends a keydown for the input method, the syllable, a keyup and the real keydown, all with the same time.
+  const cdp = await page.createCDPSession();
+  const pressOnMac = async (key, code) => {
+    await cdp.send('Input.imeSetComposition', { text: '경', selectionStart: 1, selectionEnd: 1 });
+    const event = { key, code: key, timestamp: Date.now() / 1000 };
+    await cdp.send('Input.dispatchKeyEvent', { ...event, type: 'rawKeyDown', windowsVirtualKeyCode: 229 });
+    await cdp.send('Input.insertText', { text: '경' });
+    await cdp.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp', windowsVirtualKeyCode: code });
+    await cdp.send('Input.dispatchKeyEvent', { ...event, type: key === 'Enter' ? 'keyDown' : 'rawKeyDown', windowsVirtualKeyCode: code, ...(key === 'Enter' && { text: '\r' }) });
+    await cdp.send('Input.dispatchKeyEvent', { ...event, timestamp: event.timestamp + 0.05, type: 'keyUp', windowsVirtualKeyCode: code });
+  };
+  for (const [key, code, text, offset] of [['ArrowLeft', 37, 'ABCDEF경', 6], ['Tab', 9, 'ABCDEF경\t', 8], ['Enter', 13, 'ABCDEF경', 0]]) {
+    await setup();
+    await pressOnMac(key, code);
+    const place = await getCursorPosition(page);
+    assert.deepEqual([place.paragraphIndex, place.charOffset], [key === 'Enter' ? 1 : 0, offset], `one ${key} on a Mac`);
+    assert.equal(await getParaText(page, 0, 0, 100), text);
+    if (key === 'ArrowLeft') {
+      await page.keyboard.press('ArrowLeft');
+      assert.equal((await getCursorPosition(page)).charOffset, 5, 'the next press is a new key');
+    }
+  }
+  reportAssert(true, 'the order of fcitx, the order of a Mac, the next keys, Shift, an early keyup, Return and Undo passed');
 });

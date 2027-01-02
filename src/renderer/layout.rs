@@ -1630,7 +1630,12 @@ pub(crate) fn stored_tac_picture_line_offset_hu(
         return None;
     }
     let (prev, own) = (&segs[line - 1], &segs[line]);
-    // 쪽 되감김(vpos 리셋)이면 같은 쪽 사다리가 아니다.
+    if crate::renderer::typeset::stored_line_restarts_page(prev, own) {
+        // The line started a page in the file. If its page has the line above too, it is directly below that line.
+        let end_of_prev = prev.vertical_pos + prev.line_height + prev.line_spacing;
+        return (prev.vertical_pos >= segs[0].vertical_pos)
+            .then(|| end_of_prev - segs[0].vertical_pos);
+    }
     (own.vertical_pos >= prev.vertical_pos + prev.line_height)
         .then(|| own.vertical_pos - segs[0].vertical_pos)
 }
@@ -4408,6 +4413,8 @@ pub struct LayoutEngine {
     /// [#7470] 지금 배치 중인 단이 미주 흐름인가. 미주는 별도 조판 경로라 본문 전용 흐름 규칙
     /// (빈 host 줄의 그림 띠 흡수)을 배치에만 적용하지 않도록 가른다.
     column_is_endnote_flow: std::cell::Cell<bool>,
+    /// The paragraph and the number of each picture, shape and table that this column shows.
+    objects_of_column: std::cell::RefCell<std::collections::HashSet<(usize, usize)>>,
     /// 현재 섹션 미주의 정규화된 "구분선 위" 마진(HWPUNIT).
     endnote_separator_above_hu: std::cell::Cell<i32>,
     /// 현재 섹션 미주의 정규화된 "구분선 아래" 마진(HWPUNIT).
@@ -4660,6 +4667,27 @@ mod utils;
 pub(crate) use super::composer::shape_caption_for_layout;
 pub(crate) use paragraph_layout::ensure_min_baseline;
 pub(crate) use paragraph_layout::inline_controls_of_line;
+pub(crate) use paragraph_layout::push_of_own_floats_px;
+
+fn objects_in(items: &[PageItem]) -> std::collections::HashSet<(usize, usize)> {
+    let objects = items.iter().filter_map(|item| match *item {
+        PageItem::Shape {
+            para_index,
+            control_index,
+        }
+        | PageItem::Table {
+            para_index,
+            control_index,
+        }
+        | PageItem::PartialTable {
+            para_index,
+            control_index,
+            ..
+        } => Some((para_index, control_index)),
+        _ => None,
+    });
+    objects.collect()
+}
 pub(crate) use paragraph_layout::leading_endnote_prefix_geometry;
 pub(crate) use paragraph_layout::{assign_numbering_markers, list_marker_geometry};
 pub(crate) use shape_layout::{
@@ -4800,6 +4828,7 @@ impl LayoutEngine {
             endnote_tail_leading_hu: Default::default(),
             endnote_between_notes_hu: std::cell::Cell::new(0),
             column_is_endnote_flow: std::cell::Cell::new(false),
+            objects_of_column: Default::default(),
             endnote_separator_above_hu: std::cell::Cell::new(0),
             endnote_separator_below_hu: std::cell::Cell::new(0),
             active_field: std::cell::RefCell::new(None),
@@ -9311,6 +9340,7 @@ impl LayoutEngine {
 
         self.prime_column_layout_env(layout);
         self.column_is_endnote_flow.set(col_content.endnote_flow);
+        *self.objects_of_column.borrow_mut() = objects_in(&col_content.items);
 
         // TopAndBottom 글상자/표/이미지의 앵커 문단별 예약 높이 목록
         let mut shape_reserved = self.calculate_shape_reserved_heights(

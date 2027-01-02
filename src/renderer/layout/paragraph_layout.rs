@@ -1154,6 +1154,43 @@ fn has_para_topbottom_float_affecting_column(
     .unwrap_or(false)
 }
 
+/// How far the floating objects of this paragraph can push its first line down: all of them, one below the other.
+/// `counts` tells for the number of an object if it is on the page of the line.
+pub(crate) fn push_of_own_floats_px(
+    para: &Paragraph,
+    dpi: f64,
+    counts: impl Fn(usize) -> bool,
+) -> f64 {
+    let controls = para.controls.iter().enumerate();
+    let controls = controls.filter(|(number, _)| counts(*number));
+    let floats = controls.filter_map(|(_, control)| match control {
+        Control::Picture(picture) => Some(&picture.common),
+        Control::Shape(shape) => Some(shape.common()),
+        Control::Table(table) => Some(&table.common),
+        _ => None,
+    });
+    let (offset, height) = floats
+        .filter(|object| {
+            !object.treat_as_char
+                && matches!(object.text_wrap, TextWrap::TopAndBottom)
+                && matches!(object.vert_rel_to, VertRelTo::Para)
+        })
+        .map(|object| {
+            let margins = i32::from(object.margin.top) + i32::from(object.margin.bottom);
+            let height = (object.height as i32).saturating_add(margins);
+            ((object.vertical_offset as i32).max(0), height.max(0))
+        })
+        .fold((0, 0_i32), |(offset, all), (one, height)| {
+            (one.max(offset), all.saturating_add(height))
+        });
+    // If the first line does not fit above the object, Hancom's program leaves the height of one more line.
+    let line = para.line_segs.first().map_or(0, |line| {
+        line.line_height.saturating_add(line.line_spacing).max(0)
+    });
+    let more = if (1..line).contains(&offset) { line } else { 0 };
+    hwpunit_to_px(height.saturating_add(offset).saturating_add(more), dpi)
+}
+
 fn is_treat_as_char_equation_control(ctrl: Option<&Control>) -> bool {
     matches!(ctrl, Some(Control::Equation(eq)) if eq.common.treat_as_char)
 }
@@ -5367,27 +5404,30 @@ impl LayoutEngine {
                             raw
                         }
                     });
-                // 저장 표가 앞 텍스트와 다른 글줄의 첫 요소라면 그 글줄의
-                // 들여쓰기와 정렬을 독립적으로 소비한다. 문단 전체의 공백 폭과
-                // 표 폭을 합산하면 가운데 정렬 표가 왼쪽으로 붕괴한다.
-                // 저장 줄 나눔이 표 위치에서 시작하면(강제 줄바꿈 뒤 표 등) 표는 그 저장 줄의
-                // 첫 요소다. 앞 줄 글자 뒤 펜을 잇지 않는다(07362 352쪽: 「사업단 규모」 뒤
-                // 줄바꿈 다음 표 — 한/글은 둘째 줄 내어쓰기 위치에 둔다).
-                // 글자 축의 위치만으로는 「표가 앞 줄 끝」과 구별되지 않으므로 바로 앞 글자가
-                // 강제 줄바꿈인 경우만 인정한다.
-                // 그 저장 줄 번호는 줄 나눔이 직접 말한다(07362 356쪽: 앞 줄 lh 도 표 높이라
-                // 높이로 찾은 표 줄은 0 이 된다).
-                let table_break_line = control_positions
-                    .get(*ctrl_idx)
-                    .filter(|&&position| {
-                        position > 0 && text_chars.get(position - 1) == Some(&'\n')
-                    })
-                    .and_then(|&position| {
-                        stored_line_breaks
-                            .iter()
-                            .find(|&&(char_idx, _)| char_idx == position)
-                            .map(|&(_, line_index)| line_index)
-                    });
+                // If a line starts with this table, the line has its own indent and alignment, and the width of the text before
+                // it does not count. A table is no letter, so the same number of letters is before it at the end of a line and
+                // at the start of the next one. The position in the saved text is different for the two.
+                let table_starts_line =
+                    para.control_utf16_positions()
+                        .get(*ctrl_idx)
+                        .and_then(|&start| {
+                            (1..para.line_segs.len())
+                                .find(|line| para.line_seg_text_start(*line) == start)
+                        });
+                // A forced line break before the table says the same, also if the saved lines have no start there.
+                let table_break_line = table_starts_line.or_else(|| {
+                    control_positions
+                        .get(*ctrl_idx)
+                        .filter(|&&position| {
+                            position > 0 && text_chars.get(position - 1) == Some(&'\n')
+                        })
+                        .and_then(|&position| {
+                            stored_line_breaks
+                                .iter()
+                                .find(|&&(char_idx, _)| char_idx == position)
+                                .map(|&(_, line_index)| line_index)
+                        })
+                });
                 let table_line_index = table_break_line.unwrap_or(table_seg_index);
                 let table_pen_x = if table_line_index > 0
                     && (table_break_line.is_some()
@@ -5453,7 +5493,21 @@ impl LayoutEngine {
                 }
                 max_table_outer_bottom = max_table_outer_bottom.max(table_bottom + om_bottom);
 
-                if table_wrapped {
+                // The text after the table can be in the line that the table starts. Then it is beside the table, and it does
+                // not start this line again.
+                let text_is_beside_table = table_starts_line.is_some()
+                    && stored_line_breaks
+                        .get(next_break)
+                        .map(|&(_, line_index)| line_index)
+                        == table_starts_line;
+                if text_is_beside_table {
+                    let top = table_starts_line.and_then(|line| {
+                        inline_table_stored_line_top_offset_px(para, line, self.dpi)
+                    });
+                    current_y = top.map_or(current_y, |offset| y + offset);
+                    inline_x = table_pen_x + tw + om_left + om_right;
+                    next_break += 1;
+                } else if table_wrapped {
                     current_y = if realign_stored_row {
                         table_bottom + om_bottom
                     } else {
@@ -7182,20 +7236,22 @@ impl LayoutEngine {
                             hwpunit_to_px(seg.vertical_pos, self.dpi)
                                 <= col_area.height + 60.0
                         })
-                        // [편집 세션] Enter로 자란 자리차지 표의 post-text가 다음 쪽으로
-                        // 재배정되면 저장 vpos(앞 쪽 하단 좌표)는 무효다 — 스냅하면 새
-                        // 쪽에서도 쪽 하단에 그려져 잘린다(셀 끝 Enter 재현). 스냅
-                        // 목적지가 흐름 커서보다 단 절반 이상 아래면 흐름 y 로
-                        // 폴백한다. 같은 쪽 배치(괴리 소폭)는 종전 스냅을 유지한다.
-                        // 반대 방향도 같다 — 목적지가 흐름보다 8px 넘게 **위**면 편집
-                        // 성장 전 좌표라 앞 표에 겹친다(셀 Enter 재현: 후행 안내
-                        // 문구가 저장 vpos 로 스냅돼 커진 표 하단 위에 얹힘).
-                        // 8px 는 vpos_adjust 백워드 클램프와 동일.
-                        && !(self.profile.get().session_edited()
+                        // An edit can move the text to another page, or make a table above it higher or lower. Then the
+                        // saved place is not on this page, and the line starts at the end of the text above it. Only
+                        // a picture or a table of this paragraph can push the line farther down. 8 px is also the limit
+                        // of `vpos_adjust` for the other direction.
+                        && !((self.profile.get().session_edited() || p.stored_flow_shifted)
                             && range.first().is_some_and(|seg| {
                                 let snap_y =
                                     col_area.y + hwpunit_to_px(seg.vertical_pos, self.dpi);
-                                snap_y > y + col_area.height * 0.5 || y - snap_y > 8.0
+                                let push = if has_para_topbottom_float {
+                                    let here = self.objects_of_column.borrow();
+                                    let here = |number| here.contains(&(para_index, number));
+                                    push_of_own_floats_px(p, self.dpi, here) + 8.0
+                                } else {
+                                    col_area.height * 0.5
+                                };
+                                snap_y > y + push || y - snap_y > 8.0
                             }))
                     {
                         // [#3637] 기준은 **단 상단**이다 (원점 0).

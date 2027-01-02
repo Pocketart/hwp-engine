@@ -11,6 +11,13 @@ use rhwp::{
     DocumentCore,
 };
 use std::{collections::BTreeMap, path::PathBuf};
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load(key: &str) -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &std::fs::read(
@@ -218,14 +225,14 @@ fn stale_bindings_and_simultaneous_resize_fail_before_any_mutation() {
             }
             c.set_document(d);
         }
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         let props = if mode == "resize" {
             r##"{"borderRight":{"type":1,"width":5,"color":"#d00000"},"width":12000}"##
         } else {
             RED
         };
         assert!(c.set_cell_properties_native(0, 0, ci, 0, props).is_err());
-        assert_eq!(c.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&c), before);
     }
 }
 #[test]

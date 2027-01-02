@@ -116,7 +116,17 @@ fn heights(doc: &HwpDocument, picture: &Value) -> (u32, u32) {
 fn a_cell_keeps_its_own_height_if_its_picture_gets_smaller() {
     let mut doc = open("issue2083_hide_fill_page.hwpx");
     let picture = picture_on(&doc, 0);
-    let table_on_page = |doc: &HwpDocument| controls(doc, 0)[0]["h"].as_f64().unwrap();
+    // A table that is higher than the page has a part on each page.
+    let table_on_page = |doc: &HwpDocument| -> f64 {
+        let parts = (0..doc.page_count()).flat_map(|page| controls(doc, page));
+        let same =
+            |part: &Value| ["type", "secIdx", "paraIdx", "controlIdx"].map(|key| part[key].clone());
+        let first = same(&controls(doc, 0)[0]);
+        parts
+            .filter(|part| same(part) == first)
+            .map(|part| part["h"].as_f64().unwrap())
+            .sum()
+    };
     let (height, saved) = (table_on_page(&doc), heights(&doc, &picture));
     let size = |scale: f64| {
         let side = |key: &str| (picture[key].as_f64().unwrap() * 75.0 * scale) as u32;

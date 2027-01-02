@@ -22,6 +22,7 @@ mod entry;
 mod finalize;
 mod flow;
 mod heading;
+mod old_page_starts;
 mod post_flow;
 mod stored_reset;
 pub(super) mod table_slice;
@@ -798,7 +799,7 @@ impl TypesetEngine {
                     //    통상 fit 이 어차피 다음 쪽으로 넘긴다 — 거기서 또 끊으면 빈 쪽이
                     //    하나 더 생긴다(3075729 #1880: 잔여 10.4px, 13쪽 → 14쪽).
                     let page_room_left = body_bottom - st.current_height;
-                    if defers && page_room_left > MIN_TOP_KEEP_PX {
+                    if defers && !para.stored_flow_shifted && page_room_left > MIN_TOP_KEEP_PX {
                         if crate::diagnostics::env::var("RHWP_DIAG_VPOS_OVF").is_ok() {
                             eprintln!(
                                 "[VPOS_OVF] pi={} own={} ({:.1}px) next={} avail={:.1} cur_h={:.1} items={}",
@@ -924,6 +925,15 @@ impl TypesetEngine {
                 &boundary,
                 storage,
             )?;
+            let joined = old_page_starts::without_old_ones(
+                st,
+                paragraphs,
+                para_idx,
+                styles,
+                crate::renderer::px_to_hwpunit(st.layout.body_area.height, self.dpi),
+                self.dpi,
+            );
+            let para = joined.as_ref().unwrap_or(para);
 
             if let Some(bottom) = flow::trailing_blank_after_full_column_square_table(
                 st,

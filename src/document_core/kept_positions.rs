@@ -15,6 +15,7 @@
 
 use super::DocumentCore;
 use crate::model::control::Control;
+use crate::model::document::Section;
 use crate::model::paragraph::{CharShapeRef, ColumnBreakType, LineSeg, Paragraph};
 use crate::model::provenance::LayoutCompatibilityProfile;
 use crate::model::style::{CharShape, CharShapeMods};
@@ -166,7 +167,7 @@ impl DocumentCore {
         }
         self.paint_only_section = Some(section);
         if let Some(section) = self.document.sections.get_mut(section) {
-            let unedited = section.raw_stream.is_some();
+            let unedited = section.raw_stream.is_some() && !section.opened_after_edit();
             if let Some(seal) = &mut section.raw_provenance {
                 seal.positions_kept |= unedited;
             }
@@ -209,8 +210,8 @@ impl DocumentCore {
     /// The next layout of the section can not use the saved rules. If the last one used them, nothing
     /// that it measured is valid now. A section that is not from a file has the same rules always.
     pub(crate) fn leave_saved_rules(&mut self, section: usize) {
-        let from_file = (self.document.sections.get(section))
-            .is_some_and(|section| section.raw_provenance.is_some());
+        let from_file =
+            (self.document.sections.get(section)).is_some_and(Section::saved_rules_can_end);
         if !from_file
             || self.paint_only_section == Some(section)
             || !self.render_normalization.edits.known(section).saved_rules

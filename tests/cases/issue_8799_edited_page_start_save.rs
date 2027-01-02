@@ -12,7 +12,8 @@ fn formatting_growth_keeps_current_page_membership_after_save() {
     doc.apply_char_format(0, 2, 0, 56, &props.to_string())
         .unwrap();
     let count = doc.page_count();
-    assert_eq!(count, 3);
+    // The two paragraphs that became higher fill more than the three pages of the file.
+    assert_eq!(count, 4);
     for hwpx in [false, true] {
         let mut output = if hwpx {
             doc.export_hwpx().unwrap()

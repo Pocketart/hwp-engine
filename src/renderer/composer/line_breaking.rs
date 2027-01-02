@@ -8072,7 +8072,7 @@ pub(crate) fn recalculate_section_vpos(
         ignore_reset_range,
         SectionReflowStart {
             stored_end: start_stored_end,
-            retained_origin: None,
+            ..SectionReflowStart::default()
         },
         styles,
         dpi,
@@ -8080,9 +8080,12 @@ pub(crate) fn recalculate_section_vpos(
     )
 }
 
+#[derive(Default)]
 pub(crate) struct SectionReflowStart {
     pub(crate) stored_end: Option<i32>,
     pub(crate) retained_origin: Option<i32>,
+    /// The engine repairs a file that it opens. This moves no text for a person.
+    pub(crate) of_an_opened_file: bool,
 }
 
 pub(crate) fn recalculate_section_vpos_with_start(
@@ -8096,6 +8099,9 @@ pub(crate) fn recalculate_section_vpos_with_start(
 ) -> Vec<usize> {
     let mut moved = Vec::new();
     let mut start_stored_end = start.stored_end;
+    // Only an edit gives the old end of a paragraph or new paragraphs.
+    let from_an_edit =
+        !start.of_an_opened_file && (start_stored_end.is_some() || ignore_reset_range.is_some());
     if paragraphs.is_empty() || start_para >= paragraphs.len() {
         return moved;
     }
@@ -8195,6 +8201,26 @@ pub(crate) fn recalculate_section_vpos_with_start(
         let is_reset = is_original_lineseg
             && !is_ignored(pi)
             && prev_stored_bound.is_some_and(|bound| current_start < bound);
+
+        // The page before this page start has more or less text now. Its last paragraph keeps this fact for the page
+        // layout. If paragraphs without saved lines are between the two, the file does not tell where a page starts.
+        if is_reset && from_an_edit && !skipped_unlined {
+            if let Some(prev) = prev_idx.filter(|&prev| prev >= start_para) {
+                let other_text = if is_ignored(prev) {
+                    true
+                } else if prev == start_para {
+                    start_stored_end.is_some_and(|end| end != next_vpos)
+                } else {
+                    prev_delta != 0
+                };
+                if other_text && !paragraphs[prev].stored_flow_shifted {
+                    paragraphs[prev].stored_flow_shifted = true;
+                    if prev != start_para && moved.last() != Some(&prev) {
+                        moved.push(prev);
+                    }
+                }
+            }
+        }
 
         // [#9620] 편집한 문단의 저장 첫 줄이 앞 자리차지 표의 바깥 상자 끝이면
         // 그 끝이 글줄 원점을 소유한다. 표 호스트의 줄 전진량만으로 다시 이으면

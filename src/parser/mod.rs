@@ -541,6 +541,11 @@ fn parse_hwp_with_cfb(
     {
         wrap_provenance::Sections::decode(&bytes).restore(&mut sections);
     }
+    use crate::model::edited_layout;
+    let edited_layouts = cfb
+        .read_stream_raw_limited(edited_layout::HWP_STREAM, edited_layout::MAX_BYTES)
+        .map(|bytes| edited_layout::Sections::decode(&bytes))
+        .unwrap_or_default();
 
     // 5-7. 미리보기, BinData, 추가 스트림
     // Preview is optional document metadata.  A malformed or disproportionately
@@ -700,6 +705,8 @@ fn parse_hwp_with_cfb(
             doc.memo_parents = links;
         }
     }
+    // The other private parts know their tables by the heights of the file, so this part comes after them.
+    edited_layouts.restore_all(&mut doc.sections);
     Ok(doc)
 }
 

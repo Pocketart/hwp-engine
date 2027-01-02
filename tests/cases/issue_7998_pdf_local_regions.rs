@@ -6,6 +6,13 @@ use rhwp::{
     renderer::render_tree::{RenderNode, RenderNodeType},
     DocumentCore,
 };
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 type Address = (u16, u16, u16, u16);
 fn load(key: &str) -> DocumentCore {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -297,7 +304,7 @@ fn character_and_axis_edits_keep_local_cell_owners_and_order_in_both_formats() {
             let ci = root(&c).0;
             let (rows, cols) = (root(&c).1.row_count, root(&c).1.col_count);
             let before_hwp = c.export_hwp_native().unwrap();
-            let before_hwpx = c.export_hwpx_native().unwrap();
+            let before_hwpx = saved(&c);
             let before_tree = serde_json::to_value(c.build_page_render_tree(0).unwrap()).unwrap();
             let result = if row {
                 c.insert_table_row_native(0, 0, ci, 0, true)
@@ -309,7 +316,7 @@ fn character_and_axis_edits_keep_local_cell_owners_and_order_in_both_formats() {
             if key == "local-l-shape" {
                 assert!(result.unwrap_err().to_string().contains("동등성"));
                 assert_eq!(c.export_hwp_native().unwrap(), before_hwp);
-                assert_eq!(c.export_hwpx_native().unwrap(), before_hwpx);
+                assert_eq!(saved(&c), before_hwpx);
                 assert_eq!(
                     serde_json::to_value(c.build_page_render_tree(0).unwrap()).unwrap(),
                     before_tree

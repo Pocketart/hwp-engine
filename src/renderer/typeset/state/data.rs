@@ -23,6 +23,8 @@ pub(in crate::renderer::typeset) struct StateView {
     pub(in crate::renderer::typeset) current_items: Vec<PageItem>,
     /// 이전 본문 밖의 저장 글줄을 이어받으며 이미 연 쪽 경계의 (문단, 시작 컷).
     pub(in crate::renderer::typeset) stored_paragraph_boundary_carry: Option<(usize, usize)>,
+    /// An edit moved the text of this page, so the next page start of the file is old. See `old_page_starts`.
+    pub(in crate::renderer::typeset) text_moved_by_an_edit: bool,
     /// 수용한 본문 조각의 (문단, 끝 줄)별 점유 하단·흐름 끝·검증된 저장 축.
     pub(in crate::renderer::typeset) paragraph_fragment_content_bottoms: super::shared::Fragments,
     /// 축소된 본문 프레임에서 실제 빈 줄을 이어받은 저장 쪽 경계.

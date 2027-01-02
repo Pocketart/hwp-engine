@@ -5271,6 +5271,7 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.render_normalization.edited.insert(section_idx);
         self.leave_saved_rules(section_idx);
         self.render_normalization.edits.forget(section_idx);
         self.forget_kept_positions(section_idx);
@@ -5590,7 +5591,7 @@ impl DocumentCore {
                         continue;
                     };
                     let key = super::super::TableTextReflowKey::from_table(table);
-                    if owners.contains(&key) {
+                    if let Some(reflow) = owners.reflow_of(&key) {
                         paths.insert(
                             crate::renderer::render_normalization::RenderPath {
                                 section_index,
@@ -5598,7 +5599,7 @@ impl DocumentCore {
                                 entries: Vec::new(),
                                 target_control_index: Some(control_index),
                             },
-                            owners.owns_body_shift(&key),
+                            reflow,
                         );
                     }
                 }
@@ -5612,7 +5613,7 @@ impl DocumentCore {
         paths: &super::super::table_reflow_owners::TableReflowSnapshot,
     ) {
         self.render_normalization.text_reflowed_tables.clear();
-        for (path, body_shift) in paths {
+        for (path, reflow) in paths {
             let Some(control_index) = path.target_control_index else {
                 continue;
             };
@@ -5625,11 +5626,7 @@ impl DocumentCore {
             {
                 let key = super::super::TableTextReflowKey::from_table(table);
                 let owners = &mut self.render_normalization.text_reflowed_tables;
-                if *body_shift {
-                    owners.insert_body_shift(key);
-                } else {
-                    owners.insert(key);
-                }
+                owners.insert_reflow(key, *reflow);
             }
         }
     }
@@ -6413,6 +6410,8 @@ impl DocumentCore {
             )?;
         }
         self.measured_sections.truncate(sec_count);
+        let rows = std::mem::take(&mut self.render_normalization.rows_of_snapshot);
+        self.give_kept_rows(rows);
         while self.dirty_paragraphs.len() < sec_count {
             storage.push(&mut self.dirty_paragraphs, None)?;
         }
@@ -6597,7 +6596,10 @@ impl DocumentCore {
                     storage,
                 )?;
                 measured
-            } else if !self.measured_sections[idx].fallback_paragraphs.is_empty() {
+            } else if !self.measured_sections[idx].fallback_paragraphs.is_empty()
+                // Only an opened file has tables without paragraphs here: see `restore_states_of_tables`.
+                || !self.measured_sections[idx].tables.is_empty()
+            {
                 let dirty_paras = self.paragraphs_to_measure(idx);
                 let column_def_sel = Self::find_initial_column_def(para_src);
                 let layout_sel =
@@ -7257,7 +7259,7 @@ impl DocumentCore {
             && self.sync_tac_host_rows(&tac_host_rows)
         {
             if let Some((state, _)) = viewport.as_mut() {
-                let first = tac_host_rows.iter().map(|c| c.0).min().unwrap_or(0);
+                let first = tac_host_rows.first_section();
                 state.section = state.section.min(first);
                 state.active = None;
                 state.pending_restart = None;
@@ -7603,9 +7605,12 @@ impl DocumentCore {
             use crate::renderer::render_normalization::long_nested_tables;
             let page = long_nested_tables::Page {
                 body_height: body_h_hu,
+                paper_height: (i32::try_from(pd.layout_paper_size().1).unwrap_or(body_bottom_hu))
+                    .saturating_sub(body_area.top),
                 styles: &self.styles,
                 dpi: self.dpi,
                 storage,
+                edited: &|table| self.has_cell_text_of_an_edit(table),
             };
             let long_tables = long_nested_tables::hosts(source_paragraphs, &page)?;
             let math_tables =
@@ -8007,6 +8012,7 @@ impl DocumentCore {
                     || frame_changes.binary_search(&i).is_ok()
                     || text_metric_changes.binary_search(&i).is_ok()
                     || grid_rows.binary_search(&i).is_ok()
+                    || long_tables.binary_search(&i).is_ok()
                     || paragraph_geometry_changed
                 {
                     NormalizedComposition::Recompose

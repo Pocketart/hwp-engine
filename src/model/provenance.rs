@@ -172,6 +172,56 @@ impl LayoutCompatibilityProfile {
         }
     }
 
+    /// The rules that come from the format of the file, one bit each. Only a saved file of another format has them.
+    pub(crate) fn to_bits(self) -> u16 {
+        let Self {
+            hwp3_layout,
+            hwp3_native_layout,
+            hwp3_password_layout,
+            hwp3_external_realign,
+            hwpx_stored_layout,
+            hwpx_container,
+            hwp5_origin_hwpx,
+            native_hwp5_layout,
+            hwp5_container,
+            stored_rows_before_hancom_2020,
+            hangul2024_layout: _,
+            session_edited: _,
+        } = self;
+        let all = [
+            hwp3_layout,
+            hwp3_native_layout,
+            hwp3_password_layout,
+            hwp3_external_realign,
+            hwpx_stored_layout,
+            hwpx_container,
+            hwp5_origin_hwpx,
+            native_hwp5_layout,
+            hwp5_container,
+            stored_rows_before_hancom_2020,
+        ];
+        let bits = all.iter().enumerate();
+        bits.fold(0, |sum, (bit, on)| sum | u16::from(*on) << bit)
+    }
+
+    pub(crate) fn from_bits(bits: u16) -> Self {
+        let has = |bit: u8| bits & 1 << bit != 0;
+        Self {
+            hwp3_layout: has(0),
+            hwp3_native_layout: has(1),
+            hwp3_password_layout: has(2),
+            hwp3_external_realign: has(3),
+            hwpx_stored_layout: has(4),
+            hwpx_container: has(5),
+            hwp5_origin_hwpx: has(6),
+            native_hwp5_layout: has(7),
+            hwp5_container: has(8),
+            stored_rows_before_hancom_2020: has(9),
+            hangul2024_layout: false,
+            session_edited: false,
+        }
+    }
+
     /// 계보와 별개로 입력이 실제 HWP5 바이너리 컨테이너인지 확인한다.
     /// 옛 작성일이 남은 저장본도 유효한 현재 저장 줄 상자를 가질 수 있다.
     pub fn hwp5_container(&self) -> bool {

@@ -159,8 +159,7 @@ test('소유 취소는 pending을 유지한다 (fail-closed)', () => {
 });
 
 test('IME 종료 후 예약 Enter 경로의 barrier flush는 유지된다', () => {
-  // processPendingNav의 Enter는 조합 확정만 하고 structural command가 없으므로
-  // 이 flush가 최신 모델의 유일한 pagination barrier다 (stage1 §5).
+  // For Return, processPendingNav only ends the composition. If the input method keeps the key, no other event updates the pages.
   const text = source('src/engine/input-handler-text.ts');
   const pendingNav = sliceBetween(
     text,

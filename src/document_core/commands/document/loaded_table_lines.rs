@@ -34,6 +34,11 @@ impl LoadedTableLines {
         }
     }
 
+    /// An edit before the save of this file made the lines of this table.
+    pub(crate) fn remove(&mut self, table: &Table) {
+        self.0.remove(&lines(table));
+    }
+
     /// Adds the tables of a document that this one takes over.
     pub(crate) fn take_from(&mut self, other: Self) {
         self.0.extend(other.0);

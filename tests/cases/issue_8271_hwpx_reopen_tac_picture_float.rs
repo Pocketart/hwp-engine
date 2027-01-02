@@ -23,6 +23,10 @@ use std::path::Path;
 use rhwp::document_core::DocumentCore;
 use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 fn text(node: &RenderNode) -> String {
     let mut out = match &node.node_type {
         RenderNodeType::TextRun(run) => run.text.clone(),
@@ -149,7 +153,8 @@ fn placement(core: &DocumentCore) -> Placement {
 
 fn reopen_hwpx(core: &DocumentCore) -> DocumentCore {
     let bytes = core.export_hwpx_native().expect("hwpx");
-    let reopened = DocumentCore::from_bytes(&bytes).expect("reopen");
+    let reopened =
+        DocumentCore::from_bytes(&another_program::without_our_part(bytes)).expect("reopen");
     assert!(
         reopened.document().sections[0].paragraphs[0]
             .line_segs

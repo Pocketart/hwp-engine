@@ -9,6 +9,14 @@ use rhwp::{
     parser::pdf::PdfImportOptions,
     DocumentCore,
 };
+
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load(key: &str) -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &std::fs::read(
@@ -82,7 +90,7 @@ fn rects(t: &Table) -> Vec<(usize, &rhwp::model::shape::RectangleShape)> {
 #[test]
 fn shared_filled_band_replaces_both_physical_sides_and_preserves_child() {
     let mut c = load("fill-parent");
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let t = root(&c).1;
     let old: Vec<_> = rects(t).iter().map(|(_, r)| r.common.instance_id).collect();
     let selected: Vec<_> = rects(t)
@@ -120,12 +128,12 @@ fn shared_filled_band_replaces_both_physical_sides_and_preserves_child() {
     );
     assert_eq!(child(&c), nested);
     undo(&mut c, &r);
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 #[test]
 fn outer_fill_uses_page_closure_and_undo_survives_text_inverse() {
     let mut c = load("fill-parent");
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let outside = |c: &DocumentCore| {
         c.document().sections[0].paragraphs[0]
             .controls
@@ -143,7 +151,7 @@ fn outer_fill_uses_page_closure_and_undo_survives_text_inverse() {
     c.insert_text_in_cell_native(0, 0, i, 0, 0, 0, "X").unwrap();
     c.delete_text_in_cell_native(0, 0, i, 0, 0, 0, 1).unwrap();
     undo(&mut c, &r);
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 #[test]
 fn both_saves_restore_filled_band_editing_owner() {
@@ -158,11 +166,11 @@ fn both_saves_restore_filled_band_editing_owner() {
             border_paint::encode(n.document()).unwrap(),
             Some(roles.clone())
         );
-        let before = n.export_hwpx_native().unwrap();
+        let before = saved(&n);
         let r = apply(&mut n, RIGHT);
         assert!(r["borderPaintUndoId"].is_number());
         undo(&mut n, &r);
-        assert_eq!(n.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&n), before);
     }
 }
 fn native_fill(c: &DocumentCore) -> rhwp::model::style::Fill {
@@ -257,10 +265,10 @@ fn cell_fill_color_clear_and_both_saves_keep_editable_paragraphs() {
             .any(|p| p.text.contains("BEFORE CHILD")));
         assert_eq!(serde_json::to_value(&root(&c).1.cells[1..]).unwrap(), other);
         let mut unchanged = load("fill-background");
-        let saved = unchanged.export_hwpx_native().unwrap();
+        let first = saved(&unchanged);
         let r = apply(&mut unchanged, props);
         undo(&mut unchanged, &r);
-        assert_eq!(unchanged.export_hwpx_native().unwrap(), saved);
+        assert_eq!(saved(&unchanged), first);
     }
 }
 #[test]

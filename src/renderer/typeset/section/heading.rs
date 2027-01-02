@@ -106,24 +106,20 @@ impl TypesetEngine {
         paragraphs: &Body,
         storage: &S,
     ) -> Result<(), S::Error> {
-        // [Task #404] heading-orphan 패턴 보정 (vpos 기반).
-        // 현재 paragraph 가 누적 height 로는 fit 하지만 HWP vpos 기준 페이지 한계를
-        // 넘고, 다음 substantial block(Table/Shape/큰 paragraph)이 잔여 영역에 들어
-        // 가지 않을 때 → 현재 paragraph 를 다음 페이지로 push 하여 heading + 후속
-        // 블록을 같은 페이지에 배치.
-        //
-        // 조건 (모두 AND):
-        //   A) current_items 비어있지 않음 (페이지 첫 item 자기참조 회피)
-        //   B) 단일 단 + wrap-around zone 아님 (multi-column / wrap 의미 차이 회피)
-        //   C) 누적 height 로 fit
-        //   D) vpos overflow > 1mm (283 HU)
-        //   E) 다음 paragraph 의 height 가 substantial (>30px ≈ 8mm) AND 잔여 영역에
-        //      들어가지 않음
-        //
-        // Stage 1 진단 로그 분석으로 false positive 41건 → 1건(pi=83)으로 축소.
-        // page_top_vpos 는 current_items 의 첫 item para_index 를 통해 즉시 계산
-        // (TypesetState 필드 추적은 typeset_paragraph 내부 페이지 flush 와 동기 안 됨).
-        let _: () = if !st.current_items.is_empty() && st.wrap_around_cs < 0 && st.col_count == 1 {
+        // A heading goes to the next page with the block after it, if its saved lines say that it does not fit here:
+        //   A) The page has an item. The first item of a page does not compare with itself.
+        //   B) The page has one column, and no text beside an object.
+        //   C) The paragraph fits by its height.
+        //   D) Its saved end is more than 1 mm (283 HU) below the page.
+        //   E) The next paragraph is higher than 30 px (about 8 mm) and does not fit here.
+        // The saved place of the top of the page comes from its first item, because the state of the layout is not up to
+        // date while a page ends inside `typeset_paragraph`.
+        // After an edit, the saved places of the lines do not tell where a page is full.
+        let _: () = if !st.current_items.is_empty()
+            && st.wrap_around_cs < 0
+            && st.col_count == 1
+            && !st.text_moved_by_an_edit
+        {
             let page_first_para_idx = page_first_paragraph(&st.current_items);
             let page_top_vpos_opt = page_first_para_idx
                 .and_then(|pi| paragraphs.get(pi))
@@ -284,7 +280,8 @@ impl TypesetEngine {
         }
         let stored =
             |p: &Paragraph| (0..p.line_segs.len()).any(|row| stored_row_position(p, row).is_some());
-        if stored(para) {
+        // After an edit, the saved place is old.
+        if stored(para) && !st.text_moved_by_an_edit {
             return Ok(());
         }
         // 다음 문단이 쪽·구역 나누기로 시작하면 어차피 다음 쪽에 놓이므로 함께 둘 대상이 없다.

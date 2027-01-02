@@ -22,6 +22,10 @@
 use rhwp::wasm_api::HwpDocument;
 use serde_json::Value;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 fn path(para: usize) -> String {
     format!(
         r#"[{{"controlIndex":2,"cellIndex":13,"cellParaIndex":4}},{{"controlIndex":0,"cellIndex":2,"cellParaIndex":{para}}}]"#
@@ -200,7 +204,8 @@ fn saved_hwpx_reopens_split_where_hancom_breaks() {
 /// 양 형식의 실제 저장 바이트를 다시 파싱해 칸 자체의 저장 줄을 읽는다.
 fn assert_saved_page_origins(bytes: &[u8], lines: usize) {
     use rhwp::model::control::Control;
-    let document = rhwp::parser::parse_document(bytes).unwrap();
+    let bytes = another_program::without_our_part(bytes.to_vec());
+    let document = rhwp::parser::parse_document(&bytes).unwrap();
     let Control::Table(outer) = &document.sections[0].paragraphs[0].controls[2] else {
         panic!("바깥 표")
     };

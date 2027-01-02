@@ -21,6 +21,10 @@ use std::path::Path;
 use rhwp::model::control::Control;
 use rhwp::model::table::Table;
 
+mod another_program {
+    include!("common/another_program.rs");
+}
+
 const SAMPLE: &str = "samples/issue1949_giant_cell_nested_tables_perf.hwp";
 /// 대상 표: (section 0, 문단 0, control 2). 분할 대상 셀: (row 2, col 0).
 const CTRL_IDX: usize = 2;
@@ -650,15 +654,15 @@ fn target_table(doc: &rhwp::wasm_api::HwpDocument) -> &Table {
     }
 }
 
-/// 편집한 native HWP의 제품 경로는 저장 뒤 다시 여는 것이다. 메모리 `page_count()`는
-/// serializer가 정규화하는 line segment/문단 상태를 거치지 않으므로, 한컴 PDF와의
-/// 쪽수 oracle에는 저장본을 재파싱한 값만 사용한다.
+/// The saved file as another program reads it. Hancom's print comes from this file, and the lines of the screen are not the
+/// same as its lines. So the page numbers of the print apply only to this document.
 fn saved_hwp(doc: &rhwp::wasm_api::HwpDocument) -> rhwp::wasm_api::HwpDocument {
     let bytes = doc.export_hwp_native().expect("분할 HWP 저장");
     if let Ok(dump) = std::env::var("RHWP_DUMP_4138") {
         std::fs::write(dump, &bytes).expect("분할 HWP 덤프");
     }
-    rhwp::wasm_api::HwpDocument::from_bytes(&bytes).expect("분할 HWP 재파싱")
+    rhwp::wasm_api::HwpDocument::from_bytes(&another_program::without_our_part(bytes))
+        .expect("분할 HWP 재파싱")
 }
 
 fn paragraph_instance_id(para: &rhwp::model::paragraph::Paragraph) -> Option<u32> {

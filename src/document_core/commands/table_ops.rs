@@ -486,6 +486,7 @@ impl DocumentCore {
             .then(|| SectionReflowStart {
                 stored_end: paragraph_flow_end(parent),
                 retained_origin: Some(line.vertical_pos),
+                ..SectionReflowStart::default()
             })
         });
         // [#9803] 줄 넣기와 같게, 지운 줄의 내용 높이만큼만 표 높이를 줄인다.

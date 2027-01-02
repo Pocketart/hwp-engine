@@ -6,6 +6,14 @@ use rhwp::{
     DocumentCore,
 };
 use std::{fs, path::PathBuf};
+
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load(key: &str) -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &fs::read(
@@ -86,7 +94,7 @@ fn external_stroke_replacement_preserves_other_cells_fill_and_slots() {
             r##"{"borderLeft":{"type":0,"width":0,"color":"#000000"}}"##,
         ] {
             let mut c = load(key);
-            let before = c.export_hwpx_native().unwrap();
+            let before = saved(&c);
             let index = root(&c).0;
             let keep = untouched(&c);
             let old = outside(&c);
@@ -104,7 +112,7 @@ fn external_stroke_replacement_preserves_other_cells_fill_and_slots() {
                 "fill/content may not be claimed by stroke bbox"
             );
             inverse(&mut c, &r);
-            assert_eq!(c.export_hwpx_native().unwrap(), before);
+            assert_eq!(saved(&c), before);
         }
     }
 }
@@ -119,11 +127,11 @@ fn native_files_keep_page_owner_and_allow_the_same_edit_after_reopen() {
     ] {
         let mut n = DocumentCore::from_bytes(&bytes).unwrap();
         assert_eq!(border_paint::encode(n.document()).unwrap(), expected);
-        let before = n.export_hwpx_native().unwrap();
+        let before = saved(&n);
         let r = apply(&mut n, 0, LEFT);
         assert_eq!(outside(&n).len(), 7);
         inverse(&mut n, &r);
-        assert_eq!(n.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&n), before);
     }
 }
 #[test]
@@ -155,7 +163,7 @@ fn stale_shape_table_and_early_slots_reject_before_mutation() {
             }
         }
         c.set_document(d);
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         let i = root(&c).0;
         let props = if mode != "table" {
             r##"{"borderTop":{"type":1,"width":5,"color":"#d00000"}}"##
@@ -166,13 +174,13 @@ fn stale_shape_table_and_early_slots_reject_before_mutation() {
             c.set_cell_properties_native(0, 0, i, 0, props).is_err(),
             "{mode}"
         );
-        assert_eq!(c.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&c), before);
     }
 }
 #[test]
 fn parent_journal_survives_text_inverse_and_two_cell_edits() {
     let mut c = load("thin-fill-occluder");
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let a = apply(&mut c, 0, LEFT);
     let b = apply(&mut c, 2, LEFT);
     assert_eq!(outside(&c).len(), 6);
@@ -181,7 +189,7 @@ fn parent_journal_survives_text_inverse_and_two_cell_edits() {
     c.delete_text_in_cell_native(0, 0, i, 0, 0, 0, 1).unwrap();
     inverse(&mut c, &b);
     inverse(&mut c, &a);
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 #[test]
 fn bounded_codec_rejects_truncated_or_unknown_outside_records() {

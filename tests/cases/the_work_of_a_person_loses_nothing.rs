@@ -187,12 +187,32 @@ fn paragraphs_in_two_columns() {
 #[test]
 fn paragraphs_in_a_table_in_a_cell() {
     let mut doc = document("form");
-    proof("work: cell", &mut doc, Pages::Count, |doc| {
+    proof("work: cell", &mut doc, Pages::Text, |doc| {
         let mut place = find(doc, &text("places/form/cell"));
         place.at += text("places/form/cell").chars().count();
-        let text = format!("\n{}\n{}", typed("korean", 0..3), typed("english", 2..3));
+        let text = format!(
+            "\n{}\n{}",
+            typed("korean", 0..1).trim_end(),
+            typed("english", 4..5).trim_end()
+        );
         write(doc, &mut place, &text);
     });
+    // Each line is on the same page as in HWP 12.30 for Mac. The text below the table in the cell makes room for it.
+    let letters = |text: &str| -> String {
+        let text = text.replace('㈜', "주").replace(['ᆞ', 'ㆍ'], "");
+        text.chars().filter(|c| c.is_alphanumeric()).collect()
+    };
+    let pages = nothing_lost::lines_of_pages(&doc);
+    let pages: Vec<String> = pages.iter().map(|lines| letters(&lines.concat())).collect();
+    let hwp = include_str!("../fixtures/work/write-cell-form.txt").lines();
+    let elsewhere: Vec<&str> = hwp
+        .filter(|line| {
+            let (page, text) = line.split_once('\t').unwrap();
+            let page = pages.get(page.parse::<usize>().unwrap() - 1);
+            !page.is_some_and(|page| page.contains(&letters(text)))
+        })
+        .collect();
+    assert_eq!((doc.page_count(), elsewhere), (7, vec![]));
 }
 
 #[test]
@@ -249,7 +269,7 @@ fn a_moved_paragraph() {
 #[test]
 fn a_small_table_below_itself() {
     let mut doc = document("insurance");
-    proof_of_cells("work: small table", &mut doc, Pages::OtherCount, |doc| {
+    proof_of_cells("work: small table", &mut doc, Pages::Count, |doc| {
         paste_table(
             doc,
             &text("places/insurance/table"),

@@ -24,7 +24,8 @@ use crate::document_core::{
 };
 use crate::error::HwpError;
 use crate::model::control::Control;
-use crate::model::document::Document;
+use crate::model::document::{Document, Section};
+use crate::model::edited_layout;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::shape::{Caption, DrawingObjAttr, ShapeObject};
 use crate::renderer::composer::{
@@ -361,6 +362,7 @@ impl DocumentCore {
         // [#4813] 손상 입력 DoS 방어 — 파싱 직후, compose/pagination/layout 이 저장
         // line_seg 를 소비하기 전에 물리적으로 불가능한 과다 line_seg 배열을 제거한다.
         Self::drop_corrupt_oversized_linesegs(&mut document);
+        let lines_of_screen = edited_layout::LinesOfScreen::of(&document);
         crate::renderer::equation::document_alignment::prepare(&mut document);
 
         // 저장 줄을 재조판하기 전에 물리 셀 프레임을 공통 모델에 복구한다.
@@ -510,6 +512,7 @@ impl DocumentCore {
         Self::reflow_unstored_captions(&mut document, &styles, DEFAULT_DPI);
         Self::clear_missing_lineseg_placeholders(&mut document);
         tac_cache_repair::repair_legacy_cell_shape_ladders(&mut document, &styles, DEFAULT_DPI)?;
+        tac_cache_repair::move_text_below_objects(&mut document, &styles, DEFAULT_DPI)?;
         if !document.layout_profile().hwp3_native_layout() {
             Self::project_unstored_float_bands(&mut document, &styles, DEFAULT_DPI);
         }
@@ -635,8 +638,10 @@ impl DocumentCore {
         doc.refresh_stale_table_heights();
         doc.rebuild_embedded_exact_font_sources();
         doc.repair_reparsed_split_cell_cache();
+        lines_of_screen.put_back(&mut doc.document);
         doc.render_normalization.loaded_table_lines =
             loaded_table_lines::LoadedTableLines::of(&doc.document);
+        doc.restore_states_of_tables();
         doc.prepare_first_layout(storage).map_err(storage_error)?;
         if first_layout == FirstLayout::Waits {
             doc.first_layout_waits = true;
@@ -2516,11 +2521,14 @@ impl DocumentCore {
                         paragraph.publish_float_band_rows(line_segs, space_metrics);
                     }
                     if host_has_block_picture {
-                        crate::renderer::composer::recalculate_section_vpos(
+                        crate::renderer::composer::recalculate_section_vpos_with_start(
                             &mut section.paragraphs,
                             range.start,
                             Some(range.clone()),
-                            None,
+                            crate::renderer::composer::SectionReflowStart {
+                                of_an_opened_file: true,
+                                ..Default::default()
+                            },
                             styles,
                             dpi,
                             hwp3_layout,
@@ -3320,7 +3328,7 @@ impl DocumentCore {
         // Both ways to save must write the same layout. If nothing changes the copy, the save uses the open document.
         let grown_tables = self.grown_table_heights();
         let grows_tables = grown_tables.iter().any(Option::is_some);
-        let page_starts = self.shifted_page_starts();
+        let page_starts = self.places_on_pages();
         let nested_starts = self.nested_row_page_starts();
         let cache_updates = self.managed_line_cache_updates();
         let has_hf_field_markers =
@@ -3332,6 +3340,7 @@ impl DocumentCore {
             && cache_updates.is_empty()
             && !has_hf_field_markers
             && !super::field_ends::has_ends_without_begin(&self.document)
+            && !self.has_state_of_screen()
         {
             return self
                 .with_edit_orphaned_bin_data_pruned(
@@ -3347,9 +3356,11 @@ impl DocumentCore {
         // The step before replaces paragraphs with copies of the open document, so the references change after it.
         self.prune_edit_orphaned_bin_data(&mut snapshot, true);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
-        self.write_page_starts(&mut snapshot, &page_starts);
+        Self::write_places_on_pages(&mut snapshot, &page_starts);
+        self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames(&mut snapshot);
+        self.keep_state_of_screen(&mut snapshot, false);
         // The markers for fields in a header or footer become controls. With markers, the paragraph of an HWP file is
         // damaged.
         super::header_footer_ops::lower_header_footer_field_markers(
@@ -3402,15 +3413,21 @@ impl DocumentCore {
         storage: &S,
     ) -> Result<(), S::Error> {
         use self::reflowed_table_frames::{
-            generated_block_host_lines_with_storage, mark_generated_host_lines,
-            write_reflowed_nested_source_frames, CellFrameWriteback,
+            cell_has_page_start, end_of_lines, generated_block_host_lines_with_storage,
+            mark_generated_host_lines, write_reflowed_nested_source_frames, CellFrameWriteback,
         };
         use crate::model::control::Control;
         use crate::renderer::layout::{table_layout::CellUnitLineAnchor, LayoutEngine};
         use crate::renderer::pagination::PageItem;
         use std::collections::{BTreeMap, BTreeSet};
 
-        if self.render_normalization.text_reflowed_tables.is_empty() {
+        // The saved rules are off for these sections. Their tables can be divided at other rows than in the opened file.
+        let moved_sections: Vec<bool> = (0..self.document.sections.len())
+            .map(|section| self.section_layout_profile(section).session_edited())
+            .collect();
+        if self.render_normalization.text_reflowed_tables.is_empty()
+            && !moved_sections.contains(&true)
+        {
             return Ok(());
         }
 
@@ -3429,7 +3446,10 @@ impl DocumentCore {
                     let Control::Table(table) = control else {
                         continue;
                     };
-                    if !self.table_text_reflowed_path_exists(section_idx, para_idx, control_idx) {
+                    let reflowed =
+                        self.table_text_reflowed_path_exists(section_idx, para_idx, control_idx);
+                    let moved = moved_sections[section_idx] && !table.common.treat_as_char;
+                    if !reflowed && !moved {
                         continue;
                     }
                     let mut per_cell: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
@@ -3515,13 +3535,61 @@ impl DocumentCore {
                     if unmappable {
                         continue;
                     }
+                    if moved {
+                        let was_divided = self.moved_table_had_a_part(table);
+                        for (cell_idx, cell) in table.cells.iter().enumerate() {
+                            if was_divided
+                                && !per_cell.contains_key(&cell_idx)
+                                && cell_has_page_start(cell)
+                            {
+                                storage.tree_entry::<usize, BTreeSet<usize>>()?;
+                                per_cell.insert(cell_idx, BTreeSet::new());
+                            }
+                        }
+                    }
+                    if !reflowed {
+                        // A command that divides a cell gives it one row of lines without a page start. The edit did not
+                        // move this table, and Hancom's program finds the page starts of such a cell itself.
+                        let page = opening_layout.map_or(f64::MAX, |page| page.body_area.height);
+                        let page = crate::renderer::px_to_hwpunit(page, self.dpi);
+                        let on_one_page = |cell: &crate::model::table::Cell| {
+                            cell_has_page_start(cell) || end_of_lines(cell) <= page
+                        };
+                        per_cell.retain(|cell, _| table.cells.get(*cell).is_some_and(on_one_page));
+                    }
+                    if per_cell.is_empty() {
+                        continue;
+                    }
                     let Some(cut_engine) = cut_engine else {
+                        for cell_idx in per_cell.into_keys() {
+                            storage.push(
+                                &mut plans,
+                                CellFrameWriteback::without_parts(
+                                    section_idx,
+                                    para_idx,
+                                    control_idx,
+                                    cell_idx,
+                                ),
+                            )?;
+                        }
                         continue;
                     };
                     for (cell_idx, units) in per_cell {
                         let Some(cell) = table.cells.get(cell_idx) else {
                             continue;
                         };
+                        if units.is_empty() {
+                            storage.push(
+                                &mut plans,
+                                CellFrameWriteback::without_parts(
+                                    section_idx,
+                                    para_idx,
+                                    control_idx,
+                                    cell_idx,
+                                ),
+                            )?;
+                            continue;
+                        }
                         let anchors = cut_engine.cell_unit_line_anchors_with_storage(
                             cell,
                             table,
@@ -3667,6 +3735,7 @@ impl DocumentCore {
                                 uncharged_hosts,
                                 generated_host_lines,
                                 preserved_frames,
+                                no_parts: false,
                             },
                         )?;
                     }
@@ -3691,6 +3760,7 @@ impl DocumentCore {
             uncharged_hosts,
             generated_host_lines,
             preserved_frames,
+            no_parts,
         } in plans
         {
             let Some(Control::Table(table)) = snapshot
@@ -3715,7 +3785,7 @@ impl DocumentCore {
                         .owns_body_shift(&super::super::TableTextReflowKey::from_table(table)),
                     _ => false,
                 });
-            if (!write_parent_frames && !body_shift) || resets.is_empty() {
+            if (!write_parent_frames && !body_shift) || (resets.is_empty() && !no_parts) {
                 continue;
             }
             let resets: BTreeSet<(usize, usize)> = storage.set_from(resets)?;
@@ -3795,6 +3865,27 @@ impl DocumentCore {
         Ok(())
     }
 
+    /// The file needs the private part of `edited_layout`.
+    fn has_state_of_screen(&self) -> bool {
+        let sections = &self.document.sections;
+        !self.render_normalization.edited.is_empty()
+            || sections.iter().any(Section::opened_after_edit)
+            || sections.iter().any(Section::layout_edited)
+    }
+
+    fn keep_state_of_screen(&self, copy: &mut Document, hwpx: bool) {
+        let edited = &self.render_normalization.edited;
+        let states = self.states_of_tables();
+        // The next edit gives these lines their places. The pages do not use the old ones.
+        let settled = self.pending_cell_format_vpos.then(|| {
+            let mut settled = self.document.clone();
+            Self::settle_cell_format_vpos(&mut settled, &self.styles, self.dpi);
+            settled
+        });
+        let screen = settled.as_ref().unwrap_or(&self.document);
+        edited_layout::keep_state_of_screen(screen, copy, edited, hwpx, states);
+    }
+
     pub fn prepare_hwp_export_snapshot(&self) -> HwpExportSnapshot<'_> {
         match self.try_prepare_hwp_export_snapshot(&crate::storage::Unbounded) {
             Ok(snapshot) => snapshot,
@@ -3810,7 +3901,7 @@ impl DocumentCore {
 
         let grown_tables = self.grown_table_heights_with_storage(storage)?;
         let cache_updates = self.managed_line_cache_updates_with_storage(storage)?;
-        let page_starts = self.shifted_page_starts();
+        let page_starts = self.places_on_pages();
         let nested_starts = self.nested_row_page_starts_with_storage(storage)?;
         // Each condition is one of the changes below.
         let unchanged = matches!(self.source_format, crate::parser::FileFormat::Hwp)
@@ -3822,7 +3913,8 @@ impl DocumentCore {
             && !super::header_footer_ops::has_header_footer_field_markers(&self.document)
             && !self.needs_bin_data_pruning(&self.document, true)
             && Self::doc_info_raw_cache_is_valid(&self.document)
-            && !super::field_ends::has_ends_without_begin(&self.document);
+            && !super::field_ends::has_ends_without_begin(&self.document)
+            && !self.has_state_of_screen();
         if unchanged {
             return Ok(HwpExportSnapshot {
                 document: Cow::Borrowed(&self.document),
@@ -3832,10 +3924,12 @@ impl DocumentCore {
         let mut snapshot = storage.clone_document(&self.document)?;
         Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
-        self.write_page_starts(&mut snapshot, &page_starts);
+        Self::write_places_on_pages(&mut snapshot, &page_starts);
+        self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames_with_storage(&mut snapshot, true, storage)?;
         let _report = try_convert_if_hwpx_source(&mut snapshot, self.source_format, storage)?;
+        self.keep_state_of_screen(&mut snapshot, false);
         super::header_footer_ops::lower_header_footer_field_markers(
             &mut snapshot,
             &self.file_name,
@@ -4046,7 +4140,7 @@ impl DocumentCore {
         };
         let grown_tables = self.grown_table_heights();
         let grows_tables = grown_tables.iter().any(Option::is_some);
-        let page_starts = self.shifted_page_starts();
+        let page_starts = self.places_on_pages();
         let nested_starts = self.nested_row_page_starts();
         let cache_updates = self.managed_line_cache_updates();
         // [#8302] rhwp 가 HWPX 에서 만든 HWP(`/RhwpHwpxOrigin`, `hwpx_lineage`)는 HWP5 계보가
@@ -4059,7 +4153,8 @@ impl DocumentCore {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
-            self.write_page_starts(&mut doc, &page_starts);
+            Self::write_places_on_pages(&mut doc, &page_starts);
+            self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
                 &mut doc,
@@ -4083,6 +4178,7 @@ impl DocumentCore {
             }
             self.write_word_compatibility_rows(&mut doc);
             Self::materialize_hwp5_missing_linesegs_for_hwpx_export(&mut doc);
+            self.keep_state_of_screen(&mut doc, true);
             lower_markers(&mut doc);
             Cow::Owned(doc)
         } else if hwp3_origin
@@ -4095,13 +4191,15 @@ impl DocumentCore {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
-            self.write_page_starts(&mut doc, &page_starts);
+            Self::write_places_on_pages(&mut doc, &page_starts);
+            self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
                 &mut doc,
                 false,
                 &crate::storage::Unbounded,
             );
+            self.keep_state_of_screen(&mut doc, true);
             crate::model::first_version_margins::mark_hwpx(&mut doc);
             if hwp3_origin {
                 Self::push_hwp3_origin_marker(&mut doc);
@@ -4113,17 +4211,20 @@ impl DocumentCore {
             || !nested_starts.is_empty()
             || !cache_updates.is_empty()
             || !self.render_normalization.text_reflowed_tables.is_empty()
+            || self.has_state_of_screen()
         {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
-            self.write_page_starts(&mut doc, &page_starts);
+            Self::write_places_on_pages(&mut doc, &page_starts);
+            self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
                 &mut doc,
                 false,
                 &crate::storage::Unbounded,
             );
+            self.keep_state_of_screen(&mut doc, true);
             Cow::Owned(doc)
         } else {
             Cow::Borrowed(&self.document)
@@ -4741,6 +4842,10 @@ impl DocumentCore {
             document: document.into(),
             text_reflowed_tables: self.text_reflowed_table_paths_for_snapshot(),
             loaded_unreferenced_bin_data: self.loaded_unreferenced_bin_data.clone(),
+            edited: self.render_normalization.edited.clone(),
+            rows: (0..self.document.sections.len())
+                .map(|section| self.kept_rows_of(section))
+                .collect(),
         });
         crate::diagnostics::perf_counters::record_document_snapshot();
         // The oldest snapshot goes away. The editor reads this limit with `snapshotCapacity()`.
@@ -4780,6 +4885,8 @@ impl DocumentCore {
         let snapshot = &self.snapshot_store[idx];
         let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        let edited = snapshot.edited.clone();
+        self.render_normalization.rows_of_snapshot = snapshot.rows.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
         if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
@@ -4787,8 +4894,11 @@ impl DocumentCore {
             self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
             self.bump_bin_data_epoch();
             // Everything that comes from the document is made again.
+            self.restores_snapshot = true;
             self.rebuild_derived_state();
+            self.restores_snapshot = false;
         }
+        self.render_normalization.edited = edited;
         Ok(super::super::helpers::json_ok())
     }
 
@@ -4813,13 +4923,18 @@ impl DocumentCore {
         }
         let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        let edited = snapshot.edited.clone();
+        self.render_normalization.rows_of_snapshot = snapshot.rows.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
         if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
             self.document = document.to_document();
             self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
+            self.restores_snapshot = true;
             self.rebuild_restored_text_sections(sections);
+            self.restores_snapshot = false;
         }
+        self.render_normalization.edited = edited;
         Ok(())
     }
 

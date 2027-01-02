@@ -149,6 +149,7 @@ fn table_words(table: &MeasuredTable) -> Vec<u64> {
     words.optional_reals(baseline_row_heights.as_deref());
     words.reals(baseline_declared_row_heights);
     words.count(rows.version as usize);
+    words.count(usize::from(rows.kept_height));
     words.count(rows.others.len());
     for other in &rows.others {
         words.count(other.version as usize);

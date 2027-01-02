@@ -191,6 +191,7 @@ where
         .unwrap_or_default();
     let mut shadow_sections = shadow_margins::Sections::new();
     let mut object_wraps = crate::model::shape::wrap_provenance::Sections::default();
+    let mut edited_layouts = crate::model::edited_layout::Sections::default();
     let mut rhwp_line_seg_sections = Vec::new();
     let mut preserved_line_cache_sections = Vec::new();
     let mut record_section_metadata =
@@ -201,6 +202,7 @@ where
          shadow_entries: Vec<shadow_margins::Entry>| {
             let digest = crate::model::line_seg_tags::section_digest(bytes);
             object_wraps.keep(section, output_index, digest);
+            edited_layouts.keep(doc, section, output_index, bytes);
             let reused_source = section.raw_stream.as_deref() == Some(bytes);
             if !reused_source || previous_line_seg_sections.contains(&digest) {
                 rhwp_line_seg_sections.push(digest);
@@ -475,6 +477,19 @@ where
             )
             .map_err(storage_error)?;
     }
+    use crate::model::edited_layout;
+    extra_streams.retain(|(path, _)| path != edited_layout::HWP_STREAM);
+    if let Some(bytes) = edited_layouts
+        .encode()
+        .map_err(SerializeError::UnsupportedInput)?
+    {
+        let path = storage
+            .string(edited_layout::HWP_STREAM)
+            .map_err(storage_error)?;
+        storage
+            .push(&mut extra_streams, (path, bytes))
+            .map_err(storage_error)?;
+    }
     extra_streams.retain(|(path, _)| path != crate::model::border_paint::HWP_STREAM);
     if let Some(bytes) = crate::model::border_paint::encode_with_storage(doc, storage)
         .map_err(SerializeError::UnsupportedInput)?
@@ -665,15 +680,14 @@ where
         .map_err(storage_error)
 }
 
-/// 편집된 HWP5의 미리보기에는 이전 본문이 남지 않게 한다.
-/// 무편집 원본의 미리보기는 그대로 보존한다.
+/// The preview of an edited HWP file does not keep the text from before the edit. A file without an edit keeps its preview.
 fn supplement_preview(doc: &Document, reuses_raw: &[bool]) -> Option<Preview> {
     if doc.provenance.format == crate::model::provenance::SourceFormat::Hwp5
         && doc
             .sections
             .iter()
             .zip(reuses_raw)
-            .any(|(section, reuses_raw)| section.raw_provenance.is_some() && !reuses_raw)
+            .any(|(section, reuses_raw)| section.has_digest_of_its_file() && !reuses_raw)
     {
         let text = build_preview_text(doc);
         // An absent preview remains absent when there is no body text to

@@ -37,6 +37,7 @@ thread_local! {
     static THREAD_TABLES_NORMALIZED: Cell<u64> = const { Cell::new(0) };
     static THREAD_SNAPSHOT_PARAGRAPHS_COPIED: Cell<u64> = const { Cell::new(0) };
     static THREAD_BODY_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_CELL_PARAGRAPHS_FILLED: Cell<u64> = const { Cell::new(0) };
     static THREAD_STYLES_RESOLVED: Cell<u64> = const { Cell::new(0) };
     static THREAD_LETTERS_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLE_PARTS_EXAMINED: Cell<u64> = const { Cell::new(0) };
@@ -317,6 +318,15 @@ pub(crate) fn record_page_tree_line_replaced() {
     THREAD_PAGE_TREE_LINES_REPLACED.with(|count| count.set(count.get().saturating_add(1)));
 }
 
+/// Paragraphs with text that this thread fitted to the width of their cells to measure a table.
+pub fn thread_cell_paragraphs_filled() -> u64 {
+    THREAD_CELL_PARAGRAPHS_FILLED.with(Cell::get)
+}
+
+pub(crate) fn record_cell_paragraph_filled() {
+    THREAD_CELL_PARAGRAPHS_FILLED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
 /// Tables whose stored lines this thread compared with their cells.
 pub fn thread_tables_normalized() -> u64 {
     THREAD_TABLES_NORMALIZED.with(Cell::get)
@@ -329,7 +339,7 @@ pub(crate) fn record_table_normalized() {
 /// `DocumentCore::build_page_tree` (비캐시 빌드) 호출 누적.
 pub static PAGE_TREE_BUILDS: AtomicU64 = AtomicU64::new(0);
 
-/// `mixed_nested_flow_extra_from_cut` 이 스캔한 셀 유닛 누적 (호출당 방문 유닛 수 합산).
+/// The units that the process read to find what the tables inside a cell add to the height of a part of it.
 pub static MIXED_NESTED_UNITS_SCANNED: AtomicU64 = AtomicU64::new(0);
 
 pub fn page_tree_builds() -> u64 {

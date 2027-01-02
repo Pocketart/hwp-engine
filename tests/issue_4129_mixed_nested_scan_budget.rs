@@ -32,18 +32,8 @@ fn giant_cell_paginate_scan_budget_holds() {
     assert_eq!(doc.page_count(), 115, "issue1949 기준 쪽수 핀");
 
     let scanned = perf_counters::mixed_nested_units_scanned();
-    // 카운터 배선 자체가 끊기면 테스트가 공회전하므로 하한도 함께 고정한다
-    // (115 fragment 문서에서 이 경로는 반드시 수만 단위로 방문된다).
-    assert!(
-        scanned > 10_000,
-        "#4129 카운터 미배선 의심: 스캔 방문이 {scanned}회뿐 — \
-         MIXED_NESTED_UNITS_SCANNED 누적 지점이 살아있는지 확인."
-    );
-    // 수정 후 실측 대비 ~10× 여유 상한. per-para O(P×U) 재스캔이 되살아나면
-    // P≈2507 배로 폭발해(수억 이상) 이 상한을 수십 배 넘는다.
-    assert!(
-        scanned <= 20_000_000,
-        "#4129 회귀: 문서 열기 1회의 mixed_nested 유닛 방문이 {scanned}회 \
-         (기대 ≤20,000,000). 컷 높이 평가에 per-para 재스캔이 되살아났는지 확인."
-    );
+    // The layout reads each unit of the cell at least one time. With a smaller number, the counter does not work.
+    assert!(scanned > 2_500, "{scanned}");
+    // About 10,000 now. One scan for each page or for each paragraph is more than 250,000.
+    assert!(scanned <= 60_000, "{scanned}");
 }

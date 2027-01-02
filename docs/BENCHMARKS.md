@@ -25,6 +25,29 @@ For the changes that made this fork faster, see [FORK.md](../FORK.md#speed).
 - [docs/BUILDING.md](BUILDING.md#measure) has the commands. `measure/results` has all single results. A script writes the
   tables and charts of this page from them.
 
+## One number for each kind of work
+
+Each number is the geometric mean of the named steps, so a step that is two times faster counts the same in a short step and in a long one.
+The sections below have the single steps. If HWP has no time for a step, the mean of all three programs leaves this step out.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/overview-dark.svg">
+  <img src="charts/overview-light.svg" alt="Times of eight kinds of work in a plan with 252 pages: rhwp, rocket-hwp and HWP for Mac" width="100%">
+</picture>
+
+<!-- table overview -->
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
+| --- | ---: | ---: | ---: |
+| **Open the document.** Open it with all its pages | 401 | 291 | 749 |
+| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 6.5 | 13 |
+| **Format text.** Bold, color, size, font and more | 180 | 2.6 | 16 |
+| **Edit tables.** A new table, a new row, a deleted row, and the undo of the table | 182 | 10 | 61 |
+| **Paste and undo.** About two pages of text and tables | 103 | 57 | 50 |
+| **Save.** Save it as HWP | 63 | 53 | 1,395 |
+| **1,000 edits in one batch.** Words in text, words in cells, bold letters, and formats of all types | 831 | 146 | – |
+| **20 people in one document.** All steps, one after the other | 37,450 | 1,861 | – |
+<!-- end -->
+
 ## 1. Common edits in the three programs
 
 The place is near the middle of the document, on the same page in all three programs: page 11, 16, 87, 146 and 58. The table steps use the

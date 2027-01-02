@@ -4,6 +4,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use rhwp::diagnostics::perf_counters::{self, WorkCounters};
+use rhwp::model::control::Control;
 use rhwp::DocumentCore;
 
 const SAMPLE: &str = "samples/issue1949_giant_cell_nested_tables_perf.hwp";
@@ -53,7 +54,31 @@ fn a_layout_does_not_scan_the_cell_for_each_page() {
     assert_eq!(doc.page_count(), 115);
     let scanned = perf_counters::mixed_nested_units_scanned();
     eprintln!("units scanned: {scanned}");
-    assert!(scanned < 200_000, "{scanned}");
+    assert!(scanned < 60_000, "{scanned}");
+}
+
+/// A Return moves all later parts of the cell. But only the two new paragraphs need new lines, and each of the 115 parts
+/// reads its own units.
+#[test]
+fn a_return_does_not_measure_the_cell_for_each_page() {
+    let mut doc = open();
+    let Control::Table(table) = &doc.document().sections[0].paragraphs[0].controls[2] else {
+        panic!("no table");
+    };
+    let texts = (table.cells[2].paragraphs.iter()).filter(|p| !p.text.is_empty());
+    let texts = texts.count() as u64;
+    letter(&mut doc, 1200, "1");
+    for paragraph in [250, 1250, 2250] {
+        perf_counters::reset();
+        let before = perf_counters::thread_cell_paragraphs_filled();
+        doc.split_paragraph_in_cell_native(0, 0, 2, 2, paragraph, 0, None)
+            .unwrap();
+        let filled = perf_counters::thread_cell_paragraphs_filled() - before;
+        let scanned = perf_counters::mixed_nested_units_scanned();
+        eprintln!("paragraphs filled: {filled} of {texts}, units read: {scanned}");
+        assert!(texts > 1_000 && filled <= 40, "{filled} of {texts}");
+        assert!(scanned <= 60_000, "{scanned}");
+    }
 }
 
 #[test]

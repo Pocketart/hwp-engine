@@ -599,11 +599,12 @@ impl TypesetEngine {
             // 온전한 행 상자 판정이 반올림 차로 떨어져도, 행의 모든 셀 내용(안 여백 포함)이
             // 남은 밴드에 들면 아래 행내 분할은 모든 줄을 이 쪽에 둔다 — 행 전체를 둔다는
             // 같은 결정이다. 그 결정에도 같은 저장 재시작 컷을 적용한다.
-            let whole_row_content_fits = whole_row_fits
-                || layout_engine.row_complete_cut_content_height(table, r, styles)
-                    <= avail_for_rows - consumed - cs_before + 0.5;
-            let stored_restart_page_cut = (whole_row_content_fits
-                && r > cursor_row
+            let whole_row_content_fits = || {
+                whole_row_fits
+                    || layout_engine.row_complete_cut_content_height(table, r, styles)
+                        <= avail_for_rows - consumed - cs_before + 0.5
+            };
+            let stored_restart_page_cut = (r > cursor_row
                 && row_start_cut.is_empty()
                 && r + 1 < row_count
                 && rest_after_whole_row < MIN_TOP_KEEP_PX
@@ -612,7 +613,8 @@ impl TypesetEngine {
                 && !rowspan_touched[r]
                 && (st.profile.hwp5_stored_pagination_layout() || st.profile.hwpx_stored_layout())
                 && !st.profile.session_edited()
-                && !self.render_normalization.table_text_reflowed(table))
+                && !self.render_normalization.table_text_reflowed(table)
+                && whole_row_content_fits())
             .then(|| layout_engine.row_plain_restart_capacity_cut(table, r, styles))
             .flatten()
             .filter(|cut| {

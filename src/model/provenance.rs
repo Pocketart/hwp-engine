@@ -100,7 +100,7 @@ pub struct SourceProvenance {
 }
 
 /// 저장 줄의 출처 원점과 재정렬 요청을 분리해 측정·배치에 전달한다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct StoredGeometryPolicy {
     pub(crate) preserve_hwp3_origins: bool,
     pub(crate) requires_realign: bool,

@@ -5,6 +5,7 @@
 //! answer follows from.
 
 use crate::model::paragraph::{LineSeg, Paragraph};
+use crate::model::provenance::StoredGeometryPolicy;
 use crate::renderer::composer::{ComposedLine, ComposedParagraph, ComposedTextRun};
 use crate::renderer::layout_frame::LayoutFrame;
 use crate::renderer::style_resolver::ResolvedStyleSet;
@@ -279,7 +280,19 @@ type FilledFrame = (Option<Vec<LineSeg>>, LayoutFrame);
 #[derive(Default)]
 pub(crate) struct KeptParagraphs {
     composed: Mutex<Weighed<ComposedParagraph>>,
+    in_cells: Mutex<Weighed<ComposedParagraph>>,
     filled: Mutex<Weighed<FilledFrame>>,
+}
+
+/// All that gives the lines of a paragraph in a cell, except the paragraph and the styles.
+#[derive(Clone, Copy)]
+pub(crate) struct CellLines {
+    pub(crate) width: f64,
+    pub(crate) dpi: f64,
+    pub(crate) policy: StoredGeometryPolicy,
+    pub(crate) native_hwp5: bool,
+    /// The cell makes its text narrower to keep it on one line.
+    pub(crate) squeeze: bool,
 }
 
 /// What is asked about a paragraph: the key of the answer and its weight.
@@ -327,14 +340,39 @@ impl KeptParagraphs {
         Some(ParagraphKey { key, weight })
     }
 
-    pub(crate) fn composed(&self, key: ParagraphKey) -> Option<ComposedParagraph> {
-        let kept = lock(&self.composed).get(key.key)?;
-        Some(ComposedParagraph::clone(&kept))
+    pub(crate) fn cell_key(
+        paragraph: &Paragraph,
+        cell: CellLines,
+        styles: &ResolvedStyleSet,
+    ) -> Option<ParagraphKey> {
+        let (mut hasher, weight) = Self::key(paragraph, styles)?;
+        let CellLines {
+            width,
+            dpi,
+            policy,
+            native_hwp5,
+            squeeze,
+        } = cell;
+        (width.to_bits(), dpi.to_bits()).hash(&mut hasher);
+        (policy, native_hwp5, squeeze).hash(&mut hasher);
+        let key = hasher.finish();
+        Some(ParagraphKey { key, weight })
     }
 
-    pub(crate) fn keep_composed(&self, key: ParagraphKey, composed: &ComposedParagraph) {
-        let value = Arc::new(composed.clone());
-        lock(&self.composed).insert(key.key, key.weight, value);
+    pub(crate) fn composed(&self, key: ParagraphKey) -> Option<Arc<ComposedParagraph>> {
+        lock(&self.composed).get(key.key)
+    }
+
+    pub(crate) fn keep_composed(&self, key: ParagraphKey, composed: Arc<ComposedParagraph>) {
+        lock(&self.composed).insert(key.key, key.weight, composed);
+    }
+
+    pub(crate) fn in_cell(&self, key: ParagraphKey) -> Option<Arc<ComposedParagraph>> {
+        lock(&self.in_cells).get(key.key)
+    }
+
+    pub(crate) fn keep_in_cell(&self, key: ParagraphKey, composed: Arc<ComposedParagraph>) {
+        lock(&self.in_cells).insert(key.key, key.weight, composed);
     }
 
     pub(crate) fn filled(&self, key: ParagraphKey) -> Option<FilledFrame> {
@@ -354,6 +392,7 @@ impl KeptParagraphs {
 
     pub(crate) fn forget(&self) {
         *lock(&self.composed) = Weighed::default();
+        *lock(&self.in_cells) = Weighed::default();
         *lock(&self.filled) = Weighed::default();
     }
 }

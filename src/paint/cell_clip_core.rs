@@ -28,7 +28,11 @@ pub(super) fn build(
             Some(node.id),
             node.bbox,
             LayerNode::group(node.bbox, source, children, cache_hint, group_kind),
-            ClipKind::TableCell,
+            if cell.page_fragment {
+                ClipKind::CellPart
+            } else {
+                ClipKind::TableCell
+            },
         )
         .with_layer(node.layer)
     };

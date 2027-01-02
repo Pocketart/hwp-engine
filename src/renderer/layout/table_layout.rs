@@ -81,6 +81,8 @@ use super::super::height_measurer::{
 };
 use super::super::page_layout::LayoutRect;
 use super::nested_table_origin::NestedTableOrigin;
+use super::table_rows;
+use nested_walk::{NestedExtra, Places};
 mod capacity_tolerance;
 mod rowspan_fragment_height;
 
@@ -2044,6 +2046,15 @@ struct OverlayChildRow {
 }
 
 impl CellUnit {
+    /// A table, or another object that is not in the line.
+    fn belongs_to_object(&self) -> bool {
+        self.nested_row.is_some()
+            || self.nested_table_fragment.is_some()
+            || self.mixed_nested_fragment
+            || self.top_and_bottom_flow
+            || self.non_inline_control_range.is_some()
+    }
+
     fn overlay_cut_bottom_margin(&self) -> Option<f64> {
         self.overlay_row.and_then(|row| row.bottom_margin_at_cut)
     }
@@ -5979,12 +5990,26 @@ impl LayoutEngine {
     /// 한컴이 저장 시 셀 h 를 콘텐츠에 맞춰 확정했으므로 행 성장 판정에서
     /// 저장 지오메트리를 그대로 신뢰한다 (#2112 계보). 합성 seg(tag bit31)는
     /// 저장으로 치지 않는다 — height_measurer 와 동일 술어.
-    fn cell_has_stored_line_segs(cell: &crate::model::table::Cell) -> bool {
+    pub(super) fn cell_has_stored_line_segs(cell: &crate::model::table::Cell) -> bool {
         !cell.paragraphs.is_empty()
             && cell
                 .paragraphs
                 .iter()
                 .all(|p| !crate::renderer::para_has_no_stored_line_segs(p))
+    }
+
+    /// The answer to a question about all paragraphs of a cell. While the rows of the table are known, it is read one time.
+    pub(super) fn cell_fact(
+        &self,
+        table: &crate::model::table::Table,
+        cell: &crate::model::table::Cell,
+        fact: impl Fn(&table_rows::CellFacts, &crate::model::table::Cell) -> bool,
+    ) -> bool {
+        let rows = self.table_row_index_cache.lookup(table);
+        match rows.as_ref().and_then(|rows| rows.facts(cell)) {
+            Some(facts) => fact(facts, cell),
+            None => fact(&Default::default(), cell),
+        }
     }
 
     /// 앞 행의 저장 상자와 현재 줄 끝이 선언된 첫 표 frame을 닫는가.
@@ -6003,8 +6028,8 @@ impl LayoutEngine {
             || self.profile.get().hwpx_stored_layout())
             || cell.row == 0
             || cell.row_span != 1
-            || !Self::cell_has_stored_line_segs(cell)
-            || cell.paragraphs.iter().any(|p| !p.controls.is_empty())
+            || !self.cell_fact(table, cell, table_rows::CellFacts::has_saved_lines)
+            || self.cell_fact(table, cell, table_rows::CellFacts::has_controls)
             || table.common.treat_as_char
             || table.common.height == 0
             || !matches!(
@@ -18616,6 +18641,8 @@ content_cell_y + pad_top + match cell.vertical_align {
                 unit.non_inline_control_range = Some(control_range);
             }
         };
+        // How many units at the start have their last height, and the sum of these heights.
+        let mut settled = (0, 0.0);
         for (pi, p) in cell.paragraphs.iter().enumerate() {
             let text_reflowed = !stored_line_at(pi);
             let cell_has_local_vpos_origin = cell_has_local_vpos_origin && !text_reflowed;
@@ -19656,7 +19683,13 @@ content_cell_y + pad_top + match cell.vertical_align {
                         RecursiveBlockPreludeRole::EmptySeparator
                     };
             }
-            let mut unit_cum = units.iter().map(|u| u.height).sum::<f64>();
+            // The units of the paragraphs before this one do not change any more.
+            let add = |sum: f64, unit: &CellUnit| sum + unit.height;
+            settled.1 = units[settled.0..para_unit_start]
+                .iter()
+                .fold(settled.1, add);
+            settled.0 = para_unit_start;
+            let mut unit_cum = units[para_unit_start..].iter().fold(settled.1, add);
             // [Task #1073] 텍스트 없는 문단(가시 텍스트 없음 — 합성 줄은 placeholder)에 단일
             // 중첩 표가 있고 그 표가 2행 이상이면 per-중첩행 유닛으로 분해 — advance_row_cut 가
             // 중첩 표 행 경계에서 페이지 분할할 수 있게 한다. whole-row 높이 합은
@@ -22324,7 +22357,7 @@ content_cell_y + pad_top + match cell.vertical_align {
         if !cell.paragraphs.iter().enumerate().any(|(pi, para)| {
             para.controls.iter().any(|control| {
                 matches!(control, Control::Table(child)
-                    if self.nested_table_takes_no_flow(cell, pi, child))
+                    if self.nested_table_takes_no_flow(cell, pi, child.as_ref()))
             })
         }) {
             return 0.0;
@@ -27990,7 +28023,7 @@ content_cell_y + pad_top + match cell.vertical_align {
                 let shared_empty_frame = current_frame_cut
                     && self.profile.get().hwp5_stored_pagination_layout()
                     && u.empty_spacer
-                    && Self::cell_has_stored_line_segs(cell)
+                    && self.cell_fact(table, cell, table_rows::CellFacts::has_saved_lines)
                     && Self::cut_has_shared_stored_frame(cell, table, &units, j);
                 // [#6923] 같은 판별을 HWP5 저장 조판에도 준다. `148738070` 은 본문 전체를
                 // 1칸 RowBreak 표로 감싼 보도자료이고, 한/글이 적어 둔 쪽 경계가 **빈 문단**
@@ -32369,239 +32402,296 @@ content_cell_y + pad_top + match cell.vertical_align {
         let units = self.cell_units(cell, table, styles);
         let lo = start_unit.min(units.len());
         let hi = end_unit.min(units.len()).max(lo);
-        let mut extra = 0.0;
-        let mut recursive_parent_padding = 0.0f64;
         // [#4129 회귀 가드] 실제 유닛 방문 횟수 집계 — run-walk 는 호출당 ≤2×U.
         // per-para 재스캔(O(P×U))류가 되살아나면 통합 테스트의 스캔 총량 상한이
         // 폭발한다. 반환 직전 한 번에 프로세스 카운터로 누적한다.
         let mut issue4129_visited: u64 = 0;
+        let mut extra = NestedExtra::default();
+        let places = self.nested_places(cell, &units, &mut issue4129_visited);
+        let mut step = |u: usize, run: Option<(usize, usize)>, extra: &mut NestedExtra| {
+            self.add_nested_group_extra(
+                cell,
+                table,
+                styles,
+                &units,
+                lo,
+                hi,
+                purpose,
+                run,
+                u,
+                extra,
+                &mut issue4129_visited,
+            )
+        };
+        match places.as_deref().and_then(Places::groups) {
+            Some(groups) if lo < hi => {
+                let first = groups.partition_point(|group| group.last < lo);
+                for group in groups[first..].iter().take_while(|group| group.start < hi) {
+                    let mut read = |extra: &mut NestedExtra| {
+                        let mut u = group.start;
+                        while u <= group.last && u < hi {
+                            u = step(u, Some((group.last + 1, group.next)), extra);
+                        }
+                    };
+                    let Some(kept) = group.inside(lo, hi, purpose) else {
+                        read(&mut extra);
+                        continue;
+                    };
+                    let added = kept.get_or_init(|| {
+                        let mut added = NestedExtra::default();
+                        read(&mut added);
+                        added
+                    });
+                    extra.height += added.height;
+                    extra.parent_padding = extra.parent_padding.max(added.parent_padding);
+                }
+            }
+            Some(_) => {}
+            None => {
+                let mut u = 0;
+                while u < units.len() {
+                    u = step(u, None, &mut extra);
+                }
+            }
+        }
 
-        let walk = self.nested_walk_range(cell, &units, lo, hi, &mut issue4129_visited);
-        let mut u = walk.start;
-        while u < walk.end {
-            // Reflow recursive runs use their actual child RowCut even on the
-            // first fragment. Group once so the parent scan remains O(U).
-            if (cell
-                .paragraphs
-                .get(units[u].para_idx)
-                .is_some_and(crate::renderer::para_has_no_stored_line_segs)
-                || units[u].nested_row_flow_edges.is_some())
-                && (units[u].mixed_nested_fragment || units[u].nested_row.is_some())
-            {
-                let run_start = u;
-                let pi = units[u].para_idx;
-                while u < units.len() && units[u].para_idx == pi {
-                    issue4129_visited += 1;
-                    u += 1;
-                }
-                // 같은 부모 컷 안에 뒤 유닛이 있으면 자식은 점유 끝이 아니라
-                // 다음 내용으로의 전진을 소유한다. 빈 뒤 문단도 순서에서 제외하지 않는다.
-                // 글 앞/뒤 중첩 표의 높이 유닛은 흐름 끝에서 표 끝까지를 이미 담는다.
-                // 호스트 줄 뒤에 자식 표를 쌓는 재귀 예약을 더하지 않는다.
-                if cell.paragraphs.get(pi).is_some_and(|para| {
-                    !para.controls.is_empty()
-                        && para.controls.iter().all(|control| {
-                            matches!(control, Control::Table(child)
-                                if self.nested_table_takes_no_flow(cell, pi, child))
-                        })
-                }) {
-                    continue;
-                }
-                let run_purpose = if hi > u {
-                    row_physical_band::CutHeight::Capacity
-                } else {
-                    purpose
-                };
-                if let Some(reserve) = self.reflow_recursive_run_extra(
-                    cell,
-                    styles,
-                    &units,
-                    run_start,
-                    u,
-                    lo,
-                    hi,
-                    run_purpose,
-                ) {
-                    extra += reserve;
-                    continue;
-                }
-                // Atomic nested rows already carry their full physical height.
-                // Skip the whole run rather than rescanning each row's suffix.
-                if units[run_start..u]
-                    .iter()
-                    .all(|unit| unit.nested_row.is_some())
-                {
-                    continue;
-                }
-                u = run_start;
-            }
-            // 종전 per-para 루프는 0..paragraphs.len() 이라 범위 밖 para_idx
-            // 유닛은 방문 자체가 없었다 — 동일하게 무시한다.
-            if !units[u].mixed_nested_fragment || units[u].para_idx >= cell.paragraphs.len() {
-                issue4129_visited += 1;
-                u += 1;
-                continue;
-            }
-            let para_idx = units[u].para_idx;
-            let mut offset = 0.0;
-            let mut total = 0.0;
-            let mut visible_units: Vec<(f64, bool)> = Vec::new();
-            let mut has_recursive_fragment = false;
-            let mut has_non_recursive_fragment = false;
-            let mut idx = u;
-            let known_run = walk.mixed_run(u);
-            let run_end = known_run.map_or(units.len(), |(end, _)| end);
-            while idx < run_end {
-                issue4129_visited += 1;
-                let unit = &units[idx];
-                if unit.mixed_nested_fragment {
-                    if unit.para_idx != para_idx {
-                        break;
-                    }
-                    if unit.mixed_nested_recursive {
-                        has_recursive_fragment = true;
-                    } else {
-                        has_non_recursive_fragment = true;
-                    }
-                    total += unit.height;
-                    if idx < lo {
-                        offset += unit.height;
-                    }
-                    if idx >= lo && idx < hi {
-                        visible_units.push((unit.height, unit.mixed_nested_trailing));
-                    }
-                }
-                idx += 1;
-            }
-            debug_assert!(
-                idx >= run_end || units[idx].para_idx > para_idx,
-                "cell_units mixed para_idx 단조성 위반: {} 뒤에 {}",
-                para_idx,
-                units[idx].para_idx,
-            );
-            u = known_run.map_or(idx, |(_, next)| next);
+        crate::diagnostics::perf_counters::MIXED_NESTED_UNITS_SCANNED
+            .fetch_add(issue4129_visited, std::sync::atomic::Ordering::Relaxed);
+        extra.height
+            + extra.parent_padding
+            + self.repeated_header_heights(cell, table, styles, lo, hi)
+            + self.stored_nested_cut_outer_margin_extra(cell, table, styles, &units, lo, hi)
+    }
 
-            // A fragment ending exactly after a complete text child still has
-            // a following source owner in the parent. Its closing line's
-            // inter-line spacing belongs to that boundary; excluding it as a
-            // child-local terminal line can accept one line whose full slot
-            // does not fit. If the following owner is already in this cut,
-            // its existing source advance accounts for the separation.
-            extra += self.mixed_plain_child_boundary_spacing(cell, &units, lo, hi, para_idx);
-            let opening = offset <= 0.5;
-            // 재귀 컷은 자식의 실제 유닛을 소유하며 scalar 스트림은 별도 경로를 쓴다.
-            let authoritative_recursive_run = has_recursive_fragment && !has_non_recursive_fragment;
-            if total <= 0.5
-                || (opening
-                    && (!authoritative_recursive_run
-                        || !self.profile.get().hwp5_stored_pagination_layout()))
-            {
-                continue;
+    /// One step of `mixed_nested_flow_extra_for_height` at the unit `u`. It gives the unit for the next step.
+    /// `known_run`: the end of the units to read for the mixed units at `u`, and where the walk continues.
+    /// None: read up to the next mixed unit of another paragraph and continue there.
+    #[allow(clippy::too_many_arguments)]
+    fn add_nested_group_extra(
+        &self,
+        cell: &crate::model::table::Cell,
+        table: &crate::model::table::Table,
+        styles: &ResolvedStyleSet,
+        units: &[CellUnit],
+        lo: usize,
+        hi: usize,
+        purpose: row_physical_band::CutHeight,
+        known_run: Option<(usize, usize)>,
+        u: usize,
+        extra: &mut NestedExtra,
+        visited: &mut u64,
+    ) -> usize {
+        // Reflow recursive runs use their actual child RowCut even on the
+        // first fragment. Group once so the parent scan remains O(U).
+        if (cell
+            .paragraphs
+            .get(units[u].para_idx)
+            .is_some_and(crate::renderer::para_has_no_stored_line_segs)
+            || units[u].nested_row_flow_edges.is_some())
+            && (units[u].mixed_nested_fragment || units[u].nested_row.is_some())
+        {
+            let run_start = u;
+            let pi = units[u].para_idx;
+            let mut run_end = u;
+            while run_end < units.len() && units[run_end].para_idx == pi {
+                *visited += 1;
+                run_end += 1;
             }
-            // 비가시 tail도 부모가 이미 예약한 공간이다. paint 대상에서 제거하기
-            // 전의 합을 자식 물리 상자와 대조해야 같은 빈 줄을 두 번 더하지 않는다.
-            let reserved_flow: f64 = visible_units.iter().map(|(height, _)| *height).sum();
-            while visible_units.last().is_some_and(|(_, trailing)| *trailing) {
-                visible_units.pop();
-            }
-            let flow_visible: f64 = visible_units.iter().map(|(height, _)| *height).sum();
-            if flow_visible <= 0.5 {
-                continue;
-            }
-            let first_visible_content_height = visible_units
-                .iter()
-                .find_map(|(height, trailing)| (!*trailing).then_some(*height))
-                .unwrap_or(0.0);
-            let offset_within_start = (offset - first_visible_content_height).max(0.0);
-            let terminal = end_unit >= units.len();
-            let single_cell_nested_continuation = table.row_count == 1
-                && table.col_count == 1
-                && cell.paragraphs.get(para_idx).is_some_and(|paragraph| {
-                    paragraph.controls.iter().any(|control| {
-                        matches!(control, Control::Table(nested) if nested.row_count == 1 && nested.col_count == 1)
+            // The unit of a table in front of the text or behind it already has the height to the end of the table.
+            if cell.paragraphs.get(pi).is_some_and(|para| {
+                !para.controls.is_empty()
+                    && para.controls.iter().all(|control| {
+                        matches!(control, Control::Table(child)
+                            if self.nested_table_takes_no_flow(cell, pi, child.as_ref()))
                     })
-                });
-            let nested_child = cell.paragraphs.get(para_idx).and_then(|paragraph| {
-                paragraph.controls.iter().find_map(|control| match control {
-                    Control::Table(child) => Some(child.as_ref()),
-                    _ => None,
+            }) {
+                return run_end;
+            }
+            // With more units in the same fragment, the child takes the space up to the next content, not only its
+            // own box. An empty paragraph after it also counts.
+            let run_purpose = if hi > run_end {
+                row_physical_band::CutHeight::Capacity
+            } else {
+                purpose
+            };
+            if let Some(reserve) = self.reflow_recursive_run_extra(
+                cell,
+                styles,
+                &units,
+                run_start,
+                run_end,
+                lo,
+                hi,
+                run_purpose,
+            ) {
+                extra.height += reserve;
+                return run_end;
+            }
+            // Atomic nested rows already carry their full physical height.
+            // Skip the whole run rather than rescanning each row's suffix.
+            if units[run_start..run_end]
+                .iter()
+                .all(|unit| unit.nested_row.is_some())
+            {
+                return run_end;
+            }
+        }
+        // A unit without a paragraph adds nothing.
+        if !units[u].mixed_nested_fragment || units[u].para_idx >= cell.paragraphs.len() {
+            *visited += 1;
+            return u + 1;
+        }
+        let para_idx = units[u].para_idx;
+        let mut offset = 0.0;
+        let mut total = 0.0;
+        let mut visible_units: Vec<(f64, bool)> = Vec::new();
+        let mut has_recursive_fragment = false;
+        let mut has_non_recursive_fragment = false;
+        let mut idx = u;
+        let run_end = known_run.map_or(units.len(), |(end, _)| end);
+        while idx < run_end {
+            *visited += 1;
+            let unit = &units[idx];
+            if unit.mixed_nested_fragment {
+                if unit.para_idx != para_idx {
+                    break;
+                }
+                if unit.mixed_nested_recursive {
+                    has_recursive_fragment = true;
+                } else {
+                    has_non_recursive_fragment = true;
+                }
+                total += unit.height;
+                if idx < lo {
+                    offset += unit.height;
+                }
+                if idx >= lo && idx < hi {
+                    visible_units.push((unit.height, unit.mixed_nested_trailing));
+                }
+            }
+            idx += 1;
+        }
+        debug_assert!(
+            idx >= run_end || units[idx].para_idx > para_idx,
+            "the units of paragraph {} come before those of {}",
+            para_idx,
+            units[idx].para_idx,
+        );
+        let next = known_run.map_or(idx, |(_, next)| next);
+
+        // A fragment ending exactly after a complete text child still has
+        // a following source owner in the parent. Its closing line's
+        // inter-line spacing belongs to that boundary; excluding it as a
+        // child-local terminal line can accept one line whose full slot
+        // does not fit. If the following owner is already in this cut,
+        // its existing source advance accounts for the separation.
+        extra.height += self.mixed_plain_child_boundary_spacing(cell, &units, lo, hi, para_idx);
+        let opening = offset <= 0.5;
+        // A recursive cut has the real units of the child. Other units use the rules below.
+        let authoritative_recursive_run = has_recursive_fragment && !has_non_recursive_fragment;
+        if total <= 0.5
+            || (opening
+                && (!authoritative_recursive_run
+                    || !self.profile.get().hwp5_stored_pagination_layout()))
+        {
+            return next;
+        }
+        // The parent also reserved the space of a tail that is not visible. Compare the sum before the tail is removed
+        // with the box of the child, so that the same empty line is not added two times.
+        let reserved_flow: f64 = visible_units.iter().map(|(height, _)| *height).sum();
+        while visible_units.last().is_some_and(|(_, trailing)| *trailing) {
+            visible_units.pop();
+        }
+        let flow_visible: f64 = visible_units.iter().map(|(height, _)| *height).sum();
+        if flow_visible <= 0.5 {
+            return next;
+        }
+        let first_visible_content_height = visible_units
+            .iter()
+            .find_map(|(height, trailing)| (!*trailing).then_some(*height))
+            .unwrap_or(0.0);
+        let offset_within_start = (offset - first_visible_content_height).max(0.0);
+        let terminal = hi >= units.len();
+        let single_cell_nested_continuation = table.row_count == 1
+            && table.col_count == 1
+            && cell.paragraphs.get(para_idx).is_some_and(|paragraph| {
+                paragraph.controls.iter().any(|control| {
+                    matches!(control, Control::Table(nested) if nested.row_count == 1 && nested.col_count == 1)
                 })
             });
-            let native_short_parent_child = nested_child.filter(|child| {
-                self.native_short_parent_child_fragment_eligible(
-                    table,
-                    cell,
-                    child,
-                    self.nested_table_mixed_fragment_heights(child, styles)
-                        .iter()
-                        .map(|fragment| fragment.height)
-                        .sum(),
-                )
-            });
-            let native_terminal_rowbreak_child = nested_child.is_some_and(|child| {
-                self.native_terminal_rowbreak_child_source_cursor_eligible(table, cell, child)
-            });
-            // 재귀 유닛은 자식 내용만 투영한다. 실제 자식 RowCut 상자에는 안 여백도
-            // 있으므로 같은 컷으로 측정한 물리 높이와 내용 합의 차이를 부모 예약에
-            // 포함한다. 첫 가시 줄을 다시 더하는 scalar 보정과는 별개다.
-            if authoritative_recursive_run {
-                if let Some(child) = cell.paragraphs[para_idx]
-                    .controls
+        let nested_child = cell.paragraphs.get(para_idx).and_then(|paragraph| {
+            paragraph.controls.iter().find_map(|control| match control {
+                Control::Table(child) => Some(child.as_ref()),
+                _ => None,
+            })
+        });
+        let native_short_parent_child = nested_child.filter(|child| {
+            self.native_short_parent_child_fragment_eligible(
+                table,
+                cell,
+                child,
+                self.nested_table_mixed_fragment_heights(child, styles)
                     .iter()
-                    .find_map(|control| {
-                        if let Control::Table(child) = control {
-                            Some(child.as_ref())
-                        } else {
-                            None
-                        }
-                    })
+                    .map(|fragment| fragment.height)
+                    .sum(),
+            )
+        });
+        let native_terminal_rowbreak_child = nested_child.is_some_and(|child| {
+            self.native_terminal_rowbreak_child_source_cursor_eligible(table, cell, child)
+        });
+        // A recursive unit has only the content of the child. The box of the child also has its padding, so the
+        // difference between the measured height and the sum of the units is a part of the height of the parent.
+        if authoritative_recursive_run {
+            if let Some(child) = cell.paragraphs[para_idx]
+                .controls
+                .iter()
+                .find_map(|control| {
+                    if let Control::Table(child) = control {
+                        Some(child.as_ref())
+                    } else {
+                        None
+                    }
+                })
+            {
+                if let Some(cut) = self
+                    .mixed_nested_split_from_cut(cell, table, styles, lo, hi, para_idx)
+                    .and_then(|split| split.recursive_cut)
                 {
-                    if let Some(cut) = self
-                        .mixed_nested_split_from_cut(cell, table, styles, lo, hi, para_idx)
-                        .and_then(|split| split.recursive_cut)
+                    if opening
+                        && !self.row_cut_ends_at_stored_page_reset(
+                            child,
+                            cut.end_row - 1,
+                            &cut.start_cut,
+                            &cut.end_cut,
+                            styles,
+                        )
                     {
-                        if opening
-                            && !self.row_cut_ends_at_stored_page_reset(
-                                child,
-                                cut.end_row - 1,
-                                &cut.start_cut,
-                                &cut.end_cut,
-                                styles,
-                            )
-                        {
-                            continue;
-                        }
-                        let child_height = self
-                            .plain_nested_continuation_frame_height(child, &cut, styles)
-                            .unwrap_or_else(|| {
-                                self.nested_cut_height(child, &cut, styles, purpose)
-                            });
-                        // 자식 컷이 경계 밖으로 넘긴 줄 뒤 전진은 투영된 부모
-                        // 유닛에도 남아 있다. 같은 컷의 확인된 전진만 감소 한도로
-                        // 사용해, 내용 종료와 별개인 빈 물리 예약은 유지한다.
-                        let trailing =
-                            self.projected_cut_trailing_advance(child, &cut, styles, purpose);
-                        let physical_delta = (child_height - reserved_flow).max(-trailing);
-                        if opening {
-                            // 원본 재시작에서 닫힌 첫 조각도 자식 상자를 예약한다.
-                            // 부모 투영 유닛의 줄 뒤 전진을 자식의 안여백과 중복 계상하지 않는다.
-                            extra += physical_delta;
-                            continue;
-                        }
-                        // 투명 자식의 다음 쪽 줄간격은 넘기고, 보이는 부모는
-                        // 실제 자식 끝 뒤에 자신의 아래 안 여백을 소유한다.
-                        let parent_closing_padding = match (
-                            purpose,
-                            child.cells.as_slice(),
-                            cut.start_cut.as_slice(),
-                            cut.end_cut.as_slice(),
-                        ) {
-                            (
-                                row_physical_band::CutHeight::Occupied,
-                                [child_cell],
-                                [start],
-                                [end],
-                            ) if self.stored_transparent_child_closing_advance(
+                        return next;
+                    }
+                    let child_height = self
+                        .plain_nested_continuation_frame_height(child, &cut, styles)
+                        .unwrap_or_else(|| self.nested_cut_height(child, &cut, styles, purpose));
+                    // The units of the parent still have the space after the last line that the child moved to the next page.
+                    // The height can only become smaller by this space. Other empty space stays.
+                    let trailing =
+                        self.projected_cut_trailing_advance(child, &cut, styles, purpose);
+                    let physical_delta = (child_height - reserved_flow).max(-trailing);
+                    if opening {
+                        // A first part that ends where the file starts a page also has the box of its child. The space after the
+                        // last line of the parent unit is not added to the padding of the child.
+                        extra.height += physical_delta;
+                        return next;
+                    }
+                    // The space after the last line of a child without a border goes to the next page. A visible parent has its
+                    // own bottom padding below the end of the child.
+                    let parent_closing_padding = match (
+                        purpose,
+                        child.cells.as_slice(),
+                        cut.start_cut.as_slice(),
+                        cut.end_cut.as_slice(),
+                    ) {
+                        (row_physical_band::CutHeight::Occupied, [child_cell], [start], [end])
+                            if self.stored_transparent_child_closing_advance(
                                 child,
                                 child_cell,
                                 &self.cell_units(child_cell, child, styles),
@@ -32609,88 +32699,76 @@ content_cell_y + pad_top + match cell.vertical_align {
                                 *end,
                                 styles,
                             ) > 0.0 =>
-                            {
-                                self.nested_source_frame_bottom_padding(
-                                    table, cell, &units, lo, hi, styles,
-                                )
-                            }
-                            _ => 0.0,
-                        };
-                        let stored_continuation_height = self
-                            .stored_nested_continuation_before_line(
-                                table,
-                                cell,
-                                child,
-                                &cut,
-                                &units[lo..hi],
-                                styles,
-                            );
-                        extra += stored_continuation_height.map_or_else(
-                            || physical_delta + parent_closing_padding,
-                            |height| height - reserved_flow,
-                        );
-                        // 자식의 실제 상자가 셀 최소 높이를 늘린 경우 부모 행도
-                        // 측정 단계와 같은 원래 안 여백을 예약한다. 선언 높이에
-                        // 종속된 paint padding guard를 전역 변경하지 않는다.
-                        let raw = cell.effective_padding(&table.padding);
-                        let (_, _, top, bottom) =
-                            self.resolve_stored_nested_cell_padding(cell, table, styles);
-                        recursive_parent_padding = recursive_parent_padding.max(
-                            hwpunit_to_px(i32::from(raw.top) + i32::from(raw.bottom), self.dpi)
-                                - top
-                                - bottom,
-                        );
-                    }
-                }
-            }
-            // 재귀 투영 run은 `mixed_nested_split_from_cut`의 child RowCut이
-            // source cursor와 viewport를 이미 함께 소유한다. 여기에 scalar
-            // continuation 보정을 다시 더하면 부모 행만 첫 가시 유닛만큼 커져
-            // 뒤 sibling을 다음 쪽으로 민다(59043 p36의 27.7px 중복). legacy
-            // mixed fallback의 42065 p17 terminal 보정과 HWPX 저장 viewport
-            // 보정은 유지한다.
-            let closing_short_child = native_short_parent_child.filter(|_| {
-                !authoritative_recursive_run && mixed_nested_host_is_terminal(&units, para_idx, hi)
-            });
-            if let Some(child) = closing_short_child {
-                extra += self.short_terminal_nested_continuation_inset(child);
-            } else if offset_within_start > 0.5 && !authoritative_recursive_run {
-                if terminal && native_terminal_rowbreak_child {
-                    // The long native-HWP5 terminal child already carries the
-                    // exact source cursor selected by the parent RowCut.  Its
-                    // saved empty host Enter is not a visible successor, so the
-                    // generic first-unit reservation would enlarge the final
-                    // frame and push following flow down (#3128 p34). The exact
-                    // cursor does not, however, make the child-local final line
-                    // outer-flow-terminal: restore its folded line spacing.
-                    // The row already reserves the cell's bottom inset. It can
-                    // supply the terminal viewport allowance before extra space
-                    // is needed. Keep both the source inset and the minimum
-                    // allowance while sharing their overlapping physical band.
-                    let (_, _, _, bottom) =
+                        {
+                            self.nested_source_frame_bottom_padding(
+                                table, cell, &units, lo, hi, styles,
+                            )
+                        }
+                        _ => 0.0,
+                    };
+                    let stored_continuation_height = self.stored_nested_continuation_before_line(
+                        table,
+                        cell,
+                        child,
+                        &cut,
+                        &units[lo..hi],
+                        styles,
+                    );
+                    extra.height += stored_continuation_height.map_or_else(
+                        || physical_delta + parent_closing_padding,
+                        |height| height - reserved_flow,
+                    );
+                    // If the box of the child makes the cell higher than its smallest height, the row of the parent also needs
+                    // its padding from the file, as in the measurement.
+                    let raw = cell.effective_padding(&table.padding);
+                    let (_, _, top, bottom) =
                         self.resolve_stored_nested_cell_padding(cell, table, styles);
-                    let clip_allowance = (4.0_f64 - bottom).max(0.0);
-                    extra += Self::projected_terminal_line_spacing(&units, lo, hi, para_idx)
-                        + clip_allowance;
-                } else if terminal && single_cell_nested_continuation {
-                    // Keep the parent RowBreak cell in lockstep with the
-                    // terminal nested-cell viewport.  Reserving only one
-                    // unit leaves the parent clip above the nested tail, so
-                    // the last ordinary paragraphs exist in the tree but
-                    // disappear in SVG/Canvas (42065 p17 section 4).
-                    extra += first_visible_content_height * 2.0 + 4.0;
-                } else if !single_cell_nested_continuation {
-                    extra += first_visible_content_height;
+                    extra.parent_padding = extra.parent_padding.max(
+                        hwpunit_to_px(i32::from(raw.top) + i32::from(raw.bottom), self.dpi)
+                            - top
+                            - bottom,
+                    );
                 }
             }
         }
-
-        crate::diagnostics::perf_counters::MIXED_NESTED_UNITS_SCANNED
-            .fetch_add(issue4129_visited, std::sync::atomic::Ordering::Relaxed);
-        extra
-            + recursive_parent_padding.max(0.0)
-            + self.atomic_nested_header_reservation(cell, table, styles, lo, hi)
-            + self.stored_nested_cut_outer_margin_extra(cell, table, styles, &units, lo, hi)
+        // A recursive group already has its start and its visible part from `mixed_nested_split_from_cut`. Another
+        // correction would make only the row of the parent higher and move the next content to the next page
+        // (59043, page 36: 27.7 px). The corrections of other groups stay (42065, page 17, and saved HWPX parts).
+        let closing_short_child = native_short_parent_child.filter(|_| {
+            !authoritative_recursive_run && mixed_nested_host_is_terminal(&units, para_idx, hi)
+        });
+        if let Some(child) = closing_short_child {
+            extra.height += self.short_terminal_nested_continuation_inset(child);
+        } else if offset_within_start > 0.5 && !authoritative_recursive_run {
+            if terminal && native_terminal_rowbreak_child {
+                // The long native-HWP5 terminal child already carries the
+                // exact source cursor selected by the parent RowCut.  Its
+                // saved empty host Enter is not a visible successor, so the
+                // generic first-unit reservation would enlarge the final
+                // frame and push following flow down (#3128 p34). The exact
+                // cursor does not, however, make the child-local final line
+                // outer-flow-terminal: restore its folded line spacing.
+                // The row already reserves the cell's bottom inset. It can
+                // supply the terminal viewport allowance before extra space
+                // is needed. Keep both the source inset and the minimum
+                // allowance while sharing their overlapping physical band.
+                let (_, _, _, bottom) =
+                    self.resolve_stored_nested_cell_padding(cell, table, styles);
+                let clip_allowance = (4.0_f64 - bottom).max(0.0);
+                extra.height += Self::projected_terminal_line_spacing(&units, lo, hi, para_idx)
+                    + clip_allowance;
+            } else if terminal && single_cell_nested_continuation {
+                // Keep the parent RowBreak cell in lockstep with the
+                // terminal nested-cell viewport.  Reserving only one
+                // unit leaves the parent clip above the nested tail, so
+                // the last ordinary paragraphs exist in the tree but
+                // disappear in SVG/Canvas (42065 p17 section 4).
+                extra.height += first_visible_content_height * 2.0 + 4.0;
+            } else if !single_cell_nested_continuation {
+                extra.height += first_visible_content_height;
+            }
+        }
+        next
     }
 
     /// Physical rows for an ordinary row-cut fragment. Acceptance and paint

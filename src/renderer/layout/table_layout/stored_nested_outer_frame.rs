@@ -30,13 +30,23 @@ impl LayoutEngine {
         hi: usize,
     ) -> f64 {
         let mut extra = 0.0;
-        let mut run_start = 0;
-        while run_start < units.len() {
+        if lo >= hi || hi > units.len() {
+            return 0.0;
+        }
+        // A paragraph that is complete in this part adds nothing, so look only at the first and at the last one.
+        let run_of = |index: usize| {
+            let same = |unit: &&CellUnit| unit.para_idx == units[index].para_idx;
+            let before = units[..index].iter().rev().take_while(same).count();
+            let after = units[index..].iter().take_while(same).count();
+            (index - before, index + after)
+        };
+        let (first, last) = (run_of(lo), run_of(hi - 1));
+        for (run_start, run_end) in [Some(first), (last != first).then_some(last)]
+            .into_iter()
+            .flatten()
+            .filter(|(run_start, run_end)| *run_start < lo || hi < *run_end)
+        {
             let para_index = units[run_start].para_idx;
-            let mut run_end = run_start + 1;
-            while run_end < units.len() && units[run_end].para_idx == para_index {
-                run_end += 1;
-            }
             let start = lo.max(run_start);
             let end = hi.min(run_end);
             // 원본의 마지막 호스트 줄이 자식 종료를 인증하면 그 줄의 원점은
@@ -85,7 +95,6 @@ impl LayoutEngine {
                                 })
                                 .is_some();
                         if saved_frame_owns_margin {
-                            run_start = run_end;
                             continue;
                         }
                         // [#9000] 한/글이 저장한 쪽 프레임 시작(되감김 유닛)에서 이어받는
@@ -109,7 +118,6 @@ impl LayoutEngine {
                     }
                 }
             }
-            run_start = run_end;
         }
         extra
     }

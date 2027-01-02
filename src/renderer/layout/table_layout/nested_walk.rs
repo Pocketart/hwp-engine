@@ -1,38 +1,51 @@
-//! Where the walk over the tables inside a cell can start for one fragment.
+//! What the height of a fragment needs to know about the tables inside a cell.
 //!
 //! `mixed_nested_flow_extra_for_height` goes through the units of a cell in groups, and only the groups of the
-//! fragment add height. The groups before the fragment do not depend on it, so their places are kept for each list of
-//! units. A cell over many pages is then read one time, not one time for each page.
+//! fragment add height. The places of the groups do not depend on the fragment, and a group with a unit of the
+//! fragment on each side of it always adds the same height. Both are kept for each list of units. A cell over many
+//! pages is then read one time, not one time for each page.
 
-use super::{CellUnit, LayoutEngine};
+use super::row_physical_band::CutHeight;
+use super::{CellUnit, LayoutEngine, ResolvedStyleSet};
 use crate::model::control::Control;
-use crate::model::table::Cell;
+use crate::model::table::{Cell, Table};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// A shorter list is read from its start.
 const MIN_UNITS: usize = 64;
 
-struct Places {
+pub(super) struct Places {
     /// The list stays alive, so another list cannot get its address.
     units: Arc<Vec<CellUnit>>,
     /// The groups in rising order. None: a paragraph has two groups, so read the full list.
-    groups: Option<Arc<[Group]>>,
+    groups: Option<Vec<Group>>,
+    /// The height of the header that each table repeats, by its first unit. Tables without one are not here.
+    headers: OnceLock<Vec<(usize, f64)>>,
 }
 
 /// A group of a nested table goes up to the next nested table, so it can have many more units than its table.
-#[derive(Clone, Copy)]
-struct Group {
-    start: usize,
+pub(super) struct Group {
+    pub(super) start: usize,
     /// Its last unit that can add height.
-    last: usize,
+    pub(super) last: usize,
     /// The next mixed unit of another paragraph. The walk continues there after it read the mixed units.
-    next: usize,
+    pub(super) next: usize,
+    /// What it adds to a fragment that has units before and after it, for each `CutHeight`.
+    inside: [OnceLock<NestedExtra>; 2],
+}
+
+/// What nested tables add to the height of a fragment.
+#[derive(Clone, Copy, Default)]
+pub(super) struct NestedExtra {
+    pub(super) height: f64,
+    /// What the cell needs around its text. It is the largest value of all tables, not their sum.
+    pub(super) parent_padding: f64,
 }
 
 /// By the address of the list of units.
 #[derive(Default)]
-pub(crate) struct NestedWalks(std::cell::RefCell<HashMap<usize, Places>>);
+pub(crate) struct NestedWalks(std::cell::RefCell<HashMap<usize, Arc<Places>>>);
 
 impl NestedWalks {
     pub(crate) fn clear(&self) {
@@ -40,83 +53,99 @@ impl NestedWalks {
     }
 }
 
-/// The units that the walk must read.
-pub(super) struct WalkRange {
-    pub start: usize,
-    pub end: usize,
-    groups: Option<Arc<[Group]>>,
+impl Places {
+    pub(super) fn groups(&self) -> Option<&[Group]> {
+        self.groups.as_deref()
+    }
 }
 
-impl WalkRange {
-    /// For the mixed units of the paragraph at `unit`: the end of the units to read, and where the walk continues.
-    /// None: read up to the next mixed unit of another paragraph and continue there.
-    pub(super) fn mixed_run(&self, unit: usize) -> Option<(usize, usize)> {
-        let groups = self.groups.as_ref()?;
-        let place = groups.partition_point(|group| group.start <= unit);
-        let group = groups[..place].last().filter(|group| unit <= group.last)?;
-        Some((group.last + 1, group.next))
+impl Group {
+    /// The height that does not depend on the fragment `lo..hi`. None: the fragment divides the group or ends at it.
+    pub(super) fn inside(
+        &self,
+        lo: usize,
+        hi: usize,
+        purpose: CutHeight,
+    ) -> Option<&OnceLock<NestedExtra>> {
+        (lo <= self.start && self.last + 1 < hi).then(|| &self.inside[purpose as usize])
     }
 }
 
 impl LayoutEngine {
-    /// The groups that touch `lo..hi`. `visited` counts the units that this function reads.
-    pub(super) fn nested_walk_range(
+    /// None: the list is short, or it belongs to a temporary copy of a cell. `visited` counts the units that this
+    /// function reads.
+    pub(super) fn nested_places(
         &self,
         cell: &Cell,
         units: &Arc<Vec<CellUnit>>,
-        lo: usize,
-        hi: usize,
         visited: &mut u64,
-    ) -> WalkRange {
-        let all = WalkRange {
-            start: 0,
-            end: units.len(),
-            groups: None,
-        };
+    ) -> Option<Arc<Places>> {
         if units.len() < MIN_UNITS {
-            return all;
+            return None;
         }
         let address = Arc::as_ptr(units) as usize;
-        let known = (self.nested_walks.0.borrow())
-            .get(&address)
-            .filter(|places| Arc::ptr_eq(&places.units, units))
-            .map(|places| places.groups.clone());
-        let groups = known.unwrap_or_else(|| {
-            *visited += units.len() as u64;
-            let groups: Option<Arc<[Group]>> = self.groups(cell, units).map(Into::into);
-            // A temporary copy of a cell has a new list for each question.
-            let place = std::ptr::from_ref(cell) as usize;
-            let stays = (self.cell_units_cache.borrow().get(&place))
-                .is_some_and(|kept| Arc::ptr_eq(kept, units));
-            if stays {
-                self.nested_walks.0.borrow_mut().insert(
-                    address,
-                    Places {
-                        units: Arc::clone(units),
-                        groups: groups.clone(),
-                    },
-                );
-            }
-            groups
-        });
-        let Some(groups) = groups else {
-            return all;
-        };
-        let next = groups.partition_point(|group| group.start <= lo);
-        let start = match groups[..next].last() {
-            Some(group) if group.last >= lo => group.start,
-            _ => groups.get(next).map_or(units.len(), |group| group.start),
-        };
-        WalkRange {
-            start,
-            end: if lo < hi { hi } else { 0 },
-            groups: Some(groups),
+        let known = self.nested_walks.0.borrow().get(&address).cloned();
+        if let Some(places) = known.filter(|places| Arc::ptr_eq(&places.units, units)) {
+            return Some(places);
         }
+        // A temporary copy of a cell has a new list for each question.
+        let place = std::ptr::from_ref(cell) as usize;
+        let stays = (self.cell_units_cache.borrow().get(&place))
+            .is_some_and(|kept| Arc::ptr_eq(kept, units));
+        if !stays {
+            return None;
+        }
+        *visited += units.len() as u64;
+        let places = Arc::new(Places {
+            units: Arc::clone(units),
+            groups: self.groups(cell, units),
+            headers: OnceLock::new(),
+        });
+        (self.nested_walks.0.borrow_mut()).insert(address, Arc::clone(&places));
+        Some(places)
     }
 
-    /// The same steps as in `mixed_nested_flow_extra_for_height`, for groups outside of the fragment.
+    /// The height of the headers that the tables in `start..end` repeat.
+    pub(super) fn repeated_header_heights(
+        &self,
+        cell: &Cell,
+        table: &Table,
+        styles: &ResolvedStyleSet,
+        start: usize,
+        end: usize,
+    ) -> f64 {
+        let units = self.cell_units(cell, table, styles);
+        let (start, end) = (start.min(units.len()), end.min(units.len()));
+        let places = self.nested_places(cell, &units, &mut 0);
+        let Some(places) = places.filter(|places| places.groups.is_some()) else {
+            return self.header_heights(cell, &units, styles, start..end, |_, _| ());
+        };
+        let headers = places.headers.get_or_init(|| {
+            let mut headers = Vec::new();
+            let all = 0..units.len();
+            self.header_heights(cell, &units, styles, all, |unit, height| {
+                headers.push((unit, height));
+            });
+            headers
+        });
+        // Only the table at the start can begin in the middle.
+        let first = units[start..end].first().map_or(0, |first| {
+            let same = |unit: &&CellUnit| unit.para_idx == first.para_idx;
+            units[start..end].iter().take_while(same).count()
+        });
+        let height = self.header_heights(cell, &units, styles, start..start + first, |_, _| ());
+        let from = headers.partition_point(|(unit, _)| *unit < start + first);
+        (headers[from..].iter())
+            .take_while(|(unit, _)| *unit < end)
+            .fold(height, |sum, (_, height)| sum + height)
+    }
+
+    /// Follows the steps of `add_nested_group_extra` without adding heights.
     fn groups(&self, cell: &Cell, units: &[CellUnit]) -> Option<Vec<Group>> {
         let mut groups = Vec::new();
+        let mixed: Vec<usize> = (units.iter().enumerate())
+            .filter_map(|(at, unit)| unit.mixed_nested_fragment.then_some(at))
+            .collect();
         let mut paragraphs = std::collections::HashSet::new();
         let mut at = 0;
         while at < units.len() {
@@ -143,9 +172,9 @@ impl LayoutEngine {
                     groups.push(Group {
                         start: at,
                         last: at + run - 1,
-                        next: (units[at + run..].iter())
-                            .position(|unit| unit.mixed_nested_fragment)
-                            .map_or(units.len(), |more| at + run + more),
+                        next: (mixed.get(mixed.partition_point(|mixed| *mixed < at + run)))
+                            .map_or(units.len(), |next| *next),
+                        inside: Default::default(),
                     });
                     at += run;
                     continue;
@@ -174,6 +203,7 @@ impl LayoutEngine {
                 start,
                 last,
                 next: at,
+                inside: Default::default(),
             });
         }
         Some(groups)

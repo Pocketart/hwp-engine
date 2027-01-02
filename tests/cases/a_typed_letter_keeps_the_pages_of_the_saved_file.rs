@@ -123,6 +123,28 @@ fn a_letter_beside_a_picture_in_the_text_keeps_the_pages() {
     assert_same_pages(path, "a letter beside a picture", &doc, &again);
 }
 
+/// An equation and a shape in the line are also letters. A letter beside one of them moved tables on other pages.
+#[test]
+fn a_letter_beside_an_equation_or_a_shape_in_the_line_keeps_the_other_pages() {
+    for (path, para) in [
+        ("samples/exam_math.hwp", 143),
+        ("samples/exam_science.hwp", 67),
+        ("samples/issue6797/156160455-social-pig-farm-income.hwp", 54),
+    ] {
+        let mut doc = open(path);
+        let before = pages(&doc);
+        doc.insert_text_native(0, para, 1, ".").unwrap();
+        let after = pages(&doc);
+        assert_eq!(after.len(), before.len(), "{path}");
+        let other: Vec<usize> = (0..before.len())
+            .filter(|&page| after[page] != before[page])
+            .collect();
+        assert_eq!(other.len(), 1, "{path}: other pages {other:?}");
+        let again = open_again(&mut doc);
+        assert_same_pages(path, "a letter beside an object", &doc, &again);
+    }
+}
+
 /// The format moves the lines of the paragraphs after it, and one of them has an object.
 #[test]
 fn a_format_that_moves_lines_gives_the_pages_of_the_saved_file() {

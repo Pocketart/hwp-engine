@@ -558,12 +558,8 @@ fn new_generation_invalidates_retained_styles_and_rejects_late_results() {
 fn canvas_image_queries_use_the_selected_layout_without_exporting_image_bytes() {
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("samples/tac-img-02.hwpx");
     let mut core = DocumentCore::from_bytes(&std::fs::read(file).unwrap()).unwrap();
-    let portable_overlay = core.get_page_overlay_images_native(0).unwrap();
+    let portable_summary = core.get_page_plane_summary_native(0).unwrap();
     let portable_flow = core.get_page_flow_image_ops_native(0).unwrap();
-    assert_eq!(
-        core.get_canvas_page_overlay_images_native(0).unwrap(),
-        portable_overlay
-    );
     assert_eq!(
         core.get_canvas_page_flow_image_ops_native(0).unwrap(),
         portable_flow
@@ -576,15 +572,16 @@ fn canvas_image_queries_use_the_selected_layout_without_exporting_image_bytes() 
     assert!(core.canvas_metrics_active());
     assert!(core.get_page_overlay_images_native(0).is_err());
     assert!(core.get_page_flow_image_ops_native(0).is_err());
-    let overlay: serde_json::Value =
-        serde_json::from_str(&core.get_canvas_page_overlay_images_native(0).unwrap()).unwrap();
+    let summary = core.get_page_plane_summary_native(0).unwrap();
+    assert_eq!(summary, portable_summary);
+    let summary: serde_json::Value = serde_json::from_str(&summary).unwrap();
     let flow = core.get_canvas_page_flow_image_ops_native(0).unwrap();
     let images: serde_json::Value = serde_json::from_str(&flow).unwrap();
-    assert!(overlay["flowImageCount"].as_u64().unwrap() > 0);
+    assert!(summary["flowImageCount"].as_u64().unwrap() > 0);
     assert_eq!(images["cacheable"], true);
     assert_eq!(
         images["images"].as_array().unwrap().len() as u64,
-        overlay["flowImageCount"].as_u64().unwrap()
+        summary["flowImageCount"].as_u64().unwrap()
     );
     assert!(!flow.contains("data:image/"));
     assert!(core.canvas_metrics_active());

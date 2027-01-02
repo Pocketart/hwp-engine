@@ -1,22 +1,14 @@
 /**
- * E2E 회귀 — #1456: rhwp-studio 캔버스 차트/OLE(rawSvg) 비동기 디코드 재렌더 안전망
+ * A chart is visible although the browser loads its picture after the first paint (#1456).
  *
- * 배경: studio 캔버스는 차트/OLE 를 rawSvg PaintOp → web_canvas draw_image(비동기
- * HtmlImageElement)로 래스터화한다. 캐시 미스 시 첫(동기) 렌더는 공백이고, #1181 의
- * 재렌더 안전망(scheduleReRender)은 트리거 카운트(imageCount) > 0 일 때만 작동했다.
- * 그런데 카운트 산정(collectLayerPlaneSummary)이 rawSvg 를 누락 → 차트/OLE 단독
- * 페이지는 즉시 bail → 공백 고착. #1456 에서 rawSvgCount 를 트리거에 반영해 해소.
+ * The editor paints a chart or an OLE object as a picture, and the browser loads this picture later. The first paint shows
+ * an empty place. The page paints again when the picture is loaded, also if it has no other picture.
  *
- * 검증:
- *   케이스 A (비공백): 새 세션에서 차트 HWP 로드 → 캔버스가 유채색 픽셀을 가짐(비공백).
- *     수정 전이면 rawSvg 단독 페이지가 재렌더 트리거 bail → 공백(유채색 ~0) → FAIL.
- *   케이스 B (비재사용/고착): 같은 세션에서 다른 차트로 교체 로드 → 두 캔버스가
- *     유의미하게 다름(B 가 A 의 캐시 픽셀을 재사용하지 않음). #3(CanvasPool) 판정 입력.
- *   케이스 C (동일 문서 갱신): B를 다시 로드하지 않고 `refreshPages()`만 호출한 뒤에도
- *     RawSvg가 비공백이다. #3315의 retry 상태 재사용이 같은 문서 갱신에서 안전망을
- *     건너뛰지 않는 실제 UI 경계다.
+ * Case A: a document with a chart has colored pixels.
+ * Case B: another chart in the same session looks different, so the page does not show the pixels of the first one.
+ * Case C: `refreshPages()` without a new document keeps the chart visible.
  *
- * 실행:
+ * To run it alone:
  *   cd rhwp-studio
  *   npx vite --host 127.0.0.1 --port 7700 &
  *   # macOS: CHROME_PATH 지정 필요
@@ -36,7 +28,7 @@ const CHART_A = 'chart/세로막대형/묶은세로막대형.hwp';
 const CHART_B = 'chart/원형/2차원원형.hwp';
 const OUT_DIR = '../output/e2e/issue-1456';
 
-/** 재렌더 타이머(200/600/1500ms) + prefetch 마이크로태스크 발화를 위한 여유 대기 */
+/** The page shows the loaded pictures after 1,500 ms at the latest. */
 async function waitReRender(page, ms = 2200) {
   await page.evaluate((d) => new Promise((r) => setTimeout(r, d)), ms);
 }

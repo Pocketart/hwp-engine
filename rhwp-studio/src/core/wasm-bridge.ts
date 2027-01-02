@@ -1479,24 +1479,6 @@ export class WasmBridge {
   }
 
   /**
-   * 페이지가 그리는 그림들의 신원 키만 받는다 (Task #3315).
-   *
-   * "그림이 그대로면 앞서 만든 디코드 결과를 재사용"을 판정하는 서명이다. 같은 판정을
-   * PageLayerTree JSON 으로 하면 그림 1장에 수 MB 를 다시 받아 훑어야 한다.
-   * 구형 WASM(키 조회 미지원)에서는 `null` — 호출부는 종전대로 매번 다시 계산한다.
-   */
-  getPageSourceImageKeys(pageNum: number): string | null {
-    if (!this.doc) throw new Error('No document is open');
-    const d = this.doc as unknown as { getPageSourceImageKeys?: (p: number) => string };
-    if (typeof d.getPageSourceImageKeys !== 'function') return null;
-    try {
-      return d.getPageSourceImageKeys(pageNum);
-    } catch {
-      return null;
-    }
-  }
-
-  /**
    * 본문(flow) 그림의 배치 정보만 받는다 (Task #3315).
    *
    * 전체 레이어 트리를 받아 flow 그림을 걸러내면 그림 1장에 수 MB 를 편집마다 옮긴다.
@@ -1693,15 +1675,15 @@ export class WasmBridge {
     );
   }
 
-  getPageOverlayImages(pageNum: number): string {
+  /** What the painter must know about a page before it paints it, as a small JSON text. */
+  getPagePlaneSummary(pageNum: number): string {
     if (!this.doc) throw new Error('No document is open');
-    const metrics = this.canvasMetricDocument();
-    if (metrics?.canvasMetricsActive()) return metrics.getCanvasPageOverlayImages?.(pageNum) ?? '';
-    const d = this.doc as unknown as { getPageOverlayImages?: (p: number) => string };
-    if (typeof d.getPageOverlayImages === 'function') {
-      return d.getPageOverlayImages(pageNum);
-    }
-    return '';
+    return this.doc.getPagePlaneSummary(pageNum);
+  }
+
+  /** The pictures that the last painted canvas does not show, because the browser still loads them. */
+  loadingPictures(): HTMLImageElement[] {
+    return this.doc?.loadingPictures() ?? [];
   }
 
   renderPageSvg(pageNum: number): string {

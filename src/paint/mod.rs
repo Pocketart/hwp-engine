@@ -27,6 +27,7 @@ mod gdi_font_metrics;
 mod group_picture;
 mod json;
 pub mod layer_tree;
+mod leaves;
 pub(crate) mod metafile;
 pub(crate) mod metafile_fonts;
 pub(crate) mod metafile_picture;

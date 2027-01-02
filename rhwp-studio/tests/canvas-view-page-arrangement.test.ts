@@ -208,7 +208,7 @@ test('실제 CanvasView zoom 경로는 자동 열 commit과 Canvas pool 단일 �
     view.eventBus = { emit: () => undefined };
     view.pageRenderer = {
       cancelAll: () => undefined,
-      resetImageRetryState: () => undefined,
+      forgetRenderedPages: () => undefined,
       removeAllPageLayers: () => undefined,
     };
     view.renderSurfacePlan = null;

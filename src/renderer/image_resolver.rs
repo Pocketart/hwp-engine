@@ -386,7 +386,7 @@ fn conversion_key(conversion: Conversion, data: &[u8]) -> u64 {
     hasher.finish()
 }
 
-fn content_number(data: &[u8]) -> u64 {
+pub(crate) fn content_number(data: &[u8]) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 
     crate::renderer::picture_bytes::content_number(data, |data| {

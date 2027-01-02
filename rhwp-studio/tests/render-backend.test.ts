@@ -34,7 +34,6 @@ import {
 import { isExpectedCanvasKitUnsupportedOp } from '../src/view/canvaskit/diagnostics.ts';
 import type { LayerInfo, LayerPaintOp } from '../src/core/types.ts';
 import { glyphOutlinePayloadResourceKey, glyphOutlinePayloadStatus } from '../src/view/glyph-outline-payload-status.ts';
-import { collectVectorRawSvgDataUrls } from '../src/view/raw-svg-prefetch.ts';
 import {
   canvasKitCanonicalClipEnabled,
   canvasKitCanonicalClipRect,
@@ -361,8 +360,6 @@ test('PageRenderer uses filtered canvas layers for background, behind, and front
   assert.match(source, /createOrReuseFilteredCanvasLayer\(\s*pageIdx,\s*canvas,\s*renderScale,\s*'front'/);
   assert.match(source, /createFilteredCanvasLayer\(\s*pageIdx,\s*sourceCanvas,\s*renderScale,\s*layerKind,/);
   assert.match(source, /layer\.style\.background\s*=\s*'transparent'/);
-  // [#5763] 트리 폴백 경로도 flow-static 가림 판정을 함께 누적한다.
-  assert.match(source, /collectLayerPlaneSummary\(root,\s*summary,\s*null,\s*\{\s*opaqueFlowFills:\s*\[\]\s*\}\)/);
 });
 
 test('[#5763] PageRenderer skips the flow-static split when an opaque flow fill sits under a flow image', () => {
@@ -370,13 +367,6 @@ test('[#5763] PageRenderer skips the flow-static split when an opaque flow fill 
   // 요약에 판정 필드가 있고, 분리 결정이 그 값을 본다.
   assert.match(source, /flowStaticOccluded: boolean;/);
   assert.match(source, /!layers\.flowStaticOccluded/);
-  // 좁은 질의(WASM 요약)에서 읽고, 없으면(구형 WASM) 종전대로 분리를 허용한다.
-  assert.match(source, /wrapper\.flowStaticOccluded === true/);
-  // 캐시 서명에 포함돼야 판정이 바뀌었을 때 재계산된다.
-  assert.match(source, /flowStaticOccluded \? 1 : 0/);
-  // 트리 폴백도 같은 규칙(불투명 채우기 → 겹치는 그림)을 쓴다.
-  assert.match(source, /function opaqueFlowFillBbox\(/);
-  assert.match(source, /scan\.opaqueFlowFills\.some\(/);
 });
 
 test('CanvasKit은 공통 인쇄 종이의 소수 경계를 보존하고 편집 좌표는 원본으로 전달한다', () => {
@@ -436,24 +426,10 @@ test('CanvasKit은 공통 인쇄 종이의 소수 경계를 보존하고 편집 
   assert.match(compareResult, /canvas\.height\s*=\s*Math\.max\(1,\s*Math\.ceil\(info\.height \* scale\)\)/);
 });
 
-test('PageRenderer prefers lightweight overlay summary before full PageLayerTree fallback', () => {
+test('The canvases of a page come from the small summary, and no paint reads the full layer tree', () => {
   const source = readFileSync(new URL('../src/view/page-renderer.ts', import.meta.url), 'utf8');
-  assert.match(source, /getLayerPlaneSummaryFromOverlayImages\(pageIdx\)/);
-  assert.match(source, /if \(overlaySummary\) \{/);
-  assert.match(source, /this\.layerSummaryCache\.set\(pageIdx,\s*\{ key: cacheKey,\s*summary: overlaySummary \}\)/);
-  assert.match(source, /this\.wasm\.getPageOverlayImages\(pageIdx\)/);
-  assert.match(source, /getLayerPlaneSummaryFromTree\(pageIdx\)/);
-  assert.match(source, /this\.layerSummaryCache\.set\(pageIdx,\s*\{ key: cacheKey,\s*summary: treeSummary \}\)/);
-  assert.match(source, /this\.wasm\.getPageLayerTree\(pageIdx\)/);
-  assert.match(codeOnly(source), /typeof wrapper\?\.hasBehind !== 'boolean'/);
-  assert.match(codeOnly(source), /const rawSvgCount = finiteCount\(wrapper\.rawSvgCount\)/);
-  assert.match(codeOnly(source), /const flowImageCount =/);
-  assert.match(codeOnly(source), /const flowRawSvgCount =/);
-  assert.match(source, /flowStaticCount/);
-});
-
-test('PageRenderer skips full flow-image JSON when the summary has no flow images', () => {
-  const source = readFileSync(new URL('../src/view/page-renderer.ts', import.meta.url), 'utf8');
+  assert.match(source, /this\.wasm\.getPagePlaneSummary\(pageIdx\)/);
+  assert.doesNotMatch(source, /getPageLayerTree\(|getPageOverlayImages/);
   assert.match(source, /reuseStaticFlow && layers\.flowImageCount > 0/);
   assert.match(source, /\? this\.getFlowImagePaintOps\(pageIdx\)/);
 });
@@ -541,19 +517,12 @@ test('PageRenderer splits flow static images before the first Canvas2D flow rend
   assert.match(source, /shouldSplitStaticFlow\(layers\)/);
   assert.match(source, /layers\.flowStaticCount > 0/);
   assert.match(source, /!layers\.hasBehind/);
-  assert.match(
-    source,
-    /renderPageToCanvasFiltered\(\s*pageIdx,\s*canvas,\s*renderScale,\s*'flow-dynamic',\s*this\.renderProfile,\s*\)/,
-  );
+  assert.match(source, /this\.paint\(pageIdx, canvas, renderScale, 'flow-dynamic'\)/);
   assert.match(source, /createOrReuseFilteredCanvasLayer\(\s*pageIdx,\s*canvas,\s*renderScale,\s*'flow-static'/);
   assert.match(source, /this\.flowSplitSupported = false/);
   assert.match(source, /flow-dynamic 렌더 미지원/);
-  assert.match(source, /flow-static 지연 재렌더 실패/);
-  // RawSvg 차트/OLE는 첫 Canvas2D 렌더에서 이미지 디코드를 시작해야 다음 재렌더에서 보인다.
   assert.match(source, /'flow-static',\s*layers,\s*allowReuse,\s*\)/);
-  assert.doesNotMatch(source, /'flow-static',\s*layers,\s*allowReuse,\s*false/);
   assert.match(source, /createOrReuseFlowImageLayer\(/);
-  assert.match(source, /usesDomFlowImages \? overlays\.rawSvgCount/);
   // [#3315] DOM <img> 는 생산자가 정한 src 를 그대로 쓴다 — 전체 트리 경로의 data URL 이든
   // 좁은 질의 경로의 신원 키별 object URL 이든 조립부는 분기하지 않는다.
   assert.match(source, /element\.src = image\.src/);
@@ -576,16 +545,11 @@ test('PageRenderer builds quarter-turned flow image frames with pre-rotation dim
   assert.match(source, /frameX - \(needsClipWrapper \? visibleBbox\.x : 0\)/);
 });
 
-// [#3315] 편집마다 전체 레이어 트리(그림 1장에 6.6MB)를 받던 자리를 좁은 질의가 대체한다.
-// 못 쓰는 경우에는 반드시 종전 경로로 되돌아가야 한다 — 조용히 그림을 빠뜨리면 안 된다.
-test('PageRenderer prefers the narrow flow-image query and keeps the full-tree fallback', () => {
+test('The pictures of the text come from the small list of their places', () => {
   const source = readFileSync(new URL('../src/view/page-renderer.ts', import.meta.url), 'utf8');
   assert.match(source, /this\.wasm\.getPageFlowImageOps\(pageIdx\)/);
   assert.match(source, /flowImageOpsFromNarrowQuery\(/);
   assert.match(source, /this\.wasm\.getSourceImageBytes\(k\)/);
-  // fallback 경로가 남아 있어야 한다.
-  assert.match(source, /this\.wasm\.getPageLayerTree\(pageIdx\)/);
-  assert.match(source, /collectFlowImagePaintOps\(/);
   assert.match(source, /private flowImageUrls = new FlowImageUrlCache\(\)/);
 });
 
@@ -647,82 +611,6 @@ test('PageRenderer keeps the flow-image URL cache across edits and releases only
     /flowImageUrls/,
     'invalidateDocumentRevision 은 편집마다 불리므로 URL 캐시를 건드리면 안 된다',
   );
-});
-
-test('PageRenderer deferred image rerender preserves static layer reuse policy', () => {
-  const source = readFileSync(new URL('../src/view/page-renderer.ts', import.meta.url), 'utf8');
-  assert.match(source, /interface ReRenderPolicy/);
-  assert.match(source, /retrySignature: overlays\.signature/);
-  assert.match(source, /reuseStaticFlow/);
-  assert.match(source, /reuseStaticOverlay/);
-  // [#3315] 재시도 키는 개수·overlay 서명만으로는 그림 **내용** 변화를 못 본다. 문서 신원과
-  // 그림 신원 키를 함께 들어야 blanket 리셋 없이 재사용 판정이 성립한다.
-  assert.match(codeOnly(source), /const retryKey = this\.buildImageRetryKey\(/);
-  const keyBuilder = source.slice(source.indexOf('private buildImageRetryKey('));
-  const keyBody = keyBuilder.slice(0, keyBuilder.indexOf('\n  }'));
-  assert.match(keyBody, /getPageSourceImageKeys\(pageIdx\)/, '그림 신원 키를 재료로 쓴다');
-  assert.match(keyBody, /documentDigest/, '문서 digest 를 재료로 쓴다');
-  assert.match(keyBody, /documentGeneration/, '문서 generation 을 재료로 쓴다');
-  assert.match(keyBody, /policy\.retrySignature/, 'overlay 서명도 유지한다');
-  assert.match(
-    keyBody,
-    /if \(rawSvgCount > 0\) return null;/,
-    'RawSvg는 source-image key와 decoder cache 상태로 판정할 수 없으므로 재사용하지 않는다',
-  );
-  // 판정 재료가 없으면 재사용하지 않는다 — 안전망을 없애는 쪽으로 작동해서는 안 된다.
-  assert.match(
-    keyBody,
-    /if \(imageKeys === null \|\| documentDigest === null\) return null;/,
-    '판정 재료가 없으면 null 로 재사용을 포기해야 한다',
-  );
-  assert.match(source, /retryKey !== null && this\.imageRetryCounts\.get\(pageIdx\) === retryKey/,
-    'null 키로는 재사용 조기 반환이 일어나면 안 된다');
-  assert.match(codeOnly(source), /IMAGE_RE_RENDER_FALLBACK_DELAY_MS = 1500/);
-  assert.match(source, /RAW_SVG_EARLY_RE_RENDER_DELAYS_MS = \[0, 32, 96, 240\]/);
-  assert.match(codeOnly(source), /const job: ReRenderJob/);
-  assert.match(source, /if \(rawSvgCount > 0\)/);
-  assert.match(source, /earlyRawSvgTimers/);
-  assert.match(
-    source,
-    /this\.prefetchLayerImages\(\s*pageIdx,\s*rawSvgCount,\s*prefetchRequestToken\s*\)/,
-  );
-  assert.match(source, /if \(decoded\) finish\(\)/);
-  assert.equal(source.includes('const delays = [200, 600, 1500]'), false);
-  assert.match(source, /this\.reRenderPageCanvases\(pageIdx,\s*canvas,\s*renderScale,\s*policy\)/);
-  assert.match(source, /this\.findOverlayLayer\(parent,\s*pageIdx,\s*'flow-static'\)/);
-  assert.match(source, /if \(policy\.reuseStaticOverlay\) return/);
-});
-
-test('순수 RawSvg 프리페치는 PageLayerTree bbox 계약으로 SVG URL을 만든다', () => {
-  const urls: string[] = [];
-  collectVectorRawSvgDataUrls({
-    root: {
-      kind: 'leaf',
-      ops: [{
-        type: 'rawSvg',
-        bbox: { x: 12.5, y: 34.25, width: 56.75, height: 78.5 },
-        svg: '<g class="hwp-ooxml-chart"><path d="M0 0"/></g>',
-      }],
-    },
-  }, urls);
-
-  assert.equal(urls.length, 1);
-  assert.match(urls[0], /^data:image\/svg\+xml;base64,/);
-  const encoded = urls[0].slice(urls[0].indexOf(',') + 1);
-  const svg = Buffer.from(encoded, 'base64').toString('utf8');
-  assert.equal(
-    svg,
-    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-      + 'width="56.750" height="78.500" viewBox="12.500 34.250 56.750 78.500">\n'
-      + '<g class="hwp-ooxml-chart"><path d="M0 0"/></g>\n</svg>',
-  );
-
-  collectVectorRawSvgDataUrls({
-    type: 'rawSvg',
-    bbox: { x: 0, y: 0, width: 1, height: 1 },
-    svg: '<image href="data:image/png;base64,AA=="/>',
-  }, urls);
-  assert.equal(urls.length, 1, '내부 raster data URL이 있는 rawSvg는 별도 프리페치하지 않는다');
 });
 
 test('CanvasView gives visible work precedence over deferred prefetch work', () => {

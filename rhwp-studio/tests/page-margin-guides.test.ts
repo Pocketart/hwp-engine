@@ -165,15 +165,13 @@ test('PageRenderer forwards the focused patch to the margin-guide clip', async (
     const patch = { pageIndex: 0, x: 80, y: 120, width: 240, height: 32 };
     const wasm = {
       getPageInfo: () => pageInfo,
-      getPageOverlayImages: () => JSON.stringify({
+      getPagePlaneSummary: () => JSON.stringify({
         hasBehind: false,
         hasFront: false,
         imageCount: 0,
         rawSvgCount: 0,
         flowImageCount: 0,
         flowRawSvgCount: 0,
-        behind: [],
-        front: [],
       }),
       renderPagePatchToCanvasFiltered: () => undefined,
     };
@@ -205,9 +203,8 @@ for (const profile of ['screen', 'print'] as const) test(`focused ${profile} rep
     const renderedProfiles: string[] = [];
     const wasm = {
       getPageInfo: () => pageInfo,
-      getPageOverlayImages: () => JSON.stringify({ hasBehind: false, hasFront: false,
-        imageCount: 0, rawSvgCount: 0, flowImageCount: 0, flowRawSvgCount: 0,
-        behind: [], front: [] }),
+      getPagePlaneSummary: () => JSON.stringify({ hasBehind: false, hasFront: false,
+        imageCount: 0, rawSvgCount: 0, flowImageCount: 0, flowRawSvgCount: 0 }),
       renderPagePatchToCanvasFiltered(...args: unknown[]) { renderedProfiles.push(String(args.at(-1))); },
     };
     const renderer = new PageRenderer(wasm, 'canvas2d', profile);

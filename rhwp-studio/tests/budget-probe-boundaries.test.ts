@@ -6,12 +6,12 @@ import { observeBoundary } from '../src/dev/scroll-observation.ts';
 test('budget detail off creates no boundaries and never queries the product', () => {
   const target = new Proxy({}, { get() { assert.fail('unexpected product read'); } });
   assert.deepEqual(budgetProbeBoundaries(false, target, target, target, target), []);
-  assert.equal(budgetProbeBoundaries(true, target, target, target, target).length, 8);
+  assert.equal(budgetProbeBoundaries(true, target, target, target, target).length, 7);
 });
 
 test('detail page labels distinguish layer/descriptor indices from budget arguments', () => {
-  for (const name of ['budget.layerCount', 'budget.overlaySummary', 'budget.treeSummary',
-    'budget.descriptor', 'wasm.overlayImages', 'wasm.layerTree']) {
+  for (const name of ['budget.layerCount', 'budget.planeSummary',
+    'budget.descriptor', 'wasm.planeSummary', 'wasm.layerTree']) {
     assert.equal(budgetProbePage(name, [0]), 0);
     assert.equal(budgetProbePage(name, [19]), 19);
     assert.equal(budgetProbePage(name, [false]), null);
@@ -23,13 +23,13 @@ test('detail page labels distinguish layer/descriptor indices from budget argume
 test('nested metadata observation preserves cold/warm calls, return and restoration', () => {
   let clock = 0;
   let wasmCalls = 0;
-  const wasm = { getPageOverlayImages(page: number) { wasmCalls++; clock += 80; return `page:${page}`; } };
+  const wasm = { getPagePlaneSummary(page: number) { wasmCalls++; clock += 80; return `page:${page}`; } };
   const renderer = {
     cache: new Map<number, number>(),
-    getLayerPlaneSummaryFromOverlayImages(page: number) { return wasm.getPageOverlayImages(page); },
+    readLayerPlaneSummary(page: number) { return wasm.getPagePlaneSummary(page); },
     getCanvasSurfaceLayerCount(page: number) {
       if (!this.cache.has(page)) {
-        this.getLayerPlaneSummaryFromOverlayImages(page);
+        this.readLayerPlaneSummary(page);
         this.cache.set(page, 2);
       }
       return this.cache.get(page);
@@ -46,8 +46,8 @@ test('nested metadata observation preserves cold/warm calls, return and restorat
   assert.equal(renderer.getCanvasSurfaceLayerCount(7), 2);
   assert.equal(wasmCalls, 1);
   assert.deepEqual(spans, [
-    { name: 'wasm.overlayImages', ms: 80, page: 7 },
-    { name: 'budget.overlaySummary', ms: 80, page: 7 },
+    { name: 'wasm.planeSummary', ms: 80, page: 7 },
+    { name: 'budget.planeSummary', ms: 80, page: 7 },
     { name: 'budget.layerCount', ms: 80, page: 7 },
     { name: 'budget.layerCount', ms: 0, page: 7 },
   ]);

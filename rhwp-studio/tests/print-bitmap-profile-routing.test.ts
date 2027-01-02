@@ -24,6 +24,7 @@ for (const profile of ['screen', 'print', 'high-quality', 'fast-preview'] as con
         filter: string, actualProfile: string) {
         paints.push({ filter, profile: actualProfile });
       },
+      loadingPictures: () => [],
     };
     const renderer = new PageRenderer(wasm, 'canvas2d', profile);
     const summary = {
@@ -34,7 +35,7 @@ for (const profile of ['screen', 'print', 'high-quality', 'fast-preview'] as con
     };
     let screenQueries = 0;
     const overlay = { images: [] as unknown[], calls: 0 };
-    let retryImages = -1;
+    let waits = 0;
     renderer.getLayerPlaneSummary = () => summary;
     renderer.getFlowImagePaintOps = () => {
       screenQueries++;
@@ -44,12 +45,9 @@ for (const profile of ['screen', 'print', 'high-quality', 'fast-preview'] as con
     renderer.applyOverlays = (...args: any[]) => {
       overlay.images = args[7];
       overlay.calls++;
-      return summary;
     };
     renderer.rememberLayerPlaneSummary = () => {};
-    renderer.scheduleReRender = (_page: number, _canvas: unknown, _scale: number, images: number) => {
-      retryImages = images;
-    };
+    renderer.showPicturesWhenLoaded = () => { waits++; };
     renderer.renderPage(0, { parentElement: {} }, 1, 1, 1);
     assert.deepEqual(paints, [{ filter: 'flow-dynamic', profile }],
       '동적 본문도 요청한 프로필을 사용한다');
@@ -58,8 +56,7 @@ for (const profile of ['screen', 'print', 'high-quality', 'fast-preview'] as con
     assert.equal(overlay.calls, 1, '페이지 overlay 합성을 실제로 요청한다');
     assert.equal(overlay.images.length, profile === 'screen' ? 1 : 0,
       '화면 이외의 그림은 같은 프로필의 static canvas가 합성한다');
-    assert.equal(retryImages, profile === 'screen' ? 0 : 1,
-      'static canvas의 실제 비동기 그림 준비·재렌더를 유지한다');
+    assert.equal(waits, 1, 'the page waits for the pictures that the browser still loads');
   });
 }
 

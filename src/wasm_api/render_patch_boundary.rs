@@ -214,20 +214,19 @@ hot_render_boundaries! {
         document: &HwpDocument,
     ) -> Result<String, JsValue> = super::layer_export::get_used_fonts_impl;
 
-    // 레이어 평면 분류. `getLayerPlaneSummary` 를 먹여 static flow 분리 여부, overlay 캔버스
-    // 생성 여부, **부분 재도색 자격 여부**를 정한다. 여기가 옛 코드면 페인트는 새 코드로
-    // 그리고 합성 판정은 옛 코드로 내려 둘이 어긋난다.
     exports ["getPageOverlayImages"]
     fn get_page_overlay_images(
         document: &HwpDocument,
         page_num: u32,
     ) -> Result<String, JsValue> = super::get_page_overlay_images_impl;
 
-    exports ["getCanvasPageOverlayImages"]
-    fn get_canvas_page_overlay_images(
+    // The editor chooses the canvases of a page and the repaint of a part with this. Old code here and new code in the
+    // painter would put a thing on the wrong canvas.
+    exports ["getPagePlaneSummary"]
+    fn get_page_plane_summary(
         document: &HwpDocument,
         page_num: u32,
-    ) -> Result<String, JsValue> = super::get_canvas_page_overlay_images_impl;
+    ) -> Result<String, JsValue> = super::get_page_plane_summary_impl;
 
     // 본문 그림의 DOM 배치. 같은 평면 분류와 조상 clip 접기를 써서 `<img>` 의 bbox 를 낸다.
     // 이 값은 경계 뒤에서 그린 캔버스 위에 합성되므로 둘의 분류가 갈리면 그림이 어긋난다.
@@ -298,15 +297,15 @@ mod tests {
         ),
         (
             "getPageLayerTree",
-            "page-renderer.ts getLayerPlaneSummaryFromTree·getFlowImagePaintOps 폴백",
+            "layer-tree-transport.ts: the layer tree as JSON",
         ),
         (
             "getPageLayerTreeWithProfile",
             "page-renderer.ts renderPageCanvasKit — CanvasKit 백엔드가 재생할 레이어 트리",
         ),
         (
-            "getPageOverlayImages",
-            "page-renderer.ts getLayerPlaneSummary — 합성·부분 재도색 자격 판정",
+            "getPagePlaneSummary",
+            "page-renderer.ts getLayerPlaneSummary: the canvases of a page and the repaint of a part",
         ),
         (
             "getPageFlowImageOps",

@@ -192,6 +192,14 @@ thread_local! {
         std::cell::RefCell::new(image_cache::ImageCache::new(MAX_IMAGE_ENTRIES, MAX_IMAGE_BYTES));
     static DECODED_CANVAS_CACHE: std::cell::RefCell<image_cache::ImageCache<Option<HtmlCanvasElement>>> =
         std::cell::RefCell::new(image_cache::ImageCache::new(MAX_IMAGE_ENTRIES, MAX_IMAGE_BYTES));
+    /// The pictures that the last paint does not show, because the browser still loads them.
+    static LOADING: std::cell::RefCell<Vec<HtmlImageElement>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The pictures that the last painted canvas does not show, because the browser still loads them.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn loading_pictures() -> js_sys::Array {
+    LOADING.with_borrow(|images| images.iter().collect())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -356,6 +364,19 @@ fn cached_image_canvas(data: &[u8]) -> Option<HtmlCanvasElement> {
 
 #[cfg(target_arch = "wasm32")]
 fn browser_image(data: &[u8], key: image_cache::Key) -> Option<HtmlImageElement> {
+    let image = known_browser_image(data, key)?;
+    if !image.complete() {
+        LOADING.with_borrow_mut(|images| {
+            if !images.contains(&image) {
+                images.push(image.clone());
+            }
+        });
+    }
+    Some(image)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn known_browser_image(data: &[u8], key: image_cache::Key) -> Option<HtmlImageElement> {
     let cached = IMAGE_CACHE.with(|cache| cache.borrow_mut().get(key));
     if let Some(mut slot) = cached {
         if !slot.pending || !slot.image.complete() {
@@ -3015,6 +3036,7 @@ impl LayerRenderer for WebCanvasRenderer {
 #[cfg(target_arch = "wasm32")]
 impl Renderer for WebCanvasRenderer {
     fn begin_page(&mut self, width: f64, height: f64) {
+        LOADING.with_borrow_mut(Vec::clear);
         self.width = width;
         self.height = height;
         if self.partial_clip.is_some() {

@@ -2469,7 +2469,7 @@ export class CanvasView {
     this.settledZoomViewport = null;
     this.cancelPendingPrefetch();
     this.pageSurfaceLru?.clear();
-    this.pageRenderer.resetImageRetryState();
+    this.pageRenderer.forgetRenderedPages();
     this.pageRenderer.removeAllPageLayers(this.scrollContent);
     this.removeHeaderFooterEditOverlays();
     this.removeAllGridOverlays();

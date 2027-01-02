@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { admittedRetainedPages, currentImageRequest, flowImageState, imageCompletion, observeBoundary, renderSchedulerSettled, ScrollObservation, surfacePixels, viewportApplied } from '../src/dev/scroll-observation.ts';
+import { admittedRetainedPages, flowImageState, observeBoundary, renderSchedulerSettled, ScrollObservation, surfacePixels, viewportApplied } from '../src/dev/scroll-observation.ts';
 
 test('관찰은 this·인수·반환 값과 원래 prototype descriptor를 보존한다', () => {
   class Host { n = 3; run(a: number) { return this.n + a; } }
@@ -122,20 +122,9 @@ test('scroll setter 뒤 이전 visibility는 완료가 아니며 scope·zoom·�
   }
 });
 
-test('cold DOM image·decode 실패를 완성으로 보지 않고 오래된 문서/request를 기각한다', () => {
+test('A picture that loads or fails is not complete', () => {
   assert.equal(flowImageState([]), 'ready');
   assert.equal(flowImageState([{ complete: false, naturalWidth: 0 }]), 'pending');
   assert.equal(flowImageState([{ complete: true, naturalWidth: 0 }]), 'failed');
   assert.equal(flowImageState([{ complete: true, naturalWidth: 300 }]), 'ready');
-  assert.equal(currentImageRequest('d1', 'd1', 2, 2), true);
-  assert.equal(currentImageRequest('d2', 'd1', 2, 2), false);
-  assert.equal(currentImageRequest('d1', 'd1', 3, 2), false);
-  assert.equal(currentImageRequest('d1', 'd1', undefined, 2), false);
-});
-
-test('fallback으로 job이 없어져도 관찰된 pending/실패를 준비 완료로 승격하지 않는다', () => {
-  assert.equal(imageCompletion('pending'), 'pending');
-  assert.equal(imageCompletion('failed'), 'failed');
-  assert.equal(imageCompletion(undefined), 'unknown');
-  for (const kind of ['decoded', 'cached', 'none'] as const) assert.equal(imageCompletion(kind), 'ready');
 });

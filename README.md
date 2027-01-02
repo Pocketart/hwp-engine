@@ -112,12 +112,12 @@ The same work in milliseconds, also in Hancom's own program. Each number is the 
 <!-- table overview -->
 | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| **Open the document.** Open it with all its pages | 401 | 292 | 749 |
-| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 5.6 | 13 |
+| **Open the document.** Open it with all its pages | 401 | 296 | 749 |
+| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 5.5 | 13 |
 | **Format text.** Bold, color, size, font and more | 180 | 2.6 | 16 |
 | **Edit tables.** A new table, a new row, a deleted row, and the undo of the table | 182 | 10 | 61 |
-| **Paste and undo.** About two pages of text and tables | 103 | 59 | 50 |
-| **Save.** Save it as HWP | 63 | 64 | 1,395 |
+| **Paste and undo.** About two pages of text and tables | 103 | 58 | 50 |
+| **Save.** Save it as HWP | 63 | 62 | 1,395 |
 | **1,000 edits in one batch.** Words in text, words in cells, bold letters, and formats of all types | 831 | 159 | – |
 | **20 people in one document.** All steps, one after the other | 37,450 | 2,177 | – |
 <!-- end -->

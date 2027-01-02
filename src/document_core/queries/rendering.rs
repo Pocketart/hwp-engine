@@ -2057,7 +2057,7 @@ impl DocumentCore {
         let tree = self.build_page_tree(page_num)?;
         let _overflows = self.layout_engine.take_overflows();
         let mut renderer = SvgRenderer::new();
-        renderer.source_font_coverage = self.legacy_font_outlines.pua_coverage.clone();
+        renderer.fonts.coverage = Arc::clone(&self.legacy_font_outlines.pua_coverage);
         renderer.show_paragraph_marks = self.show_paragraph_marks;
         renderer.show_control_codes = self.show_control_codes;
         renderer.debug_overlay = self.debug_overlay;
@@ -2101,14 +2101,8 @@ impl DocumentCore {
         let profile = layer_tree.profile;
 
         let mut renderer = SvgLayerRenderer::new();
-        renderer.inner_mut().source_font_coverage = self.legacy_font_outlines.pua_coverage.clone();
         let embedded_fonts = self.collect_embedded_font_bytes_by_name();
-        for (family, bytes) in &embedded_fonts {
-            let _ = renderer
-                .inner_mut()
-                .source_font_coverage
-                .register(family, bytes, 0);
-        }
+        self.give_known_fonts(renderer.inner_mut(), &embedded_fonts);
         if let Some((maximum, reservation)) = limit {
             renderer.inner_mut().bound_output(maximum, reservation);
         }
@@ -2130,6 +2124,8 @@ impl DocumentCore {
             renderer.inner_mut().insert_output_style(&insert);
         }
         let mut svg = renderer.inner_mut().take_checked_output()?;
+        self.svg_fonts
+            .replace(std::mem::take(&mut renderer.inner_mut().fonts));
         if !profile.shows_editor_visuals() {
             let links = self
                 .hyperlinks_in_layer_tree(&layer_tree)?
@@ -2481,6 +2477,20 @@ impl DocumentCore {
         self.render_pages_pdf_direct_native_with_options(&pages, options)
     }
 
+    /// Gives the painter of a page the fonts that the painter of the last page knew.
+    fn give_known_fonts(
+        &self,
+        renderer: &mut SvgRenderer,
+        embedded: &crate::renderer::svg::font_names::FontBytes,
+    ) {
+        renderer.fonts = self.svg_fonts.take().for_page(
+            &self.legacy_font_outlines.pua_coverage,
+            embedded,
+            #[cfg(not(target_arch = "wasm32"))]
+            &renderer.font_paths,
+        );
+    }
+
     /// [#2524] 문서 임베디드(BinData) 폰트를 face명 → 원본 bytes 로 수집한다.
     ///
     /// SVG `@font-face` 직접 임베딩용. 미설치 임베디드 폰트(bitmap 등)가
@@ -2544,16 +2554,10 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         let tree = self.build_page_layer_tree_shared_with_profile(page_num, profile)?;
         let mut renderer = SvgLayerRenderer::new();
-        renderer.inner_mut().source_font_coverage = self.legacy_font_outlines.pua_coverage.clone();
         let embedded_fonts = self.collect_embedded_font_bytes_by_name();
-        for (family, bytes) in &embedded_fonts {
-            let _ = renderer
-                .inner_mut()
-                .source_font_coverage
-                .register(family, bytes, 0);
-        }
-        renderer.inner_mut().font_embed_mode = font_embed_mode;
         renderer.inner_mut().font_paths = font_paths.to_vec();
+        self.give_known_fonts(renderer.inner_mut(), &embedded_fonts);
+        renderer.inner_mut().font_embed_mode = font_embed_mode;
         renderer.inner_mut().annotate_metric_font = self.annotate_metric_font;
         renderer.render_page(&tree)?;
 
@@ -2575,6 +2579,8 @@ impl DocumentCore {
                 }
             }
         }
+        self.svg_fonts
+            .replace(std::mem::take(&mut renderer.inner_mut().fonts));
         Ok(svg)
     }
 

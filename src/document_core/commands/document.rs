@@ -588,6 +588,7 @@ impl DocumentCore {
             layer_tree_json_cache: RefCell::new(PageCache::new(LAYER_JSON_BUDGET)),
             page_layer_tree_cache: RefCell::new(PageCache::new(LAYER_TREE_BUDGET)),
             embedded_font_cache: Default::default(),
+            svg_fonts: Default::default(),
             image_resource_pool: Default::default(),
             print_alpha_prefix: RefCell::new(Vec::new()),
             print_solid_fill_prefix: Cell::new(PrintSolidFillPrefix::NoFillBefore(0)),

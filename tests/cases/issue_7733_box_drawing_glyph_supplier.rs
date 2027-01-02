@@ -11,6 +11,13 @@ use rhwp::renderer::{
     Renderer, TextStyle,
 };
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 fn style(family: &str) -> TextStyle {
     TextStyle {
         font_family: family.to_owned(),
@@ -23,7 +30,8 @@ fn style(family: &str) -> TextStyle {
 fn paint_family(style: &TextStyle) -> String {
     let mut renderer = SvgRenderer::new();
     renderer.draw_text_positioned("╺", 120.0, 152.64, style, None);
-    let svg = format!("<svg>{}</svg>", renderer.output());
+    let texts = svg_fonts::with_fonts_on_each_text(renderer.output());
+    let svg = format!("<svg>{texts}</svg>");
     let xml = roxmltree::Document::parse(&svg).unwrap();
     xml.descendants()
         .find(|n| n.has_tag_name("text") && n.text() == Some("╺"))

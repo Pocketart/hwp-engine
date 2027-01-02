@@ -68,6 +68,9 @@ impl SvgBuffer {
             self.text.insert_str(index, value);
         }
     }
+    pub(super) fn truncate(&mut self, length: usize) {
+        self.text.truncate(length);
+    }
     pub(super) fn clear(&mut self) {
         self.text.clear();
     }

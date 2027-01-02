@@ -1451,3 +1451,106 @@ fn char_overlap_with_border_keeps_charsz_reduction() {
         "border_type=4 는 사각 테두리를 그린다: {output}"
     );
 }
+
+/// The folder with the free font that replaces a gothic font.
+fn free_fonts() -> Vec<std::path::PathBuf> {
+    vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ttfs/opensource")]
+}
+
+/// The fonts of an italic letter of `family`.
+fn italic_fonts(renderer: &mut SvgRenderer, family: &str) -> String {
+    let style = TextStyle {
+        font_family: family.to_owned(),
+        font_size: 20.0,
+        italic: true,
+        ..Default::default()
+    };
+    renderer.begin_page(100.0, 100.0);
+    renderer.draw_text("가", 10.0, 30.0, &style);
+    let output = renderer.output();
+    let (_, fonts) = output.split_once("<g font-family=\"").unwrap();
+    fonts.split_once('"').unwrap().0.to_owned()
+}
+
+#[test]
+fn an_italic_text_has_its_own_font_after_each_other_text() {
+    let fonts_after = |other: Option<&str>| {
+        let mut renderer = SvgRenderer::new();
+        renderer.font_paths = free_fonts();
+        if let Some(other) = other {
+            italic_fonts(&mut renderer, other);
+        }
+        italic_fonts(&mut renderer, "First Gothic,Second Gothic")
+    };
+    let alone = fonts_after(None);
+    assert!(alone.contains("first gothic"), "{alone}");
+    assert_eq!(fonts_after(Some("Second Gothic")), alone);
+}
+
+#[test]
+fn the_pages_of_a_document_read_a_font_file_one_time() {
+    let registered = std::sync::Arc::default();
+    let embedded = font_names::FontBytes::new();
+    let mut fonts = font_names::KnownFonts::default();
+    let mut page = |paths: &Vec<std::path::PathBuf>| {
+        let mut renderer = SvgRenderer::new();
+        renderer.font_paths = paths.clone();
+        renderer.fonts = std::mem::take(&mut fonts).for_page(&registered, &embedded, paths);
+        let names = italic_fonts(&mut renderer, "First Gothic");
+        fonts = std::mem::take(&mut renderer.fonts);
+        let mut files = fonts.files.iter();
+        let (_, file) = files
+            .find(|((family, ..), _)| family.contains("First Gothic"))
+            .unwrap();
+        (
+            names,
+            file.as_ref().unwrap().as_ref().unwrap().of_one_read(),
+        )
+    };
+    let (first, first_file) = page(&free_fonts());
+    let (second, second_file) = page(&free_fonts());
+    assert_eq!(second, first);
+    assert!(std::sync::Arc::ptr_eq(&first_file, &second_file));
+    // Other folders can have other fonts, so the files are read again.
+    let (_, other_file) = page(&[free_fonts(), vec![std::env::temp_dir()]].concat());
+    assert!(!std::sync::Arc::ptr_eq(&first_file, &other_file));
+}
+
+#[test]
+fn letters_with_the_same_fonts_have_one_list_of_names() {
+    let style = |family: &str| TextStyle {
+        font_family: family.to_owned(),
+        font_size: 20.0,
+        ..Default::default()
+    };
+    let mut renderer = SvgRenderer::new();
+    renderer.begin_page(400.0, 100.0);
+    renderer.draw_text("가나", 10.0, 30.0, &style("바탕"));
+    renderer.draw_text("다라", 60.0, 30.0, &style("바탕"));
+    renderer.draw_text("마", 110.0, 30.0, &style("돋움"));
+    renderer.draw_text("바", 160.0, 30.0, &style("바탕"));
+    renderer.draw_line(0.0, 0.0, 9.0, 9.0, &LineStyle::default());
+    renderer.draw_text("사", 210.0, 30.0, &style("바탕"));
+    renderer.end_page();
+    let document = roxmltree::Document::parse(renderer.output()).unwrap();
+    let groups: Vec<(String, String)> = document
+        .descendants()
+        .filter(|node| node.has_tag_name("g"))
+        .map(|group| {
+            let fonts = group.attribute("font-family").unwrap();
+            let first = fonts.split(',').next().unwrap().trim_matches('\'');
+            let texts = group.children().filter_map(|text| text.text());
+            (first.to_owned(), texts.map(str::trim).collect())
+        })
+        .collect();
+    let expected = [
+        ("바탕", "가나다라"),
+        ("돋움", "마"),
+        ("바탕", "바"),
+        ("바탕", "사"),
+    ];
+    assert_eq!(
+        groups,
+        expected.map(|(font, text)| (font.to_owned(), text.to_owned()))
+    );
+}

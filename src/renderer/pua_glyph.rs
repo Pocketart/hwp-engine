@@ -108,6 +108,22 @@ fn bit_index(ch: char) -> Option<usize> {
 
 type FaceKey = (String, u16, bool);
 
+/// What `FontCoverage` keeps of one font, without its bytes.
+pub(crate) struct ReadFont {
+    text: super::text_font_coverage::ReadFace,
+    weight: u16,
+    italic: bool,
+    coverage: Arc<[u64; WORDS]>,
+}
+
+#[cfg(test)]
+impl ReadFont {
+    /// Two values from one read of the file are the same allocation.
+    pub(crate) fn of_one_read(&self) -> Arc<[u64; WORDS]> {
+        Arc::clone(&self.coverage)
+    }
+}
+
 /// 글꼴 바이트나 윤곽선을 복제하지 않고 공급 face별 가시 PUA 비트만 보관한다.
 #[derive(Clone, Default)]
 pub(crate) struct FontCoverage {
@@ -160,42 +176,55 @@ impl FontCoverage {
         if family.is_empty() || family.len() > 256 || family.chars().any(char::is_control) {
             return Err("invalid text font family");
         }
-        let family = primary(family);
         if bytes.is_empty() {
             return Err("empty text font source");
         }
+        let face = self.read(bytes, index);
+        Ok(self.add(family, face.as_ref()))
+    }
+
+    /// The letters and the style of a font, or `None` if the font is not readable or too large.
+    pub(crate) fn read(&self, bytes: &[u8], index: u32) -> Option<ReadFont> {
         if bytes.len() > MAX_SOURCE_BYTES {
-            return Ok(self.disable_family(family));
+            return None;
         }
-        let Ok(face) = ttf_parser::Face::parse(bytes, index) else {
-            return Ok(self.disable_family(family));
-        };
-        self.text_faces.register(&family, bytes, index, &face);
-        let key = (family, face.weight().to_number(), face.is_italic());
-        if !self.faces.contains_key(&key) && self.faces.len() >= MAX_FACES {
-            return Ok(self.disable_family(key.0));
-        }
+        let face = ttf_parser::Face::parse(bytes, index).ok()?;
         let mut coverage = [0u64; WORDS];
         for cp in RANGES.into_iter().flat_map(|(first, last)| first..=last) {
             let Some(glyph) = face.glyph_index(char::from_u32(cp).unwrap()) else {
                 continue;
             };
-            // 이름·glyph ID 존재만으로 빈 GSUB 대상을 가시 글리프로 인정하지 않는다.
+            // A name or a number of a glyph is not sufficient: an empty target of GSUB is not visible.
             if glyph.0 == 0 || face.glyph_bounding_box(glyph).is_none() {
                 continue;
             }
             let bit = bit_index(char::from_u32(cp).unwrap()).unwrap();
             coverage[bit / 64] |= 1 << (bit % 64);
         }
-        if self
-            .faces
-            .get(&key)
-            .is_some_and(|old| old.as_ref() == &coverage)
-        {
-            return Ok(false);
+        Some(ReadFont {
+            text: self.text_faces.read(bytes, index, &face),
+            weight: face.weight().to_number(),
+            italic: face.is_italic(),
+            coverage: Arc::new(coverage),
+        })
+    }
+
+    /// Adds a font to a family. True if the family has other signs now.
+    pub(crate) fn add(&mut self, family: &str, font: Option<&ReadFont>) -> bool {
+        let family = primary(family);
+        let Some(font) = font else {
+            return self.disable_family(family);
+        };
+        self.text_faces.register(&family, &font.text);
+        let key = (family, font.weight, font.italic);
+        if !self.faces.contains_key(&key) && self.faces.len() >= MAX_FACES {
+            return self.disable_family(key.0);
         }
-        self.faces.insert(key, Arc::new(coverage));
-        Ok(true)
+        if self.faces.get(&key) == Some(&font.coverage) {
+            return false;
+        }
+        self.faces.insert(key, Arc::clone(&font.coverage));
+        true
     }
 
     #[cfg(not(target_arch = "wasm32"))]

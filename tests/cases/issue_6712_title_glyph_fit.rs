@@ -4,6 +4,13 @@
 use rhwp::document_core::DocumentCore;
 use rhwp::renderer::{svg::SvgRenderer, Renderer, TextStyle};
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 fn style() -> TextStyle {
     TextStyle {
         font_family: "휴먼굵은팸체".into(),
@@ -125,7 +132,7 @@ fn original_newsletter_title_has_fitted_glyphs_on_the_same_two_pages() {
     let mut core = DocumentCore::new_empty();
     core.set_document(doc);
     assert_eq!(core.page_count(), 2);
-    let svg = core.render_page_svg_native(0).unwrap();
+    let svg = svg_fonts::with_fonts_on_each_text(&core.render_page_svg_native(0).unwrap());
     let xml = roxmltree::Document::parse(&svg).unwrap();
     let title: Vec<_> = xml
         .descendants()

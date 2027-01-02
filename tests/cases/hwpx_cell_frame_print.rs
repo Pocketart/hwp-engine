@@ -7,6 +7,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path, process::Command, time::SystemTime};
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const ASSETS: &str = "mydocs/pr/assets/hwpx_cell_frame_print/independent-oracle.json";
 
 struct Output(std::path::PathBuf);
@@ -58,7 +65,7 @@ fn export(input: &Path, output: &Path, kind: &str) -> String {
         .filter(|p| p.extension().is_some_and(|v| v == extension))
         .collect();
     assert_eq!(files.len(), 1, "독립 Print와 같은 한 쪽");
-    fs::read_to_string(&files[0]).unwrap()
+    svg_fonts::with_fonts_on_each_text(&fs::read_to_string(&files[0]).unwrap())
 }
 
 fn oracle() -> Value {

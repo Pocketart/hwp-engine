@@ -13,6 +13,13 @@ use rhwp::wasm_api::HwpDocument;
 use rhwp::DocumentCore;
 use std::path::Path;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const SAMPLE: &str = "samples/task2097/75544_pii_bunseok.hwpx";
 // 좌표 기대값이 아니라 HU 변환의 부동소수 끝자리만 흡수한다.
 const FLOAT_EPSILON: f64 = 1e-6;
@@ -410,6 +417,7 @@ fn issue_5846_cut_fragment_defers_partial_nested_tail_row() {
             let svg = title_doc
                 .render_page_svg(page_index as u32)
                 .expect("동일 제목의 실제 SVG 출력");
+            let svg = svg_fonts::with_fonts_on_each_text(&svg);
             let xml = roxmltree::Document::parse(&svg).expect("최종 SVG 파싱");
             let dot = xml
                 .descendants()

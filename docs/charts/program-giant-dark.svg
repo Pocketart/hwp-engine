@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="904" viewBox="0 0 960 904" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
 <title>One giant table, 115 pages. Shorter is better.</title>
-<desc>Type a letter: rhwp 254 ms, rocket-hwp 5.6 ms, HWP for Mac 20 ms. New paragraph: rhwp 254 ms, rocket-hwp 34 ms, HWP for Mac 27 ms. Undo the new paragraph: rhwp 252 ms, rocket-hwp 34 ms, HWP for Mac 93 ms. Bold letters: rhwp 252 ms, rocket-hwp 33 ms, HWP for Mac 27 ms. Paste about two pages: rhwp 266 ms, rocket-hwp 31 ms, HWP for Mac 115 ms. Undo the paste: rhwp 247 ms, rocket-hwp 28 ms, HWP for Mac 105 ms</desc>
+<desc>Type a letter: rhwp 254 ms, rocket-hwp 5.4 ms, HWP for Mac 20 ms. New paragraph: rhwp 254 ms, rocket-hwp 34 ms, HWP for Mac 27 ms. Undo the new paragraph: rhwp 252 ms, rocket-hwp 34 ms, HWP for Mac 93 ms. Bold letters: rhwp 252 ms, rocket-hwp 33 ms, HWP for Mac 27 ms. Paste about two pages: rhwp 266 ms, rocket-hwp 30 ms, HWP for Mac 115 ms. Undo the paste: rhwp 247 ms, rocket-hwp 29 ms, HWP for Mac 105 ms</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="904" rx="28" fill="#000000"/>
 <text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">One giant table, 115 pages.</text>
@@ -22,9 +22,9 @@
 <path d="M314 76h444.5a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="779.5" y="92.0" font-size="17" fill="#98989d" font-weight="500">254</text>
 <text x="779.5" y="92.0" font-size="17" fill="#98989d" font-weight="500">254</text>
-<path d="M314 101h131.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="466.4" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">5.6</text>
-<text x="466.4" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">5.6</text>
+<path d="M314 101h128.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="463.4" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">5.4</text>
+<text x="463.4" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">5.4</text>
 <path d="M314 126h237.7a10.0 10 0 0 1 0 20H314z" fill="#2e8fff"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="572.7" y="142.0" font-size="17" fill="#98989d" font-weight="500">20</text>
 <text x="572.7" y="142.0" font-size="17" fill="#98989d" font-weight="500">20</text>
@@ -32,9 +32,9 @@
 <path d="M314 177h444.4a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="779.4" y="193.0" font-size="17" fill="#98989d" font-weight="500">254</text>
 <text x="779.4" y="193.0" font-size="17" fill="#98989d" font-weight="500">254</text>
-<path d="M314 202h279.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="614.9" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
-<text x="614.9" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
+<path d="M314 202h279.1a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="614.1" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
+<text x="614.1" y="218.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
 <path d="M314 227h260.3a10.0 10 0 0 1 0 20H314z" fill="#2e8fff"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="595.3" y="243.0" font-size="17" fill="#98989d" font-weight="500">27</text>
 <text x="595.3" y="243.0" font-size="17" fill="#98989d" font-weight="500">27</text>
@@ -42,9 +42,9 @@
 <path d="M314 278h443.8a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="778.8" y="294.0" font-size="17" fill="#98989d" font-weight="500">252</text>
 <text x="778.8" y="294.0" font-size="17" fill="#98989d" font-weight="500">252</text>
-<path d="M314 303h279.6a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="614.6" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
-<text x="614.6" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
+<path d="M314 303h278.4a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="613.4" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
+<text x="613.4" y="319.0" font-size="17" fill="#f5f5f7" font-weight="700">34</text>
 <path d="M314 328h361.9a10.0 10 0 0 1 0 20H314z" fill="#2e8fff"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="696.9" y="344.0" font-size="17" fill="#98989d" font-weight="500">93</text>
 <text x="696.9" y="344.0" font-size="17" fill="#98989d" font-weight="500">93</text>
@@ -62,9 +62,9 @@
 <path d="M314 480h448.3a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="783.3" y="496.0" font-size="17" fill="#98989d" font-weight="500">266</text>
 <text x="783.3" y="496.0" font-size="17" fill="#98989d" font-weight="500">266</text>
-<path d="M314 505h271.0a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="606.0" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">31</text>
-<text x="606.0" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">31</text>
+<path d="M314 505h269.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="604.7" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">30</text>
+<text x="604.7" y="521.0" font-size="17" fill="#f5f5f7" font-weight="700">30</text>
 <path d="M314 530h379.7a10.0 10 0 0 1 0 20H314z" fill="#2e8fff"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="714.7" y="546.0" font-size="17" fill="#98989d" font-weight="500">115</text>
 <text x="714.7" y="546.0" font-size="17" fill="#98989d" font-weight="500">115</text>
@@ -72,9 +72,9 @@
 <path d="M314 581h442.1a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="777.1" y="597.0" font-size="17" fill="#98989d" font-weight="500">247</text>
 <text x="777.1" y="597.0" font-size="17" fill="#98989d" font-weight="500">247</text>
-<path d="M314 606h264.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="599.3" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">28</text>
-<text x="599.3" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">28</text>
+<path d="M314 606h264.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="599.9" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">29</text>
+<text x="599.9" y="622.0" font-size="17" fill="#f5f5f7" font-weight="700">29</text>
 <path d="M314 631h372.3a10.0 10 0 0 1 0 20H314z" fill="#2e8fff"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="707.3" y="647.0" font-size="17" fill="#98989d" font-weight="500">105</text>
 <text x="707.3" y="647.0" font-size="17" fill="#98989d" font-weight="500">105</text>

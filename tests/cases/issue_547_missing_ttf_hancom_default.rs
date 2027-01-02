@@ -41,6 +41,13 @@ use rhwp::renderer::font_environment::FontEnvironment;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use serde_json::{json, Value};
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const SAMPLE: &str = "samples/issue547/online-search-rfp.hwp";
 const BODY_FACE: &str = "문체부 바탕체";
 const HFT_FACE: &str = "한양중고딕";
@@ -317,7 +324,7 @@ fn hancom_default_supply_owns_body_paint_and_dash_advance() {
         );
     }
     // 4쪽(0-기준 3) 본문 `온라인 수색` 의 글자는 한컴바탕이 그린다.
-    let page4 = core.render_page_svg_native(3).unwrap();
+    let page4 = svg_fonts::with_fonts_on_each_text(&core.render_page_svg_native(3).unwrap());
     let body = first_families(&page4, "색");
     assert!(body.len() >= 5, "4쪽 본문 `색` {body:?}");
     assert!(
@@ -325,7 +332,7 @@ fn hancom_default_supply_owns_body_paint_and_dash_advance() {
         "4쪽 본문은 한컴 기본 대체가 그림: {body:?}"
     );
     // 14쪽(0-기준 13) HFT 한양중고딕 본문은 기존 HFT 대체 체인을 유지한다.
-    let page14 = core.render_page_svg_native(13).unwrap();
+    let page14 = svg_fonts::with_fonts_on_each_text(&core.render_page_svg_native(13).unwrap());
     let hft = first_families(&page14, "서");
     assert!(!hft.is_empty(), "14쪽 구형 글꼴로 선언된 본문 `서`");
     assert!(

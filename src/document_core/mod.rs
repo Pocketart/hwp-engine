@@ -470,6 +470,8 @@ pub struct DocumentCore {
     /// 렌더 자체와 맞먹는다. 편집 무효화는 page_tree_cache 와 동일 지점에서.
     pub(crate) layer_tree_json_cache: RefCell<OutputCache<String>>,
     pub(crate) embedded_font_cache: queries::rendering::EmbeddedFontCache,
+    /// The fonts that the SVG painter knows. A page takes them and puts them back.
+    pub(crate) svg_fonts: RefCell<crate::renderer::svg::font_names::KnownFonts>,
     /// 문서의 살아 있는 쪽들이 비트맵 글리프 자원을 재사용한다.
     pub(crate) image_resource_pool: crate::paint::resources::ImageResourcePool,
     /// [#4969 Q3-E5] 페이지 레이어 트리 캐시 — (출력옵션 지문, immutable tree).
@@ -969,6 +971,7 @@ impl DocumentCore {
             layer_tree_json_cache: RefCell::new(PageCache::new(LAYER_JSON_BUDGET)),
             page_layer_tree_cache: RefCell::new(PageCache::new(LAYER_TREE_BUDGET)),
             embedded_font_cache: Default::default(),
+            svg_fonts: Default::default(),
             image_resource_pool: Default::default(),
             print_alpha_prefix: RefCell::new(Vec::new()),
             print_solid_fill_prefix: Cell::new(PrintSolidFillPrefix::NoFillBefore(0)),

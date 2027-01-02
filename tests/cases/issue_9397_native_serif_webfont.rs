@@ -11,6 +11,13 @@ use rhwp::DocumentCore;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const MISSING_SERIF: &str = "RHWP Missing 명조 9397";
 const MISSING_SANS: &str = "RHWP Missing Face 9397";
 const SERIF_POSTSCRIPT: &str = "NotoSerifKRExtraLight-Regular";
@@ -88,7 +95,7 @@ impl Drop for Scratch {
 // the visible lines to check the exported family and wrapping together.
 fn svg_lines(report: &Value, expected_family: &str) -> Vec<String> {
     let path = report["pages"][0]["path"].as_str().unwrap();
-    let xml = std::fs::read_to_string(path).unwrap();
+    let xml = svg_fonts::with_fonts_on_each_text(&std::fs::read_to_string(path).unwrap());
     let svg = roxmltree::Document::parse(&xml).unwrap();
     let mut lines: Vec<String> = Vec::new();
     let mut last_y = None;

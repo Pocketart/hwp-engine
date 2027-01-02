@@ -10,6 +10,13 @@ use rhwp::document_core::DocumentCore;
 use rhwp::model::{control::Control, paragraph::Paragraph};
 use rhwp::parser::parse_document;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const SAMPLE: &str = "samples/issue5821/condensed_ratio_title_box.hwpx";
 
 fn used_shapes(paragraphs: &[Paragraph], ids: &mut HashSet<u32>) {
@@ -58,7 +65,8 @@ fn issue_5821_condensed_title_preserves_source_height_and_horizontal_ratio() {
     assert!(expected_size > 0.0 && expected_ratio > 0.0 && expected_ratio < 1.0);
 
     let core = DocumentCore::from_bytes(&bytes).expect("문서 열기");
-    let svg = core.render_page_svg_native(0).expect("첫 쪽 SVG");
+    let svg =
+        svg_fonts::with_fonts_on_each_text(&core.render_page_svg_native(0).expect("첫 쪽 SVG"));
     let xml = roxmltree::Document::parse(&svg).expect("SVG 구조");
     let candidates: Vec<_> = xml
         .descendants()
@@ -184,7 +192,9 @@ fn issue_5821_title_keeps_declared_glyph_size_and_content() {
         .iter()
         .all(|shape| shape.base_size == shapes[0].base_size
             && shape.ratios[0] == shapes[0].ratios[0]));
-    let svg = core.render_page_svg_native(0).expect("실제 제목 렌더링");
+    let svg = svg_fonts::with_fonts_on_each_text(
+        &core.render_page_svg_native(0).expect("실제 제목 렌더링"),
+    );
     let glyphs = title_glyphs(&svg);
     let actual: String = glyphs.iter().map(|glyph| glyph.text.as_str()).collect();
     let expected: String = para.text.chars().filter(|ch| !ch.is_whitespace()).collect();
@@ -211,7 +221,8 @@ fn title_cell(node: &RenderNode) -> Option<&RenderNode> {
 #[test]
 fn issue_5821_first_title_visible_span_is_centered_in_its_cell() {
     let core = core();
-    let svg = core.render_page_svg_native(0).expect("실제 제목 SVG");
+    let svg =
+        svg_fonts::with_fonts_on_each_text(&core.render_page_svg_native(0).expect("실제 제목 SVG"));
     let glyphs = title_glyphs(&svg);
     let first_y = glyphs
         .iter()

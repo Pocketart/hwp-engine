@@ -6,6 +6,13 @@ use std::collections::HashMap;
 use quick_xml::{events::Event, Reader};
 use rhwp::{document_core::DocumentCore, paint::RenderProfile};
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const FAMILY: &str = "Coverage Source";
 
 fn source_font() -> Vec<u8> {
@@ -36,6 +43,7 @@ fn painted_text_attributes(core: &DocumentCore) -> HashMap<String, String> {
     let svg = core
         .render_page_svg_layer_with_profile_native(0, RenderProfile::Print)
         .unwrap();
+    let svg = svg_fonts::with_fonts_on_each_text(&svg);
     let mut reader = Reader::from_str(&svg);
     let mut texts = Vec::new();
     loop {

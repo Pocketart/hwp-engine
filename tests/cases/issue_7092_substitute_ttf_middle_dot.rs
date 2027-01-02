@@ -15,6 +15,13 @@
 use rhwp::paint::RenderProfile;
 use rhwp::DocumentCore;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 /// layer SVG 의 글자 하나짜리 `<text>`. `·` 는 합성 `<circle>` 뒤에 위치용 `<text>` 가 따라오며
 /// `font-family` 가 없으므로, 같은 줄 바로 뒤 글자의 글꼴을 run 의 글꼴로 본다.
 #[derive(Debug, Clone)]
@@ -105,8 +112,10 @@ fn page_svg(path: &str, page: u32) -> String {
     let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
     let core =
         DocumentCore::from_bytes(&std::fs::read(&full).expect("read sample")).expect("open sample");
-    core.render_page_svg_layer_with_profile_native(page, RenderProfile::Print)
-        .expect("SVG")
+    let svg = core
+        .render_page_svg_layer_with_profile_native(page, RenderProfile::Print)
+        .expect("SVG");
+    svg_fonts::with_fonts_on_each_text(&svg)
 }
 
 fn advances_of(svg: &str, family: &str) -> Vec<f64> {

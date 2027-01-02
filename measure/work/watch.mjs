@@ -74,6 +74,8 @@ export function watch() {
   for (const kind of ['keydown', 'input', 'compositionupdate', 'compositionend', 'mousedown', 'mousemove', 'mouseup', 'click', 'change', 'paste', 'copy', 'cut'])
     addEventListener(kind, (event) => { if (kind !== 'mousemove' || event.buttons) w.inputs.push([kind, event.timeStamp, now(), event.key]) }, true)
 
+  /** If this key is the second event of the browser for one press. Both have the same time. */
+  const twice = (inputs, i) => { const before = inputs.slice(0, i).findLast(([kind]) => kind === 'keydown'); return before?.[1] === inputs[i][1] && before[3] === inputs[i][3] }
   /** The first frame that shows a change of this kind after a time. */
   const frameAfter = (shows, time) => w.frames.find((one) => shows.some((kind) => one[kind] > time))
   /**
@@ -93,14 +95,17 @@ export function watch() {
       if (shown) return shown.end - begins.findLast(([, , ready]) => ready < Math.max(...shows.map((kind) => shown[kind] ?? 0)))[1]
     }
   }
-  /** The times of all letters that were typed since an input. */
+  /**
+   * The keys of the text that was typed since an input: [the key, its time]. Return or Tab directly after a Korean syllable comes two
+   * times from the browser, and it is one key of the person.
+   */
   w.letters = (from) => {
     const times = []
     const inputs = w.inputs.slice(from)
     for (const [i, [kind, pressed, , key]] of inputs.entries()) {
-      if (kind !== 'keydown') continue
+      if (kind !== 'keydown' || twice(inputs, i)) continue
       let end = i + 1
-      while (end < inputs.length && inputs[end][0] !== 'keydown') end++
+      while (end < inputs.length && (inputs[end][0] !== 'keydown' || twice(inputs, end))) end++
       // The keyboard confirms a Korean syllable just before the next key. The page shows the syllable already, so nothing changes there.
       if (inputs[end - 1][0] === 'compositionend') {
         const confirmed = inputs.slice(i + 1, end).findLastIndex(([kind]) => kind === 'compositionupdate')
@@ -108,7 +113,7 @@ export function watch() {
       }
       // Tab only moves the caret to the next cell.
       const frame = frameAfter(key === 'Tab' ? ['page', 'caret'] : ['page'], inputs[end - 1][2])
-      times.push(frame ? frame.end - pressed : null)
+      times.push([key, frame ? frame.end - pressed : null])
     }
     return times
   }

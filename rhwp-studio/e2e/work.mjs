@@ -53,7 +53,7 @@ export async function testWork(...names) {
     for (const name of names) {
       const part = PARTS.find((one) => one.name === name);
       setTestCase(name);
-      const { me, page, errors, close } = await openEditor(browser, server, { url, scale: 1, pace: 30, settings: part.settings });
+      const { me, page, errors, close } = await openEditor(browser, server, { url, scale: 1, settings: part.settings });
       await page.waitForFunction(() => window.__wasm?.doc, { timeout: 60000 });
       await count(page);
       const most = { pages: 0, calls: 0 };

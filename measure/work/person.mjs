@@ -5,8 +5,11 @@ import { watch } from './watch.mjs'
 
 const MAC = process.platform === 'darwin'
 const wait = (ms) => new Promise((ready) => setTimeout(ready, ms))
-/** The time between two keys in ms. It is 130 words of five keys in a minute. */
-export const PACE = 92
+/** How fast the person types in all realistic work, in words of five keys in a minute. The tests and the script for HWP take it from here. */
+export const WORDS = 200
+/** The time between two keys in ms: at the normal speed, and for a text that a person types in a hurry. */
+export const PACE = 60000 / WORDS / 5
+export const FAST = 40
 const MODIFIERS = { alt: 1, control: 2, meta: 4, shift: 8 }
 const KEYS = { Enter: ['Enter', 13, '\r'], Tab: ['Tab', 9], Backspace: ['Backspace', 8], Delete: ['Delete', 46], Escape: ['Escape', 27], F3: ['F3', 114], F5: ['F5', 116],
   ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40], Home: ['Home', 36], End: ['End', 35],
@@ -81,7 +84,8 @@ export async function person(page, { seed = 7, pace = PACE, server } = {}) {
       await me.rest(600)
     },
     /** One key with its modifiers, for example `press('b', 'mod')`. `mod` is Command on a Mac and Control on another computer. */
-    press(key, ...held) {
+    press: (key, ...held) => me.send(key, held),
+    send(key, held, same = {}) {
       const modifiers = held.reduce((sum, one) => sum + MODIFIERS[one === 'mod' ? (MAC ? 'meta' : 'control') : one], 0)
       const letter = /^[a-z]$/i.test(key)
       const digit = /^[0-9]$/.test(key)
@@ -90,14 +94,21 @@ export async function person(page, { seed = 7, pace = PACE, server } = {}) {
       const command = held.includes('mod') && !held.includes('shift') && !held.includes('alt') && MAC ? COMMANDS[code] : undefined
       const shift = held.includes('shift') && letter ? key.toUpperCase() : key
       const event = { key: shift, code, windowsVirtualKeyCode: number, modifiers }
-      const down = cdp.send('Input.dispatchKeyEvent', { type: writes ? 'keyDown' : 'rawKeyDown', ...event, ...(writes ? { text, unmodifiedText: text } : {}), ...(command ? { commands: [command] } : {}) })
+      const down = cdp.send('Input.dispatchKeyEvent', { type: writes ? 'keyDown' : 'rawKeyDown', ...event, ...same, ...(writes ? { text, unmodifiedText: text } : {}), ...(command ? { commands: [command] } : {}) })
       const up = cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
       return Promise.all([down, up])
     },
+    /** If the person waits until a syllable is ready before Return or Tab. This is only for a program that does the key two times. */
+    confirms: false,
     async times(count, key, ...held) { for (let i = 0; i < count; i++) await me.press(key, ...held) },
     /** One step of `stepsOf`. */
     async stroke({ key, insert, commit, compose, back, silent }) {
       const sent = []
+      // Return or Tab directly after a Korean syllable. Chrome on a Mac sends the key before it confirms the syllable, and again after it. These
+      // events have the same time. Only the last key up is the one of the person.
+      const same = commit && KEYS[key]?.[0] === key && !me.confirms ? { timestamp: (performance.timeOrigin + performance.now()) / 1000 } : {}
+      const twice = (type, number) => same.timestamp && sent.push(cdp.send('Input.dispatchKeyEvent', { ...same, type, windowsVirtualKeyCode: number, key, code: key }))
+      twice('rawKeyDown', 229)
       if (insert) return cdp.send('Input.insertText', { text: `${commit ?? ''}${insert}` })
       if (commit !== undefined || compose !== undefined) {
         if (!silent && !key) sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', windowsVirtualKeyCode: 229, key: 'Process', code: back ? 'Backspace' : 'KeyA' }))
@@ -105,18 +116,19 @@ export async function person(page, { seed = 7, pace = PACE, server } = {}) {
         if (compose !== undefined) sent.push(cdp.send('Input.imeSetComposition', { text: compose, selectionStart: compose.length, selectionEnd: compose.length }))
         if (!silent && !key) sent.push(cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', windowsVirtualKeyCode: 229, key: 'Process', code: back ? 'Backspace' : 'KeyA' }))
       }
-      if (key) sent.push(me.press(key))
+      twice('keyUp', KEYS[key]?.[1])
+      if (key) sent.push(me.send(key, [], same))
       await Promise.all(sent)
     },
     /**
-     * Presses the keys for a text at the speed of a person: 130 words per minute if `each` is 92 ms. The pauses come from the fixed seed.
-     * It does not wait for the page. Gives how long the page already works on the oldest key.
+     * Presses the keys for a text at the speed of a person, with `each` ms for a key. The small pauses come from the fixed seed.
+     * Return is a key as all others, without a pause before it. It does not wait for the page. Gives how long the page already works on the oldest key.
      */
     async write(script, each = pace) {
       next = Math.max(next, performance.now() - each)
       for (const step of stepsOf(script)) {
-        // A person is a little irregular, and waits longer after a sentence.
-        next += each * (0.7 + 0.6 * random()) + (step.key === ' ' && random() < 0.06 ? each : 0)
+        // A person is a little irregular, and waits longer after some words. The average is `each`.
+        next += each * (0.69 + 0.6 * random()) + (step.key === ' ' && random() < 0.06 ? each : 0)
         const left = next - performance.now()
         if (left > 0) await wait(left)
         const key = { at: performance.now() }

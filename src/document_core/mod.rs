@@ -269,6 +269,8 @@ pub(crate) struct RenderNormalizationState {
     pub(crate) edits: queries::section_edits::SectionEdits,
     /// The sections where an edit of this session can have moved something. A new layout for other fonts is no edit.
     pub(crate) edited: std::collections::BTreeSet<usize>,
+    /// The heights of rows that a snapshot had, for the next layout. See [`DocumentCore::kept_rows_of`].
+    pub(crate) rows_of_snapshot: Vec<Vec<crate::model::edited_layout::KeptRows>>,
     pub(crate) restarts: queries::section_restart::SectionRestarts,
 }
 
@@ -282,6 +284,8 @@ struct DocumentSnapshot {
     loaded_unreferenced_bin_data: BinDataRetention,
     /// See `RenderNormalizationState::edited`.
     edited: std::collections::BTreeSet<usize>,
+    /// See [`DocumentCore::kept_rows_of`].
+    rows: Vec<Vec<crate::model::edited_layout::KeptRows>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

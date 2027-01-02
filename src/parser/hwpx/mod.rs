@@ -906,6 +906,11 @@ fn parse_hwpx_package(
             section_threads::thread_count(&mut reader, section_files)
         }
     });
+    use crate::model::edited_layout;
+    let edited_layouts = reader
+        .read_file_bytes_limited(edited_layout::HWPX_ENTRY, edited_layout::MAX_BYTES)
+        .map(|bytes| edited_layout::Sections::decode(&bytes))
+        .unwrap_or_default();
     let context = section_threads::SectionContext {
         ratio_alpha,
         default_para_shape_id,
@@ -922,6 +927,8 @@ fn parse_hwpx_package(
             let stored_xml_digest = hwp3_page_ownership
                 .as_ref()
                 .map(|_| crate::model::hwp3_page_ownership::digest(section_xml.as_bytes()));
+            let edited_digest = (!edited_layouts.is_empty())
+                .then(|| crate::model::line_seg_tags::section_digest(section_xml.as_bytes()));
             let section_xml =
                 canonicalize_bin_item_refs(&section_xml, &package_info.bin_data_items);
             let projected_xml = tracking_visibility.project(&section_xml)?;
@@ -937,13 +944,20 @@ fn parse_hwpx_package(
                     Vec::new()
                 });
             let parsed = section::parse_hwpx_section(&section_xml);
-            Ok((parsed, tracked, stored_xml_digest, master_page_refs))
+            Ok((
+                parsed,
+                tracked,
+                stored_xml_digest,
+                edited_digest,
+                master_page_refs,
+            ))
         },
     );
     let mut sections = Vec::new();
+    let mut edited_digests = Vec::new();
     for (section_idx, read) in read_sections.into_iter().enumerate() {
         let section_href = &section_files[section_idx];
-        let (parsed, tracked, stored_xml_digest, master_page_refs) = read?;
+        let (parsed, tracked, stored_xml_digest, edited_digest, master_page_refs) = read?;
         match parsed {
             Ok(mut section) => {
                 let can_restore_page_ownership = !tracked.text_left_out;
@@ -953,6 +967,9 @@ fn parse_hwpx_package(
                         (&hwp3_page_ownership, &stored_xml_digest)
                     {
                         ownership.restore_section(section_idx, xml_digest, &mut section);
+                    }
+                    if let Some(digest) = edited_digest {
+                        edited_digests.push((sections.len(), section_idx, digest));
                     }
                 }
                 let (master_page_hrefs, missing_master_page_refs) =
@@ -1206,6 +1223,12 @@ fn parse_hwpx_package(
     // 개체 번호는 autoNum 필드의 저장 캐시나 필드 개수가 아니라 실제 소유 개체의
     // numberingType과 순번에서 결정한다. 각주·쪽 번호의 별도 저장 계약은 유지한다.
     super::auto_numbers::assign_object_numbers(&mut doc);
+    // The other private parts know their tables by the heights of the file, so this part comes after them.
+    for (place, number, digest) in edited_digests {
+        if let Some(section) = doc.sections.get_mut(place) {
+            edited_layouts.restore(section, number, digest);
+        }
+    }
     Ok(doc)
 }
 

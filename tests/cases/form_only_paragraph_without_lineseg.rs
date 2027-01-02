@@ -5,6 +5,10 @@ use rhwp::model::control::{Control, FormObject, FormType};
 use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
 use rhwp::renderer::{hwpunit_to_px, DEFAULT_DPI};
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const KINDS: [(FormType, &str, u32); 5] = [
     (FormType::PushButton, "명령 단추", 1984),
     (FormType::CheckBox, "선택 상자", 1984),
@@ -56,7 +60,9 @@ fn document() -> DocumentCore {
 
 #[test]
 fn form_only_paragraph_draws_after_hwpx_reopen_without_lineseg() {
-    let core = DocumentCore::from_bytes(&document().export_hwpx_native().unwrap()).unwrap();
+    // Our own part of the file has the lines of the screen. Another program reads a file without lines.
+    let file = another_program::without_our_part(document().export_hwpx_native().unwrap());
+    let core = DocumentCore::from_bytes(&file).unwrap();
     let paras = &core.document().sections[0].paragraphs;
     assert!(
         (1..=KINDS.len()).all(|i| paras[i].line_segs.is_empty()),

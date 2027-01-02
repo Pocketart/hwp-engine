@@ -5591,7 +5591,7 @@ impl DocumentCore {
                         continue;
                     };
                     let key = super::super::TableTextReflowKey::from_table(table);
-                    if owners.contains(&key) {
+                    if let Some(reflow) = owners.reflow_of(&key) {
                         paths.insert(
                             crate::renderer::render_normalization::RenderPath {
                                 section_index,
@@ -5599,7 +5599,7 @@ impl DocumentCore {
                                 entries: Vec::new(),
                                 target_control_index: Some(control_index),
                             },
-                            owners.owns_body_shift(&key),
+                            reflow,
                         );
                     }
                 }
@@ -5613,7 +5613,7 @@ impl DocumentCore {
         paths: &super::super::table_reflow_owners::TableReflowSnapshot,
     ) {
         self.render_normalization.text_reflowed_tables.clear();
-        for (path, body_shift) in paths {
+        for (path, reflow) in paths {
             let Some(control_index) = path.target_control_index else {
                 continue;
             };
@@ -5626,11 +5626,7 @@ impl DocumentCore {
             {
                 let key = super::super::TableTextReflowKey::from_table(table);
                 let owners = &mut self.render_normalization.text_reflowed_tables;
-                if *body_shift {
-                    owners.insert_body_shift(key);
-                } else {
-                    owners.insert(key);
-                }
+                owners.insert_reflow(key, *reflow);
             }
         }
     }
@@ -6414,6 +6410,8 @@ impl DocumentCore {
             )?;
         }
         self.measured_sections.truncate(sec_count);
+        let rows = std::mem::take(&mut self.render_normalization.rows_of_snapshot);
+        self.give_kept_rows(rows);
         while self.dirty_paragraphs.len() < sec_count {
             storage.push(&mut self.dirty_paragraphs, None)?;
         }
@@ -6598,7 +6596,10 @@ impl DocumentCore {
                     storage,
                 )?;
                 measured
-            } else if !self.measured_sections[idx].fallback_paragraphs.is_empty() {
+            } else if !self.measured_sections[idx].fallback_paragraphs.is_empty()
+                // Only an opened file has tables without paragraphs here: see `restore_states_of_tables`.
+                || !self.measured_sections[idx].tables.is_empty()
+            {
                 let dirty_paras = self.paragraphs_to_measure(idx);
                 let column_def_sel = Self::find_initial_column_def(para_src);
                 let layout_sel =

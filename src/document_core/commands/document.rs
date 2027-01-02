@@ -24,7 +24,8 @@ use crate::document_core::{
 };
 use crate::error::HwpError;
 use crate::model::control::Control;
-use crate::model::document::Document;
+use crate::model::document::{Document, Section};
+use crate::model::edited_layout;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::shape::{Caption, DrawingObjAttr, ShapeObject};
 use crate::renderer::composer::{
@@ -361,6 +362,7 @@ impl DocumentCore {
         // [#4813] 손상 입력 DoS 방어 — 파싱 직후, compose/pagination/layout 이 저장
         // line_seg 를 소비하기 전에 물리적으로 불가능한 과다 line_seg 배열을 제거한다.
         Self::drop_corrupt_oversized_linesegs(&mut document);
+        let lines_of_screen = edited_layout::LinesOfScreen::of(&document);
         crate::renderer::equation::document_alignment::prepare(&mut document);
 
         // 저장 줄을 재조판하기 전에 물리 셀 프레임을 공통 모델에 복구한다.
@@ -635,8 +637,10 @@ impl DocumentCore {
         doc.refresh_stale_table_heights();
         doc.rebuild_embedded_exact_font_sources();
         doc.repair_reparsed_split_cell_cache();
+        lines_of_screen.put_back(&mut doc.document);
         doc.render_normalization.loaded_table_lines =
             loaded_table_lines::LoadedTableLines::of(&doc.document);
+        doc.restore_states_of_tables();
         doc.prepare_first_layout(storage).map_err(storage_error)?;
         if first_layout == FirstLayout::Waits {
             doc.first_layout_waits = true;
@@ -3335,6 +3339,7 @@ impl DocumentCore {
             && cache_updates.is_empty()
             && !has_hf_field_markers
             && !super::field_ends::has_ends_without_begin(&self.document)
+            && !self.has_state_of_screen()
         {
             return self
                 .with_edit_orphaned_bin_data_pruned(
@@ -3354,6 +3359,7 @@ impl DocumentCore {
         self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames(&mut snapshot);
+        self.keep_state_of_screen(&mut snapshot, false);
         // The markers for fields in a header or footer become controls. With markers, the paragraph of an HWP file is
         // damaged.
         super::header_footer_ops::lower_header_footer_field_markers(
@@ -3799,6 +3805,27 @@ impl DocumentCore {
         Ok(())
     }
 
+    /// The file needs the private part of `edited_layout`.
+    fn has_state_of_screen(&self) -> bool {
+        let sections = &self.document.sections;
+        !self.render_normalization.edited.is_empty()
+            || sections.iter().any(Section::opened_after_edit)
+            || sections.iter().any(Section::layout_edited)
+    }
+
+    fn keep_state_of_screen(&self, copy: &mut Document, hwpx: bool) {
+        let edited = &self.render_normalization.edited;
+        let states = self.states_of_tables();
+        // The next edit gives these lines their places. The pages do not use the old ones.
+        let settled = self.pending_cell_format_vpos.then(|| {
+            let mut settled = self.document.clone();
+            Self::settle_cell_format_vpos(&mut settled, &self.styles, self.dpi);
+            settled
+        });
+        let screen = settled.as_ref().unwrap_or(&self.document);
+        edited_layout::keep_state_of_screen(screen, copy, edited, hwpx, states);
+    }
+
     pub fn prepare_hwp_export_snapshot(&self) -> HwpExportSnapshot<'_> {
         match self.try_prepare_hwp_export_snapshot(&crate::storage::Unbounded) {
             Ok(snapshot) => snapshot,
@@ -3826,7 +3853,8 @@ impl DocumentCore {
             && !super::header_footer_ops::has_header_footer_field_markers(&self.document)
             && !self.needs_bin_data_pruning(&self.document, true)
             && Self::doc_info_raw_cache_is_valid(&self.document)
-            && !super::field_ends::has_ends_without_begin(&self.document);
+            && !super::field_ends::has_ends_without_begin(&self.document)
+            && !self.has_state_of_screen();
         if unchanged {
             return Ok(HwpExportSnapshot {
                 document: Cow::Borrowed(&self.document),
@@ -3841,6 +3869,7 @@ impl DocumentCore {
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames_with_storage(&mut snapshot, true, storage)?;
         let _report = try_convert_if_hwpx_source(&mut snapshot, self.source_format, storage)?;
+        self.keep_state_of_screen(&mut snapshot, false);
         super::header_footer_ops::lower_header_footer_field_markers(
             &mut snapshot,
             &self.file_name,
@@ -4089,6 +4118,7 @@ impl DocumentCore {
             }
             self.write_word_compatibility_rows(&mut doc);
             Self::materialize_hwp5_missing_linesegs_for_hwpx_export(&mut doc);
+            self.keep_state_of_screen(&mut doc, true);
             lower_markers(&mut doc);
             Cow::Owned(doc)
         } else if hwp3_origin
@@ -4109,6 +4139,7 @@ impl DocumentCore {
                 false,
                 &crate::storage::Unbounded,
             );
+            self.keep_state_of_screen(&mut doc, true);
             crate::model::first_version_margins::mark_hwpx(&mut doc);
             if hwp3_origin {
                 Self::push_hwp3_origin_marker(&mut doc);
@@ -4120,6 +4151,7 @@ impl DocumentCore {
             || !nested_starts.is_empty()
             || !cache_updates.is_empty()
             || !self.render_normalization.text_reflowed_tables.is_empty()
+            || self.has_state_of_screen()
         {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
@@ -4132,6 +4164,7 @@ impl DocumentCore {
                 false,
                 &crate::storage::Unbounded,
             );
+            self.keep_state_of_screen(&mut doc, true);
             Cow::Owned(doc)
         } else {
             Cow::Borrowed(&self.document)
@@ -4750,6 +4783,9 @@ impl DocumentCore {
             text_reflowed_tables: self.text_reflowed_table_paths_for_snapshot(),
             loaded_unreferenced_bin_data: self.loaded_unreferenced_bin_data.clone(),
             edited: self.render_normalization.edited.clone(),
+            rows: (0..self.document.sections.len())
+                .map(|section| self.kept_rows_of(section))
+                .collect(),
         });
         crate::diagnostics::perf_counters::record_document_snapshot();
         // The oldest snapshot goes away. The editor reads this limit with `snapshotCapacity()`.
@@ -4790,6 +4826,7 @@ impl DocumentCore {
         let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
         let edited = snapshot.edited.clone();
+        self.render_normalization.rows_of_snapshot = snapshot.rows.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
         if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
@@ -4827,6 +4864,7 @@ impl DocumentCore {
         let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
         let edited = snapshot.edited.clone();
+        self.render_normalization.rows_of_snapshot = snapshot.rows.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
         if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {

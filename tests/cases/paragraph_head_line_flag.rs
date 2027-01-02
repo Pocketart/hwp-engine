@@ -21,6 +21,10 @@ use rhwp::document_core::DocumentCore;
 use rhwp::model::paragraph::{LineSeg, Paragraph};
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const FIXTURE: &str = "tests/fixtures/paragraph_head/hancom-heads.hwpx";
 const LONG: &str = "Alpha bullet paragraph with enough words to wrap across several lines of the page so that we can see how the line flags look on the second and third lines of one paragraph.";
 
@@ -44,17 +48,12 @@ fn assert_head_lines(para: &Paragraph, head: bool, label: &str) {
     assert_eq!(flags, expected, "{label}");
 }
 
-/// 문서와 그 HWP·HWPX 저장본을 다시 연 문서를 함께 돌려준다.
+/// The saved files in both formats, as another program reads them.
 fn saved(doc: &HwpDocument) -> Vec<(&'static str, DocumentCore)> {
+    let open = |file| DocumentCore::from_bytes(&another_program::without_our_part(file)).unwrap();
     vec![
-        (
-            "hwp",
-            DocumentCore::from_bytes(&doc.export_hwp_native().unwrap()).unwrap(),
-        ),
-        (
-            "hwpx",
-            DocumentCore::from_bytes(&doc.export_hwpx_native().unwrap()).unwrap(),
-        ),
+        ("hwp", open(doc.export_hwp_native().unwrap())),
+        ("hwpx", open(doc.export_hwpx_native().unwrap())),
     ]
 }
 

@@ -33,6 +33,7 @@
 use crate::document_core::table_reflow_owners::TableReflowSnapshot;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
+use crate::model::edited_layout::KeptRows;
 use crate::model::event::DocumentEvent;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::raw_provenance::SectionSeal;
@@ -75,6 +76,8 @@ pub struct DeleteFragment {
     pub(crate) text_reflowed_table_paths: TableReflowSnapshot,
     /// The section had an edit before.
     edited: bool,
+    /// The heights of its rows then.
+    rows: Vec<KeptRows>,
 }
 
 impl DocumentCore {
@@ -135,6 +138,7 @@ impl DocumentCore {
             ),
             text_reflowed_table_paths,
             edited: self.render_normalization.edited.contains(&section_idx),
+            rows: self.kept_rows_of(section_idx),
         };
 
         let id = self.next_fragment_id;
@@ -221,6 +225,12 @@ impl DocumentCore {
         // 여기서 recalculate_section_vpos 를 다시 돌리지 않는다 — 원본 캐시 좌표가
         // 이미 조각으로 복원됐으므로 재계산은 오히려 바이트를 어긋나게 한다.
         self.count_objects(frag.section_idx);
+        let rows = |section| match section == frag.section_idx {
+            true => frag.rows.clone(),
+            false => self.kept_rows_of(section),
+        };
+        let rows = (0..self.document.sections.len()).map(rows).collect();
+        self.render_normalization.rows_of_snapshot = rows;
         self.restores_snapshot = true;
         self.rebuild_derived_state();
         self.restores_snapshot = false;

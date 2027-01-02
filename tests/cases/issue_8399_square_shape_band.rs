@@ -33,6 +33,10 @@ use std::path::Path;
 use rhwp::document_core::DocumentCore;
 use rhwp::renderer::render_tree::{BoundingBox, RenderNode, RenderNodeType};
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const GROUP: &str = "가나다라마바사아자차카타파하 거너더러머버서어저처커터퍼허 고노도로모보소오조초코토포호 구누두루무부수우주추쿠투푸후 그느드르므브스으즈츠크트프흐 기니디리미비시이지치키티피히 ";
 const SHORT: &str = "앞 글 뒤 글";
 const BOX_W: u32 = 17008;
@@ -137,7 +141,8 @@ fn reopen_hwp(core: &DocumentCore) -> DocumentCore {
 }
 
 fn reopen_hwpx(core: &DocumentCore) -> DocumentCore {
-    DocumentCore::from_bytes(&core.export_hwpx_native().expect("hwpx")).expect("hwpx reopen")
+    let file = another_program::without_our_part(core.export_hwpx_native().expect("hwpx"));
+    DocumentCore::from_bytes(&file).expect("hwpx reopen")
 }
 
 /// 편집 직후·HWP 저장본·HWPX 저장본이 모두 한/글 줄 기록을 낸다.

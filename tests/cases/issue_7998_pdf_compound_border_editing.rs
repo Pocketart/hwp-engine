@@ -7,6 +7,13 @@ use rhwp::{
 };
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load(key: &str) -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &fs::read(
@@ -209,24 +216,24 @@ fn both_formats_keep_editing_roles_and_commands_undo_after_text_inverse() {
         ("compound-alpha", "left"),
     ] {
         let mut c = load(key);
-        let original = c.export_hwpx_native().unwrap();
+        let original = saved(&c);
         let r = apply(&mut c, action);
         assert!(r["borderPaintUndoId"].is_number());
-        let changed = c.export_hwpx_native().unwrap();
+        let changed = saved(&c);
         for bytes in [
             c.export_hwp_with_adapter_snapshot().unwrap(),
-            changed.clone(),
+            c.export_hwpx_native().unwrap(),
         ] {
             let mut n = DocumentCore::from_bytes(&bytes).unwrap();
             assert_eq!(
                 border_paint::encode(n.document()).unwrap(),
                 border_paint::encode(c.document()).unwrap()
             );
-            let old = n.export_hwpx_native().unwrap();
+            let old = saved(&n);
             let r = apply(&mut n, "top");
             if r["borderPaintUndoId"].is_number() {
                 undo(&mut n, &r);
-                assert_eq!(n.export_hwpx_native().unwrap(), old);
+                assert_eq!(saved(&n), old);
             }
         }
         let ci = root(&c).0;
@@ -234,9 +241,9 @@ fn both_formats_keep_editing_roles_and_commands_undo_after_text_inverse() {
             .unwrap();
         c.delete_text_in_cell_native(0, 0, ci, 0, 0, 0, 1).unwrap();
         undo(&mut c, &r);
-        assert_eq!(c.export_hwpx_native().unwrap(), original);
+        assert_eq!(saved(&c), original);
         let r = apply(&mut c, action);
-        assert_eq!(c.export_hwpx_native().unwrap(), changed);
+        assert_eq!(saved(&c), changed);
         undo(&mut c, &r);
     }
 }

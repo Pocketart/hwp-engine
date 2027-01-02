@@ -3903,13 +3903,22 @@ impl DocumentCore {
 
     /// [#6639] 각 셀을 한 번 순회한다. 저장 RowBreak 원점은 유지하고 변경된 조각만 갱신한다.
     pub(crate) fn flush_cell_format_vpos(&mut self) {
-        use crate::model::identity::walk::{walk, Node};
-
         if !std::mem::take(&mut self.pending_cell_format_vpos) {
             return;
         }
-        let is_hwp3_variant = self.document.layout_profile().hwp3_layout();
-        for section in &mut self.document.sections {
+        Self::settle_cell_format_vpos(&mut self.document, &self.styles, self.dpi);
+    }
+
+    /// Gives the lines in cells their places after a format, in the document or in a copy of it.
+    pub(crate) fn settle_cell_format_vpos(
+        document: &mut Document,
+        styles: &ResolvedStyleSet,
+        dpi: f64,
+    ) {
+        use crate::model::identity::walk::{walk, Node};
+
+        let is_hwp3_variant = document.layout_profile().hwp3_layout();
+        for section in &mut document.sections {
             walk(&mut section.paragraphs, |node| {
                 let Node::Paragraphs(paragraphs) = node else {
                     return Ok(());
@@ -3942,8 +3951,8 @@ impl DocumentCore {
                             fragment,
                             first,
                             fragment.len(),
-                            &self.styles,
-                            self.dpi,
+                            styles,
+                            dpi,
                             is_hwp3_variant,
                         );
                     }

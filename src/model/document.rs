@@ -580,6 +580,9 @@ impl Document {
     /// `hwp5_stored_pagination_layout`으로 별도 호환 계약을 적용한다.
     pub fn layout_profile(&self) -> crate::model::provenance::LayoutCompatibilityProfile {
         use crate::model::provenance::SourceFormat;
+        if let Some(rules) = self.rules_of_screen() {
+            return rules.with_session_edited(self.session_edited(rules));
+        }
         let hwp5_container = self.provenance.format == SourceFormat::Hwp5;
         let hwp5_origin_hwpx = self.hwpx_aux_entry(HWP5_ORIGIN_HWPX_MARKER_PATH).is_some();
         // 원본 HWP3→HWPX 는 hwp3-origin 마커만 있다. lineage 만으로 hwp3_layout
@@ -593,7 +596,7 @@ impl Document {
             && !hwp5_origin_hwpx;
         // HWP5-origin HWPX는 같은 HWP5 문단 단위를 보존한다. 컨테이너 변경만으로
         // HWP3 전용 본문 높이·저장 줄·문단 간격 분기를 다시 켜지 않는다.
-        crate::model::provenance::LayoutCompatibilityProfile::new(
+        let rules = crate::model::provenance::LayoutCompatibilityProfile::new(
             self.provenance.hwp3_lineage
                 && !native_hwp3_hwpx
                 && !hwp5_container
@@ -617,18 +620,19 @@ impl Document {
         .with_hwp3_password_layout(
             self.provenance.format == SourceFormat::Hwp3 && self.header.encrypted,
         )
-        .with_stored_rows_before_hancom_2020(self.provenance.stored_rows_before_hancom_2020)
-        // native HWP5 는 로드 시 raw_stream 을 보유한 섹션을 raw_provenance 로
-        // 봉인한다(파서 seal_body_raw_provenance). 편집 명령은 raw_stream 만
-        // None 으로 지우고 봉인은 남기므로, "봉인은 있는데 raw_stream 이 사라짐"
-        // = 이 세션의 문서 변조 신호다. 합성·신규 문서(Document::default 직접
-        // 구성)는 봉인 자체가 없어 편집이 아니어도 raw_stream 이 없으므로,
-        // raw_stream 부재만으로 판정하면 오탐이다(오라클 미편집인데 편집 게이트
-        // 발동). 봉인 존재를 함께 요구해 실제 로드된 문서의 편집만 잡는다.
-        .with_session_edited(
-            self.provenance.format == SourceFormat::Hwp5
-                && self.sections.iter().any(Section::layout_edited),
-        )
+        .with_stored_rows_before_hancom_2020(self.provenance.stored_rows_before_hancom_2020);
+        rules.with_session_edited(self.session_edited(rules))
+    }
+
+    /// The opening seals each section that has a `raw_stream`. An edit removes only the stream and keeps the seal. So a
+    /// seal without a stream says that this section was edited. A new document has no seal, and no stream either. A HWPX
+    /// document has these rules only if it comes from an edited HWP document.
+    fn session_edited(&self, rules: crate::model::provenance::LayoutCompatibilityProfile) -> bool {
+        let of_hwp = rules.hwp5_container() || rules.hwp5_origin_hwpx();
+        let mut sections = self.sections.iter();
+        sections.any(|section| {
+            of_hwp && section.layout_edited() || section.opened_without_saved_rules()
+        })
     }
 
     /// The layout rules for one section. An edit in a different section does not change them.

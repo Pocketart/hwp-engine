@@ -11,6 +11,10 @@ use rhwp::model::control::Control;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const TEXT: &str = "가\t나다 ABC";
 
 #[derive(Clone, Copy, Debug)]
@@ -136,7 +140,8 @@ fn unresolved_tab_does_not_publish_a_stored_line_cache() {
         (Format::Hwp, doc.export_hwp().unwrap()),
         (Format::Hwpx, doc.export_hwpx().unwrap()),
     ] {
-        let saved = rhwp::parser::parse_document(&bytes).unwrap();
+        let saved = another_program::without_our_part(bytes);
+        let saved = rhwp::parser::parse_document(&saved).unwrap();
         let para = &saved.sections[0].paragraphs[0];
         assert_eq!(para.text, "\tA", "{format:?} 탭과 뒤 글자 보존");
         if !para.line_segs.is_empty() {

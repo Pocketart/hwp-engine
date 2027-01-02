@@ -3,7 +3,7 @@
 use super::{diff_documents, IrDiff};
 use crate::model::{
     control::Control,
-    document::Document,
+    document::{Document, Section},
     paragraph::{LineSeg, Paragraph},
     shape::{Caption, ShapeObject},
 };
@@ -24,23 +24,24 @@ enum LinePolicy {
 fn diff_projected(expected: &Document, actual: &Document, policy: LinePolicy) -> IrDiff {
     let mut expected = expected.clone();
     let mut actual = actual.clone();
-    for document in [&mut expected, &mut actual] {
-        for section in &mut document.sections {
-            policy.body(&mut section.paragraphs);
-            for master in &mut section.section_def.master_pages {
-                policy.nested(&mut master.paragraphs);
-            }
-        }
+    policy.document(&mut expected);
+    policy.document(&mut actual);
+    if actual.sections.iter().any(Section::opened_after_edit) {
+        expected.restore_state_as_in(&actual);
+        policy.document(&mut expected);
     }
     diff_documents(&expected, &actual)
 }
 
-/// [#8310] HWP 저장 자기검증 — 다시 연 저장본이 원본 HWPX 의 저장 줄 계약을 지닌 변환본
-/// (`Document::hwpx_origin_keeps_source_lines`)일 때만 HWPX 와 같은 줄 캐시 계약으로 비교한다.
-/// 그 밖의 HWP 저장은 종전대로 `diff_documents` 로 엄격하게 비교한다.
+/// The check after a save as HWP. If the opened file has the line contract of its HWPX source
+/// (`Document::hwpx_origin_keeps_source_lines`), it compares the lines as HWPX does. It compares all other files strictly.
 pub fn diff_exported_hwp_documents(expected: &Document, actual: &Document) -> IrDiff {
     if actual.hwpx_origin_keeps_source_lines() {
         diff_projected(expected, actual, LinePolicy::Hwp)
+    } else if actual.sections.iter().any(Section::opened_after_edit) {
+        let mut expected = expected.clone();
+        expected.restore_state_as_in(actual);
+        diff_documents(&expected, actual)
     } else {
         diff_documents(expected, actual)
     }
@@ -57,6 +58,15 @@ pub(crate) fn project_body_paragraphs(paragraphs: &mut [Paragraph]) {
 }
 
 impl LinePolicy {
+    fn document(self, document: &mut Document) {
+        for section in &mut document.sections {
+            self.body(&mut section.paragraphs);
+            for master in &mut section.section_def.master_pages {
+                self.nested(&mut master.paragraphs);
+            }
+        }
+    }
+
     fn nested(self, paragraphs: &mut [Paragraph]) {
         self.project(paragraphs, false);
     }

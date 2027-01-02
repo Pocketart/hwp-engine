@@ -61,6 +61,12 @@ impl DocumentCore {
             return candidates;
         }
         for (section, content) in self.document.sections.iter().enumerate() {
+            let state =
+                (content.raw_provenance.as_ref()).and_then(|seal| seal.state_of_screen.as_ref());
+            if state.is_some() && !self.render_normalization.edited.contains(&section) {
+                // The file says which lines the screen had, and no edit came after it.
+                continue;
+            }
             let changed = (self.dirty_paragraphs.get(section)).and_then(|dirty| dirty.as_deref());
             let measured = changed.and(self.measured_sections.get(section));
             for (para, paragraph) in content.paragraphs.iter().enumerate() {

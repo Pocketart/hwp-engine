@@ -29,6 +29,10 @@ use rhwp::document_core::DocumentCore;
 use rhwp::model::control::Control;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const SAMPLE: &str = "samples/footnote-01.hwp";
 const TYPED: &str = "표안한글";
 const TOLERANCE: f64 = 0.5;
@@ -268,7 +272,10 @@ fn page_that_takes_the_pushed_paragraph_survives_save() {
     assert_same_pages(&hwp, &typed, limit, "HWP 다시 열기");
     let hwpx = open(&doc.export_hwpx_native().expect("HWPX 저장"));
     assert_same_pages(&hwpx, &typed, limit, "HWPX 다시 열기");
-    let paragraphs = &hwp.document().sections[0].paragraphs;
+    let file = doc.export_hwp_native().expect("HWP 저장");
+    let other = open(&another_program::without_our_part(file));
+    assert_same_pages(&other, &typed, limit, "another program");
+    let paragraphs = &other.document().sections[0].paragraphs;
     let previous_end = paragraphs[last - 1]
         .line_segs
         .last()

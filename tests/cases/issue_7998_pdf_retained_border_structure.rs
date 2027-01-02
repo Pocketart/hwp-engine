@@ -4,6 +4,13 @@ use rhwp::{
     parser::pdf::PdfImportOptions,
     DocumentCore,
 };
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load() -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &std::fs::read(
@@ -312,19 +319,19 @@ fn explicit_shared_side_edit_removes_only_its_two_halves_after_both_saves() {
 fn snapshot_restore_keeps_original_paint_and_captured_edit_after_text_inverse() {
     for mode in 0..6 {
         let mut c = load();
-        let original = c.export_hwpx_native().unwrap();
+        let original = saved(&c);
         let before = c.save_snapshot_native();
         apply(&mut c, mode).unwrap();
         let after = c.save_snapshot_native();
-        let edited = c.export_hwpx_native().unwrap();
+        let edited = saved(&c);
         let ci = root(&c).0;
         c.insert_text_in_cell_native(0, 0, ci, 0, 0, 0, "X")
             .unwrap();
         c.delete_text_in_cell_native(0, 0, ci, 0, 0, 0, 1).unwrap();
         c.restore_snapshot_native(before).unwrap();
-        assert_eq!(c.export_hwpx_native().unwrap(), original);
+        assert_eq!(saved(&c), original);
         c.restore_snapshot_native(after).unwrap();
-        assert_eq!(c.export_hwpx_native().unwrap(), edited);
+        assert_eq!(saved(&c), edited);
         owned_bands(&c);
     }
 }
@@ -332,11 +339,11 @@ fn snapshot_restore_keeps_original_paint_and_captured_edit_after_text_inverse() 
 #[test]
 fn invalid_structural_indices_reject_atomically() {
     let mut c = load();
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let ci = root(&c).0;
     assert!(c.insert_table_row_native(0, 0, ci, 99, false).is_err());
     assert!(c.delete_table_column_native(0, 0, ci, 99).is_err());
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 
 #[test]
@@ -379,9 +386,9 @@ fn non_cell_frame_paint_does_not_authorize_cell_frame_rewriting() {
             }
         }
         c.set_document(d);
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         assert!(c.insert_table_row_native(0, 0, ci, 0, true).is_err());
-        assert_eq!(c.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&c), before);
     }
 }
 
@@ -566,7 +573,7 @@ fn unrelated_png_is_not_consumed_by_an_ink_order_proof() {
             .controls
             .push(Control::Picture(p));
         c.set_document(d);
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         let result = apply(&mut c, 1);
         if effect == 0 {
             result.unwrap();
@@ -585,7 +592,7 @@ fn unrelated_png_is_not_consumed_by_an_ink_order_proof() {
                 result.is_err(),
                 "sharing an image resource is not permission to move modified ink"
             );
-            assert_eq!(c.export_hwpx_native().unwrap(), before);
+            assert_eq!(saved(&c), before);
         }
     }
 }
@@ -730,7 +737,7 @@ fn parallel_line_pens_survive_structural_edits_and_both_saves() {
                     .collect::<Vec<_>>()
             };
             let expected_child_geometry = geometry(&c);
-            let source = c.export_hwpx_native().unwrap();
+            let source = saved(&c);
             let snapshot = c.save_snapshot_native();
             apply(&mut c, mode).unwrap();
             owned_bands(&c);
@@ -789,7 +796,7 @@ fn parallel_line_pens_survive_structural_edits_and_both_saves() {
                 }
             }
             c.restore_snapshot_native(snapshot).unwrap();
-            assert_eq!(c.export_hwpx_native().unwrap(), source);
+            assert_eq!(saved(&c), source);
         }
     }
 }
@@ -799,9 +806,9 @@ fn within_cell_side_pen_changes_reject_atomically() {
     for source in ["within-cell-vertical", "within-cell-horizontal"] {
         for mode in 0..6 {
             let mut c = load_other(source);
-            let before = c.export_hwpx_native().unwrap();
+            let before = saved(&c);
             assert!(apply(&mut c, mode).is_err());
-            assert_eq!(c.export_hwpx_native().unwrap(), before);
+            assert_eq!(saved(&c), before);
         }
     }
 }
@@ -868,7 +875,7 @@ fn conflicting_axis_inherits_actual_template_and_preserves_losing_style_in_both_
                 "nonuniform-horizontal"
             });
             let ci = root(&c).0;
-            let original = c.export_hwpx_native().unwrap();
+            let original = saved(&c);
             let snapshot = c.save_snapshot_native();
             let child_before = child(&c);
             let source_text: Vec<_> = root(&c)
@@ -1027,7 +1034,7 @@ fn conflicting_axis_inherits_actual_template_and_preserves_losing_style_in_both_
                 }
             }
             c.restore_snapshot_native(snapshot).unwrap();
-            assert_eq!(c.export_hwpx_native().unwrap(), original);
+            assert_eq!(saved(&c), original);
         }
     }
 }
@@ -1342,7 +1349,7 @@ fn cell_interval_pens_survive_insertion_deletion_saves_and_repeated_edits() {
             let mut c = load_other(source);
             let source_child = child(&c);
             let expected_text = interval_expected_texts(&c, op);
-            let source_hwpx = c.export_hwpx_native().unwrap();
+            let source_hwpx = saved(&c);
             let snapshot = c.save_snapshot_native();
             let expected = interval_expected(&interval_oracle(kind), op);
             interval_apply(&mut c, op);
@@ -1382,7 +1389,7 @@ fn cell_interval_pens_survive_insertion_deletion_saves_and_repeated_edits() {
                 }
             }
             c.restore_snapshot_native(snapshot).unwrap();
-            assert_eq!(c.export_hwpx_native().unwrap(), source_hwpx);
+            assert_eq!(saved(&c), source_hwpx);
         }
     }
 }
@@ -1408,7 +1415,7 @@ fn saved_interval_conflict_recovers_the_original_cells_own_outer_pen() {
         ] {
             let mut n = DocumentCore::from_bytes(&bytes).unwrap();
             let before = n.save_snapshot_native();
-            let edited = n.export_hwpx_native().unwrap();
+            let edited = saved(&n);
             let ci = root(&n).0;
             if column {
                 n.delete_table_column_native(0, 0, ci, 0)
@@ -1420,7 +1427,7 @@ fn saved_interval_conflict_recovers_the_original_cells_own_outer_pen() {
             interval_check_texts(&n, &original_text);
             assert_eq!(nested_table(&n).cells.len(), 4);
             n.restore_snapshot_native(before).unwrap();
-            assert_eq!(n.export_hwpx_native().unwrap(), edited);
+            assert_eq!(saved(&n), edited);
         }
     }
 }
@@ -1471,7 +1478,7 @@ fn one_by_one_retained_split_remains_a_noop() {
     for range in [false, true] {
         let mut c = load();
         let ci = root(&c).0;
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         let render = c.render_page_svg_native(0).unwrap();
         if range {
             c.split_table_cells_in_range_native(0, 0, ci, 0, 0, 1, 1, 1, 1, false)
@@ -1480,7 +1487,7 @@ fn one_by_one_retained_split_remains_a_noop() {
             c.split_table_cell_into_native(0, 0, ci, 0, 0, 1, 1, false, true)
                 .unwrap();
         }
-        assert_eq!(c.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&c), before);
         assert_eq!(c.render_page_svg_native(0).unwrap(), render);
     }
 }

@@ -13,6 +13,10 @@ use rhwp::model::control::Control;
 use rhwp::model::table::Table;
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const COLS: u32 = 2;
 
 fn first_table(doc: &HwpDocument) -> (u32, u32, &Table) {
@@ -113,11 +117,17 @@ fn smaller_text_keeps_the_rows_in_place_after_saving_twice() {
     }
 }
 
+/// The file says the height for all programs. The screen keeps the old height until the next edit of the table.
+fn as_another_program(doc: &HwpDocument) -> HwpDocument {
+    let file = another_program::without_our_part(doc.export_hwpx().unwrap());
+    HwpDocument::new(&file).unwrap()
+}
+
 #[test]
 fn saving_writes_the_drawn_height_without_touching_the_open_document() {
     let doc = filled_table(10, 800);
     let before = first_table(&doc).2.common.height;
-    let reopened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
+    let reopened = as_another_program(&doc);
     let saved = first_table(&reopened).2;
     // 칸 안 여백 141 + 글줄 800 + 여백 141
     assert!(
@@ -137,7 +147,7 @@ fn saving_writes_the_drawn_height_without_touching_the_open_document() {
 fn default_and_larger_text_keep_their_height_rule() {
     for font_size in [1000, 1200] {
         let doc = filled_table(10, font_size);
-        let reopened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
+        let reopened = as_another_program(&doc);
         let height = first_table(&reopened).2.common.height;
         assert!(height.abs_diff(10 * (font_size + 282)) <= 10, "{height}");
     }
@@ -152,7 +162,7 @@ fn row_heights_the_user_chose_are_kept() {
             .unwrap();
     }
     let expected = text_rows(&doc);
-    let reopened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
+    let reopened = as_another_program(&doc);
     let saved = first_table(&reopened).2.common.height;
     assert!(saved.abs_diff(10 * 4000) <= 10, "{saved}");
     assert_same_rows(&reopened, &expected, "직접 정한 행 높이");

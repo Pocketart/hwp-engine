@@ -18,15 +18,18 @@ const SAMPLE: &str = "samples/2025년 기부·답례품 실적 지자체 보고�
 /// 13쪽 「(11) 기부 접수창구별 …」 표(구역 0, 문단 117, 16줄 × 7칸).
 /// (2,0) 칸은 2~4줄 3줄 병합, (5,0) 칸은 5~14줄 10줄 병합이다.
 const TABLE_PARA: usize = 117;
-// 한컴 Print의 쪽 번호와 구역 0의 (문단, 컨트롤) 인덱스.
+// The page on the screen, and the paragraph and the control of section 0. After the twelve rows are deleted, the pages are
+// full again. So the document has one page less than Hancom's print of a file with the page starts of the time before.
 const TARGET_PICTURES: [(u32, usize, usize); 6] = [
     (8, 57, 1),
     (13, 111, 1),
-    (14, 119, 0),
-    (18, 149, 1),
-    (19, 158, 1),
-    (20, 164, 1),
+    (13, 119, 0),
+    (17, 149, 1),
+    (18, 158, 1),
+    (19, 164, 1),
 ];
+/// These pictures start a page. The other ones have a table above them.
+const AT_COLUMN_START: [usize; 4] = [57, 111, 158, 164];
 
 fn load_sample() -> DocumentCore {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(SAMPLE);
@@ -108,14 +111,14 @@ fn assert_resaved_hwpx_layout(core: &DocumentCore) {
     );
 
     let page_count = core.page_count();
-    assert_eq!(page_count, 30, "한컴 2020 Print와 같은 전체 쪽수");
+    assert_eq!(page_count, 29, "the pages of the screen");
     let mut found = Vec::new();
     for page in 1..=page_count {
         let tree = core.build_page_render_tree(page - 1).expect("쪽 배치");
         // 기존 단 상단 검사는 표와 같은 문단에서 표 뒤(컨트롤 1)로 이어지는 그림에 적용한다.
         if let Some(&(_, para, _)) = TARGET_PICTURES
             .iter()
-            .find(|&&(p, _, ctrl)| p == page && ctrl == 1)
+            .find(|&&(p, para, _)| p == page && AT_COLUMN_START.contains(&para))
         {
             assert_picture_at_column_start(&tree, page, para, 1);
         }
@@ -143,6 +146,7 @@ fn assert_resaved_hwpx_layout(core: &DocumentCore) {
             }
         }
     }
+    found.sort_by_key(|&(page, para, _)| (page, para));
     assert_eq!(found, TARGET_PICTURES, "대상 그림의 쪽 소속·중복·누락");
 }
 
@@ -191,7 +195,7 @@ fn deleting_spanned_rows_shrinks_merged_cell_and_survives_resave() {
     assert_shrunk_table(&reopened, want, origin);
     for (page, para, ctrl) in TARGET_PICTURES
         .into_iter()
-        .filter(|&(_, _, ctrl)| ctrl == 1)
+        .filter(|&(_, para, _)| AT_COLUMN_START.contains(&para))
     {
         let tree = reopened.build_page_render_tree(page - 1).expect("쪽 배치");
         assert_picture_at_column_start(&tree, page, para, ctrl);

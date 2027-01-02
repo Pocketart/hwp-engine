@@ -1031,8 +1031,10 @@ pub struct RowsOfMeasure {
     pub version: u32,
     /// The heights for the content before a command and after it. An undo needs them again.
     pub others: Vec<RowsBaseline>,
+    /// A row is higher than its content, because it has its height from the opening of the document.
+    pub kept_height: bool,
 }
-crate::storage::clone_fields!(RowsOfMeasure, {version, others});
+crate::storage::clone_fields!(RowsOfMeasure, {version, others, kept_height});
 
 /// The lowest heights of the rows for one version of their content.
 #[derive(Debug, Clone)]
@@ -1043,8 +1045,8 @@ pub struct RowsBaseline {
 }
 crate::storage::clone_fields!(RowsBaseline, {version, heights, declared});
 
-/// 표의 측정된 높이 정보
-#[derive(Debug, Clone)]
+/// The measured heights of a table.
+#[derive(Debug, Clone, Default)]
 pub struct MeasuredTable {
     /// 문단 인덱스
     pub para_index: usize,
@@ -2143,7 +2145,7 @@ crate::storage::clone_fields!(MeasuredCell, {row, col, row_span, padding_top, pa
 /// `DocumentCore::paginate_pass` 가 `TypesetEngine::typeset_section_with_variant` 에
 /// 넘기는 것이 `measured.tables` 뿐이고, 문단 높이는 `TypesetEngine::format_paragraph`
 /// 가 자기 안에서 다시 만든다.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct MeasuredSection {
     /// 문단별 측정 정보 — **프로덕션 페이지네이션은 읽지 않는다**(#4605).
     ///
@@ -7329,7 +7331,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
             baseline_declared_row_heights,
             rows: RowsOfMeasure {
                 version: table.rows_version,
-                others: Vec::new(),
+                ..RowsOfMeasure::default()
             },
             row_frame_heights,
             fragment_block_frames: Vec::new(),
@@ -7430,6 +7432,7 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
                 changed = true;
             }
         }
+        mt.rows.kept_height = changed;
         if !changed {
             return Ok(());
         }

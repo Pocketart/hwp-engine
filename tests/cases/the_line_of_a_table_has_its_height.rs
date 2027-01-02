@@ -7,6 +7,10 @@ use rhwp::model::document::Document;
 use rhwp::model::paragraph::Paragraph;
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 /// Hancom's program rounds the height of each line and each row.
 const ROUNDING: i32 = 20;
 
@@ -110,7 +114,7 @@ fn fill_tables(doc: &mut HwpDocument) -> usize {
 
 /// What another program reads from the file.
 fn document_of(bytes: Vec<u8>) -> Document {
-    rhwp::parser::parse_document(&bytes).unwrap()
+    rhwp::parser::parse_document(&another_program::without_our_part(bytes)).unwrap()
 }
 
 #[test]

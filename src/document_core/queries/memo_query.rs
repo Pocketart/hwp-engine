@@ -1629,8 +1629,8 @@ impl DocumentCore {
             if let Err(error) = self.remove_memo_only(current) {
                 let (document, text_reflowed_table_paths) = backup;
                 self.document = document;
+                self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_table_paths);
                 if removed_any {
-                    self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_table_paths);
                     self.bump_bin_data_epoch();
                     self.rebuild_derived_state();
                 }

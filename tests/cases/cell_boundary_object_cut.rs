@@ -8,7 +8,16 @@ use rhwp::model::shape::Caption;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 include!("../common/cell_boundary_object_fixture.rs");
+
+/// The saved file as another program reads it. The expected document has no edit, so it has no lines of the screen.
+fn reopen(file: Vec<u8>) -> HwpDocument {
+    HwpDocument::from_bytes(&another_program::without_our_part(file)).unwrap()
+}
 
 fn cut_boundary(flat: bool, depth: usize, tables: bool) {
     let (mut core, path) = fixture(depth, tables);
@@ -57,7 +66,7 @@ fn cut_boundary(flat: bool, depth: usize, tables: bool) {
         expected_stored.export_hwp_native().unwrap(),
         expected_stored.export_hwpx_native().unwrap(),
     ]
-    .map(|bytes| HwpDocument::from_bytes(&bytes).unwrap());
+    .map(reopen);
     for at in 0..4 {
         let expected = if at < 2 {
             style_at(&before[0], at)
@@ -91,7 +100,7 @@ fn cut_boundary(flat: bool, depth: usize, tables: bool) {
     .into_iter()
     .enumerate()
     {
-        let reopened = HwpDocument::from_bytes(&bytes).unwrap();
+        let reopened = reopen(bytes);
         assert_eq!(images(reopened.document()), image_bytes);
         assert_eq!(
             serde_json::to_value(&cell(reopened.document(), &path)[0].controls).unwrap(),
@@ -808,8 +817,7 @@ fn cell_cut_paste_restores_text_offsets_after_inline_and_floating_objects() {
                             baseline.export_hwpx_native().unwrap(),
                         ),
                     ] {
-                        let actual = HwpDocument::from_bytes(&actual).unwrap();
-                        let expected = HwpDocument::from_bytes(&expected).unwrap();
+                        let (actual, expected) = (reopen(actual), reopen(expected));
                         assert_cell_text_and_style(
                             cell(actual.document(), &path),
                             cell(expected.document(), &path),

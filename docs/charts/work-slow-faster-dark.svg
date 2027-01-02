@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="656" viewBox="0 0 960 656" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>Up to 67x faster. A person at work, 200 words in a minute, slow processor. Compared with rhwp.</title>
+<desc>Mixed work, 3 minutes: 67x faster. Type a letter: 35x faster. Start a paragraph: 15x faster. Move or change text: 8.9x faster. Open, go to page 146, type: 2.8x faster. Format a selection: 2.5x faster. Paste a table: 2.1x faster. rhwp is 1x</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="656" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 67x faster.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">A person at work, 200 words in a minute, slow processor. Compared with rhwp.</text>
+<g transform="translate(0 156)">
+<line x1="314.0" x2="314.0" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="314.0" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">1x</text>
+<line x1="380.8" x2="380.8" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="380.8" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">2x</text>
+<line x1="469.2" x2="469.2" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="469.2" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">5x</text>
+<line x1="536.0" x2="536.0" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="536.0" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">10x</text>
+<line x1="602.8" x2="602.8" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="602.8" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">20x</text>
+<line x1="691.2" x2="691.2" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="691.2" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">50x</text>
+<line x1="758.0" x2="758.0" y1="20" y2="434" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="758.0" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">100x</text>
+<text x="52.0" y="52.5" font-size="19" fill="#f5f5f7" font-weight="600">Mixed work, 3 minutes</text>
+<path d="M314 32h392.0a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="734.0" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">67x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="734.0" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">67x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="104.5" font-size="19" fill="#f5f5f7" font-weight="600">Type a letter</text>
+<path d="M314 84h330.1a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="672.1" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">35x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="672.1" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">35x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="156.5" font-size="19" fill="#f5f5f7" font-weight="600">Start a paragraph</text>
+<path d="M314 136h245.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="587.6" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">15x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="587.6" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">15x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="208.5" font-size="19" fill="#f5f5f7" font-weight="600">Move or change text</text>
+<path d="M314 188h197.2a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="539.2" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="539.2" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">8.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="260.5" font-size="19" fill="#f5f5f7" font-weight="600">Open, go to page 146, type</text>
+<path d="M314 240h85.5a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="427.5" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="427.5" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.8x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="312.5" font-size="19" fill="#f5f5f7" font-weight="600">Format a selection</text>
+<path d="M314 292h75.0a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="417.0" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="417.0" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="364.5" font-size="19" fill="#f5f5f7" font-weight="600">Paste a table</text>
+<path d="M314 344h57.5a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="399.5" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="399.5" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="416.5" font-size="19" fill="#98989d" font-weight="600">rhwp</text>
+<path d="M314 396h0.0a3.0 14 0 0 1 0 28H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="328.0" y="419" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>
+<text x="328.0" y="419" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>
+</g>
+<text x="52.0" y="620.0" font-size="13.5" fill="#98989d" >95 % of the steps take less time than this, from the key or the click to the screen. The processor is four times slower.</text>
+</svg>

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="886" viewBox="0 0 960 886" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
+<title>200 words in a minute, slow processor. Shorter is better.</title>
+<desc>Type a letter: rhwp 21,180 ms, rocket-hwp 597 ms. Start a paragraph: rhwp 14,520 ms, rocket-hwp 983 ms. Format a selection: rhwp 398 ms, rocket-hwp 158 ms. Move or change text: rhwp 2,575 ms, rocket-hwp 288 ms. Mixed work, 3 minutes: rhwp 8,647 ms, rocket-hwp 128 ms. Paste a table: rhwp 213 ms, rocket-hwp 101 ms. Paste a photo in a cell: rhwp failed, rocket-hwp 177 ms. Open, go to page 146, type: rhwp 18,580 ms, rocket-hwp 6,621 ms</desc>
+<defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
+<rect width="960" height="886" rx="28" fill="#000000"/>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">200 words in a minute, slow processor.</text>
+<text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Shorter is better.</text>
+<g transform="translate(0 156)">
+<rect x="314" y="0" width="26" height="14" rx="7" fill="#6e6e73"/>
+<text x="349.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rhwp</text>
+<rect x="415" y="0" width="26" height="14" rx="7" fill="url(#fire)"/>
+<text x="450.0" y="12.5" font-size="16" fill="#f5f5f7" font-weight="600">rocket-hwp</text>
+<line x1="314.0" x2="314.0" y1="62" y2="668" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="314.0" y="54.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">10 ms</text>
+<line x1="451.9" x2="451.9" y1="62" y2="668" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="451.9" y="54.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">100 ms</text>
+<line x1="589.8" x2="589.8" y1="62" y2="668" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="589.8" y="54.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">1,000 ms</text>
+<line x1="727.6" x2="727.6" y1="62" y2="668" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="727.6" y="54.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">10,000 ms</text>
+<text x="52.0" y="105.0" font-size="19" fill="#f5f5f7" font-weight="600">Type a letter</text>
+<path d="M314 76h448.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="783.6" y="92.0" font-size="17" fill="#98989d" font-weight="500">21,180</text>
+<text x="783.6" y="92.0" font-size="17" fill="#98989d" font-weight="500">21,180</text>
+<path d="M314 101h234.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="569.9" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">597</text>
+<text x="569.9" y="117.0" font-size="17" fill="#f5f5f7" font-weight="700">597</text>
+<text x="52.0" y="181.0" font-size="19" fill="#f5f5f7" font-weight="600">Start a paragraph</text>
+<path d="M314 152h426.0a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="761.0" y="168.0" font-size="17" fill="#98989d" font-weight="500">14,520</text>
+<text x="761.0" y="168.0" font-size="17" fill="#98989d" font-weight="500">14,520</text>
+<path d="M314 177h264.7a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="599.7" y="193.0" font-size="17" fill="#f5f5f7" font-weight="700">983</text>
+<text x="599.7" y="193.0" font-size="17" fill="#f5f5f7" font-weight="700">983</text>
+<text x="52.0" y="257.0" font-size="19" fill="#f5f5f7" font-weight="600">Format a selection</text>
+<path d="M314 228h210.6a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="545.6" y="244.0" font-size="17" fill="#98989d" font-weight="500">398</text>
+<text x="545.6" y="244.0" font-size="17" fill="#98989d" font-weight="500">398</text>
+<path d="M314 253h155.3a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="490.3" y="269.0" font-size="17" fill="#f5f5f7" font-weight="700">158</text>
+<text x="490.3" y="269.0" font-size="17" fill="#f5f5f7" font-weight="700">158</text>
+<text x="52.0" y="333.0" font-size="19" fill="#f5f5f7" font-weight="600">Move or change text</text>
+<path d="M314 304h322.4a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="657.4" y="320.0" font-size="17" fill="#98989d" font-weight="500">2,575</text>
+<text x="657.4" y="320.0" font-size="17" fill="#98989d" font-weight="500">2,575</text>
+<path d="M314 329h191.2a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="526.2" y="345.0" font-size="17" fill="#f5f5f7" font-weight="700">288</text>
+<text x="526.2" y="345.0" font-size="17" fill="#f5f5f7" font-weight="700">288</text>
+<text x="52.0" y="409.0" font-size="19" fill="#f5f5f7" font-weight="600">Mixed work, 3 minutes</text>
+<path d="M314 380h394.9a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="729.9" y="396.0" font-size="17" fill="#98989d" font-weight="500">8,647</text>
+<text x="729.9" y="396.0" font-size="17" fill="#98989d" font-weight="500">8,647</text>
+<path d="M314 405h142.8a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="477.8" y="421.0" font-size="17" fill="#f5f5f7" font-weight="700">128</text>
+<text x="477.8" y="421.0" font-size="17" fill="#f5f5f7" font-weight="700">128</text>
+<text x="52.0" y="485.0" font-size="19" fill="#f5f5f7" font-weight="600">Paste a table</text>
+<path d="M314 456h173.0a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="508.0" y="472.0" font-size="17" fill="#98989d" font-weight="500">213</text>
+<text x="508.0" y="472.0" font-size="17" fill="#98989d" font-weight="500">213</text>
+<path d="M314 481h128.6a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="463.6" y="497.0" font-size="17" fill="#f5f5f7" font-weight="700">101</text>
+<text x="463.6" y="497.0" font-size="17" fill="#f5f5f7" font-weight="700">101</text>
+<text x="52.0" y="561.0" font-size="19" fill="#f5f5f7" font-weight="600">Paste a photo in a cell</text>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="325.0" y="547.5" font-size="16" fill="#98989d" >failed</text>
+<text x="325.0" y="547.5" font-size="16" fill="#98989d" >failed</text>
+<path d="M314 557h162.1a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="497.1" y="573.0" font-size="17" fill="#f5f5f7" font-weight="700">177</text>
+<text x="497.1" y="573.0" font-size="17" fill="#f5f5f7" font-weight="700">177</text>
+<text x="52.0" y="637.0" font-size="19" fill="#f5f5f7" font-weight="600">Open, go to page 146, type</text>
+<path d="M314 608h440.7a10.0 10 0 0 1 0 20H314z" fill="#6e6e73"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="775.7" y="624.0" font-size="17" fill="#98989d" font-weight="500">18,580</text>
+<text x="775.7" y="624.0" font-size="17" fill="#98989d" font-weight="500">18,580</text>
+<path d="M314 633h378.9a10.0 10 0 0 1 0 20H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="713.9" y="649.0" font-size="17" fill="#f5f5f7" font-weight="700">6,621</text>
+<text x="713.9" y="649.0" font-size="17" fill="#f5f5f7" font-weight="700">6,621</text>
+</g>
+<text x="52.0" y="850.0" font-size="13.5" fill="#98989d" >95 % of the steps take less time than this, from the key or the click to the screen. The processor is four times slower.</text>
+</svg>

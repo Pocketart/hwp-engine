@@ -70,7 +70,37 @@ Of the 257 functions of HWP for Mac that we examined, **130** work fully in this
 
 ## Speed
 
-One number for each kind of work in a [plan with 252 pages](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
+A person types 200 words in a minute, starts paragraphs, formats selections, moves text, and pastes tables and photos. All three programs do the
+same work in the same documents, for example in a [plan with 252 pages](samples/issue10455/cheonan-waste-plan-full-252p.hwp) and in an
+[exam with two columns](samples/exam_math.hwp):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/work-dark.svg">
+  <img src="docs/charts/work-light.svg" alt="The time from the key to the screen for eight kinds of work at 200 words in a minute: rhwp, rocket-hwp and HWP for Mac" width="100%">
+</picture>
+
+Half of the steps take less than the first number, and 95 % take less than the number in parentheses:
+
+<!-- table work -->
+| ms | rhwp | rocket-hwp | HWP for Mac |
+| --- | ---: | ---: | ---: |
+| Type a letter | 26 (224) | 15 (22) | 21 (33) |
+| Start a paragraph | 41 (2,742) | 19 (44) | 25 (203) |
+| Format a selection | 58 (118) | 26 (41) | 41 (61) |
+| Move or change text | 221 (654) | 40 (88) | 30 (64) |
+| Mixed work, 3 minutes | 21 (704) | 14 (22) | 20 (35) |
+| Paste a table | 98 (548) | 69 (168) | 52 (69) |
+| Paste a photo in a cell | **failed** | 61 (75) | 229 (405) |
+| Open, go to page 146, type | 3,069 (5,204) | 1,594 (2,120) | 1,201 (1,201) |
+<!-- end -->
+
+- In three minutes of mixed work, rhwp does not answer for up to 3.9 seconds, and this fork for 0.26 seconds.
+- On a processor that is four times slower, half of the letters need more than 15 seconds in rhwp, and 30 ms here.
+- HWP is still faster for three things: to open the plan, to move text, and to paste a table.
+
+### Each kind of work in numbers
+
+One number for each kind of work in the [plan with 252 pages](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/overview-faster-dark.svg">
@@ -82,32 +112,31 @@ The same work in milliseconds, also in Hancom's own program. Each number is the 
 <!-- table overview -->
 | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| **Open the document.** Open it with all its pages | 401 | 291 | 749 |
-| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 6.5 | 13 |
+| **Open the document.** Open it with all its pages | 401 | 292 | 749 |
+| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 5.6 | 13 |
 | **Format text.** Bold, color, size, font and more | 180 | 2.6 | 16 |
 | **Edit tables.** A new table, a new row, a deleted row, and the undo of the table | 182 | 10 | 61 |
-| **Paste and undo.** About two pages of text and tables | 103 | 57 | 50 |
-| **Save.** Save it as HWP | 63 | 53 | 1,395 |
-| **1,000 edits in one batch.** Words in text, words in cells, bold letters, and formats of all types | 831 | 146 | – |
-| **20 people in one document.** All steps, one after the other | 37,450 | 1,861 | – |
+| **Paste and undo.** About two pages of text and tables | 103 | 59 | 50 |
+| **Save.** Save it as HWP | 63 | 64 | 1,395 |
+| **1,000 edits in one batch.** Words in text, words in cells, bold letters, and formats of all types | 831 | 159 | – |
+| **20 people in one document.** All steps, one after the other | 37,450 | 2,177 | – |
 <!-- end -->
 
 The engines ran in a browser or in Node.js, and all pages are correct after each step. For HWP it is the processor time of the full program, so
-compare only large differences. HWP is still faster in [one giant table](samples/issue1949_giant_cell_nested_tables_perf.hwp).
+compare only large differences. HWP is still faster for a new paragraph and for bold letters in
+[one giant table](samples/issue1949_giant_cell_nested_tables_perf.hwp): 27 ms, and 34 ms here.
 
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md) has each step in five documents, and the test conditions. All values are medians, measured on 31
-December 2026 on an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `5e7cb7f3c`.
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md) has each step in five documents, and the test conditions. The
+computer is an Apple M2 Max with 32 GB. rhwp is `915ddb6e8`, and this fork is `9c40f9254e` of 2 January 2027.
 
 ### Many edits, and several people
 
 An agent can make 1,000 edits in one batch, and the pages follow one time at the end. Twenty people can edit one document in turns: they type,
-make tables and pictures, and paste three pages with their tables. In the plan with 252 pages, all their work takes 1.9 seconds, and 37 seconds in rhwp.
+make tables and pictures, and paste three pages with their tables. In the plan with 252 pages, all their work takes 2.2 seconds, and 37 seconds in rhwp.
 
 **These parts fail or are not supported.** They are targets for later work, not promises:
 
-- **Failed: the number of pages after a save.** After many edits, a file can have another number of pages when it is opened again. After 1,000 words in
-  plain text, the [waste plan](samples/issue10455/cheonan-waste-plan-full-252p.hwp) has 276 pages before and 288 after. rhwp has 313 and 314, and HWP has 277.
-- **Failed: the same pages from a batch and from single edits.** In the [Korean exam](samples/exam_kor.hwp), 3 of 23 pages are different after words in table cells.
+- **Failed: the same pages from a batch and from single edits.** In the [Korean exam](samples/exam_kor.hwp), 3 of 26 pages are different after 1,000 words in table cells.
 - **Not supported:** a batch with a wrong edit is not taken back as a whole. The edits before the wrong one stay.
 - **Not supported:** undo for one person. A saved state restores the full document, so it also removes the later work of others.
 - **Not supported:** two different edits of the same place are not merged. The program around the engine must put them in an order.
@@ -163,7 +192,7 @@ all types write numbers, signs, emojis and 16 languages into paragraphs, cells, 
   <img src="docs/charts/correctness-light.svg" alt="What nobody can see after the same edits in rhwp and in rocket-hwp" width="100%">
 </picture>
 
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md#7-correctness) has the saves, the undos, the amounts in cells, and the
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md#8-correctness) has the saves, the undos, the amounts in cells, and the
 comparison with Hancom's program. Measured on 2 January 2027: rhwp `915ddb6e8` against this fork `807cc59cb`.
 
 ## Repeat the measurements

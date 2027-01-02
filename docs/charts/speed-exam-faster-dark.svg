@@ -1,39 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="604" viewBox="0 0 960 604" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
-<title>Up to 1.9x faster. Exam paper, two columns, 20 pages. Compared with rhwp.</title>
-<desc>New table row: 1.9x faster. Open the document: 1.7x faster. Letter, all pages: 1.5x faster. Letter in a nested table: 1.2x faster. Letter in a long table: 1.1x faster. Letter, shown: 1.0x the same. rhwp is 1x</desc>
+<title>Up to 2.7x faster. Exam paper, two columns, 20 pages. Compared with rhwp.</title>
+<desc>Letter in a nested table: 2.7x faster. Letter, all pages: 2.1x faster. New table row: 2.0x faster. Open the document: 1.6x faster. Letter, shown: 1.3x faster. Letter in a long table: 1.2x faster. rhwp is 1x</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="604" rx="28" fill="#000000"/>
-<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 1.9x faster.</text>
+<text x="52.0" y="82.0" font-size="42" fill="#f5f5f7" font-weight="700" letter-spacing="-1">Up to 2.7x faster.</text>
 <text x="52.0" y="116.0" font-size="20" fill="#98989d" font-weight="500">Exam paper, two columns, 20 pages. Compared with rhwp.</text>
 <g transform="translate(0 156)">
 <line x1="314.0" x2="314.0" y1="20" y2="382" stroke="#2c2c2e" stroke-width="1.5"/>
 <text x="314.0" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">1x</text>
+<line x1="505.2" x2="505.2" y1="20" y2="382" stroke="#2c2c2e" stroke-width="1.5"/>
+<text x="505.2" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">2x</text>
 <line x1="758.0" x2="758.0" y1="20" y2="382" stroke="#2c2c2e" stroke-width="1.5"/>
-<text x="758.0" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">2x</text>
-<text x="52.0" y="52.5" font-size="19" fill="#f5f5f7" font-weight="600">New table row</text>
-<path d="M314 32h383.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="725.6" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="725.6" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.9x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="104.5" font-size="19" fill="#f5f5f7" font-weight="600">Open the document</text>
-<path d="M314 84h312.7a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="654.7" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="654.7" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="156.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter, all pages</text>
-<path d="M314 136h236.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="578.4" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="578.4" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="208.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter in a nested table</text>
-<path d="M314 188h87.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="429.4" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="429.4" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="260.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter in a long table</text>
-<path d="M314 240h23.6a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="365.6" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="365.6" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
-<text x="52.0" y="312.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter, shown</text>
-<path d="M314 292h1.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="343.4" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> the same</tspan></text>
-<text x="343.4" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> the same</tspan></text>
+<text x="758.0" y="12.0" font-size="14" fill="#98989d" text-anchor="middle" font-weight="500">5x</text>
+<text x="52.0" y="52.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter in a nested table</text>
+<path d="M314 32h258.3a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="600.3" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="600.3" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.7x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="104.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter, all pages</text>
+<path d="M314 84h196.1a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="538.1" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="538.1" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="156.5" font-size="19" fill="#f5f5f7" font-weight="600">New table row</text>
+<path d="M314 136h172.5a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="514.5" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="514.5" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">2.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="208.5" font-size="19" fill="#f5f5f7" font-weight="600">Open the document</text>
+<path d="M314 188h119.9a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="461.9" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="461.9" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.6x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="260.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter, shown</text>
+<path d="M314 240h65.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="407.4" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="407.4" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.3x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="52.0" y="312.5" font-size="19" fill="#f5f5f7" font-weight="600">Letter in a long table</text>
+<path d="M314 292h33.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="375.4" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
+<text x="375.4" y="315" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#f5f5f7">1.2x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> faster</tspan></text>
 <text x="52.0" y="364.5" font-size="19" fill="#98989d" font-weight="600">rhwp</text>
 <path d="M314 344h0.0a3.0 14 0 0 1 0 28H314z" fill="#6e6e73"/>
 <text aria-hidden="true" stroke="#000000" stroke-width="8" stroke-linejoin="round" x="328.0" y="367" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#98989d">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#98989d"> </tspan></text>

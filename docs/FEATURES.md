@@ -97,8 +97,8 @@ These functions are on `devel` and in no release yet. This fork takes no new ver
 | Languages of the interface | 2 | **17** | [A test](../rhwp-studio/tests/i18n-catalogs.test.ts) refuses a missing text |
 | Lines on no page, in 100 documents with random long tables | 4,101 of 17,323 | **0** | [Layout](../README.md#layout), `measure/tables.mjs` |
 | Lines on the same page as in Hancom's program, in 1,540 samples | 97.71 % | 97.71 % | [Layout](../README.md#layout), `measure/layout.py` |
-| The work of 20 people in one document | 37 seconds | **1.9 seconds** | [Several people](BENCHMARKS.md#5-several-people-in-one-document) |
-| Two edits of the same place become one | No | No | [What fails](BENCHMARKS.md#6-what-fails-and-what-is-not-supported) |
+| The work of 20 people in one document | 37 seconds | **2.2 seconds** | [Several people](BENCHMARKS.md#6-several-people-in-one-document) |
+| Two edits of the same place become one | No | No | [What fails](BENCHMARKS.md#7-what-fails-and-what-is-not-supported) |
 | Commands and tools for agents | The same | The same | `rhwp capabilities` |
 
 ## All functions

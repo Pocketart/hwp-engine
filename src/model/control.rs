@@ -115,6 +115,14 @@ impl Control {
         }
     }
 
+    /// True for an equation, a picture or a shape that stands in the line like a letter.
+    pub(crate) fn stands_in_the_line(&self) -> bool {
+        matches!(
+            self,
+            Control::Equation(_) | Control::Picture(_) | Control::Shape(_)
+        ) && self.is_treat_as_char_object()
+    }
+
     /// 편집/커서 이동에서 논리적으로 한 글자 폭을 차지하는 컨트롤인가.
     ///
     /// `treat_as_char` 개체에 각주·미주·글자겹침·덧말을 더한 것. `SectionDef`/`ColumnDef` 같은

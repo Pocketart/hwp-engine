@@ -141,14 +141,14 @@ function tryConfirmRemoveClickHereAtBoundary(
   }
 }
 
-/** IME 조합 종료 후에도 현재 편집 모드의 키보드 처리 경로를 사용한다. */
+/** After a composition, a key goes the same way as each other key in this mode of the editor. */
 function processPendingNav(this: any, nav: NavigationKeyInput): boolean {
   const key = nav.code || nav.key || '';
-  // 조합 확정 Enter는 줄바꿈을 추가하지 않는다. 일반 keydown을 재생하지 않으므로
-  // 이 경로에서 pagination barrier를 수행한다. 다른 탐색 키의 barrier는 onKeyDown이 맡는다.
+  // A Japanese or Chinese input method takes Return for itself, and then no other event comes. If Return also is for the
+  // document, as on a Korean keyboard, the browser sends it again after the composition. Only that event makes the paragraph.
   if (key === 'Enter') {
     this.flushDeferredPaginationIfNeeded('before-navigation', false);
-    return true;
+    return false;
   }
 
   // IME의 key='Process'와 조합 플래그를 넘기면 다시 보류된다. 물리 키와 수정자만
@@ -572,14 +572,14 @@ export function onCompositionEnd(this: any, event?: CompositionEvent): void {
     this.finishHeaderFooterSelectionComposition();
   }
 
-  // 조합 종료 후 대기 중인 탐색 키 처리 (IME 조합 중 방향키 등)
+  // A key that came during the composition, for example an arrow key, goes to the editor now.
   if (this._pendingNavAfterIME) {
     const nav = this._pendingNavAfterIME;
     this._pendingNavAfterIME = null;
     if (processPendingNav.call(this, nav)) {
       this._imeNavigationGuard?.markReplayed();
     } else {
-      // 재생이 소비하지 않은 키(HF/FN Tab 등)는 native keydown의 기본 동작을 허용한다.
+      // The editor did nothing with the key, so the next event of this key does its work.
       this._imeNavigationGuard?.reset();
     }
   }

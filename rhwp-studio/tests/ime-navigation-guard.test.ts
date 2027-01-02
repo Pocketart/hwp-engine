@@ -46,3 +46,17 @@ test('repeat, another key and changed modifiers remain independent inputs', () =
     assert.equal(guard.consume(left), false);
   }
 });
+
+test('Chrome on a Mac sends one key as three events with the same time', () => {
+  const guard = new ImeNavigationGuard();
+  guard.queue({ ...left, key: 'Process' }, 1234.5);
+  guard.markReplayed();
+  guard.release({ ...left, timeStamp: 1234.5 });
+  assert.equal(guard.consume(left), true, 'the keydown after this keyup is the same key');
+  assert.equal(guard.consume(left), false, 'the next key is a new one');
+
+  guard.queue(left, 1234.5);
+  guard.markReplayed();
+  guard.release({ ...left, timeStamp: 1290 });
+  assert.equal(guard.consume(left), false, 'the person released the key and pressed it again');
+});

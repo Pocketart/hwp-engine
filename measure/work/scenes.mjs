@@ -926,10 +926,10 @@ const AUTOSAVE = { autosave: { recoveryEnabled: true, recoveryIntervalMinutes: 1
  */
 export const PARTS = [
   { name: 'session', quick: true, scene: 'session', seconds: 200, slow: 30, settings: AUTOSAVE, run: session },
-  { name: 'write-new', scene: 'write', seconds: 130, run: writeNew },
-  { name: 'write-report', quick: true, scene: 'write', seconds: 130, slow: 40, run: writeReport },
-  { name: 'write-columns', scene: 'write', seconds: 70, run: writeColumns },
-  { name: 'write-cell', scene: 'write', seconds: 50, run: writeCell },
+  { name: 'write-new', scene: 'write', seconds: 95, run: writeNew },
+  { name: 'write-report', quick: true, scene: 'write', seconds: 95, slow: 70, run: writeReport },
+  { name: 'write-columns', scene: 'write', seconds: 55, run: writeColumns },
+  { name: 'write-cell', scene: 'write', seconds: 40, run: writeCell },
   { name: 'write-table', scene: 'write', seconds: 27, run: writeTable },
   { name: 'format-text', scene: 'format', seconds: 50, run: formatText },
   { name: 'format-table', quick: true, scene: 'format', seconds: 80, slow: 50, run: formatTable },
@@ -939,8 +939,8 @@ export const PARTS = [
   { name: 'tables-rich', scene: 'tables', seconds: 23, run: tables(RICH, richPlaces) },
   { name: 'tables-large', scene: 'tables', seconds: 30, run: tables(LARGE, largePlaces) },
   { name: 'tables-part', scene: 'tables', seconds: 18, run: tablesPart },
-  { name: 'photos-plan', quick: true, scene: 'photos', seconds: 160, slow: 165, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
-  { name: 'photos-report', scene: 'photos', seconds: 160, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
+  { name: 'photos-plan', quick: true, scene: 'photos', seconds: 145, slow: 165, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
+  { name: 'photos-report', scene: 'photos', seconds: 145, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
 ]
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(JSON.stringify({ speed: { words: WORDS, pace: PACE, fast: FAST }, scripts: scripts(), texts: { ...TEXTS, captions: Array.from({ length: 42 }, (_, i) => TEXTS.caption(i + 1)) }, places: PLACES, main: MAIN, files: Object.fromEntries(Object.entries(DOCUMENTS).map(([name, one]) => [name, path.relative(ROOT, one.path)])) }))

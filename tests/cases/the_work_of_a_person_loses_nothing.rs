@@ -197,7 +197,7 @@ fn paragraphs_in_a_table_in_a_cell() {
 #[test]
 fn paragraphs_over_the_end_of_a_page_of_a_long_report() {
     let mut doc = document("report");
-    proof("work: report", &mut doc, Pages::OtherCount, |doc| {
+    proof("work: report", &mut doc, Pages::Count, |doc| {
         for place in ["body", "late"] {
             let place_text = text(&format!("places/report/{place}"));
             let first = find(doc, &place_text);

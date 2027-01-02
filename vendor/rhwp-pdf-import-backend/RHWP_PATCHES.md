@@ -234,7 +234,7 @@ CCITT 오류 6개를 거부하고 정상 Group 3/4의 12개 조합 및 1x1 사�
   보존했다. library Clippy와 source·증거는 2단계 기록 3.16을 따른다.
   공개 제품 API·Worker·전쪽 시각·전체 parser allocation 검증 완료는 아니다.
 
-후속 Brotli 보완은 `brotli-decompressor =6.0.1`의 custom allocator/stream API로
+후속 Brotli 보완은 `brotli-decompressor 6`의 custom allocator/stream API로
 private scratch를 할당 전 계상한다. 별도 개별 할당 32 MiB와 문서 누적 작업 예산을
 같이 적용한다. 초기 상태 할당 실패 확인·표준 window·부분 출력 실패 처리를 추가했다.
 수정 전 작은 반례 2개는 FAIL이었다. 두 차례 ENOSPC 중단 뒤 승인된 캐시 9개만 정리했고,

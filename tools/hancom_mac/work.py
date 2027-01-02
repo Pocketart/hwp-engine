@@ -499,7 +499,8 @@ PARTS = {'write-new': write_new, 'write-report': write_report, 'write-columns': 
 
 def main():
     pictures, keep = option('--pictures'), option('--keep')
-    out, parts = sys.argv[1], sys.argv[2:] or list(PARTS)
+    # The editors fill only a part of the table in the plan, and all of it in the report. So HWP does only the report, if nobody names the plan.
+    out, parts = sys.argv[1], sys.argv[2:] or [name for name in PARTS if name != 'photos-plan']
     tool = os.path.join(WORK, 'screen_times')
     os.makedirs(WORK, exist_ok=True)
     source = os.path.join(HERE, 'screen_times.swift')

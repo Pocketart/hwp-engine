@@ -8314,12 +8314,14 @@ mod tests {
             .expect("fast");
         assert!(fast.is_some(), "perf 대상 좌표에서 fast path 미적중");
 
-        // 다른 테스트 스레드의 빌드는 포함하지 않는다. 공개 진입점이 legacy로
-        // 폴백하면 아래의 0-build 계약이 실패해야 한다.
+        // The counter has only the builds of this thread. The store of pages is empty before each call, so the count is
+        // not 0 if the public function asks for a page.
         let iters = 10;
+        let forget_pages = || core.page_tree_cache.borrow_mut().clear();
         perf_counters::reset_thread_page_tree_builds();
         let t = Instant::now();
         for _ in 0..iters {
+            forget_pages();
             let rect = core
                 .get_cursor_rect_in_cell_native(0, host_pi, host_ci, cell_idx, 6, 5)
                 .expect("rect");
@@ -8330,6 +8332,7 @@ mod tests {
         perf_counters::reset_thread_page_tree_builds();
         let t = Instant::now();
         for _ in 0..iters {
+            forget_pages();
             let rect = core
                 .cursor_rect_in_cell_via_page_tree(0, host_pi, host_ci, cell_idx, 6, 5)
                 .expect("legacy rect");
@@ -8339,7 +8342,7 @@ mod tests {
         eprintln!("#4149 웜 지연: fast {fast_ms:.3}ms vs legacy {legacy_ms:.3}ms/call");
         assert!(
             perf_counters::thread_page_tree_builds() >= iters,
-            "페이지 경로의 실제 빌드를 카운터로 관측해야 한다"
+            "the counter sees no page of the other way"
         );
     }
 }

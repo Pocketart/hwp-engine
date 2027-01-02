@@ -106,7 +106,7 @@ export async function person(page, { seed = 7, pace = PACE, server } = {}) {
       const sent = []
       // Return or Tab directly after a Korean syllable. Chrome on a Mac sends the key before it confirms the syllable, and again after it. These
       // events have the same time. Only the last key up is the one of the person.
-      const same = commit && KEYS[key]?.[0] === key && !me.confirms ? { timestamp: (performance.timeOrigin + performance.now()) / 1000 } : {}
+      const same = commit && key && KEYS[key]?.[0] === key && !me.confirms ? { timestamp: (performance.timeOrigin + performance.now()) / 1000 } : {}
       const twice = (type, number) => same.timestamp && sent.push(cdp.send('Input.dispatchKeyEvent', { ...same, type, windowsVirtualKeyCode: number, key, code: key }))
       twice('rawKeyDown', 229)
       if (insert) return cdp.send('Input.insertText', { text: `${commit ?? ''}${insert}` })

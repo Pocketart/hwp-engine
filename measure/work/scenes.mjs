@@ -168,7 +168,7 @@ async function writeCell(c) {
   await c.me.press('End')
   const text = await c.type('letter', scripts(!c.full).cell)
   c.change(typedAt(cell, text, true))
-  await c.keep('a cell of the form')
+  await c.keep('a cell of the form', { over: 'move the text below a table in a cell when this table grows. Both texts are at the same place' })
 }
 async function writeColumns(c) {
   const script = scripts(!c.full).exam
@@ -586,9 +586,9 @@ async function session(c) {
       if (n % 4 === 1) {
         await around(c, 3, 1500)
       }
-      if (n % 3 === 2 && n < 30) {
-        // A note in the table of page 145.
-        const text = rows[((n - 2) / 3) % rows.length]
+      const text = n % 3 === 2 && rows[(n - 2) / 3]
+      if (text) {
+        // A note in the table of page 145. Each row gets one.
         await caret(c, text)
         await me.press('Tab')
         const note = await c.type('letter', `${n} 확인`)

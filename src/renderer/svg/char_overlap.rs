@@ -1,7 +1,7 @@
 //! 공통 글자겹침 배치를 일반 SVG 글자와 투명 마스크로 출력한다.
-use super::SvgRenderer;
+use super::{Leaf, SvgRenderer};
 use crate::renderer::char_overlap::{Glyph, Projection};
-use crate::renderer::render_tree::{RenderNode, RenderNodeType, TextRunNode};
+use crate::renderer::render_tree::{BoundingBox, TextRunNode};
 
 impl SvgRenderer {
     fn overlap_glyph(&mut self, id: u32, glyph: &Glyph, mask: bool) {
@@ -9,15 +9,20 @@ impl SvgRenderer {
         if mask {
             run.style.color = 0;
         }
-        self.render_layer_payload_node(id, RenderNodeType::TextRun(run), glyph.bbox, false);
+        self.render_layer_leaf(id, Leaf::TextRun(&run), glyph.bbox, false);
     }
 
-    pub(super) fn render_composed_overlap(&mut self, node: &RenderNode, run: &TextRunNode) -> bool {
-        let Some(plan) = crate::renderer::char_overlap::project(run, node.bbox) else {
+    pub(super) fn render_composed_overlap(
+        &mut self,
+        id: u32,
+        bbox: BoundingBox,
+        run: &TextRunNode,
+    ) -> bool {
+        let Some(plan) = crate::renderer::char_overlap::project(run, bbox) else {
             return false;
         };
-        self.with_layer_text_rotation(run.rotation, node.bbox, |renderer| {
-            renderer.composed_overlap(node.id, &plan)
+        self.with_layer_text_rotation(run.rotation, bbox, |renderer| {
+            renderer.composed_overlap(id, &plan)
         });
         true
     }

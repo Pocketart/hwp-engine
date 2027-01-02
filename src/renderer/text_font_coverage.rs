@@ -26,6 +26,16 @@ struct Catalog {
     disabled: bool,
 }
 
+/// The letters and the style of a font program, without its bytes.
+pub(crate) struct ReadFace {
+    program: ([u8; 32], u32),
+    weight: u16,
+    style: Style,
+    monospaced: bool,
+    /// `None` if the program has too many ranges.
+    ranges: Option<Ranges>,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct TextFontCoverage(Arc<Catalog>);
 
@@ -75,46 +85,47 @@ impl TextFontCoverage {
         }
     }
 
-    pub fn register(
-        &mut self,
-        family: &str,
-        bytes: &[u8],
-        index: u32,
-        face: &ttf_parser::Face<'_>,
-    ) {
+    /// Reads a program. A program that this coverage has already is not read again.
+    pub fn read(&self, bytes: &[u8], index: u32, face: &ttf_parser::Face<'_>) -> ReadFace {
+        let program = (Sha256::digest(bytes).into(), index);
+        let known = self.0.programs.get(&program).cloned();
+        ReadFace {
+            program,
+            weight: face.weight().to_number(),
+            style: if face.is_oblique() {
+                Style::Oblique
+            } else if face.is_italic() {
+                Style::Italic
+            } else {
+                Style::Normal
+            },
+            monospaced: face.is_monospaced(),
+            ranges: known.or_else(|| character_ranges(face).map(Into::into)),
+        }
+    }
+
+    pub fn register(&mut self, family: &str, face: &ReadFace) {
         let catalog = Arc::make_mut(&mut self.0);
         if catalog.disabled || catalog.unknown.contains(family) {
             return;
         }
-        let style = if face.is_oblique() {
-            Style::Oblique
-        } else if face.is_italic() {
-            Style::Italic
-        } else {
-            Style::Normal
-        };
-        let key = (family.to_owned(), face.weight().to_number(), style);
+        let key = (family.to_owned(), face.weight, face.style);
         if !catalog.keys.contains_key(&key) && catalog.keys.len() >= MAX_FACES {
             self.disable_family(family);
             return;
         }
-        let program = (Sha256::digest(bytes).into(), index);
-        let ranges = if let Some(ranges) = catalog.programs.get(&program) {
-            ranges.clone()
-        } else {
-            let Some(ranges) = character_ranges(face) else {
-                self.disable_family(family);
-                return;
-            };
+        let Some(ranges) = face.ranges.clone() else {
+            self.disable_family(family);
+            return;
+        };
+        if !catalog.programs.contains_key(&face.program) {
             if catalog.ranges + ranges.len() > MAX_RANGES {
                 self.disable_family(family);
                 return;
             }
             catalog.ranges += ranges.len();
-            let ranges: Ranges = ranges.into();
-            catalog.programs.insert(program, ranges.clone());
-            ranges
-        };
+            catalog.programs.insert(face.program, ranges.clone());
+        }
         if let Some(id) = catalog.keys.get(&key).copied() {
             // 같은 family/style의 부분 face들은 브라우저의 같은 문자 후보군이다.
             // 내용이 다른 중복 프로그램은 확정하지 않고 기존 브라우저 경로에 맡긴다.
@@ -129,10 +140,10 @@ impl TextFontCoverage {
             index: 0,
             families: vec![(family.to_owned(), Language::English_UnitedStates)],
             post_script_name: family.to_owned(),
-            style,
+            style: face.style,
             weight: Weight(key.1),
             stretch: Stretch::Normal,
-            monospaced: face.is_monospaced(),
+            monospaced: face.monospaced,
         });
         catalog.keys.insert(key, id);
         catalog.coverage.insert(id, ranges);

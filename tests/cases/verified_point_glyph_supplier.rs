@@ -7,6 +7,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 const ASSETS: &str = "mydocs/pr/assets/verified_point_suppliers_20261025";
 const EXPECTED: &str = include_str!(
     "../../mydocs/pr/assets/verified_point_suppliers_20261025/independent_coordinates.json"
@@ -37,7 +44,7 @@ fn check(key: &str) {
     );
     let doc = HwpDocument::from_bytes(&input).unwrap();
     assert_eq!(doc.page_count(), 1, "동일 Print의 전체 쪽수");
-    let svg = doc.render_page_svg_native(0).unwrap();
+    let svg = svg_fonts::with_fonts_on_each_text(&doc.render_page_svg_native(0).unwrap());
     let xml = roxmltree::Document::parse(&svg).unwrap();
     let visible: Vec<_> = xml
         .descendants()

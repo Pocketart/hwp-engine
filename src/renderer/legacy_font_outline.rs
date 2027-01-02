@@ -221,7 +221,7 @@ type SourceGlyphKey = ([u8; 32], u32, u16);
 /// 호스트가 실제 FontFace에 적재한 프로그램만 보관한다. 파일 이름으로 다시 찾지 않는다.
 #[derive(Clone, Default)]
 pub(crate) struct HftOutlineFonts {
-    pub(crate) pua_coverage: super::pua_glyph::FontCoverage,
+    pub(crate) pua_coverage: Arc<super::pua_glyph::FontCoverage>,
     faces: HashMap<String, Vec<Arc<SourceFace>>>,
     #[cfg(target_arch = "wasm32")]
     print_faces: HashMap<(String, u16), Arc<SourceFace>>,
@@ -249,7 +249,7 @@ impl HftOutlineFonts {
     }
 
     pub(crate) fn clear_family(&mut self, family: &str) {
-        self.pua_coverage.clear_family(family);
+        Arc::make_mut(&mut self.pua_coverage).clear_family(family);
         self.faces.remove(&first_family(family).to_lowercase());
         #[cfg(target_arch = "wasm32")]
         self.print_faces

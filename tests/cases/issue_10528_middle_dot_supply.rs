@@ -8,6 +8,13 @@
 
 use rhwp::DocumentCore;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 #[test]
 fn missing_middle_dot_uses_hcr_dotum_for_advance_and_svg_paint() {
     let bytes = include_bytes!("../../samples/issue10528/self_employed_ecosystem_report.hwp");
@@ -35,7 +42,8 @@ fn missing_middle_dot_uses_hcr_dotum_for_advance_and_svg_paint() {
         assert!((advance - 950.0 * 0.970).abs() <= 3.0, "{advance} HU");
     }
 
-    let svg = core.render_page_svg_native(68).expect("SVG 69쪽");
+    let svg =
+        svg_fonts::with_fonts_on_each_text(&core.render_page_svg_native(68).expect("SVG 69쪽"));
     let dots: Vec<_> = svg
         .split(">・</text>")
         .take(15)

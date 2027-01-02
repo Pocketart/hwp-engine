@@ -25,6 +25,13 @@ use rhwp::wasm_api::HwpDocument;
 use std::fs;
 use std::path::Path;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 /// SVG attribute values are XML-escaped.  The normal renderer emits the CSS
 /// family list with single-quoted primary faces, so the serialized source has
 /// `&apos;HY…&apos;`; an older emitter may leave the primary face unquoted.
@@ -43,7 +50,7 @@ fn issue_884_chungnam_jisajang_uses_hy_supb_per_stream_offset() {
     let bytes = fs::read(&hwp_path).expect("read table-in-tbox.hwp");
     let doc = HwpDocument::from_bytes(&bytes).expect("parse");
 
-    let svg = doc.render_page_svg(0).expect("render page 0");
+    let svg = svg_fonts::with_fonts_on_each_text(&doc.render_page_svg(0).expect("render page 0"));
 
     // footer "충남중부권지사장" 의 "충" font-family 검증.
     // 해석 A 정답: char_shape start_pos=9 (stream offset) → visible[1]="충" →

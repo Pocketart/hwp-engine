@@ -15,9 +15,8 @@ impl DocumentCore {
         bytes: &[u8],
         face_index: u32,
     ) -> Result<bool, HwpError> {
-        let changed = self
-            .legacy_font_outlines
-            .pua_coverage
+        let coverage = &mut self.legacy_font_outlines.pua_coverage;
+        let changed = std::sync::Arc::make_mut(coverage)
             .register(family, bytes, face_index)
             .map_err(|message| HwpError::RenderError(message.into()))?;
         #[cfg(target_arch = "wasm32")]

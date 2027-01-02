@@ -9,6 +9,13 @@ use rhwp::wasm_api::HwpDocument;
 use std::fs;
 use std::path::Path;
 
+mod svg_fonts {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/common/svg_fonts.rs"
+    ));
+}
+
 fn read_sample(rel: &str) -> Vec<u8> {
     let repo_root = env!("CARGO_MANIFEST_DIR");
     let path = Path::new(repo_root).join(rel);
@@ -18,8 +25,10 @@ fn read_sample(rel: &str) -> Vec<u8> {
 fn render_sample_page(rel: &str, page: u32) -> String {
     let bytes = read_sample(rel);
     let doc = HwpDocument::from_bytes(&bytes).unwrap_or_else(|e| panic!("parse {rel}: {e:?}"));
-    doc.render_page_svg_native(page)
-        .unwrap_or_else(|e| panic!("render {rel} page {page}: {e}"))
+    let svg = doc
+        .render_page_svg_native(page)
+        .unwrap_or_else(|e| panic!("render {rel} page {page}: {e}"));
+    svg_fonts::with_fonts_on_each_text(&svg)
 }
 
 #[test]

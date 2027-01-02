@@ -15,19 +15,24 @@ pub(crate) use super::image_resolver::{
 };
 use super::pua_oldhangul::map_pua_old_hangul;
 use super::render_tree::{
-    BoundingBox, FormObjectNode, ImageNode, PageBackgroundImage, PageRenderTree, PathNode,
-    RenderNode, RenderNodeType, ShapeTransform, LEGACY_IMAGE_WATERMARK_OPACITY,
-    REAL_PICTURE_WATERMARK_FILL_OPACITY, REAL_PICTURE_WATERMARK_PAGE_OPACITY,
+    BoundingBox, EllipseNode, EquationNode, FootnoteMarkerNode, FormObjectNode, ImageNode,
+    LineNode, PageBackgroundImage, PageBackgroundNode, PageRenderTree, PathNode, PlaceholderNode,
+    RawSvgNode, RectangleNode, RenderNode, RenderNodeType, ShapeTransform, TextRunNode,
+    LEGACY_IMAGE_WATERMARK_OPACITY, REAL_PICTURE_WATERMARK_FILL_OPACITY,
+    REAL_PICTURE_WATERMARK_PAGE_OPACITY,
 };
+use super::svg_buffer::SvgBuffer;
 use super::{
     boxed_pua_char_overlap_semantics, clamp_tab_leader_end_x, faux_bold_stroke_width,
     GradientFillInfo, LineStyle, PathCommand, PatternFillInfo, Renderer, ShapeStyle, TextStyle,
 };
 use crate::paint::{PaintOp, TextDecorationKind};
 use crate::renderer::picture_bytes::PictureBytes;
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 mod char_overlap;
+pub(crate) mod font_names;
 mod image_uri;
 #[cfg(not(target_arch = "wasm32"))]
 mod italic_fonts;
@@ -155,10 +160,47 @@ pub enum FontEmbedMode {
     Full,
 }
 
+/// What a node or a paint operation draws itself, without children.
+#[derive(Clone, Copy)]
+enum Leaf<'a> {
+    PageBackground(&'a PageBackgroundNode),
+    TextRun(&'a TextRunNode),
+    FootnoteMarker(&'a FootnoteMarkerNode),
+    Rectangle(&'a RectangleNode),
+    Line(&'a LineNode),
+    Ellipse(&'a EllipseNode),
+    Image(&'a ImageNode),
+    Path(&'a PathNode),
+    Equation(&'a EquationNode),
+    FormObject(&'a FormObjectNode),
+    RawSvg(&'a RawSvgNode),
+    Placeholder(&'a PlaceholderNode),
+}
+
+impl<'a> Leaf<'a> {
+    fn of(node: &'a RenderNodeType) -> Option<Self> {
+        Some(match node {
+            RenderNodeType::PageBackground(value) => Self::PageBackground(value),
+            RenderNodeType::TextRun(value) => Self::TextRun(value),
+            RenderNodeType::FootnoteMarker(value) => Self::FootnoteMarker(value),
+            RenderNodeType::Rectangle(value) => Self::Rectangle(value),
+            RenderNodeType::Line(value) => Self::Line(value),
+            RenderNodeType::Ellipse(value) => Self::Ellipse(value),
+            RenderNodeType::Image(value) => Self::Image(value),
+            RenderNodeType::Path(value) => Self::Path(value),
+            RenderNodeType::Equation(value) => Self::Equation(value),
+            RenderNodeType::FormObject(value) => Self::FormObject(value),
+            RenderNodeType::RawSvg(value) => Self::RawSvg(value),
+            RenderNodeType::Placeholder(value) => Self::Placeholder(value),
+            _ => return None,
+        })
+    }
+}
+
 /// SVG 렌더러
 pub struct SvgRenderer {
     /// SVG 출력 버퍼
-    output: super::svg_buffer::SvgBuffer,
+    output: SvgBuffer,
     image_uris: image_uri::ImageUris,
     /// 그라데이션 정의 버퍼 (<defs> 내부)
     defs: Vec<String>,
@@ -211,9 +253,8 @@ pub struct SvgRenderer {
     pub font_embed_mode: FontEmbedMode,
     /// 추가 폰트 탐색 경로
     pub font_paths: Vec<std::path::PathBuf>,
-    pub(crate) source_font_coverage: super::pua_glyph::FontCoverage,
-    #[cfg(not(target_arch = "wasm32"))]
-    source_font_coverage_requests: std::collections::HashSet<(String, bool, bool)>,
+    pub(crate) fonts: font_names::KnownFonts,
+    font_group: font_names::FontGroup,
     /// 사용된 폰트별 codepoint 수집 (font_family → codepoints)
     font_codepoints: std::collections::HashMap<String, std::collections::HashSet<char>>,
     /// 실제 Bold face가 필요한 폰트 family.
@@ -428,9 +469,8 @@ impl SvgRenderer {
             defs_ids: std::collections::HashSet::new(),
             font_embed_mode: FontEmbedMode::None,
             font_paths: Vec::new(),
-            source_font_coverage: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            source_font_coverage_requests: Default::default(),
+            fonts: Default::default(),
+            font_group: Default::default(),
             font_codepoints: std::collections::HashMap::new(),
             font_bold_families: std::collections::HashSet::new(),
             font_italic_styles: std::collections::HashSet::new(),
@@ -518,9 +558,8 @@ impl SvgRenderer {
 
     /// Serializes one canonical paint operation without rebuilding semantic tree structure.
     ///
-    /// The temporary `RenderNode` values below are leaf payload adapters for the mature SVG
-    /// primitive writer. They never carry children, visibility, profile, clipping, or stacking;
-    /// those decisions remain owned by `PageLayerTree` and `SvgLayerRenderer`.
+    /// A leaf never carries children, visibility, profile, clipping, or stacking: `PageLayerTree` and
+    /// `SvgLayerRenderer` decide about them.
     pub(super) fn render_layer_paint_op(
         &mut self,
         op: &PaintOp,
@@ -548,27 +587,30 @@ impl SvgRenderer {
     ) -> SvgPaintDisposition {
         let node_id = source_node_id.unwrap_or(0);
         match op {
-            PaintOp::PageBackground { bbox, background } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::PageBackground(background.as_ref().clone()),
-                *bbox,
-                false,
-            ),
+            PaintOp::PageBackground { bbox, background } => {
+                self.render_layer_leaf(node_id, Leaf::PageBackground(background), *bbox, false)
+            }
             PaintOp::TextRun { bbox, run, .. } => {
-                // LayerBuilder publishes explicit ops for visuals that legacy TextRun mirrored.
-                // Strip those mirrors so each canonical paint decision is serialized once.
-                let mut base = run.as_ref().clone();
-                base.char_overlap = None;
-                base.style.tab_leaders.clear();
-                base.style.underline = UnderlineType::None;
-                base.style.strikethrough = false;
-                base.style.emphasis_dot = 0;
-                self.render_layer_payload_node(
-                    node_id,
-                    RenderNodeType::TextRun(base),
-                    *bbox,
-                    false,
-                );
+                // Other operations draw the overlap, the leaders and the lines of this run. Without them, the run
+                // is the same as its text, and this is so for most runs.
+                let style = &run.style;
+                let only_text = run.char_overlap.is_none()
+                    && style.tab_leaders.is_empty()
+                    && style.underline == UnderlineType::None
+                    && !style.strikethrough
+                    && style.emphasis_dot == 0;
+                let run = if only_text {
+                    Cow::Borrowed(run.as_ref())
+                } else {
+                    let mut base = run.as_ref().clone();
+                    base.char_overlap = None;
+                    base.style.tab_leaders.clear();
+                    base.style.underline = UnderlineType::None;
+                    base.style.strikethrough = false;
+                    base.style.emphasis_dot = 0;
+                    Cow::Owned(base)
+                };
+                self.render_layer_leaf(node_id, Leaf::TextRun(&run), *bbox, false);
             }
             PaintOp::GlyphRun { .. } | PaintOp::GlyphOutline { .. } => {
                 return SvgPaintDisposition::UnsupportedTextVariant;
@@ -578,12 +620,7 @@ impl SvgRenderer {
                 let mut overlap = run.as_ref().clone();
                 overlap.rotation = 0.0;
                 self.with_layer_text_rotation(rotation, *bbox, |renderer| {
-                    renderer.render_layer_payload_node(
-                        node_id,
-                        RenderNodeType::TextRun(overlap),
-                        *bbox,
-                        false,
-                    );
+                    renderer.render_layer_leaf(node_id, Leaf::TextRun(&overlap), *bbox, false);
                 });
             }
             PaintOp::TextControlMark { bbox, run, .. } => {
@@ -599,12 +636,7 @@ impl SvgRenderer {
                 mark.style.shade_color = crate::model::color::NONE;
                 self.with_layer_text_rotation(rotation, *bbox, |renderer| {
                     renderer.with_suppressed_text_glyphs(|renderer| {
-                        renderer.render_layer_payload_node(
-                            node_id,
-                            RenderNodeType::TextRun(mark),
-                            *bbox,
-                            true,
-                        );
+                        renderer.render_layer_leaf(node_id, Leaf::TextRun(&mark), *bbox, true);
                     });
                 });
             }
@@ -620,12 +652,7 @@ impl SvgRenderer {
                 leader.style.shade_color = crate::model::color::NONE;
                 self.with_layer_text_rotation(rotation, *bbox, |renderer| {
                     renderer.with_suppressed_text_glyphs(|renderer| {
-                        renderer.render_layer_payload_node(
-                            node_id,
-                            RenderNodeType::TextRun(leader),
-                            *bbox,
-                            false,
-                        );
+                        renderer.render_layer_leaf(node_id, Leaf::TextRun(&leader), *bbox, false);
                     });
                 });
             }
@@ -658,9 +685,9 @@ impl SvgRenderer {
                 self.forced_decoration_trim = Some(*trim_trailing_spaces);
                 self.with_layer_text_rotation(rotation, bbox, |renderer| {
                     renderer.with_suppressed_text_glyphs(|renderer| {
-                        renderer.render_layer_payload_node(
+                        renderer.render_layer_leaf(
                             node_id,
-                            RenderNodeType::TextRun(decoration),
+                            Leaf::TextRun(&decoration),
                             bbox,
                             false,
                         );
@@ -668,36 +695,21 @@ impl SvgRenderer {
                 });
                 self.forced_decoration_trim = previous_forced_trim;
             }
-            PaintOp::FootnoteMarker { bbox, marker } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::FootnoteMarker(marker.as_ref().clone()),
-                *bbox,
-                false,
-            ),
-            PaintOp::Line { bbox, line } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::Line(line.as_ref().clone()),
-                *bbox,
-                false,
-            ),
-            PaintOp::Rectangle { bbox, rect } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::Rectangle(rect.as_ref().clone()),
-                *bbox,
-                false,
-            ),
-            PaintOp::Ellipse { bbox, ellipse } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::Ellipse(ellipse.as_ref().clone()),
-                *bbox,
-                false,
-            ),
-            PaintOp::Path { bbox, path } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::Path(path.as_ref().clone()),
-                *bbox,
-                false,
-            ),
+            PaintOp::FootnoteMarker { bbox, marker } => {
+                self.render_layer_leaf(node_id, Leaf::FootnoteMarker(marker), *bbox, false)
+            }
+            PaintOp::Line { bbox, line } => {
+                self.render_layer_leaf(node_id, Leaf::Line(line), *bbox, false)
+            }
+            PaintOp::Rectangle { bbox, rect } => {
+                self.render_layer_leaf(node_id, Leaf::Rectangle(rect), *bbox, false)
+            }
+            PaintOp::Ellipse { bbox, ellipse } => {
+                self.render_layer_leaf(node_id, Leaf::Ellipse(ellipse), *bbox, false)
+            }
+            PaintOp::Path { bbox, path } => {
+                self.render_layer_leaf(node_id, Leaf::Path(path), *bbox, false)
+            }
             PaintOp::Image {
                 bbox,
                 image,
@@ -707,45 +719,31 @@ impl SvgRenderer {
                     image,
                     resolved.as_deref(),
                 );
-                self.render_layer_payload_node(node_id, RenderNodeType::Image(image), *bbox, false);
+                self.render_layer_leaf(node_id, Leaf::Image(&image), *bbox, false);
             }
             PaintOp::Equation { bbox, equation } => {
-                self.render_layer_payload_node(
-                    node_id,
-                    RenderNodeType::Equation(equation.as_ref().clone()),
-                    *bbox,
-                    false,
-                );
+                self.render_layer_leaf(node_id, Leaf::Equation(equation), *bbox, false);
             }
             PaintOp::ControlLabel { bbox, label } => {
                 self.render_layer_control_label(label, *bbox);
             }
-            PaintOp::FormObject { bbox, form } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::FormObject(form.as_ref().clone()),
-                *bbox,
-                false,
-            ),
-            PaintOp::Placeholder { bbox, placeholder } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::Placeholder(placeholder.as_ref().clone()),
-                *bbox,
-                false,
-            ),
-            PaintOp::RawSvg { bbox, raw } => self.render_layer_payload_node(
-                node_id,
-                RenderNodeType::RawSvg(raw.as_ref().clone()),
-                *bbox,
-                false,
-            ),
+            PaintOp::FormObject { bbox, form } => {
+                self.render_layer_leaf(node_id, Leaf::FormObject(form), *bbox, false)
+            }
+            PaintOp::Placeholder { bbox, placeholder } => {
+                self.render_layer_leaf(node_id, Leaf::Placeholder(placeholder), *bbox, false)
+            }
+            PaintOp::RawSvg { bbox, raw } => {
+                self.render_layer_leaf(node_id, Leaf::RawSvg(raw), *bbox, false)
+            }
         }
         SvgPaintDisposition::Rendered
     }
 
-    fn render_layer_payload_node(
+    fn render_layer_leaf(
         &mut self,
         node_id: u32,
-        node_type: RenderNodeType,
+        leaf: Leaf<'_>,
         bbox: BoundingBox,
         emit_text_marks: bool,
     ) {
@@ -755,7 +753,8 @@ impl SvgRenderer {
         self.debug_overlay = false;
         self.show_control_codes = emit_text_marks && show_control_codes;
         self.show_paragraph_marks = emit_text_marks && show_paragraph_marks;
-        self.render_node(&RenderNode::new(node_id, node_type, bbox));
+        self.render_leaf(node_id, &bbox, leaf);
+        self.close_leaf(leaf);
         self.debug_overlay = debug_overlay;
         self.show_control_codes = show_control_codes;
         self.show_paragraph_marks = show_paragraph_marks;
@@ -931,58 +930,33 @@ impl SvgRenderer {
         node.children.iter().any(|c| Self::node_z_plane(c) != 3)
     }
 
-    /// 개별 노드를 SVG로 렌더링
-    fn render_node(&mut self, node: &RenderNode) {
-        if let Some(paths) = &node.paint_clip {
-            let mut source = node.clone();
-            source.paint_clip = None;
-            self.begin_layer_path_clip(paths, &format!("source-text-{}", node.id));
-            self.render_node(&source);
-            for _ in paths {
-                self.end_layer_clip();
-            }
-            return;
-        }
-
-        if !node.visible {
-            return;
-        }
-        // [#3375/#4379] 편집 화면 전용 요소는 인쇄 등가 profile 에서 내보내지 않는다 —
-        // paint LayerBuilder(`paint/builder.rs:75`)와 같은 술어를 호출한다.
-        if node.editor_only && !self.profile.shows_editor_visuals() {
-            return;
-        }
-
-        match &node.node_type {
-            RenderNodeType::Page(page) => {
-                self.begin_page(page.width, page.height);
-            }
-            RenderNodeType::PageBackground(bg) => {
+    /// Draws a node that has no children. The transform of a shape stays open until `close_leaf`.
+    fn render_leaf(&mut self, id: u32, bbox: &BoundingBox, leaf: Leaf<'_>) {
+        match leaf {
+            Leaf::PageBackground(bg) => {
                 // 배경색 먼저 (이미지가 투명 부분을 가질 수 있으므로)
                 if let Some(color) = bg.background_color {
                     let color_str = color_to_svg(color);
                     self.output.push_str(&format!(
                         "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\"/>\n",
-                        node.bbox.x, node.bbox.y, node.bbox.width, node.bbox.height, color_str,
+                        bbox.x, bbox.y, bbox.width, bbox.height, color_str,
                     ));
                 }
                 // 그라데이션 (배경색 위에 덮음)
                 if let Some(grad) = &bg.gradient {
-                    let grad_id = self.create_gradient_def(
-                        grad,
-                        (node.bbox.x, node.bbox.y, node.bbox.width, node.bbox.height),
-                    );
+                    let grad_id =
+                        self.create_gradient_def(grad, (bbox.x, bbox.y, bbox.width, bbox.height));
                     self.output.push_str(&format!(
                         "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"url(#{})\"/>\n",
-                        node.bbox.x, node.bbox.y, node.bbox.width, node.bbox.height, grad_id,
+                        bbox.x, bbox.y, bbox.width, bbox.height, grad_id,
                     ));
                 }
                 // 이미지 (최상위)
                 if let Some(img) = &bg.image {
-                    self.render_page_background_image(img, &node.bbox);
+                    self.render_page_background_image(img, bbox);
                 }
             }
-            RenderNodeType::TextRun(run) => {
+            Leaf::TextRun(run) => {
                 // 폰트 임베딩: 사용된 폰트/글자 수집
                 if self.font_embed_mode != FontEmbedMode::None && !run.style.font_family.is_empty()
                 {
@@ -1011,7 +985,7 @@ impl SvgRenderer {
                         }
                     }
                 }
-                if self.render_composed_overlap(node, run) {
+                if self.render_composed_overlap(id, *bbox, run) {
                     // 원문 겹침의 모든 글자는 위 공통 결과로 출력했다.
                 } else if let Some(ref overlap) = run.char_overlap {
                     // 글자겹침(CharOverlap) 렌더링: 각 문자에 테두리 도형 + 텍스트
@@ -1019,15 +993,15 @@ impl SvgRenderer {
                         &run.text,
                         &run.style,
                         overlap,
-                        node.bbox.x,
-                        node.bbox.y,
-                        node.bbox.width,
-                        node.bbox.height,
+                        bbox.x,
+                        bbox.y,
+                        bbox.width,
+                        bbox.height,
                     );
                 } else if run.rotation != 0.0 {
                     // 회전 텍스트: bbox 중앙에 중앙 정렬 후 회전
-                    let cx = node.bbox.x + node.bbox.width / 2.0;
-                    let cy = node.bbox.y + node.bbox.height / 2.0;
+                    let cx = bbox.x + bbox.width / 2.0;
+                    let cy = bbox.y + bbox.height / 2.0;
                     let color = color_to_svg(run.style.color);
                     let font_size = run.style.effective_font_size();
                     let font_family = if run.style.font_family.is_empty() {
@@ -1073,17 +1047,17 @@ impl SvgRenderer {
                 } else {
                     self.active_decoration_trim = self.forced_decoration_trim.unwrap_or({
                         match self.soft_wrap_decoration_trim {
-                            Some((id, trim)) if id == node.id => trim,
+                            Some((id, trim)) if id == id => trim,
                             _ => 0,
                         }
                     });
                     // [#6451] 장식선은 레이아웃 폭을 따른다 — 작성기 자체 측정과
                     // 어긋나면 run 경계마다 실틈이 남는다.
-                    self.active_decoration_width = Some(node.bbox.width);
+                    self.active_decoration_width = Some(bbox.width);
                     self.draw_text_positioned(
                         run.metric_or_display_text(),
-                        node.bbox.x,
-                        node.bbox.y + run.baseline,
+                        bbox.x,
+                        bbox.y + run.baseline,
                         &run.style,
                         run.validated_layout_positions_for(run.display_or_text()),
                     );
@@ -1114,23 +1088,23 @@ impl SvgRenderer {
                         let mark_font_size = font_size * 0.5;
                         for (i, c) in run.text.chars().enumerate() {
                             if c == ' ' {
-                                let cx = node.bbox.x + origin(i);
+                                let cx = bbox.x + origin(i);
                                 // ∨ 기호를 공백 영역 중앙 하단에 배치
                                 let next_x = if i + 1 < char_positions.len() {
                                     cx + char_positions[i + 1] - char_positions[i]
                                 } else {
-                                    node.bbox.x + node.bbox.width
+                                    bbox.x + bbox.width
                                 };
                                 let mid_x = (cx + next_x) / 2.0 - mark_font_size * 0.25;
                                 self.output.push_str(&format!(
                                     "<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"#0066FF\">\u{2228}</text>\n",
-                                    mid_x, node.bbox.y + run.baseline, mark_font_size,
+                                    mid_x, bbox.y + run.baseline, mark_font_size,
                                 ));
                             } else if c == '\t' {
-                                let cx = node.bbox.x + origin(i);
+                                let cx = bbox.x + origin(i);
                                 self.output.push_str(&format!(
                                     "<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"#0066FF\">\u{2192}</text>\n",
-                                    cx, node.bbox.y + run.baseline, mark_font_size,
+                                    cx, bbox.y + run.baseline, mark_font_size,
                                 ));
                             }
                         }
@@ -1138,9 +1112,9 @@ impl SvgRenderer {
                     // 하드 리턴·강제 줄바꿈 기호
                     if run.is_para_end || run.is_line_break_end {
                         let mark_x = if run.text.is_empty() {
-                            node.bbox.x
+                            bbox.x
                         } else {
-                            node.bbox.x + node.bbox.width
+                            bbox.x + bbox.width
                         };
                         let mark = if run.is_line_break_end {
                             "\u{2193}"
@@ -1150,21 +1124,16 @@ impl SvgRenderer {
                         self.output.push_str(&format!(
                             "<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"#0066FF\">{}</text>\n",
                             mark_x,
-                            node.bbox.y + run.baseline,
+                            bbox.y + run.baseline,
                             font_size,
                             mark,
                         ));
                     }
                 }
             }
-            RenderNodeType::FootnoteMarker(marker) => {
+            Leaf::FootnoteMarker(marker) => {
                 if let Some(run) = marker.source_run.as_deref() {
-                    self.render_node(&RenderNode::new(
-                        node.id,
-                        RenderNodeType::TextRun(run.clone()),
-                        node.bbox,
-                    ));
-                    return;
+                    return self.render_leaf(id, bbox, Leaf::TextRun(run));
                 }
                 let style = marker.paint_style();
                 let sup_size = style.font_size;
@@ -1174,22 +1143,22 @@ impl SvgRenderer {
                 } else {
                     &style.font_family
                 };
-                let y = node.bbox.y + marker.baseline;
+                let y = bbox.y + marker.baseline;
                 self.output.push_str(&format!(
                     "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" fill=\"{}\">{}</text>\n",
-                    node.bbox.x, y, escape_xml(font_family), sup_size, color, escape_xml(&marker.text),
+                    bbox.x, y, escape_xml(font_family), sup_size, color, escape_xml(&marker.text),
                 ));
             }
-            RenderNodeType::Rectangle(rect) => {
-                self.open_shape_transform(&rect.transform, &node.bbox);
+            Leaf::Rectangle(rect) => {
+                self.open_shape_transform(&rect.transform, bbox);
                 if rect.round_stroke_join {
                     self.output.push_str("<g stroke-linejoin=\"round\">");
                 }
                 self.draw_rect_with_gradient(
-                    node.bbox.x,
-                    node.bbox.y,
-                    node.bbox.width,
-                    node.bbox.height,
+                    bbox.x,
+                    bbox.y,
+                    bbox.width,
+                    bbox.height,
                     rect.corner_radius,
                     &rect.style,
                     rect.gradient.as_deref(),
@@ -1198,8 +1167,8 @@ impl SvgRenderer {
                     self.output.push_str("</g>");
                 }
             }
-            RenderNodeType::Line(line) => {
-                self.open_shape_transform(&line.transform, &node.bbox);
+            Leaf::Line(line) => {
+                self.open_shape_transform(&line.transform, bbox);
                 let axis_hint = self.axis_stroke_hint_allowed;
                 self.axis_stroke_hint_allowed &= !line.transform.has_transform();
                 for stroke in line.paint_strokes() {
@@ -1207,24 +1176,24 @@ impl SvgRenderer {
                 }
                 self.axis_stroke_hint_allowed = axis_hint;
             }
-            RenderNodeType::Ellipse(ellipse) => {
-                self.open_shape_transform(&ellipse.transform, &node.bbox);
-                let cx = node.bbox.x + node.bbox.width / 2.0;
-                let cy = node.bbox.y + node.bbox.height / 2.0;
+            Leaf::Ellipse(ellipse) => {
+                self.open_shape_transform(&ellipse.transform, bbox);
+                let cx = bbox.x + bbox.width / 2.0;
+                let cy = bbox.y + bbox.height / 2.0;
                 self.draw_ellipse_with_gradient(
                     cx,
                     cy,
-                    node.bbox.width / 2.0,
-                    node.bbox.height / 2.0,
+                    bbox.width / 2.0,
+                    bbox.height / 2.0,
                     &ellipse.style,
                     ellipse.gradient.as_deref(),
                 );
             }
-            RenderNodeType::Image(img) => {
+            Leaf::Image(img) => {
                 // [shot 05] 회전 90/270° 시 bbox extent swap — 이중회전 방지.
-                // [#7193] 그림은 틀(node.bbox)에서 안쪽 여백을 뺀 자리에 그린다.
-                let eff_bbox = img.transformed_paint_bbox(&node.bbox);
-                if let Some(points) = img.source_clip_path(&node.bbox) {
+                // [#7193] 그림은 틀(bbox)에서 안쪽 여백을 뺀 자리에 그린다.
+                let eff_bbox = img.transformed_paint_bbox(bbox);
+                if let Some(points) = img.source_clip_path(bbox) {
                     let points = points
                         .iter()
                         .map(|p| format!("{},{}", p[0], p[1]))
@@ -1232,22 +1201,22 @@ impl SvgRenderer {
                         .join(" ");
                     self.output.push_str(&format!(
                         "<defs><clipPath id=\"img-source-{}\"><polygon points=\"{}\"/></clipPath></defs><g clip-path=\"url(#img-source-{})\">\n",
-                        node.id,points,node.id));
+                        id,points,id));
                 }
                 self.open_shape_transform(&img.transform, &eff_bbox);
                 self.render_image_node(img, &eff_bbox);
             }
-            RenderNodeType::Path(path) => {
-                self.open_shape_transform(&path.transform, &node.bbox);
+            Leaf::Path(path) => {
+                self.open_shape_transform(&path.transform, bbox);
                 self.draw_path_with_gradient(&path.commands, &path.style, path.gradient.as_deref());
                 self.draw_path_arrow_markers(path);
             }
-            RenderNodeType::Equation(eq) => {
+            Leaf::Equation(eq) => {
                 // 수식 SVG 조각을 bbox 위치에 배치
                 // 저장 프레임은 흐름 예약 영역이고 글자 장평이 아니다. BaseUnit으로
                 // 만든 공통 글자·장식 폭을 유지하며 압축 프레임의 세로 비율만 적용한다.
                 let scale_y = super::equation::stored_vertical_scale(
-                    node.bbox.height,
+                    bbox.height,
                     eq.layout_box.height,
                     eq.font_size,
                 );
@@ -1255,12 +1224,12 @@ impl SvgRenderer {
                 if needs_scale {
                     self.output.push_str(&format!(
                         "<g transform=\"translate({},{}) scale(1,{:.4})\">\n",
-                        node.bbox.x, node.bbox.y, scale_y,
+                        bbox.x, bbox.y, scale_y,
                     ));
                 } else {
                     self.output.push_str(&format!(
                         "<g transform=\"translate({},{})\">\n",
-                        node.bbox.x, node.bbox.y,
+                        bbox.x, bbox.y,
                     ));
                 }
                 let equation_svg = if self.profile == crate::paint::RenderProfile::Print {
@@ -1269,7 +1238,7 @@ impl SvgRenderer {
                             &eq.layout_box,
                             &eq.color_str,
                             eq.font_size,
-                            &|family, glyph| self.source_font_coverage.covers(family, glyph),
+                            &|family, glyph| self.fonts.coverage.covers(family, glyph),
                         ),
                     )
                 } else {
@@ -1310,10 +1279,10 @@ impl SvgRenderer {
                     }
                 }
             }
-            RenderNodeType::FormObject(form) => {
-                self.render_form_object(form, &node.bbox);
+            Leaf::FormObject(form) => {
+                self.render_form_object(form, bbox);
             }
-            RenderNodeType::RawSvg(r) => {
+            Leaf::RawSvg(r) => {
                 if self.font_embed_mode != FontEmbedMode::None {
                     for usage in super::svg_fragment::svg_text_font_usage(&r.svg) {
                         if usage.bold {
@@ -1328,7 +1297,7 @@ impl SvgRenderer {
                 // Task #195 단계 8: OOXML 차트 SVG 조각 그대로 삽입
                 self.output.push_str(&r.svg);
             }
-            RenderNodeType::Placeholder(ph) => {
+            Leaf::Placeholder(ph) => {
                 // [Task #2225] 그림 미지정 placeholder 는 인쇄 등가 profile에서
                 // 미출력하고 편집 profile에서만 표시한다.
                 if matches!(
@@ -1345,22 +1314,55 @@ impl SvgRenderer {
                     ph.kind,
                     crate::renderer::render_tree::PlaceholderKind::MissingPicture
                 ) {
-                    self.draw_missing_picture_placeholder(&node.bbox);
+                    self.draw_missing_picture_placeholder(bbox);
                     return;
                 }
                 // Task #195: 차트/OLE placeholder (점선 테두리 + 중앙 라벨)
-                let cx = node.bbox.x + node.bbox.width / 2.0;
-                let cy = node.bbox.y + node.bbox.height / 2.0;
-                let font_size = (node.bbox.width.min(node.bbox.height) * 0.06).clamp(12.0, 28.0);
+                let cx = bbox.x + bbox.width / 2.0;
+                let cy = bbox.y + bbox.height / 2.0;
+                let font_size = (bbox.width.min(bbox.height) * 0.06).clamp(12.0, 28.0);
                 self.output.push_str(&format!(
                     "<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"1\" stroke-dasharray=\"6 3\"/>\n",
-                    node.bbox.x, node.bbox.y, node.bbox.width, node.bbox.height,
+                    bbox.x, bbox.y, bbox.width, bbox.height,
                     color_to_svg(ph.fill_color), color_to_svg(ph.stroke_color),
                 ));
                 self.output.push_str(&format!(
                     "<text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"{:.1}\" fill=\"{}\" text-anchor=\"middle\" dominant-baseline=\"central\">{}</text>\n",
                     cx, cy, font_size, color_to_svg(ph.stroke_color), escape_xml(&ph.label),
                 ));
+            }
+        }
+    }
+
+    /// 개별 노드를 SVG로 렌더링
+    fn render_node(&mut self, node: &RenderNode) {
+        if let Some(paths) = &node.paint_clip {
+            let mut source = node.clone();
+            source.paint_clip = None;
+            self.begin_layer_path_clip(paths, &format!("source-text-{}", node.id));
+            self.render_node(&source);
+            for _ in paths {
+                self.end_layer_clip();
+            }
+            return;
+        }
+
+        if !node.visible {
+            return;
+        }
+        // [#3375/#4379] 편집 화면 전용 요소는 인쇄 등가 profile 에서 내보내지 않는다 —
+        // paint LayerBuilder(`paint/builder.rs:75`)와 같은 술어를 호출한다.
+        if node.editor_only && !self.profile.shows_editor_visuals() {
+            return;
+        }
+
+        let leaf = Leaf::of(&node.node_type);
+        if let Some(leaf) = leaf {
+            self.render_leaf(node.id, &node.bbox, leaf);
+        }
+        match &node.node_type {
+            RenderNodeType::Page(page) => {
+                self.begin_page(page.width, page.height);
             }
             RenderNodeType::Body {
                 clip_rect: Some(cr),
@@ -1608,10 +1610,8 @@ impl SvgRenderer {
             }
         }
 
-        // 도형 변환 그룹 종료
-        self.close_shape_transform(&node.node_type);
-        if matches!(&node.node_type, RenderNodeType::Image(image) if image.source_rect.is_some()) {
-            self.output.push_str("</g>\n");
+        if let Some(leaf) = leaf {
+            self.close_leaf(leaf);
         }
 
         // 조판부호 개체 마커 (붉은색 대괄호) — 조판부호 ON일 때만
@@ -1676,17 +1676,20 @@ impl SvgRenderer {
             .push_str(&format!("<g transform=\"{}\">\n", parts.join(" ")));
     }
 
-    /// 도형 변환 그룹을 닫는다 (open_shape_transform에 대응).
-    fn close_shape_transform(&mut self, node_type: &RenderNodeType) {
-        let transform = match node_type {
-            RenderNodeType::Rectangle(r) => &r.transform,
-            RenderNodeType::Line(l) => &l.transform,
-            RenderNodeType::Ellipse(e) => &e.transform,
-            RenderNodeType::Image(i) => &i.transform,
-            RenderNodeType::Path(p) => &p.transform,
+    /// Closes the groups that `render_leaf` opened.
+    fn close_leaf(&mut self, leaf: Leaf<'_>) {
+        let transform = match leaf {
+            Leaf::Rectangle(r) => &r.transform,
+            Leaf::Line(l) => &l.transform,
+            Leaf::Ellipse(e) => &e.transform,
+            Leaf::Image(i) => &i.transform,
+            Leaf::Path(p) => &p.transform,
             _ => return,
         };
         if transform.has_transform() {
+            self.output.push_str("</g>\n");
+        }
+        if matches!(leaf, Leaf::Image(image) if image.source_rect.is_some()) {
             self.output.push_str("</g>\n");
         }
     }
@@ -3609,6 +3612,7 @@ impl Renderer for SvgRenderer {
         self.width = width;
         self.height = height;
         self.output.clear();
+        self.font_group = Default::default();
         self.image_uris.clear();
         self.defs.clear();
         self.defs_ids.clear();
@@ -3692,6 +3696,7 @@ impl Renderer for SvgRenderer {
         // [Task #528] Hanyang-PUA 옛한글 → KS X 1026-1:2007 자모 시퀀스.
         // 한/글 2010 이전 옛한글 PUA 인코딩을 표준 자모로 변환 (KTUG 매핑).
         let text = &expand_pua_old_hangul(text);
+        let bold = style.is_visually_bold();
         if self.font_embed_mode != FontEmbedMode::None && style.italic {
             for family in style
                 .font_family
@@ -3699,12 +3704,11 @@ impl Renderer for SvgRenderer {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
             {
-                self.font_italic_styles
-                    .insert((family.to_owned(), style.is_visually_bold()));
+                self.font_italic_styles.insert((family.to_owned(), bold));
             }
         }
         self.prepare_pua_glyphs(text, style);
-        let source_coverage = self.source_font_coverage.clone();
+        let source_coverage = std::sync::Arc::clone(&self.fonts.coverage);
 
         let color = color_to_svg(style.color);
         let base_font_size = style.effective_font_size();
@@ -3716,14 +3720,8 @@ impl Renderer for SvgRenderer {
         // 첨자에 그대로 넘기면 lengthAdjust="spacingAndGlyphs" 가 글리프를 1/0.7 배
         // 가로로 늘린다. 비첨자는 정확히 1.0 이라 기존 textLength 값이 불변이다.
         let script_advance_scale = style.script_advance_scale();
-        let font_family = if style.font_family.is_empty() {
-            "sans-serif".to_string()
-        } else {
-            // [#3314] 요청 face → base family → generic 체인.
-            // [#3772] bold 는 ExtraLight 를 빼서 PDF 굵기를 지킨다.
-            super::render_font_family_chain_for_weight(&style.font_family, style.is_visually_bold())
-        };
-        let old_hangul_font_family = format!("'RHWP Old Hangul',{}", font_family);
+        let font_chains = std::mem::take(&mut self.fonts.chains);
+        let run_fonts = font_chains.get(&style.font_family, bold);
 
         // HFT와 TrueType의 장평 변환을 같은 스타일 계약에서 소비한다.
         let (font_size, ratio) = style.ratio_draw_params(font_size);
@@ -3749,7 +3747,7 @@ impl Renderer for SvgRenderer {
             faux_bold_stroke_width(style, font_size).filter(|_| outline_attrs.is_none());
         let mut base_attrs = format!("font-size=\"{}\"", font_size);
         if faux_bold_stroke.is_none() {
-            if style.is_visually_bold() {
+            if bold {
                 base_attrs.push_str(" font-weight=\"bold\"");
             } else if style.is_medium_weight() {
                 base_attrs.push_str(" font-weight=\"500\"");
@@ -3766,69 +3764,112 @@ impl Renderer for SvgRenderer {
         if self.annotate_metric_font {
             if let Some(face) = crate::renderer::font_metrics_data::layout_metric_face_name(
                 &style.font_family,
-                style.is_visually_bold(),
+                bold,
                 style.italic,
             ) {
                 base_attrs.push_str(&format!(" data-metric-font=\"{}\"", escape_xml(&face)));
                 self.metric_faces.insert(face);
             }
         }
-        let italic_face = |cluster_str: &str| {
-            if !style.italic {
-                return None;
-            }
+        // The fonts of one cluster: the names for its group, and if its italic face is slanted already.
+        let fonts_of = |cluster_str: &str| -> (Cow<'_, str>, Option<bool>) {
             let glyph = pua_glyph::display(&source_coverage, cluster_str, style);
-            if source_coverage
-                .glyph(&style.font_family, cluster_str)
-                .is_none()
-                && super::contains_old_hangul_jamo(&glyph)
+            if super::contains_old_hangul_jamo(&glyph)
+                && source_coverage
+                    .glyph(&style.font_family, cluster_str)
+                    .is_none()
             {
-                return None;
+                return (
+                    Cow::Owned(format!("&apos;RHWP Old Hangul&apos;,{}", run_fonts.escaped)),
+                    None,
+                );
             }
-            source_coverage
-                .text_faces
-                .select(&font_family, &glyph, style.is_visually_bold(), true)
+            if style.italic {
+                if let Some(face) =
+                    source_coverage
+                        .text_faces
+                        .select(&run_fonts.names, &glyph, bold, true)
+                {
+                    return (
+                        Cow::Owned(format!("&apos;{}&apos;", escape_xml(&face.family))),
+                        Some(face.slanted),
+                    );
+                }
+            }
+            match super::measured_glyph_supplier::family(style, cluster_str) {
+                Some(family) => (
+                    Cow::Owned(font_chains.get(family, bold).escaped.clone()),
+                    None,
+                ),
+                None => (Cow::Borrowed(run_fonts.escaped.as_str()), None),
+            }
         };
-        let attrs_for_cluster = |cluster_str: &str, fill: &str| {
-            let glyph = pua_glyph::display(&source_coverage, cluster_str, style);
-            let measured_family =
-                super::measured_glyph_supplier::family(style, cluster_str).map(|family| {
-                    super::render_font_family_chain_for_weight(family, style.is_visually_bold())
-                });
-            let cluster_font_family = if source_coverage
-                .glyph(&style.font_family, cluster_str)
-                .is_none()
-                && super::contains_old_hangul_jamo(&glyph)
-            {
-                &old_hangul_font_family
+        // All attributes of a cluster without its fonts. They are the same for the whole run.
+        let run_attrs = |fill: &str| {
+            let fill_attr = if style.text_paint.is_some_and(|p| !p.paint.fill) {
+                "none"
             } else {
-                measured_family.as_ref().unwrap_or(&font_family)
+                fill
             };
-            let face = italic_face(cluster_str);
-            let selected_family = face.as_ref().map(|face| format!("'{}'", face.family));
-            let attrs = face.as_ref().map_or_else(
-                || base_attrs.clone(),
-                |face| {
-                    base_attrs.replace(
-                        super::text_italic::CSS_STYLE,
-                        if face.slanted { "italic" } else { "normal" },
+            let paint = style.text_paint.map_or_else(
+                || faux_bold_stroke.map_or_else(String::new, |w| faux_bold_stroke_attr(w, fill)),
+                |p| {
+                    format!(
+                        " stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"{}\" stroke-miterlimit=\"{}\" fill-opacity=\"{}\" stroke-opacity=\"{}\" paint-order=\"fill stroke\"{}",
+                        color_to_svg(p.paint.stroke_color),
+                        if p.width == 0.0 { 1.0 } else { p.width },
+                        match p.paint.line_join {
+                            1 => "round",
+                            2 => "bevel",
+                            _ => "miter",
+                        },
+                        f64::from(p.paint.miter_limit_milli) / 1000.0,
+                        f64::from(p.paint.fill_alpha) / 255.0,
+                        f64::from(p.paint.stroke_alpha) / 255.0,
+                        if p.width == 0.0 {
+                            " vector-effect=\"non-scaling-stroke\""
+                        } else {
+                            ""
+                        }
                     )
                 },
             );
-            format!(
-                "font-family=\"{}\" {} fill=\"{}\"{}",
-                escape_xml(selected_family.as_deref().unwrap_or(cluster_font_family)),
-                attrs,
-                if style.text_paint.is_some_and(|p| !p.paint.fill) { "none" } else { fill },
-                style.text_paint.map_or_else(
-                    || faux_bold_stroke.map_or_else(String::new, |w| faux_bold_stroke_attr(w, fill)),
-                    |p| format!(" stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"{}\" stroke-miterlimit=\"{}\" fill-opacity=\"{}\" stroke-opacity=\"{}\" paint-order=\"fill stroke\"{}",
-                        color_to_svg(p.paint.stroke_color), if p.width == 0.0 { 1.0 } else { p.width },
-                        match p.paint.line_join { 1 => "round", 2 => "bevel", _ => "miter" },
-                        f64::from(p.paint.miter_limit_milli) / 1000.0,
-                        f64::from(p.paint.fill_alpha) / 255.0, f64::from(p.paint.stroke_alpha) / 255.0,
-                        if p.width == 0.0 { " vector-effect=\"non-scaling-stroke\"" } else { "" })),
+            format!("{base_attrs} fill=\"{fill_attr}\"{paint}")
+        };
+        // An italic face that is slanted already needs no more slant.
+        let italic_attrs = |attrs: &str, slanted: bool| {
+            attrs.replacen(
+                super::text_italic::CSS_STYLE,
+                if slanted { "italic" } else { "normal" },
+                1,
             )
+        };
+        let text_attrs = match &outline_attrs {
+            Some(stroke) => run_attrs("none") + stroke,
+            None => run_attrs(&color),
+        };
+        let run_metric = std::cell::OnceCell::new();
+        let run_metric = || {
+            *run_metric.get_or_init(|| {
+                let family = style.font_family.split(',').next().unwrap_or("");
+                let family = family.trim().trim_matches('\'');
+                super::font_metrics_data::find_metric(family, bold, style.italic)
+                    .map(|found| found.metric)
+            })
+        };
+        // A glyph that is not slanted gets the slant from the transform.
+        let transform_of = |slanted: Option<bool>| {
+            let skew = match slanted {
+                Some(false) => super::text_italic::SKEW_X,
+                _ => 0.0,
+            };
+            if skew != 0.0 {
+                Some(format!("matrix({ratio:.4} 0 {} 1 0 0)", ratio * skew))
+            } else if has_ratio {
+                Some(format!("scale({ratio:.4},1)"))
+            } else {
+                None
+            }
         };
 
         let symbol_sources = super::implicit_symbol::sources(&metric_source, text, style);
@@ -3918,6 +3959,7 @@ impl Renderer for SvgRenderer {
         // 그림자 렌더링 (원본 아래에 오프셋된 그림자색 텍스트)
         if !self.suppress_text_glyphs && style.shadow_type > 0 {
             let shadow_color = color_to_svg(style.shadow_color);
+            let shadow_attrs = run_attrs(&shadow_color);
             for [dx, dy] in crate::paint::text_shadow::offsets(style) {
                 for (char_idx, cluster_str) in clusters.iter() {
                     let painted = visual_positions
@@ -3971,36 +4013,20 @@ impl Renderer for SvgRenderer {
                         style,
                         script_advance_scale,
                         ratio,
+                        run_metric,
                     );
-                    let shadow_attrs = attrs_for_cluster(cluster_str, &shadow_color);
-                    let skew = italic_face(cluster_str)
-                        .filter(|face| !face.slanted)
-                        .map_or(0.0, |_| super::text_italic::SKEW_X);
-                    if has_ratio || skew != 0.0 {
-                        let transform = if skew == 0.0 {
-                            format!("scale({ratio:.4},1)")
-                        } else {
-                            format!("matrix({ratio:.4} 0 {} 1 0 0)", ratio * skew)
-                        };
-                        self.output.push_str(&format!(
-                            "<text transform=\"translate({},{}) {}\" {}{}>{}</text>\n",
-                            char_x,
-                            char_y,
-                            transform,
-                            shadow_attrs,
-                            length_attrs,
-                            escape_xml(&pua_glyph::display(&source_coverage, cluster_str, style)),
-                        ));
-                    } else {
-                        self.output.push_str(&format!(
-                            "<text x=\"{}\" y=\"{}\" {}{}>{}</text>\n",
-                            char_x,
-                            char_y,
-                            shadow_attrs,
-                            length_attrs,
-                            escape_xml(&pua_glyph::display(&source_coverage, cluster_str, style)),
-                        ));
-                    }
+                    let (fonts, slanted) = fonts_of(cluster_str);
+                    write_glyph_text(
+                        self.font_group.element(&mut self.output, &fonts),
+                        (char_x, char_y),
+                        transform_of(slanted).as_deref(),
+                        &slanted.map_or(Cow::Borrowed(shadow_attrs.as_str()), |slanted| {
+                            Cow::Owned(italic_attrs(&shadow_attrs, slanted))
+                        }),
+                        &length_attrs,
+                        &pua_glyph::display(&source_coverage, cluster_str, style),
+                    );
+                    self.font_group.close(&mut self.output);
                 }
             }
         }
@@ -4094,7 +4120,11 @@ impl Renderer for SvgRenderer {
                     ) {
                         format!("fill=\"{fill}\"")
                     } else {
-                        attrs_for_cluster(cluster_str, fill)
+                        format!(
+                            "font-family=\"{}\" {}",
+                            fonts_of(cluster_str).0,
+                            run_attrs(fill)
+                        )
                     };
                     let outline = outline_attrs.as_deref().unwrap_or("");
                     self.output.push_str(&implicit_symbol_svg(
@@ -4163,6 +4193,7 @@ impl Renderer for SvgRenderer {
                             style,
                             script_advance_scale,
                             ratio,
+                            run_metric,
                         ),
                         escape_xml(cluster_str),
                     ));
@@ -4175,42 +4206,23 @@ impl Renderer for SvgRenderer {
                     style,
                     script_advance_scale,
                     ratio,
+                    run_metric,
                 );
-                let common_attrs = match &outline_attrs {
-                    Some(stroke) => attrs_for_cluster(cluster_str, "none") + stroke,
-                    None => attrs_for_cluster(cluster_str, &color),
-                };
-                let glyph_text = pua_glyph::display(&source_coverage, cluster_str, style);
-                let skew = italic_face(cluster_str)
-                    .filter(|face| !face.slanted)
-                    .map_or(0.0, |_| super::text_italic::SKEW_X);
-                if has_ratio || skew != 0.0 {
-                    let transform = if skew == 0.0 {
-                        format!("scale({ratio:.4},1)")
-                    } else {
-                        format!("matrix({ratio:.4} 0 {} 1 0 0)", ratio * skew)
-                    };
-                    self.output.push_str(&format!(
-                        "<text transform=\"translate({},{}) {}\" {}{}>{}</text>\n",
-                        char_x,
-                        y,
-                        transform,
-                        common_attrs,
-                        length_attrs,
-                        escape_xml(&glyph_text),
-                    ));
-                } else {
-                    self.output.push_str(&format!(
-                        "<text x=\"{}\" y=\"{}\" {}{}>{}</text>\n",
-                        char_x,
-                        y,
-                        common_attrs,
-                        length_attrs,
-                        escape_xml(&glyph_text),
-                    ));
-                }
+                let (fonts, slanted) = fonts_of(cluster_str);
+                write_glyph_text(
+                    self.font_group.element(&mut self.output, &fonts),
+                    (char_x, y),
+                    transform_of(slanted).as_deref(),
+                    &slanted.map_or(Cow::Borrowed(text_attrs.as_str()), |slanted| {
+                        Cow::Owned(italic_attrs(&text_attrs, slanted))
+                    }),
+                    &length_attrs,
+                    &pua_glyph::display(&source_coverage, cluster_str, style),
+                );
+                self.font_group.close(&mut self.output);
             }
         }
+        self.fonts.chains = font_chains;
 
         // 밑줄 처리 — [#5730] 아래 밑줄은 기준선 + 0.17em (한글 2022 프로브 실측,
         // 6개 크기 선형). 종전 고정 +2.0px 은 큰 글꼴에서 디센더를 가로질렀다.
@@ -4625,12 +4637,14 @@ fn svg_text_length_attrs(
     )
 }
 
+/// `metric` gives the built-in widths of the font. It is called only for a Hangul syllable.
 fn svg_cluster_text_length_attrs(
     cluster_str: &str,
     layout_cluster_advance: f64,
     style: &TextStyle,
     script_advance_scale: f64,
     scale_x: f64,
+    metric: impl FnOnce() -> Option<&'static super::font_metrics_data::FontMetric>,
 ) -> String {
     let Some(glyph_advance) = style.glyph_fit_advance(layout_cluster_advance) else {
         return String::new();
@@ -4642,26 +4656,13 @@ fn svg_cluster_text_length_attrs(
         ('\u{ac00}'..='\u{d7a3}').contains(&ch)
             && chars.next().is_none()
             && style.letter_spacing == 0.0
-            && super::font_metrics_data::find_metric(
-                style
-                    .font_family
-                    .split(',')
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .trim_matches('\''),
-                style.is_visually_bold(),
-                style.italic,
-            )
-            .is_some_and(|found| {
-                found.metric.get_width(ch).is_some_and(|width| {
+            && metric().is_some_and(|metric| {
+                metric.get_width(ch).is_some_and(|width| {
                     width > 0
-                        && width < found.metric.em_size
-                        && found.metric.hangul.is_some_and(|hangul| {
-                            hangul
-                                .widths
-                                .iter()
-                                .any(|&other| other > 0 && other != width)
+                        && width < metric.em_size
+                        && metric.hangul.is_some_and(|hangul| {
+                            let mut widths = hangul.widths.iter();
+                            widths.any(|&other| other > 0 && other != width)
                         })
                 })
             })
@@ -4674,26 +4675,50 @@ fn svg_cluster_text_length_attrs(
     )
 }
 
-/// XML 특수문자 이스케이프
-fn escape_xml(s: &str) -> String {
-    let mut result = String::with_capacity(s.len());
-    for c in s.chars() {
+/// Text for an attribute or an element. Most texts need no change and stay borrowed.
+fn escape_xml(text: &str) -> Cow<'_, str> {
+    let changes = |c: char| {
+        matches!(
+            c,
+            '&' | '<' | '>' | '"' | '\'' | '\u{00}'..='\u{08}' | '\u{0B}' | '\u{0C}' | '\u{0E}'..='\u{1F}'
+                | '\u{FFFE}' | '\u{FFFF}'
+        )
+    };
+    let Some(first) = text.find(changes) else {
+        return Cow::Borrowed(text);
+    };
+    let mut result = String::with_capacity(text.len() + 16);
+    result.push_str(&text[..first]);
+    for c in text[first..].chars() {
         match c {
             '&' => result.push_str("&amp;"),
             '<' => result.push_str("&lt;"),
             '>' => result.push_str("&gt;"),
             '"' => result.push_str("&quot;"),
             '\'' => result.push_str("&apos;"),
-            // XML 1.0 허용 문자: #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
-            // 그 외(제어문자, U+FFFE, U+FFFF 등)는 제거
-            '\u{09}' | '\u{0A}' | '\u{0D}' => result.push(c),
-            '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}' => {
-                result.push(c)
-            }
-            _ => {} // XML 무효 문자 제거
+            // XML 1.0 does not permit the other characters that `changes` names.
+            c if changes(c) => {}
+            c => result.push(c),
         }
     }
-    result
+    Cow::Owned(result)
+}
+
+/// One `<text>` element of a group that has the fonts.
+fn write_glyph_text(
+    out: &mut SvgBuffer,
+    (x, y): (f64, f64),
+    transform: Option<&str>,
+    attrs: &str,
+    length_attrs: &str,
+    glyph: &str,
+) {
+    // A full buffer keeps its error, and the end of the page returns it.
+    let _ = match transform {
+        Some(transform) => write!(out, "<text transform=\"translate({x},{y}) {transform}\" "),
+        None => write!(out, "<text x=\"{x}\" y=\"{y}\" "),
+    };
+    let _ = writeln!(out, "{attrs}{length_attrs}>{}</text>", escape_xml(glyph));
 }
 
 /// A source-pixel difference is real content, even when it is only one pixel.

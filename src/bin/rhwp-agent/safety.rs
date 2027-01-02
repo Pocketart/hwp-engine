@@ -514,7 +514,7 @@ pub fn run_armor(args: &[String]) -> i32 {
 }
 
 pub fn run_stego_scan(args: &[String]) -> i32 {
-    use rhwp::document_core::queries::stego_scan::{scan_stego, MarkKind};
+    use rhwp::document_core::queries::stego_scan::MarkKind;
     use rhwp::model::control::Control;
 
     let usage = "rhwp-agent stego-scan <파일> [--json] [--kind hidden|homoglyph|whitespace|all]";

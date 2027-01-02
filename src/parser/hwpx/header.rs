@@ -2036,7 +2036,7 @@ fn parse_bullet_hwpx(
     // useImage="1" 만으로는 이미지 ID를 알 수 없으므로 참조 누락 시 문자를 사용한다.
     if !is_empty_event(e) {
         let inner_start = reader.buffer_position() as usize;
-        let mut inner_end = inner_start;
+        let inner_end;
         loop {
             let pos_before = reader.buffer_position() as usize;
             match reader.read_event() {
@@ -2171,7 +2171,7 @@ fn parse_numbering(
         // 오프셋이다. 닫는 태그 직전 위치(이번 이터레이션 read 직전 오프셋)를
         // 끝으로 잡아 닫는 태그 길이 계산 없이 byte-exact 구간을 얻는다.
         let inner_start = reader.buffer_position() as usize;
-        let mut inner_end = inner_start;
+        let inner_end;
         loop {
             let pos_before = reader.buffer_position() as usize;
             match reader.read_event() {
@@ -3025,7 +3025,6 @@ mod tests {
 
     #[test]
     fn test_parse_color_rgb() {
-        let attr_data = b"#FF0000";
         // 빨강: RRGGBB → 0x000000FF (BBGGRR)
         let xml = r##"<e color="#FF0000"/>"##.to_string();
         let mut reader = Reader::from_str(&xml);

@@ -19,7 +19,6 @@ pub(super) fn refresh_with_storage<S: storage::Storage>(
     environment: Option<&super::super::font_environment::FontEnvironment>,
     storage: &S,
 ) -> Result<(), S::Error> {
-    let trace = crate::diagnostics::env::var("RHWP_DIAG_SOURCE_PROGRAM").ok();
     styles.source_program_projection_slots = Default::default();
     // #8639의 양방향 한컴 Print와 구판/현재 HWPX의 독립 0→8 Print 대조:
     // 0x08이면 같은 가로 상자의 저장 줄을 유지한다. 대체 선언의 유무가
@@ -77,12 +76,6 @@ pub(super) fn refresh_with_storage<S: storage::Storage>(
                     SourceProgramRowOwner::ScopedNaturalReplacement,
                 )?;
                 continue;
-            }
-            if trace
-                .as_ref()
-                .is_some_and(|filter| *filter == "all" || font.name.contains(filter))
-            {
-                eprintln!("SOURCE_PROGRAM shape={shape_id} lang={language} declared_hwpx_ttf={declared_hwpx_ttf} source={:?} primary={primary:?} alt={} subst={:?} metric={:?} original_glyph={:?} trusted={} verified={} source_ttf={}", font.name, font.alt_type, font.subst_font.as_ref().map(|subst| (subst.font_type, &subst.face)), style.metric_face_for_lang(language), style.original_glyph_metric_face_for_lang(language), style.font_metric_trusted_for_lang(language), super::super::layout::verified_source_projection_face(primary, style.bold, style.italic), style.source_ttf_for_lang(language));
             }
             // 원본을 열 때의 캐시 보존은 명시적으로 바꾼 슬롯의 자연 전진
             // 선택과 별도다. 나머지 슬롯은 변경 추적의 원래 정책을 따른다.

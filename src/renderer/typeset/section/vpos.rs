@@ -1,7 +1,7 @@
 //! 구역 vpos 책임. 기존 조건과 호출 순서를 보존한다.
 use crate::renderer::typeset::{
-    stored_ladder_encodes_spacing_before, ComposedParagraph, HeightCursor, Paragraph,
-    ResolvedStyleSet, TypesetEngine, TypesetState,
+    stored_ladder_encodes_spacing_before, HeightCursor, ResolvedStyleSet, TypesetEngine,
+    TypesetState,
 };
 use crate::renderer::watched::{Body, ComposedBody};
 impl TypesetEngine {
@@ -148,35 +148,6 @@ impl TypesetEngine {
                 .map(|source| (para_idx, source)),
         );
         st.record_rebased_after_unstored_forward(hc.rebased_after_unstored_forward);
-    }
-
-    /// 렌더러 `build_single_column` 의 inter-item VPOS_CORR(Stage C `HeightCursor::vpos_adjust`)
-    /// 를 페이지네이터에서도 적용해, 단락마다 `+= total_height` 로 누적된 sb·trailing_ls
-    /// drift 를 다음 항목 진입 시 제거한다(렌더러와 동일 측정). 단단(col_count==1) 전용 —
-    /// 다단/flow-around 는 Stage E.
-    ///
-    /// HeightCursor 는 `current_height` 상대공간(col_area_y=0)에서 구동한다.
-    pub(in crate::renderer::typeset) fn vpos_snap_current_height(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        paragraphs: &Body,
-        composed: &ComposedBody,
-        styles: &ResolvedStyleSet,
-        spacing_before_px: f64,
-    ) {
-        match self.vpos_snap_current_height_with_storage(
-            st,
-            para_idx,
-            paragraphs,
-            composed,
-            styles,
-            spacing_before_px,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(in crate::renderer::typeset) fn vpos_snap_current_height_with_storage<

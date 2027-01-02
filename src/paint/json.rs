@@ -12,7 +12,6 @@ use crate::document_core::helpers::{
 use crate::model::control::FormType;
 use crate::model::image::ImageEffect;
 use crate::model::style::{ImageFillMode, UnderlineType};
-use crate::paint::layer_tree::stable_text_source_key;
 use crate::paint::leaves::Leaves;
 use crate::paint::paint_bounds::{
     bounded_display_text_for_run, bounded_text_prefix, effective_text_font_size_and_baseline,
@@ -931,8 +930,6 @@ impl PaintOp {
                 );
             }
             PaintOp::TextDecoration {
-                bbox,
-                run,
                 kind,
                 trim_trailing_spaces,
                 source,

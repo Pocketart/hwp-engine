@@ -3505,10 +3505,7 @@ fn last_page_number_position(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        body_paragraph_box_for_para_shape, char_shape_mods_affect_text_flow,
-        para_shape_mods_affect_text_flow, DocumentCore,
-    };
+    use super::{char_shape_mods_affect_text_flow, para_shape_mods_affect_text_flow, DocumentCore};
     use crate::model::control::Control;
     use crate::model::paragraph::{CharShapeRef, Paragraph};
     use crate::model::style::{CharShapeMods, ParaShapeMods};

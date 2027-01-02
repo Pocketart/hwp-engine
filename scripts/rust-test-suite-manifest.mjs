@@ -734,6 +734,8 @@ export function renderHarness(suite, sources) {
     '//! `tests/suites/manifest.json`에서 자동 생성된 integration test harness다.',
     '//! 직접 수정하지 말고 suite manifest 생성기를 사용한다.',
     `//! suite: ${suite}`,
+    '// Each test uses only a part of the shared helpers and of the engine files that it includes.',
+    '#![allow(dead_code, unused_imports, unused_variables, unused_mut, unused_assignments)]',
     '',
     ...(sharedModules ? [sharedModules, ''] : []),
     modules,

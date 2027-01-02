@@ -1,7 +1,7 @@
 //! 상태의 불변 관측면. 쓰기 권한은 state 소유자에 한정한다.
 use crate::renderer::typeset::{
     ColumnType, DeferredSquarePictureControl, DeferredTableControl, EndnoteParaSource, EndnoteRef,
-    FootnoteRef, PageContent, PageItem, PageLayoutInfo, Paragraph, VisibleFloatExclusion,
+    PageItem, PageLayoutInfo, VisibleFloatExclusion,
 };
 /// 후속 원본 줄로 확인하기 전의 실제 문단 소비. 단 밖으로 공개하지 않는다.
 #[derive(Clone)]

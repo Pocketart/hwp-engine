@@ -31,9 +31,10 @@ mod trust;
 
 pub(crate) use capsule::{
     cmd_audit, cmd_keygen, cmd_lineage, cmd_replay, cmd_verify_signature, collect_audit_capsules,
-    is_sha256_hex, replay_execute_to_temp, replay_scratch_dir, replay_sha256_hex,
-    validated_capsule_plan, with_replay_input_snapshot,
+    is_sha256_hex, replay_execute_to_temp, replay_sha256_hex, validated_capsule_plan,
 };
+#[cfg(test)]
+pub(crate) use capsule::{replay_scratch_dir, with_replay_input_snapshot};
 pub(crate) use exchange::{cmd_bundle, cmd_disclose, cmd_settle};
 pub(crate) use harness::{cmd_harness, cmd_harness_status};
 pub(crate) use plan::{cmd_run_plan, run_plan_engine};

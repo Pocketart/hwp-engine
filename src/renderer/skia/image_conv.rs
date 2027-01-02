@@ -77,13 +77,6 @@ impl ImageSampling {
         }
     }
 
-    pub fn for_profile(profile: crate::paint::RenderProfile) -> Self {
-        Self {
-            profile,
-            ..Self::linear()
-        }
-    }
-
     pub(super) fn with_profile(mut self, profile: crate::paint::RenderProfile) -> Self {
         self.profile = profile;
         self

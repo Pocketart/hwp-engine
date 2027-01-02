@@ -14,6 +14,6 @@ impl TypesetEngine {
         styles: &ResolvedStyleSet,
         column_width_px: Option<f64>,
     ) -> FormattedParagraph {
-        self.format_paragraph_for_flow(para, composed, styles, column_width_px, false, false)
+        self.format_paragraph_for_flow(para, composed, styles, column_width_px, false)
     }
 }

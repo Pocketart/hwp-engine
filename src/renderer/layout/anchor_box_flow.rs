@@ -1,8 +1,8 @@
 //! Source-backed host-line and physical outer-box placement for anchored objects.
 
 use super::{
-    hwpunit_to_px, para_has_non_whitespace_text, signed_hwpunit, CommonObjAttr, Control, HorzAlign,
-    HorzRelTo, Paragraph, ShapeObject, TablePageBreak, TextWrap, VertAlign, VertRelTo,
+    para_has_non_whitespace_text, signed_hwpunit, Control, HorzAlign, HorzRelTo, Paragraph,
+    TablePageBreak, TextWrap, VertAlign, VertRelTo,
 };
 use crate::model::table::Table;
 

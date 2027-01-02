@@ -12,9 +12,9 @@ use crate::renderer::typeset::notes::footnotes::boundary::{
     native_hwp5_existing_footnote_reset_boundary, native_hwp5_first_footnote_overlap_break_line,
     native_hwp5_footnote_reset_fragments, NativeHwp5FootnoteFragmentSplit,
 };
-use crate::renderer::typeset::notes::footnotes::measure::{
-    composed_footnote_content_height, queued_table_footnote_content_height,
-};
+#[cfg(test)]
+use crate::renderer::typeset::notes::footnotes::measure::composed_footnote_content_height;
+use crate::renderer::typeset::notes::footnotes::measure::queued_table_footnote_content_height;
 use crate::renderer::watched::{Body, ComposedBody};
 
 use crate::document_core::queries::rendering::body_pile_stays_on_anchor_page;
@@ -25,7 +25,9 @@ use crate::model::page::{ColumnDef, ColumnType, PageDef};
 use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
 use crate::model::shape::CaptionDirection;
 use crate::model::HwpUnit;
-use crate::renderer::composer::{compose_paragraph, first_text_line, ComposedParagraph};
+#[cfg(test)]
+use crate::renderer::composer::first_text_line;
+use crate::renderer::composer::ComposedParagraph;
 use crate::renderer::float_placement::{
     is_last_para_topbottom_float, is_page_bottom_fixed_float, is_para_topbottom_float,
     is_textless_coanchored_float_host, signed_hwpunit, stored_empty_square_side_lane_offset_hu,
@@ -35,18 +37,18 @@ use crate::renderer::height_cursor::HeightCursor;
 use crate::renderer::height_measurer::{stored_square_picture_has_adjacent_text, MeasuredTable};
 use crate::renderer::layout::table_layout::native_terminal_child_host_line_spacing;
 use crate::renderer::layout::{
-    border_width_to_px, endnote_last_column_tail_overflows_frame,
-    ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX, ENDNOTE_LAST_COLUMN_SPLIT_BLEED_PX,
+    endnote_last_column_tail_overflows_frame, ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX,
+    ENDNOTE_LAST_COLUMN_SPLIT_BLEED_PX,
 };
 use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::style_resolver::ResolvedStyleSet;
-use crate::renderer::{
-    format_number, hwpunit_to_px, NumberFormat as RenderNumberFormat, DEFAULT_DPI,
-};
+use crate::renderer::{hwpunit_to_px, DEFAULT_DPI};
 
 // [Task #836] 미주 paragraph의 가상 para_index = paragraphs.len() + endnote 내 순번.
 // rendering.rs에서 paragraphs + endnote_paragraphs를 합쳐서 전달.
 use self::controls::deferred::{DeferredTableControl, DeferredTableFlushPoint};
+
+#[cfg(test)]
 use self::paragraph::boundary::hwpx_explicit_page_break_tail_line;
 use self::paragraph::line_queries::{
     composed_line_char_end, line_has_strict_tac_control, line_has_text_span, line_has_visible_text,
@@ -61,10 +63,9 @@ use self::stored_table_frame::{
     table_declared_object_covers_cell_row_frames,
 };
 use super::pagination::{
-    estimate_footnote_note_height, footnote_between_notes_margin_px,
-    footnote_separator_overhead_px, ColumnContent, EndnoteDeferral, EndnoteParaSource, EndnoteRef,
-    FootnoteFragment, FootnoteRef, FootnoteSource, HeaderFooterRef, PageContent, PageItem,
-    PaginationResult,
+    estimate_footnote_note_height, footnote_between_notes_margin_px, ColumnContent,
+    EndnoteDeferral, EndnoteParaSource, EndnoteRef, FootnoteFragment, FootnoteRef, FootnoteSource,
+    HeaderFooterRef, PageContent, PageItem, PaginationResult,
 };
 
 /// [#5886] 미주 다단이 본문 하단 24px bleed 를 지나 **용지 밖**까지 그리는
@@ -150,16 +151,6 @@ fn empty_paragraph_fallback_line_metrics(
     // char_count == 0 배제는 순수 빈 문단(컨트롤 없음)에만 유지한다 — 글앞/글뒤
     // 도형·그림 앵커 문단은 char_count 0 으로 저장되는 경우가 있고(사용안내 pi1/pi6
     // 실측 0px 붕괴), 한글은 이들에도 완전한 em 줄박스를 부여한다.
-    if crate::diagnostics::env::var("RHWP_DIAG_EMPTYP").is_ok() && !para.controls.is_empty() {
-        eprintln!(
-            "DIAG_EMPTYP text={:?} ctrls={} neutral={} segs={} cc={}",
-            para.text.chars().take(6).collect::<String>(),
-            para.controls.len(),
-            controls_flow_neutral,
-            para.line_segs.len(),
-            para.char_count,
-        );
-    }
     if !crate::renderer::is_single_blank_line_text(&para.text)
         || !(para.controls.is_empty() || controls_flow_neutral)
         || !para.line_segs.is_empty()
@@ -211,21 +202,6 @@ fn raw_table_ctrl_height_px(table: &crate::model::table::Table, dpi: f64) -> Opt
     (height > 0).then(|| hwpunit_to_px(height as i32, dpi))
 }
 
-// ========================================================
-// Break Token — 조판 분할 지점 (Chromium LayoutNG 참고)
-// ========================================================
-
-/// 표 조판의 분할 재개 정보.
-/// 다음 페이지에서 이 토큰으로부터 이어서 조판한다.
-#[derive(Debug, Clone)]
-struct TableBreakToken {
-    /// 재개할 시작 행 인덱스
-    start_row: usize,
-    /// 인트라-로우 분할 시 각 셀의 콘텐츠 오프셋
-    cell_content_offsets: Option<Vec<f64>>,
-}
-crate::storage::clone_fields!(TableBreakToken, {start_row, cell_content_offsets});
-
 /// RowBreak 표가 page boundary를 넘을 때 queue가 source order로 등록할 셀 각주.
 ///
 /// `fragment_split`은 native HWP5 cell-footnote의 실제 stored vpos reset을 그대로
@@ -276,8 +252,6 @@ struct FormattedTable {
     row_heights: Vec<f64>,
     /// 행간 간격 (px)
     cell_spacing: f64,
-    /// 머리행 수 (repeat_header && has_header_cells일 때 1)
-    header_row_count: usize,
     /// 호스트 문단 spacing
     host_spacing: HostSpacing,
     /// 표 자체 높이 (host_spacing 미포함)
@@ -286,12 +260,8 @@ struct FormattedTable {
     total_height: f64,
     /// 캡션 높이
     caption_height: f64,
-    /// TAC 표 여부
-    is_tac: bool,
     /// 누적 행 높이 (cell_spacing 포함)
     cumulative_heights: Vec<f64>,
-    /// 표 쪽 나눔 설정
-    page_break: crate::model::table::TablePageBreak,
     /// 셀별 측정 데이터 (인트라-로우 분할용)
     cells: Vec<crate::renderer::height_measurer::MeasuredCell>,
     /// 표 셀 내 각주 높이 합계 (가용 높이에서 차감)
@@ -342,10 +312,7 @@ enum DeferredStoredFrameKind {
     AbsoluteShape,
 }
 impl crate::storage::CloneWithStorage for DeferredStoredFrameKind {
-    fn clone_with_storage<S: crate::storage::Storage>(
-        &self,
-        storage: &S,
-    ) -> Result<Self, S::Error> {
+    fn clone_with_storage<S: crate::storage::Storage>(&self, _: &S) -> Result<Self, S::Error> {
         match self {
             Self::Picture => Ok(Self::Picture),
             Self::Table => Ok(Self::Table),
@@ -1651,16 +1618,6 @@ fn line_is_leading_empty_equation_tac_guide(
         && line_has_strict_equation_tac_control(para, comp, line_idx + 1)
 }
 
-fn equation_only_tac_line_assignment(
-    para: &Paragraph,
-    comp: &ComposedParagraph,
-) -> Option<Vec<usize>> {
-    match equation_only_tac_line_assignment_with_storage(para, comp, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 fn equation_only_tac_line_assignment_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     comp: &ComposedParagraph,
@@ -1859,13 +1816,6 @@ fn line_has_visible_text_or_tac_equation(
     line_has_visible_text(comp, line_idx) || line_has_tac_equation_control(para, comp, line_idx)
 }
 
-fn line_has_tac_control(para: &Paragraph, comp: &ComposedParagraph, line_idx: usize) -> bool {
-    match line_has_tac_control_with_storage(para, comp, line_idx, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 fn line_has_tac_control_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     comp: &ComposedParagraph,
@@ -1909,28 +1859,6 @@ fn line_tac_picture_or_shape_height_with_storage<S: crate::storage::Storage>(
                     .and_then(|ctrl| crate::renderer::tac_object_flow_height_px(ctrl, dpi))
             }),
     )
-}
-
-fn text_line_is_picture_lead_in(
-    para: &Paragraph,
-    comp: &ComposedParagraph,
-    line_idx: usize,
-    raw_lh: f64,
-    max_fs: f64,
-    dpi: f64,
-) -> bool {
-    match text_line_is_picture_lead_in_with_storage(
-        para,
-        comp,
-        line_idx,
-        raw_lh,
-        max_fs,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 fn text_line_is_picture_lead_in_with_storage<S: crate::storage::Storage>(
@@ -2106,6 +2034,8 @@ fn is_single_noninline_picture_table(table: &crate::model::table::Table) -> bool
         })
 }
 
+#[cfg(test)]
+use crate::renderer::stored_float_anchor::stored_ladder_leaves_object_room;
 /// 일반 RowBreak 데이터 표가 raw page anchor 특례를 타지 않도록, 저장 좌표를
 /// 신뢰할 수 있는 그림 표 구조만 통과시킨다.
 ///
@@ -2115,9 +2045,7 @@ fn is_single_noninline_picture_table(table: &crate::model::table::Table) -> bool
 /// 높이 신뢰 판정을 통과한 native HWP5에서만 raw anchor를 허용한다.
 // [#7203] `stored_ladder_leaves_object_room` 은 `renderer::stored_float_anchor` 가
 // 정본이다 — 조판과 렌더가 같은 판정·같은 원점을 쓴다.
-use crate::renderer::stored_float_anchor::{
-    stored_ladder_leaves_object_room, stored_single_topbottom_top_px,
-};
+use crate::renderer::stored_float_anchor::stored_single_topbottom_top_px;
 
 fn is_stored_anchor_picture_table(table: &crate::model::table::Table) -> bool {
     !table.common.treat_as_char
@@ -3635,23 +3563,6 @@ fn para_near_rowbreak_table(paragraphs: &Body, para_idx: usize) -> bool {
     })
 }
 
-/// #1672 행정업무 편람 계열: raw TABLE attr 상위 바이트가 비어 있는 RowBreak 표는
-/// 기존 4px 안전마진만으로도 페이지가 누적 과분할된다.
-fn section_has_zero_high_attr_rowbreak_table(paragraphs: &Body) -> bool {
-    paragraphs.iter().any(|para| {
-        para.controls.iter().any(|control| {
-            matches!(
-                control,
-                Control::Table(table)
-                    if matches!(
-                        table.layout_page_break(),
-                        crate::model::table::TablePageBreak::RowBreak
-                    ) && (table.raw_table_record_attr & 0xff00_0000) == 0
-            )
-        })
-    })
-}
-
 /// dump-pages가 프로덕션 `format_paragraph` 높이를 그대로 말하기 위한 분해 (#4628).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct DumpFormattedParagraphHeight {
@@ -3794,24 +3705,6 @@ fn ladder_spacing_omitted_signature(
         }
     }
     spacing_omitted && has_page_reset
-}
-
-fn debug_brief_line_text(text: &str, max_chars: usize) -> String {
-    let mut out = String::new();
-    for ch in text.chars().take(max_chars) {
-        match ch {
-            '\r' => out.push_str("\\r"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\u{FFFC}' => out.push_str("<TAC>"),
-            c if c.is_control() => out.push(' '),
-            c => out.push(c),
-        }
-    }
-    if text.chars().count() > max_chars {
-        out.push('…');
-    }
-    out
 }
 
 /// [#2424 프로파일] `typeset_section_with_variant` 하위 단계 누적 실측 — 동작 불변.
@@ -4201,7 +4094,6 @@ impl TypesetEngine {
         page_def: &PageDef,
         para: &Paragraph,
         paragraphs: &Body,
-        composed: &ComposedBody,
         styles: &ResolvedStyleSet,
         para_idx: usize,
         has_table: bool,
@@ -4365,14 +4257,7 @@ impl TypesetEngine {
         styles: &ResolvedStyleSet,
         column_width_px: Option<f64>,
     ) -> FormattedParagraph {
-        self.format_paragraph_for_flow(
-            para,
-            composed,
-            styles,
-            column_width_px,
-            styles.hwp3_variant,
-            false,
-        )
+        self.format_paragraph_for_flow(para, composed, styles, column_width_px, false)
     }
 
     fn format_paragraph_with_known_square_band_with_storage<S: crate::storage::Storage>(
@@ -4389,7 +4274,6 @@ impl TypesetEngine {
             composed,
             styles,
             column_width_px,
-            styles.hwp3_variant,
             known_square_band,
             storage,
         )
@@ -4401,7 +4285,6 @@ impl TypesetEngine {
         composed: Option<&ComposedParagraph>,
         styles: &ResolvedStyleSet,
         column_width_px: Option<f64>,
-        hwp3_body_reflow: bool,
         known_square_band: bool,
     ) -> FormattedParagraph {
         match self.format_paragraph_for_flow_with_storage(
@@ -4409,7 +4292,6 @@ impl TypesetEngine {
             composed,
             styles,
             column_width_px,
-            hwp3_body_reflow,
             known_square_band,
             &crate::storage::Unbounded,
         ) {
@@ -4424,7 +4306,6 @@ impl TypesetEngine {
         composed: Option<&ComposedParagraph>,
         styles: &ResolvedStyleSet,
         column_width_px: Option<f64>,
-        hwp3_body_reflow: bool,
         known_square_band: bool,
         storage: &S,
     ) -> Result<FormattedParagraph, S::Error> {
@@ -4441,7 +4322,6 @@ impl TypesetEngine {
             composed,
             styles,
             column_width_px,
-            hwp3_body_reflow,
             known_square_band,
             storage,
         )
@@ -4632,41 +4512,6 @@ impl TypesetEngine {
             styles,
             measured_tables,
         );
-    }
-
-    /// 표가 포함된 문단을 처리한다.
-    /// 각 컨트롤(표/도형)에 대해 format → fits → place/split 패턴 적용.
-    #[allow(clippy::too_many_arguments)]
-    fn typeset_table_paragraph(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        para: &Paragraph,
-        composed: Option<&ComposedParagraph>,
-        next_para: Option<&Paragraph>,
-        styles: &ResolvedStyleSet,
-        measured_tables: &[MeasuredTable],
-        _page_def: &PageDef,
-        // [Task #1753] 지연 이월 표의 후속 문단 prefill 용 전체 슬라이스.
-        paragraphs_all: &Body,
-        composed_all: &ComposedBody,
-    ) {
-        match self.typeset_table_paragraph_with_storage(
-            st,
-            para_idx,
-            para,
-            composed,
-            next_para,
-            styles,
-            measured_tables,
-            _page_def, // [Task #1753] 지연 이월 표의 후속 문단 prefill 용 전체 슬라이스.
-            paragraphs_all,
-            composed_all,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     fn typeset_table_paragraph_with_storage<S: crate::storage::Storage>(
@@ -4994,13 +4839,6 @@ impl TypesetEngine {
                 .unwrap_or(ft.total_height);
             if carried_anchor_ladder {
                 st.record_reclaimed_host_spacing(charged);
-                if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok() {
-                    eprintln!(
-                        "DIAG_COMPAT24 pi={para_idx} ci={ctrl_idx} carried_reclaim={charged:.1} \
-                         total_reclaimed={:.1}",
-                        st.hangul2024_reclaimed
-                    );
-                }
                 0.0
             } else {
                 charged
@@ -5074,13 +4912,6 @@ impl TypesetEngine {
             // 저장 vpos 되감김 경계의 재적합 자격으로 적립한다.
             let reclaimed = (0..tac_seg_idx).map(|li| fmt.line_advance(li)).sum::<f64>();
             st.record_reclaimed_host_spacing(reclaimed);
-            if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok() {
-                eprintln!(
-                    "DIAG_COMPAT24 pi={para_idx} ci={ctrl_idx} anchor_reclaim={reclaimed:.1} \
-                     tac_seg_idx={tac_seg_idx} total_reclaimed={:.1}",
-                    st.hangul2024_reclaimed
-                );
-            }
             remaining_table_height(false)
         } else if fmt.total_height > 0.0 {
             // 단일 TAC: 호스트 문단의 height_for_fit 사용
@@ -5174,18 +5005,6 @@ impl TypesetEngine {
             ladder_omits_band || hwpx_rowbreak_tac_missing_owned_line || unstored_cell_band;
         let owns_tac_band = line_has_no_table || saved_line_is_too_low;
         let table_height = if owns_tac_band {
-            if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
-                eprintln!(
-                    "DBG5699_TS pi={} ci={} th_charge={:.1} decl={:.1} meas={:.1} gap={:?} unowned_hwpx={}",
-                    para_idx,
-                    ctrl_idx,
-                    table_height,
-                    hwpunit_to_px(table.common.height as i32, self.dpi),
-                    ft.total_height,
-                    anchor_gap_px,
-                    hwpx_rowbreak_tac_missing_owned_line,
-                );
-            }
             st.mark_vpos_ladder_dirty();
             st.record_ladder_band_table((para_idx, ctrl_idx));
             if line_has_no_table {
@@ -8139,7 +7958,7 @@ mod tests {
     use crate::model::table::{Cell, Table, TablePageBreak};
     use crate::model::Padding;
     use crate::renderer::composer::ComposedParagraph;
-    use crate::renderer::height_measurer::HeightMeasurer;
+
     use crate::renderer::layout::LayoutEngine;
     use crate::renderer::page_layout::PageLayoutInfo;
     use crate::renderer::pagination::Paginator;

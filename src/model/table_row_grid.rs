@@ -75,9 +75,6 @@ where
     Ok(h.finalize().into())
 }
 
-fn projection(t: &Table) -> Result<Option<Vec<u16>>, String> {
-    projection_with_storage(t, &crate::storage::Unbounded)
-}
 fn projection_with_storage<S: crate::storage::Storage>(
     t: &Table,
     storage: &S,
@@ -165,19 +162,6 @@ pub(crate) struct Writer {
 }
 
 impl Writer {
-    pub(crate) fn table<'a>(&mut self, t: &'a Table) -> Result<Cow<'a, Table>, String> {
-        self.table_with_storage(t, &crate::storage::Unbounded)
-    }
-    pub(crate) fn table_with_storage<'a, S: crate::storage::Storage>(
-        &mut self,
-        t: &'a Table,
-        storage: &S,
-    ) -> Result<Cow<'a, Table>, String>
-    where
-        S::Error: std::fmt::Display,
-    {
-        self.table_with_reserved_ids_and_storage(t, &std::collections::HashSet::new(), storage)
-    }
     pub(crate) fn table_with_reserved_ids_and_storage<'a, S: crate::storage::Storage>(
         &mut self,
         t: &'a Table,
@@ -196,13 +180,6 @@ impl Writer {
         result
     }
 
-    fn project<'a>(&mut self, t: &'a Table) -> Result<Cow<'a, Table>, String> {
-        self.project_with_storage(
-            t,
-            &std::collections::HashSet::new(),
-            &crate::storage::Unbounded,
-        )
-    }
     fn project_with_storage<'a, S: crate::storage::Storage>(
         &mut self,
         t: &'a Table,
@@ -283,9 +260,6 @@ impl Writer {
         Ok(Cow::Owned(projected))
     }
 
-    pub(crate) fn encode(&self) -> Result<Option<Vec<u8>>, String> {
-        self.encode_with_storage(&crate::storage::Unbounded)
-    }
     pub(crate) fn encode_with_storage<S: crate::storage::Storage>(
         &self,
         storage: &S,

@@ -14,7 +14,6 @@
 //! ```
 
 use super::byte_writer::ByteWriter;
-use super::record_writer::write_records;
 
 use crate::model::control::Control;
 use crate::model::document::Section;
@@ -47,22 +46,10 @@ impl super::byte_writer::BinaryProducer for ParaPayload<'_> {
         }
     }
 }
-fn plain_para_payload(payload: ParaPayload<'_>) -> Vec<u8> {
-    match crate::storage::Storage::binary(&crate::storage::Unbounded, &payload) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 
 /// Section을 레코드 바이너리 스트림으로 직렬화
 pub fn serialize_section(section: &Section) -> Vec<u8> {
     serialize_section_inner(section, None)
-}
-
-/// FileHeader에 실제 기록할 버전으로 새 문단 헤더를 완성한다.
-/// version은 FileHeader[32..36]의 little-endian UINT32다.
-pub(crate) fn serialize_section_for_version(section: &Section, version: u32) -> Vec<u8> {
-    serialize_section_inner(section, Some(version))
 }
 
 fn serialize_section_inner(section: &Section, version: Option<u32>) -> Vec<u8> {
@@ -422,26 +409,6 @@ pub(crate) fn try_serialize_paragraph_list<S: crate::storage::Storage>(
     Ok(())
 }
 
-/// 단일 문단을 레코드로 직렬화 (MSB를 위치 기반으로 강제 설정)
-///
-/// is_last: 이 문단이 현재 스코프(섹션/셀/텍스트박스 등)의 마지막 문단인지 여부
-fn serialize_paragraph_with_msb(
-    para: &Paragraph,
-    base_level: u16,
-    is_last: bool,
-    records: &mut Vec<Record>,
-) {
-    match try_serialize_paragraph_with_msb(
-        para,
-        base_level,
-        is_last,
-        records,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(()) => (),
-        Err(never) => match never {},
-    }
-}
 fn try_serialize_paragraph_with_msb<S: crate::storage::Storage>(
     para: &Paragraph,
     base_level: u16,
@@ -736,29 +703,6 @@ fn compute_control_mask(para: &Paragraph) -> u32 {
     mask
 }
 
-/// PARA_HEADER 직렬화 (control_mask를 외부에서 전달)
-///
-/// 레이아웃: char_count(u32) + control_mask(u32) + para_shape_id(u16) + style_id(u8) + break_type(u8)
-/// + numCharShapes(u16) + numRangeTags(u16) + numLineSegs(u16) + instanceId(u32) + [추가 바이트]
-fn serialize_para_header_with_mask(
-    para: &Paragraph,
-    num_char_shapes: usize,
-    is_last: bool,
-    control_mask: u32,
-    char_count: u32,
-    num_line_segs: usize,
-) -> Vec<u8> {
-    plain_para_payload(ParaPayload::Header(ParaHeader {
-        para,
-        num_char_shapes,
-        is_last,
-        control_mask,
-        char_count,
-        num_line_segs,
-        num_range_tags: para.effective_markpen_range_tags().len(),
-    }))
-}
-
 fn write_para_header<W: std::io::Write>(
     input: &ParaHeader<'_>,
     w: &mut ByteWriter<W>,
@@ -1016,6 +960,7 @@ pub(crate) fn field_stream_ends(para: &Paragraph) -> Vec<Option<u32>> {
     ends
 }
 
+#[cfg(test)]
 fn serialize_para_text(para: &Paragraph) -> ParaTextResult {
     match try_serialize_para_text(para, &crate::storage::Unbounded) {
         Ok(value) => value,
@@ -1061,8 +1006,6 @@ fn try_serialize_para_text_with_slots<S: crate::storage::Storage>(
     let mut field_ends: BTreeMap<usize, Vec<FieldEndMarker>> = BTreeMap::new();
     // trailing FIELD_END: control_idx → marker 매핑 (FIELD_BEGIN 직후에 삽입)
     let mut trailing_end_after_ctrl: HashMap<usize, Vec<FieldEndMarker>> = HashMap::new();
-    // trailing FIELD_END 중 FIELD_BEGIN이 이미 본문에 배치된 경우 (orphan)
-    let trailing_orphan_ends: Vec<u32> = Vec::new();
     // [#4402] empty_fields/trailing_end_after_ctrl 과 같은 키로 안내문 잔재를 매핑 —
     // 자기 FIELD_END 직전에 되살린다. mismatch(orphan) 경로는 #3545 와 동일하게 제외한다
     // (슬롯 위치 추정이 이미 무너진 퇴화 경로라 주입이 개선이라 단정할 수 없다).
@@ -1646,13 +1589,6 @@ fn try_shift_char_shapes_for_residues<S: crate::storage::Storage>(
     Ok(result)
 }
 
-/// PARA_CHAR_SHAPE 직렬화
-///
-/// 각 항목: start_pos(u32) + char_shape_id(u32) = 8바이트
-fn serialize_para_char_shape(char_shapes: &[CharShapeRef]) -> Vec<u8> {
-    plain_para_payload(ParaPayload::CharShapes(char_shapes))
-}
-
 fn write_serialize_para_char_shape<W: std::io::Write>(
     char_shapes: &[CharShapeRef],
     w: &mut ByteWriter<W>,
@@ -1815,13 +1751,6 @@ pub(crate) fn line_segs_within_text_axis(line_segs: &[LineSeg], char_count: u32)
     &line_segs[..in_range]
 }
 
-/// PARA_LINE_SEG 직렬화
-///
-/// 각 항목: 36바이트 (u32 + i32×7 + u32)
-fn serialize_para_line_seg(line_segs: &[LineSeg]) -> Vec<u8> {
-    plain_para_payload(ParaPayload::LineSegs(line_segs))
-}
-
 fn write_serialize_para_line_seg<W: std::io::Write>(
     line_segs: &[LineSeg],
     w: &mut ByteWriter<W>,
@@ -1838,13 +1767,6 @@ fn write_serialize_para_line_seg<W: std::io::Write>(
         w.write_u32(seg.tag)?;
     }
     Ok(())
-}
-
-/// PARA_RANGE_TAG 직렬화
-///
-/// 각 항목: 12바이트 (u32 × 3)
-fn serialize_para_range_tag(range_tags: &[RangeTag]) -> Vec<u8> {
-    plain_para_payload(ParaPayload::RangeTags(range_tags))
 }
 
 fn write_serialize_para_range_tag<W: std::io::Write>(
@@ -1970,8 +1892,7 @@ fn control_char_code_and_id(ctrl: &Control) -> (u16, u32) {
 mod tests {
     use super::*;
     use crate::model::control::{
-        AutoNumber, Bookmark, Field, FieldType, Hyperlink, IndexMark, NewNumber, PageNumCtrl,
-        PageStartsOn,
+        AutoNumber, Field, FieldType, Hyperlink, IndexMark, NewNumber, PageNumCtrl, PageStartsOn,
     };
     use crate::model::document::{Section, SectionDef};
     use crate::model::paragraph::{

@@ -619,7 +619,7 @@ fn test_lineseg_field_semantics() {
     eprintln!("\n=== LineSeg 필드 의미 분석 (hancom-webgian.hwp) ===\n");
 
     // 1. 모든 문단의 LineSeg 출력 (첫 20개 + lh > 2000인 문단)
-    for (sec_idx, section) in doc.sections.iter().enumerate() {
+    for section in &doc.sections {
         for (para_idx, para) in section.paragraphs.iter().enumerate() {
             let text_preview: String = para.text.chars().take(30).collect();
             let has_large_font = para.line_segs.iter().any(|s| s.line_height > 2000);
@@ -695,7 +695,7 @@ fn test_lineseg_field_semantics() {
 
     // 2. 문단 간 vpos 관계 분석
     eprintln!("\n=== 문단 간 관계 분석 ===");
-    for (sec_idx, section) in doc.sections.iter().enumerate() {
+    for section in &doc.sections {
         for i in 0..section.paragraphs.len().saturating_sub(1) {
             let curr_para = &section.paragraphs[i];
             let next_para = &section.paragraphs[i + 1];

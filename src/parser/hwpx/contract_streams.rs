@@ -138,7 +138,7 @@ pub(super) fn extract_contract_streams(
 }
 
 /// 단순 zlib deflate 헬퍼. 실패 시 None.
-#[allow(dead_code)]
+#[cfg(test)]
 fn zlib_deflate(input: &[u8]) -> Option<Vec<u8>> {
     use flate2::write::ZlibEncoder;
     use flate2::Compression;

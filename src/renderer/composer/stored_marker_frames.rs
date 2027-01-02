@@ -4,18 +4,6 @@ use super::{line_breaking, projects_current_marker_geometry, ResolvedStyleSet, S
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::renderer::layout_frame::{LayoutFrame, ParagraphBox};
 
-pub(super) fn project(
-    para: &Paragraph,
-    frame: &LayoutFrame,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_with_storage(para, frame, styles, dpi, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn project_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     frame: &LayoutFrame,
@@ -63,16 +51,6 @@ pub(crate) fn project_with_storage<S: crate::storage::Storage>(
         else {
             return Ok(None);
         };
-        let trace = crate::diagnostics::env::var_os("RHWP_DIAG_MARKER_FRAMES").is_some();
-        if trace {
-            eprintln!(
-                "MARKER_FRAMES style={} source_rows={} projected_rows={} last_frame_start={}",
-                para.para_shape_id,
-                para.line_segs.len(),
-                rows.len(),
-                last_frame_start,
-            );
-        }
         // 앞 프레임들의 슬롯 수를 그대로 유지하고 마지막 프레임도 비우지 않는다.
         if rows.len() <= last_frame_start || rows.len() >= para.line_segs.len() {
             return Ok(None);
@@ -82,9 +60,6 @@ pub(crate) fn project_with_storage<S: crate::storage::Storage>(
             // 다른 크기의 새 줄을 원래 슬롯에 밀어 넣지 않는다. 세로 조판이 달라지면
             // 현재의 가로 캐시 갱신 계약으로는 프레임 보존을 입증할 수 없다.
             if row.line_height != source.line_height || row.line_spacing != source.line_spacing {
-                if trace {
-                    eprintln!("MARKER_FRAMES metric_mismatch new={row:?} source={source:?}");
-                }
                 return Ok(None);
             }
             row.vertical_pos = source.vertical_pos;

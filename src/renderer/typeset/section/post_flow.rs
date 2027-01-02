@@ -1,6 +1,6 @@
 //! 구역 문단 처리의 finish_paragraph_anchor_state 단계. 조건·예약·발행 순서를 유지한다.
 use crate::renderer::typeset::{
-    compute_body_wide_top_reserve_for_para, ComposedParagraph, Control, DeferredTableFlushPoint,
+    compute_body_wide_top_reserve_for_para, Control, DeferredTableFlushPoint,
     Issue2424TypesetProfile, MeasuredTable, PageDef, PageItem, Paragraph, ResolvedStyleSet,
     TypesetEngine, TypesetState,
 };
@@ -499,7 +499,7 @@ impl TypesetEngine {
         // 그림의 첫 lineseg cs가 0일 수 있어 any_seg_matches 허용 플래그 활성화.
         let issue2424_tail_started = issue2424_ts_enabled.then(std::time::Instant::now);
         self.typeset_no_table_paragraph_tail(
-            st, page_def, para, paragraphs, composed, styles, para_idx, has_table,
+            st, page_def, para, paragraphs, styles, para_idx, has_table,
         );
         Issue2424TypesetProfile::add(&mut issue2424_prof.para_tail, issue2424_tail_started);
 

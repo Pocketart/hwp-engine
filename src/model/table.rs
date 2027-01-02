@@ -342,12 +342,6 @@ impl Cell {
             return total;
         }
         if total > self.height as i32 && total >= Self::ABSURD_INNER_MARGIN_HU {
-            if crate::diagnostics::env::var("RHWP_6442_SCAN").is_ok() {
-                eprintln!(
-                    "[6442S] total={total} h={} pads=({},{})",
-                    self.height, self.padding.top, self.padding.bottom
-                );
-            }
             return 0;
         }
         total

@@ -83,14 +83,6 @@ pub fn run_compare_text(args: &[String]) -> i32 {
     }
 }
 
-pub fn run_same_text(args: &[String]) -> i32 {
-    run_compare_text(args)
-}
-
-pub fn run_page_delta(args: &[String]) -> i32 {
-    run_compare_pages(args)
-}
-
 fn field_names(path: &str) -> Result<Vec<String>, i32> {
     let core = open_core(path)?;
     let mut names: Vec<String> = core

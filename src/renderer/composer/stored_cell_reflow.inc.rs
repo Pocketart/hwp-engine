@@ -558,21 +558,6 @@ pub(crate) fn probe_stored_row_disposition(
     }
 }
 
-/// Project context-resolved source runs onto Frame-computed line boundaries.
-///
-/// Header/footer fields and other model-one/display-many runs keep the marker in
-/// `text` and the rendered value in `display_text`. Re-composing from `Paragraph`
-/// alone cannot recreate document context such as the current filename or page
-/// number, so a strict Frame reflow owns only the partition and row metrics; it
-/// must not erase the already-resolved run payload.
-fn preserve_context_resolved_runs(source: &ComposedParagraph, reflowed: &mut ComposedParagraph) {
-    match preserve_context_resolved_runs_with_storage(source, reflowed, &crate::storage::Unbounded)
-    {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn preserve_context_resolved_runs_with_storage<S: crate::storage::Storage>(
     source: &ComposedParagraph,
     reflowed: &mut ComposedParagraph,
@@ -1233,12 +1218,6 @@ pub(crate) fn shrunk_cell_horizontal_padding(
         // 70833 pi=83 4행: 3줄 56.0(말미 5.33 포함) > 안높이 55.4 로 여백을 깎아 한/글보다
         // 5.7px 왼쪽에서 시작하고 줄 끝이 달라졌다. 말미를 빼면 50.7 ≤ 55.4 다.
         wrapped_height_hu -= last_line_spacing_hu.max(0);
-        if crate::diagnostics::env::var_os("RHWP_DIAG_SHRINK").is_some() {
-            let wrapped_height = wrapped_height_hu as f64 * dpi / crate::renderer::HWPUNIT_PER_INCH;
-            println!(
-                "D_SHRINK cell_w={cell_w:.1} avail={available:.1} inner_h={inner_height_px:.15} wrapped_h={wrapped_height:.15} max_line_w={max_line_w:.1}"
-            );
-        }
         // 필요한 높이는 정수 HU다. 셀 상자에서 양쪽 여백을 뺀 값은 다시 HU로
         // 비교하되, 여러 번의 축 변환과 뺄셈에서 생긴 부동소수점 오차만 허용한다.
         let inner_height_hu = inner_height_px * crate::renderer::HWPUNIT_PER_INCH / dpi;

@@ -30,6 +30,15 @@
 //! 아니다 — **한컴 자신의 HWPX→HWP5 변환도 fallback 브랜치를 채택한다.** 그러므로
 //! 수정 방향은 "차트 OleShape 를 fallback 으로 접는다" 이고, T4 가 그 근거를 고정한다.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "support/issue_4055_chart_probe.rs"]
 mod chart_probe_support;
 

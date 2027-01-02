@@ -23,11 +23,9 @@ pub(super) struct RewindTailInput<'a> {
     pub(super) en_para_idx: usize,
     pub(super) this_first_offset: Option<i32>,
     pub(super) this_bottom_offset: Option<i32>,
-    pub(super) col_count: u16,
     pub(super) split_endnote_to_fit: Option<usize>,
     pub(super) available: f64,
     pub(super) en_col_w: f64,
-    pub(super) dpi: f64,
     pub(super) h4f: f64,
     pub(super) en_fit: f64,
     pub(super) endnote_has_vpos_rewind: bool,
@@ -81,11 +79,9 @@ impl TypesetEngine {
             en_para_idx,
             this_first_offset,
             this_bottom_offset,
-            col_count,
             split_endnote_to_fit,
             available,
             en_col_w,
-            dpi,
             h4f,
             en_fit,
             endnote_has_vpos_rewind,
@@ -100,6 +96,7 @@ impl TypesetEngine {
             compact_between_notes_gap,
             visible_large_between_notes_gap,
             visible_compact_sequential_tail_fits_current_column,
+            ..
         } = input;
         let new_endnote_stale_forward_vpos = compact_endnote_separator_profile
             && ep_idx == 0

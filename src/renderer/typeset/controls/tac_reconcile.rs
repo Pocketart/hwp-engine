@@ -19,9 +19,7 @@ pub(in crate::renderer::typeset) struct TacHeightPage<'a> {
     pub inline_box_flow_bottom: f64,
 }
 pub(super) struct TacHeightCap {
-    pub tac_seg_total: f64,
     pub cap: f64,
-    pub stored_step_px: Option<f64>,
     pub ladder_total: f64,
     pub ladder_omits_spacing: bool,
 }
@@ -216,7 +214,6 @@ pub(super) fn measure(
     height_before: f64,
     profile: LayoutCompatibilityProfile,
     flow: &TacFlowQuery<'_>,
-    mut trace_sibling: impl FnMut(usize, usize, f64, f64),
 ) -> TacHeightCap {
     let dpi = flow.dpi();
     // 분할 예산에는 TAC 표의 물리 점유분을 센다. 다음 저장 줄의 배치 원점은
@@ -356,7 +353,6 @@ pub(super) fn measure(
                 0.0
             };
             tac_seg_total += lh + ls_extra;
-            trace_sibling(ci, prior_tac_count, lh, ls_extra);
         }
     }
     // 같은 문단에서 TAC 개체가 소유하지 않은 저장 글줄(표 줄 뒤 제목 줄 등)도
@@ -680,9 +676,7 @@ pub(super) fn measure(
         .unwrap_or(false);
 
     TacHeightCap {
-        tac_seg_total,
         cap,
-        stored_step_px,
         ladder_total,
         ladder_omits_spacing,
     }

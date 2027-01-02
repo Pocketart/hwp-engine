@@ -1,6 +1,6 @@
 //! 표 셀 내용 레이아웃 (세로쓰기, 셀 도형, 내장 표)
 
-use super::super::composer::{compose_paragraph, ComposedParagraph};
+use super::super::composer::ComposedParagraph;
 use super::super::page_layout::LayoutRect;
 use super::super::render_tree::*;
 use super::super::style_resolver::ResolvedStyleSet;
@@ -9,10 +9,8 @@ use super::border_rendering::{
     build_row_col_x, collect_cell_borders, mark_cell_span_interior_covered, render_edge_borders,
     render_spaced_cell_borders, render_transparent_borders, BorderEdge,
 };
-use super::text_measurement::{
-    is_cjk_char, is_vertical_rotate_char, resolved_to_text_style, vertical_substitute_char,
-};
-use super::utils::{extract_shape_transform, find_bin_data_bytes};
+use super::text_measurement::{is_cjk_char, is_vertical_rotate_char, vertical_substitute_char};
+use super::utils::find_bin_data_bytes;
 use super::{CellContext, CellPathEntry, LayoutEngine};
 use crate::model::bin_data::BinDataContent;
 use crate::model::control::Control;
@@ -1021,7 +1019,7 @@ impl LayoutEngine {
         let table_y = y_start;
 
         // 엣지 기반 테두리 수집을 위한 그리드 생성
-        use crate::model::style::BorderLine;
+
         let mut h_edges: Vec<Vec<Option<BorderEdge>>> = vec![vec![None; col_count]; row_count + 1];
         let mut v_edges: Vec<Vec<Option<BorderEdge>>> = vec![vec![None; row_count]; col_count + 1];
         // 병합 등으로 편집되어 h_edges/v_edges에 기록되지 않는 span 내부 위치를
@@ -1328,7 +1326,7 @@ impl LayoutEngine {
                     )
                 });
                 let (sec_for_layout, para_for_layout, ctx) = match cell_ctx {
-                    Some((s, p, c)) => (s, pidx, Some(c)),
+                    Some((s, _, c)) => (s, pidx, Some(c)),
                     None => (0, 0, None),
                 };
                 let edit_ctx = edit_enclosing_ctx

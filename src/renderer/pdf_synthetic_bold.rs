@@ -1,8 +1,7 @@
 //! PDF-only faux bold for the actual regular face selected by usvg.
 
-use super::style_usvg as usvg;
+use resvg::usvg;
 
-use super::synthetic_italic::{attribute_position, insertions};
 use std::{borrow::Cow, collections::HashMap};
 
 // Hancom 12.0.0.4605 emits stroke width / font size = 2.66 / 133 = 0.02
@@ -174,4 +173,27 @@ pub fn prepare_svg_with_synthetic_bold<'a>(
     } else {
         Ok((Cow::Owned(insertions(&tagged, edits)), report))
     }
+}
+
+pub(super) fn insertions(svg: &str, mut edits: Vec<(usize, String)>) -> String {
+    edits.sort_by_key(|edit| edit.0);
+    let extra: usize = edits.iter().map(|edit| edit.1.len()).sum();
+    let mut result = String::with_capacity(svg.len() + extra);
+    let mut cursor = 0;
+    for (at, value) in edits {
+        result.push_str(&svg[cursor..at]);
+        result.push_str(&value);
+        cursor = at;
+    }
+    result.push_str(&svg[cursor..]);
+    result
+}
+
+pub(super) fn attribute_position(svg: &str, node: roxmltree::Node<'_, '_>) -> usize {
+    // roxmltree has already validated the XML; only locate the end of its QName.
+    let start = node.range().start + 1;
+    start
+        + svg[start..]
+            .find(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/')
+            .expect("validated XML opening tag")
 }

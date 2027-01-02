@@ -439,13 +439,6 @@ fn split_run(run: ComposedTextRun, allowed: &[bool], output: &mut Vec<ComposedTe
     }
 }
 
-/// 표시 글자만으로 알 수 없는 원본 표기를 표시 변환 전에 런에 전달한다.
-pub(super) fn preserve_source_scalars(composed: &mut ComposedParagraph, scalars: SourceScalars) {
-    match preserve_source_scalars_with_storage(composed, scalars, &crate::storage::Unbounded) {
-        Ok(()) => (),
-        Err(never) => match never {},
-    }
-}
 pub(super) fn preserve_source_scalars_with_storage<S: crate::storage::Storage>(
     composed: &mut ComposedParagraph,
     scalars: SourceScalars,

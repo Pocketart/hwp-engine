@@ -1,47 +1,7 @@
 //! 실제 인라인 상자의 점유 높이가 달라진 단일 저장 줄의 공통 프레임 투영.
-use crate::model::{
-    control::Control, paragraph::Paragraph, provenance::LayoutCompatibilityProfile, table::Table,
-};
-use crate::renderer::{
-    height_measurer::HeightMeasurer, px_to_hwpunit, style_resolver::ResolvedStyleSet,
-};
+use crate::model::{control::Control, paragraph::Paragraph, table::Table};
+use crate::renderer::style_resolver::ResolvedStyleSet;
 
-/// 원본의 문자·개체 주소와 가로 배치는 보존한다. 줄 높이만으로 원본의 재줄바꿈을
-/// 추측하지 않으며, 여러 줄·별도 캡션·고정 줄간격은 각자의 기존 소유자에게 둔다.
-pub(crate) fn normalized_host(
-    source: &Paragraph,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    profile: LayoutCompatibilityProfile,
-) -> Option<Paragraph> {
-    normalized_host_with_table_height(source, styles, |table, index| {
-        let measured = HeightMeasurer::new(dpi)
-            .with_stored_geometry_policy(profile.stored_geometry_policy())
-            .with_native_hwp5(profile.hwp5_stored_pagination_layout())
-            .with_hwpx_stored_layout(profile.hwpx_stored_layout())
-            .with_session_edited(profile.session_edited())
-            .measure_table(table, 0, index, styles);
-        (measured.total_height.is_finite() && measured.total_height > 0.0)
-            .then(|| px_to_hwpunit(measured.total_height, dpi))
-    })
-}
-
-/// 셀의 호출자는 같은 깊이·너비·호환 정책으로 이미 사용하는 표 측정기를 전달한다.
-pub(super) fn normalized_host_with_table_height(
-    source: &Paragraph,
-    styles: &ResolvedStyleSet,
-    mut measure: impl FnMut(&Table, usize) -> Option<i32>,
-) -> Option<Paragraph> {
-    match normalized_host_with_table_height_with_storage(
-        source,
-        styles,
-        |table, index| Ok(measure(table, index)),
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 pub(crate) fn normalized_host_with_table_height_with_storage<S: crate::storage::Storage>(
     source: &Paragraph,
     styles: &ResolvedStyleSet,

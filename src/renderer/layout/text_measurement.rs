@@ -1,7 +1,6 @@
 //! 텍스트 폭 측정, 문자 클러스터 분할, CJK 판별 관련 함수
 
 use super::super::font_metrics_data;
-use super::super::kerning::{ExactFontSourceHandle, KerningRunMeasurement, KerningSourceSession};
 use super::super::style_resolver::{ResolvedCharStyle, ResolvedStyleSet};
 use super::super::symbol_slot_supply;
 use super::super::{TabLeaderInfo, TabStop, TextStyle};
@@ -262,11 +261,6 @@ fn right_leader_tab_fill(style: &TextStyle) -> Option<u8> {
         .rev()
         .find(|tab| tab.tab_type == 1 && tab.fill_type != 0)
         .map(|tab| tab.fill_type)
-}
-
-/// 탭 문자의 위치로부터 탭 리더 정보를 추출한다.
-pub fn extract_tab_leaders(text: &str, positions: &[f64], style: &TextStyle) -> Vec<TabLeaderInfo> {
-    extract_tab_leaders_with_extended(text, positions, style, &[])
 }
 
 /// 탭 리더 추출 (tab_extended 지원)
@@ -548,7 +542,7 @@ impl EmbeddedTextMeasurer {
         storage: &S,
     ) -> Result<f64, S::Error> {
         Ok({
-            let (font_size, _, tab_w) = style_params(style);
+            let (_, _, tab_w) = style_params(style);
             let chars: Vec<char> = storage.collect(text.chars())?;
             let cluster_len = build_cluster_len_with_storage(&chars, storage)?;
             let char_count = chars.len();
@@ -1341,6 +1335,7 @@ fn latin1_table_is_uninformative(metric: &font_metrics_data::FontMetric) -> bool
 /// x-scale)을 적용하면 안 된다 — 치환 폰트의 실제 advance 와 어긋나
 /// l/i/t 같은 좁은 글리프가 과도하게 늘어나기 때문이다 (한컴 바겐세일 M
 /// → Pretendard 치환 시 Vocabulary 열 왜곡).
+#[cfg(test)]
 pub(crate) fn font_family_has_metrics(font_family: &str, bold: bool, italic: bool) -> bool {
     let primary_name = font_family.split(',').next().unwrap_or(font_family).trim();
     font_metrics_data::find_metric(primary_name, bold, italic).is_some()
@@ -3504,6 +3499,7 @@ fn measure_scalar_advance<'a>(
     }
 }
 
+#[cfg(test)]
 fn measure_char_width_embedded(
     font_family: &str,
     bold: bool,
@@ -3697,30 +3693,6 @@ pub(crate) fn has_hft_bold_tracking(style: &TextStyle) -> bool {
 /// 원점은 굵기 간격을 포함한 layout positions를 계속 사용한다.
 pub(crate) fn compute_glyph_fit_positions(text: &str, style: &TextStyle) -> Vec<f64> {
     default_measurer().compute_char_positions_with_hft_tracking(text, style, false)
-}
-
-/// 기존 문자 경계값과 exact-font pair positioning을 한 번만 계산하는 공통 진입점.
-///
-/// R4C의 line/token 소비자와 R4D의 backend replay가 같은 owned measurement를
-/// 공유하기 위한 경계다. K0와 exact source 부재에서는 기존
-/// [`compute_char_positions`] 결과를 그대로 보존한다.
-pub(crate) fn compute_kerning_run_measurement(
-    text: &str,
-    style: &TextStyle,
-    source_handle: Option<&ExactFontSourceHandle>,
-    session: &mut KerningSourceSession<'_>,
-) -> KerningRunMeasurement {
-    let (effective_font_size_px, width_ratio, _) = style_params(style);
-    let base_positions = compute_char_positions(text, style);
-    super::super::kerning::compute_kerning_run_measurement(
-        text,
-        style.kerning,
-        base_positions,
-        effective_font_size_px,
-        width_ratio,
-        source_handle,
-        session,
-    )
 }
 
 /// 탭을 제외한 폭 결정은 최종 글자 위치 계산 없이 구할 수 있다.
@@ -4234,7 +4206,7 @@ mod tests {
 
     impl TextMeasurer for MockTextMeasurer {
         fn estimate_text_width(&self, text: &str, style: &TextStyle) -> f64 {
-            let (font_size, ratio, tab_w) = style_params(style);
+            let (_, ratio, tab_w) = style_params(style);
             let chars: Vec<char> = text.chars().collect();
             let cluster_len = build_cluster_len(&chars);
             let mut total = 0.0;
@@ -4258,7 +4230,7 @@ mod tests {
         }
 
         fn compute_char_positions(&self, text: &str, style: &TextStyle) -> Vec<f64> {
-            let (font_size, ratio, tab_w) = style_params(style);
+            let (_, ratio, tab_w) = style_params(style);
             let chars: Vec<char> = text.chars().collect();
             let cluster_len = build_cluster_len(&chars);
             let mut positions = Vec::with_capacity(chars.len() + 1);

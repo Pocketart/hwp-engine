@@ -25,6 +25,7 @@ use crate::parser::tags;
 const CHAR_SHAPE_ATTR_OFFSET: usize = 46;
 const CHAR_SHAPE_SHADOW_COLOR_OFFSET: usize = 64;
 const CHAR_SHAPE_MIN_SIZE: usize = 74;
+#[cfg(any(test, target_arch = "wasm32"))]
 const DEFAULT_INACTIVE_SHADOW_COLOR: u32 = 0x00c0_c0c0;
 
 #[derive(Debug)]

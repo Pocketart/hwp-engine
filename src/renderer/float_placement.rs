@@ -50,7 +50,7 @@ mod reflow_block_cell;
 mod reflow_block_lines;
 pub(crate) use reflow_block_lines::{
     reflow_block_cell_flow_in_width, reflow_block_cell_flow_in_width_with_storage,
-    reflow_block_cell_flow_with_composed, reflow_block_cell_flow_with_composed_with_storage,
+    reflow_block_cell_flow_with_composed,
 };
 mod stored_closed_cell_frame;
 pub(crate) use reflow_block_cell::{
@@ -1201,41 +1201,6 @@ pub(crate) fn stored_relocated_picture_successor_origin(
     }
 
     Some(hwpunit_to_px(next_seg.vertical_pos, dpi))
-}
-
-/// 글자 없는 셀 문단의 흐름 그림과 오버레이 도형은 하나의 문단 원점을 공유한다.
-/// 셀 콘텐츠 측정은 이미 이 개체들의 끝점을 함께 사용한다. 그림 하나만 다시
-/// 셀 가운데/아래로 정렬하면 함께 저장된 그림 틀에서 분리된다.
-pub(crate) fn cell_paragraph_has_mixed_object_frame(para: &Paragraph) -> bool {
-    if !para.text.trim().is_empty() || para.text.contains(['\r', '\n']) {
-        return false;
-    }
-    let mut has_flow_picture = false;
-    let mut has_overlay_shape = false;
-    for control in &para.controls {
-        let common = match control {
-            Control::Picture(picture) => {
-                has_flow_picture |= picture.common.flow_with_text
-                    && picture.common.text_wrap == TextWrap::TopAndBottom;
-                &picture.common
-            }
-            Control::Shape(shape) => {
-                has_overlay_shape |= matches!(
-                    shape.common().text_wrap,
-                    TextWrap::InFrontOfText | TextWrap::BehindText
-                );
-                shape.common()
-            }
-            _ => return false,
-        };
-        if common.treat_as_char
-            || common.vert_rel_to != VertRelTo::Para
-            || common.vert_align != VertAlign::Top
-        {
-            return false;
-        }
-    }
-    has_flow_picture && has_overlay_shape
 }
 
 /// 저장 줄이 없는 그림 전용 셀의 자리차지 띠와 인라인 줄을 함께 배치한다.
@@ -3898,17 +3863,6 @@ impl StoredEmptyOpeningRowFrame {
     }
 }
 
-/// 앞 내용이 모두 끝난 행도 두 저장 상자 사이에 빈 물리 잔여를 남길 수 있다.
-/// 내용 컷과 첫·다음 행 높이를 같은 원본 계획으로 보존한다.
-#[derive(Debug, Clone)]
-pub(crate) struct StoredCompletePrefixFrame {
-    pub end_row: usize,
-    pub opening_height: f64,
-    pub last_row_height: f64,
-    pub closing_row_height: f64,
-    pub end_cut: Vec<usize>,
-}
-
 /// A source cut and the physical boxes on either side, closed independently
 /// by the following paragraph's stored origin.
 #[derive(Debug, Clone)]
@@ -4893,53 +4847,6 @@ pub(crate) fn stored_empty_control_table_frame(
         table_top: px(top),
         occupied_bottom: px(bottom),
     })
-}
-
-/// 셀 캐시보다 큰 저장 글줄 상자는 여백 판정 높이의 독립적인 하한이다.
-/// 판정할 여백 자체를 하한에 더하면 과도한 여백도 항상 정상으로 판정된다.
-/// 측정·컷·paint는 여백을 제외한 같은 글줄 높이로 기존 방어 가드를 판단한다.
-pub(crate) fn stored_text_cell_padding_height_hu(
-    cell: &crate::model::table::Cell,
-    table: &Table,
-) -> Option<i32> {
-    use crate::model::paragraph::LineSeg;
-    if table.common.treat_as_char
-        || table.layout_page_break() != crate::model::table::TablePageBreak::RowBreak
-        || cell.dirty_flag
-        || cell.text_direction != 0
-        || cell.height == 0
-        || cell.height >= 0x8000_0000
-        // 이미 원본 개체 상자가 높이를 소유한 셀은 그 기존 계획을 유지한다.
-        || cell.vertical_padding_guard_height_hu(table) != cell.height
-        || cell.paragraphs.is_empty()
-    {
-        return None;
-    }
-    let mut minimum_line = i32::MAX;
-    for para in &cell.paragraphs {
-        if para.stored_text_partition_is_dirty()
-            || para.cell_format_vpos_dirty
-            || para.line_segs.is_empty()
-            || !para.controls.iter().all(
-                |control| matches!(control, Control::ColumnDef(column) if column.column_count == 1),
-            )
-        {
-            return None;
-        }
-        for line in &para.line_segs {
-            if line.line_height <= 0
-                || line.vertical_pos < 0
-                || line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0
-            {
-                return None;
-            }
-            minimum_line = minimum_line.min(line.line_height);
-        }
-    }
-    if minimum_line <= i32::try_from(cell.height).ok()? {
-        return None;
-    }
-    Some(minimum_line)
 }
 
 /// 작은 자식 표가 두 부모 viewport를 소유함을 닫힌 원본 상자로 확인한 결과.
@@ -8913,29 +8820,6 @@ impl ParagraphFloatPlacement {
         Some(placement)
     }
 
-    /// A validated complete-row prefix owns its first physical fragment box.
-    /// The empty anchor line does not precede this box as an extra text line.
-    pub(crate) fn from_saved_prefix_empty_host(
-        para: &Paragraph,
-        table: &Table,
-        origin: f64,
-        prefix_height: f64,
-        dpi: f64,
-    ) -> Option<Self> {
-        if !saved_empty_table_anchor_props(para, table) {
-            return None;
-        }
-        Self::empty_host_box(
-            table,
-            origin,
-            Some(origin),
-            prefix_height,
-            hwpunit_to_px(i32::from(table.outer_margin_top), dpi),
-            0.0,
-            dpi,
-        )
-    }
-
     fn empty_host_box(
         table: &Table,
         origin: f64,
@@ -9957,22 +9841,6 @@ pub(crate) fn signed_hwpunit(value: HwpUnit) -> i32 {
     value as i32
 }
 
-/// [#7008] 문단의 중첩 표가 **어느 줄에 속하는가** — `para.controls` 와 같은 길이로,
-/// 표가 아닌 컨트롤 자리는 `None`.
-///
-/// 줄 소속을 추측하지 않는다. 저장 `LINE_SEG` 사다리가 있으면 **그 소속을 보존**하고
-/// (컨트롤 시작과 줄 시작을 같은 원시 UTF-16 축으로 정규화한다),
-/// 사다리가 없는 문단은 `None` 을 돌려 호출자가 재조판 경로로 가게 한다.
-///
-/// 이 매핑이 있으면 문단 높이는 "줄별 점유 높이의 합" 으로 계산된다 — 같은 줄의 표를
-/// 세로로 합산하지 않고, 여러 줄이면 각 줄이 제 몫을 낸다.
-pub(crate) fn para_nested_table_line_indices(para: &Paragraph) -> Option<Vec<Option<usize>>> {
-    match para_nested_table_line_indices_with_storage(para, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn para_nested_table_line_indices_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     storage: &S,
@@ -10941,27 +10809,6 @@ pub(crate) fn nested_table_groups_with_storage<S: crate::storage::Storage>(
     Ok(groups)
 }
 
-/// [#6787] 한 **줄**에 놓인 중첩 표들이 나란히 놓이는 무리인가 — 즉 그 줄이 예약해야 할
-/// 높이가 합이 아니라 **최댓값**인가.
-///
-/// 나란히 놓이는 길은 둘이다.
-///
-/// - **글줄 안 순서**(`#7008`) — 글자처럼 취급되는 표는 글줄 흐름에 참여하므로, 같은
-///   줄에 있다는 것 자체가 나란함이다. 오프셋을 쓰지 않는다.
-/// - **가로 오프셋**(`#6787`) — 문단-기준(`VertRelTo::Para`) 자리차지(`TopAndBottom`)
-///   비-TAC 표들이 각자 `horzOffset` 을 갖고 **가로로 겹치지 않으면** 한/글은 같은 y 에
-///   놓는다(`#6494` 의 칸 안 짝). 하나라도 조건을 벗어나면 세로 적층으로 본다.
-///
-/// ⭐ **측정(`height_measurer`)과 배치(`table_layout`)가 이 하나의 판정을 함께 쓴다** —
-/// 두 축이 문자 그대로 같은 함수를 부르므로 발동 조건이 갈리는 일이 구조적으로 없다.
-/// (그 비대칭이 `#6787` 의 실제 결함이었다.)
-pub(crate) fn line_nested_table_group_is_side_by_side(tables: &[&Table]) -> bool {
-    match line_nested_table_group_is_side_by_side_with_storage(tables, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn line_nested_table_group_is_side_by_side_with_storage<S: crate::storage::Storage>(
     tables: &[&Table],
     storage: &S,
@@ -10987,14 +10834,6 @@ pub(crate) fn line_nested_table_group_is_side_by_side_with_storage<S: crate::sto
         // 가로 구간이 하나라도 겹치면 나란히 놓을 수 없다.
         spans.windows(2).all(|w| w[0].1 <= w[1].0 + 1),
     )
-}
-
-/// 저장 사다리가 없어 줄 소속을 모르는 문단의 폴백 — 문단 전체를 한 무리로 본다.
-pub(crate) fn para_float_group_is_side_by_side(para: &Paragraph) -> bool {
-    match para_float_group_is_side_by_side_with_storage(para, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn para_float_group_is_side_by_side_with_storage<S: crate::storage::Storage>(
@@ -13465,10 +13304,6 @@ pub(crate) struct FloatLaneSet {
 impl FloatLaneSet {
     pub(crate) fn new() -> Self {
         Self { lanes: Vec::new() }
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.lanes.clear();
     }
 
     pub(crate) fn lanes(&self) -> &[FloatLane] {

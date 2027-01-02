@@ -43,8 +43,6 @@
 //!   `pic.caption`, ShapeObject 는 `shape_caption` 접근자(그리기 도형 `drawing.caption`
 //!   + Group/Chart/Ole/Picture 전용 필드) 경유. 비교·재귀는 #1387 경로 공유.
 
-#![allow(dead_code)]
-
 use super::section::is_hwpx_inline_slot;
 use crate::model::document::Document;
 use crate::parser::hwpx::parse_hwpx;

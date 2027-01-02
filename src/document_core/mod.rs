@@ -544,7 +544,7 @@ pub struct DocumentCore {
     /// `from_bytes` 에서 자동 생성되며, 사용자 고지·선택적 reflow 에 사용 (#177).
     pub(crate) validation_report: validation::ValidationReport,
     /// The last field, because it looks for pictures that no other field has.
-    pub(crate) closed_pictures: crate::renderer::picture_bytes::ForgetClosedPictures,
+    pub(crate) _closed_pictures: crate::renderer::picture_bytes::ForgetClosedPictures,
 }
 
 impl DocumentCore {
@@ -998,7 +998,7 @@ impl DocumentCore {
             #[cfg(feature = "pdf-import")]
             pdf_metadata: None,
             validation_report: validation::ValidationReport::new(),
-            closed_pictures: Default::default(),
+            _closed_pictures: Default::default(),
         }
     }
 

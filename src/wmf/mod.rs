@@ -17,19 +17,15 @@
 )]
 
 // tracing 스텁 매크로 (converter/parser 모듈보다 먼저 정의해야 하위 모듈에서 사용 가능)
-#[allow(unused_macros)]
 macro_rules! debug {
     ($($arg:tt)+) => {};
 }
-#[allow(unused_macros)]
 macro_rules! info {
     ($($arg:tt)+) => {};
 }
-#[allow(unused_macros)]
 macro_rules! warn {
     ($($arg:tt)+) => {};
 }
-#[allow(unused_macros)]
 macro_rules! error {
     ($($arg:tt)+) => {};
 }

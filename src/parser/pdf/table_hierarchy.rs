@@ -13,6 +13,7 @@ pub struct Embedding {
     pub height: f32,
 }
 impl Embedding {
+    #[cfg(not(feature = "pdf-import"))]
     pub const IDENTITY: Self = Self {
         x: 0.,
         y: 0.,
@@ -20,6 +21,7 @@ impl Embedding {
         height: 1.,
     };
     /// self(child(u)): local unit-square embeddings, not absolute PDF translations.
+    #[cfg(not(feature = "pdf-import"))]
     pub fn compose(self, child: Self) -> Self {
         Self {
             x: self.x + self.width * child.x,

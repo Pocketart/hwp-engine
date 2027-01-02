@@ -6,7 +6,6 @@ use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::paragraph::{ParaMeta, Paragraph};
 use crate::model::path::PathSegment;
-use crate::model::style::BorderLineType;
 
 pub(crate) fn is_treat_as_char_object_control(ctrl: &Control) -> bool {
     ctrl.is_treat_as_char_object()
@@ -1436,6 +1435,7 @@ pub(crate) fn html_strip_tags(html: &str) -> String {
 }
 
 /// HTML을 플레인 텍스트로 변환한다 (태그 제거 + 엔티티 디코딩).
+#[cfg(test)]
 pub(crate) fn html_to_plain_text(html: &str) -> String {
     decode_html_entities(&html_strip_tags(html))
         .trim()
@@ -1881,7 +1881,7 @@ pub(crate) fn border_fills_equal(
 mod tests {
     use super::*;
     use crate::model::document::SectionDef;
-    use crate::model::footnote::Footnote;
+
     use crate::model::image::Picture;
     use crate::model::page::ColumnDef;
     use crate::model::shape::TextWrap;

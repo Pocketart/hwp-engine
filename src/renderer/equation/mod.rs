@@ -59,6 +59,7 @@ mod uncached_flow_metrics;
 mod variable_outline;
 
 /// 한글 수식은 수학 글꼴의 누락 글리프 대신 본문 명조 계열을 사용한다.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) const CJK_EQUATION_FONT_FAMILY: &str = "Haansoft Batang, 한컴바탕, Batang, 바탕, serif";
 
 pub(crate) fn text_has_cjk(text: &str) -> bool {
@@ -470,24 +471,6 @@ pub(crate) fn inline_advance_width_hwp(equation: &crate::model::control::Equatio
     (flow_width_hwp(equation) as i32)
         .saturating_add(left)
         .saturating_add(right)
-}
-
-/// The composer reserves this slot including margins. Each painter consumes
-/// its content box from those same margins; subsequent text keeps the slot advance.
-pub(crate) fn inline_content_box(
-    equation: &crate::model::control::Equation,
-    slot: super::render_tree::BoundingBox,
-    dpi: f64,
-) -> super::render_tree::BoundingBox {
-    let (left, right) = inline_horizontal_margins(equation);
-    let left_px = super::hwpunit_to_px(left, dpi);
-    let right_px = super::hwpunit_to_px(right, dpi);
-    super::render_tree::BoundingBox::new(
-        slot.x + left_px,
-        slot.y,
-        slot.width - left_px - right_px,
-        slot.height,
-    )
 }
 
 pub(crate) fn flow_height_hwp(equation: &crate::model::control::Equation) -> u32 {

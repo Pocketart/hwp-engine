@@ -9,8 +9,6 @@
 //!
 //! 상세: `mydocs/tech/hwpx_hancom_reference.md`
 
-#![allow(dead_code)]
-
 // =====================================================================
 // CharShapeType (Class/Head/CharShapeType.cpp:31)
 // =====================================================================

@@ -4585,15 +4585,7 @@ impl WebCanvasRenderer {
             if overlap.border_type == 0 {
                 overlap.border_type = pua_overlap_number_border(&chars);
             }
-            self.draw_char_overlap_combined(
-                style,
-                &overlap,
-                &number_str,
-                bbox_x,
-                bbox_y,
-                bbox_w,
-                bbox_h,
-            );
+            self.draw_char_overlap_combined(style, &overlap, &number_str, bbox_x, bbox_y, bbox_h);
             return;
         }
 
@@ -4738,7 +4730,6 @@ impl WebCanvasRenderer {
         number_str: &str,
         bbox_x: f64,
         bbox_y: f64,
-        bbox_w: f64,
         bbox_h: f64,
     ) {
         let font_size = style.effective_font_size();

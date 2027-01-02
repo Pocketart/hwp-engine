@@ -226,16 +226,6 @@ impl CfbReader {
         self.read_stream_raw_limited(&section_path, max_bytes)
     }
 
-    /// 배포용 ViewText 섹션의 암호문 원본을 반환한다.
-    ///
-    /// 배포용 문서 열기 경계는 이 바이트를 crypto의 명시적 상한 경로로 전달한다.
-    /// ViewText가 없을 때 BodyText로 대체하지 않는다. 그 대체는 배포 플래그가 켜진
-    /// 손상 입력에서 일반 본문을 무제한 압축 해제할 수 있기 때문이다.
-    pub(crate) fn read_viewtext_section_raw(&mut self, index: u32) -> Result<Vec<u8>, CfbError> {
-        let path = format!("/ViewText/Section{}", index);
-        self.read_stream_raw(&path)
-    }
-
     /// 배포용 ViewText 암호문 원본을 caller 제공 상한까지 읽는다.
     pub(crate) fn read_viewtext_section_raw_limited(
         &mut self,
@@ -1057,29 +1047,6 @@ impl LenientCfbReader {
 
         let path = self.body_text_section_path(index);
         decode_stream(self.read_stream(&path)?, compressed)
-    }
-
-    /// 배포용 ViewText 섹션의 암호문 원본을 반환한다.
-    ///
-    /// Lenient complete-open 경계는 이 값을 crypto의 명시적 상한 경로로 전달한다.
-    /// 손상된 배포 플래그에서 BodyText fallback을 하지 않는다.
-    pub(crate) fn read_viewtext_section_raw(&self, index: u32) -> Result<Vec<u8>, CfbError> {
-        let path = format!("ViewText/Section{}", index);
-        let root_id = self
-            .directory_entries
-            .iter()
-            .position(|entry| entry.obj_type == 5)
-            .ok_or_else(|| CfbError::StreamNotFound(path.clone()))?;
-        let viewtext_id = self
-            .find_child_entry_by_name(root_id, "ViewText")
-            .filter(|entry_id| self.directory_entries[*entry_id].obj_type == 1)
-            .ok_or_else(|| CfbError::StreamNotFound(path.clone()))?;
-        let section_name = format!("Section{}", index);
-        let section_id = self
-            .find_child_entry_by_name(viewtext_id, &section_name)
-            .filter(|entry_id| self.directory_entries[*entry_id].obj_type == 2)
-            .ok_or_else(|| CfbError::StreamNotFound(path.clone()))?;
-        self.read_directory_stream(section_id, &path)
     }
 
     /// 배포용 ViewText 암호문 원본을 caller 제공 상한까지 읽는다.

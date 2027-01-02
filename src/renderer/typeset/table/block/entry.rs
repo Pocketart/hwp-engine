@@ -1,12 +1,12 @@
 //! 기존 호출 순서와 조기 반환을 보존하는 통째 표 배치 시도.
 
 use crate::renderer::typeset::{
-    controls, hwpunit_to_px, is_page_bottom_fixed_float, is_para_topbottom_float,
-    is_synthetic_line_seg, line_seg_visible_bounds_px,
-    native_hwp5_saved_rowbreak_tail_frame_matches, para_has_non_whitespace_text,
-    para_has_visible_text, raw_table_ctrl_height_px, rowbreak_table_has_internal_saved_vpos_reset,
-    saved_bounds_overlap_current_flow, signed_hwpunit, single_line_visible_bounds_px, table,
-    Control, PageItem, TypesetEngine, TypesetState, SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
+    hwpunit_to_px, is_page_bottom_fixed_float, is_para_topbottom_float, is_synthetic_line_seg,
+    line_seg_visible_bounds_px, native_hwp5_saved_rowbreak_tail_frame_matches,
+    para_has_non_whitespace_text, para_has_visible_text, raw_table_ctrl_height_px,
+    rowbreak_table_has_internal_saved_vpos_reset, saved_bounds_overlap_current_flow,
+    signed_hwpunit, single_line_visible_bounds_px, Control, PageItem, TypesetEngine, TypesetState,
+    SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
 };
 use crate::renderer::watched::Body;
 
@@ -269,7 +269,6 @@ impl TypesetEngine {
             mt,
             styles,
             para_start_height,
-            budget_para_start_height,
             is_first_placed,
             is_last_placed,
             paragraphs_all,
@@ -504,75 +503,8 @@ impl TypesetEngine {
                 .get(para_idx + 1)
                 .and_then(|p| p.line_segs.iter().find(|ls| !is_synthetic_line_seg(ls)))
                 .is_some_and(|ls| ls.vertical_pos < table_anchor_vpos);
-        // [#3738 Stage 15] HWP5 RowBreak 표의 cell 내부 vpos reset은 같은 row의
-        // 앞부분을 현재 쪽, reset 뒤 tail을 다음 쪽에 둔 저장 경계다. 이 구조에서
-        // footnote safety margin까지 유지하면 p76 표 24의 앞 3줄이 1줄로 줄어들고
-        // p77에는 row 전체가 재배치되어 그림 51이 별도 page로 밀린다. native HWP5의
-        // 비-TAC TopAndBottom RowBreak 표, 기존 각주, 표 자체 각주 없음, 실제 cell
-        // reset이라는 네 축이 모두 있을 때만 실제 FootnoteArea 직전까지의 공간을 쓴다.
-        // 원본 HWPX도 한 셀 문단 안에 같은 물리 재시작을 저장할 수 있다.
-        // 문단 내부의0 원점만으로는 이를 입증할 수 없다.
-        // 편집·재조판·여러 행에 걸친 셀 경로에는 이 저장 계약을 적용하지 않는다.
-        let hwpx_stored_cell_page_reset =
-            st.profile.hwpx_stored_layout()
-                && !st.profile.session_edited()
-                && !self.render_normalization.table_text_reflowed(table)
-                && table.cells.iter().all(|cell| cell.row_span == 1)
-                && table.cells.iter().any(|cell| {
-                    cell.paragraphs.iter().any(|paragraph| {
-                        paragraph.line_segs.first().is_some_and(|line| {
-                            line.vertical_pos == 0 && !is_synthetic_line_seg(line)
-                        }) && paragraph.line_segs.windows(2).any(|lines| {
-                            !is_synthetic_line_seg(&lines[0])
-                                && !is_synthetic_line_seg(&lines[1])
-                                && lines[0].vertical_pos > 0
-                                && lines[1].vertical_pos == 0
-                        })
-                    })
-                });
-        let internal_reset_tail_uses_actual_footnote_boundary =
-            (st.profile.hwp5_stored_pagination_layout() || hwpx_stored_cell_page_reset)
-                && !table.common.treat_as_char
-                && is_para_topbottom_float(&table.common)
-                && matches!(
-                    table.layout_page_break(),
-                    crate::model::table::TablePageBreak::RowBreak
-                )
-                && ft.table_footnotes.is_empty()
-                && st.current_footnote_height > 0.0
-                && (rowbreak_table_has_internal_saved_vpos_reset(table)
-                    || (!st.profile.session_edited()
-                        && !self.render_normalization.table_text_reflowed(table)
-                        && paragraphs_all.get(para_idx + 1).is_some_and(|next| {
-                            crate::renderer::float_placement::stored_single_cell_closing_frame_height(
-                                para, next, table, self.dpi,
-                            )
-                            .is_some()
-                                && crate::renderer::float_placement::stored_two_frame_successor_origin_hu(
-                                    table, next,
-                                )
-                                .is_some()
-                        })));
         let host_spacing_total = ft.host_spacing.before + ft.host_spacing.after_for_fit;
         let mut table_total = ft.effective_height + host_spacing_total;
-        let native_single_rowbreak_full_table_fits_actual_footnote_boundary =
-            st.profile.hwp5_stored_pagination_layout()
-                && !table.common.treat_as_char
-                && is_para_topbottom_float(&table.common)
-                && matches!(
-                    table.layout_page_break(),
-                    crate::model::table::TablePageBreak::RowBreak
-                )
-                && !para_has_visible_text(para)
-                && table.row_count == 1
-                && table.col_count == 1
-                && table.cells.len() == 1
-                && ft.table_footnotes.is_empty()
-                && st.current_footnote_height > 0.0
-                && st.current_height + table_total
-                    <= (st.base_available_height() - total_footnote - st.current_zone_y_offset)
-                        .max(0.0)
-                        + 0.5;
         // [#3738 Stage 31] 표 27처럼 일반 행으로만 이루어진 native HWP5
         // TopAndBottom RowBreak 표는 저장된 후속 본문이 anchor보다 위로 되감길 때,
         // 마지막 온전한 행을 기존 FootnoteArea 바로 위까지 둔다. 일반 40px safety
@@ -607,11 +539,6 @@ impl TypesetEngine {
                 && st.current_height >= st.base_available_height() * 0.5
                 && table.cells.iter().all(|cell| cell.row_span == 1)
                 && next_rewinds_after_table;
-        // 기존 각주 영역에는 분리선·각주 간격·내용이 이미 예약돼 있다.
-        // 표가 새 각주를 추가하지 않으면 같은 물리 경계를 통째 fit과 행 스캔이
-        // 소비한다. 고정 안전 여유를 다시 빼서 마지막 행을 이월하지 않는다.
-        let uses_reserved_footnote_boundary =
-            ft.table_footnote_count == 0 && st.current_footnote_height > 0.0;
         let mut available =
             (st.base_available_height() - total_footnote - st.current_zone_y_offset).max(0.0);
 
@@ -633,7 +560,7 @@ impl TypesetEngine {
         };
         let mut reserve_declared_table_total = false;
         let mut native_hwp5_internal_reset_rewind_needs_anchor_resync = false;
-        let mut native_hwp5_multirow_internal_reset_needs_anchor_resync = false;
+        let native_hwp5_multirow_internal_reset_needs_anchor_resync;
 
         // [Task #1046 Stage 1] 표 측정 드리프트 진단: 페이지네이터 effective_height vs
         // MeasuredTable 행높이 합(+cell_spacing). RHWP_TABLE_DRIFT=1 시 출력.
@@ -973,30 +900,6 @@ impl TypesetEngine {
                     } else {
                         0.0
                     };
-                // [#2279 진단] footer 흡수/분할 판정 변수 분해 — 동작 불변.
-                // underrun = 이 단의 문단 place 가 트림한 (total_height − advance) 누계
-                // (렌더/한글 좌표와의 발산 중 문단-sa 성분; 표 place 성분은 미포함).
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SCAN FOOTER pi={} anchor_vpos={} cur_h={:.2} target_y={:.2} sync_h={:.2} \
-                         block_h={:.2} v_off={:.2} avail={:.2} avail_after={:.2} slack_code={:.2} margin={:.1} underrun={:.2} base={:?} lazy={:?} compacted={:.2}",
-                        para_idx,
-                        anchor_vpos,
-                        st.current_height,
-                        target_y,
-                        sync_h,
-                        block_height,
-                        v_off,
-                        available,
-                        avail_after,
-                        avail_after - sync_h,
-                        uncertain_anchor_margin,
-                        st.flow_underrun,
-                        st.vpos_page_base,
-                        st.vpos_lazy_base,
-                        st.vpos_compacted_stored_delta,
-                    );
-                }
                 // [#8467] 결재란 앵커 문단 자신의 글줄(높이 + 줄 간격)도 배타 영역 위에 들어가야
                 // 한다. 한/글 2020·2022·2024 Print 는 이 줄이 띠를 침범하면 결재란을 다음 쪽으로
                 // 넘긴다 — 10k 결재문서 1482건 중 흡수 54건을 실제 레이아웃 본문 끝 기준으로 재면
@@ -1024,12 +927,6 @@ impl TypesetEngine {
                     st.align_flow_to(sync_h);
                 } else if !st.current_items.is_empty() {
                     // 배타 영역 침범 → 발신명의 블록을 통째로 다음 쪽에 단독 배치(분할 부적절).
-                    if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_ADVA pi={} sec={} cur_h={:.1}",
-                            para_idx, st.section_index, st.current_height
-                        );
-                    }
                     st.advance_column_or_new_page();
                 }
                 // 하단 고정 표 본체는 절대배치되고 호스트 글줄은 본문 흐름을
@@ -1192,21 +1089,6 @@ impl TypesetEngine {
                 && !table.common.allow_overlap
                 && (crate::renderer::float_placement::table_cell_lines_exceed_frame(table)
                     || placed_sibling_exceeds_saved_cell()));
-        if crate::diagnostics::env::var("RHWP_DIAG_2813").is_ok() {
-            eprintln!(
-                "DIAG_2813 pi={} ci={} float={} vis_text={} segs={} real_segs={} bounds={:?} cur_h={:.1} avail={:.1} verdict={}",
-                para_idx,
-                ctrl_idx,
-                is_para_topbottom_float(&table.common),
-                para_has_visible_text(para),
-                para.line_segs.len(),
-                para.line_segs.iter().filter(|ls| !is_synthetic_line_seg(ls)).count(),
-                single_line_visible_bounds_px(para, st.vpos_page_base.unwrap_or(0), self.dpi),
-                st.current_height,
-                available,
-                saved_host_line_after_stack_fits,
-            );
-        }
         // [#2439] 아래 orphan 가드가 새 페이지/단으로 이월한 뒤에도 원 페이지의
         // para_start_height 를 visible-float placement/exclusion 에 넘기면, 새 페이지의
         // 배타영역이 이전 페이지 시작 높이만큼 아래에서 시작한다. 후속 문단은 실제 표를
@@ -1247,23 +1129,6 @@ impl TypesetEngine {
             && table_total <= available
             && !saved_host_line_after_stack_fits
         {
-            // [#3674 진단] 통짜 이월 분기 발동 기록 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
-                eprintln!(
-                    "DIAG_2439_DEFER pi={} cur_h={:.1} total={:.1} avail={:.1} coanchor={}",
-                    para_idx,
-                    st.current_height,
-                    table_total,
-                    available,
-                    has_preceding_coanchored_float,
-                );
-            }
-            if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
-                eprintln!(
-                    "DIAG_ADVB pi={} sec={} cur_h={:.1}",
-                    para_idx, st.section_index, st.current_height
-                );
-            }
             let anchor_line =
                 crate::renderer::float_placement::rowbreak_float_anchor_line(para, ctrl_idx);
             let placed_sibling_owns_anchor = anchor_line.is_some_and(|line| {
@@ -1761,31 +1626,6 @@ impl TypesetEngine {
                         <= st.base_available_height()
                             - st.current_zone_y_offset
                             - st.current_bottom_fixed_exclusion;
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                    "DIAG_SCAN DECL_DEFER? pi={} cur_h={:.1} declared={:.1} avail={:.1} host_h={:.1} host_before={:.1} v_off={:.1} outer_top={:.1} saved={:?} bottom_fits={} splits_here={} near_anchor_fragment={} internal_reset={} next_rewind={} internal_reset_resync={} multirow_internal_reset_resync={} own_fn_fragment={}",
-                    para_idx,
-                    st.current_height,
-                    declared_total,
-                    available,
-                    fmt.total_height,
-                    ft.host_spacing.before,
-                    hwpunit_to_px(
-                        signed_hwpunit(table.common.vertical_offset).max(0),
-                        self.dpi,
-                    ),
-                    hwpunit_to_px(table.outer_margin_top as i32, self.dpi),
-                    saved_span,
-                    saved_object_bottom_fits_current,
-                    saved_anchor_splits_here,
-                    native_hwp5_near_anchor_rowbreak_needs_fragment_scan,
-                    has_internal_saved_vpos_reset,
-                    next_rewinds_after_table,
-                    native_hwp5_internal_reset_rewind_needs_anchor_resync,
-                    native_hwp5_multirow_internal_reset_needs_anchor_resync,
-                    native_hwp5_own_footnote_fragment_can_start_before_reservation,
-                );
-            }
             // [#2279 5축] 선언-이월의 저장 증거는 **host 문단 단위**(saved_span)로
             // 판정한다. 종전 구역 전역 st.has_stored_line_segs 는 구역 내 다른
             // 문단의 LS 만으로 no-LS host 의 RowBreak float 까지 통째 이월시켰다
@@ -1877,12 +1717,6 @@ impl TypesetEngine {
                         crate::model::table::TablePageBreak::RowBreak
                     ))
             {
-                if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_ADVC pi={} sec={} cur_h={:.1}",
-                        para_idx, st.section_index, st.current_height
-                    );
-                }
                 st.advance_column_or_new_page();
                 reserve_declared_table_total = true;
             }
@@ -2101,10 +1935,6 @@ impl TypesetEngine {
                 original_control_frame,
             );
         }
-        // 유효 전체 저장 프레임은 실제 각주 경계로 수용 여부를 확인한다.
-        // 안전 여유 때문에 원점을 버리고 표를 위로 당기는 폴백으로 바꾸지 않는다.
-        let actual_footnote_boundary =
-            (st.base_available_height() - total_footnote - st.current_zone_y_offset).max(0.0);
         let closed_source_frame_key = (
             st.pages.len(),
             st.current_column,
@@ -2130,7 +1960,6 @@ impl TypesetEngine {
                 table_total,
                 available,
                 declared_object_total,
-                single_row_object_declared_fits_current,
             },
         );
         if let Some((source_top, _)) = saved_table_source_frame {
@@ -3528,18 +3357,6 @@ impl TypesetEngine {
             } else {
                 0.0
             };
-            // [#3674 진단] fit 분기 발동 사유 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
-                eprintln!(
-                    "DIAG_FIT pi={} sec={} plain={} overlay={} declared={} saved={} cur_h={:.1} total={:.1} avail={:.1}",
-                    para_idx, st.section_index,
-                    st.current_height + whole_fit_table_total <= available,
-                    fits_after_overlay_shapes,
-                    declared_table_whole_fits,
-                    saved_host_line_after_stack_fits,
-                    st.current_height, whole_fit_table_total, available,
-                );
-            }
             self.place_table_with_text(
                 st,
                 para_idx,
@@ -3726,7 +3543,6 @@ impl TypesetEngine {
             declared_object_total,
             native_hwp5_internal_reset_rewind_needs_anchor_resync,
             placement_para_start_height,
-            source_host_origin,
             source_anchor_splits_here,
             stored_rewinding_rowbreak_uses_painted_row_footprint,
             closed_source_frame_placement,

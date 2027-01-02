@@ -78,19 +78,6 @@ pub(in crate::renderer::typeset) fn decide_whole_fit(
     let stored_vpos_rewind_break = stored_vpos_rewind_break && !reconsider_synthetic_break;
     let stored_vpos_rewind_overflow_break =
         stored_vpos_rewind_overflow_break && !reconsider_synthetic_break;
-    if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok()
-        && stored_vpos_rewinds(preceding_stored_vpos(paragraphs, para_idx), para)
-    {
-        eprintln!(
-            "DIAG_COMPAT24 rewind-site pi={para_idx} break={stored_vpos_rewind_break} \
-             cur={:.1} fit_h={page_end_fit_height:.1} avail={available:.1} \
-             reclaimed={:.1} items={} forced={:?}",
-            st.current_height,
-            st.hangul2024_reclaimed,
-            st.current_items.len(),
-            forced_page_break_line,
-        );
-    }
     // [compat 2024] 저장 신호를 덮은 그 빈 문단만 한글 2024 처럼 쪽 하단
     // 여백으로 흘린다(place 적합 우회). 이웃 빈 문단까지 흘리면 2024 보다
     // 한 문단 과적재된다(idx22 실측). 되감김 덮음도 같은 자격을 준다.
@@ -100,14 +87,6 @@ pub(in crate::renderer::typeset) fn decide_whole_fit(
     let hangul2024_blank_spill = st.profile.hangul2024_layout()
         && st.hangul2024_spill_para == Some(para_idx)
         && !st.current_items.is_empty();
-    if crate::diagnostics::env::var("RHWP_DIAG_6031").is_ok()
-        && st.current_height + page_end_fit_height > available
-    {
-        eprintln!(
-            "DIAG_6031 pi={para_idx} cur={:.1} fit_h={page_end_fit_height:.1} avail={available:.1} single={saved_single_line_bottom_fits} list_tail={saved_list_tail_body_vpos_fits} base={:?}",
-            st.current_height, current_page_vpos_base,
-        );
-    }
     WholeFitDecision {
         fits: forced_page_break_line.is_none()
             && !stored_first_line_bottom_outside_body

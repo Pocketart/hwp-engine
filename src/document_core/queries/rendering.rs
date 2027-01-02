@@ -2763,6 +2763,7 @@ impl DocumentCore {
 
 /// PNG 바이트에 pHYs chunk 를 삽입한다 (IHDR 직후, 첫 IDAT 직전).
 /// pHYs chunk: 4-byte X ppm + 4-byte Y ppm + 1-byte unit(1=meter).
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inject_png_phys(png: Vec<u8>, dpi: f64) -> Vec<u8> {
     const PNG_SIGNATURE: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -2813,6 +2814,7 @@ pub(crate) fn inject_png_phys(png: Vec<u8>, dpi: f64) -> Vec<u8> {
     result
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 #[cfg(not(target_arch = "wasm32"))]
 fn png_crc32(data: &[u8]) -> u32 {
     let mut crc: u32 = 0xFFFF_FFFF;
@@ -6356,7 +6358,7 @@ impl DocumentCore {
                 )?
             } else {
                 use crate::renderer::pagination::{DeferredEndnote, EndnoteDeferral};
-                use crate::renderer::typeset::TypesetEngine;
+
                 // [미주 배치 — Hancom EndnoteEndOfSection vs EndnoteEndOfDocument]
                 // rhwp 는 지금까지 구역마다 미주를 그 구역 끝에 렌더했으나(END_OF_SECTION),
                 // 한컴 기본값은 END_OF_DOCUMENT(EACH_COLUMN)로 문서 끝에 모아 렌더한다.
@@ -8629,7 +8631,7 @@ impl DocumentCore {
             let extra_by_page = &ctx.extra_by_page;
             let typesetter = self.dump_section_typesetter(sec_idx);
 
-            for (local_idx, page) in pr.pages.iter().enumerate() {
+            for page in &pr.pages {
                 if let Some(pf) = page_filter {
                     if global_page != pf {
                         global_page += 1;
@@ -9810,7 +9812,6 @@ impl DocumentCore {
                 &mut tree,
                 Some(*ext_mp),
                 &page_content.layout,
-                composed,
                 &self.styles,
                 &self.document.bin_data_content,
                 page_content.section_index,
@@ -11114,7 +11115,6 @@ mod tests {
         use crate::model::control::Control;
         use crate::model::document::{Document, Section};
         use crate::model::paragraph::Paragraph;
-        use crate::model::table::Table;
 
         let document = Document {
             sections: vec![Section {

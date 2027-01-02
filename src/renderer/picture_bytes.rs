@@ -15,6 +15,7 @@ impl PictureBytes<'_> {
         Self::Shared(bytes.into())
     }
 
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn into_shared(self) -> Arc<[u8]> {
         match self {
             Self::Borrowed(bytes) => bytes.into(),
@@ -59,6 +60,7 @@ pub(crate) fn edit(bytes: &mut Arc<[u8]>, change: impl FnOnce(&mut Vec<u8>)) {
 struct Known {
     bytes: Weak<[u8]>,
     number: OnceCell<u64>,
+    #[cfg_attr(not(any(test, target_arch = "wasm32")), expect(dead_code))]
     digest: OnceCell<[u8; 32]>,
 }
 

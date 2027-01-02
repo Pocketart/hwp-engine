@@ -26,7 +26,6 @@ pub(in crate::renderer::typeset) fn format_paragraph_for_flow_with_storage<
     composed: Option<&ComposedParagraph>,
     styles: &ResolvedStyleSet,
     column_width_px: Option<f64>,
-    hwp3_body_reflow: bool,
     known_square_band: bool,
     storage: &S,
 ) -> Result<FormattedParagraph, S::Error> {

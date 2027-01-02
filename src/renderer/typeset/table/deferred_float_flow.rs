@@ -5,8 +5,7 @@ use crate::renderer::float_placement::ParagraphFloatPlacement;
 use crate::renderer::typeset::{
     is_para_topbottom_float, is_synthetic_line_seg, next_boundary_reverts_spacing_trim,
     para_has_non_whitespace_text, para_has_visible_text, para_near_rowbreak_table,
-    spacing_trim_restorable, ComposedParagraph, PageItem, Paragraph, ResolvedStyleSet,
-    TypesetEngine, TypesetState,
+    spacing_trim_restorable, PageItem, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
 };
 use crate::renderer::watched::{Body, ComposedBody};
 

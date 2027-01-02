@@ -52,12 +52,6 @@ struct DirEntry {
 }
 
 impl DirEntry {
-    fn new(name: &str, obj_type: u8, parent: usize) -> Self {
-        match Self::try_new(name, obj_type, parent, &crate::storage::Unbounded) {
-            Ok(entry) => entry,
-            Err(never) => match never {},
-        }
-    }
     fn try_new<S: crate::storage::Storage>(
         name: &str,
         obj_type: u8,
@@ -434,17 +428,6 @@ where
     Ok(output)
 }
 
-/// 경로 목록에서 엔트리 목록을 구축한다.
-///
-/// 경로 구분자는 `/` 로 정규화한다. `cfb` 크레이트의 `Entry::path()` 는 `PathBuf` 라
-/// Windows 에서 `/BinData\BIN0001.OLE` 처럼 구분자를 섞어 돌려준다(`Path::join` 이
-/// `MAIN_SEPARATOR` 를 넣는다). 정규화하지 않으면 스토리지가 사라지고 이름에 역슬래시가 든
-/// 루트 스트림 하나로 뭉개진다 (#4097).
-/// MS-CFB §2.6.1 이 엔트리 이름에서 `/ \ : !` 를 금지하므로 이 치환은 무손실이다.
-fn build_entries(named_streams: &[(&str, &[u8])]) -> Result<Vec<DirEntry>, String> {
-    try_build_entries(named_streams, &crate::storage::Unbounded)
-}
-
 fn try_build_entries<S: crate::storage::Storage>(
     named_streams: &[(&str, &[u8])],
     storage: &S,
@@ -530,14 +513,6 @@ where
     }
 
     Ok(entries)
-}
-
-/// 각 스토리지의 자식을 정렬된 균형 이진 트리로 구축한다.
-fn build_tree(entries: &mut Vec<DirEntry>, idx: usize) {
-    match try_build_tree_from(entries, idx, &crate::storage::Unbounded) {
-        Ok(()) => (),
-        Err(error) => unreachable!("{error}"),
-    }
 }
 
 fn try_build_tree<S: crate::storage::Storage>(

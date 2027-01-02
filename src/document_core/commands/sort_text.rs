@@ -7,7 +7,6 @@ use super::text_table::{has_objects, Separator, TextRange};
 use crate::document_core::queries::bookmark_query::BookmarkPlace;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
-use crate::model::control::Control;
 use crate::model::event::DocumentEvent;
 use crate::model::paragraph::Paragraph;
 use crate::model::table::{Cell, Table};

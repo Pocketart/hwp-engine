@@ -12,8 +12,8 @@ use crate::model::style::{Alignment, HeadType, LineSpacingType};
 use crate::renderer::equation_tac_flow::indent_leaves_line_room_hwp;
 use crate::renderer::kept::KeptParagraphs;
 use crate::renderer::layout::{
-    estimate_text_width, hancom_regenerated_space_width, is_cjk_char, kopub_space_advance_em,
-    line_break_text_width, resolved_letter_spacing,
+    hancom_regenerated_space_width, is_cjk_char, kopub_space_advance_em, line_break_text_width,
+    resolved_letter_spacing,
 };
 use crate::renderer::layout_frame::{FrameRowMetrics, LayoutFrame, ParagraphBox, RowSegment};
 use crate::renderer::style_resolver::storage::{Storage, Unbounded};
@@ -519,15 +519,6 @@ fn token_line_font_size(styles: &ResolvedStyleSet, style_id: u32) -> f64 {
         .unwrap_or(12.0)
 }
 
-/// Lexical text units shared with physical TAC row placement. Inline control
-/// boundaries remain owned by the caller, rather than joined into a word.
-pub(crate) fn text_word_ranges(para: &Paragraph, styles: &ResolvedStyleSet) -> Vec<Range<usize>> {
-    match text_word_ranges_with_storage(para, styles, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn text_word_ranges_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     styles: &ResolvedStyleSet,
@@ -734,7 +725,6 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                 // 어절 모드: 연속 한글 + 후행 금칙 문자를 하나의 토큰으로
                 let start = i;
                 let mut max_fs = 0.0f64;
-                let mut token_lang = current_lang;
 
                 while i < text_len {
                     let c = text_chars[i];
@@ -759,14 +749,9 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         i as u32
                     };
                     let style_id = find_active_char_shape(char_shapes, utf16_pos);
-                    let lang = if is_lang_neutral(c) {
-                        token_lang
-                    } else {
-                        let detected = detect_lang_category(c);
-                        token_lang = detected;
-                        current_lang = detected;
-                        detected
-                    };
+                    if !is_lang_neutral(c) {
+                        current_lang = detect_lang_category(c);
+                    }
                     let fs = token_line_font_size(styles, style_id);
                     if fs > max_fs {
                         max_fs = fs;
@@ -787,13 +772,9 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         i as u32
                     };
                     let style_id = find_active_char_shape(char_shapes, utf16_pos);
-                    let lang = if is_lang_neutral(c) {
-                        current_lang
-                    } else {
-                        let detected = detect_lang_category(c);
-                        current_lang = detected;
-                        detected
-                    };
+                    if !is_lang_neutral(c) {
+                        current_lang = detect_lang_category(c);
+                    }
                     let fs = token_line_font_size(styles, style_id);
                     if fs > max_fs {
                         max_fs = fs;
@@ -934,7 +915,7 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                             i as u32
                         };
                         let style_id = find_active_char_shape(char_shapes, utf16_pos);
-                        let lang = 1usize; // English
+                        // English
                         let fs = token_line_font_size(styles, style_id);
                         if fs > max_fs {
                             max_fs = fs;
@@ -949,12 +930,9 @@ fn try_tokenize_paragraph_with_regenerated_space_metric<
                         i as u32
                     };
                     let style_id = find_active_char_shape(char_shapes, utf16_pos);
-                    let lang = if is_lang_neutral(c) {
-                        current_lang
-                    } else {
+                    if !is_lang_neutral(c) {
                         current_lang = 1; // English
-                        1
-                    };
+                    }
                     let fs = token_line_font_size(styles, style_id);
                     if fs > max_fs {
                         max_fs = fs;
@@ -1830,30 +1808,6 @@ fn fit_test_letter_spacing_trim_hwp(letter_spacing_px: &[f64], token_end_idx: us
         .unwrap_or(0)
 }
 
-/// 원문 문자별 실제 글리프 자간이다. 선언된 글꼴 크기 비율과 구분한다.
-/// 줄 채움과 최종 정렬이 동일한 표시 문자·슬롯·측정 함수를 소비한다.
-fn resolved_letter_spacing_px(
-    chars: &[char],
-    offsets: &[u32],
-    shapes: &[CharShapeRef],
-    styles: &ResolvedStyleSet,
-    space: SpaceMetric,
-    source_scalars: SourceScalars<'_>,
-) -> Vec<f64> {
-    match try_resolved_letter_spacing_px(
-        chars,
-        offsets,
-        shapes,
-        styles,
-        space,
-        source_scalars,
-        &Unbounded,
-    ) {
-        Ok(values) => values,
-        Err(never) => match never {},
-    }
-}
-
 fn try_resolved_letter_spacing_px<S: Storage>(
     text_chars: &[char],
     char_offsets: &[u32],
@@ -1883,18 +1837,6 @@ fn try_resolved_letter_spacing_px<S: Storage>(
         values.push(style.letter_spacing_of(*ch));
     }
     Ok(values)
-}
-
-fn resolved_paragraph_letter_spacing(
-    para: &Paragraph,
-    chars: &[char],
-    styles: &ResolvedStyleSet,
-    space: SpaceMetric,
-) -> Vec<f64> {
-    match try_resolved_paragraph_letter_spacing(para, chars, styles, space, &Unbounded) {
-        Ok(values) => values,
-        Err(never) => match never {},
-    }
 }
 
 fn try_resolved_paragraph_letter_spacing<S: Storage>(
@@ -2004,6 +1946,7 @@ fn saved_marker_tail_owns_terminal_ink(
 /// 전부 재현한다(본문 208/208, 칸 211/211). 앞 줄이 상자를 **꼭 채운** 경우를 허용하면(≤)
 /// 칸 문단이 148/211 로 떨어진다. 종전의 "남은 틈 2.5em 이상일 때만 condense" 문턱은
 /// 68/208 줄만 맞았다.
+#[cfg(test)]
 fn text_token_fits_line_hwp(
     current_width_hwp: i32,
     token_width: FitWidthHwp,
@@ -2244,6 +2187,7 @@ fn apply_auto_left_tab_targets(
 }
 
 /// Fill all scalar intervals through the resumable greedy continuation.
+#[cfg(test)]
 fn fill_lines(
     tokens: &[BreakToken],
     text_chars: &[char],
@@ -3020,11 +2964,6 @@ fn fill_lines_before_cursor(
         }];
     }
 
-    let tab_w_hwp = to_hwp(if default_tab_width > 0.0 {
-        default_tab_width
-    } else {
-        48.0
-    });
     let tab_w_px = if default_tab_width > 0.0 {
         default_tab_width
     } else {
@@ -3462,7 +3401,7 @@ fn char_level_break_hwp(
     line_max_fs: f64,
     first_line_w: i32,
     normal_w: i32,
-    mut is_first_line: bool,
+    is_first_line: bool,
     char_widths_hwp: &[i32], // 토큰 내 글자별 HWPUNIT 폭
 ) -> (Vec<LineBreakResult>, i32, f64) {
     let mut results = Vec::new();
@@ -3495,7 +3434,6 @@ fn char_level_break_hwp(
             });
             *line_start_idx = ci;
             lw = char_w;
-            is_first_line = false;
             current_w = normal_w;
         } else {
             lw += char_w;
@@ -3751,24 +3689,6 @@ pub(crate) fn paragraph_end_font_size_px(para: &Paragraph, styles: &ResolvedStyl
         .get(id as usize)
         .map(|style| style.font_size)
         .unwrap_or(0.0)
-}
-
-/// 비-글자취급 개체(표·그림·도형)의 기준 문자 위치(텍스트 문자 인덱스)와 그 문자의 글꼴 크기(px).
-///
-/// 개체가 글자처럼 흐르지 않아도 기준 문자는 문단 텍스트의 한 글자이고, 한컴은 그 글자의
-/// 글자모양을 줄 높이에 넣는다. 한컴 저장본에서 첫 줄의 개체 기준 문자 글자모양이 그 줄의
-/// 다른 글자보다 클 때 저장 줄 높이는 언제나 기준 문자 쪽 크기다(`samples/`·10k 코퍼스 HWP
-/// 표본 스캔 11/11, 반례 0 — 예: 1600/1200 → 1600, 2000/1400 → 2000). 기준 문자가 더 작으면
-/// 텍스트 크기가 남는다(71건). 글자처럼 취급하는 개체는 개체 높이로 줄을 만드는 별도 경로가
-/// 소유한다.
-fn floating_anchor_char_font_sizes(
-    para: &Paragraph,
-    styles: &ResolvedStyleSet,
-) -> Vec<(usize, f64)> {
-    match floating_anchor_char_font_sizes_with_storage(para, styles, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn floating_anchor_char_font_sizes_with_storage<S: crate::storage::Storage>(
@@ -5123,24 +5043,6 @@ fn stamp_indentation(lines: &mut [LineSeg], first_line_index: usize, (first, res
     }
 }
 
-fn apply_resolved_field_tokens(
-    para: &Paragraph,
-    styles: &ResolvedStyleSet,
-    inline: &[FlowInlineControl],
-    tokens: &mut Vec<BreakToken>,
-) {
-    match apply_resolved_field_tokens_with_storage(
-        para,
-        styles,
-        inline,
-        tokens,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 fn apply_resolved_field_tokens_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     styles: &ResolvedStyleSet,
@@ -5488,12 +5390,6 @@ fn try_layout_paragraph_in_frame_impl<S: Storage>(
     ) {
         let prefix = crate::renderer::layout::leading_endnote_prefix_geometry(para, styles, 0);
         if prefix.advance > 0.0 && prefix.height > 0.0 {
-            if crate::diagnostics::env::var_os("RHWP_PICTURE_ANCHOR_DEBUG").is_some() {
-                eprintln!(
-                    "PICTURE_ANCHOR_PREFIX advance={:.4} height={:.4} baseline={:.4}",
-                    prefix.advance, prefix.height, prefix.baseline,
-                );
-            }
             // 표시가 전진시키는 첫 본문의 원점을 동일한 inline 채움에 연결한다.
             // 원본 scalar/control offset을 바꾸거나 번호를 문서에 삽입하지 않는다.
             storage.reserve(&mut inline_controls, 1)?;
@@ -6499,42 +6395,6 @@ const FLOAT_CARVE_MATCH_TOLERANCE_HU: i32 = 1200;
 /// row provenance rather than exposing layout-frame internals.
 const UNIFORM_INSET_MIN_DELTA_HU: i32 = 4;
 
-/// Whether the frame's own carve reproduces every stored row — §1.4.1's
-/// `(count, horzpos, horzsize)` cache key, computed before reuse.
-///
-/// Takes the frame by `&mut` and leaves an admitted paragraph's rows committed
-/// in it, because that is what makes the answer checkable — a caller that wants
-/// the frame's version of an admitted paragraph can `project_line_segs()` it.
-/// A rejection restores the entry checkpoint, so the frame is exactly as it was
-/// handed in.
-///
-/// **One reachability limit, stated rather than implied.** The multi-slot
-/// FIRST..LAST comparison inside `try_admit_stored_rows` has no production
-/// caller and cannot acquire one until float exclusions are wired through:
-/// `ParagraphBox::frame` builds every body frame with an empty exclusion list,
-/// so `models_exclusions()` is false at the only production call site and the
-/// guard above turns split rows away before the comparison sees them. The
-/// picture-band frame does hold exclusions, but it clears `line_segs` and
-/// reflows rather than comparing. Until a float set reaches a body frame, the
-/// multi-slot path is exercised by unit tests only.
-pub(crate) fn stored_rows_reproduce_frame_expectation(
-    para: &Paragraph,
-    frame: &mut LayoutFrame,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> bool {
-    match stored_rows_reproduce_frame_expectation_with_storage(
-        para,
-        frame,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn stored_rows_reproduce_frame_expectation_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     frame: &mut LayoutFrame,
@@ -6549,29 +6409,6 @@ pub(crate) fn stored_rows_reproduce_frame_expectation_with_storage<S: crate::sto
             storage,
         )?
     })
-}
-
-/// Report a cache-key mismatch already found by the production admission gate.
-///
-/// Off unless `RHWP_DIAG_STORED_ROW_KEY` is set, so the production path pays
-/// one `var_os` and no allocation. Probes a clone: a report must not be able to
-/// move the frame it is reporting on.
-fn report_stored_row_key_mismatch(
-    para: &Paragraph,
-    frame: &LayoutFrame,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) {
-    match report_stored_row_key_mismatch_with_storage(
-        para,
-        frame,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn report_stored_row_key_mismatch_with_storage<S: crate::storage::Storage>(

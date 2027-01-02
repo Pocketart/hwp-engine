@@ -48,9 +48,8 @@ pub(crate) enum HorizontalShapingRunPayload {
         measurement: Arc<HorizontalShapingMeasurement>,
         replay_source_certificate: Option<Arc<HorizontalShapingReplaySourceCertificate>>,
     },
-    Rejected {
-        trace: ShapingAttemptTrace,
-    },
+    #[cfg_attr(not(test), expect(dead_code))]
+    Rejected { trace: ShapingAttemptTrace },
 }
 
 /// The terminal decision attached to one emitted render-tree node.
@@ -95,6 +94,7 @@ impl HorizontalShapingRunDecision {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn rejected(
         registry_generation: u64,
         range: HorizontalShapingRunRange,
@@ -309,18 +309,22 @@ impl HorizontalShapingPageSidecars {
         self.entries.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    #[cfg(test)]
     pub(crate) fn registry_generation(&self) -> Option<u64> {
         self.registry_generation
     }
 
+    #[cfg(test)]
     pub(crate) fn reserved_source_count(&self) -> usize {
         self.reserved_source_identities.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn reserved_source_bytes(&self) -> usize {
         self.reserved_source_bytes
     }

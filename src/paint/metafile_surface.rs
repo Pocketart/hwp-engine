@@ -2,37 +2,14 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use resvg::usvg as style_usvg;
 use resvg::{tiny_skia, usvg};
 
-// PDF(usvg 0.45)와 메타파일(resvg의 usvg 0.47)은 타입이 다르다.
-// 판정 구현은 한 소스를 공유하되 각 소비자의 실제 선택 글꼴로 실행한다.
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(
-        clippy::duplicate_mod,
-        reason = "PDF는 usvg 0.45, 메타파일은 usvg 0.47의 서로 다른 타입으로 같은 판정 소스를 인스턴스화한다"
-    )
-)]
-#[path = "../renderer/pdf_synthetic_bold.rs"]
-mod synthetic_bold;
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(
-        clippy::duplicate_mod,
-        reason = "PDF는 usvg 0.45, 메타파일은 usvg 0.47의 서로 다른 타입으로 같은 판정 소스를 인스턴스화한다"
-    )
-)]
-#[path = "../renderer/pdf_synthetic_italic.rs"]
-mod synthetic_italic;
-
 use super::metafile_fonts::{requests, MetafileFonts};
+use super::metafile_masks::flatten_bitmap_masks;
 use crate::model::{image::ImageEffect, style::ImageFillMode};
 use crate::paint::{ResolvedImageKind, ResolvedImagePayload};
+use crate::renderer::pdf_synthetic_bold::prepare_svg_with_synthetic_bold;
 use crate::renderer::render_tree::{BoundingBox, ImageNode};
-
-#[path = "metafile_masks.rs"]
-mod masks;
 
 const MAX_SVG_BYTES: usize = 32 * 1024 * 1024;
 const MAX_SURFACE_PIXELS: u64 = 67_108_864;
@@ -334,11 +311,10 @@ fn render_payload(
             .attribute("data-rhwp-wmf-pixel-grid")
             == Some("1");
         let mask_grid = source_pixel_grid
-            .then(|| masks::flatten_bitmap_masks(&svg))
+            .then(|| flatten_bitmap_masks(&svg))
             .flatten();
         let source = std::str::from_utf8(mask_grid.as_deref().unwrap_or(&svg)).ok()?;
-        let (prepared, report) =
-            synthetic_bold::prepare_svg_with_synthetic_bold(source, &options).ok()?;
+        let (prepared, report) = prepare_svg_with_synthetic_bold(source, &options).ok()?;
         if report.unsupported_texts > 0 {
             return None;
         }

@@ -13,7 +13,7 @@ pub(crate) use table_wrapper::{
     wrapper_owns_paint_or_horizontal_frame, TableWrapperVerticalFrame,
 };
 
-use super::composer::{compose_paragraph, ComposedParagraph, SingleLineOverflowCache};
+use super::composer::{ComposedParagraph, SingleLineOverflowCache};
 use super::float_placement::{floating_cell_object, signed_hwpunit};
 use super::style_resolver::ResolvedStyleSet;
 use super::{hwpunit_to_px, DEFAULT_DPI};
@@ -2332,15 +2332,6 @@ impl HeightMeasurer {
         hasher.finish()
     }
 
-    /// [#6175] 구역 문단에서 모은 용지/쪽 기준 어울림 개체 흐름 증거를 싣는다.
-    pub(crate) fn with_float_carve_evidence(
-        mut self,
-        evidence: Vec<crate::renderer::float_placement::FloatCarveEvidence>,
-    ) -> Self {
-        self.float_carve_evidence = evidence;
-        self
-    }
-
     pub fn with_hwp3_variant(mut self, enabled: bool) -> Self {
         self.is_hwp3_variant = enabled;
         self.use_hwp3_origin_flow_spacing_before = enabled;
@@ -2840,30 +2831,6 @@ impl HeightMeasurer {
         Ok(())
     }
 
-    /// 단일 문단의 높이를 측정한다.
-    fn measure_paragraph(
-        &self,
-        para: &Paragraph,
-        composed: Option<&ComposedParagraph>,
-        styles: &ResolvedStyleSet,
-        para_index: usize,
-        has_table: bool,
-        column_width_px: Option<f64>,
-    ) -> MeasuredParagraph {
-        match self.measure_paragraph_with_storage(
-            para,
-            composed,
-            styles,
-            para_index,
-            has_table,
-            column_width_px,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn measure_paragraph_with_storage<S: crate::storage::Storage>(
         &self,
         para: &Paragraph,
@@ -3242,37 +3209,6 @@ impl HeightMeasurer {
         })
     }
 
-    /// 문단들 내 비-인라인(treat_as_char가 아닌) 그림/도형이 흐름에서 차지하는 높이.
-    /// LINE_SEG에는 비-인라인 컨트롤 높이가 포함되지 않으므로 별도 계상이 필요하다.
-    ///
-    /// [#6761] **한 문단 안의 개체는 서로 쌓이지 않는다.** 문단 하나가 개체 여럿을 달면
-    /// 그 개체들은 같은 문단 원점에서 시작해 가로로 나란히 놓인다(저장 `horz` 오프셋).
-    /// 배치(`table_layout::paragraph_top_and_bottom_non_inline_flow_height`)는 이미 문단별
-    /// **최댓값**을 쓰는데 측정만 세로로 합산해, 같은 값을 두 경로가 다르게 소비했다.
-    ///
-    /// ```text
-    ///   1480000-201900042 <표 3-4> 셀[86] r=11,c=3 (선언 9531HU = 127.1px)
-    ///     그림 2장: 107.3px · 101.6px, 둘 다 vert=Para(off<0) → 문단 원점에서 시작
-    ///     배치   나란히 (x 499.8 / 621.9)          측정 전 합산 208.9px → 행 212.7px
-    ///     정본 55·56쪽 괘선 실측 127px            측정 후 max 107.3px → 행 127.1px
-    /// ```
-    ///
-    /// 문단 **사이**는 그대로 더한다 — 문단은 실제로 흐름을 전진시킨다.
-    fn measure_non_inline_controls_height(
-        &self,
-        cell: &crate::model::table::Cell,
-        table_padding: &crate::model::Padding,
-    ) -> f64 {
-        match self.measure_non_inline_controls_height_with_storage(
-            cell,
-            table_padding,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn measure_non_inline_controls_height_with_storage<S: crate::storage::Storage>(
         &self,
         cell: &crate::model::table::Cell,
@@ -3360,15 +3296,6 @@ impl HeightMeasurer {
         (left, right, height)
     }
 
-    /// 가로로 겹치는 개체끼리만 세로로 쌓인다. 겹침 묶음 안에서는 높이를 더하고,
-    /// 서로 떨어진 묶음 사이에서는 가장 높은 묶음이 그 문단의 개체 높이다.
-    fn stacked_band_height(bands: &mut [(i64, i64, f64)]) -> f64 {
-        match Self::stacked_band_height_with_storage(bands, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn stacked_band_height_with_storage<S: crate::storage::Storage>(
         bands: &mut [(i64, i64, f64)],
         storage: &S,
@@ -3452,33 +3379,6 @@ impl HeightMeasurer {
             if needed > spanned + 0.5 {
                 row_heights[end - 1] += needed - spanned;
             }
-        }
-    }
-
-    /// [#6660] 병합 칸을 복원한 뒤, 병합되지 않은 행의 남은 여유만 회수한다.
-    ///
-    /// 첫 축소는 병합 칸의 하한을 모르므로, #6124 복원 뒤에는 선언 높이를
-    /// 넘으면서도 다른 행에 여유가 남을 수 있다. exam_science 1쪽 문단 23의
-    /// 보기 표가 이 경우다. 복원한 병합 묶음은 그대로 보존하고, 단일행 셀의
-    /// 저장 내용+여백 하한 위에 남은 몫만 줄인다. 하한 합이 선언을 넘으면
-    /// 필요한 초과 높이는 유지한다. 거대 overfill의 균일 축소에는 적용하지 않는다.
-    fn reclaim_unmerged_row_slack(
-        table: &Table,
-        row_heights: &mut [f64],
-        row_floors: &[f64],
-        cell_spacing: f64,
-        dpi: f64,
-    ) {
-        match Self::reclaim_unmerged_row_slack_with_storage(
-            table,
-            row_heights,
-            row_floors,
-            cell_spacing,
-            dpi,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
         }
     }
 
@@ -3660,39 +3560,6 @@ impl HeightMeasurer {
             })
     }
 
-    /// 셀 내 중첩 표가 실제로 차지하는 하단 위치를 계산한다.
-    ///
-    /// 중첩 표가 있는 문단의 LINE_SEG.line_height는 표의 실제 높이를 담지 못하는
-    /// 문서가 있다. 이 경우 문단의 vertical_pos를 기준으로 중첩 표의 재귀 측정
-    /// 높이를 더해 셀 콘텐츠의 실제 끝점을 구한다.
-    /// 저장 vpos 사다리가 붕괴한 셀에서, **줄높이에 흡수되지 않은** 중첩 표 높이의 합.
-    ///
-    /// 사다리가 온전한 셀은 `para_top + 중첩표 높이` 의 max 합성이 성립하지만
-    /// (`cell_nested_controls_bottom`), 붕괴한 셀은 `para_top` 이 전부 0 이 되어
-    /// max 가 "가장 큰 중첩 표 하나"로 축소된다. 그 경우 줄높이 누적합에 이 값을
-    /// 가산해야 한컴 배치와 맞는다.
-    ///
-    /// 문단의 저장 `line_height` 가 품은 중첩 표 높이를 이미 담고 있으면 가산 대상이
-    /// 아니다 — 더하면 이중 계상이다. 한 셀 안에서도 문단별로 다르다(실측: 같은 셀에서
-    /// `lh 2535 ⊇ 표 1965` 는 흡수, `lh 900` vs `표 30270` 은 미흡수). 0.7.13
-    /// `e16a6070` 의 "이미 표 높이를 담은 LINE_SEG 가 있으면 보정 생략" 과 같은 규약.
-    fn unabsorbed_nested_tables_height(
-        &self,
-        paragraphs: &[Paragraph],
-        styles: &ResolvedStyleSet,
-        depth: usize,
-    ) -> f64 {
-        match self.unabsorbed_nested_tables_height_with_storage(
-            paragraphs,
-            styles,
-            depth,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     fn detached_nested_table_reach_with_storage<S: crate::storage::Storage>(
         &self,
         cell: &crate::model::table::Cell,
@@ -3743,64 +3610,6 @@ impl HeightMeasurer {
             }
         }
         Ok(reach)
-    }
-
-    pub(crate) fn unabsorbed_nested_tables_height_with_storage<S: crate::storage::Storage>(
-        &self,
-        paragraphs: &[Paragraph],
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        storage: &S,
-    ) -> Result<f64, S::Error> {
-        paragraphs
-            .iter()
-            .enumerate()
-            .map(|(index, p)| -> Result<_, S::Error> {
-                self.unabsorbed_nested_table_paragraph_height_with_storage(
-                    p,
-                    paragraphs.get(index + 1),
-                    styles,
-                    depth,
-                    storage,
-                )
-            })
-            .try_fold(0.0_f64, |sum, value| -> Result<f64, S::Error> {
-                Ok(sum + value?)
-            })
-    }
-
-    fn unabsorbed_nested_table_paragraph_height(
-        &self,
-        p: &Paragraph,
-        successor: Option<&Paragraph>,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-    ) -> f64 {
-        match self.unabsorbed_nested_table_paragraph_height_with_storage(
-            p,
-            successor,
-            styles,
-            depth,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
-    pub(crate) fn unabsorbed_nested_table_paragraph_height_with_storage<
-        S: crate::storage::Storage,
-    >(
-        &self,
-        p: &Paragraph,
-        successor: Option<&Paragraph>,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        storage: &S,
-    ) -> Result<f64, S::Error> {
-        self.unabsorbed_paragraph_height(p, successor, styles, depth, false, |_, nested| {
-            self.nested_total_height(nested, styles, depth, storage)
-        })
     }
 
     fn nested_total_height<S: crate::storage::Storage>(
@@ -3912,35 +3721,6 @@ impl HeightMeasurer {
             })
     }
 
-    /// 저장 호스트 줄이 중첩 표의 **선언** 높이는 품지만, 칸 내용이 자라난 **실측**
-    /// 높이는 못 담을 때 그 초과분(px)의 합.
-    ///
-    /// `unabsorbed_nested_tables_height` 는 `lh ≥ 선언` 이면 표를 줄이 흡수했다고 보고
-    /// 건너뛴다. 그러나 선언 높이로만 적힌 줄(둘째 문단부터 vpos=0 인 붕괴 사다리,
-    /// 생성기 저장본)은 중첩 표의 칸이 내용만큼 자란 뒤의 높이를 모른다. 페인트는
-    /// `resolve_row_heights` 로 자란 행을 그대로 그리므로(#7140) 측정이 선언에 머물면
-    /// 칸이 짧게 재어지고, 뒤 중첩 표가 칸 viewport 에 잘려 행이 사라진다(#7872:
-    /// 1×1 문항 틀 900HU, 둘째 글자처럼 취급 표의 ④⑤ 행 소실).
-    ///
-    /// 붕괴 사다리·NO_LS 의 additive 경로에서만 더한다. 온전한 사다리는 저장 좌표가
-    /// 흡수의 증언이므로 그대로 둔다.
-    fn outgrown_absorbed_nested_tables_height(
-        &self,
-        paragraphs: &[Paragraph],
-        styles: &ResolvedStyleSet,
-        depth: usize,
-    ) -> f64 {
-        match self.outgrown_absorbed_nested_tables_height_with_storage(
-            paragraphs,
-            styles,
-            depth,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn outgrown_absorbed_nested_tables_height_with_storage<
         S: crate::storage::Storage,
     >(
@@ -4036,23 +3816,6 @@ impl HeightMeasurer {
             })
     }
 
-    fn cell_stored_block_flow(
-        &self,
-        cell: &crate::model::table::Cell,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-    ) -> Option<crate::renderer::float_placement::StoredBlockCellFlow> {
-        match self.cell_stored_block_flow_with_storage(
-            cell,
-            styles,
-            depth,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn cell_stored_block_flow_with_storage<S: crate::storage::Storage>(
         &self,
         cell: &crate::model::table::Cell,
@@ -4089,24 +3852,6 @@ impl HeightMeasurer {
         )
     }
 
-    fn cell_reflow_block_flow(
-        &self,
-        cell: &crate::model::table::Cell,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        inner_width: f64,
-    ) -> Option<crate::renderer::float_placement::ReflowBlockCellFlow> {
-        match self.cell_reflow_block_flow_with_storage(
-            cell,
-            styles,
-            depth,
-            inner_width,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     fn cell_reflow_block_flow_with_storage<S: crate::storage::Storage>(
         &self,
         cell: &crate::model::table::Cell,
@@ -4159,28 +3904,6 @@ impl HeightMeasurer {
                 failure,
             )?
         })
-    }
-
-    fn cell_nested_controls_bottom(
-        &self,
-        parent: &Table,
-        cell: &crate::model::table::Cell,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        // [#2195] 부모 셀 전폭(px, 스트레치 기준). 0.0 = 미적용.
-        _parent_cell_w: f64,
-    ) -> f64 {
-        match self.cell_nested_controls_bottom_with_storage(
-            parent,
-            cell,
-            styles,
-            depth,
-            _parent_cell_w,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(crate) fn cell_nested_controls_bottom_with_storage<S: crate::storage::Storage>(
@@ -4262,7 +3985,6 @@ impl HeightMeasurer {
             .iter()
             .enumerate()
             .map(|(pidx, p)| -> Result<_,S::Error> {
-
                 // 저장 줄별 그룹은 배치와 공유한다. 저장 줄의 간격과 빈 줄도
                 // 점유 범위에 포함하고, NO_LS에서는 TAC 같은 줄을 추정하지 않는다.
                 let groups = crate::renderer::float_placement::nested_table_groups_with_storage(
@@ -4271,7 +3993,6 @@ impl HeightMeasurer {
                 let mut closed_frame = None;
                 let mut stored_host_frame = None;
                 let heights: Vec<f64> = storage.try_collect(p.controls.iter().enumerate().map(|(control_index, ctrl)| -> Result<_,S::Error> {
-
     Ok(if let Control::Table(nested) = ctrl {
                         let stretch = self.render_normalization.nested_table_width_scale(nested);
 let body_height=match nested_body_heights
@@ -4548,34 +4269,6 @@ let body_height=match nested_body_heights
             );
         }
         y
-    }
-
-    /// 표의 높이를 측정한다 (depth 기반 재귀).
-    fn measure_table_impl(
-        &self,
-        table: &Table,
-        para_index: usize,
-        control_index: usize,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        // [#2195] 중첩 표 render-only 폭 보정의 호환 매개변수. 비-TAC 중첩 표는
-        // 저장 폭으로 측정한다(76076 표325 r6: 487.6px). 부모 셀 폭으로의 근소
-        // 확장은 PDF 줄바꿈·조각 높이를 바꾸므로 RenderNormalizationOverlay가
-        // 1.0을 반환한다.
-        width_scale: f64,
-    ) -> MeasuredTable {
-        match self.measure_table_impl_with_storage(
-            table,
-            para_index,
-            control_index,
-            styles,
-            depth,
-            width_scale,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     /// The lines of a paragraph that fills the width of its cell, as on the page.
@@ -4869,7 +4562,6 @@ let body_height=match nested_body_heights
                         .iter()
                         .enumerate()
                         .map(|(pidx, p)| -> Result<_,S::Error> {
-
                             let comp = self.compose_cell_paragraph(cell, p, cell_inner_width, styles, depth, storage)?;
                             let changed_advances = independent_rows
                                 && p.line_segs.len() > 1
@@ -5849,26 +5541,12 @@ let body_height=match nested_body_heights
                 // 렌더도 저장 여백을 그대로 쓰므로(table_layout `resolve_cell_padding`) 측정이
                 // 행을 안 늘리면 글자가 아래 괘선을 넘는다(#5751 과 같은 결).
                 let total_pad = pad_top + pad_bottom;
-                let stored_text_guard_height = ((self.is_native_hwp5 || self.hwpx_stored_layout)
-                    && !self.session_edited
-                    && !self.render_normalization.cell_frame_reflowed(table, cell))
-                .then(|| {
-                    crate::renderer::float_placement::stored_text_cell_padding_height_hu(
-                        cell, table,
-                    )
-                })
-                .flatten();
                 let padding_guard_height = cell.vertical_padding_guard_height_hu(table);
                 let cell_h_px = if padding_guard_height < 0x80000000 {
                     hwpunit_to_px(padding_guard_height as i32, self.dpi)
                 } else {
                     0.0
                 };
-                // 이 하한은 여백 판정만 소유한다. 후속 선언·간격 계약과 진단은
-                // 원래 셀 높이를 읽어 물리 상자와 저장 최소를 혼동하지 않는다.
-                let padding_reference_height = stored_text_guard_height
-                    .map(|height| hwpunit_to_px(height, self.dpi))
-                    .unwrap_or(cell_h_px);
                 // [Task #2221] layout resolve_row_heights 의 relaxed_pad 미러 —
                 // 중첩(depth>0)/TAC 표에서 저장 LINE_SEG 보유 텍스트 셀의 줄 흐름은
                 // pad 미가산 (#2211과 동일 규칙). layout 만 정정하고 측정을 남겨두면
@@ -6118,7 +5796,6 @@ let body_height=match nested_body_heights
                         .iter()
                         .enumerate()
                         .map(|(pidx, p)| -> Result<_,S::Error> {
-
                             let comp = self.compose_cell_paragraph(cell, p, cell_inner_width, styles, depth, storage)?;
                             if square_floor_cell {
                                 square_floor_comps.push(crate::renderer::composer::ComposedParagraph::clone(&comp));
@@ -6615,13 +6292,12 @@ let body_height=match nested_body_heights
             })
             .map(|r| (row_heights[r] - declared_row_height_px(table, r, self.dpi)).max(0.0))
             .sum();
-        let table_height = if stored_rows.is_some()
-            || stale_recomposed_rows.iter().any(|changed| *changed)
-        {
-            // The source table's declared height predates a verified new line.
-            // Do not compress that line or take its space from another row.
-            raw_table_height
-        } else if table.common.treat_as_char
+        let table_height =
+            if stored_rows.is_some() || stale_recomposed_rows.iter().any(|changed| *changed) {
+                // The source table's declared height predates a verified new line.
+                // Do not compress that line or take its space from another row.
+                raw_table_height
+            } else if table.common.treat_as_char
             && !self.session_edited
             // HWPX 문서는 편집해도 `session_edited` 가 켜지지 않는다. 칸의 글을 고친 표의
             // 선언 높이도 옛 내용의 높이라 다른 행을 그 안으로 누르지 않는다.
@@ -6631,124 +6307,126 @@ let body_height=match nested_body_heights
             && raw_table_height > common_h + shrink_threshold
             && raw_table_height - reflowed_row_growth > common_h + shrink_threshold
             && raw_table_height <= common_h * TAC_SHRINK_MAX_OVERFLOW_RATIO
-        {
-            // [#5748] 비례 축소가 '내용이 딱 맞는 행'까지 누르면 그 행의 글자가
-            // 칸 클립에 잘린다(156682735 제목 셋째 줄 8.3px 잘림). 한글은 저장
-            // 좌표에 여유가 있는 행에서만 부족분을 흡수한다 — 행별 하한을 저장
-            // lineseg 내용 높이(pad_top + max(vertpos+vertsize) + pad_bottom)로
-            // 잡고, 여유(slack) 비례로만 줄인다.
-            // [#6030] 하한 합이 이미 선언을 넘는 형상(모든 행이 내용+여백으로
-            // 꽉 참)은 균일 축소하지 않는다. 그 폴백은 하한 아래까지 눌러
-            // 마지막 글줄을 clip 한다 (exam_eng 선택지 ① 1.3px, 심사서식
-            // 반 줄 미만 초과). 한글은 그 행을 내용에 맞춰 키운다.
-            let mut floors = storage.filled(row_count, 0.0f64)?;
-            let mut reflowed_floor = false;
-            for (cell_index, source_cell) in table.cells.iter().enumerate() {
-                let cell = current_cell_frames.get(&cell_index).unwrap_or(source_cell);
-                let r = cell.row as usize;
-                if cell.row_span != 1 || r >= row_count || cell.paragraphs.is_empty() {
-                    continue;
-                }
-                if cell
-                    .paragraphs
-                    .iter()
-                    .any(crate::renderer::para_has_no_stored_line_segs)
-                {
-                    // [docs#926] 저장 줄 없는 칸은 현재 내용으로 재조판한다(위 `reflowed_cell_rows`
-                    // 와 같은 규칙을 칸 단위로 적용). 표 전체가 그런 칸이면 위에서 이 축소 갈래를
-                    // 타지 않으므로, 이 갈래에 오는 재조판 칸은 저장 칸과 섞인 표의 칸뿐이다.
-                    // 그 칸의 재조판 내용 높이(2단계 실측, 상하 여백 포함)를 하한으로 둬서 선언
-                    // 높이로 누르지 않는다. 종전에는 "저장분이 하나라도 있는 표" 조건 아래에서만
-                    // 하한을 세웠는데, 그런 표는 이 갈래에 오는 표 전부라 하한이 한 번도 서지
-                    // 않았다(36404364 3쪽: 가린 칸 3개가 두 줄로 재조판되는데 머리 행까지
-                    // 35.1 → 29.5px 로 눌려 표가 선언 140.1px 에 갇혔다. 한/글은 약 174px).
-                    let floor = content_row_floor[r].min(row_heights[r]);
+            {
+                // [#5748] 비례 축소가 '내용이 딱 맞는 행'까지 누르면 그 행의 글자가
+                // 칸 클립에 잘린다(156682735 제목 셋째 줄 8.3px 잘림). 한글은 저장
+                // 좌표에 여유가 있는 행에서만 부족분을 흡수한다 — 행별 하한을 저장
+                // lineseg 내용 높이(pad_top + max(vertpos+vertsize) + pad_bottom)로
+                // 잡고, 여유(slack) 비례로만 줄인다.
+                // [#6030] 하한 합이 이미 선언을 넘는 형상(모든 행이 내용+여백으로
+                // 꽉 참)은 균일 축소하지 않는다. 그 폴백은 하한 아래까지 눌러
+                // 마지막 글줄을 clip 한다 (exam_eng 선택지 ① 1.3px, 심사서식
+                // 반 줄 미만 초과). 한글은 그 행을 내용에 맞춰 키운다.
+                let mut floors = storage.filled(row_count, 0.0f64)?;
+                let mut reflowed_floor = false;
+                for (cell_index, source_cell) in table.cells.iter().enumerate() {
+                    let cell = current_cell_frames.get(&cell_index).unwrap_or(source_cell);
+                    let r = cell.row as usize;
+                    if cell.row_span != 1 || r >= row_count || cell.paragraphs.is_empty() {
+                        continue;
+                    }
+                    if cell
+                        .paragraphs
+                        .iter()
+                        .any(crate::renderer::para_has_no_stored_line_segs)
+                    {
+                        // [docs#926] 저장 줄 없는 칸은 현재 내용으로 재조판한다(위 `reflowed_cell_rows`
+                        // 와 같은 규칙을 칸 단위로 적용). 표 전체가 그런 칸이면 위에서 이 축소 갈래를
+                        // 타지 않으므로, 이 갈래에 오는 재조판 칸은 저장 칸과 섞인 표의 칸뿐이다.
+                        // 그 칸의 재조판 내용 높이(2단계 실측, 상하 여백 포함)를 하한으로 둬서 선언
+                        // 높이로 누르지 않는다. 종전에는 "저장분이 하나라도 있는 표" 조건 아래에서만
+                        // 하한을 세웠는데, 그런 표는 이 갈래에 오는 표 전부라 하한이 한 번도 서지
+                        // 않았다(36404364 3쪽: 가린 칸 3개가 두 줄로 재조판되는데 머리 행까지
+                        // 35.1 → 29.5px 로 눌려 표가 선언 140.1px 에 갇혔다. 한/글은 약 174px).
+                        let floor = content_row_floor[r].min(row_heights[r]);
+                        if floor > floors[r] {
+                            floors[r] = floor;
+                        }
+                        reflowed_floor = true;
+                        continue;
+                    }
+                    let content_hu = cell
+                        .paragraphs
+                        .iter()
+                        .flat_map(|p| p.line_segs.iter())
+                        .map(|seg| i64::from(seg.vertical_pos) + i64::from(seg.line_height))
+                        .max()
+                        .unwrap_or(0);
+                    let pad =
+                        hwpunit_to_px(cell.effective_vertical_padding_hu(&table.padding), self.dpi);
+                    // 저장 위치가 줄들을 구분하지 못하면 이미 측정한 내용 높이를 지킨다.
+                    // 한 줄짜리 extent를 쓰면 여러 줄이 꽉 찬 행까지 여유 공간으로 줄인다.
+                    let floor = if crate::renderer::cell_vpos_ladder_is_intact(&cell.paragraphs) {
+                        hwpunit_to_px(content_hu as i32, self.dpi) + pad
+                    } else {
+                        content_row_floor[r]
+                    }
+                    .min(row_heights[r]);
                     if floor > floors[r] {
                         floors[r] = floor;
                     }
-                    reflowed_floor = true;
-                    continue;
                 }
-                let content_hu = cell
-                    .paragraphs
+                let deficit = raw_table_height - common_h;
+                let total_slack: f64 = row_heights
                     .iter()
-                    .flat_map(|p| p.line_segs.iter())
-                    .map(|seg| i64::from(seg.vertical_pos) + i64::from(seg.line_height))
-                    .max()
-                    .unwrap_or(0);
-                let pad =
-                    hwpunit_to_px(cell.effective_vertical_padding_hu(&table.padding), self.dpi);
-                // 저장 위치가 줄들을 구분하지 못하면 이미 측정한 내용 높이를 지킨다.
-                // 한 줄짜리 extent를 쓰면 여러 줄이 꽉 찬 행까지 여유 공간으로 줄인다.
-                let floor = if crate::renderer::cell_vpos_ladder_is_intact(&cell.paragraphs) {
-                    hwpunit_to_px(content_hu as i32, self.dpi) + pad
+                    .zip(floors.iter())
+                    .map(|(h, f)| (h - f).max(0.0))
+                    .sum();
+                if total_slack >= deficit && total_slack > 0.0 {
+                    for (h, f) in row_heights.iter_mut().zip(floors.iter()) {
+                        let slack = (*h - f).max(0.0);
+                        *h -= deficit * slack / total_slack;
+                    }
+                    // [#6124] 위 하한은 `row_span == 1` 셀만 본다 — 세로 병합 칸은
+                    // 여유가 무제한인 것처럼 취급돼 그 묶음이 내용 아래로 눌린다
+                    // (2737927 별표 1 8쪽: 4행 병합 평가방법 칸이 179.5 → 164.4px,
+                    // 내용은 여백까지 178.0px 이라 마지막 줄 "정정 필요함 **" 이
+                    // 칸 하단 괘선에 잘렸다). 배분 자체는 건드리지 않고, 눌린
+                    // 묶음만 마지막 걸침 행으로 되돌린다 — #6030 과 같은 손질로,
+                    // 한글은 이때 표를 선언보다 키운다.
+                    Self::restore_shrunk_merged_cells(
+                        table,
+                        row_count,
+                        &mut row_heights,
+                        cell_spacing,
+                        self.dpi,
+                    );
+                    Self::reclaim_unmerged_row_slack_with_storage(
+                        table,
+                        &mut row_heights,
+                        &floors,
+                        cell_spacing,
+                        self.dpi,
+                        storage,
+                    )?;
+                    row_heights.iter().sum::<f64>()
+                        + cell_spacing * row_count.saturating_sub(1) as f64
+                } else if deficit <= TAC_FLOOR_OVERFLOW_NOSHRINK_CAP_PX || reflowed_floor {
+                    // [docs#926] 재조판 칸이 하한을 세운 표도 균일 축소하지 않는다. 균일 축소는
+                    // 저장 줄의 낡은 내용이 선언을 크게 넘는 표의 종전 처리이고, 재조판 내용은
+                    // 한/글이 행을 키워 담는다(위 `reflowed_cell_rows`, docs#458 과 같은 규칙).
+                    // [#6030] 선택지·심사서식처럼 하한 합이 선언을 반 줄 미만으로
+                    // 넘는 표는 균일 축소하지 않는다. 거대 overfill 표는 종전
+                    // 비례 축소를 유지한다 (overflow_cell_baseline).
+                    raw_table_height
                 } else {
-                    content_row_floor[r]
+                    let scale = common_h / raw_table_height.max(0.5);
+                    for h in &mut row_heights {
+                        *h *= scale;
+                    }
+                    // [#6124] 균일 축소도 같은 사각을 갖는다 — 세로 병합 묶음은
+                    // 행별 내용 하한에 잡히지 않아 내용 아래로 눌린다.
+                    Self::restore_shrunk_merged_cells(
+                        table,
+                        row_count,
+                        &mut row_heights,
+                        cell_spacing,
+                        self.dpi,
+                    );
+                    row_heights.iter().sum::<f64>()
+                        + cell_spacing * row_count.saturating_sub(1) as f64
                 }
-                .min(row_heights[r]);
-                if floor > floors[r] {
-                    floors[r] = floor;
-                }
-            }
-            let deficit = raw_table_height - common_h;
-            let total_slack: f64 = row_heights
-                .iter()
-                .zip(floors.iter())
-                .map(|(h, f)| (h - f).max(0.0))
-                .sum();
-            if total_slack >= deficit && total_slack > 0.0 {
-                for (h, f) in row_heights.iter_mut().zip(floors.iter()) {
-                    let slack = (*h - f).max(0.0);
-                    *h -= deficit * slack / total_slack;
-                }
-                // [#6124] 위 하한은 `row_span == 1` 셀만 본다 — 세로 병합 칸은
-                // 여유가 무제한인 것처럼 취급돼 그 묶음이 내용 아래로 눌린다
-                // (2737927 별표 1 8쪽: 4행 병합 평가방법 칸이 179.5 → 164.4px,
-                // 내용은 여백까지 178.0px 이라 마지막 줄 "정정 필요함 **" 이
-                // 칸 하단 괘선에 잘렸다). 배분 자체는 건드리지 않고, 눌린
-                // 묶음만 마지막 걸침 행으로 되돌린다 — #6030 과 같은 손질로,
-                // 한글은 이때 표를 선언보다 키운다.
-                Self::restore_shrunk_merged_cells(
-                    table,
-                    row_count,
-                    &mut row_heights,
-                    cell_spacing,
-                    self.dpi,
-                );
-                Self::reclaim_unmerged_row_slack_with_storage(
-                    table,
-                    &mut row_heights,
-                    &floors,
-                    cell_spacing,
-                    self.dpi,
-                    storage,
-                )?;
-                row_heights.iter().sum::<f64>() + cell_spacing * row_count.saturating_sub(1) as f64
-            } else if deficit <= TAC_FLOOR_OVERFLOW_NOSHRINK_CAP_PX || reflowed_floor {
-                // [docs#926] 재조판 칸이 하한을 세운 표도 균일 축소하지 않는다. 균일 축소는
-                // 저장 줄의 낡은 내용이 선언을 크게 넘는 표의 종전 처리이고, 재조판 내용은
-                // 한/글이 행을 키워 담는다(위 `reflowed_cell_rows`, docs#458 과 같은 규칙).
-                // [#6030] 선택지·심사서식처럼 하한 합이 선언을 반 줄 미만으로
-                // 넘는 표는 균일 축소하지 않는다. 거대 overfill 표는 종전
-                // 비례 축소를 유지한다 (overflow_cell_baseline).
-                raw_table_height
-            } else {
-                let scale = common_h / raw_table_height.max(0.5);
-                for h in &mut row_heights {
-                    *h *= scale;
-                }
-                // [#6124] 균일 축소도 같은 사각을 갖는다 — 세로 병합 묶음은
-                // 행별 내용 하한에 잡히지 않아 내용 아래로 눌린다.
-                Self::restore_shrunk_merged_cells(
-                    table,
-                    row_count,
-                    &mut row_heights,
-                    cell_spacing,
-                    self.dpi,
-                );
-                row_heights.iter().sum::<f64>() + cell_spacing * row_count.saturating_sub(1) as f64
-            }
-        } else if !table.common.treat_as_char
+            } else if !table.common.treat_as_char
             && common_h > 0.0
             && raw_table_height > common_h + 0.5
             // 경미 모순(≤5%)만 축소한다 — 쪽보다 큰 RowBreak 표(59043: raw/선언
@@ -6788,34 +6466,27 @@ let body_height=match nested_body_heights
                 let fire = declared_rows_sum > common_h * 1.01
                     && per_row.iter().all(|h| *h > 0.0)
                     && raw_table_height - declared_rows_sum <= shrink_threshold;
-                if fire && crate::diagnostics::env::var("RHWP_DIAG_5757").is_ok() {
-                    eprintln!(
-                        "DIAG5757 fire rows={row_count} common={common_h:.1} declared={declared_rows_sum:.1} raw={raw_table_height:.1} wrap={:?} pb={:?}",
-                        table.common.text_wrap, table.layout_page_break(),
-                    );
-                }
                 fire
-            }
-        {
-            // [#8682] 마지막 행의 빈 공간이 초과분을 담으면 앞 행은 저장 선언 그대로 둔다.
-            // 별지 서식 1쪽 7행 표: 선언 794.9 > 표 선언 782.5, 한/글 괘선은 앞 6행이 선언대로이고
-            // 마지막 행만 372.8 → 360.5 로 줄어든다. 비례 축소는 저장 행 경계를 위로 끌어 표 안
-            // 글이 아래로 갈수록 어긋난다. 회수를 입증하지 못한 표만 종전대로 비례 축소한다.
-            if let Some(tail) = crate::renderer::table_row_frame::declared_tail_row_height(
-                table,
-                &row_heights,
-                cell_spacing,
-                self.dpi,
-            ) {
-                row_heights[row_count - 1] = tail;
-            } else {
-                let scale = common_h / raw_table_height;
-                for h in &mut row_heights {
-                    *h *= scale;
+            } {
+                // [#8682] 마지막 행의 빈 공간이 초과분을 담으면 앞 행은 저장 선언 그대로 둔다.
+                // 별지 서식 1쪽 7행 표: 선언 794.9 > 표 선언 782.5, 한/글 괘선은 앞 6행이 선언대로이고
+                // 마지막 행만 372.8 → 360.5 로 줄어든다. 비례 축소는 저장 행 경계를 위로 끌어 표 안
+                // 글이 아래로 갈수록 어긋난다. 회수를 입증하지 못한 표만 종전대로 비례 축소한다.
+                if let Some(tail) = crate::renderer::table_row_frame::declared_tail_row_height(
+                    table,
+                    &row_heights,
+                    cell_spacing,
+                    self.dpi,
+                ) {
+                    row_heights[row_count - 1] = tail;
+                } else {
+                    let scale = common_h / raw_table_height;
+                    for h in &mut row_heights {
+                        *h *= scale;
+                    }
                 }
-            }
-            common_h
-        } else if !table.common.treat_as_char
+                common_h
+            } else if !table.common.treat_as_char
             && !crate::renderer::float_placement::reflow_table_uses_row_height_constraints(table)
             // [#9005] 숨긴 안내문을 담아 잰 표 선언은 최소 높이가 아니다.
             && !table.stored_size_includes_hidden_guide()
@@ -6853,27 +6524,26 @@ let body_height=match nested_body_heights
                 let content_grew_rows = raw_table_height > declared_rows_sum + 0.5;
                 content_grew_rows
                     && (declared_rows_sum < common_h * 0.5 || raw_table_height + 0.5 < common_h)
-            }
-        {
-            // [#2070] 비-TAC 표는 선언 표높이(size.height)가 최소 높이다 — 한글은
-            // max(선언, 콘텐츠)로 배치한다 (80168 pi=354/357/362 조문 표 오라클:
-            // 콘텐츠 154.2px 인 세 표를 각각 선언 211.8/192.6, 콘텐츠 212.4 로 렌더).
-            // 셀 선언높이(cellSz=284HU)가 stale-min 인 생성계 문서에서 표 선언높이가
-            // 권위. 엇갈린 병합 칸 사이로 높이를 닫을 수 있으면 그 경계를 사용한다.
-            if !crate::renderer::table_row_frame::fit_staggered_rowspan_height(
-                table,
-                &mut row_heights,
-                common_h - raw_table_height,
-            ) {
-                let scale = common_h / raw_table_height;
-                for h in &mut row_heights {
-                    *h *= scale;
+            } {
+                // [#2070] 비-TAC 표는 선언 표높이(size.height)가 최소 높이다 — 한글은
+                // max(선언, 콘텐츠)로 배치한다 (80168 pi=354/357/362 조문 표 오라클:
+                // 콘텐츠 154.2px 인 세 표를 각각 선언 211.8/192.6, 콘텐츠 212.4 로 렌더).
+                // 셀 선언높이(cellSz=284HU)가 stale-min 인 생성계 문서에서 표 선언높이가
+                // 권위. 엇갈린 병합 칸 사이로 높이를 닫을 수 있으면 그 경계를 사용한다.
+                if !crate::renderer::table_row_frame::fit_staggered_rowspan_height(
+                    table,
+                    &mut row_heights,
+                    common_h - raw_table_height,
+                ) {
+                    let scale = common_h / raw_table_height;
+                    for h in &mut row_heights {
+                        *h *= scale;
+                    }
                 }
-            }
-            common_h
-        } else {
-            raw_table_height
-        };
+                common_h
+            } else {
+                raw_table_height
+            };
 
         // 저장 줄 없는 그림 셀은 위에서 확정한 줄 구성으로 실제 그림을 그린다.
         // 낡은 common.height로 다시 줄이면 마지막 그림이 셀 clip에 잘리고,
@@ -7310,14 +6980,6 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
         let baseline_declared_row_heights = storage.collect(
             (0..row_heights.len()).map(|row| declared_row_height_px(table, row, self.dpi)),
         )?;
-        if crate::diagnostics::env::var("RHWP_DIAG_MEASURED_TABLE").is_ok_and(|filter| {
-            filter == "all"
-                || filter
-                    .split(',')
-                    .any(|id| id.parse::<u32>() == Ok(table.common.instance_id))
-        }) {
-            eprintln!("MEASURED_TABLE id={} depth={depth} total={total_height} rows={row_heights:?} frames={row_frame_heights:?} reflowed={}", table.common.instance_id, self.render_normalization.table_text_reflowed(table));
-        }
         Ok(MeasuredTable {
             para_index,
             control_index,
@@ -7347,24 +7009,6 @@ let mut tables=p.controls.iter().filter_map(|c| match c{Control::Table(t)=>Some(
             row_block_start,
             row_block_end,
         })
-    }
-
-    /// [편집 세션] 재측정 행 높이에 로드 시점 배분을 행별 하한으로 적용한다.
-    ///
-    /// 편집기의 행 배분은 선언 높이 비례 팽창이라, 한 셀이 자라면 다른 행의
-    /// 몫을 잠식해 행 경계가 위로 밀린다. 한글은 편집한 행만 키우고 나머지
-    /// 행의 저장 배분을 보존한다.
-    fn floor_rows_to_prev(mt: &mut MeasuredTable, prev: &MeasuredTable, cell_spacing: f64) {
-        match Self::floor_rows_to_prev_with_storage(
-            mt,
-            prev,
-            cell_spacing,
-            f64::INFINITY,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(crate) fn floor_rows_to_prev_with_storage<S: crate::storage::Storage>(
@@ -7784,7 +7428,6 @@ impl MeasuredTable {
                         visible_start = i + 1;
                     } else {
                         // 줄 중간에서 offset 소진 → 이 줄부터 보임
-                        offset_rem = 0.0;
                         visible_start = i;
                         break;
                     }
@@ -8022,6 +7665,7 @@ pub(crate) fn solve_rowspan_row_heights(
 /// row_block_start[r] = r 행을 포함하는 셀들의 최소 시작 행
 /// row_block_end[r]   = r 행을 포함하는 셀들의 최대 종료 행 (exclusive)
 /// 겹치는 블록은 전이 폐포로 통합한다.
+#[cfg(test)]
 fn compute_row_blocks(
     table: &crate::model::table::Table,
     row_count: usize,

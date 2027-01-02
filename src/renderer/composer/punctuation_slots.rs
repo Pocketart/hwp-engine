@@ -34,40 +34,6 @@ pub(super) fn apply_space_origin(
     }
 }
 
-pub(super) fn character_style(
-    ch: char,
-    inherited: usize,
-    styles: &ResolvedStyleSet,
-    id: u32,
-) -> super::TextStyle {
-    match try_character_style(
-        ch,
-        inherited,
-        styles,
-        id,
-        &crate::renderer::style_resolver::storage::Unbounded,
-    ) {
-        Ok(style) => style,
-        Err(never) => match never {},
-    }
-}
-
-pub(super) fn try_character_style<S: crate::renderer::style_resolver::storage::Storage>(
-    ch: char,
-    inherited: usize,
-    styles: &ResolvedStyleSet,
-    style_id: u32,
-    storage: &S,
-) -> Result<super::TextStyle, S::Error> {
-    let (lang, has_origin) = letter_slot(ch, inherited, styles, style_id);
-    let mut output =
-        crate::renderer::layout::try_resolved_to_text_style(styles, style_id, lang, storage)?;
-    if has_origin {
-        apply_space_origin(&mut output, styles, style_id, inherited);
-    }
-    Ok(output)
-}
-
 /// The language slot that measures `ch`, and whether `ch` is a space that keeps the em of the
 /// language before it.
 pub(super) fn letter_slot(

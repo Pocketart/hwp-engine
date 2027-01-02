@@ -7,10 +7,9 @@ use crate::renderer::typeset::notes::endnotes::profile::{
 };
 use crate::renderer::typeset::notes::endnotes::types::{EndnoteEmitVars, EndnotePrepCarry};
 use crate::renderer::typeset::{
-    hwpunit_to_px, line_has_visible_text, line_has_visible_text_or_tac_equation,
-    line_tac_picture_or_shape_height, para_has_visible_text, para_has_visible_text_or_equation,
-    Control, EndnoteRef, FootnoteShape, PageItem, Paragraph, ResolvedStyleSet, TypesetEngine,
-    TypesetState, ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX,
+    hwpunit_to_px, line_has_visible_text_or_tac_equation, para_has_visible_text,
+    para_has_visible_text_or_equation, Control, EndnoteRef, FootnoteShape, PageItem, Paragraph,
+    ResolvedStyleSet, TypesetEngine, TypesetState, ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX,
 };
 
 /// A hidden separator uses the completed body's last line box. Confirm the
@@ -67,7 +66,6 @@ impl TypesetEngine {
         st: &mut TypesetState,
         paragraphs: &[Paragraph],
         styles: &ResolvedStyleSet,
-        section_index: usize,
         endnote_shape: Option<&FootnoteShape>,
         endnote_flow_profile: Option<EndnoteFlowProfile>,
         compact_endnote_separator_profile: bool,
@@ -86,7 +84,6 @@ impl TypesetEngine {
             mut prev_en_content_bottom_vpos,
             mut prev_endnote_had_vpos_rewind,
             mut emitted_endnote_separator,
-            mut current_endnote_had_inline_object_vpos_overestimate,
         } = carry;
         let mut reserved_tail_spacing_px = 0.0;
         if emitted_endnote_count > 0
@@ -405,7 +402,6 @@ impl TypesetEngine {
             internal_rewind || group_rewind
         });
         prev_endnote_had_vpos_rewind = endnote_has_vpos_rewind;
-        current_endnote_had_inline_object_vpos_overestimate = false;
         let continued_endnote_tail_before_new_note =
             st.current_endnote_flow && !st.current_items.is_empty();
 
@@ -444,68 +440,6 @@ impl TypesetEngine {
                             && previous_tail_is_equation_only
                             && st.current_height < st.available_height() * 0.35
                     };
-                    let large_equation_tail_before_tac_head_boundary = {
-                        let visible_large_profile = endnote_flow_profile
-                            .map(EndnoteFlowProfile::visible_large_between_notes)
-                            .unwrap_or(false);
-                        let previous_tail_is_large_equation_only = st
-                            .endnote_paragraphs
-                            .get(prev_local_idx)
-                            .map(|prev_para| {
-                                !para_has_visible_text(prev_para)
-                                    && prev_para
-                                        .line_segs
-                                        .last()
-                                        .map(|seg| seg.line_height >= 3000)
-                                        .unwrap_or(false)
-                            })
-                            .unwrap_or(false);
-                        let current_head_has_large_tac_picture =
-                            en_ctrl.paragraphs.iter().take(8).any(|head_para| {
-                                let head_comp =
-                                    crate::renderer::composer::compose_paragraph_in_context(
-                                        head_para, styles,
-                                    );
-                                (0..head_comp.lines.len()).any(|line_idx| {
-                                    !line_has_visible_text(&head_comp, line_idx)
-                                        && line_tac_picture_or_shape_height(
-                                            head_para, &head_comp, line_idx, self.dpi,
-                                        )
-                                        .is_some_and(|height| height >= 80.0)
-                                })
-                            });
-                        visible_large_profile
-                            && !large_rewind_equation_tail_between_notes_boundary
-                            && endnote_has_visible_separator(shape)
-                            && continued_endnote_tail_before_new_note
-                            && previous_tail_is_large_equation_only
-                            && current_head_has_large_tac_picture
-                            && st.col_count > 1
-                            && st.current_column + 1 >= st.col_count
-                            && st.current_height > st.available_height() * 0.45
-                            && st.current_height < st.available_height() * 0.65
-                    };
-                    if crate::diagnostics::env::var("RHWP_ENDNOTE_BOUNDARY_DEBUG").is_ok() {
-                        eprintln!(
-                            "ENDNOTE_BOUNDARY note={} src=s{}:p{}:ci{} emitted={} col={}/{} cur={:.2} avail={:.2} between={} prev_spacing={} extra={} large_rewind={} large_tac_head={} continued={} visible_sep={}",
-                            en_ref.number,
-                            en_ref.section_index,
-                            en_ref.para_index,
-                            en_ref.control_index,
-                            emitted_endnote_count,
-                            st.current_column + 1,
-                            st.col_count,
-                            st.current_height,
-                            st.available_height(),
-                            between_notes,
-                            prev_spacing,
-                            extra_gap,
-                            large_rewind_equation_tail_between_notes_boundary,
-                            large_equation_tail_before_tac_head_boundary,
-                            continued_endnote_tail_before_new_note,
-                            endnote_has_visible_separator(shape),
-                        );
-                    }
                     if extra_gap > 0 {
                         // split=1 내부 rewind를 가짜 단 분할로 보고 해소한 뒤에는
                         // 그 분할이 만들던 암묵적 여백이 사라진다. 큰 미주 사이
@@ -637,7 +571,6 @@ impl TypesetEngine {
                 prev_en_content_bottom_vpos,
                 prev_endnote_had_vpos_rewind,
                 emitted_endnote_separator,
-                current_endnote_had_inline_object_vpos_overestimate,
             },
         )
     }

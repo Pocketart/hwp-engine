@@ -4,9 +4,7 @@ use crate::model::{
     shape::{HorzRelTo, TextWrap},
     style::Alignment,
 };
-use crate::renderer::typeset::{
-    is_synthetic_line_seg, ComposedParagraph, Control, PageItem, Paragraph, TypesetState,
-};
+use crate::renderer::typeset::{is_synthetic_line_seg, Control, PageItem, Paragraph, TypesetState};
 use crate::renderer::watched::{Body, ComposedBody};
 use crate::renderer::{
     float_placement::ObjectPlacementFrame, hwpunit_to_px, page_layout::LayoutRect,

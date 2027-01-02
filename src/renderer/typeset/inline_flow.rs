@@ -4,34 +4,12 @@
 pub(super) mod plan;
 
 use super::{TypesetEngine, TypesetState};
-use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
 use crate::renderer::height_measurer::MeasuredTable;
 use crate::renderer::inline_flow;
 use crate::renderer::style_resolver::ResolvedStyleSet;
 
 impl TypesetEngine {
-    pub(super) fn typeset_inline_flow(
-        &self,
-        st: &mut TypesetState,
-        para_index: usize,
-        para: &Paragraph,
-        styles: &ResolvedStyleSet,
-        tables: &[MeasuredTable],
-    ) -> bool {
-        match self.typeset_inline_flow_with_storage(
-            st,
-            para_index,
-            para,
-            styles,
-            tables,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn typeset_inline_flow_with_storage<S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,

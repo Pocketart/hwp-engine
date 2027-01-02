@@ -39,6 +39,7 @@ enum ProbeAxis {
 }
 
 impl ProbeAxis {
+    #[cfg(target_arch = "wasm32")]
     fn as_str(self) -> &'static str {
         match self {
             Self::IdMappings => "id_mappings",

@@ -2,6 +2,7 @@
 ///
 /// 저장본의 글꼴 고유 공백과 한컴이 새로 조판한 반각 공백은 다를 수 있다. 호출자는
 /// 저장 LINE_SEG가 없는 문단이나 폭 변경 뒤 재조판한 문단만 `true`를 전달한다.
+#[cfg(test)]
 fn estimate_regenerated_line_text_width(
     text: &str,
     style: &TextStyle,
@@ -26,6 +27,7 @@ fn estimate_regenerated_line_text_width(
 /// (한양중고딕 550/1024em) 선행 들여쓰기와 재조판된 내부 공백을 모두
 /// 0.5em 칸으로 측정한다. 이 함수는 둘 이상의 literal 선행 공백과 동일
 /// 글꼴 metric/구간별 자간을 확인한 좁은 fallback 경로에서만 사용한다.
+#[cfg(test)]
 fn regenerated_half_space_width(style: &TextStyle) -> f64 {
     let font_size = style.font_size.max(0.0);
     let ratio = if style.ratio > 0.0 { style.ratio } else { 1.0 };
@@ -346,14 +348,6 @@ fn has_leader_fill(run: &ComposedTextRun) -> bool {
     })
 }
 
-/// 판정과 출력이 같은 문자 구간을 사용한다. 인덱스는 Unicode scalar 기준이다.
-fn leader_fill_spans(chars: &[char]) -> Vec<std::ops::Range<usize>> {
-    match leader_fill_spans_with_storage(chars, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn leader_fill_spans_with_storage<S: crate::storage::Storage>(
     chars: &[char],
     storage: &S,
@@ -377,27 +371,6 @@ pub(crate) fn leader_fill_spans_with_storage<S: crate::storage::Storage>(
         }
         spans
     })
-}
-
-/// [#6802] 저장 한 줄을 지킨 뒤, 상자를 넘는 **채움 글자만** 한/글처럼 잘라 낸다.
-///
-/// 한/글 2020 정본(`1400000-200600006` 2쪽)은 차례 줄을 한 줄로 두고 점을 상자 안에서
-/// 끊는다 — 점이 쪽 번호 칸이나 용지 밖으로 이어지지 않는다. 자르는 것은 `display_text`
-/// 뿐이라 `text`(문서 좌표·추출·편집)는 그대로 남는다. 채움이 아닌 글자는 건드리지 않는다.
-fn trim_leader_fill_overflow(
-    composed: &mut ComposedParagraph,
-    inner_width_px: f64,
-    styles: &ResolvedStyleSet,
-) {
-    match trim_leader_fill_overflow_with_storage(
-        composed,
-        inner_width_px,
-        styles,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn trim_leader_fill_overflow_with_storage<S: crate::storage::Storage>(
@@ -477,36 +450,6 @@ pub(crate) fn trim_leader_fill_overflow_with_storage<S: crate::storage::Storage>
     Ok(())
 }
 
-/// [#6802] 점 채움(리더)만 넘치는 저장 한 줄은 **부실 저장이 아니다**.
-///
-/// 옛 차례 표는 제목 뒤를 점 문자로 직접 채워 한 줄을 만든다
-/// (`1400000-200600006` 2쪽: `Ⅰ. 사업개요 ․․․․․…`, `․` = U+2024). 그 점 개수는
-/// **한/글의 메트릭으로** 줄을 꽉 채우도록 정해져 있어서, 우리 추정 폭이 조금만 넓어도
-/// 저장 한 줄이 셀 폭을 크게 넘는 것처럼 보인다. 그때 `#2291` 의 부실 저장 재래핑이
-/// 발동하면 한 줄짜리 문단이 네 줄로 접히고, 뒤 문단들의 저장 `vertical_pos` 위에
-/// 그대로 겹쳐 그려진다(그 문서: text-overlap 4건 · 표가 본문을 362.9px 초과).
-///
-/// 한/글은 그 줄을 한 줄로 두고 **넘치는 점을 자른다**. 채움 문자를 걷어낸 내용 폭이
-/// 셀 안에 들어가면 저장 줄이 옳다고 보고 종전의 `segment_width` 클립에 맡긴다.
-///
-/// `#2291` 의 반례(`task2287` r183 c8: 점 없는 본문 76자가 저장 1줄)는 채움 런이 없어
-/// 이 갈래를 타지 않는다 — 그쪽은 종전대로 재래핑한다.
-pub(crate) fn line_overflow_is_leader_fill(
-    line: &ComposedLine,
-    styles: &ResolvedStyleSet,
-    inner_width_px: f64,
-) -> bool {
-    match line_overflow_is_leader_fill_with_storage(
-        line,
-        styles,
-        inner_width_px,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn line_overflow_is_leader_fill_with_storage<S: crate::storage::Storage>(
     line: &ComposedLine,
     styles: &ResolvedStyleSet,
@@ -540,26 +483,6 @@ pub(crate) fn line_overflow_is_leader_fill_with_storage<S: crate::storage::Stora
     })
 }
 
-fn reflow_cell_line_ignoring_stored_segs(
-    composed: &mut ComposedParagraph,
-    para: &Paragraph,
-    cell_inner_width_px: f64,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) {
-    match reflow_cell_line_ignoring_stored_segs_with_storage(
-        composed,
-        para,
-        cell_inner_width_px,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn reflow_cell_line_ignoring_stored_segs_with_storage<S: crate::storage::Storage>(
     composed: &mut ComposedParagraph,
     para: &Paragraph,
@@ -588,39 +511,6 @@ pub(crate) fn reflow_cell_line_ignoring_stored_segs_with_storage<S: crate::stora
         )?;
     };
     Ok(())
-}
-
-/// 가로쓰기 셀의 렌더/측정 공통 재구성 경로.
-///
-/// `recompose_cell_lines_in_frame`만 적용하면 저장 다줄 문단이 실제로는 셀 폭을
-/// 넘쳐 fresh 재래핑되는 경우(#5952)를 높이 계산이 놓칠 수 있다. 호출자는
-/// 세로쓰기 셀을 이미 제외해야 한다.
-pub(crate) fn recompose_horizontal_cell_lines_for_width(
-    composed: &mut ComposedParagraph,
-    para: &Paragraph,
-    cell_inner_width_px: f64,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    stored_geometry_policy: impl Into<crate::model::provenance::StoredGeometryPolicy>,
-    repair_stored_overflow: bool,
-    overflow_cache: &SingleLineOverflowCache,
-    line_wrap_squeeze: bool,
-) {
-    match recompose_horizontal_cell_lines_for_width_with_storage(
-        composed,
-        para,
-        cell_inner_width_px,
-        styles,
-        dpi,
-        stored_geometry_policy,
-        repair_stored_overflow,
-        overflow_cache,
-        line_wrap_squeeze,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn recompose_horizontal_cell_lines_for_width_with_storage<S: crate::storage::Storage>(
@@ -1141,55 +1031,6 @@ pub(crate) fn stored_last_row_is_rejoinable_word_tail_with_storage<S: crate::sto
             && prev_text.chars().last().is_some_and(is_syllable)
             && tail.chars().next().is_some_and(is_syllable)
     })
-}
-
-/// [#7416] 저장 줄 사다리가 **제 선언 폭과 모순되는** 과소충전.
-///
-/// `#6102` 의 과밀(줄이 제 폭보다 많이 담았다)과 대칭인 쪽이다. 비말미 저장 줄이
-///
-/// 1. **어절 안**에서 끊겼고(앞 줄 끝 글자와 다음 줄 첫 글자가 모두 한글 음절),
-/// 2. 줄에 **공백이 없고**,
-/// 3. 문단이 **늘려 채우는 정렬**(양쪽·배분·나눔)이 아니며,
-/// 4. 그 줄의 측정 폭 뒤에 **평균 글자 두 개 이상**이 더 들어갈 자리가 선언
-///    `segment_width`(문단 들여쓰기/내어쓰기를 줄별로 뺀 값)에 남아 있으면,
-///
-/// 단, 선언 폭이 그 줄이 실제로 놓인 상자(`inner_width_px`)보다 넓으면 판정하지 않는다.
-/// 그때 선언은 줄 나눔이 쓴 폭이 아니라서(좁은 칸 안의 줄에 쪽 폭을 적은 사다리)
-/// «제 폭에 비해 남겼다» 는 비교 자체가 성립하지 않는다.
-///
-/// 그 사다리는 «다음 글자가 안 들어가서 끊었다» 는 줄 나눔의 유일한 이유와
-/// 모순된다. 어절 줄바꿈이 아니므로 줄 나눔 규칙이 끊을 까닭이 없고, 늘릴 공백도
-/// 정렬도 없으므로 자연 폭이 곧 배치 폭이다.
-///
-/// 비교 대상은 **그 줄 자신의 선언 폭**이지 우리 carve 가 아니다 — 위 과밀 판정과
-/// 같은 이유로 우리 상자 재현에 기대지 않는다.
-///
-/// 문턱 2.0 은 맞춘 값이 아니라 `samples/**` 1,148건 전수에서 난 틈이다
-/// (2026-09-25, `#7416` 코멘트). 조건 1~3 을 만족하는 한/글 저장본(`lastSavedWith`
-/// 가 한컴인 1,044건)의 줄 316개는 여유가 최대 1.94글자이고, 2.0 이상은 한 줄도 없다.
-/// 2.0 이상인 문서는 4건뿐이고 전부 저장 계보가 없다. 같은 원본을 한/글이 다시 저장한
-/// 쌍둥이(`issue6639-hancom-160.hwpx`)는 같은 `horzsize` 로 포화(0.7글자 남김)라
-/// 한 줄도 걸리지 않는다. 한/글은 이 원본의 사다리를 쓰지 않는다 — 사다리를 지운
-/// 입력과 원본의 한/글 PDF 가 화소 단위로 같다.
-///
-/// 양쪽 정렬을 빼는 이유: 공백을 늘려 줄을 선언 폭까지 채우므로 자연 폭 비교가
-/// 성립하지 않는다(종전 census 발화 줄의 99.8% 가 양쪽 정렬이었다).
-fn stored_rows_underfill_inside_token(
-    composed: &ComposedParagraph,
-    para: &Paragraph,
-    inner_width_px: f64,
-    styles: &ResolvedStyleSet,
-) -> bool {
-    match stored_rows_underfill_inside_token_with_storage(
-        composed,
-        para,
-        inner_width_px,
-        styles,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn stored_rows_underfill_inside_token_with_storage<S: crate::storage::Storage>(

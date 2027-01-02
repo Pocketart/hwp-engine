@@ -1,12 +1,14 @@
 //! 가로·세로 확대와 축소가 섞인 그림을 축별로 저역 통과한다.
 //! 좌표는 현재 CTM의 장치 좌표다. 원본 RGB에 alpha를 먼저 곱하고 마지막에만 되돌린다.
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) struct DeviceRaster {
     pub rgba: Vec<u8>,
     pub width: u32,
     pub height: u32,
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn mixed_reduction(source: (f64, f64), device: (f64, f64)) -> bool {
     [source.0, source.1, device.0, device.1]
         .iter()
@@ -15,6 +17,7 @@ pub(crate) fn mixed_reduction(source: (f64, f64), device: (f64, f64)) -> bool {
             || (device.1 >= source.1 && device.0 < source.0))
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 fn axis(
     origin: f64,
     extent: f64,
@@ -50,6 +53,7 @@ fn axis(
     )
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn rasterize(
     rgba: &[u8],
     source: (u32, u32),

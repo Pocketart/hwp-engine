@@ -1,14 +1,14 @@
 //! 그림 삽입/속성/crop native 명령 (object_ops 분할, #1904).
 
 use super::picture_inline_migration::{move_mark_to_start, pushes_own_lines};
-use super::MIN_SHAPE_SIZE;
-use crate::document_core::helpers::{get_textbox_from_shape, get_textbox_from_shape_mut};
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
 use crate::model::control::Control;
 use crate::model::event::DocumentEvent;
+
+#[cfg(test)]
 use crate::model::paragraph::Paragraph;
-use crate::model::shape::{common_obj_offsets, ShapeObject};
+use crate::model::shape::ShapeObject;
 
 /// [Issue #6204] 어울림 배제 밴드를 결정하는 개체 기하의 지문.
 ///
@@ -1918,8 +1918,6 @@ impl DocumentCore {
         paper_offset_y_hu: Option<i32>,
         anchor_in_cell: bool,
     ) -> Result<String, HwpError> {
-        use crate::model::image::Picture;
-        use crate::model::paragraph::{CharShapeRef, LineSeg};
         use crate::model::shape::{CommonObjAttr, HorzRelTo, VertRelTo};
         // 유효성 검사
         if section_idx >= self.document.sections.len() {
@@ -3893,7 +3891,6 @@ mod issue_1151_v2_tac_toggle_tests {
 
     // LineSeg 빈 케이스 직접 검증용 (별도 helper 미사용 check)
     #[test]
-    #[allow(dead_code)]
     fn _lineseg_default_for_test() {
         let seg = LineSeg::default();
         assert_eq!(seg.line_height, 0);

@@ -197,15 +197,6 @@ impl LayoutEngine {
                     let whole = self.cell_cut_visible_height(cell, table, styles, 0, unit_count);
                     (declared.max(whole) - before).max(0.0)
                 });
-                super::unit_diagnostics::trace_continuation_demand(
-                    cell,
-                    (content, physical),
-                    (
-                        prefix,
-                        carry.and_then(|carry| carry.accepted_physical_height),
-                    ),
-                    carry.is_some_and(|carry| carry.fragment_cut.is_some()),
-                );
                 StraddleContinuationDemand { content, physical }
             })
             .reduce(|a, b| StraddleContinuationDemand {

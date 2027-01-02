@@ -51,7 +51,7 @@ pub(crate) fn stored_plain_opening_row_frame(
     if has_spans && !cell_hosted {
         return None;
     }
-    let mut rows = table
+    let rows = table
         .get_raw_row_heights()
         .into_iter()
         .map(|height| i32::try_from(height).ok().filter(|height| *height > 0))

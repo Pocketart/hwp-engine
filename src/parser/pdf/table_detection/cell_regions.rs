@@ -179,7 +179,7 @@ pub(super) fn select(
     }
     grid.cell_region_evidence = request_json!(allocation,{"status":"Deferred", "reason":"incomplete content-backed clip tiling",
         "authoredStructure":"unknown", "alternatives":["connected_faces","separate_cells"]})?;
-    let mut run = || -> Result<_, String> {
+    let run = || -> Result<_, String> {
         let mut observed = observe(grid.bbox, text, orders, clips, media)?;
         // A real empty text-show has no glyph entry, but its live cell-sized
         // clip is still positive region evidence. Only existing axes qualify;

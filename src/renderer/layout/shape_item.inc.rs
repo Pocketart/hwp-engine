@@ -270,12 +270,6 @@ impl LayoutEngine {
                             } else {
                                 para_start_y.get(&para_index).copied().unwrap_or(y_offset)
                             };
-                            if crate::diagnostics::env::var("RHWP_5715_DBG").is_ok() {
-                                eprintln!(
-                                    "[5715] pi={para_index} ci={control_index} base={para_base_y:.1} from_map={} y_off={y_offset:.1}",
-                                    para_start_y.contains_key(&para_index)
-                                );
-                            }
                             let para_base_y = if deferred_page_start_square {
                                 // next-page owner의 `vpos=0` narrow band는 새 physical
                                 // page의 body top을 가리킨다. layout_body_picture가
@@ -968,10 +962,6 @@ impl LayoutEngine {
                                 self.dpi,
                             ),
                             &super::composer::shape_caption_for_layout(shape),
-                            self.dpi,
-                        );
-                        let margin_top = hwpunit_to_px(
-                            super::float_placement::topbottom_shape_top_margin_hu(common),
                             self.dpi,
                         );
                         let margin_bottom = hwpunit_to_px(common.margin.bottom as i32, self.dpi);

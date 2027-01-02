@@ -190,6 +190,7 @@ impl<T: Noted> Watched<T> {
     }
 
     /// The reader can read each item, so all of them count as read.
+    #[cfg(test)]
     pub(crate) fn all(&self) -> &[T] {
         let range = self.0.as_ptr_range();
         note::<T>(range.start as usize);
@@ -201,10 +202,6 @@ impl<T: Noted> Watched<T> {
     pub(crate) fn len(&self) -> usize {
         note::<T>(self.0.as_ptr_range().end as usize);
         self.0.len()
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.first().is_none()
     }
 
     pub(crate) fn has(&self, index: usize) -> bool {
@@ -227,15 +224,6 @@ impl<T: Noted> Watched<T> {
 
     pub(crate) fn first(&self) -> Option<&T> {
         self.get(0)
-    }
-
-    pub(crate) fn last(&self) -> Option<&T> {
-        note::<T>(self.0.as_ptr_range().end as usize);
-        let last = self.0.last();
-        if let Some(last) = last {
-            note::<T>(std::ptr::from_ref(last) as usize);
-        }
-        last
     }
 
     #[inline]

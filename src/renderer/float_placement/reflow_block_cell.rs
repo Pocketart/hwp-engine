@@ -43,7 +43,6 @@ impl ReflowBlockCellFlow {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ReflowExternalTableFlow {
     pub(crate) parent_frame_height: f64,
-    pub(crate) external_bottom: f64,
     pub(crate) effective_height: f64,
     pub(crate) child_splittable: bool,
 }
@@ -343,12 +342,11 @@ pub(crate) fn reflow_external_table_flow(
     parent_frame_height: f64,
     mut cell_flow: impl FnMut(&Cell) -> Option<ReflowBlockCellFlow>,
 ) -> Option<ReflowExternalTableFlow> {
-    match reflow_external_table_flow_with_storage(
+    match reflow_external_table_flow_with_storage::<crate::storage::Unbounded>(
         table,
         dpi,
         parent_frame_height,
         |cell| Ok(cell_flow(cell)),
-        &crate::storage::Unbounded,
     ) {
         Ok(value) => value,
         Err(never) => match never {},
@@ -359,7 +357,6 @@ pub(crate) fn reflow_external_table_flow_with_storage<S: crate::storage::Storage
     dpi: f64,
     parent_frame_height: f64,
     mut cell_flow: impl FnMut(&Cell) -> Result<Option<ReflowBlockCellFlow>, S::Error>,
-    storage: &S,
 ) -> Result<Option<ReflowExternalTableFlow>, S::Error> {
     crate::storage::with_optional(|failure| {
         if !supports_reflow_external_table_frame(table)
@@ -416,7 +413,6 @@ pub(crate) fn reflow_external_table_flow_with_storage<S: crate::storage::Storage
             .is_finite()
             .then_some(ReflowExternalTableFlow {
                 parent_frame_height,
-                external_bottom,
                 effective_height: parent_frame_height.max(external_bottom - offset - outside),
                 child_splittable,
             })

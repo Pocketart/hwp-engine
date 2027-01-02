@@ -21,8 +21,7 @@ use super::render_tree::{
 };
 use super::{
     boxed_pua_char_overlap_semantics, clamp_tab_leader_end_x, faux_bold_stroke_width,
-    GradientFillInfo, LineStyle, PathCommand, PatternFillInfo, Renderer, ShapeStyle, StrokeDash,
-    TextStyle,
+    GradientFillInfo, LineStyle, PathCommand, PatternFillInfo, Renderer, ShapeStyle, TextStyle,
 };
 use crate::paint::{PaintOp, TextDecorationKind};
 use crate::renderer::picture_bytes::PictureBytes;
@@ -631,8 +630,6 @@ impl SvgRenderer {
                 });
             }
             PaintOp::TextDecoration {
-                bbox,
-                run,
                 kind,
                 trim_trailing_spaces,
                 ..
@@ -2890,15 +2887,7 @@ impl SvgRenderer {
             if overlap.border_type == 0 {
                 overlap.border_type = pua_overlap_number_border(&chars);
             }
-            self.draw_char_overlap_combined(
-                style,
-                &overlap,
-                &number_str,
-                bbox_x,
-                bbox_y,
-                bbox_w,
-                bbox_h,
-            );
+            self.draw_char_overlap_combined(style, &overlap, &number_str, bbox_x, bbox_y, bbox_h);
             return;
         }
 
@@ -3028,7 +3017,6 @@ impl SvgRenderer {
         number_str: &str,
         bbox_x: f64,
         bbox_y: f64,
-        bbox_w: f64,
         bbox_h: f64,
     ) {
         let font_size = style.effective_font_size();

@@ -1,15 +1,15 @@
 //! 통째 배치가 실패한 뒤 표 분할 기하와 예약을 준비한다.
 
 use crate::renderer::typeset::{
-    cell_unit_row_is_atomic_here, controls, hwpunit_to_px,
-    hwpx_stored_tac_table_starts_at_page_top, is_para_topbottom_float, is_synthetic_line_seg,
-    is_two_row_picture_caption_rowbreak_table, line_seg_visible_bounds_px,
-    native_hwp5_rowbreak_host_precedes_first_fragment, native_terminal_child_host_line_spacing,
-    none_table_is_atomic_here, notes, para_has_non_whitespace_text, para_has_visible_text,
-    paragraph, partial_rowbreak_fragment_spacing_px, rowbreak_table_has_internal_saved_vpos_reset,
-    stored_square_picture_has_adjacent_text, table, BlockTableContinuationContext,
-    BlockTableContinuationPreparedState, BlockTableContinuationSource, CaptionDirection, Control,
-    PageItem, TypesetEngine, TypesetState, MIN_TOP_KEEP_PX, SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
+    cell_unit_row_is_atomic_here, hwpunit_to_px, hwpx_stored_tac_table_starts_at_page_top,
+    is_para_topbottom_float, is_synthetic_line_seg, is_two_row_picture_caption_rowbreak_table,
+    line_seg_visible_bounds_px, native_hwp5_rowbreak_host_precedes_first_fragment,
+    native_terminal_child_host_line_spacing, none_table_is_atomic_here,
+    para_has_non_whitespace_text, para_has_visible_text, partial_rowbreak_fragment_spacing_px,
+    rowbreak_table_has_internal_saved_vpos_reset, stored_square_picture_has_adjacent_text, table,
+    BlockTableContinuationContext, BlockTableContinuationPreparedState,
+    BlockTableContinuationSource, CaptionDirection, Control, PageItem, TypesetEngine, TypesetState,
+    MIN_TOP_KEEP_PX, SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
 };
 use crate::renderer::watched::Body;
 
@@ -92,7 +92,7 @@ impl TypesetEngine {
             next_starts_new_page,
             next_rewinds_after_table,
             host_spacing_total,
-            mut table_total,
+            table_total,
             stored_ordinary_rowbreak_rewind_uses_actual_footnote_boundary,
             mut available,
             declared_object_total,
@@ -1257,19 +1257,6 @@ impl TypesetEngine {
         // 우선한다. `table_total`은 첫 fragment의 host/row/caption fit overhead를
         // 이미 포함하므로, 이 경계 안에 들어오는지 한 번 계산해 뒤의 두 defer
         // gate에서 같은 계약으로 사용한다.
-        // [#3674 진단] 분할 경로 도달 브래킷 — 동작 불변.
-        if crate::diagnostics::env::var("RHWP_DIAG_SPLITSCAN").is_ok() {
-            eprintln!(
-                "DIAG_PRESPLIT pi={} sec={} remaining={:.1} unit_h={:.1} blk=({},{},{:.1}) items={}",
-                para_idx, st.section_index,
-                remaining_on_page_for_first_unit,
-                split_unit_h,
-                first_block_start,
-                first_block_end,
-                first_block_h,
-                st.current_items.len(),
-            );
-        }
         let native_picture_caption_fits_actual_footnote_boundary =
             st.profile.hwp5_stored_pagination_layout()
                 && !table.common.treat_as_char
@@ -1618,19 +1605,6 @@ impl TypesetEngine {
             let multirow_clean_defer = multirow_clean_defer
                 && !native_picture_caption_fits_actual_footnote
                 && !source_owned_atomic_first_fragment;
-            // [#2097 진단] 첫 행 이월 결정 입력 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                    "DIAG_SCAN FIRSTROW_DEFER? pi={} remaining={:.1} unit_h={:.1} min_content={:.1} splittable={} force={} clean_defer={}",
-                    para_idx,
-                    remaining_on_page_for_first_unit,
-                    split_unit_h,
-                    min_content,
-                    first_row_splittable,
-                    first_row_force_splittable,
-                    multirow_clean_defer
-                );
-            }
             if keep_oversized_cell
                 || stored_page_top_tac_table
                 || (!first_row_splittable && !first_row_force_splittable)

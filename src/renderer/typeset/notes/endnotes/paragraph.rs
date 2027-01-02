@@ -1,14 +1,12 @@
 //! 미주 내부 문단 흐름 조정. 준비·조회·상태 반영의 기존 순서를 보존한다.
 
 use crate::renderer::typeset::notes::endnotes::content::prepend_endnote_marker_text;
-use crate::renderer::typeset::notes::endnotes::debug::debug_print_endnote_line_segments;
 use crate::renderer::typeset::notes::endnotes::measure::{
     endnote_column_starts_at_stored_break, EndnoteRenderInkFit,
 };
 use crate::renderer::typeset::notes::endnotes::profile::{
-    en_ssot_debug, en_ssot_level, endnote_between_notes_margin,
-    endnote_has_absorbed_between_notes_gap, endnote_has_visible_separator,
-    endnote_separator_below_margin, EnSsotLevel, EndnoteFlowProfile,
+    endnote_between_notes_margin, endnote_has_absorbed_between_notes_gap,
+    endnote_has_visible_separator, endnote_separator_below_margin, EndnoteFlowProfile,
     ENDNOTE_BETWEEN_NOTES_BASE_FLOW_HU,
 };
 use crate::renderer::typeset::notes::endnotes::types::{
@@ -22,8 +20,8 @@ use crate::renderer::typeset::{
     page_item_para_index, para_has_non_tac_picture_or_shape,
     para_has_treat_as_char_picture_or_shape, para_has_visible_text,
     para_has_visible_text_or_equation, para_is_treat_as_char_picture_only,
-    paragraph_by_global_index, ComposedParagraph, EndnoteParaSource, EndnoteRef, FootnoteShape,
-    MeasuredTable, PageDef, PageItem, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
+    paragraph_by_global_index, EndnoteParaSource, EndnoteRef, FootnoteShape, MeasuredTable,
+    PageDef, PageItem, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
     ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX,
 };
 
@@ -44,9 +42,7 @@ impl TypesetEngine {
         &self,
         st: &mut TypesetState,
         paragraphs: &[Paragraph],
-        composed: &[ComposedParagraph],
         styles: &ResolvedStyleSet,
-        section_index: usize,
         page_def: &PageDef,
         measured_tables: &[MeasuredTable],
         endnote_shape: Option<&FootnoteShape>,
@@ -177,17 +173,6 @@ impl TypesetEngine {
                 st.advance_column_or_new_page();
                 prev_en_bottom_vpos = None;
                 prev_en_content_bottom_vpos = None;
-            }
-            if crate::diagnostics::env::var("RHWP_ENDNOTE_LINE_DEBUG").is_ok() {
-                debug_print_endnote_line_segments(
-                    en_ref.number,
-                    ep_idx,
-                    en_para,
-                    &composed,
-                    &fmt,
-                    self.dpi,
-                    endnote_start,
-                );
             }
             if compact_endnote_separator_profile
                 && st.col_count > 1
@@ -625,9 +610,6 @@ impl TypesetEngine {
             let absorbed_between_notes_gap = endnote_flow_profile
                 .map(|profile| profile.absorbed_between_notes_gap)
                 .unwrap_or(false);
-            let visible_non_default_compact_between_gap = endnote_flow_profile
-                .map(EndnoteFlowProfile::visible_non_default_compact_between_notes)
-                .unwrap_or(false);
             let visible_large_between_notes_gap = endnote_flow_profile
                 .map(EndnoteFlowProfile::visible_large_between_notes)
                 .unwrap_or(false);
@@ -737,28 +719,6 @@ impl TypesetEngine {
                                 <= available + ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX + 8.0
                         })
                         .unwrap_or(false);
-            let visible_separator_new_note_title_tail_fits_for_a2 =
-                compact_endnote_separator_profile
-                    && visible_non_default_compact_between_gap
-                    && ep_idx == 0
-                    && emitted_endnote_count > 0
-                    && en_ref.number > 0
-                    && fmt.line_heights.len() == 1
-                    && !local_vpos_rewind
-                    && !internal_vpos_rewind
-                    && st.current_column + 1 < st.col_count
-                    && st.current_height > available * 0.88
-                    && st.current_height < available
-                    && new_endnote_between_notes_px
-                        .map(|gap| {
-                            st.current_height + fmt.line_advance(0) + gap
-                                <= available + ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX + 2.0
-                        })
-                        .unwrap_or_else(|| {
-                            st.current_height + fmt.line_advance(0)
-                                <= available + ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX + 2.0
-                        })
-                    && endnote_has_visible_payload;
             let min_vpos_rewind_height = en_para
                 .line_segs
                 .first()
@@ -801,8 +761,6 @@ impl TypesetEngine {
             // [Task #1363] SSOT: layout 이 순차 format 으로 렌더하는 점유 높이.
             // Divergence A(내부 vpos rewind) 이전의 ground truth.
             let line_advances_sum = fmt.line_advances_sum(0..fmt.line_heights.len());
-            let ssot_level = en_ssot_level();
-            let ssot_debug = en_ssot_debug();
 
             // 앞/현재/뒤 저장 줄이 그림 띠를 정확히 닫는 경우만 호스트 한 줄을
             // 별도 예약하지 않는다. 상대 프레임의 끝을 fit과 실제 누적에 공유한다.
@@ -840,7 +798,6 @@ impl TypesetEngine {
                 .unwrap_or(0.0);
             let (raw_en_fit, _) = self.compute_endnote_metrics(
                 prev_en_bottom_vpos,
-                false,
                 &mut current_endnote_had_inline_object_vpos_overestimate,
                 EnMetricsVars {
                     available,
@@ -850,7 +807,6 @@ impl TypesetEngine {
                     current_column_has_tac_picture_only,
                     current_height_for_metrics,
                     dpi,
-                    en_para_idx,
                     h4f,
                     has_treat_as_char_picture_shape,
                     has_visible_endnote_separator,
@@ -870,8 +826,6 @@ impl TypesetEngine {
                         0.0
                     },
                     no_separator_new_note_head_fits_current_column,
-                    ssot_debug,
-                    ssot_level,
                     this_bottom_offset,
                     this_first_offset,
                     tot,
@@ -894,7 +848,6 @@ impl TypesetEngine {
             let fit_item_count = st.current_items.len();
             let initial_fit::InitialFitResult {
                 remaining_height,
-                a2_overflow_with_para,
                 page_offcanvas_with_para,
                 no_separator_visible_multiline_tail_fits_with_bleed,
                 next_endnote_title_fit_height,
@@ -926,12 +879,9 @@ impl TypesetEngine {
                 this_first_offset,
                 this_content_bottom_offset,
                 non_tac_object_height,
-                ssot_level,
-                col_count,
                 available,
                 en_col_w,
                 dpi,
-                line_advances_sum,
                 total_advance_fit,
                 en_fit,
                 compact_endnote_separator_profile,
@@ -950,20 +900,6 @@ impl TypesetEngine {
             });
             if let Some(split) = local_rewind_prefix_split {
                 split_endnote_to_fit = Some(split);
-            }
-            if ssot_level >= EnSsotLevel::A2
-                && a2_overflow_with_para == Some(true)
-                && split_endnote_to_fit.is_none()
-                && reflowed_fit != Some(reflow_fit::ReflowedEndnoteFit::Whole)
-                && !visible_compact_sequential_tail_fits_current_column
-                && !visible_separator_new_note_title_tail_fits_for_a2
-                && !st.current_items.is_empty()
-                && st.current_height > available * 0.5
-                && !local_vpos_rewind
-                && !internal_vpos_rewind
-            {
-                st.advance_column_or_new_page();
-                prev_en_bottom_vpos = None;
             }
             // [#5886] HWPX 문단-사이 되감김 이후 순차 적층이 용지 밖이면
             // 단/쪽을 넘긴다. 같은 문서 .hwp 는 이미 넘긴다. 분할 가능한
@@ -1177,11 +1113,9 @@ impl TypesetEngine {
                 en_para_idx,
                 this_first_offset,
                 this_bottom_offset,
-                col_count,
                 split_endnote_to_fit,
                 available,
                 en_col_w,
-                dpi,
                 h4f,
                 en_fit,
                 endnote_has_vpos_rewind,
@@ -1391,7 +1325,6 @@ impl TypesetEngine {
                 internal_rewind_split,
                 new_endnote_between_notes_px,
                 non_tac_object_height,
-                col_count,
                 split_endnote_to_fit,
                 large_between_last_column_visual_split,
                 large_between_last_column_flow_tail_split,
@@ -1399,7 +1332,6 @@ impl TypesetEngine {
                 en_col_w,
                 dpi,
                 h4f,
-                line_advances_sum,
                 total_advance_fit,
                 en_fit,
                 endnote_boundary_gap_extra_px,
@@ -1607,11 +1539,9 @@ impl TypesetEngine {
                 emitted_endnote_count,
                 this_first_offset,
                 new_endnote_between_notes_px,
-                col_count,
                 split_endnote_to_fit,
                 available,
                 en_col_w,
-                dpi,
                 total_advance_fit,
                 en_fit,
                 new_endnote_advance_threshold,
@@ -1761,31 +1691,6 @@ impl TypesetEngine {
                 prev_en_bottom_vpos = None;
                 prev_en_content_bottom_vpos = None;
             }
-            let tac_picture_rewind_height = if st.col_count > 1
-                && local_vpos_rewind
-                && !local_vpos_rewind_crosses_prev_content
-                && para_is_treat_as_char_picture_only(en_para)
-            {
-                st.current_items
-                    .iter()
-                    .filter_map(page_item_para_index)
-                    .find_map(|pi| {
-                        paragraph_by_global_index(
-                            crate::renderer::watched::Body::new(paragraphs),
-                            &st.endnote_paragraphs,
-                            pi,
-                        )
-                        .and_then(|p| p.line_segs.first())
-                        .map(|s| s.vertical_pos)
-                    })
-                    .and_then(|base_vpos| {
-                        this_first_offset.map(|first_vpos| {
-                            hwpunit_to_px((first_vpos - base_vpos).max(0), self.dpi)
-                        })
-                    })
-            } else {
-                None
-            };
             // [#6574] 렌더 경로로 그린 글줄이 단 하단을 넘으면 그 문단은 현재 단에
             // 들어가지 않는다. 위 판정들은 누계(`current_height`)로 정하는데, 누계는 미주
             // 사이 간격 등을 렌더와 다르게 실어 글줄을 단 아래로 흘린다. 같은 단 항목을
@@ -1824,7 +1729,6 @@ impl TypesetEngine {
             // advance 후 재평가 — 새 단 첫 미주는 prev=None → 자체 높이.
             let (_, mut en_advance) = self.compute_endnote_metrics(
                 prev_en_bottom_vpos,
-                true,
                 &mut current_endnote_had_inline_object_vpos_overestimate,
                 EnMetricsVars {
                     available,
@@ -1834,7 +1738,6 @@ impl TypesetEngine {
                     current_column_has_tac_picture_only,
                     current_height_for_metrics,
                     dpi,
-                    en_para_idx,
                     h4f,
                     has_treat_as_char_picture_shape,
                     has_visible_endnote_separator,
@@ -1854,8 +1757,6 @@ impl TypesetEngine {
                         0.0
                     },
                     no_separator_new_note_head_fits_current_column,
-                    ssot_debug,
-                    ssot_level,
                     this_bottom_offset,
                     this_first_offset,
                     tot,
@@ -2151,25 +2052,12 @@ impl TypesetEngine {
                 st,
                 &fmt,
                 en_para,
-                paragraphs,
-                styles,
                 split_candidate,
                 en_para_idx,
                 en_advance,
-                en_col_w,
-                available,
-                col_count,
-                compact_between_notes_gap,
-                compact_endnote_separator_profile,
                 endnote_has_text_or_equation,
-                has_visible_endnote_separator,
-                large_separator_block,
-                line_advances_sum,
                 non_tac_object_height,
                 pre_emit_tail_before_non_tac_object_advance,
-                ssot_debug,
-                ssot_level,
-                tac_picture_rewind_height,
             ) {
                 split_endnote_emitted = true;
             }

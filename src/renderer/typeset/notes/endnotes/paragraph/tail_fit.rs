@@ -36,7 +36,6 @@ pub(super) struct TailFitInput<'a> {
     pub(super) internal_rewind_split: Option<usize>,
     pub(super) new_endnote_between_notes_px: Option<f64>,
     pub(super) non_tac_object_height: Option<f64>,
-    pub(super) col_count: u16,
     pub(super) split_endnote_to_fit: Option<usize>,
     pub(super) large_between_last_column_visual_split: Option<usize>,
     pub(super) large_between_last_column_flow_tail_split: Option<usize>,
@@ -44,7 +43,6 @@ pub(super) struct TailFitInput<'a> {
     pub(super) en_col_w: f64,
     pub(super) dpi: f64,
     pub(super) h4f: f64,
-    pub(super) line_advances_sum: f64,
     pub(super) total_advance_fit: f64,
     pub(super) en_fit: f64,
     pub(super) endnote_boundary_gap_extra_px: f64,
@@ -128,7 +126,6 @@ impl TypesetEngine {
             internal_rewind_split,
             new_endnote_between_notes_px,
             non_tac_object_height,
-            col_count,
             split_endnote_to_fit,
             large_between_last_column_visual_split,
             large_between_last_column_flow_tail_split,
@@ -136,7 +133,6 @@ impl TypesetEngine {
             en_col_w,
             dpi,
             h4f,
-            line_advances_sum,
             total_advance_fit,
             en_fit,
             endnote_boundary_gap_extra_px,
@@ -178,6 +174,7 @@ impl TypesetEngine {
             large_between_question_title_head_fits_flow,
             large_between_question_lead_group_render_outside,
             zero_between_large_separator_last_column_title_orphan,
+            ..
         } = input;
         let allow_large_between_question_title_tail = !default_between_notes_gap
             && ep_idx == 0
@@ -369,7 +366,6 @@ impl TypesetEngine {
         let zero_question_intro_tail_before_rewind_fits = self
             .judge_zero_question_intro_tail_before_rewind_fits(
                 st,
-                paragraphs,
                 &fmt,
                 en_para,
                 en_ctrl,
@@ -388,7 +384,6 @@ impl TypesetEngine {
             );
         let zero_between_large_separator_tail_group_fits = self
             .judge_zero_between_large_separator_tail_group_fits(
-                zero_between_large_separator_margin,
                 st,
                 &fmt,
                 en_para,

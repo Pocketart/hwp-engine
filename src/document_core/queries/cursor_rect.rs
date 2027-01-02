@@ -6922,7 +6922,6 @@ impl DocumentCore {
             char_positions: Vec<f64>,
             bbox_x: f64,
             bbox_y: f64,
-            bbox_h: f64,
             baseline: f64,
             font_size: f64,
         }
@@ -6943,7 +6942,6 @@ impl DocumentCore {
                             char_positions: positions,
                             bbox_x: node.bbox.x,
                             bbox_y: node.bbox.y,
-                            bbox_h: node.bbox.height,
                             baseline: tr.baseline,
                             font_size: tr.style.font_size,
                         });

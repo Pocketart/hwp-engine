@@ -1922,7 +1922,6 @@ struct PaginationSourceContext {
     source_uses_inline_field_reset: bool,
     saved_vertical_ladder: bool,
     hwp3_converted_missing_lineseg: bool,
-    stored_geometry_policy: crate::model::provenance::StoredGeometryPolicy,
     stored_body_layout: bool,
 }
 crate::storage::clone_copy!(PaginationSourceContext);
@@ -1936,7 +1935,6 @@ impl PaginationSourceContext {
                 || hwp3_converted_missing_lineseg,
             hwp3_converted_missing_lineseg,
             saved_vertical_ladder: profile.saved_vertical_ladder(),
-            stored_geometry_policy: profile.stored_geometry_policy(),
             stored_body_layout: !profile.session_edited()
                 && (profile.hwp5_stored_pagination_layout() || profile.hwpx_stored_layout()),
         }
@@ -1947,7 +1945,6 @@ impl PaginationSourceContext {
             source_uses_inline_field_reset: is_hwp3_variant,
             saved_vertical_ladder: !is_hwp3_variant,
             hwp3_converted_missing_lineseg: is_hwp3_variant,
-            stored_geometry_policy: is_hwp3_variant.into(),
             stored_body_layout: false,
         }
     }

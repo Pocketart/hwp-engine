@@ -1,7 +1,5 @@
 //! Bounded ordered NDJSON stream runtime shared by batch queries and commands.
 
-use std::io::Write as _;
-
 use crate::cli::commands::batch_convert::verdict_differs;
 use crate::{EXIT_OK, EXIT_RUNTIME};
 

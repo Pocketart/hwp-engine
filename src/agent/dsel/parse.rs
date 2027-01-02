@@ -22,7 +22,7 @@ use super::ast::{
 };
 use super::error::SelectorError;
 use super::glob::Glob;
-use super::lex::{lex, Lexed};
+use super::lex::lex;
 use super::token::{Tok, Token};
 
 /// 선택자 원문 최대 길이(문자).
@@ -588,22 +588,6 @@ fn cmp_op(tok: &Tok) -> CmpOp {
         Tok::Glob => CmpOp::Glob,
         other => unreachable!("비교 연산자가 아닌 {other:?} 로 호출됐다"),
     }
-}
-
-/// 렉싱 결과를 재사용하는 내부 진입점 — 스키마 산출기가 문법 예시를 검증할 때 쓴다.
-#[allow(dead_code)]
-pub(crate) fn parse_lexed(lexed: &Lexed, source: &str) -> Result<Selector, SelectorError> {
-    let mut parser = Parser {
-        toks: &lexed.tokens,
-        char_len: lexed.char_len,
-        pos: 0,
-        depth: 0,
-    };
-    let paths = parser.parse_paths(source)?;
-    Ok(Selector {
-        paths,
-        source: source.to_string(),
-    })
 }
 
 #[cfg(test)]

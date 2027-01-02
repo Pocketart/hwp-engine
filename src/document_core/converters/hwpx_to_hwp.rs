@@ -2072,16 +2072,6 @@ fn materialize_autonum_fwspace_char_shape_offsets(
     report.autonum_fwspace_char_shape_offsets_materialized += 1;
 }
 
-fn adapt_paragraphs<S: crate::storage::Storage>(
-    paragraphs: &mut [Paragraph],
-    report: &mut AdapterReport,
-    storage: &S,
-) -> Result<(), S::Error> {
-    adapt_paragraphs_with_context(paragraphs, report, ParagraphContext::Body, storage)?;
-
-    Ok(())
-}
-
 fn adapt_paragraphs_with_context<S: crate::storage::Storage>(
     paragraphs: &mut [Paragraph],
     report: &mut AdapterReport,
@@ -2533,6 +2523,7 @@ fn adapt_equation(eq: &mut crate::model::control::Equation, report: &mut Adapter
     }
 }
 
+#[cfg(test)]
 fn adapt_shape<S: crate::storage::Storage>(
     shape: &mut ShapeObject,
     report: &mut AdapterReport,
@@ -2790,6 +2781,7 @@ fn build_table_layout_ctrl_data<S: crate::storage::Storage>(
     storage.binary(&AdapterPayload::TableLayout)
 }
 
+#[cfg(test)]
 fn adapt_table<S: crate::storage::Storage>(
     table: &mut Table,
     report: &mut AdapterReport,

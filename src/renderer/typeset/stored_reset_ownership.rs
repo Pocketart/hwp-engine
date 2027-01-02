@@ -138,26 +138,6 @@ pub(super) fn closed_float_reset_is_stale(
         (profile.hwp5_origin_hwpx() && !profile.session_edited() && source_frame_base == Some(0))
             .then(|| inspect(paragraphs, para_index, current_items, current_height, dpi))
             .flatten();
-    if crate::diagnostics::env::var("RHWP_DIAG_RESET_OWNER")
-        .is_ok_and(|filter| filter == "all" || filter.parse().ok() == Some(para_index))
-    {
-        let source = |index: usize| {
-            paragraphs.get(index).map(|paragraph| {
-                (
-                    paragraph.line_segs.first(),
-                    paragraph.layout_stored_first_origin,
-                    paragraph
-                        .source_line_seg_vertical_pos
-                        .as_ref()
-                        .map(Vec::len),
-                    paragraph.controls.len(),
-                    paragraph.text.is_empty(),
-                    paragraph.column_type,
-                )
-            })
-        };
-        eprintln!("RESET_OWNER pi={para_index} origin={} base={source_frame_base:?} current={current_height} certificate={certificate:?} host={:?} guide={:?} tail={:?}", profile.hwp5_origin_hwpx(), source(para_index.saturating_sub(2)), source(para_index.saturating_sub(1)), &current_items[current_items.len().saturating_sub(3)..]);
-    }
     certificate == Some(true)
 }
 

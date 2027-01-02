@@ -167,7 +167,6 @@ impl InlineTextAdvance {
                 false,
                 false,
                 false,
-                false,
                 end - start,
                 self.width(start, end),
                 available,

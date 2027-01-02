@@ -2017,7 +2017,6 @@ fn test_numbering_state_promote_recalculation() {
 
 #[test]
 fn test_numbering_state_different_numbering_id_resets() {
-    use crate::model::paragraph::NumberingRestart;
     // para-head-num-2.hwp 패턴 재현:
     // id=3: 가(1), 나(2) → id=2: 가(1, 리셋) → id=3: 다(3, 복원) → id=4: 1(1) → id=4: 2(2)
     let mut state = NumberingState::default();
@@ -2699,7 +2698,6 @@ fn master_page_controls_sort_by_render_layer_z_order() {
         &mut tree,
         Some(&master_page),
         &layout,
-        &[],
         &ResolvedStyleSet::default(),
         &[],
         0,
@@ -2835,7 +2833,6 @@ fn render_tree_with_master_page_control(control: Control) -> PageRenderTree {
         &mut tree,
         Some(&master_page),
         &layout,
-        &[],
         &ResolvedStyleSet::default(),
         &[],
         0,

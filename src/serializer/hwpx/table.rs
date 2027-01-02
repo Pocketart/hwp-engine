@@ -28,11 +28,9 @@ use super::section::{
     build_secpr_run_with_storage, render_hp_p_open_with_storage,
     render_paragraph_parts_with_storage,
 };
-use super::shape::color_to_hex_with_storage;
 use super::utils::{
     empty_tag_with_storage, end_tag_with_storage, start_tag_attrs_with_storage,
-    start_tag_with_storage, text_with_storage, write_xml_decl_with_storage, xml_error,
-    xml_escape_with_storage, xml_value,
+    start_tag_with_storage, xml_error, xml_value,
 };
 use std::io::Write;
 
@@ -44,11 +42,8 @@ use crate::model::shape::{
 use crate::model::table::{Cell, Table, TablePageBreak, VerticalAlign};
 
 use super::context::SerializeContext;
-use super::section::{
-    build_secpr_run, first_run_char_shape_id, render_hp_p_open, render_paragraph_parts,
-};
+use super::section::first_run_char_shape_id;
 use super::shape::numbering_type_str;
-use super::utils::{empty_tag, end_tag, start_tag, start_tag_attrs};
 use super::SerializeError;
 
 /// `<hp:tbl>` 직렬화.
@@ -172,10 +167,6 @@ where
     Ok(())
 }
 
-fn write_sz<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_sz_with_storage(w, c, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_sz_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     c: &CommonObjAttr,
@@ -228,10 +219,6 @@ fn height_criterion_str(c: SizeCriterion) -> &'static str {
     }
 }
 
-fn write_pos<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_pos_with_storage(w, c, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_pos_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     c: &CommonObjAttr,
@@ -275,10 +262,6 @@ where
     )
 }
 
-fn write_out_margin<W: Write>(w: &mut Writer<W>, t: &Table) -> Result<(), SerializeError> {
-    write_out_margin_with_storage(w, t, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_out_margin_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     t: &Table,
@@ -304,10 +287,6 @@ where
     )
 }
 
-fn write_in_margin<W: Write>(w: &mut Writer<W>, t: &Table) -> Result<(), SerializeError> {
-    write_in_margin_with_storage(w, t, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_in_margin_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     t: &Table,
@@ -331,15 +310,6 @@ where
         ],
         storage,
     )
-}
-
-/// `<hp:cellzoneList>` + `<hp:cellzone>` 자식들. 셀 영역(범위) 단위 테두리/배경
-/// 오버레이. `table.zones` 가 비어 있으면 원본에 없었던 것이므로 미방출.
-/// 속성 순서는 OWPML 관찰 순서: startRowAddr, startColAddr, endRowAddr,
-/// endColAddr, borderFillIDRef. borderFillIDRef 는 셀과 동일하게 raw 값(오프셋
-/// 없음)으로 쓴다 (parser `parse_u16`, 헤더 borderFill id 와 1:1).
-fn write_cellzone_list<W: Write>(w: &mut Writer<W>, t: &Table) -> Result<(), SerializeError> {
-    write_cellzone_list_with_storage(w, t, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_cellzone_list_with_storage<W: Write, S: crate::storage::Storage>(
@@ -374,14 +344,6 @@ where
         )?;
     }
     end_tag_with_storage(w, "hp:cellzoneList", storage)
-}
-
-fn write_cell<W: Write>(
-    w: &mut Writer<W>,
-    cell: &Cell,
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_cell_with_storage(w, cell, ctx, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_cell_with_storage<W: Write, S: crate::storage::Storage>(
@@ -427,14 +389,6 @@ where
     Ok(())
 }
 
-fn write_sub_list<W: Write>(
-    w: &mut Writer<W>,
-    cell: &Cell,
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_sub_list_with_storage(w, cell, ctx, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_sub_list_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     cell: &Cell,
@@ -476,30 +430,6 @@ where
 
     end_tag_with_storage(w, "hp:subList", storage)?;
     Ok(())
-}
-
-/// subList 내부 문단 시퀀스 방출 — 셀(#1379)과 표 캡션(#1387)이 공유.
-///
-/// 본문과 동일한 공유 직렬화 경로(render_paragraph_parts)로 컨트롤 슬롯(표 재귀
-/// 포함) 방출 + run 분할 + lineseg IR 보존/fallback (#1379 2단계).
-/// sub_list_depth: subList 경로 한정 colPr 인라인 방출 스코프 (#1379 3단계).
-///
-/// [#5873] 셀 안 문단이 구역 나누기(`SectionDef`)를 들고 있으면 `hp:secPr` 도 낸다.
-/// `render_runs` 는 `SectionDef` 슬롯을 hidden 처리해 XML 을 내지 않고, 본문 최상위
-/// 문단만 #4056 이 `write_section` 루프에서 보완해 왔다. subList 에는 그 보완이 없어
-/// 셀 안 구역이 통째로 사라졌다 — 뒤따르는 `hp:colPr` 만 남는다.
-///
-/// 코퍼스 HWP5 6,491문서 전수(레코드 단위): BodyText 스트림 수보다 `secd` 가 많은 문서
-/// 3건이고 그 **17개 전부 표 셀 안(level 3)** 이다. 그중 06874 는 `secd` 15개를 잃어
-/// 한글이 `부록 4-④` 문단부터 문서 끝까지 폐기했다(204→159쪽, −57,525자).
-/// 한글 2022 오라클 주입 검정: 그 자리 **한 곳에만** `secPr` 를 되살리면 쪽수·글자수가
-/// 원본과 정확히 같아지고 컨트롤 인구조사(`atno:6`·`fn:6`·`tbl:113`·`gso:41`)도 일치한다.
-fn write_sub_list_paragraphs<W: Write>(
-    w: &mut Writer<W>,
-    paragraphs: &[crate::model::paragraph::Paragraph],
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_sub_list_paragraphs_with_storage(w, paragraphs, ctx, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_sub_list_paragraphs_with_storage<W: Write, S: crate::storage::Storage>(
@@ -558,21 +488,6 @@ where
     })();
     ctx.sub_list_depth = depth;
     result
-}
-
-/// `<hp:caption>` 직렬화 (#1387) — 자식 순서상 outMargin 과 inMargin 사이 (모듈 doc).
-///
-/// 속성 순서는 한컴 실물(ta-pic-001-r) 기준: side, fullSz, width, gap, lastWidth.
-/// 캡션 subList 의 lineWrap/textDirection 은 파서가 적재하지 않으며 samples/hwpx 전수
-/// 17건 동일(lineWrap=BREAK textDirection=HORIZONTAL — 1단계 측정) — 실물 고정값 방출.
-/// vertAlign 은 IR(`caption.vert_align`, table_ops.rs 편집 경로 존재)을 실제로 반영한다(#3035).
-/// 그림/도형/묶음 캡션(#1403)도 동일 경로를 공유한다 (pub(super)).
-pub(super) fn write_caption<W: Write>(
-    w: &mut Writer<W>,
-    caption: &crate::model::shape::Caption,
-    ctx: &mut SerializeContext,
-) -> Result<(), SerializeError> {
-    write_caption_with_storage(w, caption, ctx, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_caption_with_storage<W: Write, S: crate::storage::Storage>(
@@ -636,10 +551,6 @@ where
     Ok(())
 }
 
-fn write_cell_addr<W: Write>(w: &mut Writer<W>, cell: &Cell) -> Result<(), SerializeError> {
-    write_cell_addr_with_storage(w, cell, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_cell_addr_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     cell: &Cell,
@@ -656,10 +567,6 @@ where
         &[("colAddr", &col), ("rowAddr", &row)],
         storage,
     )
-}
-
-fn write_cell_span<W: Write>(w: &mut Writer<W>, cell: &Cell) -> Result<(), SerializeError> {
-    write_cell_span_with_storage(w, cell, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_cell_span_with_storage<W: Write, S: crate::storage::Storage>(
@@ -680,10 +587,6 @@ where
     )
 }
 
-fn write_cell_sz<W: Write>(w: &mut Writer<W>, cell: &Cell) -> Result<(), SerializeError> {
-    write_cell_sz_with_storage(w, cell, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_cell_sz_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     cell: &Cell,
@@ -700,10 +603,6 @@ where
         &[("width", &w_s), ("height", &h_s)],
         storage,
     )
-}
-
-fn write_cell_margin<W: Write>(w: &mut Writer<W>, cell: &Cell) -> Result<(), SerializeError> {
-    write_cell_margin_with_storage(w, cell, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_cell_margin_with_storage<W: Write, S: crate::storage::Storage>(

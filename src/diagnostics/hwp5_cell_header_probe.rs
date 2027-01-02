@@ -19,6 +19,7 @@ use crate::parser::tags;
 use crate::serializer::mini_cfb;
 use crate::DocumentCore;
 
+#[cfg(target_arch = "wasm32")]
 const TABLE_CTRL_ID: u32 = 0x7462_6c20;
 const ORG_TABLE_ROWS: u16 = 10;
 const ORG_TABLE_COLS: u16 = 65;
@@ -102,8 +103,6 @@ struct RecordMeta {
 
 #[derive(Debug, Clone)]
 struct TableBlock {
-    table_index: usize,
-    host_para_index: Option<usize>,
     start: usize,
     end: usize,
     rows: u16,
@@ -600,8 +599,6 @@ fn table_blocks(records: &[RecordMeta], raw: &[u8]) -> Vec<TableBlock> {
         }
 
         blocks.push(TableBlock {
-            table_index: index,
-            host_para_index: find_host_para_index(records, index),
             start: index,
             end,
             rows,
@@ -609,34 +606,6 @@ fn table_blocks(records: &[RecordMeta], raw: &[u8]) -> Vec<TableBlock> {
         });
     }
     blocks
-}
-
-fn find_host_para_index(records: &[RecordMeta], table_index: usize) -> Option<usize> {
-    let table_level = records.get(table_index)?.level;
-    let ctrl_level = table_level.checked_sub(1)?;
-    let mut ctrl_index = None;
-    for index in (0..table_index).rev() {
-        let record = &records[index];
-        if record.level < ctrl_level {
-            break;
-        }
-        if record.level == ctrl_level && record.tag == tags::HWPTAG_CTRL_HEADER {
-            ctrl_index = Some(index);
-            break;
-        }
-    }
-    let ctrl_index = ctrl_index?;
-    let host_level = ctrl_level.checked_sub(1)?;
-    for index in (0..ctrl_index).rev() {
-        let record = &records[index];
-        if record.level < host_level {
-            break;
-        }
-        if record.level == host_level && record.tag == tags::HWPTAG_PARA_HEADER {
-            return Some(index);
-        }
-    }
-    None
 }
 
 fn table_rows_cols(payload: &[u8]) -> Option<(u16, u16)> {

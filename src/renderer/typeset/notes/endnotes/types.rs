@@ -1,7 +1,5 @@
 //! 미주 호출별 입력·캐리. 페이지 상태와 별도로 소유한다.
 
-use crate::renderer::typeset::notes::endnotes::profile::EnSsotLevel;
-
 /// [#2064] `compute_endnote_metrics` 의 호출-시점 입력 묶음 — 라운드 5 클로저의 캡처를
 /// 명시화한 것 (두 호출부 사이 값 변화를 보존하기 위해 호출부마다 신선하게 구성).
 #[derive(Clone, Copy)]
@@ -13,7 +11,6 @@ pub(in crate::renderer::typeset) struct EnMetricsVars {
     pub(in crate::renderer::typeset) current_column_has_tac_picture_only: bool,
     pub(in crate::renderer::typeset) current_height_for_metrics: f64,
     pub(in crate::renderer::typeset) dpi: f64,
-    pub(in crate::renderer::typeset) en_para_idx: usize,
     pub(in crate::renderer::typeset) h4f: f64,
     pub(in crate::renderer::typeset) has_treat_as_char_picture_shape: bool,
     pub(in crate::renderer::typeset) has_visible_endnote_separator: bool,
@@ -27,8 +24,6 @@ pub(in crate::renderer::typeset) struct EnMetricsVars {
     pub(in crate::renderer::typeset) new_endnote_between_notes_px: Option<f64>,
     pub(in crate::renderer::typeset) reserved_tail_spacing_px: f64,
     pub(in crate::renderer::typeset) no_separator_new_note_head_fits_current_column: bool,
-    pub(in crate::renderer::typeset) ssot_debug: bool,
-    pub(in crate::renderer::typeset) ssot_level: EnSsotLevel,
     pub(in crate::renderer::typeset) this_bottom_offset: Option<i32>,
     pub(in crate::renderer::typeset) this_first_offset: Option<i32>,
     pub(in crate::renderer::typeset) tot: f64,
@@ -70,5 +65,4 @@ pub(in crate::renderer::typeset) struct EndnotePrepCarry {
     pub(in crate::renderer::typeset) prev_en_content_bottom_vpos: Option<i32>,
     pub(in crate::renderer::typeset) prev_endnote_had_vpos_rewind: bool,
     pub(in crate::renderer::typeset) emitted_endnote_separator: bool,
-    pub(in crate::renderer::typeset) current_endnote_had_inline_object_vpos_overestimate: bool,
 }

@@ -9,6 +9,8 @@
 
 use super::byte_writer::{char_to_wchar, ByteWriter};
 pub use super::char_shape::serialize_char_shape;
+
+#[cfg(test)]
 use super::record_writer::write_record;
 
 use crate::model::bin_data::{BinData, BinDataType};
@@ -847,6 +849,7 @@ fn write_serialize_tab_def<W: std::io::Write>(
     Ok(())
 }
 
+#[cfg(test)]
 fn serialize_numbering(numbering: &Numbering) -> Vec<u8> {
     let mut w = ByteWriter::new();
     write_serialize_numbering(numbering, &mut w).expect("Vec binary writer");
@@ -911,6 +914,7 @@ fn write_numbering_level<W: std::io::Write>(
 /// 문단 머리 정보는 12바이트(attr 4 + width_adjust 2 + text_distance 2 +
 /// char_shape_id 4)다. char_shape_id 4바이트를 누락하면 재파싱 시
 /// bullet_char 오프셋이 어긋나 글머리표 문자가 NUL 로 손상된다 (#1793).
+#[cfg(test)]
 fn serialize_bullet(bullet: &Bullet) -> Vec<u8> {
     let mut w = ByteWriter::new();
     write_serialize_bullet(bullet, &mut w).expect("Vec binary writer");
@@ -1097,8 +1101,6 @@ fn write_serialize_style<W: std::io::Write>(
 /// raw_stream 내 레코드 위치 정보
 struct RecordPos {
     tag_id: u16,
-    #[allow(dead_code)]
-    level: u16,
     data_size: u32,
     /// 레코드 헤더 시작 오프셋
     header_offset: usize,
@@ -1142,7 +1144,6 @@ impl Iterator for RecordScanner<'_> {
         self.offset = end;
         Some(RecordPos {
             tag_id: (header & 0x3ff) as u16,
-            level: ((header >> 10) & 0x3ff) as u16,
             data_size: size,
             header_offset: start,
             data_offset,

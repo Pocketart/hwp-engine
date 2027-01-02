@@ -50,17 +50,12 @@ struct HwpxXmlSummary {
 #[derive(Debug, Clone)]
 struct ControlSummary {
     key: String,
-    stream_path: String,
     record_index: usize,
-    level: u16,
     control_name: String,
-    control_id: String,
-    child_count: usize,
     child_tag_counts: BTreeMap<String, usize>,
     child_role_counts: BTreeMap<String, usize>,
     ctrl_header_size: u32,
     ctrl_header_hash: String,
-    scope_path: String,
 }
 
 pub fn run(args: &[String]) -> i32 {
@@ -597,7 +592,6 @@ fn control_summaries(items: &[Hwp5InventoryItem]) -> Vec<ControlSummary> {
             .control_name
             .clone()
             .unwrap_or_else(|| "Unknown".to_string());
-        let control_id = item.control_id.clone().unwrap_or_else(|| "-".to_string());
         let occurrence_key = (item.stream_path.clone(), control_name.clone());
         let seen = occurrence.entry(occurrence_key).or_insert(0);
         let key = format!("{}:{}#{}", item.stream_path, control_name, *seen);
@@ -605,12 +599,10 @@ fn control_summaries(items: &[Hwp5InventoryItem]) -> Vec<ControlSummary> {
 
         let mut child_tag_counts = BTreeMap::new();
         let mut child_role_counts = BTreeMap::new();
-        let mut child_count = 0usize;
         for child in body_items.iter().skip(pos + 1) {
             if child.level <= item.level {
                 break;
             }
-            child_count += 1;
             *child_tag_counts.entry(child.tag_name.clone()).or_insert(0) += 1;
             *child_role_counts
                 .entry(child.tuple_role.clone())
@@ -619,17 +611,12 @@ fn control_summaries(items: &[Hwp5InventoryItem]) -> Vec<ControlSummary> {
 
         summaries.push(ControlSummary {
             key,
-            stream_path: item.stream_path.clone(),
             record_index: item.record_index,
-            level: item.level,
             control_name,
-            control_id,
-            child_count,
             child_tag_counts,
             child_role_counts,
             ctrl_header_size: item.size,
             ctrl_header_hash: short_hash(&item.payload_hash),
-            scope_path: item.scope_path.clone(),
         });
     }
 

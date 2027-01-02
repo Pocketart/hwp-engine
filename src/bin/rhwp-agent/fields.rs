@@ -56,7 +56,3 @@ pub fn run_field_count(args: &[String]) -> i32 {
     }
     EXIT_OK
 }
-
-pub fn run_field_names(args: &[String]) -> i32 {
-    run_fields(args)
-}

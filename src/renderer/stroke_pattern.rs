@@ -43,6 +43,7 @@ pub(crate) fn char_outline_stroke(outline_type: u8) -> Option<(f64, Vec<f64>)> {
 }
 
 impl StrokeDash {
+    #[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
     pub(crate) fn is_absolute_pattern(self) -> bool {
         self.is_hwp_pattern() || matches!(self, Self::Explicit(_))
     }
@@ -110,6 +111,7 @@ impl StrokeDash {
             .collect()
     }
 
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn canvas_width(self, width: f64) -> f64 {
         if self.is_absolute_pattern() && width > 0.0 {
             width

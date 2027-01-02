@@ -350,6 +350,7 @@ pub(crate) fn rejects_regular_bar_style(
 
 /// 독립 Print의 일반 막대가 소유하는 원 HFT 칸이다. 표시 glyph의 hmtx와 구분한다.
 /// 측정과 같은 프로그램·서식 범위에서만 1em 칸 가운데에 잉크를 둔다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn centered_bar_advance_em(
     face: &str,
     bold: bool,

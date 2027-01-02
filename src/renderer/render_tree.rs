@@ -297,14 +297,12 @@ impl RenderNode {
             })
     }
 
-    /// 머리말·꼬리말·바탕쪽 부분 트리를 뺀다. 그 영역 표의 칸 글은 영역 문단 번호를 부모 문단으로
-    /// 가져, 같은 문단·컨트롤 번호의 본문 표 칸과 주소가 겹친다. 본문 칸 캐럿·상자 조회가 쓴다.
-    pub(crate) fn remove_page_areas(&mut self) {
+    /// The children without headers, footers and master pages. The paragraphs there have their own numbers, so a cell there
+    /// can have the address of a cell in the body. A search for a cell of the body uses these children.
+    pub(crate) fn body_children(&self) -> impl Iterator<Item = &RenderNode> {
         self.children
-            .retain(|child| !child.node_type.is_page_area());
-        for child in &mut self.children {
-            child.remove_page_areas();
-        }
+            .iter()
+            .filter(|child| !child.node_type.is_page_area())
     }
 
     pub fn new(id: NodeId, mut node_type: RenderNodeType, bbox: BoundingBox) -> Self {

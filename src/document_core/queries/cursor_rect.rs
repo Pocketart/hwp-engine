@@ -212,7 +212,7 @@ fn find_table_cell_bounds_in_node(
             }
         }
     }
-    for child in &node.children {
+    for child in node.body_children() {
         if let Some(bounds) = find_table_cell_bounds_in_node(child, parent_para, ctrl_idx, c_idx) {
             return Some(bounds);
         }
@@ -343,7 +343,7 @@ fn find_cursor_in_cell_node(
             }
         }
     }
-    for child in &node.children {
+    for child in node.body_children() {
         if let Some(hit) = find_cursor_in_cell_node(
             child,
             paragraph,
@@ -1268,7 +1268,7 @@ impl DocumentCore {
                 if let Some((ci, _ctrl)) = inline_ctrl.or(beyond_ctrl) {
                     // inline_shape_positions에서 Shape 좌표 조회
                     let first_page = pages[0];
-                    let tree = self.build_page_tree(first_page)?;
+                    let tree = self.shared_page_tree_cached(first_page)?;
                     if let Some((sx, sy)) =
                         tree.get_inline_shape_position(section_idx, para_idx, ci, None)
                     {
@@ -1296,7 +1296,7 @@ impl DocumentCore {
 
         // TextRun에서 찾지 못한 경우 (빈 문단 등): 첫 페이지에서 문단 위치 추정
         let first_page = pages[0];
-        let tree = self.build_page_tree(first_page)?;
+        let tree = self.shared_page_tree_cached(first_page)?;
 
         #[derive(Clone, Copy)]
         struct ParaLineHit {
@@ -3230,8 +3230,7 @@ impl DocumentCore {
 
         for &page_num in &pages {
             // 본문 칸이다. 같은 문단·컨트롤 번호의 머리말·꼬리말 표 칸을 잡지 않는다.
-            let mut tree = self.build_page_tree(page_num)?;
-            tree.root.remove_page_areas();
+            let tree = self.shared_page_tree_cached(page_num)?;
             if let Some(hit) = super::transformed_text::cursor(
                 &tree.root,
                 section_idx,
@@ -3282,8 +3281,7 @@ impl DocumentCore {
             .first()
             .copied()
             .unwrap_or(pages[0]);
-        let mut tree = self.build_page_tree(first_page)?;
-        tree.root.remove_page_areas();
+        let tree = self.shared_page_tree_cached(first_page)?;
         let first_page_cell_bounds =
             find_table_cell_bounds_in_node(&tree.root, parent_para_idx, control_idx, cell_idx);
 
@@ -3310,7 +3308,7 @@ impl DocumentCore {
                     return Some((node.bbox.x, node.bbox.y, node.bbox.height));
                 }
             }
-            for child in &node.children {
+            for child in node.body_children() {
                 if let Some(r) = find_cell_run(child, parent_para, ctrl_idx, c_idx, cp_idx) {
                     return Some(r);
                 }
@@ -3364,7 +3362,7 @@ impl DocumentCore {
                     }
                 }
             }
-            for child in &node.children {
+            for child in node.body_children() {
                 if let Some(r) =
                     find_table_cell_bbox(child, parent_para, ctrl_idx, target_col, target_row)
                 {
@@ -3402,8 +3400,7 @@ impl DocumentCore {
         // 쪽에서 나뉜 표의 뒤쪽에만 놓인 셀(글 줄 없는 중첩 표 host 문단 등)은 표 첫 쪽에 셀 상자가 없다.
         // 첫 쪽에서 못 찾았을 때만 셀이 실제로 놓인 후보 쪽의 셀 상자를 쓴다 — 첫 쪽 결과는 그대로다.
         for &page_num in pages.iter().filter(|&&page| page != first_page) {
-            let mut tree = self.build_page_tree(page_num)?;
-            tree.root.remove_page_areas();
+            let tree = self.shared_page_tree_cached(page_num)?;
             if let Some((cx, cy, cw, ch)) = find_table_cell_bbox(
                 &tree.root,
                 parent_para_idx,
@@ -3975,7 +3972,7 @@ impl DocumentCore {
             .ok()?;
         let mut max_para: Option<usize> = None;
         for &page_num in &pages {
-            let tree = self.build_page_tree(page_num).ok()?;
+            let tree = self.shared_page_tree_cached(page_num).ok()?;
             if let Some(cp) = max_para_in_node(&tree.root, parent_para_idx, control_idx, cell_idx) {
                 max_para = Some(max_para.map_or(cp, |prev: usize| prev.max(cp)));
             }
@@ -6098,7 +6095,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         use crate::renderer::render_tree::RenderNodeType;
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
 
         for child in &tree.root.children {
             if !matches!(child.node_type, RenderNodeType::FootnoteArea) {
@@ -6146,7 +6143,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         use crate::renderer::render_tree::{RenderNode, RenderNodeType};
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
 
         // 다단 쪽은 단마다 각주 영역이 있으므로 누른 자리의 영역을 고른다.
         let fn_node = match footnote_area_at(&tree.root, x, y) {
@@ -6372,7 +6369,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         use crate::renderer::render_tree::{RenderNode, RenderNodeType};
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
         // 한 각주가 다단 쪽의 여러 영역에 이어질 수 있어 모든 영역에서 모은다.
         let fn_nodes = footnote_area_nodes(&tree.root);
         if fn_nodes.is_empty() {
@@ -6545,7 +6542,7 @@ impl DocumentCore {
             }
         }
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
         let mut runs = Vec::new();
         collect_runs(&tree.root, section_idx, para_idx, &mut runs);
         runs.sort_by(|a, b| {
@@ -6906,7 +6903,7 @@ impl DocumentCore {
     ) -> Result<String, HwpError> {
         use crate::renderer::render_tree::{RenderNode, RenderNodeType};
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
 
         // 다단 쪽은 단마다 각주 영역이 있으므로 모든 영역에서 이 각주의 줄을 찾는다.
         let fn_nodes = footnote_area_nodes(&tree.root);
@@ -8317,12 +8314,14 @@ mod tests {
             .expect("fast");
         assert!(fast.is_some(), "perf 대상 좌표에서 fast path 미적중");
 
-        // 다른 테스트 스레드의 빌드는 포함하지 않는다. 공개 진입점이 legacy로
-        // 폴백하면 아래의 0-build 계약이 실패해야 한다.
+        // The counter has only the builds of this thread. The store of pages is empty before each call, so the count is
+        // not 0 if the public function asks for a page.
         let iters = 10;
+        let forget_pages = || core.page_tree_cache.borrow_mut().clear();
         perf_counters::reset_thread_page_tree_builds();
         let t = Instant::now();
         for _ in 0..iters {
+            forget_pages();
             let rect = core
                 .get_cursor_rect_in_cell_native(0, host_pi, host_ci, cell_idx, 6, 5)
                 .expect("rect");
@@ -8333,6 +8332,7 @@ mod tests {
         perf_counters::reset_thread_page_tree_builds();
         let t = Instant::now();
         for _ in 0..iters {
+            forget_pages();
             let rect = core
                 .cursor_rect_in_cell_via_page_tree(0, host_pi, host_ci, cell_idx, 6, 5)
                 .expect("legacy rect");
@@ -8342,7 +8342,7 @@ mod tests {
         eprintln!("#4149 웜 지연: fast {fast_ms:.3}ms vs legacy {legacy_ms:.3}ms/call");
         assert!(
             perf_counters::thread_page_tree_builds() >= iters,
-            "페이지 경로의 실제 빌드를 카운터로 관측해야 한다"
+            "the counter sees no page of the other way"
         );
     }
 }

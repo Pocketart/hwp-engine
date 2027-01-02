@@ -5404,27 +5404,30 @@ impl LayoutEngine {
                             raw
                         }
                     });
-                // 저장 표가 앞 텍스트와 다른 글줄의 첫 요소라면 그 글줄의
-                // 들여쓰기와 정렬을 독립적으로 소비한다. 문단 전체의 공백 폭과
-                // 표 폭을 합산하면 가운데 정렬 표가 왼쪽으로 붕괴한다.
-                // 저장 줄 나눔이 표 위치에서 시작하면(강제 줄바꿈 뒤 표 등) 표는 그 저장 줄의
-                // 첫 요소다. 앞 줄 글자 뒤 펜을 잇지 않는다(07362 352쪽: 「사업단 규모」 뒤
-                // 줄바꿈 다음 표 — 한/글은 둘째 줄 내어쓰기 위치에 둔다).
-                // 글자 축의 위치만으로는 「표가 앞 줄 끝」과 구별되지 않으므로 바로 앞 글자가
-                // 강제 줄바꿈인 경우만 인정한다.
-                // 그 저장 줄 번호는 줄 나눔이 직접 말한다(07362 356쪽: 앞 줄 lh 도 표 높이라
-                // 높이로 찾은 표 줄은 0 이 된다).
-                let table_break_line = control_positions
-                    .get(*ctrl_idx)
-                    .filter(|&&position| {
-                        position > 0 && text_chars.get(position - 1) == Some(&'\n')
-                    })
-                    .and_then(|&position| {
-                        stored_line_breaks
-                            .iter()
-                            .find(|&&(char_idx, _)| char_idx == position)
-                            .map(|&(_, line_index)| line_index)
-                    });
+                // If a line starts with this table, the line has its own indent and alignment, and the width of the text before
+                // it does not count. A table is no letter, so the same number of letters is before it at the end of a line and
+                // at the start of the next one. The position in the saved text is different for the two.
+                let table_starts_line =
+                    para.control_utf16_positions()
+                        .get(*ctrl_idx)
+                        .and_then(|&start| {
+                            (1..para.line_segs.len())
+                                .find(|line| para.line_seg_text_start(*line) == start)
+                        });
+                // A forced line break before the table says the same, also if the saved lines have no start there.
+                let table_break_line = table_starts_line.or_else(|| {
+                    control_positions
+                        .get(*ctrl_idx)
+                        .filter(|&&position| {
+                            position > 0 && text_chars.get(position - 1) == Some(&'\n')
+                        })
+                        .and_then(|&position| {
+                            stored_line_breaks
+                                .iter()
+                                .find(|&&(char_idx, _)| char_idx == position)
+                                .map(|&(_, line_index)| line_index)
+                        })
+                });
                 let table_line_index = table_break_line.unwrap_or(table_seg_index);
                 let table_pen_x = if table_line_index > 0
                     && (table_break_line.is_some()
@@ -5490,7 +5493,21 @@ impl LayoutEngine {
                 }
                 max_table_outer_bottom = max_table_outer_bottom.max(table_bottom + om_bottom);
 
-                if table_wrapped {
+                // The text after the table can be in the line that the table starts. Then it is beside the table, and it does
+                // not start this line again.
+                let text_is_beside_table = table_starts_line.is_some()
+                    && stored_line_breaks
+                        .get(next_break)
+                        .map(|&(_, line_index)| line_index)
+                        == table_starts_line;
+                if text_is_beside_table {
+                    let top = table_starts_line.and_then(|line| {
+                        inline_table_stored_line_top_offset_px(para, line, self.dpi)
+                    });
+                    current_y = top.map_or(current_y, |offset| y + offset);
+                    inline_x = table_pen_x + tw + om_left + om_right;
+                    next_break += 1;
+                } else if table_wrapped {
                     current_y = if realign_stored_row {
                         table_bottom + om_bottom
                     } else {

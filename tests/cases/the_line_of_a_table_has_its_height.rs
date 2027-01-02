@@ -5,6 +5,7 @@
 use rhwp::model::control::Control;
 use rhwp::model::document::Document;
 use rhwp::model::paragraph::Paragraph;
+use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
 
 mod another_program {
@@ -184,5 +185,67 @@ fn a_table_in_a_cell_makes_its_line_higher_on_the_screen() {
         doc.delete_text_in_cell_by_path(0, host, &path, 0, text.chars().count())
             .unwrap();
         assert_eq!(heights(&doc), before, "{name}");
+    }
+}
+
+/// The place of a thing on the page: left, top, right, bottom.
+type Place = [f64; 4];
+
+/// The places of the tables and of the lines of text of paragraph 1. The text in the cells is not a part of it.
+fn places(node: &RenderNode, tables: &mut Vec<Place>, texts: &mut Vec<(String, Place)>) {
+    let area = &node.bbox;
+    let place = [area.x, area.y, area.x + area.width, area.y + area.height];
+    match &node.node_type {
+        RenderNodeType::Table(_) => tables.push(place),
+        RenderNodeType::TextRun(run) if run.para_index == Some(1) => {
+            texts.push((run.text.trim().to_owned(), place))
+        }
+        _ => {
+            for child in &node.children {
+                places(child, tables, texts);
+            }
+        }
+    }
+}
+
+/// The saved line of the table had its exact height after an edit. The table then stood at the end of the line above, so a
+/// part of it was outside of the paper.
+#[test]
+fn a_table_that_starts_a_line_is_at_the_start_of_this_line() {
+    let data = std::fs::read("samples/tac-case-002.hwp").unwrap();
+    for letters in [0, 20, 30, 45, 100] {
+        let mut doc = HwpDocument::from_bytes(&data).unwrap();
+        doc.insert_text_native(0, 1, 0, &"가".repeat(letters))
+            .unwrap();
+        let (mut tables, mut texts) = (Vec::new(), Vec::new());
+        places(
+            &doc.build_page_render_tree(0).unwrap().root,
+            &mut tables,
+            &mut texts,
+        );
+        let &[[left, top, right, bottom]] = &tables[..] else {
+            panic!("{letters} letters: {tables:?}");
+        };
+        let start = texts[0].1[0];
+        let message = format!("{letters} letters: table {:?}, texts {texts:?}", tables[0]);
+        // With these numbers of letters, the table has no place beside the text above it.
+        if letters == 20 || letters == 30 {
+            assert!((start..start + 10.0).contains(&left), "{message}");
+        }
+        assert!(right < 720.0, "the table ends in the margin. {message}");
+        // The number 4 is the first letter after the table. Each text from there on is beside the table or below it.
+        let first = texts
+            .iter()
+            .position(|one| one.0.starts_with('4'))
+            .expect(&message);
+        for (_, text) in &texts[first..] {
+            // A place of a text ends at its baseline, and its letters are 11 px high.
+            let top_of_letters = text[3] - 11.0;
+            let beside = text[0] >= right && top_of_letters > top && text[3] <= bottom;
+            assert!(
+                beside || top_of_letters >= bottom,
+                "{text:?} is in the table. {message}"
+            );
+        }
     }
 }

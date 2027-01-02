@@ -70,7 +70,7 @@ pub(super) fn image_payload(
     let data = crate::emf::convert_to_sized_svg(data, width, height, pixel)?;
     let data = super::metafile_print_coverage::apply(&data).unwrap_or(data);
     Some(ResolvedImagePayload {
-        data,
+        data: data.into(),
         mime: "image/svg+xml",
         kind: ResolvedImageKind::OutputDevice,
         suppress_effects: false,

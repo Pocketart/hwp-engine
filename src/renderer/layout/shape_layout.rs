@@ -84,6 +84,7 @@ use crate::model::paragraph::Paragraph;
 use crate::model::shape::{Caption, CommonObjAttr, DrawingObjAttr, ShapeObject, TextBox};
 use crate::model::shape::{HorzAlign, HorzRelTo, TextWrap, VertAlign, VertRelTo};
 use crate::model::style::{Alignment, FillType};
+use crate::renderer::picture_bytes::PictureBytes;
 
 /// 회전과 역회전이 저장 행렬에서 상쇄되어 최종 축 정렬 프레임을 이미 채운 사각형.
 fn rectangle_fills_saved_axes(rect: &crate::model::shape::RectangleShape) -> bool {
@@ -3088,7 +3089,7 @@ impl LayoutEngine {
                         opacity: pic.image_attr.opacity(),
                         text_wrap: Some(pic.common.text_wrap),
                         external_path: pic.image_attr.external_path.clone(),
-                        ..ImageNode::new(bin_data_id, image_data)
+                        ..ImageNode::with_shared_data(bin_data_id, image_data)
                     }),
                     BoundingBox::new(render_x, render_y, render_w, render_h),
                 );
@@ -3389,21 +3390,19 @@ impl LayoutEngine {
                                 if let Some((kind, bytes)) = container.native_image.as_ref() {
                                     use base64::Engine;
                                     // BMP → PNG 재인코딩 (SVG <image>는 data:image/bmp 미지원)
-                                    let (render_bytes, render_mime): (
-                                        std::borrow::Cow<[u8]>,
-                                        &str,
-                                    ) = if kind.mime() == "image/bmp" {
+                                    let (render_bytes, render_mime): (PictureBytes, &str) = if kind
+                                        .mime()
+                                        == "image/bmp"
+                                    {
                                         match crate::renderer::svg::bmp_bytes_to_png_bytes(bytes) {
-                                            Some(png) => {
-                                                (std::borrow::Cow::Owned(png), "image/png")
-                                            }
+                                            Some(png) => (PictureBytes::new(png), "image/png"),
                                             None => (
-                                                std::borrow::Cow::Borrowed(bytes.as_slice()),
+                                                PictureBytes::Borrowed(bytes.as_slice()),
                                                 kind.mime(),
                                             ),
                                         }
                                     } else {
-                                        (std::borrow::Cow::Borrowed(bytes.as_slice()), kind.mime())
+                                        (PictureBytes::Borrowed(bytes.as_slice()), kind.mime())
                                     };
                                     let b64 = base64::engine::general_purpose::STANDARD
                                         .encode(&*render_bytes);
@@ -3568,27 +3567,25 @@ impl LayoutEngine {
                                     {
                                         use base64::Engine;
                                         // BMP → PNG 재인코딩 (SVG <image>는 data:image/bmp 미지원)
-                                        let (render_bytes, render_mime): (
-                                            std::borrow::Cow<[u8]>,
-                                            &str,
-                                        ) = if kind.mime() == "image/bmp" {
-                                            match crate::renderer::svg::bmp_bytes_to_png_bytes(
-                                                &bytes,
-                                            ) {
-                                                Some(png) => {
-                                                    (std::borrow::Cow::Owned(png), "image/png")
+                                        let (render_bytes, render_mime): (PictureBytes, &str) =
+                                            if kind.mime() == "image/bmp" {
+                                                match crate::renderer::svg::bmp_bytes_to_png_bytes(
+                                                    &bytes,
+                                                ) {
+                                                    Some(png) => {
+                                                        (PictureBytes::new(png), "image/png")
+                                                    }
+                                                    None => (
+                                                        PictureBytes::Borrowed(bytes.as_slice()),
+                                                        kind.mime(),
+                                                    ),
                                                 }
-                                                None => (
-                                                    std::borrow::Cow::Borrowed(bytes.as_slice()),
+                                            } else {
+                                                (
+                                                    PictureBytes::Borrowed(bytes.as_slice()),
                                                     kind.mime(),
-                                                ),
-                                            }
-                                        } else {
-                                            (
-                                                std::borrow::Cow::Borrowed(bytes.as_slice()),
-                                                kind.mime(),
-                                            )
-                                        };
+                                                )
+                                            };
                                         let b64 = base64::engine::general_purpose::STANDARD
                                             .encode(&*render_bytes);
                                         let href = format!("data:{};base64,{}", render_mime, b64);
@@ -3752,7 +3749,7 @@ impl LayoutEngine {
                             3 => crate::model::image::ImageEffect::Pattern8x8,
                             _ => crate::model::image::ImageEffect::RealPic,
                         },
-                        ..ImageNode::new(bin_data_id, image_data)
+                        ..ImageNode::with_shared_data(bin_data_id, image_data)
                     }),
                     BoundingBox::new(base_x, base_y, w, h),
                 );

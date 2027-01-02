@@ -343,7 +343,7 @@ impl LayoutEngine {
                         pic,
                     ),
                     source_rect: crate::renderer::image_geometry::picture_source_rect(pic),
-                    ..ImageNode::new(bin_data_id, image_data)
+                    ..ImageNode::with_shared_data(bin_data_id, image_data)
                 }),
                 BoundingBox::new(pic_x + margin_left, pic_y + margin_top, pic_w, pic_h),
             );

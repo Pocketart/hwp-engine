@@ -193,7 +193,8 @@ pub(super) fn payload(
                     crate::wmf::converter::SVGPlayer::new().with_source_contract(),
                 )
                 .run()
-                .ok()?,
+                .ok()?
+                .into(),
                 false,
             )
         };
@@ -253,7 +254,7 @@ pub(super) fn print_frame_payload(
             f64::from(raster.height),
         ),
         ResolvedImagePayload {
-            data,
+            data: data.into(),
             mime: "image/png",
             kind: ResolvedImageKind::OutputDevice,
             suppress_effects: false,
@@ -266,7 +267,7 @@ fn render_payload(
     bbox: BoundingBox,
     pixel: f64,
     fonts: &MetafileFonts,
-    svg: Vec<u8>,
+    svg: std::sync::Arc<[u8]>,
     picture_transfer: bool,
     intermediate: bool,
 ) -> Option<ResolvedImagePayload> {
@@ -357,7 +358,7 @@ fn render_payload(
         data
     };
     Some(ResolvedImagePayload {
-        data,
+        data: data.into(),
         mime: "image/png",
         kind: ResolvedImageKind::OutputDevice,
         suppress_effects: picture_transfer,

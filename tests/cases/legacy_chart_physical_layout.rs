@@ -282,7 +282,7 @@ fn real_picture_page_background_uses_print_rgb_once_without_mutating_source() {
             }
             LayerNodeKind::Leaf { ops } => ops.iter().find_map(|op| {
                 if let PaintOp::PageBackground { background, .. } = op {
-                    background.image.as_ref().map(|i| i.data.as_slice())
+                    background.image.as_ref().map(|i| &i.data[..])
                 } else {
                     None
                 }

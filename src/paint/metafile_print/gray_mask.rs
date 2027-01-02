@@ -41,7 +41,7 @@ pub(in crate::paint) fn prepare(
     if let Some(svg) = frame::Frame::new(page, origin, bbox, dpi)
         .and_then(|frame| marked(image, frame, &payload.data))
     {
-        payload.data = svg.into_bytes();
+        payload.data = svg.into_bytes().into();
         payload.kind = ResolvedImageKind::OutputDeviceWindow;
     }
 }

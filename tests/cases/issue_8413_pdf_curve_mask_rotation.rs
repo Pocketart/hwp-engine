@@ -172,7 +172,7 @@ fn colours(node: &LayerNode, output: &mut Vec<image::RgbaImage>) {
                     );
                     let bytes = resolved
                         .as_ref()
-                        .map(|p| p.data.as_slice())
+                        .map(|p| &p.data[..])
                         .or(image.data.as_deref())
                         .unwrap();
                     output.push(image::load_from_memory(bytes).unwrap().to_rgba8());

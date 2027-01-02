@@ -25,6 +25,7 @@ use super::{
     TextStyle,
 };
 use crate::paint::{PaintOp, TextDecorationKind};
+use crate::renderer::picture_bytes::PictureBytes;
 use std::fmt::Write as _;
 
 mod char_overlap;
@@ -2145,35 +2146,34 @@ impl SvgRenderer {
         // 별도 반투명 합성을 적용한다.
         let detected_mime = detect_image_mime_type(&img.data);
         // BMP/PCX → PNG 재인코딩 (브라우저 호환성과 PCX white transparency 정합)
-        let (render_bytes, render_mime): (std::borrow::Cow<[u8]>, &str) =
-            if preserve_color_watermark {
-                match real_picture_watermark_bytes_to_hancom_tone_png_bytes(&img.data) {
-                    Some(png) => (std::borrow::Cow::Owned(png), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(&img.data[..]), detected_mime),
-                }
-            } else if detected_mime == "image/bmp" {
-                match bmp_bytes_to_png_bytes(&img.data) {
-                    Some(png) => (std::borrow::Cow::Owned(png), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(&img.data[..]), detected_mime),
-                }
-            } else if detected_mime == "image/x-pcx" {
-                match pcx_bytes_to_png_bytes(&img.data) {
-                    Some(png) => (std::borrow::Cow::Owned(png), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(&img.data[..]), detected_mime),
-                }
-            } else if detected_mime == "image/tiff" {
-                match tiff_bytes_to_png_bytes(&img.data) {
-                    Some(png) => (std::borrow::Cow::Owned(png), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(&img.data[..]), detected_mime),
-                }
-            } else if detected_mime == "application/postscript" {
-                match crate::renderer::image_resolver::eps_renderable_bytes(&img.data) {
-                    Some((mime, bytes)) => (std::borrow::Cow::Owned(bytes), mime),
-                    None => (std::borrow::Cow::Borrowed(&img.data[..]), detected_mime),
-                }
-            } else {
-                (std::borrow::Cow::Borrowed(&img.data[..]), detected_mime)
-            };
+        let (render_bytes, render_mime): (PictureBytes, &str) = if preserve_color_watermark {
+            match real_picture_watermark_bytes_to_hancom_tone_png_bytes(&img.data) {
+                Some(png) => (PictureBytes::new(png), "image/png"),
+                None => (PictureBytes::Borrowed(&img.data[..]), detected_mime),
+            }
+        } else if detected_mime == "image/bmp" {
+            match bmp_bytes_to_png_bytes(&img.data) {
+                Some(png) => (PictureBytes::new(png), "image/png"),
+                None => (PictureBytes::Borrowed(&img.data[..]), detected_mime),
+            }
+        } else if detected_mime == "image/x-pcx" {
+            match pcx_bytes_to_png_bytes(&img.data) {
+                Some(png) => (PictureBytes::new(png), "image/png"),
+                None => (PictureBytes::Borrowed(&img.data[..]), detected_mime),
+            }
+        } else if detected_mime == "image/tiff" {
+            match tiff_bytes_to_png_bytes(&img.data) {
+                Some(png) => (PictureBytes::new(png), "image/png"),
+                None => (PictureBytes::Borrowed(&img.data[..]), detected_mime),
+            }
+        } else if detected_mime == "application/postscript" {
+            match crate::renderer::image_resolver::eps_renderable_bytes(&img.data) {
+                Some((mime, bytes)) => (PictureBytes::new(bytes), mime),
+                None => (PictureBytes::Borrowed(&img.data[..]), detected_mime),
+            }
+        } else {
+            (PictureBytes::Borrowed(&img.data[..]), detected_mime)
+        };
         let (brightness, contrast) = img.display_brightness_contrast();
         let adjusted = (!preserve_color_watermark)
             .then(|| {
@@ -2409,41 +2409,41 @@ impl SvgRenderer {
         // WMF → SVG 변환 (브라우저는 WMF를 렌더링할 수 없으므로 SVG로 변환)
         // BMP → PNG 변환 (브라우저는 SVG <image> 내부의 data:image/bmp 미지원)
         // PCX → PNG 변환 (브라우저는 PCX 포맷을 native 렌더링하지 못함, Task #514)
-        let (render_data, render_mime, baked_watermark): (std::borrow::Cow<[u8]>, &str, bool) =
+        let (render_data, render_mime, baked_watermark): (PictureBytes, &str, bool) =
             if preserve_color_watermark {
                 match real_picture_watermark_fill_bytes_to_hancom_tone_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png", true),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png", true),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "image/x-wmf" {
                 match convert_wmf_to_svg(data) {
-                    Some(svg_bytes) => (std::borrow::Cow::Owned(svg_bytes), "image/svg+xml", false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(svg_bytes) => (PictureBytes::new(svg_bytes), "image/svg+xml", false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "image/x-emf" {
-                match crate::emf::convert_to_standalone_svg(data) {
-                    Some(svg_bytes) => (std::borrow::Cow::Owned(svg_bytes), "image/svg+xml", false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                match crate::renderer::image_resolver::emf_bytes_to_svg(data) {
+                    Some(svg_bytes) => (PictureBytes::new(svg_bytes), "image/svg+xml", false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "image/bmp" {
                 match bmp_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png", false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png", false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "image/x-pcx" {
                 match pcx_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png", false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png", false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "image/tiff" {
                 match tiff_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png", false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png", false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "application/postscript" {
                 match crate::renderer::image_resolver::eps_renderable_bytes(data) {
-                    Some((mime, bytes)) => (std::borrow::Cow::Owned(bytes), mime, false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some((mime, bytes)) => (PictureBytes::new(bytes), mime, false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if mime_type == "image/jpeg"
                 && crate::renderer::image_resolver::jpeg_is_four_component(data)
@@ -2451,16 +2451,16 @@ impl SvgRenderer {
                 // [#6310] 4성분(CMYK/YCCK) JPEG 은 PDF `/DeviceRGB` 선언과 성분 수가
                 // 어긋나 행 보폭이 깨진다 — PNG(RGB)로 정규화해 싣는다.
                 match crate::renderer::image_resolver::cmyk_jpeg_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png", false),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png", false),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else if is_watermark_image && mime_type == "image/jpeg" {
                 match watermark_jpeg_bytes_to_hancom_baked_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png", true),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type, false),
+                    Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png", true),
+                    None => (PictureBytes::Borrowed(data), mime_type, false),
                 }
             } else {
-                (std::borrow::Cow::Borrowed(data), mime_type, false)
+                (PictureBytes::Borrowed(data), mime_type, false)
             };
 
         let adjusted = (!(baked_watermark || preserve_color_watermark))
@@ -2474,7 +2474,7 @@ impl SvgRenderer {
             })
             .flatten();
         let adjustments_baked = adjusted.is_some();
-        let render_data = adjusted.map_or(render_data, std::borrow::Cow::Owned);
+        let render_data = adjusted.map_or(render_data, PictureBytes::new);
         let render_mime = if adjustments_baked {
             "image/png"
         } else {
@@ -4510,40 +4510,39 @@ impl Renderer for SvgRenderer {
 
     fn draw_image(&mut self, data: &[u8], x: f64, y: f64, w: f64, h: f64) {
         let mime_type = detect_image_mime_type(data);
-        let (render_data, render_mime): (std::borrow::Cow<[u8]>, &str) =
-            if mime_type == "image/x-wmf" {
-                match convert_wmf_to_svg(data) {
-                    Some(svg_bytes) => (std::borrow::Cow::Owned(svg_bytes), "image/svg+xml"),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type),
-                }
-            } else if mime_type == "image/x-emf" {
-                match crate::emf::convert_to_standalone_svg(data) {
-                    Some(svg_bytes) => (std::borrow::Cow::Owned(svg_bytes), "image/svg+xml"),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type),
-                }
-            } else if mime_type == "image/x-pcx" {
-                match pcx_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type),
-                }
-            } else if mime_type == "image/bmp" {
-                match bmp_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type),
-                }
-            } else if mime_type == "image/tiff" {
-                match tiff_bytes_to_png_bytes(data) {
-                    Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png"),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type),
-                }
-            } else if mime_type == "application/postscript" {
-                match crate::renderer::image_resolver::eps_renderable_bytes(data) {
-                    Some((mime, bytes)) => (std::borrow::Cow::Owned(bytes), mime),
-                    None => (std::borrow::Cow::Borrowed(data), mime_type),
-                }
-            } else {
-                (std::borrow::Cow::Borrowed(data), mime_type)
-            };
+        let (render_data, render_mime): (PictureBytes, &str) = if mime_type == "image/x-wmf" {
+            match convert_wmf_to_svg(data) {
+                Some(svg_bytes) => (PictureBytes::new(svg_bytes), "image/svg+xml"),
+                None => (PictureBytes::Borrowed(data), mime_type),
+            }
+        } else if mime_type == "image/x-emf" {
+            match crate::renderer::image_resolver::emf_bytes_to_svg(data) {
+                Some(svg_bytes) => (PictureBytes::new(svg_bytes), "image/svg+xml"),
+                None => (PictureBytes::Borrowed(data), mime_type),
+            }
+        } else if mime_type == "image/x-pcx" {
+            match pcx_bytes_to_png_bytes(data) {
+                Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png"),
+                None => (PictureBytes::Borrowed(data), mime_type),
+            }
+        } else if mime_type == "image/bmp" {
+            match bmp_bytes_to_png_bytes(data) {
+                Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png"),
+                None => (PictureBytes::Borrowed(data), mime_type),
+            }
+        } else if mime_type == "image/tiff" {
+            match tiff_bytes_to_png_bytes(data) {
+                Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png"),
+                None => (PictureBytes::Borrowed(data), mime_type),
+            }
+        } else if mime_type == "application/postscript" {
+            match crate::renderer::image_resolver::eps_renderable_bytes(data) {
+                Some((mime, bytes)) => (PictureBytes::new(bytes), mime),
+                None => (PictureBytes::Borrowed(data), mime_type),
+            }
+        } else {
+            (PictureBytes::Borrowed(data), mime_type)
+        };
         // 브라우저가 JPEG EXIF 방향으로 돌려 그리지 않게 한/글처럼 바이트 그대로의 방향을 둔다.
         let upright = crate::renderer::image_resolver::upright_jpeg(&render_data);
         let data_uri = self

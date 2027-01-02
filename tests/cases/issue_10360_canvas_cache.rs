@@ -14,17 +14,21 @@ mod image_cache {
 
 use image_cache::{browser_bytes, rgba_bytes, ImageCache, Source};
 
+fn digest(bytes: &[u8]) -> [u8; 32] {
+    *blake3::hash(bytes).as_bytes()
+}
+
 #[test]
 fn a_source_digest_is_bound_to_all_the_borrowed_bytes() {
     let mut bytes = vec![1; 8192];
     let key = {
-        let source = Source::new(&bytes);
-        assert_eq!(source.key(), *blake3::hash(source.bytes()).as_bytes());
-        assert_eq!(source.key(), Source::new(&bytes.clone()).key());
+        let source = Source::new(&bytes, digest);
+        assert_eq!(source.key(), digest(source.bytes()));
+        assert_eq!(source.key(), Source::new(&bytes.clone(), digest).key());
         source.key()
     };
     bytes[234] = 2;
-    assert_ne!(Source::new(&bytes).key(), key);
+    assert_ne!(Source::new(&bytes, digest).key(), key);
 }
 
 #[test]

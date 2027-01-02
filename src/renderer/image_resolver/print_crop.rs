@@ -179,7 +179,7 @@ pub(crate) fn resolve_print_jpeg_window(
     if super::detect_image_mime_type(original) != "image/jpeg" {
         return None;
     }
-    let data = resolved.map_or(original, |payload| payload.data.as_slice());
+    let data = resolved.map_or(original, |payload| &payload.data[..]);
     let header = source_header(data)?;
     if image.original_size_hu != Some((header.width, header.height)) {
         return None;

@@ -114,7 +114,7 @@ fn texts(paragraphs: &[Paragraph], out: &mut String) {
 #[derive(Default)]
 struct Area {
     text: String,
-    images: Vec<(f64, Option<Vec<u8>>)>,
+    images: Vec<(f64, Option<std::sync::Arc<[u8]>>)>,
     bottom: f64,
 }
 

@@ -46,8 +46,8 @@ fn replace(node: &mut RenderNode, ids: &mut Vec<u32>) {
             include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/tests/fixtures/issue8183/scan-source-gray-200.png"
-            ))
-            .to_vec(),
+            ))[..]
+                .into(),
         );
         image.crop = None;
     }

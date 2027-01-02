@@ -20,7 +20,7 @@ use crate::document_core::validation::{
 use crate::document_core::FirstLayout;
 use crate::document_core::{
     DocumentCore, PageCache, PrintSolidFillPrefix, DEFAULT_FALLBACK_FONT, LAYER_JSON_BUDGET,
-    LAYER_TREE_BUDGET, PAGE_TREE_BUDGET,
+    LAYER_TREE_BUDGET, PAGE_PICTURE_BUDGET, PAGE_TREE_BUDGET,
 };
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -596,7 +596,10 @@ impl DocumentCore {
             pending_pagination_job: None,
             viewport_layout: None,
             page_generations: Default::default(),
-            page_tree_cache: RefCell::new(PageCache::new(PAGE_TREE_BUDGET)),
+            page_tree_cache: RefCell::new(PageCache::with_pictures(
+                PAGE_TREE_BUDGET,
+                PAGE_PICTURE_BUDGET,
+            )),
             print_page_tree_cache: RefCell::new(None),
             header_footer_preview_tree_cache: RefCell::new(None),
             layer_tree_json_cache: RefCell::new(PageCache::new(LAYER_JSON_BUDGET)),
@@ -632,6 +635,7 @@ impl DocumentCore {
             #[cfg(feature = "pdf-import")]
             pdf_metadata,
             validation_report,
+            closed_pictures: Default::default(),
         };
 
         tac_cache_repair::repair(&mut doc.document, &doc.styles, DEFAULT_DPI);

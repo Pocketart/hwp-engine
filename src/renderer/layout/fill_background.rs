@@ -59,7 +59,7 @@ impl LayoutEngine {
                         brightness,
                         contrast,
                         effect: fill.effect,
-                        ..ImageNode::new(fill.bin_data_id, Some(bytes))
+                        ..ImageNode::with_shared_data(fill.bin_data_id, Some(bytes))
                     }),
                     bounds,
                 ));

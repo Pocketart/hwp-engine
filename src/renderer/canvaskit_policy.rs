@@ -2898,7 +2898,7 @@ mod tests {
             bbox(),
             image,
             Some(ResolvedImagePayload {
-                data: fixture_png(),
+                data: fixture_png().into(),
                 mime: "image/png",
                 kind: ResolvedImageKind::BakedWatermark,
                 suppress_effects: true,
@@ -3069,7 +3069,7 @@ mod tests {
     fn page_background_image_and_gradient_are_policy_visible() {
         let image_background = page_background(
             Some(PageBackgroundImage {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 fill_mode: ImageFillMode::FitToSize,
                 brightness: 0,
                 contrast: 0,

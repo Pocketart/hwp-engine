@@ -287,7 +287,7 @@ impl Catalogue {
             .filter(|source| source.preceding_polygon.is_some())
     }
 
-    pub(super) fn jpeg(&self, data: &[u8]) -> Option<Vec<u8>> {
+    pub(super) fn jpeg(&self, data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
         let (key, _) = raster_identity(data)?;
         let quality = self.qualities.get(&key).copied().flatten()?;
         encode_print_jpeg(

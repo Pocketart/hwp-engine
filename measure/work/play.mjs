@@ -3,10 +3,9 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { fileFor } from './documents.mjs'
 import { textOf } from './keys.mjs'
-import { PACE } from './person.mjs'
+import { WORDS } from './person.mjs'
 import { differences, every, linesOf, onEachOther, readDocument, visible } from './reader.mjs'
 
-const WORDS = 12000 / PACE
 /** WORK_TRACE=1 prints each step when it is ready, to find out where a part stops. */
 const trace = process.env.WORK_TRACE ? (...text) => console.error(`${(performance.now() / 1000).toFixed(1)} s`, ...text) : () => {}
 const files = new Map()
@@ -75,7 +74,8 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
       return time
     },
     /**
-     * Types a text, and takes the time of each letter. Gives the text without its mistakes. A person stops at the end of a word when the
+     * Types a text, and takes the time of each letter. Return has its own kind, because it moves all text below. Gives the text without
+     * its mistakes. A person stops at the end of a word when the
      * page is more than ten seconds behind, and then the text is shorter.
      */
     async type(kind, script, each) {
@@ -89,14 +89,14 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
         }
         await me.ready()
         await me.rest(150)
-        return page.evaluate((from) => window.__watch.inputs.slice(from).filter(([kind]) => kind === 'keydown').length, from)
+        return page.evaluate((from) => window.__watch.letters(from).length, from)
       }))
       const sent = me.sent.slice(first)
       if (each === undefined && sent.length > 1) speeds.push({ keys: sent.length - 1, ms: sent.at(-1) - sent[0], pause: Math.max(...sent.slice(1).map((at, i) => at - sent[i])) })
       const times = await page.evaluate((from) => window.__watch.letters(from), from)
-      const lost = times.filter((one) => one === null).length
+      const lost = times.filter(([, time]) => time === null).length
       if (lost) problems.push(`${kind}: the page does not show ${lost} of ${times.length} keys`)
-      note(kind, ...times.filter((one) => one !== null))
+      for (const [key, time] of times) if (time !== null) note(key === 'Enter' ? 'new paragraph' : kind, time)
       return textOf(typed)
     },
     /** Opens a file, and gives the time from the choice of the file to its first page. */

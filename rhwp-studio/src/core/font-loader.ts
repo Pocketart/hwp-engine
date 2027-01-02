@@ -44,7 +44,7 @@ export interface CanvasKitFontPlanDecision extends CanvasKitFontPlan {
   ruleIds: string[];
 }
 
-export type WebFontSupplyStatus = 'loaded' | 'registered' | 'catalogued' | 'absent';
+export type WebFontSupplyStatus = 'loaded' | 'catalogued' | 'absent';
 
 export interface WebFontSupplySnapshot {
   status: WebFontSupplyStatus;
@@ -64,10 +64,6 @@ export const REGISTERED_FONTS = new Set(FONT_LIST.map(f => f.name));
 /** 문서 기본 서체와 Canvas 옛한글 paint가 직접 요청하는 공급 자원. */
 const CRITICAL_FONTS = new Set(['함초롬바탕', '함초롬돋움', 'RHWP Old Hangul']);
 
-/** CSS @font-face에 등록한 글꼴 (문서 요청 단위로 누적) */
-const registeredFontFaces: FontEntry[] = [];
-const registeredFontFaceKeys = new Set<string>();
-
 /** 한번이라도 요청한 실제 글꼴 파일 (진단용) */
 const loadedFiles = new Set<string>();
 /** FontFace API로 등록한 이름과 파일 조합 (별칭의 지연 등록 지원) */
@@ -77,12 +73,11 @@ const failedFontFiles = new Set<string>();
 const pendingFontFaces = new Map<string, Promise<void>>();
 const loadedFontFaces = new Map<string, { file: string; face: FontFace }>();
 const WEB_FONT_LOAD_TIMEOUT_MS = 5_000;
-interface FontResource { bytes: ArrayBuffer; cssUrl: string }
-const fontResources = new Map<string, FontResource>();
-const pendingFontResources = new Map<string, Promise<FontResource>>();
+const fontResources = new Map<string, ArrayBuffer>();
+const pendingFontResources = new Map<string, Promise<ArrayBuffer>>();
 
 /** URL FontFace.load는 취소할 수 없고 문서 load/fonts.ready까지 붙잡을 수 있다. */
-async function loadFontResource(file: string): Promise<FontResource> {
+async function loadFontResource(file: string): Promise<ArrayBuffer> {
   const cached = fontResources.get(file);
   if (cached) return cached;
   const pending = pendingFontResources.get(file);
@@ -104,10 +99,8 @@ async function loadFontResource(file: string): Promise<FontResource> {
         }),
       ]);
       if (failedFontFiles.has(file)) throw new Error('WEB_FONT_FILE_UNAVAILABLE');
-      // CSS도 같은 바이트를 사용해야 캐시 불가 응답을 다시 요청하지 않는다.
-      const resource = { bytes, cssUrl: URL.createObjectURL(new Blob([bytes])) };
-      fontResources.set(file, resource);
-      return resource;
+      fontResources.set(file, bytes);
+      return bytes;
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
@@ -117,7 +110,7 @@ async function loadFontResource(file: string): Promise<FontResource> {
   finally { pendingFontResources.delete(file); }
 }
 
-async function loadFontFace(entry: FontEntry, options?: WebFontLoadOptions): Promise<void> {
+async function loadFontFace(entry: FontEntry): Promise<void> {
   const key = fontFaceKey(entry);
   if (failedFontFiles.has(entry.file)) throw new Error('WEB_FONT_FILE_UNAVAILABLE');
   if (loadedFontFaceKeys.has(key)) return;
@@ -128,9 +121,9 @@ async function loadFontFace(entry: FontEntry, options?: WebFontLoadOptions): Pro
     try {
       const result = await Promise.race([
         (async () => {
-          const resource = await loadFontResource(entry.file);
+          const bytes = await loadFontResource(entry.file);
           if (failedFontFiles.has(entry.file)) throw new Error('WEB_FONT_FILE_UNAVAILABLE');
-          const face = new FontFace(entry.name, resource.bytes);
+          const face = new FontFace(entry.name, bytes);
           return face.load();
         })(),
         new Promise<never>((_, reject) => {
@@ -139,10 +132,11 @@ async function loadFontFace(entry: FontEntry, options?: WebFontLoadOptions): Pro
       ]);
       // 다른 별칭이 먼저 실패했거나 timeout 뒤 load가 끝나도 공급을 뒤늦게 바꾸지 않는다.
       if (failedFontFiles.has(entry.file)) throw new Error('WEB_FONT_FILE_UNAVAILABLE');
+      // The font has no CSS rule beside this face. The browser loads such a rule later, for the first letter that is not in the font,
+      // and then the editor measures all letters of the document again.
       document.fonts.add(result);
       loadedFontFaces.set(key, { file: entry.file, face: result });
       loadedFontFaceKeys.add(key);
-      registerFontFaces([entry], options);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
@@ -158,33 +152,22 @@ export function loadedPageFontBytes(names: readonly string[]): { family: string;
   const result: { family: string; bytes: ArrayBuffer }[] = [];
   for (const { file, face } of loadedFontFaces.values()) {
     const family = face.family;
-    const resource = fontResources.get(file);
-    if (resource && wanted.has(normalizeFontFamily(family))) result.push({ family, bytes: resource.bytes });
+    const bytes = fontResources.get(file);
+    if (bytes && wanted.has(normalizeFontFamily(family))) result.push({ family, bytes });
   }
   return result;
 }
 
-function removeFailedFontFile(file: string, options?: WebFontLoadOptions): void {
+function removeFailedFontFile(file: string): void {
   failedFontFiles.add(file);
   loadedFiles.delete(file);
-  const resource = fontResources.get(file);
-  if (resource) {
-    URL.revokeObjectURL(resource.cssUrl);
-    fontResources.delete(file);
-  }
+  fontResources.delete(file);
   for (const [key, loaded] of loadedFontFaces) {
     if (loaded.file !== file) continue;
     document.fonts.delete(loaded.face);
     loadedFontFaces.delete(key);
     loadedFontFaceKeys.delete(key);
   }
-  for (let i = registeredFontFaces.length - 1; i >= 0; i--) {
-    if (registeredFontFaces[i].file !== file) continue;
-    registeredFontFaceKeys.delete(fontFaceKey(registeredFontFaces[i]));
-    registeredFontFaces.splice(i, 1);
-  }
-  // CSS에서도 제거해야 document.fonts.ready와 paint가 실패한 URL을 다시 기다리지 않는다.
-  registerFontFaces([], options);
 }
 
 function isExternalFontFile(file: string): boolean {
@@ -230,35 +213,7 @@ function isDetectedOSFont(name: string): boolean {
 
 function isRegisteredFontFamily(name: string): boolean {
   const normalized = normalizeFontFamily(name);
-  return registeredFontFaces.some(entry => normalizeFontFamily(entry.name) === normalized);
-}
-
-function registerFontFaces(entries: readonly FontEntry[], options?: WebFontLoadOptions): void {
-  const disableExternal = options?.disableExternalWebFonts === true;
-  for (const entry of entries) {
-    const key = fontFaceKey(entry);
-    if (!failedFontFiles.has(entry.file) && !registeredFontFaceKeys.has(key)) {
-      registeredFontFaceKeys.add(key);
-      registeredFontFaces.push(entry);
-    }
-  }
-
-  const styleId = 'rhwp-web-font-faces';
-  let style = document.getElementById(styleId) as HTMLStyleElement | null;
-  if (!style) {
-    style = document.createElement('style');
-    style.id = styleId;
-    document.head.appendChild(style);
-  }
-  style.textContent = registeredFontFaces
-    .filter(entry => !(disableExternal && isExternalFontFile(entry.file)))
-    .flatMap(f => {
-      const resource = fontResources.get(f.file);
-      if (!resource || !loadedFontFaceKeys.has(fontFaceKey(f))) return [];
-      const fmt = f.format ?? 'woff2';
-      const ur = f.unicodeRange ? ` unicode-range: ${f.unicodeRange};` : '';
-      return [`@font-face { font-family: "${f.name}"; src: url("${resource.cssUrl}") format("${fmt}"); font-display: swap;${ur} }`];
-    }).join('\n');
+  return [...loadedFontFaceKeys].some(key => key.startsWith(`${normalized}\u0000`));
 }
 
 /**
@@ -389,9 +344,8 @@ export function getWebFontSupplySnapshotWithRules(fontName: string): WebFontSupp
   const normalized = normalizeFontFamily(fontName);
   const entries = FONT_LIST.filter(entry => normalizeFontFamily(entry.name) === normalized);
   const loaded = entries.some(entry => loadedFontFaceKeys.has(fontFaceKey(entry)));
-  const registered = entries.some(entry => registeredFontFaceKeys.has(fontFaceKey(entry)));
   return {
-    status: loaded ? 'loaded' : registered ? 'registered' : entries.length > 0 ? 'catalogued' : 'absent',
+    status: loaded ? 'loaded' : entries.length > 0 ? 'catalogued' : 'absent',
     canvasKitSfntPlanned: isCanvasKitSfntPlanned(fontName),
     ruleIds: getProjectedWebFontRuleIds(fontName),
   };
@@ -399,7 +353,7 @@ export function getWebFontSupplySnapshotWithRules(fontName: string): WebFontSupp
 
 /**
  * 웹폰트를 선별 로드한다.
- * 대상 파일을 공유 요청하고, 준비된 바이트만 FontFace/CSS에 등록한다.
+ * It asks for each file one time, and registers a font when its bytes are there.
  * 요청 시작부터 face 로드까지 5초로 제한하며 실패 파일은 페이지 재시작 전까지 제외한다.
  *
  * @param docFonts 문서에서 사용하는 폰트 이름 목록 (있으면 해당 폰트 + CRITICAL만 로드, 없으면 전체)
@@ -438,7 +392,6 @@ export async function loadWebFonts(
       `[FontLoader][debug] CDN 후보: ${requestedEntries.map(entry => entry.name).join(', ')}`,
     );
   }
-  registerFontFaces([], options);
 
   // 2) 같은 파일을 쓰더라도 새 별칭은 FontFace에 별도로 등록한다.
   // 파일 바이트와 blob URL을 공유하므로 별칭이 추가돼도 네트워크 요청을 반복하지 않는다.
@@ -468,14 +421,14 @@ export async function loadWebFonts(
       console.debug(`[FontLoader][debug] CDN 로드 시작: ${fontNames} <- ${f.file}`);
       try {
         for (const entry of entries) {
-          await loadFontFace(entry, options);
+          await loadFontFace(entry);
         }
         loadedFiles.add(f.file);
         loaded++;
         console.debug(`[FontLoader][debug] CDN 로드 성공: ${fontNames} <- ${f.file}`);
       } catch (error) {
         failed++;
-        removeFailedFontFile(f.file, options);
+        removeFailedFontFile(f.file);
         console.debug(`[FontLoader][debug] CDN 로드 실패: ${fontNames} <- ${f.file}`, error);
       }
       onProgress?.(loaded + failed, total);

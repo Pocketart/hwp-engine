@@ -26,7 +26,7 @@ export const cellAt = (table, row, column) => table.cells.find((one) => one.row 
 
 /** The look of a letter that a person types at this place: the look of the letter before it. */
 const lookAt = (para, at) => para.runs.find((run) => run.from < at && at <= run.to)?.look ?? para.runs[0]?.look ?? para.end ?? {}
-/** Types a text into a paragraph. */
+/** Types a text into a paragraph. An object directly before the caret stays before the text. */
 export function insert(para, at, text, look = lookAt(para, at)) {
   if (!text) return
   const runs = []
@@ -37,19 +37,22 @@ export function insert(para, at, text, look = lookAt(para, at)) {
   }
   runs.push({ from: at, to: at + text.length, look })
   para.runs = runs.sort((a, b) => a.from - b.from)
+  para.objects = para.objects.map((one) => (one.at > at ? { ...one, at: one.at + text.length } : one))
   para.text = para.text.slice(0, at) + text + para.text.slice(at)
 }
 export function remove(para, from, to) {
   const less = (at) => at - Math.max(0, Math.min(at, to) - from)
   const look = lookAt(para, to)
   para.runs = para.runs.map((run) => ({ ...run, from: less(run.from), to: less(run.to) })).filter((run) => run.to > run.from)
+  para.objects = para.objects.map((one) => ({ ...one, at: less(one.at ?? 0) }))
   para.text = para.text.slice(0, from) + para.text.slice(to)
   if (!para.text) para.end = look
 }
-/** Return at this letter. The objects stay in the first paragraph, as they stand before the text. */
+/** Return at this letter. An object goes to the second paragraph if it stands after this letter. */
 export function split(list, index, at) {
   const para = list[index]
-  const second = { ...para, objects: [], runs: [...para.runs], end: lookAt(para, at) }
+  const second = { ...para, objects: para.objects.filter((one) => one.at > at), runs: [...para.runs], end: lookAt(para, at) }
+  para.objects = para.objects.filter((one) => !(one.at > at))
   remove(second, 0, at)
   remove(para, at, para.text.length)
   list.splice(index + 1, 0, second)
@@ -59,7 +62,7 @@ export function join(list, index) {
   const from = para.text.length
   para.text += next.text
   para.runs = [...para.runs, ...next.runs.map((run) => ({ ...run, from: run.from + from, to: run.to + from }))]
-  para.objects.push(...next.objects)
+  para.objects.push(...next.objects.map((one) => ({ ...one, at: (one.at ?? 0) + from })))
   list.splice(index + 1, 1)
 }
 /** Types a text with Returns at a place. Gives the place after it. */

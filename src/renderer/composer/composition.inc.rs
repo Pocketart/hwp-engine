@@ -235,6 +235,17 @@ pub(crate) fn compose_paragraph_in_context_with_storage<S: crate::storage::Stora
     styles: &ResolvedStyleSet,
     storage: &S,
 ) -> Result<ComposedParagraph, S::Error> {
+    Ok(std::sync::Arc::unwrap_or_clone(
+        compose_shared_paragraph_with_storage(para, styles, storage)?,
+    ))
+}
+
+/// The same, for a caller that only reads it.
+pub(crate) fn compose_shared_paragraph_with_storage<S: crate::storage::Storage>(
+    para: &Paragraph,
+    styles: &ResolvedStyleSet,
+    storage: &S,
+) -> Result<std::sync::Arc<ComposedParagraph>, S::Error> {
     // An attempt with a budget pays for its own work, or its outcome would depend on earlier ones.
     let key = S::UNBOUNDED
         .then(|| crate::renderer::kept::KeptParagraphs::composed_key(para, styles))
@@ -243,14 +254,14 @@ pub(crate) fn compose_paragraph_in_context_with_storage<S: crate::storage::Stora
         return Ok(composed);
     }
     crate::diagnostics::perf_counters::record_paragraph_composed();
-    let composed = try_compose_paragraph_scoped(
+    let composed = std::sync::Arc::new(try_compose_paragraph_scoped(
         para,
         styles.supplemental_metrics.is_some(),
         Some(styles),
         storage,
-    )?;
+    )?);
     if let Some(key) = key {
-        styles.kept_paragraphs.keep_composed(key, &composed);
+        (styles.kept_paragraphs).keep_composed(key, std::sync::Arc::clone(&composed));
     }
     Ok(composed)
 }
@@ -284,7 +295,11 @@ fn try_compose_paragraph_scoped<S: crate::storage::Storage>(
     storage: &S,
 ) -> Result<ComposedParagraph, S::Error> {
     try_compose_paragraph_scoped_with_frame_tables(
-        para, protect_metrics, metric_styles, &[], storage,
+        para,
+        protect_metrics,
+        metric_styles,
+        &[],
+        storage,
     )
 }
 
@@ -296,7 +311,12 @@ fn try_compose_paragraph_with_table_owner<S: crate::storage::Storage>(
     storage: &S,
 ) -> Result<ComposedParagraph, S::Error> {
     try_compose_paragraph_with_owners(
-        para, protect_metrics, metric_styles, table_owner, &[], storage,
+        para,
+        protect_metrics,
+        metric_styles,
+        table_owner,
+        &[],
+        storage,
     )
 }
 
@@ -371,7 +391,10 @@ fn try_compose_paragraph_with_owners<S: crate::storage::Storage>(
                         && (table_owner == caption_paragraph::BlockTableOwner::Paragraph
                             || frame_tables.iter().any(|&(owner, _)| owner == i)
                             || super::height_measurer::is_tac_table_inline_in_styled_para(
-                                t, seg_width, para, metric_styles,
+                                t,
+                                seg_width,
+                                para,
+                                metric_styles,
                             )) =>
                 {
                     // [#5785 후속] 선언 폭 우선.
@@ -418,7 +441,12 @@ fn try_compose_paragraph_with_owners<S: crate::storage::Storage>(
             Control::Table(t)
                 if t.common.treat_as_char
                     && !tac_controls.iter().any(|(_, _, ci)| *ci == i)
-                    && !super::height_measurer::is_tac_table_inline_in_styled_para(t, seg_width, para, metric_styles) =>
+                    && !super::height_measurer::is_tac_table_inline_in_styled_para(
+                        t,
+                        seg_width,
+                        para,
+                        metric_styles,
+                    ) =>
             {
                 tac_positions.get(i).copied()
             }
@@ -519,7 +547,13 @@ fn try_compose_paragraph_with_owners<S: crate::storage::Storage>(
     // Hanyang-PUA 옛한글 / 한컴 PUA의 표시 문자열 변환 (렌더링·측정용)
     // 제어 표기의 소프트 하이픈만 줄 끝에 표시한다. 모델 글자와 offset은 유지한다.
     let soft_hyphen_control = para.control_mask & (1u32 << 0x0018) != 0;
-    try_convert_pua_display_text(&mut composed, para, soft_hyphen_control, metric_styles, storage)?;
+    try_convert_pua_display_text(
+        &mut composed,
+        para,
+        soft_hyphen_control,
+        metric_styles,
+        storage,
+    )?;
 
     // Keep existing display projection intact; inserted control text has no source span.
     if protect_metrics {
@@ -714,8 +748,7 @@ fn stored_successor_restarts_owned_tac_frame(
                 || stored_split_float_before_tac_reset(next)
                 || stored_successor_tac_line_follows_split_float(next, seg, first))
     }) && para.controls.iter().enumerate().any(|(index, _)| {
-        stored_owned_tac_line(para, index)
-            .is_some_and(|(_, owner)| std::ptr::eq(owner, seg))
+        stored_owned_tac_line(para, index).is_some_and(|(_, owner)| std::ptr::eq(owner, seg))
     })
 }
 
@@ -758,8 +791,7 @@ fn stored_successor_tac_line_follows_split_float(
         && float.caption.is_none()
         && float.layout_page_break() == crate::model::table::TablePageBreak::RowBreak
         && crate::renderer::typeset::rowbreak_table_has_internal_saved_vpos_reset(float)
-        && stored_owned_tac_line(next, 1)
-            .is_some_and(|(_, owner)| std::ptr::eq(owner, line))
+        && stored_owned_tac_line(next, 1).is_some_and(|(_, owner)| std::ptr::eq(owner, line))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -925,8 +957,7 @@ pub(crate) fn tac_next_line_full_spacing(
         && !para.cell_format_vpos_dirty
         && seg.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY == 0;
     if stored_host
-        && next_para
-            .is_some_and(|next| stored_successor_restarts_owned_tac_frame(para, seg, next))
+        && next_para.is_some_and(|next| stored_successor_restarts_owned_tac_frame(para, seg, next))
     {
         return true;
     }

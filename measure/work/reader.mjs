@@ -84,7 +84,7 @@ function stylesOf(header) {
   return { looks, forms, fills }
 }
 
-/** The paragraphs of a section. A paragraph has its text, its runs, its tables and its pictures. */
+/** The paragraphs of a section. A paragraph has its text, its runs, and its tables, pictures and other objects: `at` is the letter after the object. */
 function paragraphsOf(xml, { looks, forms, fills }, pictures) {
   const all = []
   let list = all
@@ -122,7 +122,7 @@ function paragraphsOf(xml, { looks, forms, fills }, pictures) {
       case 'tbl':
         if (closes) { [list, table, cell] = stack.pop(); break }
         stack.push([list, table, cell])
-        table = { kind: 'table', rows: Number(value('rowCnt')), columns: Number(value('colCnt')), breaks: value('pageBreak'), cells: [] }
+        table = { kind: 'table', at: para.text.length, rows: Number(value('rowCnt')), columns: Number(value('colCnt')), breaks: value('pageBreak'), cells: [] }
         para.objects.push(table)
         cell = undefined
         break
@@ -143,7 +143,7 @@ function paragraphsOf(xml, { looks, forms, fills }, pictures) {
         break
       case 'pic':
         if (closes) { picture = undefined; break }
-        picture = { kind: 'picture', width: 0, height: 0 }
+        picture = { kind: 'picture', at: para.text.length, width: 0, height: 0 }
         para.objects.push(picture)
         break
       case 'img': if (picture) picture.bytes = pictures.get(value('binaryItemIDRef')); break
@@ -153,7 +153,7 @@ function paragraphsOf(xml, { looks, forms, fills }, pictures) {
         if (closes) { [list] = stack.pop(); break }
         if (alone) break
         stack.push([list])
-        { const object = { kind: name, paragraphs: [] }; para.objects.push(object); list = object.paragraphs }
+        { const object = { kind: name, at: para.text.length, paragraphs: [] }; para.objects.push(object); list = object.paragraphs }
         break
     }
   }

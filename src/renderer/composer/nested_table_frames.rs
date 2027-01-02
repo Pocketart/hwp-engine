@@ -2,6 +2,8 @@
 
 use super::{ComposedParagraph, ResolvedStyleSet, SingleLineOverflowCache};
 use crate::model::{control::Control, paragraph::Paragraph, table::Table};
+use crate::renderer::kept::{CellLines, KeptParagraphs};
+use std::sync::Arc;
 
 pub(crate) fn table_cells_have_no_stored_lines(table: &Table) -> bool {
     !table.cells.is_empty()
@@ -227,4 +229,44 @@ pub(crate) fn recompose_cell_lines_with_nested_tables_with_storage<S: crate::sto
         }
     }
     Ok(())
+}
+
+/// The lines of a paragraph in a cell, by all rules for cells. Each edit measures all paragraphs of its cell again,
+/// so the lines of a paragraph without tables are kept.
+pub(crate) fn compose_cell_paragraph_with_storage<S: crate::storage::Storage>(
+    source: &Paragraph,
+    cell: CellLines,
+    styles: &ResolvedStyleSet,
+    cache: &SingleLineOverflowCache,
+    nested_height: impl FnMut(&Table) -> Result<f64, S::Error>,
+    storage: &S,
+) -> Result<Arc<ComposedParagraph>, S::Error> {
+    let key = S::UNBOUNDED
+        .then(|| KeptParagraphs::cell_key(source, cell, styles))
+        .flatten();
+    if let Some(composed) = key.and_then(|key| styles.kept_paragraphs.in_cell(key)) {
+        return Ok(composed);
+    }
+    if !source.text.is_empty() {
+        crate::diagnostics::perf_counters::record_cell_paragraph_filled();
+    }
+    let mut composed = super::compose_paragraph_in_context_with_storage(source, styles, storage)?;
+    recompose_cell_lines_with_nested_tables_with_storage(
+        &mut composed,
+        source,
+        cell.width,
+        styles,
+        cell.dpi,
+        cell.policy,
+        cell.native_hwp5,
+        cache,
+        cell.squeeze,
+        nested_height,
+        storage,
+    )?;
+    let composed = Arc::new(composed);
+    if let Some(key) = key {
+        (styles.kept_paragraphs).keep_in_cell(key, Arc::clone(&composed));
+    }
+    Ok(composed)
 }

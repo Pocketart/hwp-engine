@@ -1,5 +1,6 @@
 //! 원본 첫 개체 상자가 본문 아래를 닫으면 후속 저장 쪽 컷도 같은 물리 프레임을 소유한다.
 
+use super::super::table_rows::ChangedLines;
 use super::{LayoutEngine, ResolvedStyleSet};
 use crate::model::{control::Control, paragraph::Paragraph, shape::VertAlign, table::Table};
 
@@ -232,13 +233,11 @@ impl LayoutEngine {
                 .render_normalization
                 .borrow()
                 .table_frame_reflowed_without_cell_scope(table)
-            || table.cells.iter().any(|cell| {
-                cell.dirty_flag
-                    || cell.paragraphs.iter().any(|para| {
-                        para.stored_text_partition_is_dirty() || para.cell_format_vpos_dirty
-                            || (profile.session_edited() && para.cell_lines_edited)
-                    })
-            })
+            || {
+                let rows = self.table_row_index_cache.lookup(table);
+                let changed = rows.map_or_else(|| ChangedLines::of(table), |r| r.changed_lines());
+                changed.stale || (profile.session_edited() && changed.edited)
+            }
         {
             return None;
         }

@@ -254,18 +254,18 @@ mod cell_clip_contract {
                 vec![leaf(2), leaf(3)]
             };
             let result = build(&node, &cell, children, CacheHint::None);
-            assert!(matches!(
-                result.kind,
-                LayerNodeKind::ClipRect {
-                    clip_kind: ClipKind::TableCell,
-                    ..
-                }
-            ));
+            // A part of a divided cell has its own kind. It hides the lines of the page before in each view.
+            let kind = if fragment {
+                ClipKind::CellPart
+            } else {
+                ClipKind::TableCell
+            };
             let mut actual = vec![];
             leaves(&result, &mut vec![], &mut actual);
-            assert!(actual
-                .iter()
-                .all(|(_, clips)| clips.first() == Some(&ClipKind::TableCell)));
+            assert!(
+                matches!(result.kind, LayerNodeKind::ClipRect { clip_kind, .. } if clip_kind == kind)
+            );
+            assert!(actual.iter().all(|(_, clips)| clips.first() == Some(&kind)));
             assert_eq!(
                 actual.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
                 vec![2, 3]

@@ -41,11 +41,9 @@ fn text(path: &str) -> String {
         .to_string()
 }
 
-/// Sentences of typed text. A person removes the mistakes in the brackets.
-fn typed(language: &str, sentences: std::ops::Range<usize>) -> String {
-    let all = scenes();
-    let sentences = all["texts"][language].as_array().unwrap()[sentences].iter();
-    let text: String = sentences.map(|one| one.as_str().unwrap()).collect();
+/// The paragraphs that a person types at a place, for example `exam/korean`. The person removes the mistakes in the brackets.
+fn typed(place: &str) -> String {
+    let text = text(&format!("scripts/{place}"));
     let mut parts = text.split('{');
     let first = parts.next().unwrap().to_string();
     parts.fold(first, |all, part| all + part.split_once('}').unwrap().1)
@@ -177,9 +175,9 @@ fn paste_table(doc: &mut HwpDocument, text: &str, above: &str) {
 fn paragraphs_in_two_columns() {
     let mut doc = document("exam");
     proof("work: columns", &mut doc, Pages::Count, |doc| {
-        for (place, language) in [("english", "english"), ("korean", "korean")] {
-            let mut place = find(doc, &text(&format!("places/exam/{place}")));
-            write(doc, &mut place, &typed(language, 0..5));
+        for language in ["english", "korean"] {
+            let mut place = find(doc, &text(&format!("places/exam/{language}")));
+            write(doc, &mut place, &typed(&format!("exam/{language}")));
         }
     });
 }
@@ -190,14 +188,23 @@ fn paragraphs_in_a_table_in_a_cell() {
     proof("work: cell", &mut doc, Pages::Text, |doc| {
         let mut place = find(doc, &text("places/form/cell"));
         place.at += text("places/form/cell").chars().count();
-        let text = format!(
-            "\n{}\n{}",
-            typed("korean", 0..1).trim_end(),
-            typed("english", 4..5).trim_end()
-        );
-        write(doc, &mut place, &text);
+        write(doc, &mut place, &typed("cell"));
     });
-    // Each line is on the same page as in HWP 12.30 for Mac. The text below the table in the cell makes room for it.
+}
+
+/// The text of `samples/work/write-cell-form.hwp`, which HWP for Mac saved. Each line is on the same page as in HWP 12.30. The text
+/// below the table in the cell makes room for it.
+#[test]
+fn a_table_in_a_cell_grows_as_in_hwp() {
+    let mut doc = document("form");
+    let mut place = find(&doc, &text("places/form/cell"));
+    place.at += text("places/form/cell").chars().count();
+    let typed = format!(
+        "\n{}\n{}",
+        text("texts/korean/0").trim_end(),
+        text("texts/english/4").trim_end()
+    );
+    write(&mut doc, &mut place, &typed);
     let letters = |text: &str| -> String {
         let text = text.replace('㈜', "주").replace(['ᆞ', 'ㆍ'], "");
         text.chars().filter(|c| c.is_alphanumeric()).collect()
@@ -213,6 +220,33 @@ fn paragraphs_in_a_table_in_a_cell() {
         })
         .collect();
     assert_eq!((doc.page_count(), elsewhere), (7, vec![]));
+}
+
+/// The text starts three lines above the end of a page, and the first Return divides a paragraph. Each new paragraph has its own text,
+/// its place in the order, and the format of the paragraph before it.
+#[test]
+fn paragraphs_over_the_end_of_a_page_of_a_long_report() {
+    let mut doc = document("report");
+    proof("work: report", &mut doc, Pages::Text, |doc| {
+        for place in ["body", "late"] {
+            let place_text = text(&format!("places/report/{place}"));
+            let first = find(doc, &place_text);
+            let old = doc.document().sections[first.section].paragraphs[first.para].clone();
+            let typed = typed(&format!("report/{place}"));
+            write(doc, &mut first.clone(), &typed);
+
+            let chars: Vec<char> = old.text.chars().collect();
+            let start: String = chars[..first.at].iter().collect();
+            let rest: String = chars[first.at..].iter().collect();
+            let wanted = format!("{start}{typed}{rest}");
+            let paragraphs = &doc.document().sections[first.section].paragraphs[first.para..];
+            for (now, wanted) in paragraphs.iter().zip(wanted.split('\n')) {
+                assert_eq!(now.text, wanted);
+                assert_eq!(now.para_shape_id, old.para_shape_id, "{wanted}");
+                assert_eq!(now.style_id, old.style_id, "{wanted}");
+            }
+        }
+    });
 }
 
 #[test]

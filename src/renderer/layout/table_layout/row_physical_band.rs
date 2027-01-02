@@ -18,6 +18,10 @@ pub(super) enum CutHeight {
     Occupied,
 }
 
+fn is_new_line(cell: &Cell, unit: &CellUnit) -> bool {
+    (cell.paragraphs.get(unit.para_idx)).is_some_and(crate::renderer::para_has_no_stored_line_segs)
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum ClosingLineBox {
     Flow,
@@ -338,10 +342,23 @@ impl LayoutEngine {
         if !self.row_uses_outer_fragment_frame(table, row) {
             return false;
         }
+        let order = Self::row_cut_cell_order(table, row);
+        // An object before the first new line gives the answer without the cut.
+        let can_have_new_lines_only = order.iter().enumerate().any(|(slot, &index)| {
+            let cell = &table.cells[index];
+            let units = self.cell_units(cell, table, styles);
+            let start = start_cut.get(slot).copied().unwrap_or(0).min(units.len());
+            (units[start..].iter())
+                .find(|unit| unit.belongs_to_object() || is_new_line(cell, unit))
+                .is_some_and(|unit| !unit.belongs_to_object())
+        });
+        if !can_have_new_lines_only {
+            return false;
+        }
         let (cut, _) =
             self.advance_row_cut_for_physical_band(table, row, start_cut, available, styles);
         let mut has_reflow_line = false;
-        for (slot, index) in Self::row_cut_cell_order(table, row).into_iter().enumerate() {
+        for (slot, index) in order.into_iter().enumerate() {
             let cell = &table.cells[index];
             let units = self.cell_units(cell, table, styles);
             let start = start_cut.get(slot).copied().unwrap_or(0).min(units.len());
@@ -352,18 +369,10 @@ impl LayoutEngine {
                 .unwrap_or(start)
                 .clamp(start, units.len());
             for unit in &units[start..end] {
-                if unit.nested_row.is_some()
-                    || unit.nested_table_fragment.is_some()
-                    || unit.mixed_nested_fragment
-                    || unit.top_and_bottom_flow
-                    || unit.non_inline_control_range.is_some()
-                {
+                if unit.belongs_to_object() {
                     return false;
                 }
-                has_reflow_line |= cell
-                    .paragraphs
-                    .get(unit.para_idx)
-                    .is_some_and(crate::renderer::para_has_no_stored_line_segs);
+                has_reflow_line |= is_new_line(cell, unit);
             }
         }
         has_reflow_line

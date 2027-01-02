@@ -4,10 +4,10 @@
 //! 가로 중심이 0.192em이다. 대체 글리프를 반폭으로 줄이면 이 중심과
 //! 윤곽을 보존하지 못한다. 전진에는 이미 장평·자간이 반영되어 있다.
 
-use web_sys::CanvasRenderingContext2d;
+use super::context::Context;
 
 pub(super) fn paint(
-    ctx: &CanvasRenderingContext2d,
+    ctx: &Context,
     positions: &[f64],
     char_index: usize,
     x: f64,
@@ -31,7 +31,7 @@ pub(super) fn paint(
 }
 
 pub(super) fn paint_onepoint(
-    ctx: &CanvasRenderingContext2d,
+    ctx: &Context,
     style: &crate::renderer::TextStyle,
     font_size: f64,
     x: f64,

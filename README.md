@@ -70,7 +70,7 @@ Of the 257 functions of HWP for Mac that we examined, **130** work fully in this
 
 ## Speed
 
-Common edits in the middle of a plan with 252 pages:
+Common edits in the middle of a [plan with 252 pages](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/program-waste-faster-dark.svg">
@@ -85,7 +85,7 @@ The same edits in milliseconds, also in Hancom's own program:
 </picture>
 
 A letter takes less than half the time that HWP needs, in plain text and in a table. A new row takes less than a third, and a new table less
-than a tenth. A new paragraph and bold letters take about 10 ms, and 14 to 16 ms in HWP. HWP is still faster in one giant table, and for the undo of a large paste.
+than a tenth. A new paragraph and bold letters take about 10 ms, and 14 to 16 ms in HWP. HWP is still faster in [one giant table](samples/issue1949_giant_cell_nested_tables_perf.hwp), and for the undo of a large paste.
 
 The time of a letter depends on its place. The median of the pages of this plan is 15 ms in rhwp and about 6 ms here.
 
@@ -95,7 +95,7 @@ only large differences.
 Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" is the time until the letter is on the screen:
 
 <!-- table speed -->
-| ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
+| ms | [Exam paper, two columns](/samples/exam_kor.hwp), 20 pages | [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages |
 | --- | ---: | ---: | ---: |
 | Open the document | 81 → **48** | 167 → **88** | 329 → **215** |
 | Open it and show page 1 | 141 → **88** | 184 → **102** | 338 → **225** |
@@ -112,7 +112,7 @@ Three samples of this repository in the browser, rhwp → rocket-hwp. "Visible" 
 
 ### Formats of letters
 
-Bold, italic, underline, strikethrough, highlight, color, size, font and more, in the same plan:
+Bold, italic, underline, strikethrough, highlight, color, size, font and more, in the same [plan](samples/issue10455/cheonan-waste-plan-full-252p.hwp):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/formats-faster-dark.svg">
@@ -131,7 +131,7 @@ An agent can make 1,000 edits in one batch, and the pages follow one time at the
   <img src="docs/charts/agent-waste-light.svg" alt="Times for 1,000 edits in one batch in a plan with 252 pages: rhwp and rocket-hwp" width="100%">
 </picture>
 
-Twenty people edit the same document in turns. They type, make tables and pictures, and paste three pages with their tables:
+Twenty people edit the same [plan](samples/issue10455/cheonan-waste-plan-full-252p.hwp) in turns. They type, make tables and pictures, and paste three pages with their tables:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/people-waste-dark.svg">
@@ -149,8 +149,8 @@ plain text gain least in a batch: 143 → 97 ms. A letter takes less than 0.1 ms
 **These parts fail or are not supported.** They are targets for later work, not promises:
 
 - **Failed: the number of pages after a save.** After many edits, a file can have another number of pages when it is opened again. After 1,000 words in
-  plain text, the waste plan has 276 pages before and 288 after. rhwp has 313 and 314, and HWP has 277.
-- **Failed: the same pages from a batch and from single edits.** In the Korean exam, 3 of 23 pages are different after words in table cells.
+  plain text, the [waste plan](samples/issue10455/cheonan-waste-plan-full-252p.hwp) has 276 pages before and 288 after. rhwp has 313 and 314, and HWP has 277.
+- **Failed: the same pages from a batch and from single edits.** In the [Korean exam](samples/exam_kor.hwp), 3 of 23 pages are different after words in table cells.
 - **Not supported:** a batch with a wrong edit is not taken back as a whole. The edits before the wrong one stay.
 - **Not supported:** undo for one person. A saved state restores the full document, so it also removes the later work of others.
 - **Not supported:** two different edits of the same place are not merged. The program around the engine must put them in an order.

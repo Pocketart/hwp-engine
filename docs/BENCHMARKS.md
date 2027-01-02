@@ -44,7 +44,7 @@ next table of more than one row, and in HWP the table before the place. After ea
 </picture>
 
 <!-- table program-exam -->
-| Korean exam, 20 pages | rhwp | rocket-hwp | HWP for Mac |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
 | Open the document | 401 | 305 | 473 |
 | A letter | 27 | 18 | 11 |
@@ -72,7 +72,7 @@ next table of more than one row, and in HWP the table before the place. After ea
 </picture>
 
 <!-- table program-water -->
-| K-water request, 27 pages | rhwp | rocket-hwp | HWP for Mac |
+| [K-water request](/samples/k-water-rfp-2024.hwp), 27 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
 | Open the document | 125 | 111 | 384 |
 | A letter | 8.5 | 7.3 | 11 |
@@ -100,7 +100,7 @@ next table of more than one row, and in HWP the table before the place. After ea
 </picture>
 
 <!-- table program-taxi -->
-| Taxi report, 173 pages | rhwp | rocket-hwp | HWP for Mac |
+| [Taxi report](/samples/issue10486/cheongju-taxi-report-173p.hwp), 173 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
 | Open the document | 404 | 296 | 633 |
 | A letter | 34 | 4.4 | 12 |
@@ -128,7 +128,7 @@ next table of more than one row, and in HWP the table before the place. After ea
 </picture>
 
 <!-- table program-waste -->
-| Waste plan, 252 pages | rhwp | rocket-hwp | HWP for Mac |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
 | Open the document | 401 | 291 | 749 |
 | A letter | 50 | 4.1 | 11 |
@@ -156,7 +156,7 @@ next table of more than one row, and in HWP the table before the place. After ea
 </picture>
 
 <!-- table program-giant -->
-| One giant table, 115 pages | rhwp | rocket-hwp | HWP for Mac |
+| [One giant table](/samples/issue1949_giant_cell_nested_tables_perf.hwp), 115 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
 | Open the document | 706 | 389 | 543 |
 | A letter | 254 | 6.6 | 20 |
@@ -187,10 +187,10 @@ if a line moves, or if the paragraph has a table, a picture or another object. T
 <!-- table letters -->
 | A letter on many pages | Median | 90 % take less than | Slowest | Pages with more than 16.7 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Korean exam, 20 pages | 25 → **18** | 55 → **50** | 169 → **158** | 19 of 20 → 11 of 20 |
-| K-water request, 27 pages | 17 → **6.0** | 22 → **8.5** | 26 → **9.4** | 11 of 24 → 0 of 24 |
-| Taxi report, 173 pages | 36 → **5.6** | 40 → **7.0** | 42 → **10** | 25 of 27 → 0 of 29 |
-| Waste plan, 252 pages | 15 → **6.0** | 54 → **8.8** | 57 → **28** | 14 of 34 → 1 of 33 |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | 25 → **18** | 55 → **50** | 169 → **158** | 19 of 20 → 11 of 20 |
+| [K-water request](/samples/k-water-rfp-2024.hwp), 27 pages | 17 → **6.0** | 22 → **8.5** | 26 → **9.4** | 11 of 24 → 0 of 24 |
+| [Taxi report](/samples/issue10486/cheongju-taxi-report-173p.hwp), 173 pages | 36 → **5.6** | 40 → **7.0** | 42 → **10** | 25 of 27 → 0 of 29 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | 15 → **6.0** | 54 → **8.8** | 57 → **28** | 14 of 34 → 1 of 33 |
 <!-- end -->
 
 ## 2. One edit in the editor
@@ -204,7 +204,7 @@ pages" is the time until all page breaks are correct too.
 </picture>
 
 <!-- table speed -->
-| ms | Exam paper, two columns, 20 pages | Analysis with long tables, 82 pages | Waste plan, 252 pages |
+| ms | [Exam paper, two columns](/samples/exam_kor.hwp), 20 pages | [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages |
 | --- | ---: | ---: | ---: |
 | Open the document | 81 → **48** | 167 → **88** | 329 → **215** |
 | Open it and show page 1 | 141 → **88** | 184 → **102** | 338 → **225** |
@@ -239,7 +239,7 @@ times of the engines have no painting. HWP has no key for the formats without a 
 </picture>
 
 <!-- table formats-exam -->
-| Korean exam, 20 pages | In plain text | In a table cell | HWP for Mac, in plain text |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | In plain text | In a table cell | HWP for Mac, in plain text |
 | --- | ---: | ---: | ---: |
 | Bold, the first edit after the file is opened | 26 → **4.5** | 10 → **3.9** | – |
 | Bold | 26 → **1.4** | 10.0 → **1.4** | 14 |
@@ -260,7 +260,7 @@ times of the engines have no painting. HWP has no key for the formats without a 
 <!-- end -->
 
 <!-- table formats-analysis -->
-| Analysis with long tables, 82 pages | In plain text | In a table cell |
+| [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | In plain text | In a table cell |
 | --- | ---: | ---: |
 | Bold, the first edit after the file is opened | 139 → **22** | 140 → **51** |
 | Bold | 138 → **1.3** | 139 → **2.0** |
@@ -281,7 +281,7 @@ times of the engines have no painting. HWP has no key for the formats without a 
 <!-- end -->
 
 <!-- table formats-waste -->
-| Waste plan, 252 pages | In plain text | In a table cell | HWP for Mac, in plain text |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | In plain text | In a table cell | HWP for Mac, in plain text |
 | --- | ---: | ---: | ---: |
 | Bold, the first edit after the file is opened | 181 → **44** | 177 → **85** | – |
 | Bold | 181 → **5.1** | 181 → **5.1** | 16 |
@@ -316,7 +316,7 @@ batch makes the pages one time at the end.
 </picture>
 
 <!-- table agent-exam -->
-| Korean exam, 20 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | A word in plain text | 9.9 → **1.3** | 11 → **6.8** | 35 → **17** | 202 → **70** | 2,176 → **515** |
 | A word in a table cell | 8.1 → **1.4** | 22 → **7.7** | 129 → **29** | 908 → **65** | 13,240 → **858** |
@@ -330,7 +330,7 @@ batch makes the pages one time at the end.
 </picture>
 
 <!-- table agent-analysis -->
-| Analysis with long tables, 82 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
+| [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | A word in plain text | 49 → **1.4** | 50 → **20** | 57 → **24** | 121 → **48** | 1,093 → **318** |
 | A word in a table cell | 50 → **2.4** | 95 → **50** | 221 → **72** | 751 → **106** | 6,135 → **427** |
@@ -344,7 +344,7 @@ batch makes the pages one time at the end.
 </picture>
 
 <!-- table agent-waste -->
-| Waste plan, 252 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | One edit, all pages correct | The slowest of 100 edits | 100 edits in one batch | 1,000 edits in one batch | 10,000 edits in one batch |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | A word in plain text | 46 → **0.06** | 49 → **43** | 58 → **49** | 143 → **97** | 928 → **384** |
 | A word in a table cell | 49 → **5.2** | 102 → **83** | 267 → **124** | 1,142 → **206** | 9,567 → **907** |
@@ -362,7 +362,7 @@ One engine holds the document, and the edits of the people arrive in turns. All 
 ### People who type
 
 <!-- table people-exam -->
-| Korean exam, 20 pages | 1 person | 2 people | 5 people | 20 people |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | A letter, all pages correct | 10.0 → **0.05** | 9.6 → **1.1** | 9.8 → **0.04** | 9.8 → **0.04** |
 | The slowest letter | 11 → **4.1** | 11 → **3.9** | 10 → **3.9** | 10 → **4.1** |
@@ -370,7 +370,7 @@ One engine holds the document, and the edits of the people arrive in turns. All 
 <!-- end -->
 
 <!-- table people-analysis -->
-| Analysis with long tables, 82 pages | 1 person | 2 people | 5 people | 20 people |
+| [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | A letter, all pages correct | 48 → **0.03** | 48 → **0.05** | 48 → **0.01** | 48 → **0.02** |
 | The slowest letter | 53 → **20** | 51 → **20** | 61 → **20** | 53 → **24** |
@@ -378,7 +378,7 @@ One engine holds the document, and the edits of the people arrive in turns. All 
 <!-- end -->
 
 <!-- table people-waste -->
-| Waste plan, 252 pages | 1 person | 2 people | 5 people | 20 people |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | A letter, all pages correct | 47 → **0.07** | 47 → **0.03** | 48 → **0.03** | 48 → **0.02** |
 | The slowest letter | 50 → **42** | 57 → **41** | 61 → **41** | 57 → **40** |
@@ -396,7 +396,7 @@ the document with their tables and deletes them.
 </picture>
 
 <!-- table mixed-exam -->
-| Korean exam, 20 pages | 1 person | 2 people | 5 people | 20 people |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | Type a letter | 10 → **0.06** | 9.7 → **1.1** | 9.8 → **0.05** | 9.9 → **0.05** |
 | Delete a letter | 10 → **0.08** | 9.8 → **1.2** | 9.8 → **0.04** | 9.8 → **0.04** |
@@ -424,7 +424,7 @@ the document with their tables and deletes them.
 </picture>
 
 <!-- table mixed-analysis -->
-| Analysis with long tables, 82 pages | 1 person | 2 people | 5 people | 20 people |
+| [Analysis with long tables](/samples/76076_regulatory_analysis.hwp), 82 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | Type a letter | 48 → **0.05** | 49 → **0.06** | 48 → **0.02** | 54 → **0.03** |
 | Delete a letter | 47 → **0.07** | 48 → **0.05** | 48 → **0.02** | 49 → **0.02** |
@@ -452,7 +452,7 @@ the document with their tables and deletes them.
 </picture>
 
 <!-- table mixed-waste -->
-| Waste plan, 252 pages | 1 person | 2 people | 5 people | 20 people |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | 1 person | 2 people | 5 people | 20 people |
 | --- | ---: | ---: | ---: | ---: |
 | Type a letter | 49 → **0.1** | 47 → **0.06** | 48 → **0.05** | 48 → **0.03** |
 | Delete a letter | 48 → **0.1** | 47 → **0.03** | 48 → **0.07** | 47 → **0.02** |
@@ -487,20 +487,20 @@ with the number after the file was opened again.
 <!-- table batch-failed -->
 | Case | rhwp | rocket-hwp |
 | --- | ---: | ---: |
-| Korean exam: 100 × a word in plain text, saved and opened again | **failed**: 21 pages become 22 | **failed**: 21 pages become 22 |
-| Korean exam: 10,000 × a word in a table cell, saved and opened again | **failed**: 33 pages become 35 | **failed**: 33 pages become 35 |
-| Korean exam: a word in a table cell, pages that a batch makes different | **failed**: 3 of 23 | **failed**: 3 of 23 |
-| Analysis with long tables: 10,000 × a word in plain text, saved and opened again | **failed**: 109 pages become 110 | correct |
-| Analysis with long tables: 10,000 × a word in a table cell, saved and opened again | **failed**: 128 pages become 127 | **failed**: 130 pages become 129 |
-| Waste plan: 100 × a word in plain text, saved and opened again | **failed**: 255 pages become 256 | correct |
-| Waste plan: 1,000 × a word in plain text, saved and opened again | **failed**: 313 pages become 314 | **failed**: 276 pages become 288 |
-| Waste plan: 10,000 × a word in plain text, saved and opened again | **failed**: 392 pages become 395 | **failed**: 323 pages become 346 |
-| Waste plan: 100 × a word in a table cell, saved and opened again | **failed**: 257 pages become 252 | **failed**: 257 pages become 252 |
-| Waste plan: 1,000 × a word in a table cell, saved and opened again | **failed**: 285 pages become 259 | **failed**: 283 pages become 257 |
-| Waste plan: 10,000 × a word in a table cell, saved and opened again | **failed**: 323 pages become 268 | **failed**: 321 pages become 266 |
-| Waste plan: 100 × formats of all types, saved and opened again | **failed**: 255 pages become 254 | correct |
-| Waste plan: 1,000 × formats of all types, saved and opened again | **failed**: 290 pages become 281 | **failed**: 268 pages become 272 |
-| Waste plan: 10,000 × formats of all types, saved and opened again | **failed**: 363 pages become 348 | **failed**: 298 pages become 321 |
+| [Korean exam](/samples/exam_kor.hwp): 100 × a word in plain text, saved and opened again | **failed**: 21 pages become 22 | **failed**: 21 pages become 22 |
+| [Korean exam](/samples/exam_kor.hwp): 10,000 × a word in a table cell, saved and opened again | **failed**: 33 pages become 35 | **failed**: 33 pages become 35 |
+| [Korean exam](/samples/exam_kor.hwp): a word in a table cell, pages that a batch makes different | **failed**: 3 of 23 | **failed**: 3 of 23 |
+| [Analysis with long tables](/samples/76076_regulatory_analysis.hwp): 10,000 × a word in plain text, saved and opened again | **failed**: 109 pages become 110 | correct |
+| [Analysis with long tables](/samples/76076_regulatory_analysis.hwp): 10,000 × a word in a table cell, saved and opened again | **failed**: 128 pages become 127 | **failed**: 130 pages become 129 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 100 × a word in plain text, saved and opened again | **failed**: 255 pages become 256 | correct |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 1,000 × a word in plain text, saved and opened again | **failed**: 313 pages become 314 | **failed**: 276 pages become 288 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 10,000 × a word in plain text, saved and opened again | **failed**: 392 pages become 395 | **failed**: 323 pages become 346 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 100 × a word in a table cell, saved and opened again | **failed**: 257 pages become 252 | **failed**: 257 pages become 252 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 1,000 × a word in a table cell, saved and opened again | **failed**: 285 pages become 259 | **failed**: 283 pages become 257 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 10,000 × a word in a table cell, saved and opened again | **failed**: 323 pages become 268 | **failed**: 321 pages become 266 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 100 × formats of all types, saved and opened again | **failed**: 255 pages become 254 | correct |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 1,000 × formats of all types, saved and opened again | **failed**: 290 pages become 281 | **failed**: 268 pages become 272 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp): 10,000 × formats of all types, saved and opened again | **failed**: 363 pages become 348 | **failed**: 298 pages become 321 |
 <!-- end -->
 
 <!-- table batch-limits -->

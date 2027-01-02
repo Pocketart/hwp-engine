@@ -35,6 +35,8 @@ const pair = (values) => {
   return `${show(a)} → ${b < a * 0.95 ? `**${show(b)}**` : show(b)}`
 }
 const pages = (count) => `${count} pages`
+/** The name of a test document, as a link to the file, so that a reader can open it. */
+const linked = ({ title, file }) => `[${title}](/${encodeURI(file)})`
 
 /** Counts of faults. The smaller one is bold when the difference is more than 5 %. */
 const fewer = ([a, b]) => `${whole(a)} → ${b < a * 0.95 ? `**${whole(b)}**` : whole(b)}`
@@ -114,7 +116,7 @@ export function tablesOf({ speed, program, formats, batch, work, correctness }) 
   if (program) {
     for (const [d, one] of program.documents.entries()) {
       const [[first]] = program.results[d]
-      tables[`program-${one.name}`] = table([`${one.title}, ${pages(first.place.of)}`, ...program.packages.map(({ name }) => name), 'HWP for Mac'],
+      tables[`program-${one.name}`] = table([`${linked(one)}, ${pages(first.place.of)}`, ...program.packages.map(({ name }) => name), 'HWP for Mac'],
         Object.entries(programs.NAMES).filter(([key]) => first[key] !== null).map(([key, name]) => [name, ...each(program, d, (x) => x[key]).map(time), theirs(one, key)]))
     }
     // The middle of the rounds for each page, because the two versions can have other pages.
@@ -128,19 +130,19 @@ export function tablesOf({ speed, program, formats, batch, work, correctness }) 
       const [[first]] = program.results[d]
       if (!first.letters) return []
       const all = program.results[d].map(spread)
-      return [[`${one.title}, ${pages(first.place.of)}`, ...['median', 'slow', 'most'].map((key) => pair(all.map((x) => x[key]))), all.map((x) => x.slower).join(' → ')]]
+      return [[`${linked(one)}, ${pages(first.place.of)}`, ...['median', 'slow', 'most'].map((key) => pair(all.map((x) => x[key]))), all.map((x) => x.slower).join(' → ')]]
     })
     if (rows.length) tables.letters = table(['A letter on many pages', 'Median', '90 % take less than', 'Slowest', 'Pages with more than 16.7 ms'], rows)
   }
   if (speed) {
-    tables.speed = table(['ms', ...speed.documents.map((one) => `${one.title}, ${pages(one.spots.pages)}`)], Object.entries(speeds.NAMES).map(([key, name]) =>
+    tables.speed = table(['ms', ...speed.documents.map((one) => `${linked(one)}, ${pages(one.spots.pages)}`)], Object.entries(speeds.NAMES).map(([key, name]) =>
       [name, ...speed.documents.map((one, d) => (speed.results[d][0][0][key] ? pair(each(speed, d, (x) => x[key])) : '–'))]))
   }
   if (formats) {
     for (const [d, one] of formats.documents.entries()) {
       const known = hancom[one.file]
       const value = (part, name) => (formats.results[d][0][0][part] ? pair(each(formats, d, (x) => x[part]?.[name])) : '–')
-      tables[`formats-${one.name}`] = table([`${one.title}, ${pages(formats.results[d][0][0].pages)}`, 'In plain text', 'In a table cell', ...(known ? ['HWP for Mac, in plain text'] : [])],
+      tables[`formats-${one.name}`] = table([`${linked(one)}, ${pages(formats.results[d][0][0].pages)}`, 'In plain text', 'In a table cell', ...(known ? ['HWP for Mac, in plain text'] : [])],
         [FIRST, ...Object.keys(FORMATS), BATCH].map((name) => [name, value('text', name), value('cell', name), ...(known ? [theirs(one, name === 'Bold' ? 'bold' : name)] : [])]))
     }
   }
@@ -149,7 +151,7 @@ export function tablesOf({ speed, program, formats, batch, work, correctness }) 
     const failed = []
     for (const [d, one] of batch.documents.entries()) {
       const [first] = batch.results[d].at(-1) // a short run has fewer cases
-      const title = `${one.title}, ${pages(first.pages)}`
+      const title = `${linked(one)}, ${pages(first.pages)}`
       const counts = COUNTS.filter((count) => Object.keys(first.agent).some((key) => key.endsWith(` ${count}`)))
       const all = (find) => pair(each(batch, d, find))
       tables[`agent-${one.name}`] = table([title, 'One edit, all pages correct', 'The slowest of 100 edits', ...counts.map((count) => `${many(count)} edits in one batch`)],
@@ -173,7 +175,7 @@ export function tablesOf({ speed, program, formats, batch, work, correctness }) 
       // What failed. A row has the document, the case and what happened in each program.
       const found = batch.results[d].map(([round]) => new Map(problems(round)))
       for (const name of new Set(found.flatMap((list) => [...list.keys()])))
-        failed.push([`${one.title}: ${name}`, ...found.map((list) => (list.has(name) ? `${FAILED}: ${list.get(name)}` : 'correct'))])
+        failed.push([`${linked(one)}: ${name}`, ...found.map((list) => (list.has(name) ? `${FAILED}: ${list.get(name)}` : 'correct'))])
     }
     // A short run has no checks, so it says nothing about them.
     if (batch.results.flat().every(([round]) => round.limits)) {

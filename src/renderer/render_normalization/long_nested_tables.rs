@@ -1,6 +1,6 @@
-//! A nested table that is higher than the page gets a form that can divide.
+//! A table that is higher than the page gets a form that can divide.
 //!
-//! Two forms cannot divide, and all that is below the paper would be on no page:
+//! Three forms cannot divide, and all that is outside of the paper would be on no page:
 //!
 //! - An inline table is one letter of its line. The copy for the layout has a table that floats in
 //!   the same place. Its rows and lines continue on the next pages.
@@ -8,13 +8,18 @@
 //!   short, so the row has no line at which the page can end. In the copy, the cell is only in its
 //!   last row, and this row divides at the lines of the cell. In Hancom's program the last row is
 //!   also the long one, but the merged cell starts at its first row.
+//! - An inline table in the body, a table with the setting `쪽 경계에서: 나누지 않음`, and a table with a
+//!   place on the page. Hancom's program cuts such a table, and so does the engine after the opening.
+//!   After an edit in the table, the copy has a table that floats. An inline table in the body can
+//!   stand on the bottom margin. It stays as it is until it is too high for the paper.
 //!
 //! The document stays as it is, and so does the saved file. The step reads only the paragraph of
 //! the outer table, and it decides again after each edit of this paragraph. A table that fits on a
-//! page stays as it is. So does a table in a table that must not divide.
+//! page stays as it is. So does a table in a table that must not divide and that fits on the page.
 use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::{HorzAlign, HorzRelTo, TextWrap, VertAlign, VertRelTo};
+use crate::model::style::Alignment;
 use crate::model::table::{Cell, Table, TablePageBreak};
 use crate::renderer::height_measurer::HeightMeasurer;
 use crate::renderer::hwpunit_to_px;
@@ -25,9 +30,13 @@ use crate::storage::Storage;
 pub(crate) struct Page<'a, S> {
     /// Height of the area for the text, in HWPUNIT.
     pub body_height: i32,
+    /// From the start of the text area to the end of the paper.
+    pub paper_height: i32,
     pub styles: &'a ResolvedStyleSet,
     pub dpi: f64,
     pub storage: &'a S,
+    /// If the cells of a table have the text of an edit.
+    pub edited: &'a dyn Fn(&Table) -> bool,
 }
 
 /// The paragraphs that have such a table, at any depth.
@@ -39,7 +48,7 @@ pub(crate) fn hosts<S: Storage>(
     for (index, paragraph) in paragraphs.iter().enumerate() {
         for control in &paragraph.controls {
             if let Control::Table(table) = control {
-                if divides(table) && page.has_long(table)? {
+                if divides(table) && page.has_long(table)? || page.outgrew_the_page(table)? {
                     page.storage.push(&mut found, index)?;
                     break;
                 }
@@ -54,12 +63,29 @@ pub(crate) fn divide<S: Storage>(
     paragraph: &mut Paragraph,
     page: &Page<S>,
 ) -> Result<(), S::Error> {
+    let mut new_line = false;
     for control in &mut paragraph.controls {
         if let Control::Table(table) = control {
+            if page.outgrew_the_page(table)? {
+                let inline = table.common.treat_as_char;
+                float(table);
+                if inline {
+                    let style = (page.styles.para_styles).get(usize::from(paragraph.para_shape_id));
+                    table.common.horz_align = match style.map(|style| style.alignment) {
+                        Some(Alignment::Center) => HorzAlign::Center,
+                        Some(Alignment::Right) => HorzAlign::Right,
+                        _ => HorzAlign::Left,
+                    };
+                    new_line = true;
+                }
+            }
             if divides(table) {
                 page.divide_in(table)?;
             }
         }
+    }
+    if new_line {
+        paragraph.line_segs.clear();
     }
     Ok(())
 }
@@ -69,6 +95,41 @@ fn divides(table: &Table) -> bool {
 }
 
 impl<S: Storage> Page<'_, S> {
+    /// An edit made a table in a cell higher than the page, and the table cannot divide.
+    fn outgrew(&self, table: &Table) -> Result<bool, S::Error> {
+        let in_the_flow = divides(table) && matches!(table.common.vert_rel_to, VertRelTo::Para);
+        Ok(!in_the_flow
+            && !table.common.size_protect
+            && (table.common.treat_as_char
+                || matches!(table.common.text_wrap, TextWrap::TopAndBottom))
+            && self.edited_inside(table)
+            && self.long_rows(table)?.is_some())
+    }
+
+    /// The same for a table in the body.
+    fn outgrew_the_page(&self, table: &Table) -> Result<bool, S::Error> {
+        let body_height = if table.common.treat_as_char {
+            self.paper_height.max(self.body_height)
+        } else {
+            self.body_height
+        };
+        Page {
+            body_height,
+            ..*self
+        }
+        .outgrew(table)
+    }
+
+    /// If the cells of a table, or of a table in them, have the text of an edit.
+    fn edited_inside(&self, table: &Table) -> bool {
+        let mut inner = (table.cells.iter().flat_map(|cell| &cell.paragraphs))
+            .flat_map(|paragraph| &paragraph.controls);
+        (self.edited)(table)
+            || inner.any(
+                |control| matches!(control, Control::Table(table) if self.edited_inside(table)),
+            )
+    }
+
     fn has_long(&self, outer: &Table) -> Result<bool, S::Error> {
         for paragraph in outer.cells.iter().flat_map(|cell| &cell.paragraphs) {
             for control in &paragraph.controls {
@@ -80,6 +141,7 @@ impl<S: Storage> Page<'_, S> {
                     continue;
                 };
                 if table.common.treat_as_char
+                    || self.outgrew(table)?
                     || (divides(table)
                         && (self.long_merged_cell(table, &rows)?.is_some()
                             || self.has_long(table)?))
@@ -101,9 +163,9 @@ impl<S: Storage> Page<'_, S> {
                 if self.long_rows(table)?.is_none() {
                     continue;
                 }
-                if table.common.treat_as_char {
+                if table.common.treat_as_char || self.outgrew(table)? {
+                    new_line |= table.common.treat_as_char;
                     float(table);
-                    new_line = true;
                 }
                 if !divides(table) {
                     continue;
@@ -181,14 +243,16 @@ fn float(table: &mut Table) {
     table.page_break = TablePageBreak::RowBreak;
     let common = &mut table.common;
     common.attr &= !1;
+    if common.treat_as_char {
+        common.horz_rel_to = HorzRelTo::Para;
+        common.horz_align = HorzAlign::Left;
+        common.horizontal_offset = 0;
+    }
     common.treat_as_char = false;
     common.text_wrap = TextWrap::TopAndBottom;
     common.vert_rel_to = VertRelTo::Para;
     common.vert_align = VertAlign::Top;
     common.vertical_offset = 0;
-    common.horz_rel_to = HorzRelTo::Para;
-    common.horz_align = HorzAlign::Left;
-    common.horizontal_offset = 0;
     common.flow_with_text = true;
 }
 

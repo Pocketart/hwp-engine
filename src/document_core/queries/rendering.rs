@@ -7605,9 +7605,12 @@ impl DocumentCore {
             use crate::renderer::render_normalization::long_nested_tables;
             let page = long_nested_tables::Page {
                 body_height: body_h_hu,
+                paper_height: (i32::try_from(pd.layout_paper_size().1).unwrap_or(body_bottom_hu))
+                    .saturating_sub(body_area.top),
                 styles: &self.styles,
                 dpi: self.dpi,
                 storage,
+                edited: &|table| self.has_cell_text_of_an_edit(table),
             };
             let long_tables = long_nested_tables::hosts(source_paragraphs, &page)?;
             let math_tables =
@@ -8009,6 +8012,7 @@ impl DocumentCore {
                     || frame_changes.binary_search(&i).is_ok()
                     || text_metric_changes.binary_search(&i).is_ok()
                     || grid_rows.binary_search(&i).is_ok()
+                    || long_tables.binary_search(&i).is_ok()
                     || paragraph_geometry_changed
                 {
                     NormalizedComposition::Recompose

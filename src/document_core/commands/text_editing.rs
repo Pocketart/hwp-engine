@@ -4226,7 +4226,19 @@ impl DocumentCore {
         new: std::ops::RangeInclusive<usize>,
     ) {
         if new.start() == new.end() {
-            return;
+            // Most texts that go into one paragraph change no height. A new table or a new line covers the next paragraph.
+            let covers = |paragraphs: &mut Vec<Paragraph>| {
+                let end = (paragraphs.get(*new.end()))
+                    .and_then(crate::renderer::composer::paragraph_flow_end);
+                let next = (paragraphs.get(new.end() + 1)).and_then(|para| para.line_segs.first());
+                // Two programs can round a place in different directions.
+                end.zip(next)
+                    .is_some_and(|(end, next)| next.vertical_pos + 10 < end)
+            };
+            let paragraphs = self.get_cell_paragraphs_mut_by_path(section, root, path);
+            if !paragraphs.is_ok_and(covers) {
+                return;
+            }
         }
         for para in new.start() + 1..=*new.end() {
             self.recalculate_cell_paragraph_vpos_by_path(section, root, path, para - 1, Some(para));

@@ -1,16 +1,18 @@
 //! Canvas2D의 목적 영역도 같은 Rust 장치 결과를 사용한다.
 
 use crate::renderer::render_tree::{BoundingBox, ImageNode};
-use web_sys::{CanvasRenderingContext2d, Path2d};
+use web_sys::Path2d;
+
+use super::context::Context;
 
 /// 실제 목적 영역에 Native와 같은 부분 픽셀 덮임을 공급한다.
 pub(super) struct DestinationCoverage {
-    context: CanvasRenderingContext2d,
+    context: Context,
 }
 
 impl DestinationCoverage {
     pub(super) fn for_print(
-        context: &CanvasRenderingContext2d,
+        context: &Context,
         (x, y, width, height): (f64, f64, f64, f64),
         profile: crate::paint::RenderProfile,
     ) -> Option<Self> {
@@ -30,7 +32,7 @@ impl DestinationCoverage {
         let path = Path2d::new().ok()?;
         path.rect(x, y, width, height);
         context.save();
-        context.clip_with_path_2d(&path);
+        context.change(|browser| browser.clip_with_path_2d(&path));
         Some(Self {
             context: context.clone(),
         })
@@ -44,7 +46,7 @@ impl Drop for DestinationCoverage {
 }
 
 pub(super) fn bounds(
-    context: &CanvasRenderingContext2d,
+    context: &Context,
     bbox: BoundingBox,
     image: &ImageNode,
     print: bool,

@@ -3,6 +3,8 @@
 use wasm_bindgen::JsValue;
 use web_sys::CanvasRenderingContext2d;
 
+use super::context::Context;
+
 /// 원본 장치에서 합성된 WMF 표면도 실제 출력이 더 작으면 Native와 같은 mip를 쓴다.
 /// Canvas의 quality 문자열은 실제 mip 레벨 선택을 보장하지 않으므로 그 결과에 맡기지 않는다.
 pub(super) fn draw_metafile_surface(
@@ -51,13 +53,13 @@ pub(super) fn draw_metafile_surface(
 }
 
 pub(super) struct ReductionQuality<'a> {
-    context: &'a CanvasRenderingContext2d,
+    context: &'a Context,
     previous: Option<JsValue>,
 }
 
 impl<'a> ReductionQuality<'a> {
     pub(super) fn for_source_window(
-        context: &'a CanvasRenderingContext2d,
+        context: &'a Context,
         source_width: f64,
         source_height: f64,
         width: f64,
@@ -78,11 +80,18 @@ impl<'a> ReductionQuality<'a> {
         // 브라우저가 실제로 제공하는 속성만 바꾸고 원래 값을 보관한다.
         let key = JsValue::from_str("imageSmoothingQuality");
         let previous = needs_wider_filter
-            .then(|| js_sys::Reflect::get(context.as_ref(), &key).ok())
+            .then(|| {
+                context
+                    .ask(|browser| js_sys::Reflect::get(browser, &key))
+                    .ok()
+            })
             .flatten()
             .filter(JsValue::is_string)
             .filter(|_| {
-                js_sys::Reflect::set(context.as_ref(), &key, &JsValue::from_str("high"))
+                context
+                    .change(|browser| {
+                        js_sys::Reflect::set(browser, &key, &JsValue::from_str("high"))
+                    })
                     .unwrap_or(false)
             });
         Self { context, previous }
@@ -92,11 +101,10 @@ impl<'a> ReductionQuality<'a> {
 impl Drop for ReductionQuality<'_> {
     fn drop(&mut self) {
         if let Some(previous) = self.previous.as_ref() {
-            let _ = js_sys::Reflect::set(
-                self.context.as_ref(),
-                &JsValue::from_str("imageSmoothingQuality"),
-                previous,
-            );
+            let key = JsValue::from_str("imageSmoothingQuality");
+            let _ = self
+                .context
+                .change(|browser| js_sys::Reflect::set(browser, &key, previous));
         }
     }
 }

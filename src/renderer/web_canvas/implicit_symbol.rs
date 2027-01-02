@@ -2,10 +2,12 @@
 
 use crate::renderer::implicit_symbol::InkShape;
 use crate::renderer::TextStyle;
-use web_sys::{CanvasRenderingContext2d, CanvasWindingRule};
+use web_sys::CanvasWindingRule;
+
+use super::context::Context;
 
 pub(super) fn paint(
-    ctx: &CanvasRenderingContext2d,
+    ctx: &Context,
     sources: Option<&[char]>,
     index: usize,
     style: &TextStyle,

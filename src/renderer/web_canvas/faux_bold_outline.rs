@@ -6,12 +6,12 @@
 //! 글자 마스크와 글자 stroke가 기하 stroke보다 좁게 합성돼 획이 가늘어진다. 여기서는
 //! 브라우저가 고른 것과 같은 face의 윤곽을 path로 만들어 기하 그대로 fill·stroke한다.
 //! 전진폭·원점·장평은 호출자가 이미 정한 값을 그대로 쓴다.
+use super::context::Matrix;
 use super::WebCanvasRenderer;
 use crate::renderer::{PathCommand, TextStyle};
-use web_sys::DomMatrix;
 
 /// 원 윤곽과 Canvas 글자 경로가 같은 출력 profile의 장치 선 굵기를 소비한다.
-pub(super) fn width_for_profile(width: f64, space: &DomMatrix, print: bool) -> f64 {
+pub(super) fn width_for_profile(width: f64, space: &Matrix, print: bool) -> f64 {
     if print {
         crate::renderer::raster_stroke::width(
             width,
@@ -35,7 +35,7 @@ impl WebCanvasRenderer {
         text: &str,
         style: &TextStyle,
         font_size: f64,
-        stroke_space: &DomMatrix,
+        stroke_space: &Matrix,
     ) -> bool {
         let color = super::color_to_css(style.color);
         self.draw_faux_bold_outline_with_color(text, style, font_size, stroke_space, &color)
@@ -47,7 +47,7 @@ impl WebCanvasRenderer {
         text: &str,
         style: &TextStyle,
         font_size: f64,
-        stroke_space: &DomMatrix,
+        stroke_space: &Matrix,
         color: &str,
     ) -> bool {
         if !style.bold || style.text_paint.is_some() || !(font_size.is_finite() && font_size > 0.0)

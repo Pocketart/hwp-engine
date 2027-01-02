@@ -1203,7 +1203,7 @@ export interface LayerClipNode {
   visualBounds?: LayerBounds;
   layer?: LayerInfo;
   clip: LayerBounds;
-  clipKind: 'body' | 'tableCell' | 'textBox' | 'generic' | 'printBitmapFill';
+  clipKind: 'body' | 'tableCell' | 'cellPart' | 'textBox' | 'generic' | 'printBitmapFill';
   child: LayerNode;
 }
 

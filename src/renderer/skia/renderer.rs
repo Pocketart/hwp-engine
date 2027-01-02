@@ -1739,8 +1739,17 @@ impl SkiaLayerRenderer {
                 canvas.restore();
                 result?;
             }
-            LayerNodeKind::ClipRect { clip, child, .. } => {
-                if !clip_enabled {
+            LayerNodeKind::ClipRect {
+                clip,
+                child,
+                clip_kind,
+            } => {
+                let clip = if clip_enabled {
+                    Some(*clip)
+                } else {
+                    clip_kind.without_option(*clip)
+                };
+                let Some(clip) = clip else {
                     return self.render_node(
                         canvas,
                         child,
@@ -1755,14 +1764,14 @@ impl SkiaLayerRenderer {
                         cache_context,
                         false,
                     );
-                }
+                };
                 canvas.save();
                 let clip = if cache_context.raster_target && cache_context.device_clip {
                     let matrix = canvas.local_to_device_as_3x3();
                     (!matrix.has_perspective())
                         .then(|| {
                             crate::paint::device_clip::rectangle(
-                                *clip,
+                                clip,
                                 [
                                     matrix.scale_x(),
                                     matrix.skew_y(),
@@ -1775,9 +1784,9 @@ impl SkiaLayerRenderer {
                             )
                         })
                         .flatten()
-                        .unwrap_or(*clip)
+                        .unwrap_or(clip)
                 } else {
-                    *clip
+                    clip
                 };
                 canvas.clip_rect(
                     Rect::from_xywh(

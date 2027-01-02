@@ -388,10 +388,22 @@ pub enum CacheHint {
 pub enum ClipKind {
     Body,
     TableCell,
+    /// The part of a divided cell that is on this page. The lines above it are on the page before.
+    CellPart,
     TextBox,
     Generic,
     /// 원본 물리 clip을 보존하고 raster에서만 장치 픽셀의 포함 경계를 적용한다.
     PrintBitmapFill,
+}
+
+impl ClipKind {
+    /// The cut that stays if the person looks at the text outside of its cell. The lines of the page before are not such a
+    /// text, so they stay hidden above the part of the cell.
+    pub fn without_option(self, clip: BoundingBox) -> Option<BoundingBox> {
+        const FAR: f64 = 100_000.0;
+        (self == Self::CellPart)
+            .then(|| BoundingBox::new(clip.x - FAR, clip.y, clip.width + 2.0 * FAR, FAR))
+    }
 }
 
 #[derive(Debug, Clone)]

@@ -260,12 +260,20 @@ fn collect_visual_bounds(
         }
         // A conservative visual hull must not pretend that a curved clip is a rectangle.
         LayerNodeKind::ClipPath { child, .. } => collect_visual_bounds(child, clip_enabled, visit),
-        LayerNodeKind::ClipRect { clip, child, .. } => {
+        LayerNodeKind::ClipRect {
+            clip,
+            child,
+            clip_kind,
+        } => {
             let child = collect_visual_bounds(child, clip_enabled, visit);
-            if clip_enabled {
-                child.and_then(|child| intersection(child, *clip))
+            let clip = if clip_enabled {
+                Some(*clip)
             } else {
-                child
+                clip_kind.without_option(*clip)
+            };
+            match clip {
+                Some(clip) => child.and_then(|child| intersection(child, clip)),
+                None => child,
             }
         }
     };

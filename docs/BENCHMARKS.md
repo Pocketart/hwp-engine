@@ -38,12 +38,12 @@ The sections below have the single steps. If HWP has no time for a step, the mea
 <!-- table overview -->
 | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| **Open the document.** Open it with all its pages | 401 | 292 | 749 |
-| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 5.6 | 13 |
+| **Open the document.** Open it with all its pages | 401 | 296 | 749 |
+| **Type.** A letter and a new paragraph in text, and a letter in a table | 52 | 5.5 | 13 |
 | **Format text.** Bold, color, size, font and more | 180 | 2.6 | 16 |
 | **Edit tables.** A new table, a new row, a deleted row, and the undo of the table | 182 | 10 | 61 |
-| **Paste and undo.** About two pages of text and tables | 103 | 59 | 50 |
-| **Save.** Save it as HWP | 63 | 64 | 1,395 |
+| **Paste and undo.** About two pages of text and tables | 103 | 58 | 50 |
+| **Save.** Save it as HWP | 63 | 62 | 1,395 |
 | **1,000 edits in one batch.** Words in text, words in cells, bold letters, and formats of all types | 831 | 159 | – |
 | **20 people in one document.** All steps, one after the other | 37,450 | 2,177 | – |
 <!-- end -->
@@ -269,24 +269,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-exam -->
 | [Korean exam](/samples/exam_kor.hwp), 20 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 401 | 301 | 473 |
+| Open the document | 401 | 303 | 473 |
 | A letter | 27 | 12 | 11 |
 | A new paragraph | 26 | 16 | 14 |
 | Undo the new paragraph | 26 | 16 | 23 |
 | Bold, 3 letters | 43 | 16 | 14 |
 | Paste about two pages | 39 | 19 | 38 |
-| Undo the paste | 60 | 16 | 45 |
+| Undo the paste | 60 | 17 | 45 |
 | A letter in a table | 27 | 16 | 12 |
 | Bold in a table, 3 letters | 42 | 15 | 16 |
 | Underline in a table, 3 letters | 42 | 14 | 15 |
-| Larger letters in a table, 3 letters | 41 | 15 | 23 |
-| A new row | 39 | 11 | 32 |
-| Delete the row | 39 | 12 | 29 |
+| Larger letters in a table, 3 letters | 41 | 14 | 23 |
+| A new row | 39 | 12 | 32 |
+| Delete the row | 39 | 11 | 29 |
 | A new table, 8 × 4 | 39 | 13 | 124 |
 | Undo the new table | 56 | 12 | 103 |
-| Save as HWP | 18 | 11 | 791 |
+| Save as HWP | 18 | 12 | 791 |
 | Save as HWPX | 422 | 24 | – |
-| Draw all pages as SVG | 1,432 | 808 | – |
+| Draw all pages as SVG | 1,432 | 719 | – |
 <!-- end -->
 
 <picture>
@@ -297,24 +297,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-water -->
 | [K-water request](/samples/k-water-rfp-2024.hwp), 27 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 125 | 112 | 384 |
+| Open the document | 125 | 110 | 384 |
 | A letter | 8.5 | 3.9 | 11 |
-| A new paragraph | 17 | 7.4 | 13 |
-| Undo the new paragraph | 20 | 7.4 | 21 |
-| Bold, 3 letters | 37 | 7.3 | 13 |
-| Paste about two pages | 21 | 9.7 | 51 |
+| A new paragraph | 17 | 7.5 | 13 |
+| Undo the new paragraph | 20 | 7.3 | 21 |
+| Bold, 3 letters | 37 | 7.4 | 13 |
+| Paste about two pages | 21 | 9.9 | 51 |
 | Undo the paste | 37 | 11 | 38 |
 | A letter in a table | 26 | 8.0 | 12 |
 | Bold in a table, 3 letters | 39 | 11 | 16 |
-| Underline in a table, 3 letters | 39 | 7.8 | 16 |
+| Underline in a table, 3 letters | 39 | 7.6 | 16 |
 | Larger letters in a table, 3 letters | 40 | 12 | 25 |
 | A new row | 42 | 11 | 31 |
 | Delete the row | 42 | 11 | 28 |
-| A new table, 8 × 4 | 34 | 7.7 | 114 |
-| Undo the new table | 37 | 6.8 | 94 |
+| A new table, 8 × 4 | 34 | 7.8 | 114 |
+| Undo the new table | 37 | 6.9 | 94 |
 | Save as HWP | 11 | 17 | 324 |
 | Save as HWPX | 87 | 28 | – |
-| Draw all pages as SVG | 334 | 211 | – |
+| Draw all pages as SVG | 334 | 175 | – |
 <!-- end -->
 
 <picture>
@@ -325,24 +325,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-taxi -->
 | [Taxi report](/samples/issue10486/cheongju-taxi-report-173p.hwp), 173 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 404 | 298 | 633 |
-| A letter | 34 | 4.0 | 12 |
-| A new paragraph | 45 | 8.8 | 14 |
-| Undo the new paragraph | 44 | 9.0 | 23 |
-| Bold, 3 letters | 149 | 8.4 | 14 |
-| Paste about two pages | 49 | 37 | 53 |
-| Undo the paste | 143 | 51 | 46 |
-| A letter in a table | 39 | 6.1 | 12 |
-| Bold in a table, 3 letters | 152 | 11 | 16 |
-| Underline in a table, 3 letters | 153 | 6.3 | 16 |
+| Open the document | 404 | 292 | 633 |
+| A letter | 34 | 3.9 | 12 |
+| A new paragraph | 45 | 8.9 | 14 |
+| Undo the new paragraph | 44 | 8.9 | 23 |
+| Bold, 3 letters | 149 | 8.2 | 14 |
+| Paste about two pages | 49 | 36 | 53 |
+| Undo the paste | 143 | 50 | 46 |
+| A letter in a table | 39 | 6.0 | 12 |
+| Bold in a table, 3 letters | 152 | 10 | 16 |
+| Underline in a table, 3 letters | 153 | 6.2 | 16 |
 | Larger letters in a table, 3 letters | 153 | 11 | 26 |
-| A new row | 150 | 9.6 | 34 |
-| Delete the row | 149 | 9.9 | 31 |
-| A new table, 8 × 4 | 147 | 9.0 | 124 |
-| Undo the new table | 152 | 9.4 | 123 |
+| A new row | 150 | 9.3 | 34 |
+| Delete the row | 149 | 9.3 | 31 |
+| A new table, 8 × 4 | 147 | 8.5 | 124 |
+| Undo the new table | 152 | 8.6 | 123 |
 | Save as HWP | 43 | 44 | 771 |
 | Save as HWPX | 308 | 128 | – |
-| Draw all pages as SVG | 1,619 | 1,116 | – |
+| Draw all pages as SVG | 1,619 | 896 | – |
 <!-- end -->
 
 <picture>
@@ -353,24 +353,24 @@ next table of more than one row, and in HWP the table before the place. After ea
 <!-- table program-waste -->
 | [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
-| Open the document | 401 | 292 | 749 |
-| A letter | 50 | 3.5 | 11 |
+| Open the document | 401 | 296 | 749 |
+| A letter | 50 | 3.4 | 11 |
 | A new paragraph | 55 | 10 | 14 |
-| Undo the new paragraph | 55 | 10 | 26 |
-| Bold, 3 letters | 179 | 9.8 | 16 |
-| Paste about two pages | 58 | 52 | 53 |
+| Undo the new paragraph | 55 | 9.9 | 26 |
+| Bold, 3 letters | 179 | 9.7 | 16 |
+| Paste about two pages | 58 | 50 | 53 |
 | Undo the paste | 183 | 68 | 48 |
 | A letter in a table | 51 | 4.9 | 13 |
-| Bold in a table, 3 letters | 180 | 9.8 | 15 |
+| Bold in a table, 3 letters | 180 | 9.6 | 15 |
 | Underline in a table, 3 letters | 181 | 5.0 | 15 |
-| Larger letters in a table, 3 letters | 180 | 9.7 | 25 |
-| A new row | 179 | 9.7 | 34 |
-| Delete the row | 179 | 9.0 | 29 |
+| Larger letters in a table, 3 letters | 180 | 9.3 | 25 |
+| A new row | 179 | 9.0 | 34 |
+| Delete the row | 179 | 9.1 | 29 |
 | A new table, 8 × 4 | 179 | 11 | 124 |
 | Undo the new table | 189 | 12 | 114 |
-| Save as HWP | 63 | 64 | 1,395 |
-| Save as HWPX | 481 | 194 | – |
-| Draw all pages as SVG | 2,428 | 1,766 | – |
+| Save as HWP | 63 | 62 | 1,395 |
+| Save as HWPX | 481 | 191 | – |
+| Draw all pages as SVG | 2,428 | 1,414 | – |
 <!-- end -->
 
 <picture>
@@ -382,15 +382,15 @@ next table of more than one row, and in HWP the table before the place. After ea
 | [One giant table](/samples/issue1949_giant_cell_nested_tables_perf.hwp), 115 pages | rhwp | rocket-hwp | HWP for Mac |
 | --- | ---: | ---: | ---: |
 | Open the document | 706 | 309 | 543 |
-| A letter | 254 | 5.6 | 20 |
+| A letter | 254 | 5.4 | 20 |
 | A new paragraph | 254 | 34 | 27 |
 | Undo the new paragraph | 252 | 34 | 93 |
 | Bold, 3 letters | 252 | 33 | 27 |
-| Paste about two pages | 266 | 31 | 115 |
-| Undo the paste | 247 | 28 | 105 |
+| Paste about two pages | 266 | 30 | 115 |
+| Undo the paste | 247 | 29 | 105 |
 | Save as HWP | 84 | 32 | 124 |
 | Save as HWPX | 92 | 45 | – |
-| Draw all pages as SVG | 814 | 552 | – |
+| Draw all pages as SVG | 814 | 377 | – |
 <!-- end -->
 
 **What it shows.**
@@ -411,10 +411,10 @@ if a line moves, or if the paragraph has a table, or an object that does not sta
 <!-- table letters -->
 | A letter on many pages | Median | 90 % take less than | Slowest | Pages with more than 16.7 ms |
 | --- | ---: | ---: | ---: | ---: |
-| [Korean exam](/samples/exam_kor.hwp), 20 pages | 25 → **9.7** | 55 → **18** | 169 → **24** | 19 of 20 → 2 of 20 |
-| [K-water request](/samples/k-water-rfp-2024.hwp), 27 pages | 17 → **4.2** | 22 → **7.5** | 26 → **8.0** | 11 of 24 → 0 of 24 |
-| [Taxi report](/samples/issue10486/cheongju-taxi-report-173p.hwp), 173 pages | 36 → **4.4** | 40 → **5.9** | 42 → **9.6** | 25 of 27 → 0 of 29 |
-| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | 15 → **5.1** | 54 → **7.1** | 57 → **10** | 14 of 34 → 0 of 33 |
+| [Korean exam](/samples/exam_kor.hwp), 20 pages | 25 → **9.6** | 55 → **18** | 169 → **24** | 19 of 20 → 2 of 20 |
+| [K-water request](/samples/k-water-rfp-2024.hwp), 27 pages | 17 → **4.3** | 22 → **7.5** | 26 → **8.4** | 11 of 24 → 0 of 24 |
+| [Taxi report](/samples/issue10486/cheongju-taxi-report-173p.hwp), 173 pages | 36 → **4.2** | 40 → **5.7** | 42 → **9.1** | 25 of 27 → 0 of 29 |
+| [Waste plan](/samples/issue10455/cheonan-waste-plan-full-252p.hwp), 252 pages | 15 → **4.9** | 54 → **7.3** | 57 → **10** | 14 of 34 → 0 of 33 |
 <!-- end -->
 
 ## 3. One edit in the editor

@@ -102,7 +102,7 @@ fn verify(extension: &str) {
             previous_bottom = Some(bbox.y + bbox.height);
             if profile == RenderProfile::Screen {
                 assert_eq!(
-                    resolved.as_deref().map_or(source, |p| p.data.as_slice()),
+                    resolved.as_deref().map_or(source, |p| &p.data[..]),
                     source,
                     "Screen은 원본 색과 JPEG 바이트를 보존한다"
                 );

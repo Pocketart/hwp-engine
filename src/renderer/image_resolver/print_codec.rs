@@ -156,7 +156,7 @@ pub(crate) fn print_device_image_payload(
     // 색 변환과 압축이 같은 창을 소비하며, 색 전달을 다시 적용하지 않는다.
     let base = super::resolve_image_payload_for_print(image, in_shape_group).unwrap_or_else(|| {
         ResolvedImagePayload {
-            data: source.to_vec(),
+            data: source.into(),
             mime: detect_image_mime_type(source),
             kind: ResolvedImageKind::FormatConverted,
             suppress_effects: false,

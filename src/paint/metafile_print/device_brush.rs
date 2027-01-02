@@ -34,7 +34,7 @@ pub(in crate::paint) fn place_monochrome_tiles(
         return;
     }
     if let Some(svg) = scaled_tiles(image, frame, dpi, &payload.data) {
-        payload.data = svg.into_bytes();
+        payload.data = svg.into_bytes().into();
         payload.kind = ResolvedImageKind::OutputDevice;
     }
 }

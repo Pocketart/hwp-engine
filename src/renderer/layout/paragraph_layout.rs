@@ -13968,7 +13968,7 @@ fn make_picture_image_node(
     crop: Option<(i32, i32, i32, i32)>,
     original_size_hu: Option<(u32, u32)>,
     bin_data_id: u16,
-    image_data: Option<Vec<u8>>,
+    image_data: Option<std::sync::Arc<[u8]>>,
     bbox: BoundingBox,
 ) -> RenderNode {
     let (cei, cpi, otci) = cell_ctx
@@ -14003,7 +14003,7 @@ fn make_picture_image_node(
             content_inset: crate::renderer::layout::utils::picture_content_inset(pic),
             pre_rotation_ratio: crate::renderer::image_geometry::picture_pre_rotation_ratio(pic),
             source_rect: crate::renderer::image_geometry::picture_source_rect(pic),
-            ..ImageNode::new(bin_data_id, image_data)
+            ..ImageNode::with_shared_data(bin_data_id, image_data)
         }),
         bbox,
     );

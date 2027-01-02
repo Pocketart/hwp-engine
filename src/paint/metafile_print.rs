@@ -108,7 +108,7 @@ pub(super) fn payload(
         data
     };
     Some(ResolvedImagePayload {
-        data,
+        data: data.into(),
         mime: "image/svg+xml",
         kind: ResolvedImageKind::OutputDevice,
         suppress_effects: false,

@@ -61,7 +61,7 @@ fn page(op: PaintOp) -> PageLayerTree {
 
 fn neutral(data: Vec<u8>) -> PageBackgroundImage {
     PageBackgroundImage {
-        data,
+        data: data.into(),
         fill_mode: ImageFillMode::FitToSize,
         brightness: 0,
         contrast: 0,

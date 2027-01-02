@@ -33,7 +33,7 @@ pub(super) fn payload(image: &ImageNode, width_points: f64) -> Option<ResolvedIm
 
 /// 원본 RGB를 유지하는 그림과 채움은 같은 압축 자원을 사용한다.
 /// RGB555를 거치는 일반 Picture의 전송 캐시와는 구분한다.
-pub(super) fn recompress_original_rgb(source: &[u8], quality: u8) -> Option<Vec<u8>> {
+pub(super) fn recompress_original_rgb(source: &[u8], quality: u8) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::PrintOriginalRgbJpeg { quality }, source, || {
         let rgb = super::print_tone::decode_jpeg_fill_rgb(source)?;
         let quality = print_codec::quality_for_palette(quality, print_codec::palette_len(&rgb));

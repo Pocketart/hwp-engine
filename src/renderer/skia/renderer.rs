@@ -3827,7 +3827,7 @@ mod tests {
                         border_width: 0.0,
                         gradient: None,
                         image: Some(PageBackgroundImage {
-                            data: solid_png([0, 0, 255, 255]),
+                            data: solid_png([0, 0, 255, 255]).into(),
                             fill_mode: ImageFillMode::FitToSize,
                             brightness: 0,
                             contrast: 0,

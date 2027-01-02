@@ -139,7 +139,10 @@ fn exceeds_palette<'a>(pixels: impl Iterator<Item = &'a image::Rgba<u8>>) -> boo
     false
 }
 
-pub(super) fn bitmap_bytes_to_png(data: &[u8], in_shape_group: bool) -> Option<Vec<u8>> {
+pub(super) fn bitmap_bytes_to_png(
+    data: &[u8],
+    in_shape_group: bool,
+) -> Option<std::sync::Arc<[u8]>> {
     memoized(
         Conversion::Hancom2024Bitmap {
             group: in_shape_group,

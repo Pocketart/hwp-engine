@@ -116,7 +116,7 @@ fn page_background_none_keeps_its_existing_stretch_contract() {
                     border_width: 0.0,
                     gradient: None,
                     image: Some(PageBackgroundImage {
-                        data: bytes.into_inner(),
+                        data: bytes.into_inner().into(),
                         fill_mode: ImageFillMode::None,
                         brightness: 0,
                         contrast: 0,

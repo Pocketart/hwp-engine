@@ -1225,7 +1225,7 @@ impl PaintOp {
                         buf.push_str(",\"imageReconstruction\":\"printArea\"");
                     }
                 } else if resolved
-                    .map(|payload| payload.data.as_slice())
+                    .map(|payload| &payload.data[..])
                     .or(image.data.as_deref())
                     .is_some_and(
                         crate::renderer::image_resolver::png_sampling::print_bitmap_reconstruction,
@@ -5283,7 +5283,7 @@ mod tests {
             border_width: 0.0,
             gradient: None,
             image: Some(PageBackgroundImage {
-                data: image_bytes.clone(),
+                data: image_bytes.clone().into(),
                 fill_mode: ImageFillMode::FitToSize,
                 brightness: 0,
                 contrast: 0,

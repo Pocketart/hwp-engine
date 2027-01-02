@@ -218,7 +218,7 @@ fn print_palette_payload_preserves_independent_samples_owners_and_source_order()
             }
             let payload = resolved
                 .as_deref()
-                .map_or(image.data.as_deref().unwrap(), |p| p.data.as_slice());
+                .map_or(image.data.as_deref().unwrap(), |p| &p.data[..]);
             let actual = image::load_from_memory(payload).unwrap().to_rgba8();
             if profile == RenderProfile::Screen {
                 assert_eq!(actual, source, "Screen 원본 RGBA 보존");

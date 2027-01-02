@@ -7910,8 +7910,8 @@ mod tests {
                 column.children.push(area);
             }
             tree.root.children.insert(0, column);
-            let bytes = crate::paint::input_cost::page_bytes(tree);
-            cache.insert(0, retained, bytes);
+            let cost = crate::paint::input_cost::page_cost(tree);
+            cache.insert(0, retained, cost);
         }
 
         // 이미 채운 캐시를 읽는 동안에도 좌표를 얻을 수 있어야 한다.

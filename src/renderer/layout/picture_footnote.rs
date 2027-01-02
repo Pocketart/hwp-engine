@@ -775,7 +775,7 @@ impl LayoutEngine {
                 outer_table_control_index: otci,
                 // [Task #1161] 전체 다단계 경로 보존(스칼라는 위 innermost 투영).
                 cell_context: cell_ctx.cloned(),
-                ..ImageNode::new(bin_data_id, image_data)
+                ..ImageNode::with_shared_data(bin_data_id, image_data)
             }),
             rotated_frame_node_box(pic_x, pic_y, pic_width, pic_height, node_box_size),
         );
@@ -1111,7 +1111,7 @@ impl LayoutEngine {
                     picture,
                 ),
                 source_rect: crate::renderer::image_geometry::picture_source_rect(picture),
-                ..ImageNode::new(bin_data_id, image_data)
+                ..ImageNode::with_shared_data(bin_data_id, image_data)
             })
         };
         let mut img_node = RenderNode::new(

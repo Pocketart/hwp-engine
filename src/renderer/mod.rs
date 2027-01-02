@@ -93,6 +93,7 @@ mod pdf_outline;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod pdf_raster_fidelity;
 mod physical_units;
+pub(crate) mod picture_bytes;
 pub(crate) mod print_picture_pen;
 pub(crate) mod pua_glyph;
 pub mod pua_oldhangul;

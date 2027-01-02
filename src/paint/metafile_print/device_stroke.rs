@@ -38,7 +38,7 @@ pub(in crate::paint) fn place_device_strokes(
         return;
     }
     if let Some(svg) = placed_strokes(image, frame, page, origin, dpi, &payload.data) {
-        payload.data = svg.into_bytes();
+        payload.data = svg.into_bytes().into();
     }
 }
 

@@ -861,7 +861,7 @@ mod tests {
         image.effect = ImageEffect::GrayScale;
 
         // JPEG 이 아니면 효과 필드는 별도 JSON 속성일 뿐 base64 payload는 바뀌지 않는다.
-        image.data = Some(vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        image.data = Some(vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a].into());
         assert_eq!(source_image_key(3, &image).as_deref(), Some("bin:3:7:src"));
 
         image.bin_data_id = 0;

@@ -36,7 +36,7 @@ fn tree(
                 border_width: 0.0,
                 gradient: None,
                 image: Some(PageBackgroundImage {
-                    data,
+                    data: data.into(),
                     effect,
                     fill_mode: ImageFillMode::FitToSize,
                     // Page background IR stores the two fields in reverse display order.

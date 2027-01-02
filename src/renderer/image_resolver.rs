@@ -1,5 +1,7 @@
+use crate::renderer::picture_bytes::PictureBytes;
 use std::cell::RefCell;
 use std::io::Cursor;
+use std::sync::Arc;
 
 mod print_alpha;
 mod print_alpha_2024;
@@ -133,13 +135,12 @@ pub(crate) fn render_image_dimensions(data: &[u8]) -> Option<(f64, f64)> {
 // emf 경로는 모두 `&[u8]` 만 넘긴다. `bin_data_id` 로 키를 잡으려면 그 전부에 신원을
 // 실어 날라야 하고, EMF 안에 박힌 BMP 처럼 애초에 BinData 가 아닌 그림도 있다.
 
-/// 메모 상한(byte). 회색 JPEG 은 PNG 로 재인코딩한 결과를 들고 있어야 하므로 바이트로
-/// 제한한다.
-const MAX_MEMO_BYTES: usize = 16 * 1024 * 1024;
-
-/// 항목 수 상한. 변환하지 않는 색 사진은 결과가 `None` 이라 바이트를 전혀 차지하지 않아
-/// 바이트 예산만으로는 영영 밀려나지 않는다. 조회가 선형 탐색이라 항목 수도 묶는다.
-const MAX_MEMO_ENTRIES: usize = 64;
+/// The limits of the store of converted pictures. The pages and paint trees share these bytes.
+const MOST_MEMO_BYTES: usize = 64 * 1024 * 1024;
+/// A picture that needs no conversion has an entry without bytes, so the number of entries has its own limit.
+const MOST_MEMO_ENTRIES: usize = 512;
+/// What the store can keep after somebody closes a document, because each thread has its own store.
+const MEMO_BYTES_AFTER_CLOSE: usize = 16 * 1024 * 1024;
 
 /// 변환 종류. 같은 바이트라도 어떤 변환을 거쳤느냐에 따라 결과가 다르다.
 #[derive(Clone, Copy, Hash)]
@@ -161,6 +162,9 @@ enum Conversion {
         crop: [u64; 4],
     },
     Bmp,
+    MarkedBmp,
+    EmfSvg,
+    ArtworkSvg,
     CmykJpeg,
     Pcx,
     Tiff,
@@ -231,33 +235,46 @@ enum Conversion {
 
 #[derive(Default)]
 struct ConversionMemo {
-    /// (키, 결과) — 접근 순서대로, 최근 것이 뒤.
-    entries: Vec<(u64, Option<Vec<u8>>)>,
-    /// 지금 들고 있는 결과 바이트 합.
+    /// The key and the result. The last used one is at the end.
+    entries: Vec<(u64, Option<Arc<[u8]>>)>,
     bytes: usize,
 }
 
 impl ConversionMemo {
-    fn get(&mut self, key: u64) -> Option<Option<Vec<u8>>> {
-        let idx = self.entries.iter().position(|(k, _)| *k == key)?;
+    fn get(&mut self, key: u64) -> Option<Option<Arc<[u8]>>> {
+        let idx = self.entries.iter().rposition(|(k, _)| *k == key)?;
         let entry = self.entries.remove(idx);
         let hit = entry.1.clone();
         self.entries.push(entry);
         Some(hit)
     }
 
-    fn insert(&mut self, key: u64, value: Option<Vec<u8>>) {
-        let size = value.as_ref().map_or(0, Vec::len);
-        if size > MAX_MEMO_BYTES {
+    fn insert(&mut self, key: u64, value: Option<Arc<[u8]>>) {
+        let size = value.as_ref().map_or(0, |bytes| bytes.len());
+        if size > MOST_MEMO_BYTES {
             return;
         }
-        while self.bytes + size > MAX_MEMO_BYTES || self.entries.len() >= MAX_MEMO_ENTRIES {
-            let (_, evicted) = self.entries.remove(0);
-            self.bytes -= evicted.as_ref().map_or(0, Vec::len);
-        }
+        self.shrink(MOST_MEMO_BYTES - size, MOST_MEMO_ENTRIES - 1);
         self.bytes += size;
         self.entries.push((key, value));
     }
+
+    /// Gives up the oldest results until the others are in these limits.
+    fn shrink(&mut self, most_bytes: usize, most_entries: usize) {
+        while self.bytes > most_bytes || self.entries.len() > most_entries {
+            let (_, oldest) = self.entries.remove(0);
+            self.bytes -= oldest.map_or(0, |bytes| bytes.len());
+        }
+    }
+}
+
+/// A closed document needs no converted pictures. The store keeps the newest ones for the documents that are still open.
+pub(crate) fn forget_old_conversions() {
+    // The store is gone if the thread ends.
+    let _ = CONVERSION_MEMO.try_with(|memo| {
+        memo.borrow_mut()
+            .shrink(MEMO_BYTES_AFTER_CLOSE, MOST_MEMO_ENTRIES)
+    });
 }
 
 thread_local! {
@@ -266,25 +283,21 @@ thread_local! {
     static CONVERSION_MEMO: RefCell<ConversionMemo> = RefCell::new(ConversionMemo::default());
 }
 
-// 실제로 변환을 수행한 횟수 — 메모가 듣는지 보는 테스트용.
-#[cfg(test)]
-thread_local! {
-    static CONVERSIONS_RUN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 fn memoized(
     conversion: Conversion,
     data: &[u8],
     convert: impl FnOnce() -> Option<Vec<u8>>,
-) -> Option<Vec<u8>> {
+) -> Option<Arc<[u8]>> {
     let key = conversion_key(conversion, data);
     if let Some(hit) = CONVERSION_MEMO.with(|memo| memo.borrow_mut().get(key)) {
         return hit;
     }
 
-    let converted = convert();
-    #[cfg(test)]
-    CONVERSIONS_RUN.with(|runs| runs.set(runs.get() + 1));
+    let converted: Option<Arc<[u8]>> = convert().map(Into::into);
+    converted
+        .iter()
+        .for_each(crate::renderer::picture_bytes::remember);
+    crate::diagnostics::file_counters::record_picture_converted();
     CONVERSION_MEMO.with(|memo| memo.borrow_mut().insert(key, converted.clone()));
     converted
 }
@@ -342,7 +355,7 @@ pub(crate) fn wmf_svg_player(enhanced: Option<&[u8]>) -> crate::wmf::converter::
 }
 
 /// WMF 바이트를 SVG로 변환한다. 실패 시 None 반환.
-pub(crate) fn convert_wmf_to_svg(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn convert_wmf_to_svg(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
     use crate::wmf::converter::WMFConverter;
     memoized(Conversion::WmfSvg, data, || {
         let enhanced = crate::parser::ole_container::emf_from_wmf_comment_chunks(data);
@@ -361,23 +374,27 @@ pub(crate) fn convert_wmf_to_svg(data: &[u8]) -> Option<Vec<u8>> {
     })
 }
 
-/// 내용 지문 — 바이트 전체를 해싱한다.
-///
-/// 앞뒤 일부만 뽑는 표본 키는 쓰지 않는다. 무압축 BMP 는 같은 치수면 길이가 정확히
-/// 같고 고정 헤더 뒤에 원시 픽셀이 이어지므로, 위아래 여백이 균일한 두 그림이 길이·앞·뒤
-/// 표본까지 전부 같아진다 — 가운데만 다른 그림이 남의 변환 결과를 받는다.
-///
-/// 해싱은 바이트 수에 비례하지만 상수가 작다. 3.7MB 기준 1.35ms(릴리스)로, 이 메모가
-/// 없앤 285ms 짜리 JPEG 전체 디코드에 비하면 무시할 만하다. `blake3`(2.90ms)도 재 봤지만
-/// 이 키는 세션 안에서만 쓰고 밖으로 나가지 않으므로 싼 쪽을 쓴다.
+/// A number for the content of a picture and its conversion. It comes from all bytes, because two BMP files of one size
+/// have the same length and header, and pictures with equal margins differ only in the middle. The engine keeps it only in
+/// memory, so the fast hash of the standard library is sufficient: 1.35 ms for 3.7 MB, and BLAKE3 needs 2.9 ms.
 fn conversion_key(conversion: Conversion, data: &[u8]) -> u64 {
-    use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
+    use std::hash::{DefaultHasher, Hash, Hasher};
 
     let mut hasher = DefaultHasher::new();
     conversion.hash(&mut hasher);
-    data.hash(&mut hasher);
+    content_number(data).hash(&mut hasher);
     hasher.finish()
+}
+
+fn content_number(data: &[u8]) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    crate::renderer::picture_bytes::content_number(data, |data| {
+        crate::diagnostics::file_counters::record_picture_read(data.len());
+        let mut hasher = DefaultHasher::new();
+        data.hash(&mut hasher);
+        hasher.finish()
+    })
 }
 
 // ── 회색 판정이 디코드한 픽셀 넘겨주기 ──
@@ -402,10 +419,7 @@ thread_local! {
 
 #[cfg(any(target_arch = "wasm32", test))]
 fn handoff_key(bytes: &[u8]) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    hasher.finish()
+    content_number(bytes)
 }
 
 /// 캔버스 한 쪽을 그리는 동안만 회색 판정의 픽셀을 맡기고, 끝나면 남은 픽셀을 버린다.
@@ -496,7 +510,7 @@ pub(crate) fn is_baked_blackwhite_image(image: &ImageNode) -> bool {
         })
 }
 
-fn blackwhite_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
+fn blackwhite_bytes_to_png_bytes(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::BlackWhite, data, || {
         let format = match detect_image_mime_type(data) {
             "image/bmp" => image::ImageFormat::Bmp,
@@ -527,7 +541,7 @@ fn blackwhite_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
 pub(crate) fn emitted_source_image_bytes(
     data: &[u8],
     variant: crate::paint::SourceImageVariant,
-) -> (&'static str, std::borrow::Cow<'_, [u8]>) {
+) -> (&'static str, PictureBytes<'_>) {
     if let crate::paint::SourceImageVariant::PictureTone {
         brightness,
         contrast,
@@ -540,7 +554,7 @@ pub(crate) fn emitted_source_image_bytes(
         if let Some(bytes) = picture_adjustments::picture_tone_effect(effect)
             .and_then(|effect| adjusted_picture_bytes(&converted, effect, brightness, contrast))
         {
-            return ("image/png", std::borrow::Cow::Owned(bytes));
+            return ("image/png", PictureBytes::new(bytes));
         }
         return (mime, converted);
     }
@@ -553,22 +567,22 @@ pub(crate) fn emitted_source_image_bytes(
         if let Some(bytes) =
             wmf_picture::adjusted_wmf_picture_svg(data, brightness, contrast, grayscale)
         {
-            return ("image/svg+xml", std::borrow::Cow::Owned(bytes));
+            return ("image/svg+xml", PictureBytes::new(bytes));
         }
     }
     if variant == crate::paint::SourceImageVariant::CroppedRgbBitmap {
         if let Some(bytes) = cropped_rgb_bitmap_png(data) {
-            return ("image/png", std::borrow::Cow::Owned(bytes));
+            return ("image/png", PictureBytes::new(bytes));
         }
     }
     if variant == crate::paint::SourceImageVariant::Hancom2024Bitmap {
         if let Some(bytes) = print_tone::bitmap_bytes_to_png(data, false) {
-            return ("image/png", std::borrow::Cow::Owned(bytes));
+            return ("image/png", PictureBytes::new(bytes));
         }
     }
     if variant == crate::paint::SourceImageVariant::BakedBlackWhitePng {
         if let Some(bytes) = blackwhite_bytes_to_png_bytes(data) {
-            return ("image/png", std::borrow::Cow::Owned(bytes));
+            return ("image/png", PictureBytes::new(bytes));
         }
     }
     emitted_image_bytes(data, variant.bakes_watermark())
@@ -611,7 +625,7 @@ pub(crate) fn source_image_variant(image: &ImageNode) -> crate::paint::SourceIma
 pub(crate) fn emitted_image_node_bytes<'a>(
     image: &ImageNode,
     data: &'a [u8],
-) -> (&'static str, std::borrow::Cow<'a, [u8]>) {
+) -> (&'static str, PictureBytes<'a>) {
     let variant = source_image_variant(image);
     if matches!(
         variant,
@@ -648,7 +662,7 @@ pub(crate) fn resolve_image_payload_for_print(
     let base = resolve_unadjusted_image_payload(image, in_shape_group);
     let mut resolved = picture_adjustments::resolve_picture_tone(image, base);
     if let (Some(source), Some(payload)) = (image.data.as_deref(), resolved.as_mut()) {
-        png_sampling::preserve(source, &mut payload.data);
+        crate::renderer::picture_bytes::preserve_png_sampling(source, &mut payload.data);
     }
     resolved
 }
@@ -671,13 +685,21 @@ fn cropped_rgb_bitmap(image: &ImageNode, data: &[u8]) -> bool {
         && supports_rgb_bitmap_marker(data)
 }
 
-fn cropped_rgb_bitmap_png(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn emf_bytes_to_svg(data: &[u8]) -> Option<Arc<[u8]>> {
+    memoized(Conversion::EmfSvg, data, || {
+        crate::emf::convert_to_standalone_svg(data)
+    })
+}
+
+fn cropped_rgb_bitmap_png(data: &[u8]) -> Option<Arc<[u8]>> {
     if !supports_rgb_bitmap_marker(data) {
         return None;
     }
-    let mut png = bmp_bytes_to_png_bytes(data)?;
-    png_sampling::mark_plain_rgb_bitmap(&mut png);
-    Some(png)
+    memoized(Conversion::MarkedBmp, data, || {
+        let mut png = bmp_to_png(data)?;
+        png_sampling::mark_plain_rgb_bitmap(&mut png);
+        Some(png)
+    })
 }
 
 fn resolve_unadjusted_image_payload(
@@ -754,14 +776,12 @@ fn resolve_unadjusted_image_payload(
         // (`emf::convert_to_standalone_svg`)는 있는데 OLE 프리뷰 경로에서만 쓰이고
         // 있었다. 10k 스윕에서 직접 삽입 EMF 그림 16문서가 octet-stream 으로 새어
         // 나가는 것이 확인됐다.
-        "image/x-emf" => {
-            crate::emf::convert_to_standalone_svg(data).map(|data| ResolvedImagePayload {
-                data,
-                mime: "image/svg+xml",
-                kind: ResolvedImageKind::FormatConverted,
-                suppress_effects: false,
-            })
-        }
+        "image/x-emf" => emf_bytes_to_svg(data).map(|data| ResolvedImagePayload {
+            data,
+            mime: "image/svg+xml",
+            kind: ResolvedImageKind::FormatConverted,
+            suppress_effects: false,
+        }),
         "application/postscript" => {
             eps_renderable_bytes(data).map(|(mime, data)| ResolvedImagePayload {
                 data,
@@ -802,10 +822,10 @@ fn resolve_unadjusted_image_payload(
 pub(crate) fn emitted_image_bytes(
     data: &[u8],
     bakes_watermark: bool,
-) -> (&'static str, std::borrow::Cow<'_, [u8]>) {
+) -> (&'static str, PictureBytes<'_>) {
     let mime = detect_image_mime_type(data);
     if let Some((converted_mime, bytes)) = converted_image_bytes(data, mime, bakes_watermark) {
-        return (converted_mime, std::borrow::Cow::Owned(bytes));
+        return (converted_mime, PictureBytes::new(bytes));
     }
     // Studio의 신원 키·inline 웹 그림도 SVG와 같은 방향으로 디코드해야 한다.
     let upright = if mime == "image/jpeg" {
@@ -815,7 +835,7 @@ pub(crate) fn emitted_image_bytes(
     };
     (
         mime,
-        upright.map_or(std::borrow::Cow::Borrowed(data), std::borrow::Cow::Owned),
+        upright.map_or(PictureBytes::Borrowed(data), PictureBytes::new),
     )
 }
 
@@ -824,7 +844,7 @@ fn converted_image_bytes(
     data: &[u8],
     mime: &str,
     bakes_watermark: bool,
-) -> Option<(&'static str, Vec<u8>)> {
+) -> Option<(&'static str, Arc<[u8]>)> {
     // 변환 결과 mime 을 바이트와 함께 나른다 — WMF 는 PNG 가 아니라 SVG 로 나가므로
     // "변환에 성공하면 PNG" 로 접으면 mime 이 바이트와 어긋난다.
     match mime {
@@ -836,9 +856,7 @@ fn converted_image_bytes(
         "image/x-wmf" => {
             crate::renderer::svg::convert_wmf_to_svg(data).map(|svg| ("image/svg+xml", svg))
         }
-        "image/x-emf" => {
-            crate::emf::convert_to_standalone_svg(data).map(|svg| ("image/svg+xml", svg))
-        }
+        "image/x-emf" => emf_bytes_to_svg(data).map(|svg| ("image/svg+xml", svg)),
         "application/postscript" => eps_renderable_bytes(data),
         "image/jpeg" if bakes_watermark => watermark_jpeg_bytes_to_hancom_baked_png_bytes(data)
             .or_else(|| grayscale_jpeg_bytes_to_png_bytes(data))
@@ -1014,7 +1032,7 @@ pub fn jpeg_is_four_component(data: &[u8]) -> bool {
 ///
 /// 한컴은 같은 그림을 3성분 RGB 로 다시 인코딩해 내보낸다(원본 616KB → 14KB).
 /// rhwp 는 원본 바이트를 그대로 실어 왔으므로 여기서 한 번 정규화한다.
-pub fn cmyk_jpeg_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
+pub fn cmyk_jpeg_bytes_to_png_bytes(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::CmykJpeg, data, || {
         use image::ImageFormat;
         let img = decode_image_with_format_limited(data, ImageFormat::Jpeg)?;
@@ -1026,18 +1044,20 @@ pub fn cmyk_jpeg_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
     })
 }
 
-pub(crate) fn bmp_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
-    memoized(Conversion::Bmp, data, || {
-        use image::ImageFormat;
+pub(crate) fn bmp_bytes_to_png_bytes(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
+    memoized(Conversion::Bmp, data, || bmp_to_png(data))
+}
 
-        if let Some(img) = decode_image_with_format_limited(data, ImageFormat::Bmp) {
-            let mut out = Vec::new();
-            img.write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
-                .ok()?;
-            return Some(out);
-        }
-        oversized_bmp_to_downscaled_png_bytes(data)
-    })
+fn bmp_to_png(data: &[u8]) -> Option<Vec<u8>> {
+    use image::ImageFormat;
+
+    if let Some(img) = decode_image_with_format_limited(data, ImageFormat::Bmp) {
+        let mut out = Vec::new();
+        img.write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
+            .ok()?;
+        return Some(out);
+    }
+    oversized_bmp_to_downscaled_png_bytes(data)
 }
 
 /// CanvasKit 디코드 한도(8192px·32Mpix)를 넘는 초대형 BMP 폴백 (#4064).
@@ -1104,14 +1124,17 @@ fn oversized_bmp_to_downscaled_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
 ///
 /// 변환 사슬은 `resolve_image_payload`·`emitted_image_bytes`·`svg.rs`·`html.rs`·`web_canvas.rs`
 /// 다섯 곳에서 쓴다. 갈래 선택을 여기 한 곳에 두지 않으면 백엔드마다 다른 그림이 나온다.
-pub fn eps_renderable_bytes(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
+pub fn eps_renderable_bytes(data: &[u8]) -> Option<(&'static str, Arc<[u8]>)> {
     if let Some(preview) = dos_eps_preview_bytes(data) {
         return Some(preview);
     }
-    crate::eps::convert_ai_artwork_to_svg(data).map(|svg| ("image/svg+xml", svg))
+    memoized(Conversion::ArtworkSvg, data, || {
+        crate::eps::convert_ai_artwork_to_svg(data)
+    })
+    .map(|svg| ("image/svg+xml", svg))
 }
 
-pub(crate) fn dos_eps_preview_bytes(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
+pub(crate) fn dos_eps_preview_bytes(data: &[u8]) -> Option<(&'static str, Arc<[u8]>)> {
     if data.len() < 30 || !data.starts_with(&[0xC5, 0xD0, 0xD3, 0xC6]) {
         return None;
     }
@@ -1146,7 +1169,7 @@ pub(crate) fn dos_eps_preview_bytes(data: &[u8]) -> Option<(&'static str, Vec<u8
 ///
 /// 브라우저와 rsvg는 SVG `<image>` 내부의 `data:image/tiff` URI를 안정적으로
 /// 렌더링하지 못하므로, SVG/Canvas/HTML 임베딩 전에 PNG로 변환한다.
-pub(crate) fn tiff_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn tiff_bytes_to_png_bytes(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::Tiff, data, || {
         use image::ImageFormat;
 
@@ -1303,7 +1326,7 @@ fn uncompressed_palette_tiff_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
 /// Browser SVG/Canvas decoders can expose stale color planes in old Photoshop
 /// grayscale JPEGs. Re-encode only visually gray JPEGs to PNG so color photos
 /// keep the compact JPEG path.
-pub(crate) fn grayscale_jpeg_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn grayscale_jpeg_bytes_to_png_bytes(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::GrayscaleJpeg, data, || {
         grayscale_jpeg_bytes_to_png_bytes_uncached(data)
     })
@@ -1377,7 +1400,7 @@ fn grayscale_jpeg_bytes_to_png_bytes_uncached(data: &[u8]) -> Option<Vec<u8>> {
 /// 보통 BehindText (글뒤로) 배경/로고 용도로 흰색 (255,255,255) 영역을 투명으로
 /// 보여야 한다 (한컴 호환). 변환 시 흰색 픽셀을 투명 알파로 매핑한 RGBA PNG 를
 /// 출력한다.
-pub(crate) fn pcx_bytes_to_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn pcx_bytes_to_png_bytes(data: &[u8]) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::Pcx, data, || {
         pcx_bytes_to_png_bytes_uncached(data)
     })
@@ -1520,7 +1543,7 @@ fn apply_real_picture_watermark_fill_tone_rgb(r: u8, g: u8, b: u8) -> [u8; 3] {
 /// RealPic 색상 워터마크 preset을 한컴 뷰어에 가까운 색상 PNG로 변환한다.
 pub(crate) fn real_picture_watermark_bytes_to_hancom_tone_png_bytes(
     data: &[u8],
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::RealPictureTone, data, || {
         real_picture_watermark_bytes_to_tone_png_bytes(data, apply_real_picture_watermark_tone_rgb)
     })
@@ -1528,7 +1551,7 @@ pub(crate) fn real_picture_watermark_bytes_to_hancom_tone_png_bytes(
 
 pub(crate) fn real_picture_watermark_fill_bytes_to_hancom_tone_png_bytes(
     data: &[u8],
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::RealPictureFillTone, data, || {
         real_picture_watermark_bytes_to_tone_png_bytes(
             data,
@@ -1557,7 +1580,9 @@ fn real_picture_watermark_bytes_to_tone_png_bytes(
 }
 
 /// 워터마크 JPEG 를 한컴 PDF 정답지에 가까운 회색 톤 PNG 로 변환한다.
-pub(crate) fn watermark_jpeg_bytes_to_hancom_baked_png_bytes(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn watermark_jpeg_bytes_to_hancom_baked_png_bytes(
+    data: &[u8],
+) -> Option<std::sync::Arc<[u8]>> {
     memoized(Conversion::WatermarkJpeg, data, || {
         watermark_jpeg_bytes_to_hancom_baked_png_bytes_uncached(data)
     })
@@ -1790,7 +1815,7 @@ mod tests {
         bmp_bytes_to_png_bytes, emitted_image_bytes, grayscale_jpeg_bytes_to_png_bytes,
         is_watermark_image, resolve_image_payload, take_decoded,
         watermark_jpeg_bytes_to_hancom_baked_png_bytes, with_decoded_handoff, ConversionMemo,
-        CANVASKIT_MAX_IMAGE_DIMENSION, CONVERSIONS_RUN, MAX_MEMO_BYTES, MAX_MEMO_ENTRIES,
+        CANVASKIT_MAX_IMAGE_DIMENSION, MOST_MEMO_BYTES, MOST_MEMO_ENTRIES,
     };
     use crate::model::image::ImageEffect;
     use crate::paint::ResolvedImageKind;
@@ -1813,10 +1838,7 @@ mod tests {
         out
     }
 
-    /// 지금까지 실제로 수행된 변환 횟수.
-    fn conversions_run() -> usize {
-        CONVERSIONS_RUN.with(|runs| runs.get())
-    }
+    use crate::diagnostics::file_counters::thread_pictures_converted as conversions_run;
 
     fn bmp_with_middle_band(mid: [u8; 3]) -> Vec<u8> {
         let mut img = RgbImage::new(64, 64);
@@ -1961,7 +1983,7 @@ mod tests {
         image.brightness = 20;
         with_decoded_handoff(|| {
             let payload = resolve_image_payload(&image).expect("보정한 바이트");
-            assert_ne!(payload.data, color);
+            assert_ne!(payload.data[..], color[..]);
             assert_eq!(take_decoded(&color), None);
         });
     }
@@ -2060,31 +2082,36 @@ mod tests {
         );
     }
 
-    /// 메모는 상한 안에서만 자란다 — 오래된 것부터 밀려난다.
     #[test]
-    fn memo_stays_within_its_byte_budget() {
+    fn the_store_of_converted_pictures_gives_up_the_oldest_ones() {
         let mut memo = ConversionMemo::default();
-        let chunk = MAX_MEMO_BYTES / 4 + 1;
-        for key in 0..8u64 {
-            memo.insert(key, Some(vec![0u8; chunk]));
+        let chunk = MOST_MEMO_BYTES / 4 + 1;
+        for key in 0..8 {
+            memo.insert(key, Some(vec![0; chunk].into()));
         }
+        assert!(memo.bytes <= MOST_MEMO_BYTES);
+        assert!(memo.get(4).is_none() && memo.get(7).is_some());
+        // Somebody used the first one again, so it stays.
+        assert!(memo.get(5).is_some());
+        memo.insert(8, Some(vec![0; chunk].into()));
+        assert!(memo.get(5).is_some() && memo.get(6).is_none());
 
-        assert!(memo.bytes <= MAX_MEMO_BYTES);
-        assert!(memo.get(0).is_none(), "가장 오래된 항목은 밀려나 있다");
-        assert!(memo.get(7).is_some(), "가장 최근 항목은 남아 있다");
+        memo.insert(9, Some(vec![0; MOST_MEMO_BYTES + 1].into()));
+        assert!(memo.get(9).is_none() && memo.get(8).is_some());
+
+        memo.shrink(chunk, MOST_MEMO_ENTRIES);
+        assert_eq!((memo.entries.len(), memo.bytes), (1, chunk));
+        assert!(memo.get(8).is_some());
     }
 
-    /// 결과가 `None` 인 항목은 바이트를 차지하지 않으므로 항목 수로 묶는다.
     #[test]
-    fn memo_bounds_entry_count_even_when_results_are_empty() {
+    fn the_store_of_converted_pictures_has_a_limit_for_entries_without_bytes() {
         let mut memo = ConversionMemo::default();
-        for key in 0..(MAX_MEMO_ENTRIES as u64 * 2) {
+        for key in 0..MOST_MEMO_ENTRIES as u64 * 2 {
             memo.insert(key, None);
         }
-
-        assert_eq!(memo.bytes, 0);
-        assert!(memo.entries.len() <= MAX_MEMO_ENTRIES);
-        assert!(memo.get(0).is_none(), "가장 오래된 항목은 밀려나 있다");
+        assert_eq!((memo.entries.len(), memo.bytes), (MOST_MEMO_ENTRIES, 0));
+        assert!(memo.get(0).is_none());
     }
 
     /// 변환에 성공하는 최소 PCX v2.8 (버전바이트 0x03, 1bpp 모노크롬 8×1).
@@ -2453,12 +2480,15 @@ mod emitted_bytes_key_agreement_tests {
 
         let (mime, bytes) = emitted_image_bytes(&wmf, false);
         // Subsequent consumers include page font discovery and Canvas2D replay.
-        let first_conversion = super::CONVERSIONS_RUN.get();
+        let first_conversion = crate::diagnostics::file_counters::thread_pictures_converted();
         assert_eq!(
             super::convert_wmf_to_svg(&wmf).as_deref(),
             Some(bytes.as_ref())
         );
-        assert_eq!(super::CONVERSIONS_RUN.get(), first_conversion);
+        assert_eq!(
+            crate::diagnostics::file_counters::thread_pictures_converted(),
+            first_conversion
+        );
         assert_eq!(
             mime, "image/svg+xml",
             "WMF 는 SVG 로 변환돼 나가야 한다 — 브라우저는 WMF 를 디코드하지 못한다"

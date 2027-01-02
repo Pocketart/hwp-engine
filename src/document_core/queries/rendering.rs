@@ -21,7 +21,7 @@ use crate::model::header_footer::HeaderFooterApply;
 use crate::model::page::{ColumnDef, PageAreas};
 use crate::model::paragraph::{ColumnBreakType, Paragraph};
 use crate::model::style::Alignment;
-use crate::paint::input_cost::{descendants_bytes, layer_bytes, page_bytes};
+use crate::paint::input_cost::{descendants_bytes, layer_cost, page_cost};
 use crate::paint::{
     resolve_embedded_font_face_index, EmbeddedFontFace, LayerBuilder, LayerOutputOptions,
     PageLayerTree, RenderProfile,
@@ -42,6 +42,7 @@ use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::pagination::{
     HeaderFooterRef, MasterPageRef, PageContent, PaginationResult, Paginator,
 };
+use crate::renderer::picture_bytes::PictureBytes;
 use crate::renderer::render_tree::{
     BoundingBox, FieldMarkerType, PageRenderTree, RenderNode, RenderNodeType, TextRunNode,
 };
@@ -2013,7 +2014,7 @@ impl DocumentCore {
                 idx,
                 fingerprint,
                 &layer_tree,
-                layer_bytes(&layer_tree),
+                layer_cost(&layer_tree),
             );
         }
         Ok(layer_tree)
@@ -3062,7 +3063,7 @@ impl DocumentCore {
             .load_limited_shared(crate::model::bin_data::MAX_BIN_DATA_BYTES)?;
         let (mime, bytes) =
             crate::renderer::image_resolver::emitted_source_image_bytes(&data, variant);
-        Some((mime, bytes.into_owned()))
+        Some((mime, bytes.to_vec()))
     }
 
     /// Portable font resource key로 현재 document generation의 exact source bytes를 받는다.
@@ -3415,38 +3416,37 @@ impl DocumentCore {
             let mut mime = "application/octet-stream";
             // base64 인코딩은 emit 시점에 버퍼로 직접 흘린다 — 수 MB 중간 String 을
             // 만들지 않는다 (Task #3315).
-            let mut image_bytes: Option<std::borrow::Cow<[u8]>> = None;
+            let mut image_bytes: Option<PictureBytes> = None;
             let mut baked_watermark = false;
             if let Some(payload) = resolved {
                 mime = payload.mime;
-                image_bytes = Some(std::borrow::Cow::Borrowed(&payload.data[..]));
+                image_bytes = Some(PictureBytes::Borrowed(&payload.data[..]));
                 baked_watermark = matches!(payload.kind, ResolvedImageKind::BakedWatermark);
             } else if let Some(data) = &image.data {
                 let detected = crate::renderer::svg::detect_image_mime_type(data);
-                let (final_mime, final_data): (&str, std::borrow::Cow<[u8]>) =
-                    if detected == "image/x-pcx" {
-                        match crate::renderer::svg::pcx_bytes_to_png_bytes(data) {
-                            Some(png) => ("image/png", std::borrow::Cow::Owned(png)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else if detected == "image/bmp" {
-                        match crate::renderer::svg::bmp_bytes_to_png_bytes(data) {
-                            Some(png) => ("image/png", std::borrow::Cow::Owned(png)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else if detected == "image/tiff" {
-                        match crate::renderer::svg::tiff_bytes_to_png_bytes(data) {
-                            Some(png) => ("image/png", std::borrow::Cow::Owned(png)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else if detected == "application/postscript" {
-                        match crate::renderer::image_resolver::eps_renderable_bytes(data) {
-                            Some((m, bytes)) => (m, std::borrow::Cow::Owned(bytes)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else {
-                        (detected, std::borrow::Cow::Borrowed(&data[..]))
-                    };
+                let (final_mime, final_data): (&str, PictureBytes) = if detected == "image/x-pcx" {
+                    match crate::renderer::svg::pcx_bytes_to_png_bytes(data) {
+                        Some(png) => ("image/png", PictureBytes::new(png)),
+                        None => (detected, PictureBytes::Borrowed(&data[..])),
+                    }
+                } else if detected == "image/bmp" {
+                    match crate::renderer::svg::bmp_bytes_to_png_bytes(data) {
+                        Some(png) => ("image/png", PictureBytes::new(png)),
+                        None => (detected, PictureBytes::Borrowed(&data[..])),
+                    }
+                } else if detected == "image/tiff" {
+                    match crate::renderer::svg::tiff_bytes_to_png_bytes(data) {
+                        Some(png) => ("image/png", PictureBytes::new(png)),
+                        None => (detected, PictureBytes::Borrowed(&data[..])),
+                    }
+                } else if detected == "application/postscript" {
+                    match crate::renderer::image_resolver::eps_renderable_bytes(data) {
+                        Some((m, bytes)) => (m, PictureBytes::new(bytes)),
+                        None => (detected, PictureBytes::Borrowed(&data[..])),
+                    }
+                } else {
+                    (detected, PictureBytes::Borrowed(&data[..]))
+                };
                 mime = final_mime;
                 image_bytes = Some(final_data);
             }
@@ -9755,7 +9755,7 @@ impl DocumentCore {
         let tree = Arc::new(self.build_page_tree(page_num)?);
         self.page_tree_cache
             .borrow_mut()
-            .insert(index, Arc::clone(&tree), page_bytes(&tree));
+            .insert(index, Arc::clone(&tree), page_cost(&tree));
         Ok(tree)
     }
 
@@ -11911,10 +11911,10 @@ mod tests {
         let mut partial_tree = core.shared_page_tree_cached(0).unwrap().as_ref().clone();
         let expected_section = remove_image_control_index(&mut partial_tree.root)
             .expect("fixture has an image with source section");
-        let bytes = crate::paint::input_cost::page_bytes(&partial_tree);
+        let cost = crate::paint::input_cost::page_cost(&partial_tree);
         core.page_tree_cache
             .borrow_mut()
-            .insert(0, Arc::new(partial_tree), bytes);
+            .insert(0, Arc::new(partial_tree), cost);
         let partial: serde_json::Value =
             serde_json::from_str(&core.get_page_control_layout_native(0).unwrap()).unwrap();
         assert!(

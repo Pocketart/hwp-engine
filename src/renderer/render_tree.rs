@@ -1000,7 +1000,7 @@ pub struct PageBackgroundNode {
 pub struct PageBackgroundImage {
     /// 이미지 데이터 (JSON 직렬화 시 제외)
     #[serde(skip)]
-    pub data: Vec<u8>,
+    pub data: std::sync::Arc<[u8]>,
     /// 이미지 채우기 모드
     pub fill_mode: ImageFillMode,
     /// 밝기
@@ -1788,7 +1788,7 @@ pub struct ImageNode {
     pub bin_data_id: u16,
     /// 이미지 데이터 (캐시용, JSON 직렬화 시 제외)
     #[serde(skip)]
-    pub data: Option<Vec<u8>>,
+    pub data: Option<std::sync::Arc<[u8]>>,
     /// 원본 IR이 아닌 출력 문맥이다. 한컴 2024 Print의 bitmap 색 전달에만 사용한다.
     #[serde(skip)]
     pub hancom2024_print_bitmap: bool,
@@ -1896,7 +1896,7 @@ pub enum HeaderFooterKind {
 
 impl ImageNode {
     /// 출력용 바이트를 교체할 때 버릴 원본까지 복제하지 않는다.
-    pub(crate) fn with_data(&self, data: Option<Vec<u8>>) -> Self {
+    pub(crate) fn with_data(&self, data: Option<std::sync::Arc<[u8]>>) -> Self {
         Self {
             data,
             external_path: self.external_path.clone(),
@@ -1945,6 +1945,11 @@ impl ImageNode {
     }
 
     pub fn new(bin_data_id: u16, data: Option<Vec<u8>>) -> Self {
+        Self::with_shared_data(bin_data_id, data.map(Into::into))
+    }
+
+    /// A picture that shares its bytes with the document.
+    pub fn with_shared_data(bin_data_id: u16, data: Option<std::sync::Arc<[u8]>>) -> Self {
         Self {
             bin_data_id,
             data,

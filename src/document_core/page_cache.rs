@@ -1,15 +1,47 @@
-// 실제로 보관한 쪽만 색인에 넣고 LRU는 그 쪽의 앞뒤 번호로 연결한다.
-// 캐럿 질의가 같은 캐시의 읽기 대여 중에 재진입할 수 있어 순서만 Cell로 바꾼다.
-// 비용은 쪽 입력과 슬롯의 추정 바이트다. 축출 뒤에도 호출자가 보유하는 Arc,
-// 할당기와 BTreeMap의 내부 노드 등은 포함하지 않는다.
+// The store has an entry for each page that it keeps. The entries know the page that was used before and after them.
+// The order is in a Cell, because a search for the caret can read the store again while it reads it.
+// The cost is an estimate of the bytes of the pages and their entries. Pages that a caller still has after the store gave
+// them up, the allocator and the inner nodes of the BTreeMap are not in it.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::mem::size_of;
 
+/// A picture that pages can share: its address and its size. The address is only a name here.
+pub(crate) type SharedPicture = (usize, usize);
+
+/// What a page needs in the store. Pages can share a picture, and then the store counts it one time.
+#[derive(Clone, Default)]
+pub(crate) struct Cost {
+    pub(crate) own: usize,
+    pub(crate) pictures: Vec<SharedPicture>,
+}
+
+impl From<usize> for Cost {
+    fn from(own: usize) -> Self {
+        let pictures = Vec::new();
+        Self { own, pictures }
+    }
+}
+
+impl Cost {
+    fn add(&mut self, other: &Cost) {
+        self.own = self.own.saturating_add(other.own);
+        self.pictures.extend_from_slice(&other.pictures);
+        self.pictures.sort_unstable();
+        self.pictures.dedup();
+    }
+
+    /// The bytes if no other page has one of the pictures.
+    fn alone(&self) -> usize {
+        let pictures = self.pictures.iter().map(|picture| picture.1);
+        pictures.fold(self.own, usize::saturating_add)
+    }
+}
+
 struct Slot<T> {
     value: T,
-    bytes: usize,
+    cost: Cost,
     older: Cell<Option<usize>>,
     newer: Cell<Option<usize>>,
 }
@@ -20,6 +52,11 @@ pub(crate) struct PageCache<T> {
     newest: Cell<Option<usize>>,
     retained: usize,
     limit: usize,
+    /// The number of pages that have each picture.
+    pictures: BTreeMap<SharedPicture, usize>,
+    picture_bytes: usize,
+    /// The limit for the pages together with their pictures.
+    limit_with_pictures: usize,
     max_pages: usize,
 }
 
@@ -27,12 +64,19 @@ impl<T> PageCache<T> {
     const SLOT_BYTES: usize = size_of::<(usize, Slot<T>)>();
 
     pub(crate) fn new(limit: usize) -> Self {
+        Self::with_pictures(limit, limit)
+    }
+
+    pub(crate) fn with_pictures(limit: usize, limit_with_pictures: usize) -> Self {
         Self {
             slots: BTreeMap::new(),
             oldest: Cell::new(None),
             newest: Cell::new(None),
             retained: 0,
             limit,
+            pictures: BTreeMap::new(),
+            picture_bytes: 0,
+            limit_with_pictures,
             max_pages: 0,
         }
     }
@@ -79,9 +123,34 @@ impl<T> PageCache<T> {
         Some(&slot.value)
     }
 
+    fn has_place(&self, cost: &Cost) -> bool {
+        cost.own <= self.limit && cost.alone() <= self.limit_with_pictures
+    }
+
+    fn charge(&mut self, cost: &Cost) {
+        self.retained += cost.own;
+        for picture in &cost.pictures {
+            let pages = self.pictures.entry(*picture).or_insert(0);
+            self.picture_bytes += if *pages == 0 { picture.1 } else { 0 };
+            *pages += 1;
+        }
+    }
+
+    fn refund(&mut self, cost: &Cost) {
+        self.retained -= cost.own;
+        for picture in &cost.pictures {
+            let pages = self.pictures.get_mut(picture).expect("a page has it");
+            *pages -= 1;
+            if *pages == 0 {
+                self.pictures.remove(picture);
+                self.picture_bytes -= picture.1;
+            }
+        }
+    }
+
     pub(crate) fn remove(&mut self, page: usize) -> Option<T> {
         let slot = self.slots.remove(&page)?;
-        self.retained -= slot.bytes;
+        self.refund(&slot.cost);
         self.unlink(&slot);
         Some(slot.value)
     }
@@ -99,6 +168,8 @@ impl<T> PageCache<T> {
         self.slots.clear();
         self.oldest.set(None);
         self.newest.set(None);
+        self.pictures.clear();
+        self.picture_bytes = 0;
         self.retained = 0;
     }
 
@@ -111,31 +182,37 @@ impl<T> PageCache<T> {
         }
     }
 
-    pub(crate) fn insert(&mut self, page: usize, value: T, payload: usize) {
+    pub(crate) fn insert(&mut self, page: usize, value: T, payload: impl Into<Cost>) {
+        let mut cost = Cost::from(Self::SLOT_BYTES);
+        cost.add(&payload.into());
+        self.insert_with_slot(page, value, cost);
+    }
+
+    fn insert_with_slot(&mut self, page: usize, value: T, cost: Cost) {
         self.remove(page);
-        let Some(bytes) = payload
-            .checked_add(Self::SLOT_BYTES)
-            .filter(|&n| n <= self.limit)
-        else {
+        if !self.has_place(&cost) {
             return;
-        };
-        while self.retained > self.limit - bytes
+        }
+        // The new page can share pictures with the oldest one, so it is in the sum before the store gives up a page.
+        self.charge(&cost);
+        while self.retained > self.limit
+            || self.retained + self.picture_bytes > self.limit_with_pictures
             || (self.max_pages != 0 && self.slots.len() >= self.max_pages)
         {
             self.remove(self.oldest.get().expect("retained bytes have an owner"));
         }
         let slot = Slot {
             value,
-            bytes,
+            cost,
             older: Cell::new(None),
             newer: Cell::new(None),
         };
         self.append(page, &slot);
         self.slots.insert(page, slot);
-        self.retained += bytes;
     }
 
-    // #3137 셀 꼬리 편집은 한 글줄의 자식만 바꾼다. 나머지 쪽은 재순회하지 않는다.
+    /// An edit at the end of a line changes only the text of this line. The pictures of the page stay the same, and
+    /// nobody visits the rest of the page again.
     pub(crate) fn edit<R>(
         &mut self,
         page: usize,
@@ -143,12 +220,13 @@ impl<T> PageCache<T> {
     ) -> Option<R> {
         let slot = self.slots.get_mut(&page)?;
         let (result, before, after) = edit(&mut slot.value)?;
-        let bytes = (slot.bytes - Self::SLOT_BYTES)
+        let own = (slot.cost.own - Self::SLOT_BYTES)
             .checked_sub(before)
             .and_then(|n| n.checked_add(after))
             .unwrap_or(usize::MAX);
+        let pictures = slot.cost.pictures.clone();
         let value = self.remove(page)?;
-        self.insert(page, value, bytes);
+        self.insert(page, value, Cost { own, pictures });
         Some(result)
     }
 }
@@ -158,7 +236,7 @@ pub(crate) struct Variant<T> {
     serial: u64,
     key: u16,
     value: T,
-    bytes: usize,
+    cost: Cost,
 }
 
 pub(crate) type OutputCache<T> = PageCache<Vec<Variant<T>>>;
@@ -182,18 +260,33 @@ impl<T: Clone> OutputCache<T> {
         let found = slot
             .value
             .iter()
-            .find(|v| v.key == key && v.bytes <= max_bytes)?;
+            .find(|v| v.key == key && v.cost.own <= max_bytes)?;
         self.touch(page, slot);
         Some(found.serial)
     }
 
-    // 변형은 기존과 같이 쪽당 최근 4개까지, 전체 축출 단위는 한 쪽이다.
-    // 캐시에 담을 수 없는 대형 JSON 문자열은 복제하지 않는다.
-    pub(crate) fn insert_variant(&mut self, page: usize, key: u16, value: &T, bytes: usize) {
-        let Some(limit) = self.limit.checked_sub(Self::SLOT_BYTES + Self::STORAGE) else {
-            return;
+    fn cost_of(variants: &[Variant<T>]) -> Cost {
+        let mut all = Cost::from(Self::SLOT_BYTES + Self::STORAGE);
+        variants.iter().for_each(|v| all.add(&v.cost));
+        all
+    }
+
+    // A page has at most 4 variants, and the store gives up all variants of a page together.
+    // It makes no copy of a large JSON text that has no place in it.
+    pub(crate) fn insert_variant(
+        &mut self,
+        page: usize,
+        key: u16,
+        value: &T,
+        cost: impl Into<Cost>,
+    ) {
+        let cost = cost.into();
+        let with = |variants: &[Variant<T>]| {
+            let mut all = Self::cost_of(variants);
+            all.add(&cost);
+            all
         };
-        if bytes > limit {
+        if !self.has_place(&with(&[])) {
             self.retain_variants(page, |old| old != key);
             return;
         }
@@ -201,10 +294,10 @@ impl<T: Clone> OutputCache<T> {
             .remove(page)
             .unwrap_or_else(|| Vec::with_capacity(Self::VARIANTS));
         variants.retain(|v| v.key != key);
-        let mut retained = variants.iter().map(|v| v.bytes).sum::<usize>();
-        while variants.len() >= Self::VARIANTS || retained > limit - bytes {
-            retained -= variants.remove(0).bytes;
+        while variants.len() >= Self::VARIANTS || !self.has_place(&with(&variants)) {
+            variants.remove(0);
         }
+        let all = with(&variants);
         variants.push(Variant {
             #[cfg(feature = "wasm-api")]
             serial: {
@@ -214,9 +307,9 @@ impl<T: Clone> OutputCache<T> {
             },
             key,
             value: value.clone(),
-            bytes,
+            cost,
         });
-        self.insert(page, variants, Self::STORAGE + retained + bytes);
+        self.insert_with_slot(page, variants, all);
     }
 
     fn retain_variants(&mut self, page: usize, keep: impl Fn(u16) -> bool) {
@@ -227,11 +320,10 @@ impl<T: Clone> OutputCache<T> {
         if slot.value.is_empty() {
             self.remove(page);
         } else {
-            let remaining = Self::SLOT_BYTES
-                + Self::STORAGE
-                + slot.value.iter().map(|v| v.bytes).sum::<usize>();
-            self.retained -= slot.bytes - remaining;
-            slot.bytes = remaining;
+            let remaining = Self::cost_of(&slot.value);
+            let before = std::mem::replace(&mut slot.cost, remaining.clone());
+            self.refund(&before);
+            self.charge(&remaining);
         }
     }
 

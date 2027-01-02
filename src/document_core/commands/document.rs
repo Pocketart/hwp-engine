@@ -3327,7 +3327,7 @@ impl DocumentCore {
         // Both ways to save must write the same layout. If nothing changes the copy, the save uses the open document.
         let grown_tables = self.grown_table_heights();
         let grows_tables = grown_tables.iter().any(Option::is_some);
-        let page_starts = self.shifted_page_starts();
+        let page_starts = self.places_on_pages();
         let nested_starts = self.nested_row_page_starts();
         let cache_updates = self.managed_line_cache_updates();
         let has_hf_field_markers =
@@ -3355,7 +3355,7 @@ impl DocumentCore {
         // The step before replaces paragraphs with copies of the open document, so the references change after it.
         self.prune_edit_orphaned_bin_data(&mut snapshot, true);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
-        self.write_page_starts(&mut snapshot, &page_starts);
+        Self::write_places_on_pages(&mut snapshot, &page_starts);
         self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames(&mut snapshot);
@@ -3412,15 +3412,21 @@ impl DocumentCore {
         storage: &S,
     ) -> Result<(), S::Error> {
         use self::reflowed_table_frames::{
-            generated_block_host_lines_with_storage, mark_generated_host_lines,
-            write_reflowed_nested_source_frames, CellFrameWriteback,
+            cell_has_page_start, end_of_lines, generated_block_host_lines_with_storage,
+            mark_generated_host_lines, write_reflowed_nested_source_frames, CellFrameWriteback,
         };
         use crate::model::control::Control;
         use crate::renderer::layout::{table_layout::CellUnitLineAnchor, LayoutEngine};
         use crate::renderer::pagination::PageItem;
         use std::collections::{BTreeMap, BTreeSet};
 
-        if self.render_normalization.text_reflowed_tables.is_empty() {
+        // The saved rules are off for these sections. Their tables can be divided at other rows than in the opened file.
+        let moved_sections: Vec<bool> = (0..self.document.sections.len())
+            .map(|section| self.section_layout_profile(section).session_edited())
+            .collect();
+        if self.render_normalization.text_reflowed_tables.is_empty()
+            && !moved_sections.contains(&true)
+        {
             return Ok(());
         }
 
@@ -3439,7 +3445,10 @@ impl DocumentCore {
                     let Control::Table(table) = control else {
                         continue;
                     };
-                    if !self.table_text_reflowed_path_exists(section_idx, para_idx, control_idx) {
+                    let reflowed =
+                        self.table_text_reflowed_path_exists(section_idx, para_idx, control_idx);
+                    let moved = moved_sections[section_idx] && !table.common.treat_as_char;
+                    if !reflowed && !moved {
                         continue;
                     }
                     let mut per_cell: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
@@ -3525,13 +3534,61 @@ impl DocumentCore {
                     if unmappable {
                         continue;
                     }
+                    if moved {
+                        let was_divided = self.moved_table_had_a_part(table);
+                        for (cell_idx, cell) in table.cells.iter().enumerate() {
+                            if was_divided
+                                && !per_cell.contains_key(&cell_idx)
+                                && cell_has_page_start(cell)
+                            {
+                                storage.tree_entry::<usize, BTreeSet<usize>>()?;
+                                per_cell.insert(cell_idx, BTreeSet::new());
+                            }
+                        }
+                    }
+                    if !reflowed {
+                        // A command that divides a cell gives it one row of lines without a page start. The edit did not
+                        // move this table, and Hancom's program finds the page starts of such a cell itself.
+                        let page = opening_layout.map_or(f64::MAX, |page| page.body_area.height);
+                        let page = crate::renderer::px_to_hwpunit(page, self.dpi);
+                        let on_one_page = |cell: &crate::model::table::Cell| {
+                            cell_has_page_start(cell) || end_of_lines(cell) <= page
+                        };
+                        per_cell.retain(|cell, _| table.cells.get(*cell).is_some_and(on_one_page));
+                    }
+                    if per_cell.is_empty() {
+                        continue;
+                    }
                     let Some(cut_engine) = cut_engine else {
+                        for cell_idx in per_cell.into_keys() {
+                            storage.push(
+                                &mut plans,
+                                CellFrameWriteback::without_parts(
+                                    section_idx,
+                                    para_idx,
+                                    control_idx,
+                                    cell_idx,
+                                ),
+                            )?;
+                        }
                         continue;
                     };
                     for (cell_idx, units) in per_cell {
                         let Some(cell) = table.cells.get(cell_idx) else {
                             continue;
                         };
+                        if units.is_empty() {
+                            storage.push(
+                                &mut plans,
+                                CellFrameWriteback::without_parts(
+                                    section_idx,
+                                    para_idx,
+                                    control_idx,
+                                    cell_idx,
+                                ),
+                            )?;
+                            continue;
+                        }
                         let anchors = cut_engine.cell_unit_line_anchors_with_storage(
                             cell,
                             table,
@@ -3677,6 +3734,7 @@ impl DocumentCore {
                                 uncharged_hosts,
                                 generated_host_lines,
                                 preserved_frames,
+                                no_parts: false,
                             },
                         )?;
                     }
@@ -3701,6 +3759,7 @@ impl DocumentCore {
             uncharged_hosts,
             generated_host_lines,
             preserved_frames,
+            no_parts,
         } in plans
         {
             let Some(Control::Table(table)) = snapshot
@@ -3725,7 +3784,7 @@ impl DocumentCore {
                         .owns_body_shift(&super::super::TableTextReflowKey::from_table(table)),
                     _ => false,
                 });
-            if (!write_parent_frames && !body_shift) || resets.is_empty() {
+            if (!write_parent_frames && !body_shift) || (resets.is_empty() && !no_parts) {
                 continue;
             }
             let resets: BTreeSet<(usize, usize)> = storage.set_from(resets)?;
@@ -3841,7 +3900,7 @@ impl DocumentCore {
 
         let grown_tables = self.grown_table_heights_with_storage(storage)?;
         let cache_updates = self.managed_line_cache_updates_with_storage(storage)?;
-        let page_starts = self.shifted_page_starts();
+        let page_starts = self.places_on_pages();
         let nested_starts = self.nested_row_page_starts_with_storage(storage)?;
         // Each condition is one of the changes below.
         let unchanged = matches!(self.source_format, crate::parser::FileFormat::Hwp)
@@ -3864,7 +3923,7 @@ impl DocumentCore {
         let mut snapshot = storage.clone_document(&self.document)?;
         Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
-        self.write_page_starts(&mut snapshot, &page_starts);
+        Self::write_places_on_pages(&mut snapshot, &page_starts);
         self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames_with_storage(&mut snapshot, true, storage)?;
@@ -4080,7 +4139,7 @@ impl DocumentCore {
         };
         let grown_tables = self.grown_table_heights();
         let grows_tables = grown_tables.iter().any(Option::is_some);
-        let page_starts = self.shifted_page_starts();
+        let page_starts = self.places_on_pages();
         let nested_starts = self.nested_row_page_starts();
         let cache_updates = self.managed_line_cache_updates();
         // [#8302] rhwp 가 HWPX 에서 만든 HWP(`/RhwpHwpxOrigin`, `hwpx_lineage`)는 HWP5 계보가
@@ -4093,7 +4152,7 @@ impl DocumentCore {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
-            self.write_page_starts(&mut doc, &page_starts);
+            Self::write_places_on_pages(&mut doc, &page_starts);
             self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
@@ -4131,7 +4190,7 @@ impl DocumentCore {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
-            self.write_page_starts(&mut doc, &page_starts);
+            Self::write_places_on_pages(&mut doc, &page_starts);
             self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
@@ -4156,7 +4215,7 @@ impl DocumentCore {
             let mut doc = self.document.clone();
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
-            self.write_page_starts(&mut doc, &page_starts);
+            Self::write_places_on_pages(&mut doc, &page_starts);
             self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(

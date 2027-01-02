@@ -53,6 +53,7 @@ mod print_job;
 pub use print_job::PrintJobContext;
 mod kept_positions;
 mod loaded_frame_restore;
+mod places_on_pages;
 mod table_reflow_owners;
 mod tac_host_rows;
 pub use canvas_metric_requests::{

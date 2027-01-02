@@ -7,7 +7,6 @@
 //! 옛 줄 끝으로 올라붙는다. 높이는 쪽 나누기가 잰 값을 쓰고, 줄을 고치면 쪽을 다시 나눈다.
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
-use crate::model::document::Document;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::shape::{TextWrap, VertRelTo};
 use crate::model::table::HeightBeforeEdits;
@@ -143,106 +142,6 @@ impl DocumentCore {
             }
         }
         starts
-    }
-
-    /// 저장 사본에서 그 문단부터 쪽 원점 좌표로 적는다. 한컴은 쪽 첫 문단의 첫 줄 vpos를 그
-    /// 문단 위 간격으로 적는다. 앞 쪽에 잇는 저장 줄이 남으면 다시 열 때 저장 사다리를 따르는
-    /// 조판이 그 문단을 앞 쪽에 둔다. 편집 중인 저장 줄은 이어 둔 채라 다음 편집도 쪽을 새로
-    /// 나눈다(쪽 원점을 편집 중에 적으면 표가 더 자랄 때 그 자리가 강제 쪽 나눔으로 남는다).
-    pub(crate) fn write_page_starts(&self, document: &mut Document, starts: &[(usize, usize)]) {
-        for &(section_idx, para_idx) in starts {
-            let Some(paragraphs) = document
-                .sections
-                .get_mut(section_idx)
-                .map(|section| &mut section.paragraphs)
-            else {
-                continue;
-            };
-            let Some((first, previous_end)) = continues_previous(paragraphs, para_idx) else {
-                continue;
-            };
-            let spacing_before = self
-                .styles
-                .para_styles
-                .get(paragraphs[para_idx].para_shape_id as usize)
-                .map_or(0, |style| {
-                    px_to_hwpunit(style.spacing_before, self.dpi).max(0)
-                });
-            shift_following(
-                paragraphs,
-                para_idx,
-                Some(previous_end),
-                spacing_before.saturating_sub(first),
-            );
-
-            // If the edited paragraph flow moved material onto a new page
-            // before its former start, the old zero must not open a second
-            // page. Use only adjacent, complete items accepted on this
-            // actual single-column page. Explicit breaks and split items
-            // retain their own source frames.
-            let page = self.pagination.get(section_idx).and_then(|result| {
-                result
-                    .pages
-                    .iter()
-                    .find(|page| page_start_paragraph(page) == Some(para_idx))
-            });
-            let Some([column]) = page.map(|page| page.column_contents.as_slice()) else {
-                continue;
-            };
-            for pair in column.items.windows(2) {
-                let PageItem::FullParagraph {
-                    para_index: previous,
-                } = pair[0]
-                else {
-                    continue;
-                };
-                let next = match pair[1] {
-                    PageItem::FullParagraph { para_index } | PageItem::Table { para_index, .. } => {
-                        para_index
-                    }
-                    _ => continue,
-                };
-                if previous.checked_add(1) != Some(next) {
-                    continue;
-                }
-                let Some(current) = paragraphs.get(next) else {
-                    continue;
-                };
-                let Some(line) = current.line_segs.first() else {
-                    continue;
-                };
-                if line.vertical_pos != 0
-                    || line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0
-                    || current.column_type != crate::model::paragraph::ColumnBreakType::None
-                    || self
-                        .styles
-                        .para_styles
-                        .get(current.para_shape_id as usize)
-                        .is_some_and(|style| style.page_break_before)
-                {
-                    continue;
-                }
-                let Some(end) = paragraph_flow_end(&paragraphs[previous]) else {
-                    continue;
-                };
-                let gap = self
-                    .styles
-                    .para_styles
-                    .get(paragraphs[previous].para_shape_id as usize)
-                    .map_or(0.0, |style| style.spacing_after)
-                    + self
-                        .styles
-                        .para_styles
-                        .get(current.para_shape_id as usize)
-                        .map_or(0.0, |style| style.spacing_before);
-                shift_following(
-                    paragraphs,
-                    next,
-                    None,
-                    end.saturating_add(px_to_hwpunit(gap, self.dpi)),
-                );
-            }
-        }
     }
 
     fn sync_tac_host_row(

@@ -176,6 +176,10 @@ WORK_KEEP=FOLDER WORK_MINUTES=5 node measure/run.mjs rhwp=OLD/pkg pkg --case wor
 WORK_PARTS=rework node measure/run.mjs pkg --case work --quick   # one part. The names are in measure/work/scenes.mjs
 ```
 
+The person types 200 words in a minute, in all programs and in the browser tests. Return between two paragraphs is one of the keys, and
+it has its own row in the results: "new paragraph". `WORDS` in `measure/work/person.mjs` is the only place for the speed. A part does not
+count if its real speed is more than 5 percent lower.
+
 The complete case uses one browser, and nothing else can work on the computer. Each part waits until the other programs use less than half a
 processor for ten seconds. If they use more while the part runs, the case measures the part again. The programs take turns with each
 part. It needs about 30 minutes for each program.

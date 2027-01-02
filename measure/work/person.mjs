@@ -128,7 +128,7 @@ export async function person(page, { seed = 7, pace = PACE, server } = {}) {
       next = Math.max(next, performance.now() - each)
       for (const step of stepsOf(script)) {
         // A person is a little irregular, and waits longer after some words. The average is `each`.
-        next += each * (0.69 + 0.6 * random()) + (step.key === ' ' && random() < 0.06 ? each : 0)
+        if (!step.silent) next += each * (0.69 + 0.6 * random()) + (step.key === ' ' && random() < 0.06 ? each : 0)
         const left = next - performance.now()
         if (left > 0) await wait(left)
         const key = { at: performance.now() }

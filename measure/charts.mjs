@@ -218,12 +218,15 @@ export function charts(speed, batch, program, formats, work, correctness) {
     const [programs] = work.results
     for (const rate of [1, 4]) {
       const value = (round, scene) => (round.scenes[scene] ? round.scenes[scene][rate]?.main?.median : null)
+      // Return in the paragraphs moves all text below, so it has its own line.
+      const returns = (scenes) => scenes.write?.steps?.['new paragraph']?.median ?? scenes.write?.[rate]?.steps['new paragraph']?.median ?? null
       const theirs = rate === 1 && hancom
       const where = 'Medians from the key or the click to the screen, in a browser.'
       all[rate > 1 ? 'work-slow' : 'work'] = { title: `Work with a report of 252 pages${rate > 1 ? ', slow processor' : ''}`,
         ...both(`${where}${rate > 1 ? ' The processor is four times slower.' : ''}`), unit: 'ms', programs: [...work.packages.map((one) => one.name), ...(theirs ? ['HWP for Mac'] : [])],
         rows: Object.entries(names).filter(([scene]) => programs.some(([round]) => round.scenes[scene]))
-          .map(([scene, name]) => ({ name, values: [...programs.map(([round]) => value(round, scene)), ...(theirs ? [theirs.scenes[scene]?.median ?? null] : [])] })) }
+          .flatMap(([scene, name]) => [{ name, values: [...programs.map(([round]) => value(round, scene)), ...(theirs ? [theirs.scenes[scene]?.median ?? null] : [])] },
+            ...(scene === 'write' ? [{ name: 'Start a paragraph', values: [...programs.map(([round]) => returns(round.scenes)), ...(theirs ? [returns(theirs.scenes)] : [])] }] : [])]) }
     }
   }
   if (correctness) {

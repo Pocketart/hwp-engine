@@ -77,7 +77,7 @@ fn replay(
         bounds.clone(),
         ImageNode::new(1, Some(bytes.to_vec())),
         Some(ResolvedImagePayload {
-            data: bytes.to_vec(),
+            data: bytes.to_vec().into(),
             mime: "image/png",
             kind,
             suppress_effects: false,
@@ -196,7 +196,7 @@ fn transparent_print_reduction_integrates_fractional_coverage_without_hidden_rgb
             frame,
             ImageNode::new(1, Some(bytes.clone())),
             Some(ResolvedImagePayload {
-                data: bytes.clone(),
+                data: bytes.clone().into(),
                 mime: "image/png",
                 kind,
                 suppress_effects: false,
@@ -361,7 +361,7 @@ fn cropped_jpeg_minification_matches_the_same_source_pixels_materialized_before_
     let RenderNodeType::Image(image) = &mut reference.root.children[0].node_type else {
         unreachable!()
     };
-    image.data = Some(window.into_inner());
+    image.data = Some(window.into_inner().into());
     image.crop = None;
     image.original_size_hu = None;
     let mut builder = LayerBuilder::new(RenderProfile::Print).with_hancom2024_print_bitmap(true);

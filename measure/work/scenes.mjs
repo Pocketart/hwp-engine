@@ -12,6 +12,7 @@ import { ROOT } from '../browser.mjs'
 import { DOCUMENTS, photoFile, photosOf, signOf } from './documents.mjs'
 import { cellAt, insert, join, look, place, remove, split, tableWith, write } from './expect.mjs'
 import { textOf } from './keys.mjs'
+import { FAST, PACE, WORDS } from './person.mjs'
 import { every } from './reader.mjs'
 
 export const SCENES = {
@@ -39,7 +40,11 @@ export const TEXTS = {
     '업체는 매달 사진과 비용과 안전 기록을 담은 {보거서}보고서를 내고, 시는 이를 요약하여 공개한다. ',
     '비용이 5%(1,250,000원) 넘게 오르면 의회가 다시 심의한 뒤에 공사를 이어 간다. ',
   ],
-  burst: ['the same words again and again because this line is quick ', '빠르게 치는 짧은 문장이다 '],
+  /** A heading has no full stop, so its last Korean syllable is still in composition when the person presses Return. */
+  heads: { english: 'What happens next', korean: '단계별 추진 계획' },
+  /** The last paragraph of the short work. */
+  ends: { english: 'The work starts in May. ', korean: '공사는 5월에 시작한다. ' },
+  burst: ['the same words again and again because this line is quick\n', '빠르게 치는 짧은 문장이다\n'],
   cells: [['구역', 'Area', '일정 Schedule'], ['북부 처리장', 'North plant', '3월부터 5월까지'], ['남부 {도노}도로', 'South {raod}road', 'June ~ August ✅'], ['배수로 정비', '1,250.75 m', '9/14 (월)']],
   /** A person copies these paragraphs from another program. */
   plain: '현장 조사는 2.5주가 걸린다(1,980㎡). The survey needs two weeks and three people.\n조사 결과는 표로 정리한다. This sentence is not needed. 사진 📷 240장은 따로 모은다.',
@@ -50,7 +55,7 @@ export const TEXTS = {
  */
 export const PLACES = {
   report: {
-    body: '인접한 시', // in the middle of a paragraph of page 24
+    body: '물질의 효율적 이용이나', // in the middle of a paragraph, three lines above the end of page 121. The text goes on for some pages
     end: '∎대상지역 : 천안시 전지역', // a whole paragraph of page 24
     late: '6.47%를 적용하여 건설', // page 145
     page: 146, printed: 127, // the number that the page shows
@@ -84,7 +89,28 @@ export const PLACES = {
   plan: { photos: '□ 협력기관 구축 현황(해당 시 작성)' }, // page 9
 }
 
-const some = (c, list) => list.slice(0, c.rate > 1 ? c.pick(2, 1) : c.pick(5, 1)).join('').trimEnd()
+/**
+ * Some paragraphs, one after the other. The person presses Return at the end of a paragraph, two times for an empty line, and after a
+ * heading, and goes on without a pause. `few` is the short work: one sentence, a heading, and a short paragraph.
+ */
+function paragraphs(language, [from, to], few) {
+  const list = few ? [TEXTS[language][from], TEXTS.ends[language]] : TEXTS[language].slice(from, to)
+  const second = list.length > 3 ? 3 : 1
+  const text = (...range) => list.slice(...range).join('').trimEnd()
+  return `${text(0, 1)}\n${second > 1 ? `${text(1, second)}\n` : ''}\n${TEXTS.heads[language]}\n${text(second)}`
+}
+/**
+ * All that the person types in the scene `write`, for each place. The texts of the report and of the exam start in the middle of a paragraph,
+ * so the first Return divides it. The space at their end is before the rest of this paragraph.
+ */
+export const scripts = (few = false) => ({
+  new: `${TEXTS.title}\n${paragraphs('english', [0, 3], few)}\n${paragraphs('korean', [0, 3], few)}\n`,
+  report: { body: `${paragraphs('english', [0, 5], few)} `, late: `${paragraphs('korean', [0, 5], few)} ` },
+  exam: { english: `${paragraphs('english', [1, 4], few)} `, korean: `${paragraphs('korean', [1, 3], few)} ` },
+  cell: `\n${paragraphs('korean', [0, 3], few)}\n${(few ? TEXTS.ends.english : TEXTS.english[2]).trimEnd()}`,
+  notice: `${(few ? TEXTS.ends.korean : TEXTS.korean[4]).trimEnd()}\n\n일정표 Schedule\n`,
+  fast: TEXTS.burst.join(''),
+})
 /** Puts the caret before a text, or after it. */
 async function caret(c, text, after = false) {
   const { start, end } = await c.me.find(text)
@@ -110,20 +136,27 @@ async function writeNew(c) {
   await me.click(view.x + view.width / 2, view.y + 220)
   await c.start()
   const all = []
-  all.push(await c.type('letter', `${TEXTS.title}\n${some(c, TEXTS.english)}\n${some(c, TEXTS.korean)}\n`))
-  all.push(await c.type('fast letter', TEXTS.burst.join(''), 40))
+  const script = scripts(!c.full)
+  all.push(await c.type('letter', script.new))
+  all.push(await c.type('fast letter', script.fast, FAST))
   c.change((doc) => write({ list: doc, index: 0, at: 0 }, all.join('')))
   await c.keep('a new document')
 }
 async function writeReport(c) {
   const { body, late } = PLACES.report
+  const { report, fast: quick } = scripts(!c.full)
+  const page = () => c.page.evaluate(() => Number(document.querySelector('#sb-page').textContent.match(/\d+/)[0]))
   await c.open(DOCUMENTS.report)
   await caret(c, body)
-  const first = await c.type('letter', `${some(c, TEXTS.english)} `)
+  const before = await page()
+  const first = await c.type('letter', report.body)
+  // A line that goes to the next page moves all pages after it.
+  c.facts.pages = [before, await page()]
+  if (c.facts.pages[1] <= before) c.problem(`The text does not go over the end of page ${before}`)
   c.change(typedAt(body, first))
   await caret(c, late)
-  const second = await c.type('letter', `${some(c, TEXTS.korean)} `)
-  const fast = await c.type('fast letter', TEXTS.burst.join(''), 40)
+  const second = await c.type('letter', report.late)
+  const fast = await c.type('fast letter', quick, FAST)
   c.change(typedAt(late, second + fast))
   await c.keep('two places of the report')
 }
@@ -133,19 +166,17 @@ async function writeCell(c) {
   const { start } = await c.me.find(near)
   await c.step('click', () => c.me.click(start.x + right, start.y - above), { shows: ['caret'] })
   await c.me.press('End')
-  const text = await c.type('letter', `\n${TEXTS.korean.slice(0, c.rate > 1 ? 1 : c.pick(3, 1)).join('').trimEnd()}\n${TEXTS.english[c.full ? 2 : 4].trimEnd()}`)
+  const text = await c.type('letter', scripts(!c.full).cell)
   c.change(typedAt(cell, text, true))
-  await c.keep('a cell of the form')
+  await c.keep('a cell of the form', { over: 'move the text below a table in a cell when this table grows. Both texts are at the same place' })
 }
 async function writeColumns(c) {
-  const { english, korean } = PLACES.exam
+  const script = scripts(!c.full).exam
   await c.open(DOCUMENTS.exam)
-  await caret(c, english)
-  const first = await c.type('letter', `${some(c, TEXTS.english.slice(1, 4))} `)
-  c.change(typedAt(english, first))
-  await caret(c, korean)
-  const second = await c.type('letter', `${some(c, TEXTS.korean.slice(1, 3))} `)
-  c.change(typedAt(korean, second))
+  for (const [language, place] of Object.entries(PLACES.exam)) {
+    await caret(c, place)
+    c.change(typedAt(place, await c.type('letter', script[language])))
+  }
   await c.keep('two columns')
 }
 /** A table of this many rows and columns at the caret, with the windows of the editor. */
@@ -163,13 +194,35 @@ async function newTable(c, rows, columns) {
   }
   await c.step('new table', () => me.press('Enter'))
 }
-async function writeTable(c) {
+/**
+ * Looks if Tab directly after a Korean syllable goes to the next cell. The caret is in an empty cell, and is there again at the end. In
+ * rhwp, it goes over one cell. Then the person waits until the syllable is ready, so the work can go on.
+ */
+async function tryTab(c) {
   const { me } = c
+  const caretAt = async () => { await me.rest(60); const { x, y } = (await me.marks()).caret; return `${Math.round(x)} ${Math.round(y)}` }
+  await me.press('Tab')
+  const next = await caretAt()
+  await me.press('Tab', 'shift')
+  await me.type('가\t')
+  me.confirms = await caretAt() !== next
+  if (me.confirms) { c.cannot('go to the next cell with Tab directly after a Korean syllable. The caret goes over one cell'); await me.press('Tab', 'shift') }
+  await me.press('Tab', 'shift')
+  await me.press('End')
+  await me.press('Backspace')
+  await me.rest(60)
+}
+async function writeTable(c) {
   const title = '일정표 Schedule'
+  const below = PLACES.notice.table
   await c.open(DOCUMENTS.notice)
-  await emptyBefore(c, PLACES.notice.table)
-  await me.type(`${title}\n`, 40)
+  await emptyBefore(c, below)
+  await c.start()
+  const text = await c.type('letter', scripts(!c.full).notice)
+  c.change((doc) => { const { list, index } = place(doc, below); write({ list, index: index - 1, at: 0 }, text) })
+  await c.keep('the text above a new table')
   await newTable(c, 4, 3)
+  await tryTab(c)
   await c.start()
   const rows = TEXTS.cells.slice(0, c.pick(4, 3, 3))
   // The caret is in the first cell, and Tab goes to the next one.
@@ -455,6 +508,7 @@ async function rework(c) {
   await newRow(c)
   await me.press('ArrowDown')
   await me.press('Tab', 'shift')
+  await tryTab(c)
   const texts = ['3-1차 개정', '1993. 11. 30', '2개 업종 추가 (수수료 12.5%)', '총 90개 품목, 1,556개 ✅']
   await c.type('letter', texts.join('\t'))
   c.change((doc) => addRow(tableWith(doc, row).table, row, texts))
@@ -506,15 +560,17 @@ async function session(c) {
   await caret(c, end, true)
   const sentences = [...TEXTS.english.slice(1), ...TEXTS.korean]
   const from = Date.now()
+  // A test does the same work on each computer, so it counts the paragraphs and not the time.
+  const more = (n) => (c.short ? n <= 3 : Date.now() - from < c.pick(180000, 14000))
   let last = end
   await c.whole(async () => {
-    for (let n = 1; Date.now() - from < c.pick(180000, 14000, 8000); n++) {
-      // A new paragraph below the last one, with a format for some of its words.
+    for (let n = 1; more(n); n++) {
+      // A new paragraph below the last one, with a format for some of its words. Each second one has a heading and an empty line above it.
       const script = `${n}) ${sentences[(n * 3) % sentences.length].trimEnd()}`
       const before = last
-      last = (await c.type('letter', `\n${script}`)).slice(1)
-      const mine = last
-      c.change(typedAt(before, `\n${mine}`, true))
+      const typed = await c.type('letter', `${n % 2 ? '' : `\n\n${TEXTS.heads.korean}`}\n${script}`)
+      const mine = last = typed.split('\n').at(-1)
+      c.change(typedAt(before, typed, true))
       await me.times(4, 'ArrowLeft')
       await me.times(10, 'ArrowLeft', 'shift')
       await me.rest(60)
@@ -530,9 +586,9 @@ async function session(c) {
       if (n % 4 === 1) {
         await around(c, 3, 1500)
       }
-      if (n % 3 === 2 && n < 30) {
-        // A note in the table of page 145.
-        const text = rows[((n - 2) / 3) % rows.length]
+      const text = n % 3 === 2 && rows[(n - 2) / 3]
+      if (text) {
+        // A note in the table of page 145. Each row gets one.
         await caret(c, text)
         await me.press('Tab')
         const note = await c.type('letter', `${n} 확인`)
@@ -784,9 +840,8 @@ const photoTable = (file, before) => async (c) => {
       c.forget('photo')
       return
     }
-    await c.step('edit', () => me.press('Enter'), { quiet: 40 })
     const letters = c.count('caption letter')
-    await c.type('caption letter', captions[i], n < 5 || n >= mine.length - 5 ? undefined : 40)
+    await c.type('caption letter', `\n${captions[i]}`, n < 5 || n >= mine.length - 5 ? undefined : FAST)
     done.push({ cell: i + 1, photo: time, letter: c.middle('caption letter', letters) })
     if (n < mine.length - 1) await me.press('Tab')
   }
@@ -883,26 +938,27 @@ const photoTable = (file, before) => async (c) => {
 
 const AUTOSAVE = { autosave: { recoveryEnabled: true, recoveryIntervalMinutes: 1, idleSaveEnabled: false, idleDelaySeconds: 10 } }
 /**
- * `seconds` is about how long the full part needs at the normal speed, and `slow` how long the short part needs with the slow
- * processor. `quick` is a part of the quick case, and it also runs with the slow processor.
+ * `seconds` is how long the full part needs at the normal speed, and `slow` how long the short part needs with the slow processor. Both are
+ * the times of the slower program. `quick` is a part of the quick case, and it also runs with the slow processor. `small` always does the
+ * quick work, because another part does all of it.
  */
 export const PARTS = [
-  { name: 'session', quick: true, scene: 'session', seconds: 200, slow: 30, settings: AUTOSAVE, run: session },
-  { name: 'write-new', scene: 'write', seconds: 130, run: writeNew },
-  { name: 'write-report', quick: true, scene: 'write', seconds: 130, slow: 40, run: writeReport },
-  { name: 'write-columns', scene: 'write', seconds: 70, run: writeColumns },
-  { name: 'write-cell', scene: 'write', seconds: 50, run: writeCell },
+  { name: 'session', quick: true, scene: 'session', seconds: 195, slow: 35, settings: AUTOSAVE, run: session },
+  { name: 'write-new', scene: 'write', seconds: 60, run: writeNew },
+  { name: 'write-report', quick: true, scene: 'write', seconds: 92, slow: 76, run: writeReport },
+  { name: 'write-columns', scene: 'write', seconds: 49, run: writeColumns },
+  { name: 'write-cell', scene: 'write', seconds: 36, run: writeCell },
   { name: 'write-table', scene: 'write', seconds: 27, run: writeTable },
-  { name: 'format-text', scene: 'format', seconds: 50, run: formatText },
-  { name: 'format-table', quick: true, scene: 'format', seconds: 80, slow: 50, run: formatTable },
-  { name: 'rework', quick: true, scene: 'rework', seconds: 40, slow: 95, run: rework },
-  { name: 'first', quick: true, scene: 'first', seconds: 20, slow: 28, run: first },
-  { name: 'tables-small', quick: true, scene: 'tables', seconds: 30, slow: 15, run: tables(SMALL, smallPlaces) },
-  { name: 'tables-rich', scene: 'tables', seconds: 23, run: tables(RICH, richPlaces) },
-  { name: 'tables-large', scene: 'tables', seconds: 30, run: tables(LARGE, largePlaces) },
+  { name: 'format-text', scene: 'format', seconds: 45, run: formatText },
+  { name: 'format-table', quick: true, scene: 'format', seconds: 74, slow: 45, run: formatTable },
+  { name: 'rework', quick: true, scene: 'rework', seconds: 41, slow: 94, run: rework },
+  { name: 'first', quick: true, scene: 'first', seconds: 20, slow: 25, run: first },
+  { name: 'tables-small', quick: true, scene: 'tables', seconds: 30, slow: 14, run: tables(SMALL, smallPlaces) },
+  { name: 'tables-rich', scene: 'tables', seconds: 25, run: tables(RICH, richPlaces) },
+  { name: 'tables-large', scene: 'tables', seconds: 27, run: tables(LARGE, largePlaces) },
   { name: 'tables-part', scene: 'tables', seconds: 18, run: tablesPart },
-  { name: 'photos-plan', quick: true, scene: 'photos', seconds: 160, slow: 165, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
-  { name: 'photos-report', scene: 'photos', seconds: 160, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
+  { name: 'photos-plan', quick: true, small: true, scene: 'photos', seconds: 60, slow: 66, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
+  { name: 'photos-report', scene: 'photos', seconds: 131, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
 ]
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(JSON.stringify({ texts: { ...TEXTS, captions: Array.from({ length: 42 }, (_, i) => TEXTS.caption(i + 1)) }, places: PLACES, main: MAIN, files: Object.fromEntries(Object.entries(DOCUMENTS).map(([name, one]) => [name, path.relative(ROOT, one.path)])) }))
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(JSON.stringify({ speed: { words: WORDS, pace: PACE, fast: FAST }, scripts: scripts(), texts: { ...TEXTS, captions: Array.from({ length: 42 }, (_, i) => TEXTS.caption(i + 1)) }, places: PLACES, main: MAIN, files: Object.fromEntries(Object.entries(DOCUMENTS).map(([name, one]) => [name, path.relative(ROOT, one.path)])) }))

@@ -21,13 +21,15 @@ process.once('message', async ({ name, size, rate }) => {
     shots: shots && (async (what, page) => fs.writeFileSync(path.join(shots, `${what.replace(/\W+/g, '-')}-${rate}x.png`), await page.screenshot())),
   })
   result.problems.push(...editor.errors.map((error) => `The page has an error: ${error}`))
+  await editor.close()
+  await browser.close()
   const worked = performance.now()
   process.send('worked')
   await next
-  await editor.close()
+  const from = performance.now()
   await result.check()
   const { steps, pause, facts, problems, cannot } = result
-  process.send({ name, rate, steps, pause, facts, problems, cannot, seconds: [worked - begin, performance.now() - worked].map((ms) => Math.round(ms / 100) / 10) })
+  process.send({ name, rate, steps, pause, facts, problems, cannot, seconds: [worked - begin, performance.now() - from].map((ms) => Math.round(ms / 100) / 10) })
 })
 process.on('disconnect', () => process.exit(0))
 process.send('ready')

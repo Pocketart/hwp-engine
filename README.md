@@ -18,7 +18,7 @@ engine must be fast after each edit, not only when it opens a file.
 
 So these are the rules here:
 
-- **The 252-page plan comes before the one-page letter.** Speed is measured on long documents with difficult tables.
+- **Long documents come first.** Speed is measured on reports with hundreds of pages and complex tables.
 - **Never lose text.** A line in a wrong place is better than a line on no page.
 - **No number, no speedup.** Each faster step has a measurement, and its pages are compared with the pages before.
 - **Agents are users.** A batch of 1,000 edits and 20 people in one document are normal cases, with their own benchmarks.

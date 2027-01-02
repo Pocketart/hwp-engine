@@ -6,7 +6,8 @@
 //
 // macOS gives each new picture of the window with the time at which the screen shows it, up to 120 times in a second. The time of a key
 // is from the moment before it goes to the program, to the first picture with a change that is wider than the caret. The time of Return is
-// that to the first change that is higher than a line: the caret goes to another line, and the text below moves.
+// that to the first change that is higher than a line, because the caret goes to another line and the text below moves. At the end of a
+// text, a caret that is off in this moment only appears on the next line. So a change below the last one counts too.
 // The terminal needs the permissions "Accessibility" and "Screen Recording". Keys go only to this process. It stops with the word
 // NOT IN FRONT when a window of another program comes to the front.
 import AppKit
@@ -112,6 +113,14 @@ final class Reader: NSObject, SCStreamOutput, SCStreamDelegate {
         defer { objc_sync_exit(self) }
         return list.filter { $0.at > since && (small || $0.box.width > caret) }
     }
+    /// The change that shows the result of a key.
+    func answer(to pressed: Double, returns: Bool) -> Change? {
+        if !returns { return changes(since: pressed).first }
+        objc_sync_enter(self)
+        defer { objc_sync_exit(self) }
+        let line = list.last { $0.at <= pressed }?.box.maxY ?? .infinity
+        return list.first { $0.at > pressed && ($0.box.height > self.line || $0.box.minY > line) }
+    }
     /// The lines with a color in the last picture, for example the texts that a search found. Each one has its box in points.
     func lines(of color: [Int]) -> [CGRect] {
         queue.sync {
@@ -214,10 +223,7 @@ final class Program {
         }
         rest()
         let changes = reader.changes(since: start)
-        let all = reader.changes(since: start, small: true)
-        let times = zip(keys, pressed).map { key, at in
-            (key.returns ? all.first { $0.at > at && $0.box.height > reader.line } : changes.first { $0.at > at }).map { $0.at - at } as Any? ?? NSNull()
-        }
+        let times = zip(keys, pressed).map { key, at in reader.answer(to: at, returns: key.returns).map { $0.at - at } as Any? ?? NSNull() }
         let box = changes.last?.box ?? .zero
         let pauses = zip(pressed.dropFirst(), pressed).map { $0 - $1 }.enumerated().filter { !waited.contains($0.offset + 1) }.map(\.element)
         return ["times": times, "sent": [Double(pauses.count), pauses.reduce(0, +), pauses.max() ?? 0], "processor": processor(pid) - used, "box": [box.minX, box.minY, box.width, box.height]]
@@ -334,30 +340,46 @@ func prove() async throws {
         layer.backgroundColor = .black
         return layer
     }
-    // A caret blinks all the time. The reader must not take it for a letter.
+    // A caret blinks all the time. The reader must not take it for a letter, or for the next line.
     let blink = Task { @MainActor in
-        let caret = box(590, 20, 2, 16)
+        let caret = box(590, 382, 2, 16)
         panel.contentView!.layer!.addSublayer(caret)
         while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(130)); CATransaction.begin(); CATransaction.setDisableActions(true); caret.isHidden.toggle(); CATransaction.commit(); CATransaction.flush() } }
     var rows: [[String: Any]] = []
     await MainActor.run { let caret = box(300, 380, 2, 14); caret.name = "moving"; panel.contentView!.layer!.addSublayer(caret) }
-    for (what, delay) in [0.0, 20, 50, 100, 300].map({ ("a letter", $0) }) + [0.0, 20, 50].map({ ("a new paragraph", $0) }) {
+    for (what, delay) in [0.0, 20, 50, 100, 300].map({ ("a letter", $0) }) + [0.0, 20, 50].map({ ("a new paragraph", $0) }) + [0.0, 50].map({ ("a new paragraph while the caret is off", $0) }) {
         var late: [Double] = []
         var missing = 0
         for i in 0..<20 {
+            let off = what.hasSuffix("off")
+            if off {
+                await MainActor.run {
+                    let caret = panel.contentView!.layer!.sublayers!.first { $0.name == "moving" }!
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
+                    caret.isHidden = true
+                    if i % 10 == 0 { caret.position.y = 387 }
+                    CATransaction.commit()
+                    CATransaction.flush()
+                }
+            }
             try await Task.sleep(for: .milliseconds(Int.random(in: 60...110)))
             let pressed = now()
             let drawn = await MainActor.run { () -> Double in
                 while now() - pressed < delay { usleep(200) }
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
-                if what == "a letter" { panel.contentView!.layer!.addSublayer(box(10 + Double(i) * 12, 350 - delay, 9, 14)) } else { panel.contentView!.layer!.sublayers!.first { $0.name == "moving" }!.position.y += i % 10 < 5 ? -24 : 24 }
+                if what == "a letter" { panel.contentView!.layer!.addSublayer(box(10 + Double(i) * 12, 350 - delay, 9, 14)) } else {
+                    let caret = panel.contentView!.layer!.sublayers!.first { $0.name == "moving" }!
+                    caret.position.y += off || i % 10 < 5 ? -24 : 24
+                    caret.isHidden = false
+                }
                 CATransaction.commit()
                 CATransaction.flush()
                 return now()
             }
             try await Task.sleep(for: .milliseconds(120))
-            if let change = reader.changes(since: pressed, small: true).first(where: { what == "a letter" ? $0.box.width > reader.caret : $0.box.height > reader.line }) { late.append(change.at - drawn) } else { missing += 1 }
+            if let change = reader.answer(to: pressed, returns: what != "a letter") { late.append(change.at - drawn) } else { missing += 1 }
         }
         late.sort()
         rows.append(["\(what) after ms": delay, "missing": missing, "the reader is later by ms": late.isEmpty ? [] : [late[0], late[late.count / 2], late[late.count - 1]].map { ($0 * 10).rounded() / 10 }])

@@ -93,7 +93,7 @@ try {
     } catch (error) {
       console.log(mode, 'startup incomplete', await page.evaluate(() => ({
         text: document.body.innerText.slice(-1000), state: window.rhwpCommandErrors?.getState(),
-        fontSetStatus: document.fonts.status, css: document.getElementById('rhwp-web-font-faces')?.textContent,
+        fontSetStatus: document.fonts.status,
         faces: Array.from(document.fonts).map(face => ({ family: face.family, status: face.status })),
       })));
       throw error;

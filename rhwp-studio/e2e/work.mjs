@@ -18,8 +18,11 @@ const url = process.env.VITE_URL || 'http://localhost:7700';
 /** A folder for a picture after each paste and after the photos. */
 const folder = process.env.WORK_SHOTS;
 const shots = folder && (async (what, page) => fs.writeFileSync(path.join(folder, `${what.replace(/\W+/g, '-')}.png`), await page.screenshot()));
-/** The most work for one key, about two times as much as the worst part needs. A letter paints its page, and sometimes also the next one. */
-const LIMITS = { pages: 4, calls: 400 };
+/**
+ * The most work for one key, about two times as much as the worst part needs. A letter paints its page, and sometimes also the next one.
+ * No key makes the editor measure all letters of the document again, also not the first one that is not in the font of its text.
+ */
+const LIMITS = { pages: 4, calls: 400, measures: 0 };
 
 /** The faults that FORK.md names. A new one is a fault of the change. If one is repaired, remove it here. */
 const KNOWN = [
@@ -36,12 +39,12 @@ const KNOWN = [
 /** Counts the work of the page while a part types. */
 async function count(page) {
   await page.evaluate(() => {
-    const work = (window.__work = { calls: 0, pages: 0 });
+    const work = (window.__work = { calls: 0, pages: 0, measures: 0 });
     // The editor draws a page in some layers, and the text is in the layer `flow`.
     const draws = /^render(Viewport)?Page(Patch)?ToCanvas/;
     for (const [name, one] of Object.entries(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(window.__wasm.doc)))) {
       if (typeof one.value !== 'function' || name === 'constructor') continue;
-      Object.getPrototypeOf(window.__wasm.doc)[name] = function (...values) { work.calls++; if (draws.test(name) && (values[3] ?? 'flow') === 'flow') work.pages++; return one.value.apply(this, values); };
+      Object.getPrototypeOf(window.__wasm.doc)[name] = function (...values) { work.calls++; if (name === 'collectCanvasMetricRequests') work.measures++; if (draws.test(name) && (values[3] ?? 'flow') === 'flow') work.pages++; return one.value.apply(this, values); };
     }
   });
 }
@@ -57,7 +60,7 @@ export async function testWork(...names) {
       const { me, page, errors, close } = await openEditor(browser, server, { url, scale: 1, settings: part.settings });
       await page.waitForFunction(() => window.__wasm?.doc, { timeout: 60000 });
       await count(page);
-      const most = { pages: 0, calls: 0 };
+      const most = { pages: 0, calls: 0, measures: 0 };
       const result = await play(part, { me, folder: pkg, size: 'short', shots, work: async (act) => {
         const before = await page.evaluate(() => ({ ...window.__work }));
         const keys = await act();

@@ -5,13 +5,8 @@ import test from 'node:test';
 
 let sequence = 0;
 async function fixture(t: any, mode: string) {
-  const styles = new Map<string, any>();
   const requests: any[] = [], added = new Set<any>();
   const fetches: any[] = [];
-  const revoked: string[] = [];
-  let blobSequence = 0;
-  t.mock.method(URL, 'createObjectURL', () => `blob:font-test-${++blobSequence}`);
-  t.mock.method(URL, 'revokeObjectURL', (url: string) => revoked.push(url));
   const sources = new WeakMap<ArrayBuffer, string>();
   class Face {
     resolve!: (value: any) => void;
@@ -37,9 +32,9 @@ async function fixture(t: any, mode: string) {
     else Reflect.deleteProperty(globalThis, key);
   } });
   Object.defineProperty(globalThis, 'document', { configurable: true, value: {
-    body: null, getElementById: (id: string) => styles.get(id),
+    body: null, getElementById: () => null,
     createElement: () => ({ id: '', textContent: '' }),
-    head: { appendChild: (style: any) => styles.set(style.id, style) },
+    head: { appendChild: () => assert.fail('a CSS rule is a second copy of a font, and the browser loads it later') },
     fonts: { check: () => false, add: (face: any) => added.add(face), delete: (face: any) => added.delete(face) },
   } });
   Object.defineProperty(globalThis, 'FontFace', { configurable: true, value: Face });
@@ -61,7 +56,8 @@ async function fixture(t: any, mode: string) {
   } });
   const api = await import(`../src/core/font-loader.ts?deadline=${++sequence}`);
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  return { api, requests, fetches, added, revoked, css: () => styles.get('rhwp-web-font-faces')?.textContent ?? '' };
+  const supplied = (family: string) => [...added].some(face => face.family === family);
+  return { api, requests, fetches, added, supplied };
 }
 async function drain() { for (let i = 0; i < 30; i++) await Promise.resolve(); }
 
@@ -79,8 +75,7 @@ for (const mode of ['success', 'failure', 'pending'] as const) {
     assert.equal(complete, true, 'unresponsive fonts must stop blocking startup after 5 seconds');
     await loading;
     assert.equal(f.api.getWebFontSupplySnapshot('함초롬바탕').status, mode === 'success' ? 'loaded' : 'catalogued');
-    assert.equal(f.css().includes('"함초롬바탕"'), mode === 'success');
-    assert.equal(f.css().includes('https://'), false, 'CSS must use already-fetched bytes');
+    assert.equal(f.supplied('함초롬바탕'), mode === 'success');
     assert.ok([...f.added].some(face => face.family === 'RHWP Old Hangul'));
     assert.equal(progress.at(-1), progress.length);
     const count = f.requests.length;
@@ -105,7 +100,7 @@ test('concurrent requests share pending faces; late rejection remains handled', 
   await Promise.all(loads);
   for (const face of f.requests.filter(face => face.reject)) face.reject(new Error('late failure'));
   await drain();
-  assert.equal(f.css().includes('https://'), false);
+  assert.equal([...f.added].some(face => face.source.includes('https://')), false);
 });
 
 test('external disabled keeps local supply without external requests or deadline waits', async t => {
@@ -116,16 +111,14 @@ test('external disabled keeps local supply without external requests or deadline
 });
 
 
-test('failure of a file alias removes its CSS and already-added faces consistently', async t => {
+test('failure of a file alias removes the faces that were already added', async t => {
   const f = await fixture(t, 'alias-failure');
   await f.api.loadWebFonts(['함초롱바탕']);
   for (const family of ['함초롬바탕', '함초롱바탕']) {
     assert.equal(f.api.getWebFontSupplySnapshot(family).status, 'catalogued');
-    assert.equal([...f.added].some(face => face.family === family), false);
-    assert.equal(f.css().includes(`"${family}"`), false);
+    assert.equal(f.supplied(family), false);
   }
   assert.equal(f.api.getWebFontSupplySnapshot('함초롬돋움').status, 'loaded');
-  assert.equal(f.revoked.length, 1, 'the failed alias file releases its shared blob');
   const count = f.requests.length;
   await f.api.loadWebFonts(['한컴바탕']);
   assert.equal(f.requests.length, count, 'a new alias cannot retry the failed file');
@@ -151,7 +144,7 @@ test('success just before the deadline remains supplied after the deadline', asy
   t.mock.timers.tick(5001); await drain();
   assert.equal(f.api.getWebFontSupplySnapshot('함초롬바탕').status, 'loaded');
   assert.equal(f.added.size, supplied);
-  assert.equal(f.css().includes('"함초롬바탕"'), true);
+  assert.equal(f.supplied('함초롬바탕'), true);
 });
 
 for (const lateOutcome of ['success', 'failure']) {
@@ -175,8 +168,7 @@ for (const lateOutcome of ['success', 'failure']) {
     await loads[1];
     for (const family of ['함초롬바탕', '함초롱바탕', '한컴바탕']) {
       assert.equal(f.api.getWebFontSupplySnapshot(family).status, 'catalogued');
-      assert.equal([...f.added].some(face => face.family === family), false);
-      assert.equal(f.css().includes(`"${family}"`), false);
+      assert.equal(f.supplied(family), false);
     }
     assert.equal(f.api.getWebFontSupplySnapshot('함초롬돋움').status, 'loaded');
     const count = f.requests.length;
@@ -185,11 +177,10 @@ for (const lateOutcome of ['success', 'failure']) {
   });
 }
 
-test('synchronous FontFace construction failure still completes and removes CSS', async t => {
+test('synchronous FontFace construction failure still completes', async t => {
   const f = await fixture(t, 'constructor-failure');
   await f.api.loadWebFonts([]);
   assert.equal(f.added.size, 0);
-  assert.equal(f.css(), '');
   const count = f.requests.length;
   await f.api.loadWebFonts([]);
   assert.equal(f.requests.length, count);
@@ -201,7 +192,6 @@ test(`${phase} aborts the shared request and ignores even a fetch that resolves 
   const loads = [f.api.loadWebFonts(['함초롱바탕']), f.api.loadWebFonts(['한컴바탕'])];
   await drain();
   assert.equal(new Set(f.fetches.map(r => r.file)).size, f.fetches.length, 'aliases share network bytes');
-  assert.equal(f.css().includes('https://'), false);
   t.mock.timers.tick(5000); await drain(); await Promise.all(loads);
   for (const request of f.fetches.filter(r => r.release)) {
     assert.equal(request.signal.aborted, true);
@@ -216,14 +206,13 @@ test(`${phase} aborts the shared request and ignores even a fetch that resolves 
 });
 }
 
-test('successful aliases share fetched bytes and a CSS URL without a new network request', async t => {
+test('successful aliases share fetched bytes without a new network request', async t => {
   const f = await fixture(t, 'success');
   await f.api.loadWebFonts([]);
   const count = f.fetches.length;
   await Promise.all([f.api.loadWebFonts(['함초롱바탕']), f.api.loadWebFonts(['한컴바탕'])]);
   assert.equal(f.fetches.length, count);
-  const rules = f.css().split('\n').filter((line: string) => /"(함초롬바탕|함초롱바탕|한컴바탕)"/.test(line));
-  assert.equal(rules.length, 3);
-  assert.equal(new Set(rules.map((line: string) => line.match(/url\("([^"]+)"\)/)![1])).size, 1);
-  assert.equal(f.revoked.length, 0);
+  const faces = [...f.added].filter(face => ['함초롬바탕', '함초롱바탕', '한컴바탕'].includes(face.family));
+  assert.equal(faces.length, 3);
+  assert.equal(new Set(faces.map(face => face.source)).size, 1);
 });

@@ -4164,9 +4164,9 @@ export class InputHandler {
    */
   private updateCaret(skipScroll: boolean = false): void {
     const rect = this.cursor.getRect();
-    if (rect) {
+    const caretRect = rect && this.adjustExitedFieldEndCaretRect(rect);
+    if (rect && caretRect) {
       const zoom = this.viewportManager.getZoom();
-      const caretRect = this.adjustExitedFieldEndCaretRect(rect);
 
       // IME 조합 중: 블랙박스 캐럿 표시
       if (this.isComposing && this.compositionAnchor && this.compositionLength > 0) {
@@ -4238,15 +4238,9 @@ export class InputHandler {
     // 의 주석을 동시에 풀면 이전 동작 복원.
     // this.checkTransparentBordersTransition();
     this.updateFieldMarkers();
-    // 눈금자 다단 영역 표시용 커서 좌표 전달
-    const cursorRect = this.cursor.getRect();
-    if (cursorRect) {
-      const adjustedCursorRect = this.adjustExitedFieldEndCaretRect(cursorRect);
-      this.eventBus.emit('cursor-rect-updated', {
-        pageIndex: adjustedCursorRect.pageIndex,
-        x: adjustedCursorRect.x,
-        y: adjustedCursorRect.y,
-      });
+    if (caretRect) {
+      const { pageIndex, x, y } = caretRect;
+      this.eventBus.emit('cursor-rect-updated', { pageIndex, x, y });
     }
   }
 

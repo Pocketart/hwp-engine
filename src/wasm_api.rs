@@ -373,20 +373,16 @@ fn get_page_layer_tree_with_profile_impl(
         .map_err(|error| error.into())
 }
 
-/// 레이어 평면 요약 본체. 합성 판정(`getLayerPlaneSummary`)이 이 결과로 정해지므로 페인트와
-/// 같은 패치 세대를 봐야 한다.
 fn get_page_overlay_images_impl(document: &HwpDocument, page_num: u32) -> Result<String, JsValue> {
     document
         .get_page_overlay_images_native(page_num)
         .map_err(|error| error.into())
 }
 
-fn get_canvas_page_overlay_images_impl(
-    document: &HwpDocument,
-    page_num: u32,
-) -> Result<String, JsValue> {
+/// The editor chooses the canvases of a page with this, so it must come from the same code as the painter.
+fn get_page_plane_summary_impl(document: &HwpDocument, page_num: u32) -> Result<String, JsValue> {
     document
-        .get_canvas_page_overlay_images_native(page_num)
+        .get_page_plane_summary_native(page_num)
         .map_err(|error| error.into())
 }
 
@@ -1750,6 +1746,14 @@ impl HwpDocument {
         )
     }
 
+    /// The pictures that the last painted canvas does not show, because the browser still loads them. When they are
+    /// loaded, the same paint shows them.
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen(js_name = loadingPictures)]
+    pub fn loading_pictures(&self) -> js_sys::Array {
+        crate::renderer::web_canvas::loading_pictures()
+    }
+
     /// Explicit Canvas2D outline preview with actual selection diagnostics.
     #[cfg(target_arch = "wasm32")]
     #[wasm_bindgen(js_name = renderPageToCanvasStrictOutlineWithProfile)]
@@ -2010,15 +2014,16 @@ impl HwpDocument {
             .map_err(|error| error.into())
     }
 
-    /// 페이지 overlay 이미지 정보만 JSON 문자열로 반환한다.
+    /// The pictures behind and in front of the text of a page with all their bytes, as JSON.
     #[wasm_bindgen(js_name = getPageOverlayImages)]
     pub fn get_page_overlay_images(&self, page_num: u32) -> Result<String, JsValue> {
         render_patch_boundary::get_page_overlay_images(self, page_num)
     }
 
-    #[wasm_bindgen(js_name = getCanvasPageOverlayImages)]
-    pub fn get_canvas_page_overlay_images(&self, page_num: u32) -> Result<String, JsValue> {
-        render_patch_boundary::get_canvas_page_overlay_images(self, page_num)
+    /// What the editor must know before it paints a page, as JSON without pictures.
+    #[wasm_bindgen(js_name = getPagePlaneSummary)]
+    pub fn get_page_plane_summary(&self, page_num: u32) -> Result<String, JsValue> {
+        render_patch_boundary::get_page_plane_summary(self, page_num)
     }
 
     /// 페이지가 그리는 그림들의 신원 키만 작은 JSON 으로 반환한다 (Task #3315).

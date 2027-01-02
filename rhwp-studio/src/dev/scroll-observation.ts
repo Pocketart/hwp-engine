@@ -179,14 +179,3 @@ export function flowImageState(images: readonly { complete: boolean; naturalWidt
   if (images.some(image => image.complete && image.naturalWidth === 0)) return 'failed';
   return images.every(image => image.complete) ? 'ready' : 'pending';
 }
-
-export function currentImageRequest(scope: string, capturedScope: string, token: number | undefined, capturedToken: number): boolean {
-  return scope === capturedScope && token === capturedToken;
-}
-
-/** fallback이 job을 지워도 아직 pending인 decoder를 성공으로 바꾸지 않는다. */
-export function imageCompletion(kind?: 'none' | 'pending' | 'decoded' | 'cached' | 'failed'): 'ready' | 'pending' | 'failed' | 'unknown' {
-  if (kind === undefined) return 'unknown';
-  if (kind === 'pending' || kind === 'failed') return kind;
-  return 'ready';
-}

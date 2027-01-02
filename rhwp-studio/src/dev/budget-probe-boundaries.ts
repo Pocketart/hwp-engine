@@ -5,9 +5,8 @@ export function budgetProbeBoundaries(
   if (!enabled) return [];
   return [
     [renderer, 'getCanvasSurfaceLayerCount', 'budget.layerCount'],
-    [renderer, 'getLayerPlaneSummaryFromOverlayImages', 'budget.overlaySummary'],
-    [renderer, 'getLayerPlaneSummaryFromTree', 'budget.treeSummary'],
-    [wasm, 'getPageOverlayImages', 'wasm.overlayImages'],
+    [renderer, 'readLayerPlaneSummary', 'budget.planeSummary'],
+    [wasm, 'getPagePlaneSummary', 'wasm.planeSummary'],
     [wasm, 'getPageLayerTree', 'wasm.layerTree'],
     [view, 'pageSurfaceDescriptor', 'budget.descriptor'],
     [view, 'reconcilePageSurfaceBudget', 'budget.reconcile'],
@@ -15,8 +14,8 @@ export function budgetProbeBoundaries(
   ];
 }
 
-const PAGE_BOUNDARIES = new Set(['budget.layerCount', 'budget.overlaySummary', 'budget.treeSummary',
-  'budget.descriptor', 'wasm.overlayImages', 'wasm.layerTree']);
+const PAGE_BOUNDARIES = new Set(['budget.layerCount', 'budget.planeSummary',
+  'budget.descriptor', 'wasm.planeSummary', 'wasm.layerTree']);
 
 export function budgetProbePage(name: string, args: unknown[]): number | null {
   // reconcile's budget/phase arguments are NOT page indices.

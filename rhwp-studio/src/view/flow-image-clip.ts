@@ -20,13 +20,7 @@ export interface FlowImagePaintOp {
   paintBbox?: FlowImageBbox;
   paintClipPath?: [number,number][];
   imageInterpolation?: 'nearest' | 'linear';
-  /**
-   * `<img>.src` 로 그대로 넣는 값.
-   *
-   * 전체 레이어 트리 경로는 `data:{mime};base64,{...}`, 좁은 질의 경로는 신원 키별 object
-   * URL 이다(Task #3315). 두 생산자가 같은 필드를 채우므로 DOM 조립부는 어느 쪽에서 왔는지
-   * 알 필요가 없다.
-   */
+  /** An object URL for the key of the picture */
   src: string;
   crop: FlowImageCrop | null;
   originalSizeHu: [number, number] | null;
@@ -39,15 +33,6 @@ export interface FlowImagePaintOp {
   // DOM 정적 그림도 원래 PageLayerTree의 clip 계보를 유지해야 한다.
   clip: FlowImageBbox | null;
 }
-
-type LayerNodeLike = {
-  kind?: unknown;
-  layer?: unknown;
-  clip?: unknown;
-  ops?: unknown;
-  children?: unknown;
-  child?: unknown;
-};
 
 type LayerPaintOpLike = {
   imageInterpolation?: unknown;
@@ -95,70 +80,6 @@ export function composeImageFilter(op: LayerPaintOpLike): string | null {
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
-export function collectFlowImagePaintOps(
-  root: unknown,
-  isFlowImage: (op: LayerPaintOpLike, layer: unknown) => boolean,
-): FlowImagePaintOp[] {
-  const images: FlowImagePaintOp[] = [];
-
-  const visit = (
-    value: unknown,
-    inheritedLayer: unknown,
-    inheritedClip: FlowImageBbox | undefined | null,
-  ): void => {
-    if (!isLayerNode(value) || inheritedClip === null) return;
-
-    const activeLayer = value.layer ?? inheritedLayer;
-    const clip = value.kind === 'clipRect' && isFiniteBbox(value.clip)
-      ? intersectBboxes(inheritedClip, value.clip)
-      : inheritedClip;
-    if (clip === null) return;
-
-    if (Array.isArray(value.ops)) {
-      for (const op of value.ops) {
-        if (!isLayerPaintOp(op) || !isFlowImage(op, activeLayer)) continue;
-        if (
-          typeof op.mime !== 'string' ||
-          typeof op.base64 !== 'string' ||
-          !isFiniteBbox(op.bbox)
-        ) {
-          continue;
-        }
-        const imageClip = isFiniteBbox(op.paintClip) ? intersectBboxes(clip ?? undefined, op.paintClip) : clip;
-        if (imageClip === null) continue;
-        images.push({
-          bbox: op.bbox,
-          ...(isFiniteBbox(op.imagePaintBBox) ? { imagePaintBBox: op.imagePaintBBox } : {}),
-          ...(isFiniteClipPath(op.paintClipPath) ? {paintClipPath:op.paintClipPath} : {}),
-          ...(isFiniteBbox(op.paintBbox) ? { paintBbox: op.paintBbox } : {}),
-          ...(op.imageInterpolation === 'nearest' || op.imageInterpolation === 'linear'
-            ? { imageInterpolation: op.imageInterpolation } : {}),
-          src: `data:${op.mime};base64,${op.base64}`,
-          crop: isFiniteCrop(op.crop) ? op.crop : null,
-          originalSizeHu: isPositiveSizeTuple(op.originalSizeHu) ? op.originalSizeHu : null,
-          rotation: finiteNumber(op.transform?.rotation),
-          horzFlip: op.transform?.horzFlip === true,
-          vertFlip: op.transform?.vertFlip === true,
-          filter: composeImageFilter(op),
-          clip: imageClip ?? null,
-        });
-      }
-    }
-
-    if (Array.isArray(value.children)) {
-      for (const child of value.children) {
-        visit(child, activeLayer, clip);
-      }
-    }
-    if (value.child !== undefined) {
-      visit(value.child, activeLayer, clip);
-    }
-  };
-
-  visit(root, null, undefined);
-  return images;
-}
-
 export function visibleFlowImageBbox(image: FlowImagePaintOp): FlowImageBbox | null {
   let painted = image.bbox;
   if (image.paintBbox) {
@@ -169,14 +90,6 @@ export function visibleFlowImageBbox(image: FlowImagePaintOp): FlowImageBbox | n
     painted = {x:frame.x+(frame.width-width)/2,y:frame.y+(frame.height-height)/2,width,height};
   }
   return image.clip === null ? painted : intersectBboxes(painted, image.clip);
-}
-
-function isLayerNode(value: unknown): value is LayerNodeLike {
-  return value !== null && typeof value === 'object';
-}
-
-function isLayerPaintOp(value: unknown): value is LayerPaintOpLike {
-  return value !== null && typeof value === 'object';
 }
 
 function isPositiveSizeTuple(value: unknown): value is [number, number] {
@@ -230,18 +143,8 @@ function finiteNumber(value: unknown): number {
 }
 
 /**
- * 좁은 질의(`getPageFlowImageOps`) 응답을 `FlowImagePaintOp` 로 옮긴다 (Task #3315).
- *
- * 위 `collectFlowImagePaintOps` 와 **같은 타입을 내는 두 번째 생산자**다. 나란히 두는 이유는
- * 둘이 어긋나면 화면이 갈리기 때문이다 — Rust 쪽 등가성은 `tests/issue_3315_flow_image_narrow_query.rs`
- * 가 실문서로 고정하고, 여기서는 필드 옮김만 한다.
- *
- * 잘림은 Rust 가 이미 조상 `clipRect` 를 교차해 접어 준다. 그래서 계보를 다시 훑지 않는다.
- *
- * `null` 을 돌려주면 이 경로를 쓸 수 없다는 뜻이다 — 호출부는 전체 트리 경로로 되돌아가야
- * 한다. 그런 경우는 셋이다: ①응답이 유효한 JSON 이 아니다 ②`cacheable:false`(신원 키를 낼 수
- * 없는 합성 그림이 섞여 바이트를 되찾을 방법이 없다) ③키로 URL 을 만들지 못했다(세대가 바뀐
- * 낡은 키). 부분적으로 성공한 목록을 돌려주면 그림 몇 장이 조용히 사라지므로 전부 아니면 전무다.
+ * Reads the answer of `getPageFlowImageOps`. The engine has already cut each picture at the cells around it.
+ * The result is null if one picture has no usable key. A part of the list would hide the other pictures.
  */
 export function flowImageOpsFromNarrowQuery(
   json: string,

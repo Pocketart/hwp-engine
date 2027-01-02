@@ -278,9 +278,9 @@ fn a_table_of_contents_in_a_long_document() {
         equations: true,
         ..ContentsOptions::default()
     };
-    // The first section has the cover, and the third one has most of the text. The first edit leaves the saved layout of
-    // a section. Then the engine measures all its tables one time.
-    doc.insert_text_native(2, 0, 0, "새").unwrap();
+    // The first section has the cover, and the third one has most of the text. The first new paragraph leaves the saved
+    // layout of a section. Then the engine measures all its tables one time.
+    doc.split_paragraph_native(2, 0, 0, None).unwrap();
     for section in [0, 2] {
         let mut lines = 0;
         let [composed, tables] = work(&mut doc, |doc| {

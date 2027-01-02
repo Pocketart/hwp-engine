@@ -7,10 +7,12 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use super::leaves::Leaves;
 use crate::paint::{
-    LayerNode, LayerNodeKind, PageLayerTree, PaintOp, PaintVariantMeta, TextDecorationKind,
-    TextSourceEntry, TextSourceId, TextVariantKind,
+    PageLayerTree, PaintOp, PaintVariantMeta, TextDecorationKind, TextSourceEntry, TextSourceId,
+    TextSourceSpan, TextVariantKind,
 };
+use crate::renderer::render_tree::TextRunNode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextVisualReplayRole {
@@ -271,99 +273,86 @@ struct VariantPartState {
 }
 
 pub fn validate_text_variant_scope(tree: &PageLayerTree) -> Result<(), TextVariantScopeError> {
-    let source_entries = validate_text_source_identity(tree)?;
-    let mut group_leaf_paths = HashMap::new();
-    validate_node(&tree.root, "root".to_string(), &mut group_leaf_paths)?;
-    validate_source_node(&tree.root, "root".to_string(), &source_entries)?;
-    validate_text_visual_node(
-        &tree.root,
-        "root".to_string(),
+    validate_leaves(tree, &Leaves::of(&tree.root))
+}
+
+pub(super) fn validate_leaves(
+    tree: &PageLayerTree,
+    leaves: &Leaves<'_>,
+) -> Result<(), TextVariantScopeError> {
+    validate_text_source_identity(tree, leaves)?;
+    if validate_variants(leaves)? {
+        validate_variant_sources(tree, leaves)?;
+    }
+    validate_text_visuals(
+        leaves,
         tree.output_options.show_paragraph_marks || tree.output_options.show_control_codes,
     )
 }
 
-fn validate_text_visual_node(
-    node: &LayerNode,
-    path: String,
+fn validate_text_visuals(
+    leaves: &Leaves<'_>,
     show_text_marks: bool,
 ) -> Result<(), TextVariantScopeError> {
-    match &node.kind {
-        LayerNodeKind::Group { children, .. } => {
-            for (index, child) in children.iter().enumerate() {
-                validate_text_visual_node(
-                    child,
-                    format!("{path}/group[{index}]"),
-                    show_text_marks,
-                )?;
+    for (leaf, ops) in leaves.iter() {
+        for op in ops {
+            let PaintOp::TextRun {
+                bbox, run, source, ..
+            } = op
+            else {
+                continue;
+            };
+            let source = source
+                .as_ref()
+                .expect("text source identity was validated above");
+            for role in required_text_visual_roles(run, show_text_marks) {
+                let matches = ops
+                    .iter()
+                    .filter(|candidate| visual_matches_run(candidate, bbox, run, source, role))
+                    .count();
+                if matches != 1 {
+                    return Err(TextVariantScopeError::InvalidExplicitTextVisual {
+                        visual: text_visual_name(role).to_string(),
+                        matches,
+                        leaf: leaves.path(leaf),
+                    });
+                }
             }
         }
-        LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-            validate_text_visual_node(child, format!("{path}/clip"), show_text_marks)?;
-        }
-        LayerNodeKind::Leaf { ops } => {
-            let text_runs = ops
-                .iter()
-                .filter_map(|op| match op {
-                    PaintOp::TextRun {
-                        bbox, run, source, ..
-                    } => Some((bbox, run.as_ref(), source.as_ref())),
-                    _ => None,
-                })
-                .collect::<Vec<_>>();
-            for op in ops {
+        for op in ops {
+            let role = text_visual_replay_role(op);
+            if !matches!(
+                role,
+                TextVisualReplayRole::CharOverlap
+                    | TextVisualReplayRole::ControlMark
+                    | TextVisualReplayRole::TabLeader
+                    | TextVisualReplayRole::Decoration(_)
+            ) {
+                continue;
+            }
+            let mut matching_runs = 0;
+            let mut required = false;
+            for candidate in ops {
                 let PaintOp::TextRun {
-                    bbox, run, source, ..
-                } = op
+                    bbox,
+                    run,
+                    source: Some(source),
+                    ..
+                } = candidate
                 else {
                     continue;
                 };
-                let source = source
-                    .as_ref()
-                    .expect("text source identity was validated above");
-                for role in required_text_visual_roles(run, show_text_marks) {
-                    let matches = ops
-                        .iter()
-                        .filter(|candidate| visual_matches_run(candidate, bbox, run, source, role))
-                        .count();
-                    if matches != 1 {
-                        return Err(TextVariantScopeError::InvalidExplicitTextVisual {
-                            visual: text_visual_name(role).to_string(),
-                            matches,
-                            leaf: path.clone(),
-                        });
-                    }
+                if visual_matches_run(op, bbox, run, source, role) {
+                    matching_runs += 1;
+                    required |= required_text_visual_roles(run, show_text_marks).contains(&role);
                 }
             }
-            for op in ops {
-                let role = text_visual_replay_role(op);
-                if !matches!(
-                    role,
-                    TextVisualReplayRole::CharOverlap
-                        | TextVisualReplayRole::ControlMark
-                        | TextVisualReplayRole::TabLeader
-                        | TextVisualReplayRole::Decoration(_)
-                ) {
-                    continue;
-                }
-                let matching_runs = text_runs
-                    .iter()
-                    .filter(|(bbox, run, source)| {
-                        source.is_some_and(|source| visual_matches_run(op, bbox, run, source, role))
-                    })
-                    .count();
-                let required = text_runs.iter().any(|(bbox, run, source)| {
-                    source.is_some_and(|source| {
-                        visual_matches_run(op, bbox, run, source, role)
-                            && required_text_visual_roles(run, show_text_marks).contains(&role)
-                    })
+            if matching_runs != 1 || !required {
+                return Err(TextVariantScopeError::OrphanExplicitTextVisual {
+                    visual: text_visual_name(role).to_string(),
+                    matching_runs,
+                    leaf: leaves.path(leaf),
                 });
-                if matching_runs != 1 || !required {
-                    return Err(TextVariantScopeError::OrphanExplicitTextVisual {
-                        visual: text_visual_name(role).to_string(),
-                        matching_runs,
-                        leaf: path.clone(),
-                    });
-                }
             }
         }
     }
@@ -371,7 +360,7 @@ fn validate_text_visual_node(
 }
 
 fn required_text_visual_roles(
-    run: &crate::renderer::render_tree::TextRunNode,
+    run: &TextRunNode,
     show_text_marks: bool,
 ) -> Vec<TextVisualReplayRole> {
     let mut required = if run.char_overlap.is_some() {
@@ -417,8 +406,8 @@ fn required_text_visual_roles(
 fn visual_matches_run(
     visual: &PaintOp,
     bbox: &crate::renderer::render_tree::BoundingBox,
-    run: &crate::renderer::render_tree::TextRunNode,
-    source: &crate::paint::TextSourceSpan,
+    run: &TextRunNode,
+    source: &TextSourceSpan,
     role: TextVisualReplayRole,
 ) -> bool {
     let candidate = visual.bounds();
@@ -469,23 +458,34 @@ fn text_visual_name(role: TextVisualReplayRole) -> &'static str {
     }
 }
 
-type SourceEntryIndex<'a> = HashMap<TextSourceId, &'a TextSourceEntry>;
-
+/// Each text has one source, and each source has one entry in the table.
 fn validate_text_source_identity(
     tree: &PageLayerTree,
-) -> Result<SourceEntryIndex<'_>, TextVariantScopeError> {
-    let mut runs = Vec::new();
-    collect_text_runs(&tree.root, "root".to_string(), &mut runs);
+    leaves: &Leaves<'_>,
+) -> Result<(), TextVariantScopeError> {
+    let mut runs = Vec::with_capacity(tree.text_sources.entries.len());
+    for (leaf, ops) in leaves.iter() {
+        for op in ops {
+            if let PaintOp::TextRun { run, source, .. } = op {
+                runs.push((leaf, run.as_ref(), source.as_ref()));
+            }
+        }
+    }
+    if table_follows_runs(&tree.text_sources.entries, &runs) {
+        return Ok(());
+    }
     let mut run_indices = HashMap::with_capacity(runs.len());
-    for (index, (leaf, _, source)) in runs.iter().enumerate() {
+    for (index, &(leaf, _, source)) in runs.iter().enumerate() {
         let Some(source) = source else {
-            return Err(TextVariantScopeError::MissingTextSourceBinding { leaf: leaf.clone() });
+            return Err(TextVariantScopeError::MissingTextSourceBinding {
+                leaf: leaves.path(leaf),
+            });
         };
         if let Some(first) = run_indices.insert(source.id, index) {
             return Err(TextVariantScopeError::DuplicateTextSourceId {
                 source_id: source.id.0,
-                first_leaf: runs[first].0.clone(),
-                second_leaf: leaf.clone(),
+                first_leaf: leaves.path(runs[first].0),
+                second_leaf: leaves.path(leaf),
             });
         }
     }
@@ -497,115 +497,84 @@ fn validate_text_source_identity(
     }
     // Entries may arrive in any order. Count full matches so malformed tables
     // still report the same exact count and the first invalid run in paint order.
-    let mut source_entries = HashMap::with_capacity(runs.len());
     let mut match_counts = vec![0usize; runs.len()];
     for entry in &tree.text_sources.entries {
         if let Some(&index) = run_indices.get(&entry.id) {
-            let (_, run, source) = &runs[index];
-            let source = source
-                .as_ref()
-                .expect("missing bindings were rejected above");
+            let (_, run, source) = runs[index];
+            let source = source.expect("missing bindings were rejected above");
             if entry.matches_text_run(source, run) {
                 match_counts[index] += 1;
-                source_entries.insert(entry.id, entry);
             }
         }
     }
     for ((leaf, _, source), matches) in runs.into_iter().zip(match_counts) {
         if matches != 1 {
-            let source = source
-                .as_ref()
-                .expect("missing bindings were rejected above");
+            let source = source.expect("missing bindings were rejected above");
             return Err(TextVariantScopeError::InvalidTextSourceEntry {
                 source_id: source.id.0,
                 matches,
-                leaf,
+                leaf: leaves.path(leaf),
             });
-        }
-    }
-    Ok(source_entries)
-}
-
-fn collect_text_runs<'a>(
-    node: &'a LayerNode,
-    path: String,
-    runs: &mut Vec<(
-        String,
-        &'a crate::renderer::render_tree::TextRunNode,
-        &'a Option<crate::paint::TextSourceSpan>,
-    )>,
-) {
-    match &node.kind {
-        LayerNodeKind::Group { children, .. } => {
-            for (index, child) in children.iter().enumerate() {
-                collect_text_runs(child, format!("{path}/group[{index}]"), runs);
-            }
-        }
-        LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-            collect_text_runs(child, format!("{path}/clip"), runs);
-        }
-        LayerNodeKind::Leaf { ops } => {
-            for op in ops {
-                if let PaintOp::TextRun { run, source, .. } = op {
-                    runs.push((path.clone(), run, source));
-                }
-            }
-        }
-    }
-}
-
-fn validate_node(
-    node: &LayerNode,
-    path: String,
-    group_leaf_paths: &mut HashMap<String, String>,
-) -> Result<(), TextVariantScopeError> {
-    match &node.kind {
-        LayerNodeKind::Group { children, .. } => {
-            for (index, child) in children.iter().enumerate() {
-                validate_node(child, format!("{path}/group[{index}]"), group_leaf_paths)?;
-            }
-        }
-        LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-            validate_node(child, format!("{path}/clip"), group_leaf_paths)?;
-        }
-        LayerNodeKind::Leaf { ops } => {
-            validate_leaf(ops, path, group_leaf_paths)?;
         }
     }
     Ok(())
 }
 
-fn validate_leaf(
-    ops: &[PaintOp],
-    leaf_path: String,
-    group_leaf_paths: &mut HashMap<String, String>,
+/// A tree of the engine has its table in the order of the paint, with numbers that go up. Such a table needs no index.
+fn table_follows_runs(
+    entries: &[TextSourceEntry],
+    runs: &[(usize, &TextRunNode, Option<&TextSourceSpan>)],
+) -> bool {
+    entries.len() == runs.len()
+        && entries.windows(2).all(|pair| pair[0].id.0 < pair[1].id.0)
+        && entries.iter().zip(runs).all(|(entry, &(_, run, source))| {
+            source.is_some_and(|source| entry.matches_text_run(source, run))
+        })
+}
+
+/// Tells if the tree has another form of a text, such as its outlines.
+fn validate_variants(leaves: &Leaves<'_>) -> Result<bool, TextVariantScopeError> {
+    let mut group_leaves = HashMap::new();
+    for (leaf, ops) in leaves.iter() {
+        if ops.iter().any(|op| op_variant(op).is_some()) {
+            validate_leaf(ops, leaf, leaves, &mut group_leaves)?;
+        }
+    }
+    Ok(!group_leaves.is_empty())
+}
+
+fn validate_leaf<'a>(
+    ops: &'a [PaintOp],
+    leaf: usize,
+    leaves: &Leaves<'a>,
+    group_leaves: &mut HashMap<&'a str, usize>,
 ) -> Result<(), TextVariantScopeError> {
+    let leaf_path = || leaves.path(leaf);
     let mut groups = HashMap::<String, LeafGroupState>::new();
     let has_text_run_fallback = ops.iter().any(|op| matches!(op, PaintOp::TextRun { .. }));
     for op in ops {
         let Some(variant) = op_variant(op) else {
             continue;
         };
-        validate_sidecar_anchor(&variant, &leaf_path)?;
+        validate_sidecar_anchor(variant, &leaf_path)?;
         if let PaintOp::GlyphOutline { outline, .. } = op {
             if !outline.has_exclusive_payload_family() {
                 return Err(TextVariantScopeError::MixedGlyphOutlinePayload {
                     equivalence_group: variant.equivalence_group.clone(),
                     variant_id: variant.variant_id.clone(),
-                    leaf: leaf_path,
+                    leaf: leaf_path(),
                 });
             }
         }
-        if let Some(first_leaf) = group_leaf_paths.get(&variant.equivalence_group) {
-            if first_leaf != &leaf_path {
-                return Err(TextVariantScopeError::CrossLeafGroup {
-                    equivalence_group: variant.equivalence_group.clone(),
-                    first_leaf: first_leaf.clone(),
-                    second_leaf: leaf_path,
-                });
-            }
-        } else {
-            group_leaf_paths.insert(variant.equivalence_group.clone(), leaf_path.clone());
+        let first_leaf = *group_leaves
+            .entry(&variant.equivalence_group)
+            .or_insert(leaf);
+        if first_leaf != leaf {
+            return Err(TextVariantScopeError::CrossLeafGroup {
+                equivalence_group: variant.equivalence_group.clone(),
+                first_leaf: leaves.path(first_leaf),
+                second_leaf: leaf_path(),
+            });
         }
 
         let group = groups.entry(variant.equivalence_group.clone()).or_default();
@@ -621,7 +590,7 @@ fn validate_leaf(
                     variant_id: variant.variant_id.clone(),
                     expected,
                     actual: variant.part_count,
-                    leaf: leaf_path,
+                    leaf: leaf_path(),
                 });
             }
             Some(_) => {}
@@ -633,7 +602,7 @@ fn validate_leaf(
             return Err(TextVariantScopeError::EmptyVariantSet {
                 equivalence_group: variant.equivalence_group.clone(),
                 variant_id: variant.variant_id.clone(),
-                leaf: leaf_path,
+                leaf: leaf_path(),
             });
         }
         if !state.parts.insert(variant.part_index) {
@@ -641,7 +610,7 @@ fn validate_leaf(
                 equivalence_group: variant.equivalence_group.clone(),
                 variant_id: variant.variant_id.clone(),
                 part_index: variant.part_index,
-                leaf: leaf_path,
+                leaf: leaf_path(),
             });
         }
     }
@@ -650,7 +619,7 @@ fn validate_leaf(
         if !group.has_default_fallback {
             return Err(TextVariantScopeError::MissingDefaultFallback {
                 equivalence_group,
-                leaf: leaf_path,
+                leaf: leaf_path(),
             });
         }
         for (variant_id, state) in group.variants {
@@ -662,7 +631,7 @@ fn validate_leaf(
                     variant_id,
                     expected,
                     actual,
-                    leaf: leaf_path,
+                    leaf: leaf_path(),
                 });
             }
         }
@@ -670,15 +639,15 @@ fn validate_leaf(
     Ok(())
 }
 
-fn op_variant(op: &PaintOp) -> Option<PaintVariantMeta> {
+fn op_variant(op: &PaintOp) -> Option<&PaintVariantMeta> {
     match op {
-        PaintOp::GlyphRun { run, .. } => Some(run.variant.clone()),
-        PaintOp::GlyphOutline { outline, .. } => Some(outline.variant.clone()),
+        PaintOp::GlyphRun { run, .. } => Some(&run.variant),
+        PaintOp::GlyphOutline { outline, .. } => Some(&outline.variant),
         _ => None,
     }
 }
 
-fn op_source(op: &PaintOp) -> Option<&crate::paint::TextSourceSpan> {
+fn op_source(op: &PaintOp) -> Option<&TextSourceSpan> {
     match op {
         PaintOp::GlyphRun { run, .. } => Some(&run.source),
         PaintOp::GlyphOutline { outline, .. } => Some(&outline.source),
@@ -686,45 +655,42 @@ fn op_source(op: &PaintOp) -> Option<&crate::paint::TextSourceSpan> {
     }
 }
 
-fn validate_source_node(
-    node: &LayerNode,
-    path: String,
-    text_sources: &SourceEntryIndex<'_>,
+fn validate_variant_sources(
+    tree: &PageLayerTree,
+    leaves: &Leaves<'_>,
 ) -> Result<(), TextVariantScopeError> {
-    match &node.kind {
-        LayerNodeKind::Group { children, .. } => {
-            for (index, child) in children.iter().enumerate() {
-                validate_source_node(child, format!("{path}/group[{index}]"), text_sources)?;
-            }
-        }
-        LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-            validate_source_node(child, format!("{path}/clip"), text_sources)?;
-        }
-        LayerNodeKind::Leaf { ops } => {
-            for op in ops {
-                let Some(variant) = op_variant(op) else {
-                    continue;
-                };
-                let source = op_source(op).expect("variant ops always carry source identity");
-                validate_source_fallback(ops, source, &variant, &path, text_sources)?;
-            }
+    let entries = tree
+        .text_sources
+        .entries
+        .iter()
+        .map(|entry| (entry.id, entry))
+        .collect::<SourceEntryIndex<'_>>();
+    for (leaf, ops) in leaves.iter() {
+        for op in ops {
+            let Some(variant) = op_variant(op) else {
+                continue;
+            };
+            let source = op_source(op).expect("variant ops always carry source identity");
+            validate_source_fallback(ops, source, variant, &|| leaves.path(leaf), &entries)?;
         }
     }
     Ok(())
 }
 
+type SourceEntryIndex<'a> = HashMap<TextSourceId, &'a TextSourceEntry>;
+
 fn validate_source_fallback(
     ops: &[PaintOp],
-    source: &crate::paint::TextSourceSpan,
+    source: &TextSourceSpan,
     variant: &PaintVariantMeta,
-    leaf_path: &str,
+    leaf_path: &impl Fn() -> String,
     text_sources: &SourceEntryIndex<'_>,
 ) -> Result<(), TextVariantScopeError> {
     let Some(entry) = text_sources.get(&source.id) else {
         return Err(TextVariantScopeError::SourceTableMismatch {
             equivalence_group: variant.equivalence_group.clone(),
             source_id: source.id.0,
-            leaf: leaf_path.to_string(),
+            leaf: leaf_path(),
         });
     };
     if source.utf8_range != entry.utf8_range
@@ -737,7 +703,7 @@ fn validate_source_fallback(
         return Err(TextVariantScopeError::SourceTableMismatch {
             equivalence_group: variant.equivalence_group.clone(),
             source_id: source.id.0,
-            leaf: leaf_path.to_string(),
+            leaf: leaf_path(),
         });
     }
     let matches = ops
@@ -761,7 +727,7 @@ fn validate_source_fallback(
             equivalence_group: variant.equivalence_group.clone(),
             source_id: source.id.0,
             matches,
-            leaf: leaf_path.to_string(),
+            leaf: leaf_path(),
         });
     }
     Ok(())
@@ -769,7 +735,7 @@ fn validate_source_fallback(
 
 fn validate_sidecar_anchor(
     variant: &PaintVariantMeta,
-    leaf_path: &str,
+    leaf_path: &impl Fn() -> String,
 ) -> Result<(), TextVariantScopeError> {
     if variant.variant_kind != TextVariantKind::GlyphOutline {
         return Ok(());
@@ -778,7 +744,7 @@ fn validate_sidecar_anchor(
         return Err(TextVariantScopeError::MissingSidecarAnchorOpId {
             equivalence_group: variant.equivalence_group.clone(),
             variant_id: variant.variant_id.clone(),
-            leaf: leaf_path.to_string(),
+            leaf: leaf_path(),
         });
     };
     // Schema v1 does not assign an explicit op id to the fallback TextRun.
@@ -789,7 +755,7 @@ fn validate_sidecar_anchor(
             equivalence_group: variant.equivalence_group.clone(),
             variant_id: variant.variant_id.clone(),
             anchor_op_id: anchor_op_id.clone(),
-            leaf: leaf_path.to_string(),
+            leaf: leaf_path(),
         });
     }
     Ok(())

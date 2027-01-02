@@ -12,6 +12,8 @@ use crate::document_core::helpers::{
 use crate::model::control::FormType;
 use crate::model::image::ImageEffect;
 use crate::model::style::{ImageFillMode, UnderlineType};
+use crate::paint::layer_tree::stable_text_source_key;
+use crate::paint::leaves::Leaves;
 use crate::paint::paint_bounds::{
     bounded_display_text_for_run, bounded_text_prefix, effective_text_font_size_and_baseline,
 };
@@ -24,7 +26,8 @@ use crate::paint::{
     LayerNodeKind, LayerPoint, LayerVector, PageLayerTree, PaintOp, PaintTextStyle,
     PaintVariantMeta, PaletteRef, RenderProfile, ResolvedColor, ResolvedImageKind, ShapeKey,
     SvgGlyphPayload, TextDecorationKind, TextSourceAnnotation, TextSourceEntry, TextSourceId,
-    TextSourceRange, TextSourceSpan, TextSourceTable, TextV2Diagnostics, LAYER_TREE_SCHEMA,
+    TextSourceRange, TextSourceSpan, TextSourceTable, TextV2CompatibilityProfile,
+    TextV2Diagnostics, LAYER_TREE_SCHEMA,
 };
 use crate::renderer::composer::expand_pua_render_text_in_style;
 use crate::renderer::equation::ast::MatrixStyle;
@@ -189,32 +192,19 @@ impl PageLayerTree {
         write_font_resources(&mut buf, self.resources.font_resources());
         buf.push_str(",\"resources\":");
         write_visual_resources(&mut buf, &self.resources, options);
-        write_text_export_metadata(&mut buf, &self.root, &self.resources);
+        let leaves = Leaves::of(&self.root);
+        write_text_export_metadata(&mut buf, &leaves, &self.resources);
         buf.push_str(",\"textV2\":");
-        TextV2Diagnostics::from_layer_tree(self).write_json(&mut buf);
+        TextV2Diagnostics::from_leaves(self, &leaves, TextV2CompatibilityProfile::V1Compat)
+            .write_json(&mut buf);
         buf.push('}');
         buf
     }
 }
 
-fn write_text_export_metadata(buf: &mut String, root: &LayerNode, resources: &ResourceArena) {
-    let externalized_visuals = externalized_text_visuals(root);
-    let has_producer_decoration_extent = layer_tree_has_op(root, |op| {
-        matches!(
-            op,
-            PaintOp::TextDecoration {
-                trim_trailing_spaces,
-                ..
-            } if *trim_trailing_spaces > 0
-        )
-    });
-    let has_control_labels =
-        layer_tree_has_op(root, |op| matches!(op, PaintOp::ControlLabel { .. }));
-    let has_background_images = layer_tree_has_op(root, |op| {
-        matches!(op,
-        PaintOp::PageBackground { background, .. } if background.image.is_some())
-    });
-    let text_variant_features = collect_text_variant_features(root, resources);
+fn write_text_export_metadata(buf: &mut String, leaves: &Leaves<'_>, resources: &ResourceArena) {
+    let text_variant_features = collect_text_variant_features(leaves, resources);
+    let has_background_images = text_variant_features.has_background_images;
     let has_variant_groups = text_variant_features.has_variant_groups();
     let has_glyph_runs = text_variant_features.has_glyph_runs;
     let has_glyph_outlines = text_variant_features.has_glyph_outlines;
@@ -230,7 +220,7 @@ fn write_text_export_metadata(buf: &mut String, root: &LayerNode, resources: &Re
     if text_variant_features.has_text_clip {
         buf.push_str(",\"paint.textClipPath\"");
     }
-    if layer_tree_has_op(root, |op| op.glyph_paint_transform().is_some()) {
+    if text_variant_features.has_paint_transform {
         buf.push_str(",\"text.paintTransform\"");
     }
     if has_display_text {
@@ -273,30 +263,26 @@ fn write_text_export_metadata(buf: &mut String, root: &LayerNode, resources: &Re
     if has_variant_groups {
         buf.push_str(",\"text.variantGroups\"");
     }
-    if externalized_visuals.contains(&"charOverlap") {
+    if text_variant_features.has_char_overlap {
         buf.push_str(",\"text.charOverlapOp\",\"text.charOverlapOp.bounded\"");
     }
-    if externalized_visuals.contains(&"controlMarks") {
+    if text_variant_features.has_control_marks {
         buf.push_str(",\"text.controlMarkOp\",\"text.controlMarkOp.positioned\",\"text.controlMarkOp.bounded\"");
     }
-    if externalized_visuals.contains(&"tabLeaders") {
+    if text_variant_features.has_tab_leaders {
         buf.push_str(",\"text.tabLeaderOp\",\"text.tabLeaderOp.bounded\"");
     }
-    if externalized_visuals.contains(&"decorations") {
+    if text_variant_features.has_decorations {
         buf.push_str(",\"text.decorationOp\",\"text.decorationOp.bounded\"");
     }
-    if externalized_visuals.iter().any(|visual| {
-        matches!(
-            *visual,
-            "charOverlap" | "controlMarks" | "tabLeaders" | "decorations"
-        )
-    }) {
+    let externalized_visuals = text_variant_features.externalized_visuals();
+    if !externalized_visuals.is_empty() {
         buf.push_str(",\"text.visualSourceBinding\"");
     }
-    if has_producer_decoration_extent {
+    if text_variant_features.has_producer_decoration_extent {
         buf.push_str(",\"text.decorationOp.producerExtent\"");
     }
-    if has_control_labels {
+    if text_variant_features.has_control_labels {
         buf.push_str(",\"paint.controlLabel\"");
     }
     if has_background_images {
@@ -390,91 +376,97 @@ struct TextVariantFeatureFlags {
     has_glyph_outline_payload_resource_digest_keys: bool,
     has_display_text: bool,
     has_text_clip: bool,
+    has_paint_transform: bool,
+    has_char_overlap: bool,
+    has_control_marks: bool,
+    has_tab_leaders: bool,
+    has_decorations: bool,
+    has_producer_decoration_extent: bool,
+    has_control_labels: bool,
+    has_background_images: bool,
 }
 
 impl TextVariantFeatureFlags {
     fn has_variant_groups(self) -> bool {
         self.has_glyph_runs || self.has_glyph_outlines
     }
+
+    fn externalized_visuals(self) -> Vec<&'static str> {
+        [
+            (self.has_char_overlap, "charOverlap"),
+            (self.has_control_marks, "controlMarks"),
+            (self.has_tab_leaders, "tabLeaders"),
+            (self.has_decorations, "decorations"),
+        ]
+        .into_iter()
+        .filter_map(|(used, name)| used.then_some(name))
+        .collect()
+    }
 }
 
 fn collect_text_variant_features(
-    root: &LayerNode,
+    leaves: &Leaves<'_>,
     resources: &ResourceArena,
 ) -> TextVariantFeatureFlags {
-    let mut features = TextVariantFeatureFlags::default();
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        match &node.kind {
-            LayerNodeKind::Group { children, .. } => {
-                for child in children {
-                    stack.push(child);
+    let mut features = TextVariantFeatureFlags {
+        has_text_clip: leaves.has_clip_path,
+        ..TextVariantFeatureFlags::default()
+    };
+    for (_, ops) in leaves.iter() {
+        for op in ops {
+            features.has_paint_transform |= op.glyph_paint_transform().is_some();
+            match op {
+                PaintOp::TextRun { run, .. } => {
+                    features.has_display_text |= display_text_for_text_run(run).is_some()
                 }
-            }
-            LayerNodeKind::ClipPath { child, .. } => {
-                features.has_text_clip = true;
-                stack.push(child);
-            }
-            LayerNodeKind::ClipRect { child, .. } => stack.push(child),
-            LayerNodeKind::Leaf { ops } => {
-                for op in ops {
-                    match op {
-                        PaintOp::TextRun { run, .. } => {
-                            features.has_display_text |= display_text_for_text_run(run).is_some()
-                        }
-                        PaintOp::GlyphRun { .. } => features.has_glyph_runs = true,
-                        PaintOp::GlyphOutline { outline, .. } => {
-                            features.has_svg_font_em_box |= outline
-                                .svg_glyph
-                                .as_ref()
-                                .is_some_and(|payload| payload.font_em_box.is_some());
-                            if let Some(graph) = outline
-                                .color_layers
-                                .as_ref()
-                                .and_then(|payload| payload.paint_graph.as_ref())
-                            {
-                                for node in &graph.nodes {
-                                    features.has_colrv1_source_over |= matches!(
-                                        node.kind,
-                                        crate::paint::ColorPaintGraphNodeKind::Composite
-                                    );
-                                    features.has_colrv1_clip |= matches!(
-                                        node.kind,
-                                        crate::paint::ColorPaintGraphNodeKind::Clip
-                                    );
-                                }
-                            }
-                            features.has_glyph_outlines = true;
-                            features.has_glyph_outline_color_layers |= matches!(
-                                outline.payload_kind,
-                                GlyphOutlinePayloadKind::ColorLayers
+                PaintOp::GlyphRun { .. } => features.has_glyph_runs = true,
+                PaintOp::GlyphOutline { outline, .. } => {
+                    features.has_svg_font_em_box |= outline
+                        .svg_glyph
+                        .as_ref()
+                        .is_some_and(|payload| payload.font_em_box.is_some());
+                    if let Some(graph) = outline
+                        .color_layers
+                        .as_ref()
+                        .and_then(|payload| payload.paint_graph.as_ref())
+                    {
+                        for node in &graph.nodes {
+                            features.has_colrv1_source_over |= matches!(
+                                node.kind,
+                                crate::paint::ColorPaintGraphNodeKind::Composite
                             );
-                            features.has_glyph_outline_bitmap |= matches!(
-                                outline.payload_kind,
-                                GlyphOutlinePayloadKind::BitmapGlyph
-                            );
-                            features.has_glyph_outline_svg |=
-                                matches!(outline.payload_kind, GlyphOutlinePayloadKind::SvgGlyph);
-                            features.has_glyph_outline_payload_resource_keys |=
-                                outline.has_payload_resource_key();
-                            features.has_glyph_outline_payload_resource_digest_keys |=
-                                has_payload_resource_digest_key(outline, resources);
+                            features.has_colrv1_clip |=
+                                matches!(node.kind, crate::paint::ColorPaintGraphNodeKind::Clip);
                         }
-                        _ => {}
                     }
+                    features.has_glyph_outlines = true;
+                    features.has_glyph_outline_color_layers |=
+                        matches!(outline.payload_kind, GlyphOutlinePayloadKind::ColorLayers);
+                    features.has_glyph_outline_bitmap |=
+                        matches!(outline.payload_kind, GlyphOutlinePayloadKind::BitmapGlyph);
+                    features.has_glyph_outline_svg |=
+                        matches!(outline.payload_kind, GlyphOutlinePayloadKind::SvgGlyph);
+                    features.has_glyph_outline_payload_resource_keys |=
+                        outline.has_payload_resource_key();
+                    features.has_glyph_outline_payload_resource_digest_keys |=
+                        has_payload_resource_digest_key(outline, resources);
                 }
+                PaintOp::CharOverlap { .. } => features.has_char_overlap = true,
+                PaintOp::TextControlMark { .. } => features.has_control_marks = true,
+                PaintOp::TabLeader { .. } => features.has_tab_leaders = true,
+                PaintOp::TextDecoration {
+                    trim_trailing_spaces,
+                    ..
+                } => {
+                    features.has_decorations = true;
+                    features.has_producer_decoration_extent |= *trim_trailing_spaces > 0;
+                }
+                PaintOp::ControlLabel { .. } => features.has_control_labels = true,
+                PaintOp::PageBackground { background, .. } => {
+                    features.has_background_images |= background.image.is_some()
+                }
+                _ => {}
             }
-        }
-        if features.has_glyph_runs
-            && features.has_glyph_outlines
-            && features.has_glyph_outline_color_layers
-            && features.has_glyph_outline_bitmap
-            && features.has_glyph_outline_svg
-            && features.has_glyph_outline_payload_resource_keys
-            && features.has_glyph_outline_payload_resource_digest_keys
-            && features.has_display_text
-        {
-            return features;
         }
     }
     features
@@ -500,67 +492,6 @@ fn has_payload_resource_digest_key(
         | GlyphOutlinePayloadKind::MonochromeFill
         | GlyphOutlinePayloadKind::MonochromeFillStroke => false,
     }
-}
-
-fn externalized_text_visuals(root: &LayerNode) -> Vec<&'static str> {
-    let mut has_char_overlap = false;
-    let mut has_control_marks = false;
-    let mut has_tab_leaders = false;
-    let mut has_decorations = false;
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        match &node.kind {
-            LayerNodeKind::Group { children, .. } => {
-                for child in children {
-                    stack.push(child);
-                }
-            }
-            LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-                stack.push(child)
-            }
-            LayerNodeKind::Leaf { ops } => {
-                has_char_overlap |= ops
-                    .iter()
-                    .any(|op| matches!(op, PaintOp::CharOverlap { .. }));
-                has_control_marks |= ops
-                    .iter()
-                    .any(|op| matches!(op, PaintOp::TextControlMark { .. }));
-                has_tab_leaders |= ops.iter().any(|op| matches!(op, PaintOp::TabLeader { .. }));
-                has_decorations |= ops
-                    .iter()
-                    .any(|op| matches!(op, PaintOp::TextDecoration { .. }));
-            }
-        }
-    }
-    let mut visuals = Vec::new();
-    if has_char_overlap {
-        visuals.push("charOverlap");
-    }
-    if has_control_marks {
-        visuals.push("controlMarks");
-    }
-    if has_tab_leaders {
-        visuals.push("tabLeaders");
-    }
-    if has_decorations {
-        visuals.push("decorations");
-    }
-    visuals
-}
-
-fn layer_tree_has_op(root: &LayerNode, predicate: impl Fn(&PaintOp) -> bool) -> bool {
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        match &node.kind {
-            LayerNodeKind::Group { children, .. } => stack.extend(children),
-            LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-                stack.push(child)
-            }
-            LayerNodeKind::Leaf { ops } if ops.iter().any(&predicate) => return true,
-            LayerNodeKind::Leaf { .. } => {}
-        }
-    }
-    false
 }
 
 impl LayerNode {
@@ -1492,34 +1423,6 @@ impl LeafTextVisualOps {
             .iter()
             .find_map(|(id, group)| (*id == source.0).then(|| group.clone()))
     }
-}
-
-fn stable_text_source_key(run: &TextRunNode) -> Option<String> {
-    let section = run.section_index?;
-    let para = run.para_index?;
-    let char_start = run.char_start.unwrap_or(0);
-    let mut key = format!("section:{section}/para:{para}/char:{char_start}");
-    if let Some(cell) = &run.cell_context {
-        let path = cell
-            .path
-            .iter()
-            .map(|entry| {
-                format!(
-                    "{}:{}:{}:{}",
-                    entry.control_index,
-                    entry.cell_index,
-                    entry.cell_para_index,
-                    entry.text_direction
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(".");
-        key.push_str("/cell:");
-        key.push_str(&cell.parent_para_index.to_string());
-        key.push(':');
-        key.push_str(&path);
-    }
-    Some(key)
 }
 
 fn write_text_source_entries(buf: &mut String, table: &TextSourceTable) {

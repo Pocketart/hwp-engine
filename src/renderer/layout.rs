@@ -1630,7 +1630,12 @@ pub(crate) fn stored_tac_picture_line_offset_hu(
         return None;
     }
     let (prev, own) = (&segs[line - 1], &segs[line]);
-    // 쪽 되감김(vpos 리셋)이면 같은 쪽 사다리가 아니다.
+    if crate::renderer::typeset::stored_line_restarts_page(prev, own) {
+        // The line started a page in the file. If its page has the line above too, it is directly below that line.
+        let end_of_prev = prev.vertical_pos + prev.line_height + prev.line_spacing;
+        return (prev.vertical_pos >= segs[0].vertical_pos)
+            .then(|| end_of_prev - segs[0].vertical_pos);
+    }
     (own.vertical_pos >= prev.vertical_pos + prev.line_height)
         .then(|| own.vertical_pos - segs[0].vertical_pos)
 }

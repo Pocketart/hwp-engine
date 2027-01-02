@@ -289,3 +289,38 @@ fn a_page_counts_the_picture_above_a_paragraph() {
         assert_eq!(more(&before, &after), 0, "{lines} new lines at {para}");
     }
 }
+
+/// A paragraph has a table on its first line and a picture on its second line. The second line starts a page in the file.
+/// If an edit brings both to one page, the picture is directly below the table. Before, the height of the table counted
+/// two times.
+#[test]
+fn a_picture_is_directly_below_the_table_of_its_paragraph() {
+    fn places(node: &RenderNode, found: &mut Vec<(bool, f64, f64)>) {
+        let (top, bottom) = (node.bbox.y, node.bbox.y + node.bbox.height);
+        match &node.node_type {
+            RenderNodeType::Table(table) if table.para_index == Some(149) => {
+                found.push((true, top, bottom))
+            }
+            RenderNodeType::Image(image) if image.para_index == Some(149) => {
+                found.push((false, top, bottom))
+            }
+            _ => node.children.iter().for_each(|child| places(child, found)),
+        }
+    }
+    let data = std::fs::read("samples/2025년 기부·답례품 실적 지자체 보고서_양식.hwpx").unwrap();
+    let mut doc = DocumentCore::from_bytes(&data).unwrap();
+    for _ in 3..=14 {
+        doc.delete_table_row_native(0, 117, 0, 3).unwrap();
+    }
+    let mut found = Vec::new();
+    places(&doc.build_page_render_tree(16).unwrap().root, &mut found);
+    found.sort_by(|one, other| one.1.total_cmp(&other.1));
+    let &[(true, _, end_of_table), (false, picture, _)] = &found[..] else {
+        panic!("the table and the picture are not on page 17: {found:?}");
+    };
+    let gap = picture - end_of_table;
+    assert!(
+        (0.0..20.0).contains(&gap),
+        "{gap} px between the table and the picture"
+    );
+}

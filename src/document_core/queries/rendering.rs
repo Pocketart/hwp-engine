@@ -5271,6 +5271,7 @@ impl DocumentCore {
         if section_idx < self.dirty_sections.len() {
             self.dirty_sections[section_idx] = true;
         }
+        self.render_normalization.edited.insert(section_idx);
         self.leave_saved_rules(section_idx);
         self.render_normalization.edits.forget(section_idx);
         self.forget_kept_positions(section_idx);
@@ -7257,7 +7258,7 @@ impl DocumentCore {
             && self.sync_tac_host_rows(&tac_host_rows)
         {
             if let Some((state, _)) = viewport.as_mut() {
-                let first = tac_host_rows.iter().map(|c| c.0).min().unwrap_or(0);
+                let first = tac_host_rows.first_section();
                 state.section = state.section.min(first);
                 state.active = None;
                 state.pending_restart = None;

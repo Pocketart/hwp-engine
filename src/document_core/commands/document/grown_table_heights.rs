@@ -7,12 +7,14 @@
 //! 이 표만 줄어든 높이도 적는다.
 use std::ops::Range;
 
+use crate::document_core::tac_host_rows::raise_host_row;
 use crate::document_core::DocumentCore;
 use crate::model::control::Control;
 use crate::model::document::Document;
 use crate::model::paragraph::Paragraph;
 use crate::model::table::Table;
 use crate::renderer::height_measurer::{HeightMeasurer, MeasuredTable};
+use crate::renderer::layout::control_line_seg_index;
 use crate::renderer::px_to_hwpunit;
 
 fn content_height(measured: &MeasuredTable, dpi: f64) -> u32 {
@@ -88,6 +90,16 @@ impl DocumentCore {
 
     pub(crate) fn has_cell_text_of_an_edit(&self, table: &Table) -> bool {
         has_reflowed_cell_text(table) && !self.render_normalization.loaded_table_lines.has(table)
+    }
+
+    /// True if the table or a table in its cells has the text of an edit.
+    pub(crate) fn has_text_of_an_edit_inside(&self, table: &Table) -> bool {
+        let mut inner = (table.cells.iter().flat_map(|cell| &cell.paragraphs))
+            .flat_map(|paragraph| &paragraph.controls);
+        self.has_cell_text_of_an_edit(table)
+            || inner.any(|control| {
+                matches!(control, Control::Table(table) if self.has_text_of_an_edit_inside(table))
+            })
     }
 
     /// `measurer`로 잰 `table`의 행 높이 합(HWPUNIT).
@@ -234,6 +246,57 @@ impl DocumentCore {
                 }
             }
         }
+    }
+
+    /// In a file of Hancom's program, the line of a table in the text has the height of the table with its outer margins.
+    /// The layout gives most lines this height. This step does it in the copy to save for the other tables of the body, for
+    /// example for a table with a caption. If not, the opened file draws the table over the text below it.
+    pub(super) fn raise_lines_of_tables(&self, copy: &mut Document) {
+        for (open, copy) in self.document.sections.iter().zip(&mut copy.sections) {
+            for (para, open) in open.paragraphs.iter().enumerate() {
+                for (control, open) in open.controls.iter().enumerate() {
+                    if let Control::Table(open) = open {
+                        self.raise_line_of_table(open, &mut copy.paragraphs, para, control);
+                    }
+                }
+            }
+        }
+    }
+
+    fn raise_line_of_table(
+        &self,
+        open: &Table,
+        copy: &mut [Paragraph],
+        para: usize,
+        control: usize,
+    ) {
+        let Some(host) = copy.get(para) else {
+            return;
+        };
+        let Some(Control::Table(table)) = host.controls.get(control) else {
+            return;
+        };
+        let grown_by = i64::from(table.common.height) - i64::from(open.common.height);
+        let edited = grown_by > 0 || self.has_cell_text_of_an_edit(open);
+        if !edited || !table.common.treat_as_char {
+            return;
+        }
+        let needed = if table.caption.is_none() {
+            i64::from(table.common.height)
+                + i64::from(table.outer_margin_top)
+                + i64::from(table.outer_margin_bottom)
+        } else {
+            // The line of a table with a caption is also as high as the caption.
+            let line =
+                control_line_seg_index(host, control).and_then(|line| host.line_segs.get(line));
+            line.map_or(0, |line| i64::from(line.text_height) + grown_by)
+        };
+        raise_host_row(
+            copy,
+            para,
+            control,
+            i32::try_from(needed).unwrap_or(i32::MAX),
+        );
     }
 }
 

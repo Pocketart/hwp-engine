@@ -469,6 +469,7 @@ fn build_table_paragraph(
         raw_table_record_extra: Vec::new(),
         layout_page_break_cache: Default::default(),
         rows_version: 0,
+        height_before_edits: None,
     };
     table.rebuild_grid();
 

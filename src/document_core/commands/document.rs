@@ -3351,6 +3351,7 @@ impl DocumentCore {
         self.prune_edit_orphaned_bin_data(&mut snapshot, true);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
         self.write_page_starts(&mut snapshot, &page_starts);
+        self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames(&mut snapshot);
         // The markers for fields in a header or footer become controls. With markers, the paragraph of an HWP file is
@@ -3836,6 +3837,7 @@ impl DocumentCore {
         Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
         grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
         self.write_page_starts(&mut snapshot, &page_starts);
+        self.raise_lines_of_tables(&mut snapshot);
         Self::write_nested_row_page_starts(&mut snapshot, &nested_starts);
         self.writeback_reflowed_table_frames_with_storage(&mut snapshot, true, storage)?;
         let _report = try_convert_if_hwpx_source(&mut snapshot, self.source_format, storage)?;
@@ -4063,6 +4065,7 @@ impl DocumentCore {
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
             self.write_page_starts(&mut doc, &page_starts);
+            self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
                 &mut doc,
@@ -4099,6 +4102,7 @@ impl DocumentCore {
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
             self.write_page_starts(&mut doc, &page_starts);
+            self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
                 &mut doc,
@@ -4121,6 +4125,7 @@ impl DocumentCore {
             Self::apply_managed_line_cache_updates(&mut doc, cache_updates);
             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
             self.write_page_starts(&mut doc, &page_starts);
+            self.raise_lines_of_tables(&mut doc);
             Self::write_nested_row_page_starts(&mut doc, &nested_starts);
             let Ok(()) = self.writeback_reflowed_table_frames_with_storage(
                 &mut doc,
@@ -4744,6 +4749,7 @@ impl DocumentCore {
             document: document.into(),
             text_reflowed_tables: self.text_reflowed_table_paths_for_snapshot(),
             loaded_unreferenced_bin_data: self.loaded_unreferenced_bin_data.clone(),
+            edited: self.render_normalization.edited.clone(),
         });
         crate::diagnostics::perf_counters::record_document_snapshot();
         // The oldest snapshot goes away. The editor reads this limit with `snapshotCapacity()`.
@@ -4783,6 +4789,7 @@ impl DocumentCore {
         let snapshot = &self.snapshot_store[idx];
         let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        let edited = snapshot.edited.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
         if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
@@ -4790,8 +4797,11 @@ impl DocumentCore {
             self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
             self.bump_bin_data_epoch();
             // Everything that comes from the document is made again.
+            self.restores_snapshot = true;
             self.rebuild_derived_state();
+            self.restores_snapshot = false;
         }
+        self.render_normalization.edited = edited;
         Ok(super::super::helpers::json_ok())
     }
 
@@ -4816,13 +4826,17 @@ impl DocumentCore {
         }
         let document = Arc::clone(&snapshot.document);
         let text_reflowed_tables = snapshot.text_reflowed_tables.clone();
+        let edited = snapshot.edited.clone();
         self.loaded_unreferenced_bin_data = snapshot.loaded_unreferenced_bin_data.clone();
         self.snapshot_base = Some(id);
         if !self.restore_changed_paragraphs(&document, &text_reflowed_tables) {
             self.document = document.to_document();
             self.restore_text_reflowed_tables_from_snapshot(&text_reflowed_tables);
+            self.restores_snapshot = true;
             self.rebuild_restored_text_sections(sections);
+            self.restores_snapshot = false;
         }
+        self.render_normalization.edited = edited;
         Ok(())
     }
 

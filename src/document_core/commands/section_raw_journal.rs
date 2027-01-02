@@ -42,6 +42,8 @@ pub struct SectionRawCapture {
     pub raw_stream: Option<Vec<u8>>,
     /// raw_stream 출처 봉인 — raw 와 짝으로 복원한다(#4493 계약)
     pub raw_provenance: Option<SectionSeal>,
+    /// The section had an edit before.
+    edited: bool,
 }
 
 impl DocumentCore {
@@ -60,6 +62,7 @@ impl DocumentCore {
             section_idx,
             raw_stream: section.raw_stream.clone(),
             raw_provenance: section.raw_provenance.clone(),
+            edited: self.render_normalization.edited.contains(&section_idx),
         };
         let id = self.next_section_raw_id;
         self.next_section_raw_id += 1;
@@ -104,6 +107,11 @@ impl DocumentCore {
         }
         section.raw_stream = capture.raw_stream;
         section.raw_provenance = capture.raw_provenance;
+        if !capture.edited {
+            self.render_normalization
+                .edited
+                .remove(&capture.section_idx);
+        }
         // raw 복원이 실제로 끝난 경우에만 소비한다. 전제 오류는 호출자가 같은
         // undo를 재시도하거나 discard 하도록 캡처를 남긴다.
         self.section_raw_store

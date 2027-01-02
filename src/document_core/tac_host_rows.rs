@@ -10,7 +10,9 @@ use crate::model::control::Control;
 use crate::model::document::Document;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::shape::{TextWrap, VertRelTo};
+use crate::model::table::HeightBeforeEdits;
 use crate::renderer::composer::paragraph_flow_end;
+use crate::renderer::height_measurer::HeightMeasurer;
 use crate::renderer::layout::control_line_seg_index;
 use crate::renderer::pagination::{PageContent, PageItem};
 use crate::renderer::px_to_hwpunit;
@@ -21,41 +23,65 @@ const ROUNDING_HU: i64 = 10;
 /// 저장 줄을 맞춘 뒤 쪽을 다시 나누는 횟수의 끝. 한 번이면 측정과 저장 줄이 만난다.
 pub(crate) const MAX_TAC_HOST_ROW_RERUNS: u8 = 4;
 
-/// 직전 쪽 나누기 측정과 비교할 표: (구역, 문단, 컨트롤, 직전 측정 높이 px).
-pub(crate) type TacHostRowCandidate = (usize, usize, usize, f64);
+/// What the layout measures again after an edit.
+#[derive(Default)]
+pub(crate) struct TacHostRowCandidates {
+    tables: Vec<TacHostRowCandidate>,
+    /// The paragraphs (section, paragraph) whose tables have tables in their cells.
+    tables_in_cells: Vec<(usize, usize)>,
+}
+
+impl TacHostRowCandidates {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.tables.is_empty() && self.tables_in_cells.is_empty()
+    }
+
+    pub(crate) fn first_section(&self) -> usize {
+        let tables = self.tables.iter().map(|table| table.section);
+        let hosts = self.tables_in_cells.iter().map(|(section, _)| *section);
+        tables.chain(hosts).min().unwrap_or(0)
+    }
+}
+
+/// A table in the text that an edit can have changed.
+pub(crate) struct TacHostRowCandidate {
+    section: usize,
+    para: usize,
+    control: usize,
+    /// The height that the last layout measured (px). It is not known for a new table, for the first layout, and after an
+    /// edit that composes the complete section again.
+    measured: Option<f64>,
+}
 
 impl DocumentCore {
-    /// The tables in the text of the changed paragraphs, which this layout measures again, and
-    /// their heights before. A layout that measures all of a section, for example of an opened
-    /// file, does not know which table an edit changed, and gives none.
-    pub(crate) fn tac_host_row_candidates(&self) -> Vec<TacHostRowCandidate> {
-        let mut candidates = Vec::new();
+    /// The tables in the text that this layout measures again, and their heights before.
+    pub(crate) fn tac_host_row_candidates(&self) -> TacHostRowCandidates {
+        let mut candidates = TacHostRowCandidates::default();
         if self.restores_snapshot {
             return candidates;
         }
-        for (section_idx, dirty) in self.dirty_paragraphs.iter().enumerate() {
-            let (Some(dirty), Some(section), Some(measured)) = (
-                dirty.as_deref(),
-                self.document.sections.get(section_idx),
-                self.measured_sections.get(section_idx),
-            ) else {
-                continue;
-            };
-            for (para_idx, para) in section.paragraphs.iter().enumerate() {
-                if !dirty.get(para_idx).copied().unwrap_or(false) {
+        for (section, content) in self.document.sections.iter().enumerate() {
+            let changed = (self.dirty_paragraphs.get(section)).and_then(|dirty| dirty.as_deref());
+            let measured = changed.and(self.measured_sections.get(section));
+            for (para, paragraph) in content.paragraphs.iter().enumerate() {
+                if changed.is_some_and(|changed| !changed.get(para).copied().unwrap_or(false)) {
                     continue;
                 }
-                for (control_idx, control) in para.controls.iter().enumerate() {
-                    if !matches!(control, Control::Table(table) if table.common.treat_as_char) {
-                        continue;
-                    }
-                    if let Some(previous) = measured.get_measured_table(para_idx, control_idx) {
-                        candidates.push((
-                            section_idx,
-                            para_idx,
-                            control_idx,
-                            previous.total_height,
-                        ));
+                if self.render_normalization.edited.contains(&section)
+                    && paragraph.controls.iter().any(has_inner_table)
+                {
+                    candidates.tables_in_cells.push((section, para));
+                }
+                for (control, object) in paragraph.controls.iter().enumerate() {
+                    if matches!(object, Control::Table(table) if table.common.treat_as_char) {
+                        candidates.tables.push(TacHostRowCandidate {
+                            section,
+                            para,
+                            control,
+                            measured: measured
+                                .and_then(|measured| measured.get_measured_table(para, control))
+                                .map(|table| table.total_height),
+                        });
                     }
                 }
             }
@@ -63,30 +89,36 @@ impl DocumentCore {
         candidates
     }
 
-    /// 쪽 나누기가 방금 잰 높이가 직전과 달라진 표의 저장 줄을 맞춘다. 바꾼 것이 있으면 true다.
-    /// 쪽 나누기와 같은 측정값을 쓰므로, 다시 쪽을 나누면 저장 줄 경로가 표를 받아들인다.
-    pub(crate) fn sync_tac_host_rows(&mut self, candidates: &[TacHostRowCandidate]) -> bool {
+    /// Gives each table with another height than before its new height, and its line too. Returns true if something
+    /// changed. The next layout then gets the lines and the heights that this one measured.
+    pub(crate) fn sync_tac_host_rows(&mut self, candidates: &TacHostRowCandidates) -> bool {
         let rounding = crate::renderer::hwpunit_to_px(ROUNDING_HU as i32, self.dpi);
         let mut changed = false;
-        for &(section_idx, para_idx, control_idx, previous) in candidates {
+        for &(section, para) in &candidates.tables_in_cells {
+            changed |= self.settle_tables_in_cells_of(section, para);
+        }
+        for candidate in &candidates.tables {
+            let (section, para, control) = (candidate.section, candidate.para, candidate.control);
             let Some(current) = self
                 .measured_sections
-                .get(section_idx)
-                .and_then(|section| section.get_measured_table(para_idx, control_idx))
+                .get(section)
+                .and_then(|section| section.get_measured_table(para, control))
                 .map(|table| table.total_height)
             else {
                 continue;
             };
-            if (current - previous).abs() <= rounding {
-                continue;
-            }
-            changed |= self.sync_tac_host_row(section_idx, para_idx, control_idx, current);
+            let moved = match candidate.measured {
+                Some(previous) if (current - previous).abs() <= rounding => continue,
+                Some(_) => self.sync_tac_host_row(section, para, control, current),
+                None => false,
+            };
+            changed |= moved || self.raise_tac_host_row(section, para, control, current);
         }
         changed
     }
 
-    /// 표 줄을 맞추며 옮긴 문단이 지금 쪽 나누기에서 한 단짜리 쪽 맨 앞에 놓였는데 저장 줄은
-    /// 앞 쪽에 이어 있는 자리: (구역, 문단).
+    /// The paragraphs at the top of a page (section, paragraph) whose saved line continues the page before it, because an
+    /// edit moved them there.
     pub(crate) fn shifted_page_starts(&self) -> Vec<(usize, usize)> {
         let mut starts = Vec::new();
         for (section_idx, result) in self.pagination.iter().enumerate() {
@@ -237,13 +269,106 @@ impl DocumentCore {
         else {
             return false;
         };
+        self.compose_moved_lines(section_idx, para_idx, shifted);
+        true
+    }
+
+    /// If a table with the text of an edit is higher than its line or than its saved height, both get the new height.
+    fn raise_tac_host_row(
+        &mut self,
+        section: usize,
+        para: usize,
+        control: usize,
+        measured_px: f64,
+    ) -> bool {
+        let content = px_to_hwpunit(measured_px, self.dpi);
+        let Some(host) =
+            (self.document.sections.get(section)).and_then(|section| section.paragraphs.get(para))
+        else {
+            return false;
+        };
+        let Some(Control::Table(table)) = host.controls.get(control) else {
+            return false;
+        };
+        let height = i32::try_from(table.common.height).unwrap_or(i32::MAX);
+        let grows = i64::from(content) > i64::from(height) + ROUNDING_HU;
+        let needed = (if grows { content } else { height })
+            .saturating_add(i32::from(table.outer_margin_top))
+            .saturating_add(i32::from(table.outer_margin_bottom));
+        let line = control_line_seg_index(host, control).and_then(|line| host.line_segs.get(line));
+        let low = line.is_some_and(|line| {
+            line.text_height > 0 && i64::from(needed) > i64::from(line.text_height) + ROUNDING_HU
+        });
+        // The line of a table with a caption is also as high as the caption.
+        if table.caption.is_some() || !(grows || low) || !self.has_text_of_an_edit_inside(table) {
+            return false;
+        }
+        let paragraphs = &mut self.document.sections[section].paragraphs;
+        let shifted = raise_host_row(paragraphs, para, control, needed).unwrap_or_default();
+        if let (true, Control::Table(table)) = (grows, &mut paragraphs[para].controls[control]) {
+            table.sync_ctrl_height(content as u32);
+        }
+        self.compose_moved_lines(section, para, shifted);
+        true
+    }
+
+    /// The same for the tables in the cells of a paragraph. If an edit made such a table higher, it gets this height, and
+    /// its line gets it too. The cells around it then have room for it. Without the edit, both get their heights back.
+    fn settle_tables_in_cells_of(&mut self, section: usize, para: usize) -> bool {
+        let Some(place) = (self.document.sections.get_mut(section))
+            .and_then(|section| section.paragraphs.get_mut(para))
+        else {
+            return false;
+        };
+        let mut host = std::mem::take(place);
+        let measurer = self.table_content_measurer();
+        let mut changed = false;
+        for control in &mut host.controls {
+            if let Control::Table(table) = control {
+                for cell in &mut table.cells {
+                    changed |= self.settle_tables(&mut cell.paragraphs, &measurer);
+                }
+            }
+        }
+        self.document.sections[section].paragraphs[para] = host;
+        if changed {
+            self.recompose_paragraph(section, para);
+            self.mark_paragraph_dirty(section, para);
+            self.mark_section_dirty_in_object(section, para);
+        }
+        changed
+    }
+
+    fn settle_tables(&self, paragraphs: &mut [Paragraph], measurer: &HeightMeasurer) -> bool {
+        let mut changed = false;
+        for para in 0..paragraphs.len() {
+            for control in 0..paragraphs[para].controls.len() {
+                let Control::Table(table) = &mut paragraphs[para].controls[control] else {
+                    continue;
+                };
+                // The height of a table in a cell is a part of the height of its row, so it comes first.
+                let mut inner = false;
+                for cell in &mut table.cells {
+                    inner |= self.settle_tables(&mut cell.paragraphs, measurer);
+                }
+                changed |= inner;
+                let edited = inner || self.has_text_of_an_edit_inside(table);
+                if table.common.treat_as_char && (edited || table.height_before_edits.is_some()) {
+                    let content = edited.then(|| self.table_content_height(measurer, table));
+                    changed |= settle_table(paragraphs, para, control, content.unwrap_or(0));
+                }
+            }
+        }
+        changed
+    }
+
+    fn compose_moved_lines(&mut self, section_idx: usize, para_idx: usize, shifted: Vec<usize>) {
         self.recompose_paragraph(section_idx, para_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
         for index in shifted {
             self.mark_paragraph_dirty(section_idx, index);
         }
         self.mark_section_dirty_in_object(section_idx, para_idx);
-        true
     }
 }
 
@@ -289,15 +414,92 @@ pub(crate) fn move_host_row(
     ) else {
         return None;
     };
-    let new_band = old_band.saturating_add(delta);
-    let old_end = paragraph_flow_end(para);
-
-    let para = &mut paragraphs[para_idx];
-    if let Some(Control::Table(table)) = para.controls.get_mut(control_idx) {
+    if let Some(Control::Table(table)) = paragraphs[para_idx].controls.get_mut(control_idx) {
         table.sync_ctrl_height(content);
     }
+    Some(change_line(paragraphs, para_idx, row, old_band, delta))
+}
+
+/// Raises the line of an object in the text to `needed`, and moves the lines and the paragraphs below it. Gives `None`
+/// if the line is high enough.
+pub(crate) fn raise_host_row(
+    paragraphs: &mut [Paragraph],
+    para_idx: usize,
+    control_idx: usize,
+    needed: i32,
+) -> Option<Vec<usize>> {
+    let para = paragraphs.get(para_idx)?;
+    let row = control_line_seg_index(para, control_idx)?;
+    let band = para.line_segs.get(row)?.text_height;
+    let delta = needed.checked_sub(band)?;
+    (band > 0 && i64::from(delta) > ROUNDING_HU)
+        .then(|| change_line(paragraphs, para_idx, row, band, delta))
+}
+
+/// Gives a table in a cell the height `content`, but not less than before the edits. True if this changed something.
+fn settle_table(paragraphs: &mut [Paragraph], para: usize, control: usize, content: i64) -> bool {
+    let host = &paragraphs[para];
+    let Control::Table(table) = &host.controls[control] else {
+        return false;
+    };
+    let row = control_line_seg_index(host, control);
+    let band = (row.and_then(|row| host.line_segs.get(row))).map_or(0, |line| line.text_height);
+    let before = table.height_before_edits.unwrap_or(HeightBeforeEdits {
+        table: table.common.height,
+        line: band,
+    });
+    let grows = content > i64::from(before.table) + ROUNDING_HU;
+    let height = match u32::try_from(content) {
+        Ok(content) if grows => content,
+        _ => before.table,
+    };
+    let line = if !grows {
+        before.line
+    } else if table.caption.is_some() {
+        // The line of a table with a caption is also as high as the caption.
+        before.line.saturating_add_unsigned(height - before.table)
+    } else {
+        let margins = i32::from(table.outer_margin_top) + i32::from(table.outer_margin_bottom);
+        before.line.max(margins.saturating_add_unsigned(height))
+    };
+    let moves = band > 0 && i64::from(line - band).abs() > ROUNDING_HU;
+    let changed =
+        moves || i64::from(height).abs_diff(table.common.height.into()) > ROUNDING_HU as u64;
+    if !changed {
+        return false;
+    }
+    if let (true, Some(row)) = (moves, row) {
+        change_line(paragraphs, para, row, band, line - band);
+    }
+    if let Control::Table(table) = &mut paragraphs[para].controls[control] {
+        table.sync_ctrl_height(height);
+        table.height_before_edits = grows.then_some(before);
+    }
+    true
+}
+
+fn has_inner_table(control: &Control) -> bool {
+    let Control::Table(table) = control else {
+        return false;
+    };
+    let mut inner = (table.cells.iter().flat_map(|cell| &cell.paragraphs))
+        .flat_map(|paragraph| &paragraph.controls);
+    inner.any(|control| matches!(control, Control::Table(_)))
+}
+
+/// Gives the line `row` the height `old_band` + `delta`. Returns the paragraphs that it moved.
+fn change_line(
+    paragraphs: &mut [Paragraph],
+    para_idx: usize,
+    row: usize,
+    old_band: i32,
+    delta: i32,
+) -> Vec<usize> {
+    let new_band = old_band.saturating_add(delta);
+    let old_end = paragraph_flow_end(&paragraphs[para_idx]);
+    let para = &mut paragraphs[para_idx];
     for (index, seg) in para.line_segs.iter_mut().enumerate() {
-        // 한컴은 문단의 모든 줄 line_height에 가장 높은 줄 높이를 적는다.
+        // Hancom's program writes the height of the highest line into `line_height` of all lines of the paragraph.
         if seg.line_height == old_band {
             seg.line_height = new_band;
         }
@@ -311,7 +513,7 @@ pub(crate) fn move_host_row(
         }
     }
     shift_source_positions(para, row + 1, delta);
-    Some(shift_following(paragraphs, para_idx + 1, old_end, delta))
+    shift_following(paragraphs, para_idx + 1, old_end, delta)
 }
 
 /// 한 문단 목록 안에서 `paragraphs[para_idx]`에 문단 기준으로 붙은 위아래 배치 표
@@ -397,7 +599,7 @@ fn shift_following(
     shifted
 }
 
-/// 한 단짜리 쪽의 첫 항목이 문단 첫 줄에서 시작하면 그 문단.
+/// The paragraph whose first line is at the top of a page with one column.
 fn page_start_paragraph(page: &PageContent) -> Option<usize> {
     let [column] = page.column_contents.as_slice() else {
         return None;
@@ -415,7 +617,7 @@ fn page_start_paragraph(page: &PageContent) -> Option<usize> {
     }
 }
 
-/// 저장 줄이 앞 문단 흐름에 이어 있으면 (첫 줄 vpos, 앞 문단 끝).
+/// The place of the first line and the end of the paragraph before it, if the saved line continues that paragraph.
 fn continues_previous(paragraphs: &[Paragraph], para_idx: usize) -> Option<(i32, i32)> {
     let first = paragraphs.get(para_idx)?.line_segs.first()?;
     let previous_end = paragraph_flow_end(paragraphs.get(para_idx.checked_sub(1)?)?)?;

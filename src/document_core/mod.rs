@@ -267,6 +267,8 @@ pub(crate) struct RenderNormalizationState {
     pub(crate) overlay: Arc<RenderNormalizationOverlay>,
     pub(crate) kept_measures: crate::renderer::layout::KeptMeasures,
     pub(crate) edits: queries::section_edits::SectionEdits,
+    /// The sections where an edit of this session can have moved something. A new layout for other fonts is no edit.
+    pub(crate) edited: std::collections::BTreeSet<usize>,
     pub(crate) restarts: queries::section_restart::SectionRestarts,
 }
 
@@ -278,6 +280,8 @@ struct DocumentSnapshot {
     document: Arc<shared_snapshot::SharedDocument>,
     text_reflowed_tables: table_reflow_owners::TableReflowSnapshot,
     loaded_unreferenced_bin_data: BinDataRetention,
+    /// See `RenderNormalizationState::edited`.
+    edited: std::collections::BTreeSet<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

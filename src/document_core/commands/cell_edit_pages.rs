@@ -259,6 +259,7 @@ impl DocumentCore {
                 None => {}
             }
         }
+        self.render_normalization.edited.insert(section_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
         self.forget_kept_positions(section_idx);
         self.render_normalization

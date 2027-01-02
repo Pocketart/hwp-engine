@@ -224,6 +224,7 @@ impl DocumentCore {
         before: BodyEditPages,
     ) -> Option<FocusedPageTreePatch> {
         self.refresh_render_normalized_body_paragraph_after_edit(section_idx, para_idx);
+        self.render_normalization.edited.insert(section_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
         self.forget_kept_positions(section_idx);
         self.keep_saved_rules_after_text_edit(section_idx, para_idx..=para_idx, false);

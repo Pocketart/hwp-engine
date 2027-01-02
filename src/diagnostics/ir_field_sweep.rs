@@ -981,6 +981,7 @@ fn sweep_table(base: &str, a: &Table, b: &Table, out: &mut DivergenceCollector) 
         raw_table_record_extra,
         layout_page_break_cache: _,
         rows_version: _,
+        height_before_edits: _,
     } = a;
 
     macro_rules! f {

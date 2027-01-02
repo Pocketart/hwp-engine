@@ -135,7 +135,7 @@ async function writeCell(c) {
   await c.me.press('End')
   const text = await c.type('letter', `\n${TEXTS.korean.slice(0, c.rate > 1 ? 1 : c.pick(3, 1)).join('').trimEnd()}\n${TEXTS.english[c.full ? 2 : 4].trimEnd()}`)
   c.change(typedAt(cell, text, true))
-  await c.keep('a cell of the form', { over: 'move the text below a table in a cell when this table grows. Both texts are at the same place' })
+  await c.keep('a cell of the form')
 }
 async function writeColumns(c) {
   const { english, korean } = PLACES.exam

@@ -55,7 +55,7 @@ use crate::model::style::{
     SubstFont, TabDef, TabItem, UnderlineType,
 };
 use crate::model::table::{
-    Cell, LayoutPageBreakCache, Table, TablePageBreak, TableZone, VerticalAlign,
+    Cell, HeightBeforeEdits, LayoutPageBreakCache, Table, TablePageBreak, TableZone, VerticalAlign,
 };
 use crate::model::text_clip::{ClipCommand, TextClipPath};
 use crate::model::text_paint::TextPaint;
@@ -315,7 +315,8 @@ same_struct! {
     GradientFill { gradient_type, angle, center_x, center_y, blur, step_center, colors, positions }
     ImageFill { fill_mode, brightness, contrast, effect, bin_data_id }
     ColumnDef { column_type, column_count, direction, same_width, spacing, widths, gaps, proportional_widths, separator_type, separator_width, separator_color, raw_attr }
-    Table { attr, row_count, col_count, cell_spacing, padding, row_sizes, border_fill_id, zones, cells, cell_grid, page_break, repeat_header, caption, common, outer_margin_left, outer_margin_right, outer_margin_top, outer_margin_bottom, raw_ctrl_data, raw_ctrl_seal, raw_table_record_attr, raw_table_record_extra, layout_page_break_cache, rows_version }
+    Table { attr, row_count, col_count, cell_spacing, padding, row_sizes, border_fill_id, zones, cells, cell_grid, page_break, repeat_header, caption, common, outer_margin_left, outer_margin_right, outer_margin_top, outer_margin_bottom, raw_ctrl_data, raw_ctrl_seal, raw_table_record_attr, raw_table_record_extra, layout_page_break_cache, rows_version, height_before_edits }
+    HeightBeforeEdits { table, line }
     Picture { common, border_paint_fingerprint, shape_attr, border_color, border_width, border_attr, border_x, border_y, crop, padding, image_attr, href, border_opacity, instance_id, raw_picture_extra, effects, caption, img_dim, reverse, lock }
     Header { apply_to, paragraphs, raw_attr, raw_ctrl_extra, list_attr, text_width, text_height, text_ref, num_ref }
     Footer { apply_to, paragraphs, raw_attr, raw_ctrl_extra, list_attr, text_width, text_height, text_ref, num_ref }

@@ -103,6 +103,17 @@ pub struct Table {
     /// [`Table::rows_have_other_content`].
     #[serde(skip)]
     pub rows_version: u32,
+    /// Only for a table in the text of a cell that an edit made higher. If the text is shorter again, the table gets this
+    /// height back. A file does not keep it.
+    #[serde(skip)]
+    pub height_before_edits: Option<HeightBeforeEdits>,
+}
+
+/// The height of a table in a cell before the edits, and the height of its line (HWPUNIT).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HeightBeforeEdits {
+    pub table: HwpUnit,
+    pub line: i32,
 }
 
 impl Table {

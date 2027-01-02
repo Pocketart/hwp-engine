@@ -2236,6 +2236,7 @@ impl DocumentCore {
             SectionReflowStart {
                 stored_end,
                 retained_origin,
+                ..SectionReflowStart::default()
             },
             &self.styles,
             self.dpi,
@@ -3902,13 +3903,22 @@ impl DocumentCore {
 
     /// [#6639] 각 셀을 한 번 순회한다. 저장 RowBreak 원점은 유지하고 변경된 조각만 갱신한다.
     pub(crate) fn flush_cell_format_vpos(&mut self) {
-        use crate::model::identity::walk::{walk, Node};
-
         if !std::mem::take(&mut self.pending_cell_format_vpos) {
             return;
         }
-        let is_hwp3_variant = self.document.layout_profile().hwp3_layout();
-        for section in &mut self.document.sections {
+        Self::settle_cell_format_vpos(&mut self.document, &self.styles, self.dpi);
+    }
+
+    /// Gives the lines in cells their places after a format, in the document or in a copy of it.
+    pub(crate) fn settle_cell_format_vpos(
+        document: &mut Document,
+        styles: &ResolvedStyleSet,
+        dpi: f64,
+    ) {
+        use crate::model::identity::walk::{walk, Node};
+
+        let is_hwp3_variant = document.layout_profile().hwp3_layout();
+        for section in &mut document.sections {
             walk(&mut section.paragraphs, |node| {
                 let Node::Paragraphs(paragraphs) = node else {
                     return Ok(());
@@ -3941,8 +3951,8 @@ impl DocumentCore {
                             fragment,
                             first,
                             fragment.len(),
-                            &self.styles,
-                            self.dpi,
+                            styles,
+                            dpi,
                             is_hwp3_variant,
                         );
                     }
@@ -4216,7 +4226,19 @@ impl DocumentCore {
         new: std::ops::RangeInclusive<usize>,
     ) {
         if new.start() == new.end() {
-            return;
+            // Most texts that go into one paragraph change no height. A new table or a new line covers the next paragraph.
+            let covers = |paragraphs: &mut Vec<Paragraph>| {
+                let end = (paragraphs.get(*new.end()))
+                    .and_then(crate::renderer::composer::paragraph_flow_end);
+                let next = (paragraphs.get(new.end() + 1)).and_then(|para| para.line_segs.first());
+                // Two programs can round a place in different directions.
+                end.zip(next)
+                    .is_some_and(|(end, next)| next.vertical_pos + 10 < end)
+            };
+            let paragraphs = self.get_cell_paragraphs_mut_by_path(section, root, path);
+            if !paragraphs.is_ok_and(covers) {
+                return;
+            }
         }
         for para in new.start() + 1..=*new.end() {
             self.recalculate_cell_paragraph_vpos_by_path(section, root, path, para - 1, Some(para));
@@ -4764,6 +4786,11 @@ impl DocumentCore {
                     stored_end_for_reset,
                     retained_origin,
                 );
+                if end_stored_end.is_none() {
+                    // A page of the file started in the deleted text. The layout finds out if the text after it fits on this page.
+                    self.document.sections[section_idx].paragraphs[start_para]
+                        .stored_flow_shifted = true;
+                }
                 // 표가 같은 쪽에서 위로 이동하면 예전 셀의 재시작 좌표는
                 // 새 높이 예산의 컷을 결정할 수 없다. 저장에도 실제 컷을 전달한다.
                 if let Some(source) = following_split_float {

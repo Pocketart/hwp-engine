@@ -10,6 +10,14 @@ use rhwp::{
     DocumentCore,
 };
 use std::{fs, path::PathBuf};
+
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load() -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &fs::read(
@@ -71,7 +79,7 @@ fn undo(c: &mut DocumentCore, r: &serde_json::Value) {
 #[test]
 fn replaces_both_shared_raster_halves_and_preserves_nested_content() {
     let mut c = load();
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let t = root(&c).1;
     let old: Vec<_> = pictures(t).iter().map(|p| p.common.instance_id).collect();
     let selected: Vec<_> = t
@@ -124,7 +132,7 @@ fn replaces_both_shared_raster_halves_and_preserves_nested_content() {
         .collect();
     assert_eq!(nested, after);
     undo(&mut c, &r);
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 #[test]
 fn both_native_saves_reopen_and_edit_with_same_resource_seal() {
@@ -140,10 +148,10 @@ fn both_native_saves_reopen_and_edit_with_same_resource_seal() {
             border_paint::encode(n.document()).unwrap(),
             Some(expected.clone())
         );
-        let before = n.export_hwpx_native().unwrap();
+        let before = saved(&n);
         let r = apply(&mut n, RIGHT);
         undo(&mut n, &r);
-        assert_eq!(n.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&n), before);
     }
 }
 #[test]
@@ -188,19 +196,19 @@ fn changed_crop_geometry_or_resource_rejects_atomically() {
             }
         }
         c.set_document(d);
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         let i = root(&c).0;
         assert!(
             c.set_cell_properties_native(0, 0, i, 0, RIGHT).is_err(),
             "{mode}"
         );
-        assert_eq!(c.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&c), before);
     }
 }
 #[test]
 fn outer_raster_replacement_and_text_inverse_restore_all_source_pieces() {
     let mut c = load();
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let count = |c: &DocumentCore| {
         c.document().sections[0].paragraphs[0]
             .controls
@@ -221,7 +229,7 @@ fn outer_raster_replacement_and_text_inverse_restore_all_source_pieces() {
     c.insert_text_in_cell_native(0, 0, i, 0, 0, 0, "X").unwrap();
     c.delete_text_in_cell_native(0, 0, i, 0, 0, 0, 1).unwrap();
     undo(&mut c, &r);
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 #[test]
 fn untagged_content_picture_cannot_be_deleted_by_bbox_overlap() {

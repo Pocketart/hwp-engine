@@ -830,6 +830,7 @@ impl DocumentCore {
             raw_table_record_extra: Vec::new(),
             layout_page_break_cache: Default::default(),
             rows_version: 0,
+            height_before_edits: None,
         };
         table.rebuild_grid();
 
@@ -1204,6 +1205,7 @@ impl DocumentCore {
             raw_table_record_extra: Vec::new(),
             layout_page_break_cache: Default::default(),
             rows_version: 0,
+            height_before_edits: None,
         };
         table.rebuild_grid();
         let added_border_fill = self.document.doc_info.border_fills.len() != border_fills_before;

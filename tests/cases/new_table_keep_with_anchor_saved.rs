@@ -146,6 +146,11 @@ fn tables_that_never_turn_it_on_keep_their_saved_bytes() {
     for (name, mut core) in new_tables() {
         assert_eq!(table(&core).2.raw_ctrl_data.len(), SHORT_RAW, "{name}");
         let untouched = core.export_hwp_native().expect("HWP 저장");
+        // An edit also gives its place to each line, so only the record of the table stays the same.
+        let record = |file: &[u8]| {
+            let opened = DocumentCore::from_bytes(file).expect("HWP 열기");
+            table(&opened).2.raw_ctrl_data.clone()
+        };
         set(&mut core, r#"{"keepWithAnchor":false}"#);
         assert_eq!(
             table(&core).2.raw_ctrl_data.len(),
@@ -153,8 +158,8 @@ fn tables_that_never_turn_it_on_keep_their_saved_bytes() {
             "{name}: 끄기만 한 표"
         );
         assert_eq!(
-            core.export_hwp_native().expect("HWP 저장"),
-            untouched,
+            record(&core.export_hwp_native().expect("HWP 저장")),
+            record(&untouched),
             "{name}: 저장 바이트"
         );
 

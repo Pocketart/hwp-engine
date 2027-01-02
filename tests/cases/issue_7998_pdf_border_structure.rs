@@ -4,6 +4,13 @@ use rhwp::{
     parser::pdf::PdfImportOptions,
     DocumentCore,
 };
+mod another_program {
+    include!("../common/another_program.rs");
+}
+/// The parts of the saved file but our own one.
+fn saved(doc: &DocumentCore) -> Vec<(String, Vec<u8>)> {
+    another_program::all_other_parts(&doc.export_hwpx_native().unwrap())
+}
 fn load() -> DocumentCore {
     DocumentCore::from_pdf_bytes(
         &std::fs::read(
@@ -193,20 +200,20 @@ fn snapshot_undo_redo_restores_exact_source_after_text_inverse() {
     for mode in 0..6 {
         let mut c = load();
         let before = c.save_snapshot_native();
-        let original = c.export_hwpx_native().unwrap();
+        let original = saved(&c);
         apply(&mut c, mode).unwrap();
         let after = c.save_snapshot_native();
-        let edited = c.export_hwpx_native().unwrap();
+        let edited = saved(&c);
         let ci = root(&c).0;
         c.insert_text_in_cell_native(0, 0, ci, 0, 0, 0, "X")
             .unwrap();
         c.delete_text_in_cell_native(0, 0, ci, 0, 0, 0, 1).unwrap();
         c.restore_snapshot_native(before).unwrap();
-        assert_eq!(c.export_hwpx_native().unwrap(), original);
+        assert_eq!(saved(&c), original);
         assert!(border_paint::encode(c.document()).unwrap().is_some());
         c.restore_snapshot_native(after).unwrap();
         all_borders(&c);
-        assert_eq!(c.export_hwpx_native().unwrap(), edited);
+        assert_eq!(saved(&c), edited);
     }
 }
 #[test]
@@ -221,20 +228,20 @@ fn unsupported_phase_and_alpha_reject_without_mutating_document() {
             )
             .unwrap();
             let mut c = DocumentCore::from_pdf_bytes(&bytes, &PdfImportOptions::default()).unwrap();
-            let before = c.export_hwpx_native().unwrap();
+            let before = saved(&c);
             assert!(apply(&mut c, mode).is_err());
-            assert_eq!(c.export_hwpx_native().unwrap(), before);
+            assert_eq!(saved(&c), before);
         }
     }
 }
 #[test]
 fn invalid_model_request_does_not_commit_prepared_border_styles() {
     let mut c = load();
-    let before = c.export_hwpx_native().unwrap();
+    let before = saved(&c);
     let ci = root(&c).0;
     assert!(c.insert_table_row_native(0, 0, ci, 99, false).is_err());
     assert!(c.delete_table_column_native(0, 0, ci, 99).is_err());
-    assert_eq!(c.export_hwpx_native().unwrap(), before);
+    assert_eq!(saved(&c), before);
 }
 
 #[test]
@@ -364,8 +371,8 @@ fn stale_crop_and_noncanonical_mask_reject_before_structural_changes() {
             p.common.cell_border_paint.as_mut().unwrap().sides = 16;
         }
         c.set_document(doc);
-        let before = c.export_hwpx_native().unwrap();
+        let before = saved(&c);
         assert!(apply(&mut c, 1).is_err());
-        assert_eq!(c.export_hwpx_native().unwrap(), before);
+        assert_eq!(saved(&c), before);
     }
 }

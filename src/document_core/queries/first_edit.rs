@@ -89,7 +89,7 @@ impl DocumentCore {
         let now = self.section_layout_profile(section);
         let leaves_saved_rules = in_object
             && self.document.provenance.format == SourceFormat::Hwp5
-            && self.document.sections[section].raw_provenance.is_some();
+            && self.document.sections[section].saved_rules_can_end();
         now.with_session_edited(now.session_edited() || leaves_saved_rules)
     }
 

@@ -193,9 +193,11 @@ where
                 .map_err(context::context_error)?,
         );
     }
+    let mut edited_layouts = crate::model::edited_layout::Sections::default();
     for (i, sec) in doc.sections.iter().enumerate() {
         let xml = section::write_section_with_storage(sec, doc, i, &mut ctx, storage)?;
         ctx.check_storage()?;
+        edited_layouts.keep(doc, sec, i, &xml);
         if let Some(ownership) = &mut hwp3_page_ownership {
             ownership.push_section(sec, &xml);
         }
@@ -543,6 +545,12 @@ where
     let first_margins = crate::model::first_version_margins::HWPX_PART;
     if let Some(marker) = doc.hwpx_aux_entry(first_margins) {
         z.write_deflated(first_margins, marker)?;
+    }
+    if let Some(bytes) = edited_layouts
+        .encode()
+        .map_err(SerializeError::UnsupportedInput)?
+    {
+        z.write_deflated(crate::model::edited_layout::HWPX_ENTRY, &bytes)?;
     }
     // [#9039] HWP 줄 규칙을 쓰는 HWPX 계보(`/RhwpHwpxOrigin` = 1) — 다시 열 때 같은 저장
     // 줄을 XML 규칙으로 다시 짜지 않도록 값을 그대로 옮긴다.

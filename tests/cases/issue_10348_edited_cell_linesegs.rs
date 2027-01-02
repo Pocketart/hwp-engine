@@ -4,6 +4,16 @@ use rhwp::model::paragraph::LineSeg;
 use rhwp::serializer::hwpx::roundtrip::diff_exported_hwpx_documents;
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
+/// The saved file without the lines of the screen.
+fn as_another_program(doc: &HwpDocument) -> HwpDocument {
+    let file = another_program::without_our_part(doc.export_hwpx().unwrap());
+    HwpDocument::new(&file).unwrap()
+}
+
 fn first_table(doc: &HwpDocument) -> (u32, u32, &rhwp::model::table::Table) {
     for (p, para) in doc.document().sections[0].paragraphs.iter().enumerate() {
         for (c, ctrl) in para.controls.iter().enumerate() {
@@ -39,7 +49,7 @@ fn a_numbered_cell_does_not_suppress_its_plain_neighbour() {
     doc.apply_para_format_in_cell_native(0, p as usize, c as usize, 0, 0, &style)
         .unwrap();
     assert!(first_table(&doc).2.cells[0].paragraphs[0].line_segs[0].has_paragraph_head());
-    let reopened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
+    let reopened = as_another_program(&doc);
     let cells = &first_table(&reopened).2.cells;
     assert!(cells[0].paragraphs[0].line_segs.is_empty());
     assert_eq!(cells[1].paragraphs[0].line_segs.len(), 1);
@@ -53,17 +63,20 @@ fn edit_verification_distinguishes_published_lines_from_loss() {
     doc.create_table(0, 0, 0, 1, 1).unwrap();
     let (p, c, _) = first_table(&doc);
     doc.insert_text_in_cell(0, p, c, 0, 0, 0, "내용").unwrap();
-    let reopened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
     let expected = doc.hwpx_export_expected_document();
-    let mut actual = reopened.document().clone();
-    let diff = diff_exported_hwpx_documents(&expected, &actual);
-    assert!(diff.is_empty(), "{diff:?}");
-    let Control::Table(table) = &mut actual.sections[0].paragraphs[p as usize].controls[c as usize]
-    else {
-        panic!("표가 없음");
-    };
-    table.cells[0].paragraphs[0].line_segs.clear();
-    assert!(!diff_exported_hwpx_documents(&expected, &actual).is_empty());
+    let opened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
+    for reopened in [opened, as_another_program(&doc)] {
+        let mut actual = reopened.document().clone();
+        let diff = diff_exported_hwpx_documents(&expected, &actual);
+        assert!(diff.is_empty(), "{diff:?}");
+        let Control::Table(table) =
+            &mut actual.sections[0].paragraphs[p as usize].controls[c as usize]
+        else {
+            panic!("There is no table");
+        };
+        table.cells[0].paragraphs[0].line_segs.clear();
+        assert!(!diff_exported_hwpx_documents(&expected, &actual).is_empty());
+    }
 }
 
 #[test]
@@ -83,7 +96,7 @@ fn edited_cells_from_insert_and_split_keep_lines() {
             doc.insert_text_in_cell(0, p, c, i, 0, 0, &format!("칸 {i}"))
                 .unwrap();
         }
-        let reopened = HwpDocument::new(&doc.export_hwpx().unwrap()).unwrap();
+        let reopened = as_another_program(&doc);
         let cells = &first_table(&reopened).2.cells;
         assert_eq!(cells.len(), 2);
         for (i, cell) in cells.iter().enumerate() {
@@ -124,13 +137,11 @@ fn check_cells(inline: bool) {
     let before = first_table(&doc).2.cells[0].paragraphs[0].line_segs.clone();
     assert!(!before.is_empty());
     assert_ne!(before[0].tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY, 0);
-    let bytes = doc.export_hwpx().unwrap();
+    let reopened = as_another_program(&doc);
     assert_eq!(first_table(&doc).2.cells[0].paragraphs[0].line_segs, before);
-    let reopened = HwpDocument::new(&bytes).unwrap();
     check_saved_table(&reopened, doc.page_count());
 
-    let saved_again = reopened.export_hwpx().unwrap();
-    let twice = HwpDocument::new(&saved_again).unwrap();
+    let twice = as_another_program(&reopened);
     check_saved_table(&twice, doc.page_count());
 }
 

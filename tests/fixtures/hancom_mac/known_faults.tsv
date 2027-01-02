@@ -17,7 +17,6 @@ samples/issue-986-receipt.hwp	letter	1	2
 samples/issue10413/firstfrag_reserve_boundary.hwpx	letter	16	15
 samples/issue10413/firstfrag_reserve_boundary.hwpx	saved	16	13
 samples/issue1639_empty_host_negative_offset_float.hwpx	letter	2	1
-samples/issue2808_report_physical_ladder.hwp	letter	2	3
 samples/issue3637/press_release_split_cell_nested_table.hwpx	letter	12	13
 samples/issue5699/37787_regulatory_impact.hwp	letter	50	48
 samples/issue5731/cell_second_float_flow_anchor.hwpx	letter	7	8

@@ -65,7 +65,7 @@ fn cell_path(cell: usize) -> Value {
 
 /// The text of all pages, and the place in the document of each text that a person sees. So a value in another cell is a
 /// difference. The order of the objects on a page can be different in the two formats.
-fn lines_of_pages(doc: &HwpDocument) -> Vec<Vec<String>> {
+pub fn lines_of_pages(doc: &HwpDocument) -> Vec<Vec<String>> {
     let pages = (0..doc.page_count()).map(|page| doc.extract_page_text_native(page).unwrap());
     let sorted = pages.zip(of_each_page(doc, true)).map(|(text, page)| {
         let mut lines: Vec<String> = text.lines().map(str::trim).map(String::from).collect();
@@ -85,19 +85,11 @@ pub enum Pages {
     /// its first edit, so both documents get a letter in this table (section, paragraph and control).
     AfterAnEdit([usize; 3]),
     Count,
-    /// A known fault: a file has another number of pages when it is opened again. If this is repaired, the test fails.
-    #[allow(dead_code)]
-    OtherCount,
 }
 
 /// The commands that still hide letters, numbers or objects, and how many. Most of them put content into narrow cells, and the
 /// cells become higher than a page. FORK.md has a row for them. This list can only become shorter.
-const HIDE_THINGS: [(&str, i64); 21] = [
-    ("nothing", 13),
-    ("letters", 13),
-    ("HWPX into HWP, nothing", 13),
-    ("HWP into HWPX, nothing", 13),
-    ("HWP into HWP, nothing", 13),
+const HIDE_THINGS: [(&str, i64); 16] = [
     ("into a cell, nothing", 530),
     ("into a cell, styles", 534),
     ("a part in a report", 5),
@@ -150,7 +142,6 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
         }
     };
     edit(doc);
-    let mut other_counts = 0;
     for (format, bytes) in [("HWPX", &file_after), ("HWP", &hwp_after)] {
         let mut opened = HwpDocument::from_bytes(bytes).unwrap();
         let changed = changes(&after, &everything(opened.document()));
@@ -164,20 +155,13 @@ pub fn proof(name: &str, doc: &mut HwpDocument, pages: Pages, act: impl FnOnce(&
         assert_eq!(changed, known, "{name}: a {format} file");
         shows_everything(name, &format!(": a {format} file"), &opened, &hidden_before);
         edit(&mut opened);
-        let (pages_now, pages_after) = (show(&opened, format), show(doc, format));
-        if pages == Pages::OtherCount {
-            other_counts += usize::from(pages_now.len() != pages_after.len());
-            continue;
-        }
-        let pages = pages_now;
+        let (pages, pages_after) = (show(&opened, format), show(doc, format));
         assert_eq!(pages.len(), pages_after.len(), "{name}: the number of pages of a {format} file");
         for (page, (found, wanted)) in pages.iter().zip(&pages_after).enumerate() {
             let rest = changes(wanted, found);
             assert!(found == wanted, "{name}: page {page} of a {format} file: {rest:#}");
         }
     }
-    let fault = pages == Pages::OtherCount;
-    assert_eq!(other_counts > 0, fault, "{name}: the saved files have the right number of pages now");
     doc.restore_snapshot_native(undo).unwrap();
     assert_eq!(everything(doc.document()), before, "{name}: undo");
     assert!(doc.export_hwpx_native().unwrap() == file_before, "{name}: the file after an undo");

@@ -36,6 +36,10 @@ use rhwp::model::control::Control;
 use rhwp::model::paragraph::Paragraph;
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 /// 확장 조절 문자 하나가 문단 스트림에서 차지하는 UTF-16 code unit 수.
 const EXTENDED_CONTROL_UNITS: u32 = 8;
 
@@ -164,9 +168,10 @@ fn assert_line_membership_kept(before: &Before, after: &Paragraph, inserted: usi
     );
 }
 
+/// The saved file as another program reads it.
 fn reparse(doc: &HwpDocument) -> HwpDocument {
     let bytes = doc.export_hwp_with_adapter_snapshot().expect("HWP 저장");
-    HwpDocument::from_bytes(&bytes).expect("저장본 다시 열기")
+    HwpDocument::from_bytes(&another_program::without_our_part(bytes)).expect("저장본 다시 열기")
 }
 
 /// 저장본을 다시 열어 검사한다.

@@ -10,6 +10,10 @@ use rhwp::document_core::DocumentCore;
 use rhwp::model::control::Control;
 use serde_json::Value;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const BEFORE: &[u8] = include_bytes!("../fixtures/hancom_table_grow/grow3-before.hwpx");
 const AFTER: &[u8] = include_bytes!("../fixtures/hancom_table_grow/grow3-after.hwpx");
 const TEXT: &str = "가나다라마바사아자차카타파하가나다라마바사아자차카타파하";
@@ -64,7 +68,7 @@ fn overflowing_cell_text_saves_the_grown_table_height_and_keeps_cell_heights() {
         core.export_hwpx_native().unwrap(),
         core.export_hwp_with_adapter_snapshot().unwrap(),
     ] {
-        let reopened = DocumentCore::from_bytes(&saved).unwrap();
+        let reopened = DocumentCore::from_bytes(&another_program::without_our_part(saved)).unwrap();
         let (_, height, cells) = table(&reopened);
         assert!(
             height.abs_diff(hancom_height) <= 2,

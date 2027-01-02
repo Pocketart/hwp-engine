@@ -37,6 +37,10 @@ use rhwp::model::paragraph::LineSeg;
 use rhwp::renderer::render_tree::{RenderNode, RenderNodeType};
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const SAMPLE: &str = "samples/hwp-multi-001.hwp";
 const EMPTY: usize = 12;
 const CAPTION: usize = 13;
@@ -224,8 +228,8 @@ fn delete_across_a_page_break_keeps_the_page_break_before_the_table() {
         paras[42].source_line_seg_vertical_pos
     );
     assert_eq!(
-        doc.export_hwpx_native().unwrap(),
-        before.export_hwpx_native().unwrap()
+        another_program::all_other_parts(&doc.export_hwpx_native().unwrap()),
+        another_program::all_other_parts(&before.export_hwpx_native().unwrap())
     );
 }
 

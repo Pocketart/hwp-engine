@@ -53,6 +53,7 @@ mod print_job;
 pub use print_job::PrintJobContext;
 mod kept_positions;
 mod loaded_frame_restore;
+mod places_on_pages;
 mod table_reflow_owners;
 mod tac_host_rows;
 pub use canvas_metric_requests::{
@@ -267,6 +268,10 @@ pub(crate) struct RenderNormalizationState {
     pub(crate) overlay: Arc<RenderNormalizationOverlay>,
     pub(crate) kept_measures: crate::renderer::layout::KeptMeasures,
     pub(crate) edits: queries::section_edits::SectionEdits,
+    /// The sections where an edit of this session can have moved something. A new layout for other fonts is no edit.
+    pub(crate) edited: std::collections::BTreeSet<usize>,
+    /// The heights of rows that a snapshot had, for the next layout. See [`DocumentCore::kept_rows_of`].
+    pub(crate) rows_of_snapshot: Vec<Vec<crate::model::edited_layout::KeptRows>>,
     pub(crate) restarts: queries::section_restart::SectionRestarts,
 }
 
@@ -278,6 +283,10 @@ struct DocumentSnapshot {
     document: Arc<shared_snapshot::SharedDocument>,
     text_reflowed_tables: table_reflow_owners::TableReflowSnapshot,
     loaded_unreferenced_bin_data: BinDataRetention,
+    /// See `RenderNormalizationState::edited`.
+    edited: std::collections::BTreeSet<usize>,
+    /// See [`DocumentCore::kept_rows_of`].
+    rows: Vec<Vec<crate::model::edited_layout::KeptRows>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -168,7 +168,7 @@ async function writeCell(c) {
   await c.me.press('End')
   const text = await c.type('letter', scripts(!c.full).cell)
   c.change(typedAt(cell, text, true))
-  await c.keep('a cell of the form', { over: 'move the text below a table in a cell when this table grows. Both texts are at the same place' })
+  await c.keep('a cell of the form')
 }
 async function writeColumns(c) {
   const script = scripts(!c.full).exam
@@ -687,7 +687,8 @@ async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, ot
     const { start, top: now } = await me.find(before)
     covered = now - top < 60
     if (covered) c.cannot(COVERED)
-    await me.click(start.x + 20, start.y + (covered ? 40 : -26))
+    if (covered) await me.click(start.x + 20, start.y + 40)
+    else await clickAbove(me, start)
     await me.press('Home')
   } else if (count > 1) await caretAt(c, text, nth, count)
   else await caret(c, text)
@@ -703,6 +704,22 @@ async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, ot
   for (let i = 0; i < 2; i++) await c.step('undo', () => me.press('z', 'mod'), { limit: 60000 })
   for (let i = 0; i < 2; i++) await c.step('redo', () => me.press('z', 'mod', 'shift'), { limit: 60000 })
   await c.keep(`the paste of ${what}`, { empty: false, seen: !covered, over: inside && COVERED, cut: inside ? 'show all of a table of a full page in a cell. Its end is below the paper' : other && long && 'divide a table of three pages that comes from another document. Its end is below the paper', known: other ? [[FOREIGN, LOOSE], [NOTES, { ...LOOSE, letters: true }], [RAISED, { ...LOOSE, letters: true, raised: false }], [LATIN, { ...LOOSE, letters: true, raised: false, exact: false }]] : [] })
+}
+/** Clicks on the table above a text. There can be an empty space between them, and a click there puts the caret into the text. */
+async function clickAbove(me, { x, y }) {
+  const { y: top } = await me.view()
+  for (const more of [0, 250]) {
+    const from = await me.still()
+    if (more) await me.wheel(-more)
+    y += from - await me.still()
+    for (let up = 26; y - up > top + 20; up += 40) {
+      await me.click(x + 20, y - up)
+      await me.rest(100)
+      const { caret } = await me.marks()
+      if (caret && caret.y + caret.height / 2 < y - 15) return
+    }
+  }
+  throw new Error('There is no table above the text')
 }
 const LOOSE = { borders: false, sizes: false, places: false, fills: false }
 const LATIN = 'keep the exact size and the font of the Latin letters of a table that comes from another document'

@@ -327,6 +327,7 @@ parts! {
         // `goes_on_as` compares them.
         pages: Separate,
         stored_paragraph_boundary_carry: Each<InParagraph>,
+        text_moved_by_an_edit: Value,
         // `SharedLayout` has the lists that grow with the section.
         paragraph_fragment_content_bottoms: Separate,
         saved_empty_run: Each<Parts>,

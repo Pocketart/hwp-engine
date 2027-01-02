@@ -252,7 +252,7 @@ impl DocInfo {
 // ===========================================================================
 
 /// 파싱 완료 시점의 Section 봉인 — DocInfo 와 같은 계약, 다른 스트림·소유자.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SectionSeal {
     /// 봉인 시점 모델 상태(section_def + paragraphs)의 다이제스트.
     pub model_digest: [u8; 32],
@@ -265,6 +265,12 @@ pub struct SectionSeal {
     /// Every edit since the seal kept the place of all text, for example a text color. The saved
     /// layout stays valid, although `raw_stream` is gone. See `Section::layout_edited`.
     pub positions_kept: bool,
+    /// This section did not come from a HWP file before its first save, so it always uses the rules for a saved layout.
+    pub always_saved_rules: bool,
+    /// An edit before the save of this file moved text: see `edited_layout`. Then `positions_kept` is from before the save.
+    pub opened_after_edit: bool,
+    /// Only in a copy to save, and in an opened file.
+    pub state_of_screen: Option<super::edited_layout::StateOfScreen>,
 }
 
 /// Section 모델 상태의 다이제스트 — raw 캐시 필드는 전수 구조분해로 뺀다.
@@ -298,6 +304,14 @@ pub fn section_model_digest(section: &crate::model::document::Section) -> [u8; 3
 impl crate::model::document::Section {
     /// 파싱(+로드 픽스업) 완료 시점에 호출 — raw 캐시가 있으면 봉인한다.
     pub fn seal_raw_provenance(&mut self) {
+        if self.opened_after_edit() {
+            let digests = (self.raw_stream.as_ref())
+                .map(|raw| (section_model_digest(self), bytes_digest(raw)));
+            if let (Some(digests), Some(seal)) = (digests, &mut self.raw_provenance) {
+                (seal.model_digest, seal.raw_digest) = digests;
+            }
+            return;
+        }
         let from_viewtext = self
             .raw_provenance
             .as_ref()
@@ -312,16 +326,39 @@ impl crate::model::document::Section {
             from_viewtext,
             preserves_source_line_cache,
             positions_kept: false,
+            always_saved_rules: false,
+            opened_after_edit: false,
+            state_of_screen: None,
         });
     }
 
-    /// An edit of this session can have moved text of this loaded section.
+    /// An edit of this session, or one before the last save, can have moved text of this loaded section.
     pub fn layout_edited(&self) -> bool {
-        self.raw_stream.is_none()
-            && self
-                .raw_provenance
-                .as_ref()
-                .is_some_and(|seal| !seal.positions_kept)
+        self.raw_provenance.as_ref().is_some_and(|seal| {
+            (self.raw_stream.is_none() || seal.opened_after_edit)
+                && !seal.positions_kept
+                && !seal.always_saved_rules
+        })
+    }
+
+    /// A section of a HWP file. A copy to save can also have a seal only for the state of the screen.
+    pub(crate) fn has_digest_of_its_file(&self) -> bool {
+        (self.raw_provenance.as_ref()).is_some_and(|seal| seal.raw_digest != [0; 32])
+    }
+
+    /// An edit that moves text ends the rules for a saved layout in this section.
+    pub(crate) fn saved_rules_can_end(&self) -> bool {
+        (self.raw_provenance.as_ref()).is_some_and(|seal| !seal.always_saved_rules)
+    }
+
+    /// The layout of this section was an edited one when its file was saved.
+    pub fn opened_after_edit(&self) -> bool {
+        (self.raw_provenance.as_ref()).is_some_and(|seal| seal.opened_after_edit)
+    }
+
+    /// As `opened_after_edit`, and the screen did not use the rules for a saved layout.
+    pub(crate) fn opened_without_saved_rules(&self) -> bool {
+        self.opened_after_edit() && self.layout_edited()
     }
 
     /// 저장 시점 검증 — DocInfo 쪽과 동일 계약(봉인 없는 raw 는 종전대로 허용).
@@ -494,7 +531,8 @@ impl crate::model::document::Document {
             self.sections.iter_mut().zip(source_line_caches)
         {
             section.seal_raw_provenance();
-            if let Some(seal) = &mut section.raw_provenance {
+            let sealed = section.raw_provenance.as_mut();
+            if let Some(seal) = sealed.filter(|seal| !seal.opened_after_edit) {
                 seal.preserves_source_line_cache = preserves_source_line_cache;
             }
         }

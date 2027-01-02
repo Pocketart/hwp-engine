@@ -11,6 +11,7 @@ pub mod control;
 pub mod cross_reference;
 pub mod document;
 pub(crate) mod document_compatibility;
+pub(crate) mod edited_layout;
 pub mod event;
 pub mod first_version_margins;
 pub mod footnote;
@@ -41,6 +42,7 @@ pub mod table;
 pub(crate) mod table_row_grid;
 pub mod text_clip;
 pub mod text_paint;
+pub(crate) mod walk;
 
 /// HWP 내부 단위 (1/7200 인치, 부호 없음)
 pub type HwpUnit = u32;

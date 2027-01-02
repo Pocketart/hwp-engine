@@ -7,6 +7,10 @@ use rhwp::model::control::Control;
 use rhwp::wasm_api::HwpDocument;
 use rhwp::DocumentCore;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 fn open(path: &str) -> DocumentCore {
     DocumentCore::from_bytes(&std::fs::read(path).unwrap()).unwrap()
 }
@@ -169,7 +173,8 @@ fn the_kept_copy_has_the_new_numbers_of_later_paragraphs() {
         .unwrap();
     doc.apply_para_format_native(2, next, &format).unwrap();
     // A format turns the rules for the saved layout off, and these sections then need no copy.
-    let saved = doc.export_hwp_with_adapter_snapshot().unwrap();
+    // Our own part of the file keeps this, so the test reads the file as another program does.
+    let saved = another_program::without_our_part(doc.export_hwp_with_adapter_snapshot().unwrap());
     let mut doc = HwpDocument::from_bytes(&saved).unwrap();
     // The first edit makes the full copy again. The next one makes only a part.
     doc.split_paragraph_native(1, first, 1, None).unwrap();

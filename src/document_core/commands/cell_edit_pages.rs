@@ -110,7 +110,7 @@ impl DocumentCore {
     ) -> Option<CellEditPages> {
         let section = self.document.sections.get(section_idx)?;
         // A section that is not from a file has the same rules always.
-        let saved_rules = section.raw_provenance.is_some()
+        let saved_rules = section.saved_rules_can_end()
             && (self.render_normalization.edits.get(section_idx))
                 .is_none_or(|known| known.saved_rules);
         if saved_rules || section.raw_stream.is_some() || text.chars().any(char::is_control) {
@@ -259,6 +259,7 @@ impl DocumentCore {
                 None => {}
             }
         }
+        self.render_normalization.edited.insert(section_idx);
         self.mark_paragraph_dirty(section_idx, para_idx);
         self.forget_kept_positions(section_idx);
         self.render_normalization

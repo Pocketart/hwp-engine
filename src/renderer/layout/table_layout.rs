@@ -2285,6 +2285,23 @@ pub(crate) enum CellUnitLineAnchor {
     InsideAnOpenLine,
 }
 
+/// The tables of a paragraph that take room. A table behind or in front of the text takes none beside another table, for
+/// example the box of a seal beside a form.
+fn tables_with_room(controls: &[Control]) -> Vec<&crate::model::table::Table> {
+    let tables = || {
+        controls.iter().filter_map(|control| match control {
+            Control::Table(table) => Some(&**table),
+            _ => None,
+        })
+    };
+    let overlay = crate::renderer::float_placement::nested_table_is_overlay;
+    let mut found: Vec<_> = tables().filter(|table| !overlay(table)).collect();
+    if found.is_empty() {
+        found = tables().collect();
+    }
+    found
+}
+
 #[derive(Debug, Clone)]
 struct NestedTableUnitCut {
     start_cut: RowCut,
@@ -15249,7 +15266,10 @@ content_cell_y + pad_top + match cell.vertical_align {
         }
         // 호스트 편집은 자식 표 안의 줄 소속을 바꾸지 않는다. 같은 칸별 컷을
         // 사용해야 편집 조판과 저장본이 같은 유닛으로 자식 내용을 나눌 수 있다.
-        if profile.session_edited() {
+        // A table that is higher than the page must divide also with the lines of an edit.
+        let page = self.current_body_area.get().3;
+        let must_divide = page > 0.0 && self.calc_nested_table_height(nt, styles) > page;
+        if profile.session_edited() && !must_divide {
             let normalization = self.render_normalization.borrow();
             if nt
                 .cells
@@ -15275,7 +15295,22 @@ content_cell_y + pad_top + match cell.vertical_align {
             // 높이는 resolve_row_heights가 행들에 나누어 반영한 값을 유지한다.
             let row_cells = Self::row_cut_cell_order(nt, ri);
             if row_cells.is_empty() {
-                return None;
+                if !must_divide {
+                    return None;
+                }
+                // All cells of this row are merged with the next rows. The row has no lines of its own, so it is one part.
+                out.push(NestedRowFragment {
+                    row: ri,
+                    cut: NestedTableUnitCut {
+                        start_cut: Vec::new(),
+                        end_cut: Vec::new(),
+                        terminal: true,
+                    },
+                    height: *rh + if ri + 1 < nrow { ncs } else { 0.0 },
+                    hard_break_before: false,
+                    stored_frame_break_before: false,
+                });
+                continue;
             }
             let row_units: Vec<std::sync::Arc<Vec<CellUnit>>> = row_cells
                 .iter()
@@ -19635,13 +19670,7 @@ content_cell_y + pad_top + match cell.vertical_align {
             // pageBreak CELL·NONE 모두 다음 쪽으로 통째, 같은 표의 자리차지 판은 행 사이에서
             // 나뉜다. 행 유닛 분해는 자리차지 표(70833 조문대비표의 안쪽 RowBreak 표 등)만.
             if has_separate_table_units && p.text.trim().is_empty() {
-                let nested_tables: Vec<&crate::model::table::Table> = source_controls
-                    .iter()
-                    .filter_map(|c| match c {
-                        Control::Table(t) => Some(t.as_ref()),
-                        _ => None,
-                    })
-                    .collect();
+                let nested_tables = tables_with_room(source_controls);
                 if nested_tables.len() == 1
                     && !nested_tables[0].common.treat_as_char
                     && nested_tables[0].row_count >= 2
@@ -20968,10 +20997,10 @@ content_cell_y + pad_top + match cell.vertical_align {
                         nested_h + 4.0
                     };
                     if target_h > 0.5 {
-                        let mut fragment_heights: Vec<NestedFlowFragment> = source_controls
-                            .iter()
-                            .filter_map(|ctrl| {
-                                if let Control::Table(t) = ctrl {
+                        let mut fragment_heights: Vec<NestedFlowFragment> =
+                            tables_with_room(source_controls)
+                                .into_iter()
+                                .flat_map(|t| {
                                     let mut fragments =
                                         self.nested_table_mixed_fragment_heights(t, styles);
                                     if (self.profile.get().hwp5_stored_pagination_layout()
@@ -21004,23 +21033,11 @@ content_cell_y + pad_top + match cell.vertical_align {
                                             };
                                         }
                                     }
-                                    Some(fragments)
-                                } else {
-                                    None
-                                }
-                            })
-                            .flatten()
-                            .collect();
-                        let row_fragments = if fragment_heights.is_empty() {
-                            match source_controls
-                                .iter()
-                                .filter_map(|ctrl| match ctrl {
-                                    Control::Table(t) => Some(t.as_ref()),
-                                    _ => None,
+                                    fragments
                                 })
-                                .collect::<Vec<_>>()
-                                .as_slice()
-                            {
+                                .collect();
+                        let row_fragments = if fragment_heights.is_empty() {
+                            match tables_with_room(source_controls).as_slice() {
                                 [nt] => self.text_host_nested_row_fragments(
                                     nt,
                                     styles,

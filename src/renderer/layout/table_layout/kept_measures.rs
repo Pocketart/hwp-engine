@@ -581,6 +581,7 @@ impl Digest<'_> {
             raw_table_record_extra,
             layout_page_break_cache: _,
             rows_version,
+            height_before_edits: _,
         } = table;
         let mut hasher = Fold::new();
         let h = &mut hasher;

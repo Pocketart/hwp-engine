@@ -16,6 +16,46 @@ pub(super) struct CellFrameWriteback {
     pub(super) uncharged_hosts: BTreeSet<usize>,
     pub(super) generated_host_lines: Vec<(usize, usize)>,
     pub(super) preserved_frames: Vec<((usize, usize), (usize, usize))>,
+    /// The cell is whole on one page now.
+    pub(super) no_parts: bool,
+}
+
+impl CellFrameWriteback {
+    /// The cell had a page start in the opened file, and it is whole on one page now.
+    pub(super) fn without_parts(
+        section_idx: usize,
+        para_idx: usize,
+        control_idx: usize,
+        cell_idx: usize,
+    ) -> Self {
+        Self {
+            section_idx,
+            para_idx,
+            control_idx,
+            cell_idx,
+            keep_source_before: 0,
+            nested_frames: Vec::new(),
+            resets: Vec::new(),
+            uncharged_hosts: BTreeSet::new(),
+            generated_host_lines: Vec::new(),
+            preserved_frames: Vec::new(),
+            no_parts: true,
+        }
+    }
+}
+
+/// A line of the cell is higher than the line before it. So the saved cell continues on a next page there.
+pub(super) fn cell_has_page_start(cell: &Cell) -> bool {
+    let mut lines = cell.paragraphs.iter().flat_map(|para| &para.line_segs);
+    let mut previous = lines.next().map_or(0, |line| line.vertical_pos);
+    lines.any(|line| std::mem::replace(&mut previous, line.vertical_pos) > line.vertical_pos)
+}
+
+/// The lowest end of a line in the cell.
+pub(super) fn end_of_lines(cell: &Cell) -> i32 {
+    let lines = cell.paragraphs.iter().flat_map(|para| &para.line_segs);
+    let ends = lines.map(|line| line.vertical_pos.saturating_add(line.line_height));
+    ends.max().unwrap_or(0)
 }
 
 pub(super) fn write_reflowed_nested_source_frames(

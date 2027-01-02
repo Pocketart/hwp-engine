@@ -11,6 +11,10 @@ use rhwp::model::control::{AutoNumberType, Control, FieldType};
 use rhwp::model::paragraph::Paragraph;
 use rhwp::wasm_api::HwpDocument;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 const FILE_NAME: &str = "보고서.hwp";
 
 fn reopen_native(doc: &HwpDocument) -> HwpDocument {
@@ -186,7 +190,7 @@ fn header_without_fields_keeps_the_live_ir_path() {
     let native = doc.export_hwp_native().expect("native HWP 저장");
     let live = rhwp::serialize_document(doc.document()).expect("live IR 직렬화");
     assert!(
-        native == live,
+        another_program::all_other_parts(&native) == another_program::all_other_parts(&live),
         "필드가 없으면 저장 바이트가 live IR 직렬화와 같아야 한다"
     );
 

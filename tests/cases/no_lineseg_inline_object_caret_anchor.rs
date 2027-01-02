@@ -10,6 +10,16 @@ use serde_json::Value;
 
 const PNG: &[u8] = include_bytes!("../../assets/logo/logo-16.png");
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
+/// Our own part of the file has the lines of the screen. Another program reads a file without lines.
+fn opened_by_another_program(core: &DocumentCore) -> DocumentCore {
+    let file = another_program::without_our_part(core.export_hwpx_native().unwrap());
+    DocumentCore::from_bytes(&file).unwrap()
+}
+
 fn runs(core: &DocumentCore) -> Vec<(String, u64, f64)> {
     let layout: Value =
         serde_json::from_str(&core.get_page_text_layout_native(0).unwrap()).unwrap();
@@ -65,7 +75,7 @@ fn document(text: &str) -> DocumentCore {
 #[test]
 fn empty_inline_picture_paragraph_keeps_end_anchor_after_hwpx_without_line_cache() {
     let core = document("");
-    let reopened = DocumentCore::from_bytes(&core.export_hwpx_native().unwrap()).unwrap();
+    let reopened = opened_by_another_program(&core);
     // 편집으로 계산한 줄 캐시는 HWPX에 쓰지 않으므로 다시 연 문단은 저장 줄이 없다.
     assert!(reopened.document().sections[0].paragraphs[0]
         .line_segs
@@ -82,7 +92,7 @@ fn empty_inline_picture_paragraph_keeps_end_anchor_after_hwpx_without_line_cache
 #[test]
 fn text_after_inline_picture_keeps_stored_line_char_start_without_line_cache() {
     let core = document("가나");
-    let reopened = DocumentCore::from_bytes(&core.export_hwpx_native().unwrap()).unwrap();
+    let reopened = opened_by_another_program(&core);
     assert!(reopened.document().sections[0].paragraphs[0]
         .line_segs
         .is_empty());
@@ -121,7 +131,7 @@ fn wrapped_object_only_last_row_keeps_the_paragraph_end_style_and_anchor() {
         r#"{"treatAsChar":true}"#,
     )
     .unwrap();
-    let mut reopened = DocumentCore::from_bytes(&core.export_hwpx_native().unwrap()).unwrap();
+    let mut reopened = opened_by_another_program(&core);
     assert!(reopened.document().sections[0].paragraphs[0]
         .line_segs
         .is_empty());

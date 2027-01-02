@@ -21,6 +21,10 @@ use rhwp::model::shape::{RectangleShape, ShapeObject, TextBox};
 use rhwp::model::table::{Table, VerticalAlign};
 use serde_json::Value;
 
+mod another_program {
+    include!("../common/another_program.rs");
+}
+
 type Path = Vec<(usize, usize, usize)>;
 
 fn json(s: &str) -> Value {
@@ -917,7 +921,8 @@ fn structure_edits_resize_every_table_on_the_path() {
         for depth in 1..=3 {
             let name = format!("depth {depth}, outer tac {outer_tac}");
             let (doc, para, tables) = nested_in(depth, outer_tac);
-            let mut doc = reopened(&doc.export_hwp_native().unwrap());
+            let file = another_program::without_our_part(doc.export_hwp_native().unwrap());
+            let mut doc = reopened(&file);
             as_stored_lines(&mut doc, para, &tables);
             if !outer_tac {
                 below_block_table(&mut doc, para);
@@ -991,7 +996,8 @@ fn structure_edits_resize_every_table_on_the_path() {
 
             // 줄을 지우면 줄어든다: 한컴과 같이 바깥 표들도 같은 양만큼.
             let (doc, para, tables) = nested_in(depth, outer_tac);
-            let mut doc = reopened(&doc.export_hwp_native().unwrap());
+            let file = another_program::without_our_part(doc.export_hwp_native().unwrap());
+            let mut doc = reopened(&file);
             as_stored_lines(&mut doc, para, &tables);
             if !outer_tac {
                 below_block_table(&mut doc, para);

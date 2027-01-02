@@ -202,6 +202,153 @@ pub(super) fn repair(
     }
 }
 
+/// If the line of an object covers the paragraph after it, also if that paragraph is not at the top of a new page.
+fn object_covers_next(pair: &[Paragraph]) -> bool {
+    let lines = [&pair[0].line_segs, &pair[1].line_segs];
+    let (Some(first), Some(line), Some(next)) =
+        (lines[0].first(), lines[0].last(), lines[1].first())
+    else {
+        return false;
+    };
+    pair[0]
+        .controls
+        .iter()
+        .any(Control::is_treat_as_char_object)
+        && pair[1].cell_vpos_reset != Some(true)
+        && !next.is_first_line_of_page()
+        && next.vertical_pos > first.vertical_pos
+        && line.line_spacing >= 0
+        && next.vertical_pos + next.line_height / 2 < line.vertical_pos + line.line_height
+}
+
+/// A line that is lower than its table by more than this has an old height. The programs that write these files round each
+/// height, so a smaller difference says nothing.
+const OLD_LINE_HU: i64 = 600;
+
+/// The line of a table in the text gets the height of the table, if the file has an old height of it. Hancom's program always
+/// saves the height of the table as the height of its line. Returns true if a line is higher now.
+fn give_line_its_table(para: &mut Paragraph) -> bool {
+    let mut grew = false;
+    for index in 0..para.controls.len() {
+        let line = control_line_seg_index(para, index);
+        let Some(line) = line.and_then(|line| para.line_segs.get_mut(line)) else {
+            continue;
+        };
+        let Control::Table(table) = &para.controls[index] else {
+            continue;
+        };
+        // The layout gives a line that this engine made its height.
+        let made_here = line.tag & LineSeg::TAG_IMPLEMENTATION_PROPERTY != 0;
+        if !table.common.treat_as_char || line.line_height <= 0 || made_here {
+            continue;
+        }
+        let margins = i64::from(table.outer_margin_top) + i64::from(table.outer_margin_bottom);
+        let missing = i64::from(table.common.height) + margins - i64::from(line.line_height);
+        let Ok(missing) = i32::try_from(missing) else {
+            continue;
+        };
+        if i64::from(missing) <= OLD_LINE_HU {
+            continue;
+        }
+        line.line_height = line.line_height.saturating_add(missing);
+        line.text_height = line.text_height.saturating_add(missing);
+        line.baseline_distance = line.baseline_distance.saturating_add(missing);
+        for next in line_after(para, index) {
+            next.vertical_pos = next.vertical_pos.saturating_add(missing);
+        }
+        grew = true;
+    }
+    grew
+}
+
+/// The lines of a paragraph below the line of one of its objects.
+fn line_after(para: &mut Paragraph, control: usize) -> impl Iterator<Item = &mut LineSeg> {
+    let line = control_line_seg_index(para, control);
+    let first = line.map_or(para.line_segs.len(), |line| line + 1);
+    para.line_segs.iter_mut().skip(first)
+}
+
+/// The text of a cell is below each object that is in a line above it. An editor can write a new table into a cell, or more
+/// text into a cell of a table in a cell, and leave the old places of the text below it in the file. Hancom's program places
+/// this text again when it opens the file.
+pub(super) fn move_text_below_objects(
+    document: &mut crate::model::document::Document,
+    styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+    dpi: f64,
+) -> Result<(), crate::error::HwpError> {
+    use crate::model::identity::walk::{walk, Node};
+    /// Returns true if the text of a cell moved. Then the table gets its new height.
+    fn place(
+        table: &mut crate::model::table::Table,
+        styles: &crate::renderer::style_resolver::ResolvedStyleSet,
+        dpi: f64,
+        hwp3: bool,
+    ) -> bool {
+        let mut moved = false;
+        for cell in &mut table.cells {
+            for para in 0..cell.paragraphs.len() {
+                // The height of a table is the height of its own cells, so the innermost table comes first.
+                for control in &mut cell.paragraphs[para].controls {
+                    if let Control::Table(inner) = control {
+                        moved |= place(inner, styles, dpi, hwp3);
+                    }
+                }
+                let grew = give_line_its_table(&mut cell.paragraphs[para]);
+                let covers = (cell.paragraphs.get(para..para + 2)).is_some_and(object_covers_next);
+                if grew || covers {
+                    moved = true;
+                    super::super::text_editing::recalculate_cell_paragraph_vpos(
+                        &mut cell.paragraphs,
+                        para,
+                        None,
+                        styles,
+                        dpi,
+                        hwp3,
+                    );
+                }
+            }
+        }
+        if moved && !table.common.size_protect {
+            crate::document_core::html_table_width::reserve_content_heights(table, styles, dpi);
+        }
+        moved
+    }
+    let hwp3 = document.layout_profile().hwp3_layout();
+    for section in &mut document.sections {
+        for para in 0..section.paragraphs.len() {
+            if section.paragraphs[para].controls.is_empty() {
+                continue;
+            }
+            let mut moved = false;
+            walk(
+                std::slice::from_mut(&mut section.paragraphs[para]),
+                |node| {
+                    if let Node::Control(Control::Table(table)) = node {
+                        moved |= place(table, styles, dpi, hwp3);
+                    }
+                    Ok(())
+                },
+            )?;
+            // The line in the body gets the new height too. A table that is now too high for the rest of the page goes to
+            // the next page.
+            let end = crate::renderer::composer::paragraph_flow_end(&section.paragraphs[para]);
+            if moved && give_line_its_table(&mut section.paragraphs[para]) {
+                let new_end =
+                    crate::renderer::composer::paragraph_flow_end(&section.paragraphs[para]);
+                if let (Some(old), Some(new)) = (end, new_end) {
+                    crate::document_core::tac_host_rows::shift_following(
+                        &mut section.paragraphs,
+                        para + 1,
+                        end,
+                        new - old,
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// 이전 rhwp 저장본에서 그림자 몫이 빠진 셀의 줄을 같은 셀 상자에서 다시 짠다.
 pub(super) fn repair_legacy_cell_shape_ladders(
     document: &mut crate::model::document::Document,

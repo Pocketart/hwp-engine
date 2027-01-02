@@ -33,6 +33,7 @@
 use crate::document_core::table_reflow_owners::TableReflowSnapshot;
 use crate::document_core::DocumentCore;
 use crate::error::HwpError;
+use crate::model::edited_layout::KeptRows;
 use crate::model::event::DocumentEvent;
 use crate::model::paragraph::{LineSeg, Paragraph};
 use crate::model::raw_provenance::SectionSeal;
@@ -73,6 +74,10 @@ pub struct DeleteFragment {
     /// Renderer provenance projected to logical paths before paragraph clones
     /// replace their live Box identities.
     pub(crate) text_reflowed_table_paths: TableReflowSnapshot,
+    /// The section had an edit before.
+    edited: bool,
+    /// The heights of its rows then.
+    rows: Vec<KeptRows>,
 }
 
 impl DocumentCore {
@@ -132,6 +137,8 @@ impl DocumentCore {
                 self.document.doc_properties.caret_para_id,
             ),
             text_reflowed_table_paths,
+            edited: self.render_normalization.edited.contains(&section_idx),
+            rows: self.kept_rows_of(section_idx),
         };
 
         let id = self.next_fragment_id;
@@ -218,7 +225,18 @@ impl DocumentCore {
         // 여기서 recalculate_section_vpos 를 다시 돌리지 않는다 — 원본 캐시 좌표가
         // 이미 조각으로 복원됐으므로 재계산은 오히려 바이트를 어긋나게 한다.
         self.count_objects(frag.section_idx);
+        let rows = |section| match section == frag.section_idx {
+            true => frag.rows.clone(),
+            false => self.kept_rows_of(section),
+        };
+        let rows = (0..self.document.sections.len()).map(rows).collect();
+        self.render_normalization.rows_of_snapshot = rows;
+        self.restores_snapshot = true;
         self.rebuild_derived_state();
+        self.restores_snapshot = false;
+        if !frag.edited {
+            self.render_normalization.edited.remove(&frag.section_idx);
+        }
 
         // 성공한 경우에만 조각을 소비한다. 앞선 전제 오류에서는 저장소 항목을
         // 보존해 CommandHistory 가 동일 ID로 재시도하거나 명시적으로 discard 할 수 있다.

@@ -300,6 +300,7 @@ impl DocumentCore {
 
     /// The sections that need `fit_columns` after their next layout. The first layout of a document keeps the
     /// lines of its file. After an edit, or if the file has no lines, a paragraph can be in a column of another width.
+    /// The edit can also be one before the save of this file.
     pub(crate) fn sections_to_fit(&self) -> Vec<usize> {
         if self.first_layout_waits() {
             return Vec::new();
@@ -315,7 +316,9 @@ impl DocumentCore {
                 let edited = self.dirty_sections.get(*index) == Some(&true)
                     && (self.pagination.get(*index)).is_some_and(|result| !result.pages.is_empty());
                 section.paragraphs.iter().any(differ)
-                    && (edited || !section.paragraphs.iter().any(has_saved_lines))
+                    && (edited
+                        || section.opened_after_edit()
+                        || !section.paragraphs.iter().any(has_saved_lines))
             })
             .map(|(index, _)| index)
             .collect()

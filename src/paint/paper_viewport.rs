@@ -268,7 +268,13 @@ impl PagePaintContext {
                     // 위끝에 걸친 중첩 표 테두리가 clip 밖으로 밀려 잘린다(#8986, 36325899 2쪽 —
                     // 한컴 PDF 는 clip 과 선이 같은 좌표). 칸 본문 글자는 논리 프레임에 남으므로
                     // 두 프레임의 합을 쓰고, 옮긴 괘선이 없는 칸 clip 은 그대로 둔다.
-                    if moved && *clip_kind == crate::paint::layer_tree::ClipKind::TableCell {
+                    if moved
+                        && matches!(
+                            clip_kind,
+                            crate::paint::layer_tree::ClipKind::TableCell
+                                | crate::paint::layer_tree::ClipKind::CellPart
+                        )
+                    {
                         let left = clip.x.min(clip.x * sx);
                         let top = clip.y.min(clip.y * sy);
                         let right = (clip.x + clip.width).max((clip.x + clip.width) * sx);

@@ -2021,8 +2021,13 @@ export class CanvasKitLayerRenderer {
     }
     if ((node.kind === 'clipRect' || node.kind === 'clipPath')) {
       if (!this.currentClipEnabled && node.kind !== 'clipPath') {
-        this.renderNode(canvas, node.child, profile, replayPlane, activeLayer);
-        return;
+        if (node.clipKind !== 'cellPart') {
+          this.renderNode(canvas, node.child, profile, replayPlane, activeLayer);
+          return;
+        }
+        // The lines above this part of the cell are on the page before. All other text outside of the cell stays visible.
+        const { x, y, width } = node.clip, far = 100_000;
+        node = { ...node, clip: { x: x - far, y, width: width + 2 * far, height: far } };
       }
       this.renderClipNode(canvas, node, profile, replayPlane, activeLayer);
       return;

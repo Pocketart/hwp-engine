@@ -1996,18 +1996,26 @@ impl WebCanvasRenderer {
                 self.render_layer_node(child, active_layer);
                 self.ctx.restore();
             }
-            LayerNodeKind::ClipRect { clip, child, .. } => {
-                if !self.layer_clip_enabled {
+            LayerNodeKind::ClipRect {
+                clip,
+                child,
+                clip_kind,
+            } => {
+                let clip = if self.layer_clip_enabled {
+                    *clip
+                } else if let Some(clip) = clip_kind.without_option(*clip) {
+                    clip
+                } else {
                     self.render_layer_node(child, active_layer);
                     return;
-                }
+                };
                 let clip = if self.print_device_clip {
                     self.ctx
                         .get_transform()
                         .ok()
                         .and_then(|matrix| {
                             crate::paint::device_clip::rectangle(
-                                *clip,
+                                clip,
                                 [
                                     matrix.a(),
                                     matrix.b(),
@@ -2018,9 +2026,9 @@ impl WebCanvasRenderer {
                                 ],
                             )
                         })
-                        .unwrap_or(*clip)
+                        .unwrap_or(clip)
                 } else {
-                    *clip
+                    clip
                 };
                 self.ctx.save();
                 self.ctx.begin_path();

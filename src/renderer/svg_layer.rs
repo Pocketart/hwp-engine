@@ -278,13 +278,17 @@ impl SvgLayerRenderer {
                 child,
                 clip_kind,
             } => {
-                if !self.clip_enabled {
+                let clip = if self.clip_enabled {
+                    *clip
+                } else if let Some(clip) = clip_kind.without_option(*clip) {
+                    clip
+                } else {
                     return self.render_node(child, active_layer, plane, spans);
-                }
+                };
                 let node_id = self.node_id(node);
                 let prefix = match clip_kind {
                     ClipKind::Body => "body",
-                    ClipKind::TableCell => "cell",
+                    ClipKind::TableCell | ClipKind::CellPart => "cell",
                     ClipKind::TextBox => "textbox",
                     ClipKind::Generic => "generic",
                     ClipKind::PrintBitmapFill => "print-bitmap-fill",
@@ -295,7 +299,7 @@ impl SvgLayerRenderer {
                 } else {
                     format!("{prefix}-clip-{node_id}")
                 };
-                self.renderer.begin_layer_clip(*clip, &clip_id);
+                self.renderer.begin_layer_clip(clip, &clip_id);
                 self.render_node(child, active_layer, plane, spans)?;
                 self.renderer.end_layer_clip();
             }

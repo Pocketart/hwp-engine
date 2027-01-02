@@ -7,7 +7,8 @@
 // macOS gives each new picture of the window with the time at which the screen shows it, up to 120 times in a second. The time of a key
 // is from the moment before it goes to the program, to the first picture with a change that is wider than the caret. The time of Return is
 // that to the first change that is higher than a line, because the caret goes to another line and the text below moves. At the end of a
-// text, a caret that is off in this moment only appears on the next line. So a change below the last one counts too.
+// text, a caret that is off in this moment only appears on the next line. So a change below the last one counts too. If Return divides a
+// text at the start of a line, only the line above changes. So each change counts for a Return that follows no other key.
 // The terminal needs the permissions "Accessibility" and "Screen Recording". Keys go only to this process. It stops with the word
 // NOT IN FRONT when a window of another program comes to the front.
 import AppKit
@@ -114,12 +115,12 @@ final class Reader: NSObject, SCStreamOutput, SCStreamDelegate {
         return list.filter { $0.at > since && (small || $0.box.width > caret) }
     }
     /// The change that shows the result of a key.
-    func answer(to pressed: Double, returns: Bool) -> Change? {
+    func answer(to pressed: Double, returns: Bool, alone: Bool = false) -> Change? {
         if !returns { return changes(since: pressed).first }
         objc_sync_enter(self)
         defer { objc_sync_exit(self) }
         let line = list.last { $0.at <= pressed }?.box.maxY ?? .infinity
-        return list.first { $0.at > pressed && ($0.box.height > self.line || $0.box.minY > line) }
+        return list.first { $0.at > pressed && ($0.box.height > self.line || $0.box.minY > line || alone && $0.box.width > caret) }
     }
     /// The lines with a color in the last picture, for example the texts that a search found. Each one has its box in points.
     func lines(of color: [Int]) -> [CGRect] {
@@ -223,7 +224,7 @@ final class Program {
         }
         rest()
         let changes = reader.changes(since: start)
-        let times = zip(keys, pressed).map { key, at in reader.answer(to: at, returns: key.returns).map { $0.at - at } as Any? ?? NSNull() }
+        let times = zip(keys, pressed).map { key, at in reader.answer(to: at, returns: key.returns, alone: each == nil).map { $0.at - at } as Any? ?? NSNull() }
         let box = changes.last?.box ?? .zero
         let pauses = zip(pressed.dropFirst(), pressed).map { $0 - $1 }.enumerated().filter { !waited.contains($0.offset + 1) }.map(\.element)
         return ["times": times, "sent": [Double(pauses.count), pauses.reduce(0, +), pauses.max() ?? 0], "processor": processor(pid) - used, "box": [box.minX, box.minY, box.width, box.height]]

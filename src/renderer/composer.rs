@@ -37,8 +37,8 @@ pub(crate) use inline_table_frame::{
     reflow_inline_table_heights, reflow_inline_table_heights_with_storage,
 };
 pub(crate) use nested_table_frames::{
-    recompose_cell_lines_with_nested_tables, recompose_cell_lines_with_nested_tables_with_storage,
-    table_cells_have_no_stored_lines,
+    compose_cell_paragraph_with_storage, recompose_cell_lines_with_nested_tables,
+    recompose_cell_lines_with_nested_tables_with_storage, table_cells_have_no_stored_lines,
 };
 pub(crate) use vertical_cell_lines::compose_vertical_cell_lines;
 mod inline_frame_admission;

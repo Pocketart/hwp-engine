@@ -122,6 +122,10 @@ impl LayoutEngine {
         table: &Table,
         row: usize,
     ) -> Option<SavedZeroOriginWitness> {
+        let rows = self.table_row_index_cache.lookup(table);
+        if rows.is_some_and(|rows| !rows.has_two_lines_at_zero(row)) {
+            return None;
+        }
         let mut found = None;
         for cell in table
             .cells

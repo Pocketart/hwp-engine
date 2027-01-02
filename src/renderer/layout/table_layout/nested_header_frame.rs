@@ -1,9 +1,9 @@
 //! 중첩 표 이어받기의 반복 제목행을 같은 높이로 예약하고 배치한다.
 
 use crate::model::control::Control;
-use crate::model::table::Table;
+use crate::model::table::{Cell, Table};
 
-use super::{LayoutEngine, NestedTableCut, NestedTableSplit, ResolvedStyleSet};
+use super::{CellUnit, LayoutEngine, NestedTableCut, NestedTableSplit, ResolvedStyleSet};
 
 pub(in crate::renderer::layout) struct NestedHeaderFrame {
     pub(in crate::renderer::layout) rows: Vec<usize>,
@@ -54,26 +54,23 @@ impl LayoutEngine {
         self.nested_header_frame(table, start_row, &heights).height
     }
 
-    /// 행 원자로 투영한 자식도 새 조각의 제목행 공간을 소비한다.
-    pub(super) fn atomic_nested_header_reservation(
+    /// A child table that is placed by its rows also needs the space of its header in a new fragment.
+    /// `found` gets the first unit of each table in `range` with a header above it, and the height of the header.
+    pub(super) fn header_heights(
         &self,
-        cell: &crate::model::table::Cell,
-        table: &Table,
+        cell: &Cell,
+        units: &[CellUnit],
         styles: &ResolvedStyleSet,
-        start: usize,
-        end: usize,
+        range: std::ops::Range<usize>,
+        mut found: impl FnMut(usize, f64),
     ) -> f64 {
-        let units = self.cell_units(cell, table, styles);
+        crate::diagnostics::perf_counters::MIXED_NESTED_UNITS_SCANNED
+            .fetch_add(range.len() as u64, std::sync::atomic::Ordering::Relaxed);
         let mut previous = None;
         let mut height = 0.0;
-        for unit in units.iter().take(end).skip(start) {
-            // 실제 자식 컷을 가진 유닛의 제목행은 continuation 높이와
-            // 자식 RowCut 상자에서 이미 예약한다. 행 원자의 추가 예약과
-            // 중복하면 내용 컷이 실제 프레임보다 먼저 끝난다.
-            if unit.nested_table_fragment.is_some() {
-                continue;
-            }
-            if previous == Some(unit.para_idx) {
+        for (index, unit) in units.iter().enumerate().take(range.end).skip(range.start) {
+            // A unit with a cut of its child has the header in its own height.
+            if unit.nested_table_fragment.is_some() || previous == Some(unit.para_idx) {
                 continue;
             }
             previous = Some(unit.para_idx);
@@ -86,7 +83,11 @@ impl LayoutEngine {
                     _ => None,
                 })
             }) {
-                height += self.resolved_nested_header_height(child, row, styles);
+                let header = self.resolved_nested_header_height(child, row, styles);
+                if header != 0.0 {
+                    found(index, header);
+                }
+                height += header;
             }
         }
         height
@@ -125,8 +126,7 @@ impl LayoutEngine {
                     units.len()
                 }
                 .clamp(start, units.len());
-                let mut cell_height =
-                    self.atomic_nested_header_reservation(cell, table, styles, start, end);
+                let mut cell_height = self.repeated_header_heights(cell, table, styles, start, end);
                 let mut previous = None;
                 for unit in units.iter().take(end).skip(start) {
                     if !unit.mixed_nested_recursive || previous == Some(unit.para_idx) {

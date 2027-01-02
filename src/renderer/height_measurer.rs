@@ -4578,6 +4578,44 @@ let body_height=match nested_body_heights
         }
     }
 
+    /// The lines of a paragraph that fills the width of its cell, as on the page.
+    fn compose_cell_paragraph<S: crate::storage::Storage>(
+        &self,
+        cell: &crate::model::table::Cell,
+        paragraph: &Paragraph,
+        width: f64,
+        styles: &ResolvedStyleSet,
+        depth: usize,
+        storage: &S,
+    ) -> Result<std::sync::Arc<super::composer::ComposedParagraph>, S::Error> {
+        super::composer::compose_cell_paragraph_with_storage(
+            paragraph,
+            super::kept::CellLines {
+                width,
+                dpi: self.dpi,
+                policy: self.stored_geometry_policy,
+                native_hwp5: self.is_native_hwp5,
+                squeeze: cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
+            },
+            styles,
+            &self.single_line_overflow_cache,
+            |nested| {
+                let stretch = self.render_normalization.nested_table_width_scale(nested);
+                let measured = self.measure_table_impl_with_storage(
+                    nested,
+                    0,
+                    0,
+                    styles,
+                    depth + 1,
+                    stretch,
+                    storage,
+                )?;
+                Ok(measured.total_height - measured.caption_height)
+            },
+            storage,
+        )
+    }
+
     pub(crate) fn measure_table_impl_with_storage<S: crate::storage::Storage>(
         &self,
         table: &Table,
@@ -4825,37 +4863,24 @@ let body_height=match nested_body_heights
                 } else {
                     // 가로쓰기: spacing + line_height + line_spacing 합산
                     let cell_para_count = cell.paragraphs.len();
+                    let no_saved_lines =
+                        (cell.paragraphs.iter()).all(crate::renderer::para_has_no_stored_line_segs);
                     cell.paragraphs
                         .iter()
                         .enumerate()
                         .map(|(pidx, p)| -> Result<_,S::Error> {
 
-                            let mut comp = crate::renderer::composer::compose_paragraph_in_context_with_storage(p, styles, storage)?;
+                            let comp = self.compose_cell_paragraph(cell, p, cell_inner_width, styles, depth, storage)?;
                             let changed_advances = independent_rows
                                 && p.line_segs.len() > 1
                                 && !crate::renderer::para_has_no_stored_line_segs(p)
-                                && super::composer::stored_advances_changed(&comp, styles, storage)?;
-                            // [Task #671] line_segs 비어 있는 셀 paragraph 의 단일 ComposedLine
-                            // 압축 결과를 셀 가용 너비에 맞춰 다중 ComposedLine 으로 재분할.
-                            // 측정/렌더링 일관성 (layout 의 같은 프레임 호출과 동일).
-                            crate::renderer::composer::recompose_cell_lines_with_nested_tables_with_storage(
-                                &mut comp,
-                                p,
-                                cell_inner_width,
-                                styles,
-                                self.dpi,
-                                self.stored_geometry_policy,
-                                self.is_native_hwp5,
-                                &self.single_line_overflow_cache,
-                                cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
-                                |nested| -> Result<_,S::Error> {
-
-                                    let stretch = self.render_normalization.nested_table_width_scale(nested);
-                                    let measured = self.measure_table_impl_with_storage(nested, 0, 0, styles, depth + 1, stretch, storage)?;
-    Ok(measured.total_height - measured.caption_height)
-}, storage)?;
+                                && super::composer::stored_advances_changed(
+                                    &*crate::renderer::composer::compose_shared_paragraph_with_storage(p, styles, storage)?,
+                                    styles,
+                                    storage,
+                                )?;
                             if square_floor_cell {
-                                square_floor_comps.push(comp.clone());
+                                square_floor_comps.push(crate::renderer::composer::ComposedParagraph::clone(&comp));
                             }
                             // 새 프레임으로 바꾸기 전에 원본과 비교한다.
                             let stale_partition_expanded = undersized_stored_cell
@@ -4887,9 +4912,7 @@ let body_height=match nested_body_heights
                             if !p.line_segs.is_empty() && comp.lines.len() != p.line_segs.len() {
                                 stored_ladder_discarded = true;
                             }
-                            let reflow_nested_height = if cell.paragraphs.iter().all(
-                                crate::renderer::para_has_no_stored_line_segs,
-                            ) && crate::renderer::float_placement::reflow_block_table_host_occupied_height(p, 0.0, 0.0).is_some() {
+                            let reflow_nested_height = if no_saved_lines && crate::renderer::float_placement::reflow_block_table_host_occupied_height(p, 0.0, 0.0).is_some() {
                                 unabsorbed_height(cell_index, pidx, std::slice::from_ref(p))?
                             } else { 0.0 };
                             let para_style = styles.para_styles.get(p.para_shape_id as usize);
@@ -6089,32 +6112,16 @@ let body_height=match nested_body_heights
                     }
                 } else {
                     let cell_para_count = cell.paragraphs.len();
+                    let no_saved_lines =
+                        (cell.paragraphs.iter()).all(crate::renderer::para_has_no_stored_line_segs);
                     cell.paragraphs
                         .iter()
                         .enumerate()
                         .map(|(pidx, p)| -> Result<_,S::Error> {
 
-                            let mut comp = crate::renderer::composer::compose_paragraph_in_context_with_storage(p, styles, storage)?;
-                            // [Task #671] line_segs 비어 있는 셀 paragraph 의 단일 ComposedLine
-                            // 압축 결과를 셀 가용 너비에 맞춰 다중 ComposedLine 으로 재분할.
-                            crate::renderer::composer::recompose_cell_lines_with_nested_tables_with_storage(
-                                &mut comp,
-                                p,
-                                cell_inner_width,
-                                styles,
-                                self.dpi,
-                                self.stored_geometry_policy,
-                                self.is_native_hwp5,
-                                &self.single_line_overflow_cache,
-                                cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
-                                |nested| -> Result<_,S::Error> {
-
-                                    let stretch = self.render_normalization.nested_table_width_scale(nested);
-                                    let measured = self.measure_table_impl_with_storage(nested, 0, 0, styles, depth + 1, stretch, storage)?;
-    Ok(measured.total_height - measured.caption_height)
-}, storage)?;
+                            let comp = self.compose_cell_paragraph(cell, p, cell_inner_width, styles, depth, storage)?;
                             if square_floor_cell {
-                                square_floor_comps.push(comp.clone());
+                                square_floor_comps.push(crate::renderer::composer::ComposedParagraph::clone(&comp));
                             }
                             let frame_paragraph = comp.paragraph_with_frame_geometry_with_storage(p, storage)?;
                             if let std::borrow::Cow::Owned(ref paragraph) = frame_paragraph {
@@ -6122,9 +6129,7 @@ let body_height=match nested_body_heights
  frame_paragraphs.as_mut().unwrap()[pidx]=storage.clone_paragraph(paragraph)?;
                             }
                             let p = frame_paragraph.as_ref();
-                            let reflow_nested_height = if cell.paragraphs.iter().all(
-                                crate::renderer::para_has_no_stored_line_segs,
-                            ) && crate::renderer::float_placement::reflow_block_table_host_occupied_height(p, 0.0, 0.0).is_some() {
+                            let reflow_nested_height = if no_saved_lines && crate::renderer::float_placement::reflow_block_table_host_occupied_height(p, 0.0, 0.0).is_some() {
                                 unabsorbed_height(cell_index, pidx, std::slice::from_ref(p))?
                             } else { 0.0 };
                             let para_style = styles.para_styles.get(p.para_shape_id as usize);
@@ -6967,25 +6972,16 @@ let body_height=match nested_body_heights
 
                     for (pi, p) in cell.paragraphs.iter().enumerate() {
                         let line_start = line_heights.len();
-                        let mut comp =
-                            crate::renderer::composer::compose_paragraph_in_context_with_storage(p, styles, storage)?;
-                        // 상세 컷 원장도 행 높이와 실제 배치가 사용한 셀 너비에서 합성한다.
-                        // 저장 줄 없는 HWP5를 단일 줄로 세면 분할 가능한 첫 행을 통째 이월한다.
-                        if cell.text_direction == 0
+                        // The units of the cell need lines of the same width as the row and the page.
+                        let fill_cell = cell.text_direction == 0
                             && !self.stored_geometry_policy.preserve_hwp3_origins
-                            && crate::renderer::para_has_no_stored_line_segs(p)
-                        {
-                            crate::renderer::composer::recompose_cell_lines_with_nested_tables_with_storage(
-                                &mut comp, p, inner_width, styles, self.dpi,
-                                self.stored_geometry_policy, self.is_native_hwp5,
-                                &self.single_line_overflow_cache,
-                                cell.line_wrap == crate::model::table::CELL_LINE_WRAP_SQUEEZE,
-                                |nested| -> Result<_,S::Error> {
-
-                                    let stretch = self.render_normalization.nested_table_width_scale(nested);
-                                    let measured = self.measure_table_impl_with_storage(nested, 0, 0, styles, depth + 1, stretch, storage)?;
-    Ok(measured.total_height - measured.caption_height)
-}, storage)?;
+                            && crate::renderer::para_has_no_stored_line_segs(p);
+                        let comp = if fill_cell {
+                            self.compose_cell_paragraph(cell, p, inner_width, styles, depth, storage)?
+                        } else {
+                            crate::renderer::composer::compose_shared_paragraph_with_storage(p, styles, storage)?
+                        };
+                        if fill_cell {
                             if comp.frame_owns_multiple_inline_tables() {
                                 reflowed_nested_unit_count = reflowed_nested_unit_count.max(comp.lines.len());
                             }

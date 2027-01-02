@@ -1,5 +1,6 @@
 /**
  * A picture that the browser cannot read must not stop the page (#6042). The test refuses each picture of the document.
+ * The document has an SVG picture, because the engine asks the browser for each of those.
  * The page then paints one more time, waits for nothing and stays on the screen.
  */
 import assert from 'node:assert/strict';
@@ -35,7 +36,7 @@ runTest('A page with pictures that the browser cannot read', async ({ page }) =>
       return paint.call(this, pageIdx, canvas, scale, plane);
     };
   });
-  await loadHwpFile(page, 'test-image.hwp');
+  await loadHwpFile(page, 'issue3460/svg_picture_repro.hwpx');
   // The page shows the pictures that it has after 1,500 ms at the latest.
   await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 3500)));
 

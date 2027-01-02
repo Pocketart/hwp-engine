@@ -12,6 +12,7 @@ use super::super::helpers::color_ref_to_css;
 use crate::document_core::{
     header_footer_apply_from_u8, DeferredPaginationJobState, DeferredPaginationStepResult,
     DeferredPaginationTargetStatus, DocumentCore, PendingPaginationJob, PrintSolidFillPrefix,
+    WithEndnotes,
 };
 use crate::error::HwpError;
 use crate::model::control::Control;
@@ -4421,7 +4422,7 @@ impl DocumentCore {
     pub fn get_page_text_layout_native(&self, page_num: u32) -> Result<String, HwpError> {
         use crate::renderer::render_tree::{RenderNode, RenderNodeType};
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
 
         // 렌더 트리에서 TextRun 노드를 재귀적으로 수집
         fn collect_text_runs(node: &RenderNode, runs: &mut Vec<String>) {
@@ -9316,6 +9317,7 @@ impl DocumentCore {
 
     /// 페이지 렌더 트리 캐시 무효화 (from_page 이상 페이지만 무효화).
     pub(crate) fn invalidate_page_tree_cache_from(&self, from_page: u32) {
+        self.with_endnotes.take();
         if from_page == 0 {
             self.page_generations.borrow_mut().invalidate_all();
         } else {
@@ -9341,6 +9343,7 @@ impl DocumentCore {
 
     /// 한 페이지의 렌더 트리와 그 파생 표현을 함께 무효화한다.
     pub(crate) fn invalidate_page_tree_cache_page(&self, page_num: u32) {
+        self.with_endnotes.take();
         self.page_generations.borrow_mut().invalidate_page(page_num);
         let idx = page_num as usize;
         // 앞쪽에 이미 채움이 있었거나 뒤쪽에서 이 쪽까지의 이력을 읽지 않았다면
@@ -9727,6 +9730,7 @@ impl DocumentCore {
     }
 
     pub(super) fn clear_page_tree_storage(&self) {
+        self.with_endnotes.take();
         self.page_tree_cache.borrow_mut().clear();
         self.print_page_tree_cache.borrow_mut().take();
         self.print_alpha_prefix.borrow_mut().clear();
@@ -9882,10 +9886,6 @@ impl DocumentCore {
         if let Some(error) = &self.body_page_field_error {
             return Err(HwpError::RenderError(error.clone()));
         }
-        use crate::model::style::HeadType;
-        use crate::renderer::layout::resolve_numbering_id;
-        use crate::renderer::pagination::PageItem;
-
         // [#4126/#4128 회귀 가드] 콜드 캐럿 질의의 O(pages) 빌드 폭증 판별용 작업량 카운터.
         if only_paragraph.is_none() {
             crate::diagnostics::perf_counters::record_page_tree_build();
@@ -10010,8 +10010,7 @@ impl DocumentCore {
             .map(|s| s.section_def.outline_numbering_id)
             .unwrap_or(0);
 
-        // 번호 상태 리셋 후, 이 페이지 이전의 번호 문단을 재계산하여 카운터 복원
-        // (이전 구역 + 현재 구역의 이전 페이지 모두 포함하여 구역 간 번호 연속 지원)
+        // Each paragraph has its number before the layout. Only text outside of that order counts here, such as a master page.
         self.layout_engine.reset_numbering_state();
         let sec_idx = page_content.section_index;
         let _tabs = self.styles.section_tab_scope(
@@ -10045,50 +10044,6 @@ impl DocumentCore {
                 sec_idx,
                 edited,
             )));
-        let sec_page_offset: usize = self
-            .pagination
-            .iter()
-            .take(sec_idx)
-            .map(|p| p.pages.len())
-            .sum();
-        let local_idx = (page_num as usize).saturating_sub(sec_page_offset);
-        if only_paragraph.is_none() {
-            let mut replayed_partial: std::collections::HashSet<(usize, usize)> =
-                std::collections::HashSet::new();
-            // 이전 구역들의 모든 페이지 replay
-            for prev_sec in 0..sec_idx {
-                if let Some(pr) = self.pagination.get(prev_sec) {
-                    let prev_paras = &self.document.sections[prev_sec].paragraphs;
-                    let prev_outline_id = self.document.sections[prev_sec]
-                        .section_def
-                        .outline_numbering_id;
-                    for pg in &pr.pages {
-                        self.replay_numbering_page(
-                            pg,
-                            prev_paras,
-                            prev_outline_id,
-                            &mut replayed_partial,
-                            prev_sec,
-                        );
-                    }
-                }
-            }
-            // 현재 구역의 이전 페이지들 replay
-            if let Some(pr) = self.pagination.get(sec_idx) {
-                for prev_local in 0..local_idx {
-                    if let Some(prev_page) = pr.pages.get(prev_local) {
-                        self.replay_numbering_page(
-                            prev_page,
-                            paragraphs,
-                            outline_num_id,
-                            &mut replayed_partial,
-                            sec_idx,
-                        );
-                    }
-                }
-            }
-        }
-
         // 머리말/꼬리말이 상속된 경우 원본 구역의 문단을 조회 (source_section_index 기반)
         let header_paragraphs: &[crate::model::paragraph::Paragraph] = page_content
             .active_header
@@ -10167,33 +10122,13 @@ impl DocumentCore {
             );
         }
 
-        // [Task #836] 미주 paragraphs를 본문 paragraphs 뒤에 합쳐서 전달
-        // endnote para_index = paragraphs.len() + idx → combined에서 접근 가능
-        let en_paras = self
-            .pagination
-            .get(sec_idx)
-            .map(|pr| pr.endnote_paragraphs.as_slice())
-            .unwrap_or(&[]);
-        let combined_paragraphs: Vec<Paragraph>;
-        let combined_composed: Vec<crate::renderer::composer::ComposedParagraph>;
-        let (render_paragraphs, render_composed): (
-            &[Paragraph],
-            &[crate::renderer::composer::ComposedParagraph],
-        ) = if en_paras.is_empty() {
-            (paragraphs, composed)
-        } else {
-            combined_paragraphs = paragraphs.iter().chain(en_paras.iter()).cloned().collect();
-            let en_composed: Vec<_> = en_paras
-                .iter()
-                .map(|p| crate::renderer::composer::compose_paragraph_in_context(p, &self.styles))
-                .collect();
-            combined_composed = composed
-                .iter()
-                .cloned()
-                .chain(en_composed.into_iter())
-                .collect();
-            (&combined_paragraphs, &combined_composed)
-        };
+        // An endnote has the number of its paragraph after the last one of the body.
+        let with_endnotes = self.with_endnotes(sec_idx, paragraphs, composed);
+        let (render_paragraphs, render_composed) = with_endnotes
+            .as_deref()
+            .map_or((paragraphs, composed), |(all, lines)| {
+                (all.as_slice(), lines.as_slice())
+            });
 
         let mut tree = self.layout_engine.build_render_tree(
             page_content,
@@ -10242,50 +10177,34 @@ impl DocumentCore {
         Ok(tree)
     }
 
-    /// 한 페이지의 번호 문단을 replay하여 카운터를 전진시킨다.
-    fn replay_numbering_page(
+    /// The paragraphs of a section with endnotes. All its pages share them.
+    fn with_endnotes(
         &self,
-        page: &crate::renderer::pagination::PageContent,
-        paras: &[crate::model::paragraph::Paragraph],
-        outline_num_id: u16,
-        replayed: &mut std::collections::HashSet<(usize, usize)>,
-        sec_idx: usize,
-    ) {
-        use crate::model::style::HeadType;
-        use crate::renderer::pagination::PageItem;
-        for col in &page.column_contents {
-            for item in &col.items {
-                let pi = match item {
-                    PageItem::FullParagraph { para_index }
-                    | PageItem::PartialParagraph { para_index, .. }
-                    | PageItem::Table { para_index, .. } => {
-                        if replayed.insert((sec_idx, *para_index)) {
-                            Some(*para_index)
-                        } else {
-                            None
-                        }
-                    }
-                    _ => None,
-                };
-                if let Some(pi) = pi {
-                    if let Some(para) = paras.get(pi) {
-                        if let Some(ps) = self.styles.para_styles.get(para.para_shape_id as usize) {
-                            if ps.head_type == HeadType::Outline || ps.head_type == HeadType::Number
-                            {
-                                let nid = crate::renderer::layout::resolve_numbering_id(
-                                    ps.head_type,
-                                    ps.numbering_id,
-                                    outline_num_id,
-                                );
-                                if nid > 0 {
-                                    self.layout_engine.advance_numbering(nid, ps.para_level);
-                                }
-                            }
-                        }
-                    }
-                }
+        section: usize,
+        body: &[Paragraph],
+        composed: &[crate::renderer::composer::ComposedParagraph],
+    ) -> Option<Arc<WithEndnotes>> {
+        let notes = &self.pagination.get(section)?.endnote_paragraphs;
+        if notes.is_empty() {
+            return None;
+        }
+        if let Some((kept, all)) = &*self.with_endnotes.borrow() {
+            if *kept == section {
+                return Some(Arc::clone(all));
             }
         }
+        crate::diagnostics::perf_counters::record_paragraphs_joined_with_endnotes(
+            body.len() + notes.len(),
+        );
+        let lines = notes.iter().map(|note| {
+            crate::renderer::composer::compose_paragraph_in_context(note, &self.styles)
+        });
+        let all = Arc::new((
+            body.iter().chain(notes).cloned().collect(),
+            composed.iter().cloned().chain(lines).collect(),
+        ));
+        *self.with_endnotes.borrow_mut() = Some((section, Arc::clone(&all)));
+        Some(all)
     }
 
     pub(crate) fn rebuild_section(&mut self, section_idx: usize) {
@@ -10299,7 +10218,7 @@ impl DocumentCore {
     ///
     /// 렌더 트리 순서로 TextLine과 독립 TextRun/수식/각주 마커/양식 텍스트를 합친다.
     pub fn extract_page_text_native(&self, page_num: u32) -> Result<String, HwpError> {
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
         Ok(Self::extract_render_tree_text(&tree.root))
     }
 
@@ -10766,7 +10685,7 @@ impl DocumentCore {
             }
         }
 
-        let tree = self.build_page_tree(page_num)?;
+        let tree = self.shared_page_tree_cached(page_num)?;
         let mut items: Vec<MarkdownItem> = Vec::new();
         collect_markdown_items(&tree.root, &self.document, &mut items);
 

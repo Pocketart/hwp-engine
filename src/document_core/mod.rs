@@ -337,6 +337,11 @@ impl PageGenerations {
     }
 }
 
+type WithEndnotes = (
+    Vec<crate::model::paragraph::Paragraph>,
+    Vec<ComposedParagraph>,
+);
+
 /// HWP 문서 핵심 도메인 모델
 ///
 /// 문서 데이터, 레이아웃 상태, 설정, 캐시를 포함한다.
@@ -449,6 +454,8 @@ pub struct DocumentCore {
     page_generations: RefCell<PageGenerations>,
     /// 페이지별 렌더 트리 캐시 (지연 구축, 부분 무효화)
     pub(crate) page_tree_cache: RefCell<PageCache<Arc<PageRenderTree>>>,
+    /// The section of the last page with endnotes, with its body paragraphs and then the paragraphs of the endnotes.
+    with_endnotes: RefCell<Option<(usize, Arc<WithEndnotes>)>>,
     /// 화면에 조판부호나 그림 자리표시자가 있을 때만 편집 표시 없는 마지막 한 쪽을 보존한다.
     print_page_tree_cache: RefCell<Option<(u32, Arc<PageRenderTree>)>>,
     /// [#6452] 구역 첫 페이지에 임시 투영한 머리말/꼬리말 편집 tree의 단일-entry 캐시.
@@ -956,6 +963,7 @@ impl DocumentCore {
                 PAGE_TREE_BUDGET,
                 PAGE_PICTURE_BUDGET,
             )),
+            with_endnotes: RefCell::new(None),
             print_page_tree_cache: RefCell::new(None),
             header_footer_preview_tree_cache: RefCell::new(None),
             layer_tree_json_cache: RefCell::new(PageCache::new(LAYER_JSON_BUDGET)),

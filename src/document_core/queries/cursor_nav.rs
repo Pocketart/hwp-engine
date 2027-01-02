@@ -1452,7 +1452,7 @@ impl DocumentCore {
 
         // 페이지 순회하며 매칭 run 수집
         for &page_num in &pages {
-            let tree = self.build_page_tree(page_num)?;
+            let tree = self.shared_page_tree_cached(page_num)?;
             let mut runs = Vec::new();
             collect_matching_runs(
                 &tree.root, sec, para, cell_ctx, cell_path, char_range, &mut runs,

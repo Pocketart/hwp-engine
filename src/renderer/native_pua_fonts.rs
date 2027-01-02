@@ -272,6 +272,7 @@ impl NativeOtfMetrics {
     }
     /// 실제 첫 TrueType 프로그램의 결측 여부다. 뒤 표시 후보의 coverage와 구분한다.
     /// 유형 미상 문서에서도 공급된 프로그램을 확인할 뿐 원본 유형을 추정하지 않는다.
+    #[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
     pub(crate) fn primary_truetype_lacks_glyph(&self, character: char) -> bool {
         self.programs.first().is_some_and(|program| {
             !program.cff

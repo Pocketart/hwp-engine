@@ -30,7 +30,7 @@ pub(super) fn image(
     let style = &styles.para_styles[para_style_id];
     let bullet = &styles.bullets[usize::from(style.numbering_id) - 1];
     let bytes = find_bin_data_bytes(data?, id).filter(|bytes| !bytes.is_empty())?;
-    let mut image = ImageNode::new(id, Some(bytes));
+    let mut image = ImageNode::with_shared_data(id, Some(bytes));
     image.section_index = Some(section_index);
     image.para_index = Some(cell.map_or(para_index, |context| context.parent_para_index));
     image.cell_context = cell.cloned();

@@ -169,7 +169,9 @@ pub(crate) fn print_jpeg_payload(
     let bytes = if mime == "image/jpeg" {
         // 한컴 2020 Print에서 원본 JPEG의 RGB를 유지하며 출력 폭으로 다시 압축한다.
         let mut bytes = super::print_fill_jpeg::recompress_original_rgb(data, quality)?;
-        super::png_sampling::mark_print_jpeg(&mut bytes, false);
+        crate::renderer::picture_bytes::edit(&mut bytes, |bytes| {
+            super::png_sampling::mark_print_jpeg(bytes, false)
+        });
         bytes
     } else {
         encode_print_jpeg_window(data, quality, transfer, source_window)?
@@ -225,9 +227,8 @@ pub(crate) fn print_bottom_cropped_bmp(
         plan.transfer,
         Some([0, 0, plan.width, rows]),
     )?;
-    frame
-        .with_draw_height_ratio(height_ratio)?
-        .attach(&mut data);
+    let frame = frame.with_draw_height_ratio(height_ratio)?;
+    crate::renderer::picture_bytes::edit(&mut data, |data| frame.attach(data));
     let draw = BoundingBox::new(bbox.x, bbox.y, bbox.width, bbox.height * height_ratio);
     Some((
         draw,
@@ -372,7 +373,7 @@ pub(crate) fn print_jpeg_bands(
                 f64::from(rows) * scale,
             ),
             ResolvedImagePayload {
-                data,
+                data: data.into(),
                 mime: "image/jpeg",
                 kind: ResolvedImageKind::OutputDeviceWindow,
                 suppress_effects: false,
@@ -388,7 +389,7 @@ pub(crate) fn encode_print_jpeg(
     data: &[u8],
     quality: u8,
     transfer: PrintJpegTransfer,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     encode_print_jpeg_window(data, quality, transfer, None)
 }
 
@@ -397,7 +398,7 @@ fn encode_print_jpeg_window(
     quality: u8,
     transfer: PrintJpegTransfer,
     bounds: Option<[u32; 4]>,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     if !(35..=75).contains(&quality) {
         return None;
     }

@@ -84,7 +84,7 @@ This software is based in part on the work of the Independent JPEG Group.
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | unicode-rs/unicode-segmentation | grapheme/word segmentation |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | unicode-rs/unicode-width | 문자 폭 계산 |
 | ureq | 3.6.1 | MIT OR Apache-2.0 | algesten/ureq | Native 공개 웹폰트 HTTPS 다운로드 |
-| usvg | 0.45.1 / 0.47.0 | Apache-2.0 OR MIT | linebender/resvg | Native SVG 파싱 / 공통 WMF surface의 resvg 파싱 |
+| usvg | 0.47.0 | Apache-2.0 OR MIT | linebender/resvg | Reads SVG for the PDF pages and for the pictures in WMF files |
 | wasm-bindgen | 0.2.131 | MIT OR Apache-2.0 | rustwasm/wasm-bindgen | WASM binding |
 | wasm-bindgen-test | 0.3.81 | MIT OR Apache-2.0 | rustwasm/wasm-bindgen | WASM 테스트 |
 | web-sys | 0.3.108 | MIT OR Apache-2.0 | rustwasm/wasm-bindgen | Web API binding |
@@ -147,9 +147,8 @@ CCITT를, `pdf-jpeg2000`은 JPEG 2000을 선택한다. backend의 전체 renderi
 
 `pdf-import`는 기본 포함이며, 이를 통해 `rhwp-pdf-import-backend =0.3.78-rhwp.2`를
 `default-features = false`로 사용한다.
-내부 backend는 Brotli private scratch를 요청별로 제한하기 위해
-`brotli-decompressor =6.0.1`도 직접 사용한다. 해당 crate의 라이선스 표기는
-`BSD-3-Clause/MIT`이며 기존 `brotli 9.0.0`의 `BSD-3-Clause AND MIT`와 구별한다.
+This backend also uses `brotli-decompressor 6` directly, to limit the memory of Brotli for each request.
+The licence of this crate is `BSD-3-Clause/MIT`. The licence of `brotli 9` is `BSD-3-Clause AND MIT`.
 감사한 Native/WASM 구성에서는 `std`만 활성화하고 `unsafe`/FFI feature는 활성화하지 않는다.
 
 내부 backend는 메인테이너의 별도 승인에 따라 `pdf_oxide 0.3.78`을 보존한 보안 패치다.

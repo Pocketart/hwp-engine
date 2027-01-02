@@ -58,11 +58,11 @@ fn refusal(picture: &Picture) -> Option<&'static str> {
 
 impl CropSpace {
     /// The renderer draws the visible part with the same units, also if the file has no full size.
-    fn of(picture: &Picture, data: Vec<u8>) -> Option<Self> {
+    fn of(picture: &Picture, data: std::sync::Arc<[u8]>) -> Option<Self> {
         let mut image = ImageNode {
             crop: picture.render_crop_rect(),
             original_size_hu: picture.crop_reference_size(),
-            ..ImageNode::new(picture.image_attr.bin_data_id, Some(data))
+            ..ImageNode::with_shared_data(picture.image_attr.bin_data_id, Some(data))
         };
         crate::renderer::image_geometry::normalize_bitmap_crop(&mut image);
         let extent = match image_crop_reference(&image) {
@@ -190,7 +190,7 @@ impl DocumentCore {
             picture.image_attr.bin_data_id,
         )
         .ok_or_else(|| error("The document has no data for this picture"))?;
-        Ok(emitted_image_bytes(&data, false).1.into_owned())
+        Ok(emitted_image_bytes(&data, false).1.to_vec())
     }
 
     /// Cuts a picture. `crop_json` has the amounts `left`, `top`, `right` and `bottom` in the units of

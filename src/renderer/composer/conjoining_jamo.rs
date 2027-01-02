@@ -27,12 +27,6 @@ pub(super) fn apply_font(run: &ComposedTextRun, style: &mut TextStyle) {
     }
 }
 
-pub(super) fn split_runs(composed: &mut ComposedParagraph, styles: &ResolvedStyleSet) {
-    match split_runs_with_storage(composed, styles, &crate::storage::Unbounded) {
-        Ok(()) => (),
-        Err(never) => match never {},
-    }
-}
 pub(super) fn split_runs_with_storage<S: crate::storage::Storage>(
     composed: &mut ComposedParagraph,
     styles: &ResolvedStyleSet,
@@ -79,25 +73,6 @@ pub(super) fn split_runs_with_storage<S: crate::storage::Storage>(
     Ok(())
 }
 
-/// 선택한 무전진 프로그램과 과거 spacing 프로그램의 줄 컷을 혼용하지 않는다.
-/// 원문·저장 IR은 보존하고 같은 물리 상자의 현재 줄 결과만 발행한다.
-pub(crate) fn project_stored_rows_with_selected_program(
-    para: &Paragraph,
-    box_: &ParagraphBox,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<(Vec<LineSeg>, Vec<(u32, SpaceMetric)>)> {
-    match project_stored_rows_with_selected_program_with_storage(
-        para,
-        box_,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 pub(crate) fn project_stored_rows_with_selected_program_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     box_: &ParagraphBox,
@@ -171,12 +146,6 @@ pub(crate) fn project_stored_rows_with_selected_program_with_storage<S: crate::s
     })
 }
 
-fn replaces_spacing_mark(para: &Paragraph, styles: &ResolvedStyleSet) -> bool {
-    match replaces_spacing_mark_with_storage(para, styles, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 fn replaces_spacing_mark_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     styles: &ResolvedStyleSet,

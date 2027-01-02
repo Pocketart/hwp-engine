@@ -534,17 +534,6 @@ impl TypesetState {
         self.data.current_height
     }
 
-    pub(super) fn emit_decoration_table(&mut self, para_idx: usize, ctrl_idx: usize) {
-        match self.emit_decoration_table_with_storage(
-            para_idx,
-            ctrl_idx,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn emit_decoration_table_with_storage<S: crate::storage::Storage>(
         &mut self,
         para_idx: usize,
@@ -560,23 +549,6 @@ impl TypesetState {
         )?;
 
         Ok(())
-    }
-
-    pub(super) fn finish_decoration_table(
-        &mut self,
-        para_idx: usize,
-        ctrl_idx: usize,
-        continuation: Option<OverlayContinuation>,
-    ) {
-        match self.finish_decoration_table_with_storage(
-            para_idx,
-            ctrl_idx,
-            continuation,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(super) fn finish_decoration_table_with_storage<S: crate::storage::Storage>(
@@ -637,13 +609,6 @@ impl TypesetState {
         }
     }
 
-    pub(super) fn commit_decoration_host_text(&mut self, fragment: ParagraphFragment) {
-        match self.commit_decoration_host_text_with_storage(fragment, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn commit_decoration_host_text_with_storage<S: crate::storage::Storage>(
         &mut self,
         fragment: ParagraphFragment,
@@ -666,10 +631,8 @@ impl TypesetState {
         }
     }
 
-    /// 두 상태 변경 사이의 기존 진단 시점을 유지한다.
-    pub(super) fn commit_tac_spacing_omission(&mut self, trace: impl FnOnce()) {
+    pub(super) fn commit_tac_spacing_omission(&mut self) {
         self.data.stored_ladder_spacing_omitted = true;
-        trace();
         self.data.vpos_ladder_dirty = true;
     }
 
@@ -789,26 +752,6 @@ impl TypesetState {
             return Ok(true);
         }
         Ok(false)
-    }
-
-    /// 단/쪽 전환 뒤 현재 페이지에 항목을 추가하고 기존 우선순위대로 높이를 반영한다.
-    pub(super) fn commit_table_host_shape(
-        &mut self,
-        para_idx: usize,
-        ctrl_idx: usize,
-        flow: TableHostShapeFlow,
-        accepted_frame: Option<crate::renderer::float_placement::ParagraphFloatPlacement>,
-    ) {
-        match self.commit_table_host_shape_with_storage(
-            para_idx,
-            ctrl_idx,
-            flow,
-            accepted_frame,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(super) fn commit_table_host_shape_with_storage<S: crate::storage::Storage>(
@@ -1055,14 +998,6 @@ impl TypesetState {
         self.data.pages.push(page, storage)
     }
 
-    /// guide와 앞선 빈 문단 drift 경로: 항목·높이·횟수는 변경하지 않는다.
-    pub(super) fn hide_empty_paragraph(&mut self, para_idx: usize) {
-        match self.hide_empty_paragraph_with_storage(para_idx, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn hide_empty_paragraph_with_storage<S: crate::storage::Storage>(
         &mut self,
         para_idx: usize,
@@ -1071,16 +1006,6 @@ impl TypesetState {
         self.data.hidden_empty_paras.insert(para_idx, storage)?;
 
         Ok(())
-    }
-
-    /// 옵션에 의해 감춘 빈 문단은 횟수 → 숨김 표시 → 항목 순으로 기록한다.
-    pub(super) fn commit_counted_hidden_paragraph(&mut self, para_idx: usize) {
-        match self
-            .commit_counted_hidden_paragraph_with_storage(para_idx, &crate::storage::Unbounded)
-        {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(super) fn commit_counted_hidden_paragraph_with_storage<S: crate::storage::Storage>(
@@ -1154,14 +1079,6 @@ impl TypesetState {
         )
     }
 
-    /// 구성된 줄이 없더라도 원래 FullParagraph 항목을 보존한 뒤 높이를 계산한다.
-    pub(super) fn begin_empty_line_paragraph(&mut self, para_idx: usize) {
-        match self.begin_empty_line_paragraph_with_storage(para_idx, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn begin_empty_line_paragraph_with_storage<S: crate::storage::Storage>(
         &mut self,
         para_idx: usize,
@@ -1213,14 +1130,6 @@ impl TypesetState {
             stored_layout_valid: !self.data.profile.session_edited(),
             current_page_vpos_base,
         }
-    }
-
-    pub(super) fn record_stored_paragraph_boundary_carry(
-        &mut self,
-        para: usize,
-        start_line: usize,
-    ) {
-        self.data.stored_paragraph_boundary_carry = Some((para, start_line));
     }
 
     /// 저장 본문 밖의 줄을 이어받은 쪽에는 뒤의 같은 추론 경계를 다시 발행하지 않는다.
@@ -1359,16 +1268,6 @@ impl TypesetState {
         })
     }
 
-    /// atomic 항목을 먼저 넣고 조정자가 기존 flow 메트릭을 계산하게 한다.
-    pub(super) fn begin_atomic_overflow_paragraph(&mut self, para_idx: usize) {
-        match self
-            .begin_atomic_overflow_paragraph_with_storage(para_idx, &crate::storage::Unbounded)
-        {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn begin_atomic_overflow_paragraph_with_storage<S: crate::storage::Storage>(
         &mut self,
         para_idx: usize,
@@ -1398,24 +1297,6 @@ impl TypesetState {
         }
     }
 
-    /// tail 넘침은 total_height를 그대로 전진하며 underrun을 누적하지 않는다.
-    pub(super) fn commit_tail_overflow_paragraph(
-        &mut self,
-        para_idx: usize,
-        total_height: f64,
-        body_bottom_vpos: Option<i32>,
-    ) {
-        match self.commit_tail_overflow_paragraph_with_storage(
-            para_idx,
-            total_height,
-            body_bottom_vpos,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn commit_tail_overflow_paragraph_with_storage<S: crate::storage::Storage>(
         &mut self,
         para_idx: usize,
@@ -1435,18 +1316,6 @@ impl TypesetState {
             self.data.prev_body_bottom_vpos = Some(v);
         };
         Ok(())
-    }
-
-    /// 항목 순서만 확정한다. 높이 계산과 진단은 이 변경 뒤 조정자가 실행한다.
-    pub(super) fn insert_fitted_paragraph(&mut self, para_idx: usize, defer_preceding_float: bool) {
-        match self.insert_fitted_paragraph_with_storage(
-            para_idx,
-            defer_preceding_float,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(super) fn insert_fitted_paragraph_with_storage<S: crate::storage::Storage>(
@@ -1532,17 +1401,6 @@ impl TypesetState {
         Ok(())
     }
 
-    /// 저장 다단 조각은 일반 split과 달리 trim 복원값을 초기화하지 않는다.
-    pub(super) fn commit_multicolumn_paragraph_fragment(&mut self, fragment: ParagraphFragment) {
-        match self.commit_multicolumn_paragraph_fragment_with_storage(
-            fragment,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn commit_multicolumn_paragraph_fragment_with_storage<S: crate::storage::Storage>(
         &mut self,
         fragment: ParagraphFragment,
@@ -1552,15 +1410,6 @@ impl TypesetState {
         self.data.current_height += fragment.height;
 
         Ok(())
-    }
-
-    /// [Task #2320] 마지막 단에서의 분할은 새 페이지 단 0으로 진행한다.
-    /// 중간 단에서는 기존 flush → 단 증가 → 높이 초기화 순서를 유지한다.
-    pub(super) fn advance_after_multicolumn_fragment(&mut self) {
-        match self.advance_after_multicolumn_fragment_with_storage(&crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(super) fn advance_after_multicolumn_fragment_with_storage<S: crate::storage::Storage>(
@@ -1666,24 +1515,6 @@ impl TypesetState {
             .then_some((self.data.layout.body_area, self.data.layout.page_height))
     }
 
-    /// 부분 수용/이월이면 기존 소유자를 유지한다. 전체 수용한 줄의 원점과 전진 끝을 공유한다.
-    pub(super) fn commit_stored_body_wide_host(
-        &mut self,
-        para_index: usize,
-        para: &crate::model::paragraph::Paragraph,
-        plan: InlineFlowPlan,
-    ) {
-        match self.commit_stored_body_wide_host_with_storage(
-            para_index,
-            para,
-            plan,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn commit_stored_body_wide_host_with_storage<S: crate::storage::Storage>(
         &mut self,
         para_index: usize,
@@ -1704,14 +1535,6 @@ impl TypesetState {
         storage.insert_map(&mut self.data.inline_flow_plans, para_index, plan)?;
 
         Ok(())
-    }
-
-    /// fit을 통과한 동일 plan을 배치 metadata와 높이에 함께 반영한다.
-    pub(super) fn commit_inline_flow(&mut self, para_index: usize, plan: InlineFlowPlan) {
-        match self.commit_inline_flow_with_storage(para_index, plan, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
     }
 
     pub(super) fn commit_inline_flow_with_storage<S: crate::storage::Storage>(

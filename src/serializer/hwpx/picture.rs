@@ -23,16 +23,10 @@
 //! `<hc:img binaryItemIDRef>` 에 쓸 manifest id 는 반드시 `ctx.bin_data_map` 에 등록돼
 //! 있어야 한다. 등록되지 않은 bin_data_id 참조 시 `SerializeError::XmlError` 반환.
 
-use super::section::{
-    build_secpr_run_with_storage, render_hp_p_open_with_storage,
-    render_paragraph_parts_with_storage,
-};
-use super::shape::color_to_hex_with_storage;
 use super::table::write_caption_with_storage;
 use super::utils::{
     empty_tag_with_storage, end_tag_with_storage, start_tag_attrs_with_storage,
-    start_tag_with_storage, text_with_storage, write_xml_decl_with_storage, xml_error,
-    xml_escape_with_storage, xml_value,
+    start_tag_with_storage, xml_error, xml_value,
 };
 use std::io::Write;
 
@@ -41,16 +35,16 @@ use quick_xml::Writer;
 use crate::model::image::{
     EffectColor, EffectPoint, EffectRgb, ImageEffect, Picture, PictureShadow,
 };
+#[cfg(test)]
+use crate::model::shape::SizeCriterion;
 use crate::model::shape::{
-    CommonObjAttr, HorzAlign, HorzRelTo, ShapeComponentAttr, SizeCriterion, TextFlow, TextWrap,
-    VertAlign, VertRelTo,
+    CommonObjAttr, HorzAlign, HorzRelTo, ShapeComponentAttr, TextFlow, TextWrap, VertAlign,
+    VertRelTo,
 };
 
 use super::context::SerializeContext;
 // [#2712] hp:sz 크기 기준 헬퍼는 도형 직렬화기와 공유한다(관례 이중화 방지).
 use super::shape::{height_criterion_str, numbering_type_str, size_criterion_str};
-use super::table::write_caption;
-use super::utils::{empty_tag, end_tag, start_tag, start_tag_attrs};
 use super::SerializeError;
 
 /// `<hp:pic>` 직렬화 진입점.
@@ -170,13 +164,6 @@ where
 
 // ---------- 자식 요소 ----------
 
-fn write_org_sz<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_org_sz_with_storage(w, sa, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_org_sz_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     sa: &ShapeComponentAttr,
@@ -188,10 +175,6 @@ where
     let ow = xml_value(storage, sa.original_width)?;
     let oh = xml_value(storage, sa.original_height)?;
     empty_tag_with_storage(w, "hp:orgSz", &[("width", &ow), ("height", &oh)], storage)
-}
-
-fn write_cur_sz<W: Write>(w: &mut Writer<W>, p: &Picture) -> Result<(), SerializeError> {
-    write_cur_sz_with_storage(w, p, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_cur_sz_with_storage<W: Write, S: crate::storage::Storage>(
@@ -230,10 +213,6 @@ where
     )
 }
 
-fn write_flip<W: Write>(w: &mut Writer<W>, sa: &ShapeComponentAttr) -> Result<(), SerializeError> {
-    write_flip_with_storage(w, sa, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_flip_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     sa: &ShapeComponentAttr,
@@ -245,13 +224,6 @@ where
     let h = bool01(sa.horz_flip);
     let v = bool01(sa.vert_flip);
     empty_tag_with_storage(w, "hp:flip", &[("horizontal", h), ("vertical", v)], storage)
-}
-
-fn write_rotation_info<W: Write>(
-    w: &mut Writer<W>,
-    sa: &ShapeComponentAttr,
-) -> Result<(), SerializeError> {
-    write_rotation_info_with_storage(w, sa, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_rotation_info_with_storage<W: Write, S: crate::storage::Storage>(
@@ -277,10 +249,6 @@ where
         ],
         storage,
     )
-}
-
-fn write_img_rect<W: Write>(w: &mut Writer<W>, p: &Picture) -> Result<(), SerializeError> {
-    write_img_rect_with_storage(w, p, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_img_rect_with_storage<W: Write, S: crate::storage::Storage>(
@@ -330,10 +298,6 @@ where
     Ok(())
 }
 
-fn write_img_clip<W: Write>(w: &mut Writer<W>, p: &Picture) -> Result<(), SerializeError> {
-    write_img_clip_with_storage(w, p, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_img_clip_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     p: &Picture,
@@ -352,10 +316,6 @@ where
         &[("left", &l), ("right", &r), ("top", &t), ("bottom", &b)],
         storage,
     )
-}
-
-fn write_in_margin<W: Write>(w: &mut Writer<W>, p: &Picture) -> Result<(), SerializeError> {
-    write_in_margin_with_storage(w, p, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_in_margin_with_storage<W: Write, S: crate::storage::Storage>(
@@ -378,10 +338,6 @@ where
     )
 }
 
-fn write_img_dim<W: Write>(w: &mut Writer<W>, p: &Picture) -> Result<(), SerializeError> {
-    write_img_dim_with_storage(w, p, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_img_dim_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     p: &Picture,
@@ -401,15 +357,6 @@ where
         ],
         storage,
     )
-}
-
-/// `<hc:img binaryItemIDRef>` 출력. 3-way 단언의 1차 지점.
-fn write_img<W: Write>(
-    w: &mut Writer<W>,
-    p: &Picture,
-    ctx: &SerializeContext,
-) -> Result<(), SerializeError> {
-    write_img_with_storage(w, p, ctx, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_img_with_storage<W: Write, S: crate::storage::Storage>(
@@ -458,11 +405,6 @@ where
     )
 }
 
-fn picture_alpha_str(transparency: u8) -> String {
-    picture_alpha_str_with_storage(transparency, &crate::storage::Unbounded)
-        .expect("unbounded XML writer")
-}
-
 pub(super) fn picture_alpha_str_with_storage<S: crate::storage::Storage>(
     transparency: u8,
     storage: &S,
@@ -474,10 +416,6 @@ where
         storage,
         crate::model::image::transparency_percent_to_alpha_byte(transparency),
     )
-}
-
-fn write_effects<W: Write>(w: &mut Writer<W>, pic: &Picture) -> Result<(), SerializeError> {
-    write_effects_with_storage(w, pic, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_effects_with_storage<W: Write, S: crate::storage::Storage>(
@@ -502,10 +440,6 @@ where
     }
     end_tag_with_storage(w, "hp:effects", storage)?;
     Ok(())
-}
-
-fn write_shadow<W: Write>(w: &mut Writer<W>, shadow: &PictureShadow) -> Result<(), SerializeError> {
-    write_shadow_with_storage(w, shadow, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_shadow_with_storage<W: Write, S: crate::storage::Storage>(
@@ -554,14 +488,6 @@ where
     Ok(())
 }
 
-fn write_effect_point<W: Write>(
-    w: &mut Writer<W>,
-    name: &str,
-    point: &EffectPoint,
-) -> Result<(), SerializeError> {
-    write_effect_point_with_storage(w, name, point, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_effect_point_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     name: &str,
@@ -575,13 +501,6 @@ where
     push_opt_attr_with_storage(&mut attrs, "x", point.x.as_deref(), storage)?;
     push_opt_attr_with_storage(&mut attrs, "y", point.y.as_deref(), storage)?;
     empty_tag_with_storage(w, name, &attrs, storage)
-}
-
-fn write_effect_color<W: Write>(
-    w: &mut Writer<W>,
-    color: &EffectColor,
-) -> Result<(), SerializeError> {
-    write_effect_color_with_storage(w, color, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_effect_color_with_storage<W: Write, S: crate::storage::Storage>(
@@ -623,10 +542,6 @@ where
     Ok(())
 }
 
-fn write_effect_rgb<W: Write>(w: &mut Writer<W>, rgb: &EffectRgb) -> Result<(), SerializeError> {
-    write_effect_rgb_with_storage(w, rgb, &crate::storage::Unbounded)
-}
-
 pub(super) fn write_effect_rgb_with_storage<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     rgb: &EffectRgb,
@@ -640,15 +555,6 @@ where
     push_opt_attr_with_storage(&mut attrs, "g", rgb.g.as_deref(), storage)?;
     push_opt_attr_with_storage(&mut attrs, "b", rgb.b.as_deref(), storage)?;
     empty_tag_with_storage(w, "hp:rgb", &attrs, storage)
-}
-
-fn push_opt_attr<'a>(
-    attrs: &mut Vec<(&'static str, &'a str)>,
-    key: &'static str,
-    value: Option<&'a str>,
-) {
-    push_opt_attr_with_storage(attrs, key, value, &crate::storage::Unbounded)
-        .expect("unbounded XML writer")
 }
 
 pub(super) fn push_opt_attr_with_storage<'a, S: crate::storage::Storage>(
@@ -665,10 +571,6 @@ where
     }
 
     Ok(())
-}
-
-fn write_sz<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_sz_with_storage(w, c, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_sz_with_storage<W: Write, S: crate::storage::Storage>(
@@ -698,10 +600,6 @@ where
         ],
         storage,
     )
-}
-
-fn write_pos<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_pos_with_storage(w, c, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_pos_with_storage<W: Write, S: crate::storage::Storage>(
@@ -738,10 +636,6 @@ where
         ],
         storage,
     )
-}
-
-fn write_out_margin<W: Write>(w: &mut Writer<W>, c: &CommonObjAttr) -> Result<(), SerializeError> {
-    write_out_margin_with_storage(w, c, &crate::storage::Unbounded)
 }
 
 pub(super) fn write_out_margin_with_storage<W: Write, S: crate::storage::Storage>(

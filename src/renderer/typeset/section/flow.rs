@@ -2,9 +2,9 @@
 use crate::renderer::typeset::{
     controls::wrap_flow, hwpunit_to_px, is_synthetic_line_seg,
     native_hwp5_first_footnote_overlap_break_line, notes,
-    original_hwpx_tac_filled_page_keeps_short_trail, synth_square_wrap_rects, ComposedParagraph,
-    Control, Issue2424TypesetProfile, MeasuredTable, PageDef, PageItem, Paragraph,
-    ResolvedStyleSet, TypesetEngine, TypesetState,
+    original_hwpx_tac_filled_page_keeps_short_trail, synth_square_wrap_rects, Control,
+    Issue2424TypesetProfile, MeasuredTable, PageDef, PageItem, Paragraph, ResolvedStyleSet,
+    TypesetEngine, TypesetState,
 };
 use crate::renderer::watched::{Body, ComposedBody};
 /// A blank following a page-anchored table still needs a physical writing

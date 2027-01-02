@@ -218,15 +218,6 @@ pub(in crate::renderer::typeset) fn tail_overflow_candidate(
         });
     let font_drift_tail =
         !para.text.trim().is_empty() && fmt.line_heights.len() >= 2 && !stored_tail_outside_body;
-    if crate::diagnostics::env::var("RHWP_DIAG_6031").is_ok() {
-        eprintln!(
-            "DIAG_TAIL pi={para_idx} stored_valid={} base={:?} text_dirty={} cell_dirty={} stored_outside={stored_tail_outside_body} font_drift={font_drift_tail}",
-            page.stored_layout_valid,
-            page.current_page_vpos_base,
-            para.stored_text_partition_dirty,
-            para.cell_format_vpos_dirty,
-        );
-    }
     // [#6854] 같은 고아 쪽이 **잉크 없는 빈 문단**으로도 생긴다. 78494 `pi=86` 은
     // 글자가 없는 한 줄짜리 문단인데 8쪽을 **2.3px** 넘겨(953.6+20.0 vs 971.3) 혼자
     // 9쪽을 열고, 바로 다음 `pi=87` 이 명시적 쪽나누기라 그 쪽에 더는 아무것도

@@ -1,10 +1,9 @@
 //! 일반 행을 스캔한다. 조회는 쪽 상태를 보존하고 이 단계에서 스캔 결과를 갱신한다.
 
 use crate::renderer::typeset::{
-    controls, is_reparsed_single_column_cell_split_row, paragraph,
-    row_has_stored_cross_paragraph_zero_reset, row_has_stored_same_vpos_split_signal,
-    row_split_meets_min_top_keep, rowbreak_row_has_internal_saved_vpos_reset,
-    rowbreak_table_has_internal_saved_vpos_reset, table, BlockRowScanVars, BlockTableRowScan,
+    is_reparsed_single_column_cell_split_row, row_has_stored_cross_paragraph_zero_reset,
+    row_has_stored_same_vpos_split_signal, row_split_meets_min_top_keep,
+    rowbreak_row_has_internal_saved_vpos_reset, table, BlockRowScanVars, BlockTableRowScan,
     Control, TypesetEngine, MIN_TOP_KEEP_PX, TERMINAL_ROW_BOTTOM_SQUEEZE_MAX_REST_PX,
     TERMINAL_ROW_BOTTOM_SQUEEZE_MIN_HEADROOM_PX, TERMINAL_ROW_BOTTOM_SQUEEZE_TOLERANCE_PX,
 };
@@ -64,7 +63,7 @@ impl TypesetEngine {
             mut accepted_start_row_box,
             mut accepted_partial_row_box,
             mut end_row,
-            mut split_block_start,
+            split_block_start,
             mut split_end_cut,
             mut split_end_limit,
             mut split_end_reserved,
@@ -155,14 +154,6 @@ impl TypesetEngine {
                         || layout_engine.continues_nested_row_frame(table, r, row_start, styles))),
             plain_body_band,
         );
-        if avail_for_rows < v.avail_for_rows
-            && crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok()
-        {
-            eprintln!(
-                "DIAG_SCAN PLAIN_BODY_BUDGET r={} splittable={} legacy={:.6} physical={:.6}",
-                r, ordinary_row_can_split, v.avail_for_rows, avail_for_rows
-            );
-        }
         let keep_scanning = (|| {
             // rowspan 셀이 걸친 행 — 기본은 MeasuredTable 높이로 통째 배치한다.
             //
@@ -293,12 +284,6 @@ impl TypesetEngine {
                         probe,
                         visible_height,
                     } = row_query.probe_band(row_start_cut, rest);
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                        "DIAG_SCAN RSPAN_BAND? r={} h={:.1} rest={:.1} visible={:.1} fully={} nested={}",
-                        r, h, rest, visible_height, probe.fully_consumed, row_has_nested
-                    );
-                    }
                     if let Some(opening) = layout_engine
                         .parallel_picture_row_opening_height(
                             table,
@@ -342,12 +327,6 @@ impl TypesetEngine {
                         consumed += cs_before + source_blank_rest;
                         end_row = r + 1;
                         end_row_height_override = Some(source_blank_rest);
-                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                            eprintln!(
-                                "DIAG_SCAN SOURCE_BAND_CLOSE r={} physical={:.6} visible={:.6}",
-                                r, source_blank_rest, visible_height
-                            );
-                        }
                         return false;
                     }
                     // Stage 76의 긴 declared-row tail은 내용 뒤에 충분한 물리 blank
@@ -415,15 +394,6 @@ impl TypesetEngine {
                         r += 1;
                         end_row = r;
                         end_row_height_override = Some(closing_box);
-                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                            eprintln!(
-                                "DIAG_SCAN RSPAN_CLOSE r={} box={:.2} visible={:.2} declared={:.1}",
-                                r - 1,
-                                closing_box,
-                                visible_height,
-                                h
-                            );
-                        }
                         return false;
                     }
                     if source_certified_band
@@ -437,12 +407,6 @@ impl TypesetEngine {
                         // 밴드만 그린 뒤 다음 물리 행으로 넘어간다.
                         split_end_cut = probe.end_cut;
                         split_end_limit = rest;
-                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                            eprintln!(
-                            "DIAG_SCAN RSPAN_BAND r={} limit={:.1} visible={:.1} declared={:.1}",
-                            r - 1, rest, visible_height, h
-                        );
-                        }
                         return false;
                     }
                 }
@@ -487,12 +451,6 @@ impl TypesetEngine {
                         .any(|cell| {
                             layout_engine.cell_records_internal_page_reset(cell, table, styles)
                         });
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN SPAN_OPEN_BAND r={r} h={h:.1} rest={rest:.1} visible={visible_height:.1} fully={} ordinary_fit={ordinary_fit} reset={span_records_page_reset}",
-                            probe.fully_consumed
-                        );
-                    }
                     if span_records_page_reset
                         && ordinary_fit
                         && probe.fully_consumed
@@ -504,17 +462,6 @@ impl TypesetEngine {
                         end_row_height_override = Some(rest);
                         return false;
                     }
-                }
-                // [#2236 진단] rowspan 행 경계 정지 — 동작 불변.
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SCAN RSPAN_STOP r={} consumed={:.1} h={:.1} avail={:.1} rest={:.1}",
-                        r,
-                        consumed,
-                        h,
-                        avail_for_rows,
-                        avail_for_rows - consumed
-                    );
                 }
                 end_row = r;
                 return false;
@@ -627,12 +574,6 @@ impl TypesetEngine {
                 let physical = layout_engine
                     .stored_restart_end_row_box(table, r, &cut, styles)
                     .min((avail_for_rows - consumed - cs_before).max(0.0));
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SCAN STORED_RESTART_PAGE_CUT r={} cut={:?} rest_after={:.1}",
-                        r, cut, rest_after_whole_row
-                    );
-                }
                 end_row = r + 1;
                 split_end_limit = content;
                 split_end_cut = cut;
@@ -728,21 +669,6 @@ impl TypesetEngine {
             }
             if landscape_whole_row_shape && landscape_query.boundary_splittable() {
                 landscape_boundary_splittable = true;
-            }
-            if landscape_boundary_splittable
-                && crate::diagnostics::env::var("RHWP_DIAG_6307").is_ok()
-            {
-                eprintln!(
-                "DIAG6307 r={} row_total={:.1} band={:.1} avail={:.1} hdr={:.1} reset={} tbl_reset={} rows={}",
-                r,
-                row_total,
-                avail_for_rows - consumed - cs_before,
-                avail_for_rows,
-                header_overhead,
-                rowbreak_row_has_internal_saved_vpos_reset(table, r),
-                rowbreak_table_has_internal_saved_vpos_reset(table),
-                row_count,
-            );
             }
             // 행 r 이 예산 초과 — 인트라-분할 시도.
             // [Task #77] 분할 불가 행(이미지 셀 등)은 통째 배치 / 다음 페이지.
@@ -883,13 +809,6 @@ impl TypesetEngine {
                     styles,
                 )
             });
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                    "DIAG_SCAN CUT_BASE r={} cursor={} avail={:.3} prior={:.3} cs={:.3} padding={:.3} content_budget={:.3} cut_budget={:.3} height={:.3} fully={} end_cut={:?}",
-                    r, cursor_row, avail_for_rows, consumed, cs_before, padding,
-                    content_budget, budget, res.consumed_height, res.fully_consumed, res.end_cut
-                );
-            }
             let source_tail_query = table::scan::source_tail::SourceTailQuery {
                 row: &row_query,
                 row_start_cut,
@@ -964,15 +883,6 @@ impl TypesetEngine {
                         mid_frame_only,
                         content_budget,
                     );
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN CUT_TAIL r={} enabled={} mid={} extension={:.3} fit={} owns={} candidate_height={:.3} candidate_fully={} candidate_cut={:?}",
-                            r, source_tail_enabled, mid_frame_only, extension,
-                            mid_extension_ok, source_tail_owns_this_page,
-                            source_tail_cut.consumed_height, source_tail_cut.fully_consumed,
-                            source_tail_cut.end_cut
-                        );
-                    }
                     if (source_frame_contracts_capacity || (extension > 0.5 && mid_extension_ok))
                         && source_tail_owns_this_page
                     {
@@ -1024,13 +934,6 @@ impl TypesetEngine {
                     };
                     stored_restart_continuation_cut = true;
                 }
-            }
-            // [#2236 진단] 인트라 컷 시도 결과 — 동작 불변.
-            if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                eprintln!(
-                "DIAG_SCAN CUT_TRY r={} budget={:.1} padding={:.1} consumed_h={:.1} fully={} end_cut={:?}",
-                r, budget, padding, res.consumed_height, res.fully_consumed, res.end_cut
-            );
             }
             // 줄이 여럿이라 나눌 수 있는 행도 이 행만의 칸이 모두 끝나면 더 나눌 일반 줄이 없다. 여기서
             // 닫히는 병합 칸의 나머지가 쪽보다 길면 이 쪽 몫만 받고 같은 행을 잇는다(#10904).
@@ -1105,12 +1008,6 @@ impl TypesetEngine {
                     styles,
                 )
             {
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SCAN DEFER_WRAPPER_PREFIX r={} end_cut={:?}",
-                        r, res.end_cut
-                    );
-                }
                 end_row = r;
                 return false;
             }
@@ -1133,12 +1030,6 @@ impl TypesetEngine {
                     );
                     res.end_cut = safe_end_cut;
                     res.consumed_height = (safe_total - padding).max(0.0);
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN SAFE_WRAPPER_PREFIX r={} consumed_h={:.1} end_cut={:?}",
-                            r, res.consumed_height, res.end_cut
-                        );
-                    }
                 }
             }
             // 직접 저장한 HWPX 1×1 표는 첫 조각의 물리 높이를 마지막 글줄과
@@ -1197,12 +1088,6 @@ impl TypesetEngine {
                         styles,
                     ) <= closing_band
                 {
-                    if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                        eprintln!(
-                            "DIAG_SCAN CLOSING_SOURCE_BAND r={r} physical={closing_band:.6} content={:.6}",
-                            res.consumed_height + padding
-                        );
-                    }
                     plain_cut_owns_blank_band = true;
                     consumed += cs_before + closing_band;
                     end_row = r + 1;
@@ -1337,12 +1222,6 @@ impl TypesetEngine {
                             })
                     });
                 if terminal_row_bottom_squeeze {
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                        "DIAG_SCAN TERMINAL_SQUEEZE r={} rest={:.1} row_total={:.1} content={:.1}",
-                        r, squeeze_rest, row_total, res.consumed_height
-                    );
-                    }
                     consumed += cs_before + squeeze_rest;
                     r += 1;
                     end_row = r;
@@ -1386,12 +1265,6 @@ impl TypesetEngine {
                         declared_overflow_rest,
                     )
                 {
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN DECLARED_OVERFLOW_ROW r={} rest={:.1} row_total={:.1} content={:.1}",
-                            r, declared_overflow_rest, row_total, res.consumed_height
-                        );
-                    }
                     consumed += cs_before + declared_overflow_rest;
                     end_row = r + 1;
                     split_end_cut = res.end_cut;
@@ -1441,12 +1314,6 @@ impl TypesetEngine {
                         split_end_limit = band;
                         end_row_height_override = Some(band);
                         consumed += cs_before + band;
-                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                            eprintln!(
-                                "DIAG_SCAN SPAN_LINE_CUT r={} band={:.1} content={:.1} row_total={:.1}",
-                                r, band, res.consumed_height, row_total
-                            );
-                        }
                         return false;
                     }
                     let physical_band = row_start_cut
@@ -1475,12 +1342,6 @@ impl TypesetEngine {
                     }) {
                         end_row_height_override = Some(band);
                         consumed += cs_before + band;
-                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                            eprintln!(
-                                "DIAG_SCAN BAND_CLOSE r={} band={:.1} content={:.1} row_total={:.1}",
-                                r, band, res.consumed_height, row_total
-                            );
-                        }
                         return false;
                     }
                     split_end_cut = res.end_cut.clone();
@@ -1492,12 +1353,6 @@ impl TypesetEngine {
                     });
                     end_row_height_override = Some(physical);
                     consumed += cs_before + physical;
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN BAND_CUT r={} limit={:.1} content={:.1} row_total={:.1}",
-                            r, split_end_limit, res.consumed_height, row_total
-                        );
-                    }
                     return false;
                 }
                 // 위 밴드 컷이 받지 않은 행 중, 앞 행의 병합 칸 안쪽에만 있는 행은 글줄과
@@ -1520,15 +1375,6 @@ impl TypesetEngine {
                     r += 1;
                     end_row = r;
                     end_row_height_override = Some(band_rest);
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN COVERED_ROW_CLOSE r={} rest={:.1} content={:.1} row_total={:.1}",
-                            r - 1,
-                            band_rest,
-                            res.consumed_height,
-                            row_total
-                        );
-                    }
                     return false;
                 }
                 // A terminal response immediately followed by a no-text/no-control row can
@@ -1689,12 +1535,6 @@ impl TypesetEngine {
                         consumed += cs_before + physical_band;
                     } else {
                         consumed += cs_before + split_end_limit;
-                    }
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN ORDINARY_BAND_CUT r={} content={:.1} padding={:.1} row_total={:.1}",
-                            r, res.consumed_height, padding, row_total
-                        );
                     }
                 } else {
                     end_row = r;

@@ -193,7 +193,7 @@ async function captureProvenance(page) {
       origin: location.origin,
       trackApis: {
         getPageFlowImageOps: present('getPageFlowImageOps'),
-        getPageSourceImageKeys: present('getPageSourceImageKeys'),
+        getPagePlaneSummary: present('getPagePlaneSummary'),
         getSourceImageBytes: present('getSourceImageBytes'),
       },
     };

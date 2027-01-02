@@ -4,6 +4,7 @@
 
 pub(crate) const MAX_POSITIONED_CONTROL_MARKS_PER_RUN: usize = 4096;
 pub(crate) const MAX_PORTABLE_FONT_BLOB_BYTES: usize = 32 * 1024 * 1024;
+#[cfg(feature = "native-skia")]
 pub(crate) use font_size::MAX_GLYPH_FONT_SIZE_PX;
 pub(crate) const MAX_PORTABLE_GLYPHS_PER_RUN: usize = 4096;
 
@@ -14,7 +15,6 @@ mod cell_clip;
 mod implicit_page_number;
 pub(crate) mod input_cost;
 use crate::renderer::render_tree;
-pub mod color_glyph;
 pub(crate) mod device_clip;
 pub(crate) mod device_fill;
 pub(crate) mod device_image;
@@ -27,8 +27,10 @@ mod gdi_font_metrics;
 mod group_picture;
 mod json;
 pub mod layer_tree;
+mod leaves;
 pub(crate) mod metafile;
 pub(crate) mod metafile_fonts;
+mod metafile_masks;
 pub(crate) mod metafile_picture;
 pub(crate) mod metafile_print;
 mod metafile_print_coverage;
@@ -59,10 +61,6 @@ pub mod text_variants;
 pub mod used_fonts;
 
 pub use builder::LayerBuilder;
-pub use color_glyph::{
-    decode_colrv0_color_layers_payload, Colrv0ColorLayersDecodeError,
-    Colrv0ColorLayersDecodeOptions,
-};
 pub use font::{
     BinaryResourceKind, BinaryResourceRef, FontBlobKey, FontBlobResource, FontDigest,
     FontExternalRef, FontFaceKey, FontFaceResource, FontFallbackPolicyId, FontInstanceKey,

@@ -2,6 +2,7 @@
 
 use crate::renderer::{print_raster::PrintRasterFrame, render_tree::BoundingBox};
 
+#[cfg(any(feature = "native-skia", target_arch = "wasm32"))]
 use super::xml::numbers;
 
 pub(super) const ATTRIBUTE: &str = "data-rhwp-print-wmf-frame";

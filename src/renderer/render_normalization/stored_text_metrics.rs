@@ -322,29 +322,6 @@ fn stale_inline_table_tail_spacing(
     Some((stored_spacing, host_bottom.checked_add(stored_spacing)?))
 }
 
-fn project(
-    paragraph: &Paragraph,
-    cell: bool,
-    hwpx_cells: bool,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<Paragraph> {
-    match project_with_storage(
-        paragraph,
-        cell,
-        MetricScope::Render {
-            hwpx_cells,
-            owned_hwp5_cells: false,
-            hwp5_inline_table_spacing: false,
-        },
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 #[derive(Clone, Copy)]
 enum MetricScope {
     Render {
@@ -450,26 +427,6 @@ fn project_with_storage<S: crate::storage::Storage>(
     Ok(projected)
 }
 
-pub(crate) fn normalize(
-    paragraphs: &[Paragraph],
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-    hwpx_cells: bool,
-) -> Option<Vec<Paragraph>> {
-    match normalize_with_storage(
-        paragraphs,
-        styles,
-        dpi,
-        hwpx_cells,
-        false,
-        false,
-        &mut Vec::new(),
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 /// `changed` gets the places of the paragraphs that are different.
 pub(crate) fn normalize_with_storage<S: crate::storage::Storage>(
     paragraphs: &[Paragraph],

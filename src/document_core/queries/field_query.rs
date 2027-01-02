@@ -2251,39 +2251,6 @@ pub(crate) fn char_idx_at_stream_pos(para: &Paragraph, pos: usize) -> usize {
         .unwrap_or(len)
 }
 
-/// 글자 번호를 문단 안의 **코드 유닛 위치**로 옮긴다 (옛 경로).
-///
-/// 한글의 `pos` 는 글자 수가 아니라 코드 유닛이다 — 확장 컨트롤(표·누름틀 시작/끝)이 8칸을
-/// 차지한다. `char_offsets` 가 그 대응표다.
-#[allow(dead_code)]
-fn code_unit_pos(para: &Paragraph, char_idx: usize, control_idx: usize) -> usize {
-    if let Some(offset) = para.char_offsets.get(char_idx) {
-        return *offset as usize;
-    }
-    if para.char_offsets.is_empty() {
-        // 글자가 없는 문단(개체만 늘어선 본문 문단 등)에는 대응표가 없다. 앞선 컨트롤을
-        // 세어 자리를 짚는다 — 확장 컨트롤은 8칸, 필드는 시작·끝 두 개라 16칸이다.
-        let before: usize = para
-            .controls
-            .iter()
-            .take(control_idx)
-            .map(|c| {
-                if matches!(c, Control::Field(_)) {
-                    16
-                } else {
-                    8
-                }
-            })
-            .sum();
-        return before + 8; // 자기 FIELD_BEGIN 뒤가 텍스트 자리다
-    }
-    // 글자 끝을 넘어선 자리 — 문단 길이(끝 문단 부호 제외)로 잡는다.
-    para.char_offsets
-        .last()
-        .map(|last| *last as usize + 1)
-        .unwrap_or_else(|| (para.char_count as usize).saturating_sub(1))
-}
-
 /// 문단과 그 안의 표 칸·글상자에서 번호가 `field_id` 인 누름틀을 깊이에 상관없이 찾는다.
 pub(crate) fn find_click_here(para: &Paragraph, field_id: u32) -> Option<&Field> {
     let own = para.controls.iter().find_map(|ctrl| match ctrl {

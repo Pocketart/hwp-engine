@@ -66,6 +66,7 @@ use crate::paint::{
     GroupKind, LayerNode, LayerNodeKind, PageLayerTree, PaintOp, PaintReplayPlane,
     TextDecorationKind, TextVisualReplayRole,
 };
+use crate::renderer::picture_bytes::PictureBytes;
 
 struct ImageSmoothingScope {
     context: Context,
@@ -191,6 +192,14 @@ thread_local! {
         std::cell::RefCell::new(image_cache::ImageCache::new(MAX_IMAGE_ENTRIES, MAX_IMAGE_BYTES));
     static DECODED_CANVAS_CACHE: std::cell::RefCell<image_cache::ImageCache<Option<HtmlCanvasElement>>> =
         std::cell::RefCell::new(image_cache::ImageCache::new(MAX_IMAGE_ENTRIES, MAX_IMAGE_BYTES));
+    /// The pictures that the last paint does not show, because the browser still loads them.
+    static LOADING: std::cell::RefCell<Vec<HtmlImageElement>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The pictures that the last painted canvas does not show, because the browser still loads them.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn loading_pictures() -> js_sys::Array {
+    LOADING.with_borrow(|images| images.iter().collect())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -261,38 +270,38 @@ fn decode_image_to_canvas(data: &[u8]) -> Option<HtmlCanvasElement> {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn browser_image_source(data: &[u8]) -> (std::borrow::Cow<'_, [u8]>, &'static str) {
+fn browser_image_source(data: &[u8]) -> (PictureBytes<'_>, &'static str) {
     let mime_type = detect_image_mime_type(data);
 
     // WMF → SVG 변환 (브라우저는 WMF를 렌더링할 수 없으므로 SVG로 변환)
     // PCX/TIFF → PNG 변환 (브라우저는 native decoder를 안정적으로 제공하지 않음)
-    let (render_data, render_mime): (std::borrow::Cow<[u8]>, &str) = if mime_type == "image/x-wmf" {
+    let (render_data, render_mime): (PictureBytes, &str) = if mime_type == "image/x-wmf" {
         match crate::renderer::svg::convert_wmf_to_svg(data) {
-            Some(svg_bytes) => (std::borrow::Cow::Owned(svg_bytes), "image/svg+xml"),
-            None => (std::borrow::Cow::Borrowed(data), mime_type),
+            Some(svg_bytes) => (PictureBytes::new(svg_bytes), "image/svg+xml"),
+            None => (PictureBytes::Borrowed(data), mime_type),
         }
     } else if mime_type == "image/x-emf" {
-        match crate::emf::convert_to_standalone_svg(data) {
-            Some(svg_bytes) => (std::borrow::Cow::Owned(svg_bytes), "image/svg+xml"),
-            None => (std::borrow::Cow::Borrowed(data), mime_type),
+        match crate::renderer::image_resolver::emf_bytes_to_svg(data) {
+            Some(svg_bytes) => (PictureBytes::new(svg_bytes), "image/svg+xml"),
+            None => (PictureBytes::Borrowed(data), mime_type),
         }
     } else if mime_type == "image/x-pcx" {
         match crate::renderer::image_resolver::pcx_bytes_to_png_bytes(data) {
-            Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png"),
-            None => (std::borrow::Cow::Borrowed(data), mime_type),
+            Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png"),
+            None => (PictureBytes::Borrowed(data), mime_type),
         }
     } else if mime_type == "image/tiff" {
         match crate::renderer::image_resolver::tiff_bytes_to_png_bytes(data) {
-            Some(png_bytes) => (std::borrow::Cow::Owned(png_bytes), "image/png"),
-            None => (std::borrow::Cow::Borrowed(data), mime_type),
+            Some(png_bytes) => (PictureBytes::new(png_bytes), "image/png"),
+            None => (PictureBytes::Borrowed(data), mime_type),
         }
     } else if mime_type == "application/postscript" {
         match crate::renderer::image_resolver::eps_renderable_bytes(data) {
-            Some((mime, bytes)) => (std::borrow::Cow::Owned(bytes), mime),
-            None => (std::borrow::Cow::Borrowed(data), mime_type),
+            Some((mime, bytes)) => (PictureBytes::new(bytes), mime),
+            None => (PictureBytes::Borrowed(data), mime_type),
         }
     } else {
-        (std::borrow::Cow::Borrowed(data), mime_type)
+        (PictureBytes::Borrowed(data), mime_type)
     };
     (render_data, render_mime)
 }
@@ -347,11 +356,27 @@ fn cached_decoded_image_canvas(data: &[u8], key: image_cache::Key) -> Option<Htm
 
 #[cfg(target_arch = "wasm32")]
 fn cached_image_canvas(data: &[u8]) -> Option<HtmlCanvasElement> {
-    cached_decoded_image_canvas(data, image_cache::Source::new(data).key())
+    cached_decoded_image_canvas(
+        data,
+        image_cache::Source::new(data, super::picture_bytes::content_digest).key(),
+    )
 }
 
 #[cfg(target_arch = "wasm32")]
 fn browser_image(data: &[u8], key: image_cache::Key) -> Option<HtmlImageElement> {
+    let image = known_browser_image(data, key)?;
+    if !image.complete() {
+        LOADING.with_borrow_mut(|images| {
+            if !images.contains(&image) {
+                images.push(image.clone());
+            }
+        });
+    }
+    Some(image)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn known_browser_image(data: &[u8], key: image_cache::Key) -> Option<HtmlImageElement> {
     let cached = IMAGE_CACHE.with(|cache| cache.borrow_mut().get(key));
     if let Some(mut slot) = cached {
         if !slot.pending || !slot.image.complete() {
@@ -1246,18 +1271,18 @@ impl WebCanvasRenderer {
         if let Some(img) = &bg.image {
             let preserve_color_watermark = img.is_real_picture_watermark_tone_preset();
             let mut baked_color_watermark = false;
-            let render_data: std::borrow::Cow<[u8]> = if preserve_color_watermark {
+            let render_data: PictureBytes = if preserve_color_watermark {
                 match crate::renderer::image_resolver::real_picture_watermark_bytes_to_hancom_tone_png_bytes(
                     &img.data,
                 ) {
                     Some(png) => {
                         baked_color_watermark = true;
-                        std::borrow::Cow::Owned(png)
+                        PictureBytes::new(png)
                     }
-                    None => std::borrow::Cow::Borrowed(&img.data[..]),
+                    None => PictureBytes::Borrowed(&img.data[..]),
                 }
             } else {
-                std::borrow::Cow::Borrowed(&img.data[..])
+                PictureBytes::Borrowed(&img.data[..])
             };
             let (brightness, contrast) = img.display_brightness_contrast();
             let adjusted = (!preserve_color_watermark)
@@ -1271,7 +1296,7 @@ impl WebCanvasRenderer {
                 })
                 .flatten();
             let adjustments_baked = adjusted.is_some();
-            let render_data = adjusted.map_or(render_data, std::borrow::Cow::Owned);
+            let render_data = adjusted.map_or(render_data, PictureBytes::new);
             let filter_str = if adjustments_baked {
                 None
             } else if preserve_color_watermark {
@@ -1727,15 +1752,15 @@ impl WebCanvasRenderer {
             let preserve_color_watermark = img.is_real_picture_watermark_tone_preset();
             let is_watermark_image = crate::renderer::image_resolver::is_watermark_image(img);
             let mut baked_watermark = false;
-            let render_data: std::borrow::Cow<[u8]> = if preserve_color_watermark {
+            let render_data: PictureBytes = if preserve_color_watermark {
                 match crate::renderer::image_resolver::real_picture_watermark_fill_bytes_to_hancom_tone_png_bytes(
                     data,
                 ) {
                     Some(png) => {
                         baked_watermark = true;
-                        std::borrow::Cow::Owned(png)
+                        PictureBytes::new(png)
                     }
-                    None => std::borrow::Cow::Borrowed(&data[..]),
+                    None => PictureBytes::Borrowed(&data[..]),
                 }
             } else if is_watermark_image
                 && crate::renderer::image_resolver::detect_image_mime_type(data) == "image/jpeg"
@@ -1745,12 +1770,12 @@ impl WebCanvasRenderer {
                 ) {
                     Some(png) => {
                         baked_watermark = true;
-                        std::borrow::Cow::Owned(png)
+                        PictureBytes::new(png)
                     }
-                    None => std::borrow::Cow::Borrowed(&data[..]),
+                    None => PictureBytes::Borrowed(&data[..]),
                 }
             } else {
-                std::borrow::Cow::Borrowed(&data[..])
+                PictureBytes::Borrowed(&data[..])
             };
             let adjusted = (!(baked_watermark || preserve_color_watermark))
                 .then(|| {
@@ -1763,12 +1788,14 @@ impl WebCanvasRenderer {
                 })
                 .flatten();
             let adjustments_baked = adjusted.is_some();
-            let mut render_data = adjusted.map_or(render_data, std::borrow::Cow::Owned);
+            let mut render_data = adjusted.map_or(render_data, PictureBytes::new);
             if super::image_resolver::png_sampling::interpolation(data).is_some()
                 && super::image_resolver::png_sampling::interpolation(render_data.as_ref())
                     .is_none()
             {
-                super::image_resolver::png_sampling::preserve(data, render_data.to_mut());
+                let mut shared = render_data.into_shared();
+                super::picture_bytes::preserve_png_sampling(data, &mut shared);
+                render_data = PictureBytes::new(shared);
             }
             let filter_str = if baked_watermark || adjustments_baked {
                 None
@@ -3009,6 +3036,7 @@ impl LayerRenderer for WebCanvasRenderer {
 #[cfg(target_arch = "wasm32")]
 impl Renderer for WebCanvasRenderer {
     fn begin_page(&mut self, width: f64, height: f64) {
+        LOADING.with_borrow_mut(Vec::clear);
         self.width = width;
         self.height = height;
         if self.partial_clip.is_some() {
@@ -3717,7 +3745,13 @@ impl Renderer for WebCanvasRenderer {
     }
 
     fn draw_image(&mut self, data: &[u8], x: f64, y: f64, w: f64, h: f64) {
-        self.draw_image_source(&image_cache::Source::new(data), x, y, w, h);
+        self.draw_image_source(
+            &image_cache::Source::new(data, super::picture_bytes::content_digest),
+            x,
+            y,
+            w,
+            h,
+        );
     }
 
     fn draw_path(&mut self, commands: &[PathCommand], style: &ShapeStyle) {
@@ -3796,7 +3830,8 @@ impl WebCanvasRenderer {
         let (data, key, x, y, w, h) = match prepared.as_ref() {
             Some(prepared) => (
                 prepared.bytes.as_slice(),
-                image_cache::Source::new(&prepared.bytes).key(),
+                image_cache::Source::new(&prepared.bytes, super::picture_bytes::content_digest)
+                    .key(),
                 prepared.bbox.x,
                 prepared.bbox.y,
                 prepared.bbox.width,
@@ -3973,8 +4008,8 @@ impl WebCanvasRenderer {
             "matrix": matrix, "dst": dst, "src": src, "smoothing": smoothing, "quality": quality()
         })
         .to_string();
-        let bytes = crate::renderer::image_resolver::upright_jpeg(&bytes)
-            .unwrap_or_else(|| bytes.into_owned());
+        let bytes =
+            crate::renderer::image_resolver::upright_jpeg(&bytes).unwrap_or_else(|| bytes.to_vec());
         self.browser_images.insert(key, (mime, bytes, placement));
     }
 
@@ -4550,15 +4585,7 @@ impl WebCanvasRenderer {
             if overlap.border_type == 0 {
                 overlap.border_type = pua_overlap_number_border(&chars);
             }
-            self.draw_char_overlap_combined(
-                style,
-                &overlap,
-                &number_str,
-                bbox_x,
-                bbox_y,
-                bbox_w,
-                bbox_h,
-            );
+            self.draw_char_overlap_combined(style, &overlap, &number_str, bbox_x, bbox_y, bbox_h);
             return;
         }
 
@@ -4703,7 +4730,6 @@ impl WebCanvasRenderer {
         number_str: &str,
         bbox_x: f64,
         bbox_y: f64,
-        bbox_w: f64,
         bbox_h: f64,
     ) {
         let font_size = style.effective_font_size();
@@ -4952,7 +4978,7 @@ impl WebCanvasRenderer {
         crop: Option<(i32, i32, i32, i32)>,
         original_size_hu: Option<(u32, u32)>,
     ) {
-        let source = image_cache::Source::new(data);
+        let source = image_cache::Source::new(data, super::picture_bytes::content_digest);
         let mode = fill_mode.unwrap_or(ImageFillMode::FitToSize);
         let is_wmf = detect_image_mime_type(data) == "image/x-wmf";
         let image_size = if is_wmf {

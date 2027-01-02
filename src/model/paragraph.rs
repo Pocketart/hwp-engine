@@ -2252,7 +2252,7 @@ impl Paragraph {
                 .controls
                 .iter()
                 .enumerate()
-                .filter(|&(ci, control)| {
+                .filter(|&(ci, _)| {
                     control_positions.get(ci) == Some(&char_offset)
                         && self.spanning_field_id(ci).is_some()
                         && !self.field_ranges.iter().any(|range| range.control_idx == ci)

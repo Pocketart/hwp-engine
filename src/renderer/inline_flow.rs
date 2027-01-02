@@ -15,8 +15,7 @@ mod source_addresses;
 pub(crate) use source_addresses::text_logical_starts;
 mod table_rows;
 pub(crate) use table_rows::{
-    standalone_table_fragment_owner, standalone_table_fragment_owner_with_storage,
-    supports_page_square_table_rows, supports_table_text_rows,
+    standalone_table_fragment_owner_with_storage, supports_page_square_table_rows,
     supports_table_text_rows_with_storage,
 };
 
@@ -30,7 +29,7 @@ use super::{
     float_placement::ObjectPlacementFrame,
     height_measurer::MeasuredTable,
     hwpunit_to_px,
-    layout::{estimate_text_width_unrounded, resolved_to_text_style},
+    layout::estimate_text_width_unrounded,
     layout_frame::{FrameExclusion, LayoutFrame},
     px_to_hwpunit,
     style_resolver::{detect_lang_category, ResolvedParaStyle, ResolvedStyleSet},
@@ -1139,24 +1138,6 @@ pub(crate) fn supports_plain_text(para: &Paragraph) -> bool {
         && para.controls.is_empty()
 }
 
-pub(crate) fn plan_plain_text(
-    para: &Paragraph,
-    styles: &ResolvedStyleSet,
-    placement: &ObjectPlacementFrame<'_>,
-    preceding: &[FrameExclusion],
-) -> Option<InlineFlowPlan> {
-    match plan_plain_text_with_storage(
-        para,
-        styles,
-        placement,
-        preceding,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn plan_plain_text_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     styles: &ResolvedStyleSet,
@@ -1458,9 +1439,7 @@ pub(crate) fn plan_square_table_host(
         dpi,
         allow_opening_stored_rows && style.head_type == crate::model::style::HeadType::None,
     );
-    let spacing_before = if para.line_segs.is_empty()
-        && crate::diagnostics::env::var("RHWP_EXP_BODY_FRESH").is_err()
-    {
+    let spacing_before = if para.line_segs.is_empty() {
         0.0
     } else {
         style.spacing_before

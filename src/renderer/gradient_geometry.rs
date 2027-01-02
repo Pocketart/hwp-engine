@@ -71,6 +71,7 @@ pub(crate) fn conical_center(
 
 /// The ramp reaches the last color after a half turn, then retraces the same bands.
 /// Only call for a ramp accepted by `conical_center`.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn mirrored_sweep_stops(gradient: &super::GradientFillInfo) -> (Vec<u32>, Vec<f64>) {
     let stops = gradient
         .colors

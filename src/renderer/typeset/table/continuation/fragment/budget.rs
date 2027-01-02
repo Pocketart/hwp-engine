@@ -1,16 +1,15 @@
 //! Prepare the next fragment budget at its current host origin.
 
 use crate::renderer::typeset::{
-    controls, hwpunit_to_px, is_synthetic_line_seg, nearest_saved_rowbreak_frame_row_end,
-    para_has_non_whitespace_text, para_has_visible_text, paragraph,
-    partial_rowbreak_fragment_spacing_px, rowbreak_row_has_internal_saved_vpos_reset,
-    saved_rowbreak_first_fragment_flow_overflow_allowance, table,
+    hwpunit_to_px, is_synthetic_line_seg, nearest_saved_rowbreak_frame_row_end,
+    para_has_non_whitespace_text, para_has_visible_text, partial_rowbreak_fragment_spacing_px,
+    rowbreak_row_has_internal_saved_vpos_reset,
+    saved_rowbreak_first_fragment_flow_overflow_allowance,
     table_declared_object_covers_cell_row_frames, Control, TypesetEngine, TypesetState,
     SINGLE_ROW_DECLARED_TRUST_MAX_RATIO,
 };
 
-use super::super::TableContinuationCursor;
-use super::{FragmentBudget, FragmentInput, FragmentProfile};
+use super::{FragmentBudget, FragmentInput};
 use crate::model::shape::{HorzAlign, HorzRelTo};
 use crate::renderer::float_placement::{
     signed_hwpunit, ParagraphFloatFlow, ParagraphFloatPlacement,
@@ -46,7 +45,6 @@ impl TypesetEngine {
         let caption_is_top = input.prepared.caption_is_top;
         let caption_overhead = input.prepared.caption_overhead;
         let total_rows_h = input.prepared.total_rows_height;
-        let total_footnote = input.prepared.total_footnote_height;
         let table_footnotes = &input.prepared.table_footnotes;
         let host_spacing_before = input.prepared.host_spacing_before;
         let strict_following_plain_text_fit = input.prepared.strict_following_plain_text_fit;
@@ -2203,26 +2201,24 @@ impl TypesetEngine {
                 frame_boundary,
                 self.dpi,
                 body_filling,
-                prepared.layout_engine.table_uses_stored_fragment_coordinates(table),
+                prepared
+                    .layout_engine
+                    .table_uses_stored_fragment_coordinates(table),
             );
             // 내용 컷이 이미 소비한 원본 하단 inset을 빈 띠 예산에서 되돌리지 않는다.
             // 현재 각주 등으로 좁아진 본문과 인증한 이어받기 프레임의 교집합이다.
-            let bottom = scan_bottom
-                .map_or(bounds.content_bottom, |saved| bounds.content_bottom.min(saved));
-            let blank_bottom = scan_bottom
-                .map_or(bounds.blank_bottom, |saved| bounds.blank_bottom.min(saved));
+            let bottom = scan_bottom.map_or(bounds.content_bottom, |saved| {
+                bounds.content_bottom.min(saved)
+            });
+            let blank_bottom =
+                scan_bottom.map_or(bounds.blank_bottom, |saved| bounds.blank_bottom.min(saved));
             let top = fragment_placement.map_or(
                 fragment_flow_origin + host_before_overhead + vert_offset_overhead,
                 |placement| placement.table_top,
             );
-            if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                eprintln!(
-                    "DIAG_SCAN ROW_PHYSICAL_FRAME pi={para_idx} continuation={is_continuation} body={:.6} available={:.6} column={:.6} frame={frame_boundary:.6} bottom={bottom:.6} accepted={accepted_frame_bottom:?} top={top:.6} header={header_overhead:.6} caption={caption_extra:.6} spacing={}",
-                    st.layout.body_area.height, st.available_height(), st.inline_flow_column().height,
-                    table.outer_cell_spacing_hu(),
-                );
-            }
-            let overhead = top + caption_extra + header_overhead
+            let overhead = top
+                + caption_extra
+                + header_overhead
                 + hwpunit_to_px(table.outer_cell_spacing_hu(), self.dpi);
             (bottom - overhead, blank_bottom - overhead)
         });

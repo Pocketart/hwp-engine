@@ -5,7 +5,7 @@ use crate::renderer::typeset::{
     controls, hwpunit_to_px, is_para_topbottom_float, is_synthetic_line_seg,
     line_seg_visible_bounds_px, native_hwp5_saved_rowbreak_tail_frame_matches,
     para_has_non_whitespace_text, para_has_visible_text,
-    rowbreak_table_has_internal_saved_vpos_reset, signed_hwpunit, table,
+    rowbreak_table_has_internal_saved_vpos_reset, signed_hwpunit,
     table_declared_height_has_stored_cell_content_frame,
     table_declared_object_covers_cell_row_frames, PageItem, TypesetEngine, TypesetState,
 };
@@ -20,7 +20,6 @@ pub(super) struct WholeFitInput {
     pub(super) table_total: f64,
     pub(super) available: f64,
     pub(super) declared_object_total: f64,
-    pub(super) single_row_object_declared_fits_current: bool,
 }
 
 pub(super) struct WholeFit {
@@ -509,7 +508,7 @@ impl TypesetEngine {
             table_total,
             available,
             declared_object_total,
-            single_row_object_declared_fits_current,
+            ..
         } = fit;
         let para_has_stored_line_seg = para.line_segs.iter().any(|ls| !is_synthetic_line_seg(ls));
 

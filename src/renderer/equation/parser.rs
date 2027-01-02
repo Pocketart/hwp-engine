@@ -162,13 +162,6 @@ impl EqParser {
         m
     }
 
-    fn current(&self) -> Option<&Token> {
-        if self.stopped_document_input {
-            return None;
-        }
-        self.tokens.get(self.pos).filter(|t| t.ty != TokenType::Eof)
-    }
-
     fn current_type(&self) -> TokenType {
         if self.stopped_document_input {
             return TokenType::Eof;
@@ -197,15 +190,6 @@ impl EqParser {
             || (self.document_terms && self.pos >= self.term_limit)
     }
 
-    fn advance(&mut self) -> Option<&Token> {
-        if self.at_end() {
-            return None;
-        }
-        let tok = &self.tokens[self.pos];
-        self.pos += 1;
-        Some(tok)
-    }
-
     fn expect(&mut self, ty: TokenType) -> bool {
         if self.current_type() == ty {
             self.pos += 1;
@@ -218,29 +202,6 @@ impl EqParser {
     /// 명령어 대소문자 무시 비교
     fn cmd_eq(val: &str, target: &str) -> bool {
         val.eq_ignore_ascii_case(target)
-    }
-
-    /// 최상위 레벨에서 OVER가 있는지 확인 (괄호/LEFT-RIGHT 내부 제외)
-    fn has_toplevel_over(tokens: &[Token]) -> bool {
-        let mut brace_depth = 0i32;
-        let mut lr_depth = 0i32;
-        for t in tokens {
-            match t.ty {
-                TokenType::LBrace => brace_depth += 1,
-                TokenType::RBrace => brace_depth -= 1,
-                TokenType::Command => {
-                    if Self::cmd_eq(&t.value, "LEFT") {
-                        lr_depth += 1;
-                    } else if Self::cmd_eq(&t.value, "RIGHT") {
-                        lr_depth -= 1;
-                    } else if Self::cmd_eq(&t.value, "OVER") && brace_depth == 0 && lr_depth == 0 {
-                        return true;
-                    }
-                }
-                _ => {}
-            }
-        }
-        false
     }
 
     /// 수식 전체 파싱 (엔트리 포인트)
@@ -470,86 +431,6 @@ impl EqParser {
         }
     }
 
-    /// RIGHT 위치 찾기 (LEFT-RIGHT 쌍 고려)
-    fn find_right_pos(&self) -> usize {
-        let mut depth = 1i32;
-        let mut pos = self.pos;
-        while pos < self.tokens.len() {
-            let t = &self.tokens[pos];
-            if t.ty == TokenType::Command {
-                if Self::cmd_eq(&t.value, "LEFT") {
-                    depth += 1;
-                } else if Self::cmd_eq(&t.value, "RIGHT") {
-                    depth -= 1;
-                    if depth == 0 {
-                        return pos;
-                    }
-                }
-            }
-            pos += 1;
-        }
-        self.tokens.len()
-    }
-
-    /// 범위 내 분수 파싱
-    /// OVER 앞/뒤에 중괄호 그룹이 있으면 해당 그룹만 분자/분모로 사용하고
-    /// 나머지는 분수 바깥 요소로 처리한다.
-    fn parse_fraction_in_range(&mut self, end: usize) -> EqNode {
-        // OVER 앞의 모든 요소를 파싱
-        let mut before_nodes = Vec::new();
-        while self.pos < end && !self.at_end() {
-            if self.current_type() == TokenType::Command
-                && Self::cmd_eq(self.current_value(), "OVER")
-            {
-                self.pos += 1;
-                break;
-            }
-            before_nodes.push(self.parse_element());
-        }
-
-        // 분자: OVER 바로 앞의 마지막 요소 (또는 그룹)
-        // 나머지 앞 요소들은 분수 앞에 배치
-        let (pre_nodes, numer) = if before_nodes.len() > 1 {
-            let numer = before_nodes.pop().unwrap();
-            (before_nodes, numer)
-        } else {
-            (Vec::new(), EqNode::Row(before_nodes).simplify())
-        };
-
-        // 분모: OVER 바로 뒤의 첫 번째 요소 (또는 그룹)
-        let denom = if self.pos < end && !self.at_end() {
-            self.parse_element()
-        } else {
-            EqNode::Empty
-        };
-
-        // 분수 뒤 나머지 요소
-        let mut after_nodes = Vec::new();
-        while self.pos < end && !self.at_end() {
-            if self.current_type() == TokenType::Command
-                && Self::cmd_eq(self.current_value(), "RIGHT")
-            {
-                break;
-            }
-            after_nodes.push(self.parse_element());
-        }
-
-        let fraction = EqNode::Fraction {
-            numer: Box::new(numer),
-            denom: Box::new(denom),
-        };
-
-        // 앞/뒤 요소와 분수를 Row로 조립
-        if pre_nodes.is_empty() && after_nodes.is_empty() {
-            fraction
-        } else {
-            let mut all = pre_nodes;
-            all.push(fraction);
-            all.extend(after_nodes);
-            EqNode::Row(all).simplify()
-        }
-    }
-
     /// COLOR의 색 인자와 본체를 각각 소비한다. 비 RGB 색 인자는 한컴처럼 무시한다.
     fn parse_color(&mut self) -> EqNode {
         if !self.expect(TokenType::LBrace) {
@@ -743,7 +624,7 @@ mod tests {
         // 적분은 nolimits: MathSymbol + SubSup (일반 첨자)
         let ast = parse("INT_0^{inf}");
         match &ast {
-            EqNode::SubSup { base, sub, sup } => {
+            EqNode::SubSup { base, .. } => {
                 assert!(matches!(base.as_ref(), EqNode::MathSymbol(s) if s == "∫"));
             }
             _ => panic!("Expected SubSup, got {:?}", ast),
@@ -818,7 +699,7 @@ mod tests {
     fn test_font_style() {
         let ast = parse("rm abc");
         match &ast {
-            EqNode::FontStyle { style, body } => {
+            EqNode::FontStyle { style, .. } => {
                 assert_eq!(*style, FontStyleKind::Roman);
             }
             _ => panic!("Expected FontStyle, got {:?}", ast),

@@ -15,12 +15,13 @@ use crate::model::bin_data::{BinData, BinDataType, MAX_BIN_DATA_BYTES};
 use crate::model::document::{Document, Preview};
 use crate::password_crypto::{encrypt_hwp5_stream, HWP5_ENCRYPT_VERSION};
 
-use super::body_text::serialize_section_for_version;
 use super::content_loss::{
     ContentLoss, ContentLossCode, ContentLossReason, ContentLossReport, ContentLossSubject,
     SerializedDocument, SerializedFormat,
 };
-use super::doc_info::{serialize_doc_info, surgical_update_section_count};
+#[cfg(test)]
+use super::doc_info::serialize_doc_info;
+use super::doc_info::surgical_update_section_count;
 use super::header::serialize_file_header;
 use super::mini_cfb;
 use super::SerializeError;
@@ -744,6 +745,7 @@ fn build_preview_text(doc: &Document) -> String {
 }
 
 /// raw deflate 압축 (wbits=-15)
+#[cfg(test)]
 fn compress_stream(data: &[u8]) -> Result<Vec<u8>, SerializeError> {
     compress_stream_with_storage(data, &crate::storage::Unbounded)
 }
@@ -769,37 +771,6 @@ where
         .finish()
         .map(|writer| writer.into_inner())
         .map_err(|e| SerializeError::CompressError(e.to_string()))
-}
-
-/// CFB 컨테이너를 인메모리로 생성하여 바이트 배열 반환
-fn write_hwp_cfb(
-    header_bytes: &[u8],
-    doc_info_bytes: &[u8],
-    section_bytes_list: &[Vec<u8>],
-    viewtext_history: &[(usize, Vec<u8>)],
-    bin_data_list: &[BinData],
-    bin_data_content: &[BinDataContent],
-    preview: &Option<Preview>,
-    extra_streams: &[(String, Vec<u8>)],
-    compressed: bool,
-    password: Option<&[u8]>,
-    content_loss: &mut ContentLossReport,
-) -> Result<Vec<u8>, SerializeError> {
-    write_hwp_cfb_with_storage(
-        header_bytes,
-        doc_info_bytes,
-        section_bytes_list,
-        viewtext_history,
-        bin_data_list,
-        bin_data_content,
-        preview,
-        extra_streams,
-        compressed,
-        password,
-        content_loss,
-        &crate::storage::Unbounded,
-        usize::MAX,
-    )
 }
 
 fn write_hwp_cfb_with_storage<S: crate::storage::Storage>(

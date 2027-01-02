@@ -1,9 +1,6 @@
 //! 선언된 셀의 첫 프레임과 그 안에서 끝난 자식 source 프레임의 공통 점유.
 
-use super::{
-    row_block_cut::CellCutFrame, unit_diagnostics::trace_mixed_opening, LayoutEngine,
-    ResolvedStyleSet,
-};
+use super::{row_block_cut::CellCutFrame, LayoutEngine, ResolvedStyleSet};
 use crate::model::{
     control::Control,
     paragraph::{LineSeg, Paragraph},
@@ -307,7 +304,6 @@ impl LayoutEngine {
         end: usize,
         measured_rows: &[f64],
     ) -> Option<StoredMixedOpeningCellFrame> {
-        trace_mixed_opening(cell, "entry");
         if !self.profile.get().hwp5_stored_pagination_layout()
             || self.profile.get().session_edited()
             || self
@@ -327,7 +323,6 @@ impl LayoutEngine {
         {
             return None;
         }
-        trace_mixed_opening(cell, "original_cell");
         let row = usize::from(cell.row);
         let rows = self.indexed_raw_row_heights(table);
         // 앞 행은 중첩 표가 원본 cellSz보다 큰 실제 측정 상자를 소유할 수 있다.
@@ -342,7 +337,6 @@ impl LayoutEngine {
         if (opening - declared).abs() > hwpunit_to_px(2, self.dpi) {
             return None;
         }
-        trace_mixed_opening(cell, "accepted_parent_frame");
         let units = self.cell_units(cell, table, styles);
         let selected = units.get(..end)?;
         let closing = selected.last()?;
@@ -371,7 +365,6 @@ impl LayoutEngine {
             return None;
         }
         let host_index = closing.para_idx;
-        trace_mixed_opening(cell, "recursive_source_units");
         // 앞 문단의 로컬 원점을 셀 공통 원점으로 읽지 않는다.
         if !crate::renderer::cell_vpos_ladder_is_intact(&cell.paragraphs[..=host_index]) {
             return None;
@@ -399,7 +392,6 @@ impl LayoutEngine {
         }
         let split =
             self.mixed_nested_split_from_cut(cell, table, styles, start, end, host_index)?;
-        trace_mixed_opening(cell, "original_child");
         let cut = split.recursive_cut?;
         if split.terminal
             || cut.start_row != 0
@@ -425,7 +417,6 @@ impl LayoutEngine {
             return None;
         }
         let child_units = self.cell_units(child_cell, child, styles);
-        trace_mixed_opening(cell, "recursive_child_cut");
         let last = child_units.get(child_end.checked_sub(1)?)?;
         let next = child_units.get(*child_end)?;
         let last_line = child_cell
@@ -451,7 +442,6 @@ impl LayoutEngine {
             return None;
         }
         let height = self.nested_cut_physical_height(child, &cut, styles);
-        trace_mixed_opening(cell, "closed_child_frame");
         if (height - hwpunit_to_px(i32::try_from(declared).ok()?, self.dpi)).abs()
             > hwpunit_to_px(2, self.dpi)
         {
@@ -475,7 +465,6 @@ impl LayoutEngine {
                 ))
             })
             .fold(0.0_f64, f64::max);
-        trace_mixed_opening(cell, "accepted_geometry");
         Some(StoredMixedOpeningCellFrame {
             content_height: placement.occupied_bottom.max(visible_text_end),
             paragraph: host_index,

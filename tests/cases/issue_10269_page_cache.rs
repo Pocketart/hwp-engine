@@ -21,7 +21,7 @@ mod cache {
     }
 }
 
-use cache::{output_cost, page_cost, retained, OutputCache, PageCache};
+use cache::{output_cost, page_cost, retained, Cost, OutputCache, PageCache};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -158,4 +158,67 @@ fn oversized_replacement_drops_only_the_stale_key_and_does_not_clone() {
     let mut disabled = OutputCache::new(0);
     disabled.insert_variant(usize::MAX, 0, &Payload(99), 1);
     assert_eq!(retained(&disabled), 0);
+}
+
+/// A page with its own 16 bytes and pictures at these addresses.
+fn with_pictures(pictures: &[(usize, usize)]) -> Cost {
+    let (own, pictures) = (16, pictures.to_vec());
+    Cost { own, pictures }
+}
+
+#[test]
+fn a_picture_on_many_pages_counts_one_time() {
+    let unit = page_cost::<usize>(16);
+    let (logo, photo, other) = ((0x1000, 500), (0x2000, 300), (0x3000, 300));
+    let mut pages = PageCache::with_pictures(4 * unit, 4 * unit + 800);
+    for page in 0..3 {
+        pages.insert(page, page, with_pictures(&[logo, logo]));
+    }
+    pages.insert(3, 3, with_pictures(&[logo, photo]));
+    assert!((0..4).all(|page| pages.get(page).is_some()));
+    assert_eq!(retained(&pages), 4 * unit);
+
+    // Another picture has no place until the page with the first one goes.
+    pages.insert(4, 4, with_pictures(&[other]));
+    let kept: Vec<_> = (0..5).filter(|page| pages.get(*page).is_some()).collect();
+    assert_eq!(
+        kept,
+        [4],
+        "the logo and two other pictures are more than 800 bytes"
+    );
+
+    // The bytes of a picture come back with the last page that has it.
+    pages.insert(5, 5, with_pictures(&[logo]));
+    pages.remove(4);
+    pages.insert(6, 6, with_pictures(&[logo, photo]));
+    assert!(pages.get(5).is_some() && pages.get(6).is_some());
+
+    // The store keeps no page with too many pictures, and the other pages stay.
+    pages.insert(7, 7, with_pictures(&[(0x4000, 4 * unit + 800)]));
+    assert!(pages.get(7).is_none());
+    assert!(pages.get(5).is_some() && pages.get(6).is_some());
+    pages.clear();
+    pages.insert(8, 8, with_pictures(&[photo, other]));
+    assert_eq!(pages.edit(8, |page| Some((*page, 16, 20))), Some(8));
+    assert_eq!(retained(&pages), unit + 4);
+}
+
+#[test]
+fn variants_of_a_page_share_their_pictures() {
+    let unit = output_cost::<String>(48);
+    let mut pages = OutputCache::with_pictures(unit * 2, unit * 2 + 800);
+    for key in 0..3 {
+        pages.insert_variant(0, key, &key.to_string(), with_pictures(&[(0x1000, 500)]));
+    }
+    pages.insert_variant(
+        1,
+        0,
+        &"1".to_owned(),
+        with_pictures(&[(0x1000, 500), (0x2000, 300)]),
+    );
+    assert_eq!(pages.get_variant(0, 0).as_deref(), Some("0"));
+    pages.retain_from(0, |key| key != 0);
+    assert_eq!(pages.get_variant(0, 1).as_deref(), Some("1"));
+    assert_eq!(pages.get_variant(1, 0), None);
+    assert_eq!(retained(&pages), unit - 16);
 }

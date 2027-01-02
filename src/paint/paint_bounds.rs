@@ -105,7 +105,6 @@ impl PaintOp {
             Self::TextControlMark { run, .. } => control_mark_bounds(logical, run),
             Self::TabLeader { run, .. } => tab_leader_bounds(logical, run),
             Self::TextDecoration {
-                run,
                 kind,
                 trim_trailing_spaces,
                 ..

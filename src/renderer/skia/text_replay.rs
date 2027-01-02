@@ -1,4 +1,4 @@
-use skia_safe::{font, paint, Canvas, Color, Font, FontMgr, FontStyle, Paint, Rect, Typeface};
+use skia_safe::{font, paint, Canvas, Color, Font, FontMgr, FontStyle, Paint, Rect};
 
 use crate::model::style::UnderlineType;
 use crate::paint::LayerOutputOptions;

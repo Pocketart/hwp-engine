@@ -1789,10 +1789,6 @@ impl DocumentCore {
         // 리셋으로 오인해 영구 고착시킨다. 분할 좌측은 높이가 바뀌어 reflow 한다.
         let fresh_end = insert_para_idx + 2 + usize::from(did_split_for_control);
         if did_split_for_control {
-            // [Task #2299] 리셋 판별용 — reflow 이전 저장 흐름 end 캡처.
-            let stored_end_for_reset = crate::renderer::composer::paragraph_flow_end(
-                &self.document.sections[section_idx].paragraphs[para_idx],
-            );
             self.reflow_paragraph(section_idx, para_idx);
         }
         let doc_hwp3_layout = self.document.layout_profile().hwp3_layout();
@@ -2232,6 +2228,7 @@ impl DocumentCore {
     ///
     /// 재귀 깊이는 내부 구현에서만 관리해, 기존 최상위 변환 진입점의 계약을
     /// 유지한다.
+    #[cfg(test)]
     pub(crate) fn table_to_html(&self, table: &crate::model::table::Table) -> String {
         self.table_to_html_at_depth(table, 0)
     }

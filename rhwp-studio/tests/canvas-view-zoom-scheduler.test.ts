@@ -392,11 +392,12 @@ test('실제 휠 재입력 뒤 첫 animation보다 먼저 도착한 구 render f
     },
     cancel: id => { timers.delete(id as unknown as number); },
   });
-  const renderer = new Renderer({});
   let decodeStarted = 0;
-  renderer.buildImageRetryKey = () => null;
-  renderer.prefetchLayerImages = async () => { decodeStarted++; return true; };
-  renderer.reRenderPageCanvases = () => {};
+  const renderer = new Renderer({
+    renderPageToCanvasFiltered() {},
+    loadingPictures: () => [{ decode: async () => { decodeStarted++; } }],
+  });
+  renderer.drawMarginGuides = () => {};
   t.after(() => {
     vm.cancelPendingZoomRaster();
     f.view.pageRenderScheduler.cancelAll();
@@ -419,7 +420,9 @@ test('실제 휠 재입력 뒤 첫 animation보다 먼저 도착한 구 render f
     const render = f.view[method];
     f.view[method] = (page: number) => {
       const result = render(page);
-      renderer.scheduleReRender(page, { parentElement: {} }, vm.getZoom() * 2, 1, 0, {});
+      const canvas = { parentElement: { querySelectorAll: () => [] } };
+      renderer.paint(page, canvas, vm.getZoom() * 2, 'flow');
+      renderer.showPicturesWhenLoaded(page, canvas, 1);
       return result;
     };
   }
@@ -516,122 +519,6 @@ test('같은 DPR이어도 strict plan은 queue에 남은 구 zoom surface를 다
   }
 });
 
-test('같은 그림의 pending decode는 새 bitmap/scale에 재연결하고 오래된 완료를 무시한다', async () => {
-  const renderer = new Renderer({});
-  const completions: Array<(value: boolean) => void> = [];
-  const repaints: unknown[][] = [];
-  renderer.buildImageRetryKey = () => 'same-document-and-images';
-  renderer.prefetchLayerImages = () => new Promise<boolean>(resolve => completions.push(resolve));
-  renderer.reRenderPageCanvases = (...args: unknown[]) => repaints.push(args);
-  const oldCanvas = { parentElement: {} };
-  const newCanvas = { parentElement: {} };
-  try {
-    renderer.scheduleReRender(0, oldCanvas, 2, 1, 0, {});
-    await Promise.resolve();
-    renderer.scheduleReRender(0, newCanvas, 0.68, 1, 0, {});
-    await Promise.resolve();
-    assert.equal(completions.length, 2);
-    completions[0](true);
-    await Promise.resolve();
-    assert.deepEqual(repaints, []);
-    completions[1](true);
-    await Promise.resolve();
-    assert.equal(repaints.length, 1);
-    assert.equal(repaints[0][1], newCanvas);
-    assert.equal(repaints[0][2], 0.68);
-    renderer.scheduleReRender(0, newCanvas, 1, 1, 0, {});
-    await Promise.resolve();
-    assert.equal(completions.length, 2, '이미 완료된 동일 그림은 다시 prefetch하지 않는다');
-  } finally { renderer.cancelAll(); }
-});
-
-for (const cancel of ['page', 'all'] as const) {
-  test(`${cancel} 취소는 미완료 그림의 재시도를 막지 않고 완료된 다른 그림은 재사용한다`, async () => {
-    const renderer = new Renderer({});
-    const completions: Array<(value: boolean) => void> = [];
-    const repaints: unknown[][] = [];
-    renderer.buildImageRetryKey = () => 'same-images';
-    renderer.prefetchLayerImages = () => new Promise<boolean>(resolve => completions.push(resolve));
-    renderer.reRenderPageCanvases = (...args: unknown[]) => repaints.push(args);
-    const oldCanvas = { parentElement: {} };
-    const newCanvas = { parentElement: {} };
-    try {
-      renderer.scheduleReRender(1, oldCanvas, 2, 1, 0, {});
-      await Promise.resolve();
-      completions[0](true);
-      await Promise.resolve();
-      renderer.scheduleReRender(0, oldCanvas, 2, 1, 0, {});
-      await Promise.resolve();
-      if (cancel === 'page') renderer.cancelReRender(0);
-      else renderer.cancelAll();
-      completions[1](true);
-      await Promise.resolve();
-      assert.equal(repaints.length, 1, '취소된 완료는 기존/새 canvas 어느 쪽도 덮지 않는다');
-      renderer.scheduleReRender(0, newCanvas, 0.68, 1, 0, {});
-      await Promise.resolve();
-      assert.equal(completions.length, 3, '취소를 완료로 취급해 재시도를 생략하면 안 된다');
-      completions[2](true);
-      await Promise.resolve();
-      assert.equal(repaints.length, 2);
-      assert.equal(repaints[1][1], newCanvas);
-      assert.equal(repaints[1][2], 0.68);
-      assert.equal(renderer.reRenderJobs.size, 0);
-      renderer.scheduleReRender(1, newCanvas, 0.68, 1, 0, {});
-      await Promise.resolve();
-      assert.equal(completions.length, 3, '완료된 다른 페이지의 decode 재사용은 유지한다');
-    } finally { renderer.cancelAll(); }
-  });
-}
-
-for (const boundary of ['page', 'all', 'revision', 'backend', 'dispose'] as const) {
-  test(`${boundary}: microtask 전 취소한 이미지 작업은 WASM 조회조차 시작하지 않는다`, async () => {
-    const queries: string[] = [];
-    const renderer = new Renderer({
-      documentDigest: 'document-a', documentGeneration: 1,
-      getPageSourceImageKeys: () => { queries.push('keys'); return null; },
-      getPageLayerTree: () => { queries.push('tree'); return '{}'; },
-    });
-    renderer.buildImageRetryKey = () => null;
-    renderer.reRenderPageCanvases = () => assert.fail('취소된 repaint');
-    try {
-      renderer.scheduleReRender(0, { parentElement: {} }, 2, 1, 0, {});
-      if (boundary === 'page') renderer.cancelReRender(0);
-      if (boundary === 'all') renderer.cancelAll();
-      if (boundary === 'revision') renderer.invalidateDocumentRevision();
-      if (boundary === 'backend') renderer.configure('canvaskit', 'screen', null);
-      if (boundary === 'dispose') renderer.dispose();
-      await Promise.resolve();
-      await Promise.resolve();
-      assert.deepEqual(queries, []);
-      assert.equal(renderer.reRenderJobs.size, 0);
-      assert.equal(renderer.prefetchRequestTokens.size, 0);
-    } finally { renderer.cancelAll(); }
-  });
-}
-
-test('동일 surface에 연속 예약한 20개 배율 중 최신 이미지 작업만 시작한다', async () => {
-  const renderer = new Renderer({});
-  const tokens: number[] = [];
-  const repaints: unknown[][] = [];
-  renderer.buildImageRetryKey = () => 'same-images';
-  renderer.prefetchLayerImages = async (_page: number, _svg: number, token: number) => {
-    tokens.push(token);
-    return true;
-  };
-  renderer.reRenderPageCanvases = (...args: unknown[]) => repaints.push(args);
-  const reusedCanvas = { parentElement: {} };
-  try {
-    for (let i = 1; i <= 20; i++) renderer.scheduleReRender(0, reusedCanvas, i / 10, 1, 0, {});
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.equal(tokens.length, 1);
-    assert.equal(repaints.length, 1);
-    assert.equal(repaints[0][1], reusedCanvas);
-    assert.equal(repaints[0][2], 2);
-    assert.equal(renderer.reRenderJobs.size, 0);
-  } finally { renderer.cancelAll(); }
-});
-
 test('반복 역방향 줌은 부분 완료 surface를 유지하며 마지막 배율로 수렴한다', () => {
   const f = fixture(8, 20);
   for (const zoom of [0.34, 2, 0.5, 5, 0.34, 1]) {
@@ -656,12 +543,12 @@ test('반복 역방향 줌은 부분 완료 surface를 유지하며 마지막 �
 
 test('문서 교체는 구 zoom 큐·surface·미시작 이미지 작업을 버리고 같은 page 번호를 재사용한다', async () => {
   const f = fixture(3);
-  const wasm = { documentDigest: 'a', documentGeneration: 1 };
+  let paints = 0;
+  const wasm = {
+    documentDigest: 'a', documentGeneration: 1,
+    renderPageToCanvasFiltered() { paints++; }, loadingPictures: () => [{ decode: async () => {} }],
+  };
   const renderer = new Renderer(wasm);
-  let decodeStarted = 0;
-  renderer.buildImageRetryKey = () => null;
-  renderer.prefetchLayerImages = async () => { decodeStarted++; return true; };
-  renderer.reRenderPageCanvases = () => assert.fail('구 문서 repaint');
   Object.assign(f.view, {
     wasm, pageRenderer: renderer, rendererSelectionEpoch: 0,
     activePageSnapshot: { pageIndex: 0 }, previousEffectiveDpr: new Map(),
@@ -685,7 +572,9 @@ test('문서 교체는 구 zoom 큐·surface·미시작 이미지 작업을 버�
   try {
     f.view.renderSettledZoom();
     const oldWork = f.view.buildVisibleRenderWork(f.visible, 0, f.view.renderWorkGeneration);
-    renderer.scheduleReRender(0, { parentElement: {} }, 2, 1, 0, {});
+    const canvas = { parentElement: { querySelectorAll: () => [] } };
+    renderer.paint(0, canvas, 2, 'flow');
+    renderer.showPicturesWhenLoaded(0, canvas, 1);
     f.state.pending = true;
     wasm.documentDigest = 'b';
     wasm.documentGeneration++;
@@ -695,7 +584,8 @@ test('문서 교체는 구 zoom 큐·surface·미시작 이미지 작업을 버�
     assert.equal(f.host.frames.size, 0);
     assert.equal(f.surfaces.size, 0);
     assert.equal(f.view.pages.length, 0);
-    assert.equal(decodeStarted, 0);
+    await Promise.resolve();
+    assert.equal(paints, 1, 'the old document paints no picture after the new one opens');
     assert(oldWork.every((work: any) => !work.isValid()));
     // prepareDocumentLoad만으로는 새 renderer가 준비되지 않는다. 실제 적용 경계를 거친다.
     f.view.applyRendererSelection({ backend: 'canvas2d', diagnostics: {
@@ -708,46 +598,3 @@ test('문서 교체는 구 zoom 큐·surface·미시작 이미지 작업을 버�
     for (const canvas of f.surfaces.values()) assert.match(canvas.dataset.rhwpSurfaceCacheLookupKey, /^b:/);
   } finally { renderer.cancelAll(); f.view.pageRenderScheduler.cancelAll(); }
 });
-
-for (const completion of ['decode', 'fallback', 'reject'] as const) {
-  test(`${completion}: 구 callback은 새 job의 timer·surface를 건드리지 않고 최신 fallback은 살아 있다`, async t => {
-    let nextId = 0;
-    const timers = new Map<number, () => void>();
-    t.mock.method(globalThis, 'setTimeout', (callback: () => void) => {
-      timers.set(++nextId, callback);
-      return nextId;
-    });
-    t.mock.method(globalThis, 'clearTimeout', (id: number) => timers.delete(id));
-    const renderer = new Renderer({});
-    const decodes: Array<{ resolve(value: boolean): void; reject(error: Error): void }> = [];
-    const repaints: unknown[][] = [];
-    renderer.buildImageRetryKey = () => null;
-    renderer.prefetchLayerImages = () => new Promise<boolean>((resolve, reject) => decodes.push({ resolve, reject }));
-    renderer.reRenderPageCanvases = (...args: unknown[]) => repaints.push(args);
-    const canvas = { parentElement: {} };
-    try {
-      renderer.scheduleReRender(0, canvas, 2, 1, 0, {});
-      await Promise.resolve();
-      const oldFallback = timers.values().next().value!;
-      renderer.scheduleReRender(0, canvas, 0.68, 1, 0, {});
-      await Promise.resolve();
-      const latestJob = renderer.reRenderJobs.get(0);
-      if (completion === 'decode') decodes[0].resolve(true);
-      if (completion === 'fallback') oldFallback(); // 이미 가져간 구 callback의 지연 실행도 무해하다.
-      if (completion === 'reject') decodes[0].reject(new Error('old decode failure'));
-      await Promise.resolve();
-      await Promise.resolve();
-      assert.deepEqual(repaints, []);
-      assert.equal(renderer.reRenderJobs.get(0), latestJob);
-      assert.equal(timers.size, 1);
-      decodes[1].resolve(false);
-      await Promise.resolve();
-      timers.values().next().value!();
-      assert.equal(repaints.length, 1);
-      assert.equal(repaints[0][1], canvas);
-      assert.equal(repaints[0][2], 0.68);
-      assert.equal(timers.size, 0);
-      assert.equal(renderer.reRenderJobs.size, 0);
-    } finally { renderer.cancelAll(); }
-  });
-}

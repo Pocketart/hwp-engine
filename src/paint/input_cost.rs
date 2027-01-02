@@ -5,6 +5,8 @@
 use serde::{Deserialize, Serialize};
 use std::mem::{size_of, size_of_val};
 
+use crate::document_core::{Cost, SharedPicture};
+
 use super::{LayerNode, LayerNodeKind, PageLayerTree, PaintOp};
 use crate::renderer::render_tree::{PageRenderTree, RenderNode, RenderNodeType, TextRunNode};
 
@@ -59,6 +61,8 @@ pub struct NativeRenderSnapshotUsage {
 struct Accounting {
     limits: NativeRenderSnapshotLimits,
     usage: NativeRenderSnapshotUsage,
+    /// Pictures that pages can share. `None`: each place counts all their bytes, as the limits of a snapshot do.
+    pictures: Option<Vec<SharedPicture>>,
 }
 
 impl Accounting {
@@ -92,6 +96,16 @@ impl Accounting {
         self.add(bytes)?;
         self.usage.resource_payload_bytes += bytes;
         Ok(())
+    }
+
+    fn picture(&mut self, bytes: &[u8]) -> Result<(), &'static str> {
+        match &mut self.pictures {
+            Some(pictures) => {
+                pictures.push((bytes.as_ptr() as usize, bytes.len()));
+                Ok(())
+            }
+            None => self.resource(bytes.len()),
+        }
     }
 
     fn text(&mut self, text: &str) -> Result<(), &'static str> {
@@ -130,10 +144,10 @@ impl Accounting {
                 image, resolved, ..
             } => {
                 if let Some(bytes) = &image.data {
-                    self.resource(bytes.len())?;
+                    self.picture(bytes)?;
                 }
                 if let Some(resolved) = resolved {
-                    self.resource(resolved.data.len())?;
+                    self.picture(&resolved.data)?;
                 }
             }
             PaintOp::RawSvg { raw, .. } => {
@@ -144,7 +158,7 @@ impl Accounting {
             }
             PaintOp::PageBackground { background, .. } => {
                 if let Some(image) = &background.image {
-                    self.resource(image.data.len())?;
+                    self.picture(&image.data)?;
                 }
                 if let Some(gradient) = &background.gradient {
                     self.array(&gradient.colors)?;
@@ -254,7 +268,7 @@ pub(crate) fn account_inputs(
     fonts: &[Vec<u8>],
     limits: NativeRenderSnapshotLimits,
 ) -> Result<NativeRenderSnapshotUsage, &'static str> {
-    account_layer(tree, fonts, limits, false)
+    account_layer(tree, fonts, limits, false).map(|(usage, _)| usage)
 }
 
 fn account_layer(
@@ -262,10 +276,11 @@ fn account_layer(
     fonts: &[Vec<u8>],
     limits: NativeRenderSnapshotLimits,
     retained: bool,
-) -> Result<NativeRenderSnapshotUsage, &'static str> {
+) -> Result<(NativeRenderSnapshotUsage, Vec<SharedPicture>), &'static str> {
     let mut account = Accounting {
         limits,
         usage: NativeRenderSnapshotUsage::default(),
+        pictures: retained.then(Vec::new),
     };
     for bytes in fonts {
         account.resource(bytes.len())?;
@@ -349,7 +364,7 @@ fn account_layer(
             }
         }
     }
-    Ok(account.usage)
+    Ok((account.usage, account.pictures.unwrap_or_default()))
 }
 
 fn boxed_bytes(operation: &PaintOp) -> usize {
@@ -393,40 +408,51 @@ fn boxed_bytes(operation: &PaintOp) -> usize {
     }
 }
 
-/// 초과 또는 계수 실패는 캐시 등록만 막는다. 호출자에게는 완성한 트리를 그대로 준다.
-pub(crate) fn layer_bytes(tree: &PageLayerTree) -> usize {
-    account_layer(tree, &[], NativeRenderSnapshotLimits::default(), true)
-        .map(|usage| {
-            usage
+/// A tree that is too large has no place in the store. The caller gets it in each case.
+pub(crate) fn layer_cost(tree: &PageLayerTree) -> Cost {
+    account_layer(tree, &[], NativeRenderSnapshotLimits::default(), true).map_or_else(
+        |_| usize::MAX.into(),
+        |(usage, pictures)| Cost {
+            own: usage
                 .estimated_bytes
-                .saturating_add(size_of::<PageLayerTree>() - size_of::<LayerNode>())
-        })
-        .unwrap_or(usize::MAX)
+                .saturating_add(size_of::<PageLayerTree>() - size_of::<LayerNode>()),
+            pictures,
+        },
+    )
 }
 
-pub(crate) fn page_bytes(tree: &PageRenderTree) -> usize {
-    descendants_bytes(&tree.root).saturating_add(size_of::<PageRenderTree>())
+pub(crate) fn page_cost(tree: &PageRenderTree) -> Cost {
+    let mut cost = descendants_cost(&tree.root);
+    cost.own = cost.own.saturating_add(size_of::<PageRenderTree>());
+    cost
 }
 
-/// root 자체의 고정 크기는 부모의 children에서 이미 셌다. 본문 전체와 #3137 한 줄
-/// 교체가 같은 계산을 쓰도록 root가 소유한 가변 데이터와 모든 자식만 더한다.
+/// The bytes that `root` has outside of its own node, without its pictures. The children of its parent have the node.
 pub(crate) fn descendants_bytes(root: &RenderNode) -> usize {
+    descendants_cost(root).own
+}
+
+fn descendants_cost(root: &RenderNode) -> Cost {
     let mut account = Accounting {
         limits: NativeRenderSnapshotLimits::default(),
         usage: NativeRenderSnapshotUsage::default(),
+        pictures: Some(Vec::new()),
     };
     let mut pending = vec![std::slice::from_ref(root)];
     while let Some(nodes) = pending.pop() {
         for node in nodes {
             if account.render_node(node).is_err() {
-                return usize::MAX;
+                return usize::MAX.into();
             }
             if !node.children.is_empty() {
                 pending.push(&node.children);
             }
         }
     }
-    account.usage.estimated_bytes
+    Cost {
+        own: account.usage.estimated_bytes,
+        pictures: account.pictures.unwrap_or_default(),
+    }
 }
 
 impl Accounting {
@@ -443,7 +469,7 @@ impl Accounting {
         let gradient = match &node.node_type {
             PageBackground(background) => {
                 if let Some(image) = &background.image {
-                    self.add(image.data.capacity())?;
+                    self.picture(&image.data)?;
                 }
                 background.gradient.as_deref()
             }
@@ -461,7 +487,7 @@ impl Accounting {
             }
             Image(image) => {
                 if let Some(data) = &image.data {
-                    self.add(data.capacity())?;
+                    self.picture(data)?;
                 }
                 if let Some(path) = &image.external_path {
                     self.text(path)?;

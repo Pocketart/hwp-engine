@@ -6,6 +6,7 @@ mod metafile_fonts;
 mod metafile_resources;
 
 mod edited_line;
+mod page_planes;
 pub(crate) use edited_line::PageBeforeEdit;
 
 use super::super::helpers::color_ref_to_css;
@@ -21,7 +22,7 @@ use crate::model::header_footer::HeaderFooterApply;
 use crate::model::page::{ColumnDef, PageAreas};
 use crate::model::paragraph::{ColumnBreakType, Paragraph};
 use crate::model::style::Alignment;
-use crate::paint::input_cost::{descendants_bytes, layer_bytes, page_bytes};
+use crate::paint::input_cost::{descendants_bytes, layer_cost, page_cost};
 use crate::paint::{
     resolve_embedded_font_face_index, EmbeddedFontFace, LayerBuilder, LayerOutputOptions,
     PageLayerTree, RenderProfile,
@@ -42,6 +43,7 @@ use crate::renderer::page_layout::PageLayoutInfo;
 use crate::renderer::pagination::{
     HeaderFooterRef, MasterPageRef, PageContent, PaginationResult, Paginator,
 };
+use crate::renderer::picture_bytes::PictureBytes;
 use crate::renderer::render_tree::{
     BoundingBox, FieldMarkerType, PageRenderTree, RenderNode, RenderNodeType, TextRunNode,
 };
@@ -2013,7 +2015,7 @@ impl DocumentCore {
                 idx,
                 fingerprint,
                 &layer_tree,
-                layer_bytes(&layer_tree),
+                layer_cost(&layer_tree),
             );
         }
         Ok(layer_tree)
@@ -2761,6 +2763,7 @@ impl DocumentCore {
 
 /// PNG 바이트에 pHYs chunk 를 삽입한다 (IHDR 직후, 첫 IDAT 직전).
 /// pHYs chunk: 4-byte X ppm + 4-byte Y ppm + 1-byte unit(1=meter).
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inject_png_phys(png: Vec<u8>, dpi: f64) -> Vec<u8> {
     const PNG_SIGNATURE: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -2811,6 +2814,7 @@ pub(crate) fn inject_png_phys(png: Vec<u8>, dpi: f64) -> Vec<u8> {
     result
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 #[cfg(not(target_arch = "wasm32"))]
 fn png_crc32(data: &[u8]) -> u32 {
     let mut crc: u32 = 0xFFFF_FFFF;
@@ -3062,7 +3066,7 @@ impl DocumentCore {
             .load_limited_shared(crate::model::bin_data::MAX_BIN_DATA_BYTES)?;
         let (mime, bytes) =
             crate::renderer::image_resolver::emitted_source_image_bytes(&data, variant);
-        Some((mime, bytes.into_owned()))
+        Some((mime, bytes.to_vec()))
     }
 
     /// Portable font resource key로 현재 document generation의 exact source bytes를 받는다.
@@ -3342,349 +3346,6 @@ impl DocumentCore {
         Ok(format!(
             "{{\"cacheable\":{},\"images\":[{}]}}",
             collector.cacheable, collector.images
-        ))
-    }
-
-    /// 페이지 overlay 이미지와 replay-plane summary만 작은 JSON으로 반환한다.
-    ///
-    /// Studio는 BehindText/InFrontOfText 그림 overlay 계산을 위해 전체 PageLayerTree JSON을
-    /// 파싱할 필요가 없다. 특히 그림이 본문 layer에만 있는 페이지에서는 빈 overlay 배열과
-    /// imageCount/rawSvgCount/flowImageCount/flowRawSvgCount/hasBehind/hasFront만
-    /// 반환하여 입력 중 대용량 JSON 직렬화/파싱을 피한다.
-    ///
-    /// [#5763] `flowStaticOccluded` 는 flow 그림 밑에 불투명 채우기가 깔려 있어 flow-static
-    /// 분리가 그림을 지우는 페이지 표시다 — 소비자는 이 값이 참이면 분리하지 않는다.
-    pub fn get_page_overlay_images_native(&self, page_num: u32) -> Result<String, HwpError> {
-        self.require_portable_metrics()?;
-        self.get_canvas_page_overlay_images_native(page_num)
-    }
-
-    /// Canvas2D screen query using the currently selected layout.
-    pub fn get_canvas_page_overlay_images_native(&self, page_num: u32) -> Result<String, HwpError> {
-        use crate::model::image::ImageEffect;
-        use crate::model::shape::TextWrap;
-        use crate::paint::{
-            paint_op_replay_plane_with_layer, FlowStaticOcclusion, LayerNode, LayerNodeKind,
-            PaintOp, PaintReplayPlane, ResolvedImageKind, ResolvedImagePayload,
-        };
-        use crate::renderer::render_tree::RenderLayerInfo;
-        use crate::renderer::render_tree::{BoundingBox, ImageNode};
-
-        fn effect_str(value: ImageEffect) -> &'static str {
-            match value {
-                ImageEffect::RealPic => "realPic",
-                ImageEffect::GrayScale => "grayScale",
-                ImageEffect::BlackWhite => "blackWhite",
-                ImageEffect::Pattern8x8 => "pattern8x8",
-            }
-        }
-
-        fn wrap_str(value: TextWrap) -> &'static str {
-            match value {
-                TextWrap::BehindText => "behindText",
-                TextWrap::InFrontOfText => "inFrontOfText",
-                _ => "flow",
-            }
-        }
-
-        fn write_json_str(buf: &mut String, value: &str) {
-            buf.push('"');
-            buf.push_str(&crate::document_core::helpers::json_escape(value));
-            buf.push('"');
-        }
-
-        fn write_bbox(buf: &mut String, bbox: BoundingBox) {
-            let _ = write!(
-                buf,
-                "{{\"x\":{:.3},\"y\":{:.3},\"width\":{:.3},\"height\":{:.3}}}",
-                bbox.x, bbox.y, bbox.width, bbox.height
-            );
-        }
-
-        fn write_overlay_image(
-            buf: &mut String,
-            bbox: BoundingBox,
-            image: &ImageNode,
-            resolved: Option<&ResolvedImagePayload>,
-            wrap: TextWrap,
-        ) {
-            if !buf.is_empty() {
-                buf.push(',');
-            }
-
-            let mut mime = "application/octet-stream";
-            // base64 인코딩은 emit 시점에 버퍼로 직접 흘린다 — 수 MB 중간 String 을
-            // 만들지 않는다 (Task #3315).
-            let mut image_bytes: Option<std::borrow::Cow<[u8]>> = None;
-            let mut baked_watermark = false;
-            if let Some(payload) = resolved {
-                mime = payload.mime;
-                image_bytes = Some(std::borrow::Cow::Borrowed(&payload.data[..]));
-                baked_watermark = matches!(payload.kind, ResolvedImageKind::BakedWatermark);
-            } else if let Some(data) = &image.data {
-                let detected = crate::renderer::svg::detect_image_mime_type(data);
-                let (final_mime, final_data): (&str, std::borrow::Cow<[u8]>) =
-                    if detected == "image/x-pcx" {
-                        match crate::renderer::svg::pcx_bytes_to_png_bytes(data) {
-                            Some(png) => ("image/png", std::borrow::Cow::Owned(png)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else if detected == "image/bmp" {
-                        match crate::renderer::svg::bmp_bytes_to_png_bytes(data) {
-                            Some(png) => ("image/png", std::borrow::Cow::Owned(png)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else if detected == "image/tiff" {
-                        match crate::renderer::svg::tiff_bytes_to_png_bytes(data) {
-                            Some(png) => ("image/png", std::borrow::Cow::Owned(png)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else if detected == "application/postscript" {
-                        match crate::renderer::image_resolver::eps_renderable_bytes(data) {
-                            Some((m, bytes)) => (m, std::borrow::Cow::Owned(bytes)),
-                            None => (detected, std::borrow::Cow::Borrowed(&data[..])),
-                        }
-                    } else {
-                        (detected, std::borrow::Cow::Borrowed(&data[..]))
-                    };
-                mime = final_mime;
-                image_bytes = Some(final_data);
-            }
-
-            buf.push('{');
-            buf.push_str("\"bbox\":");
-            // [#7193] 그리는 자리 — 틀에서 그림 안쪽 여백을 뺀 사각형.
-            write_bbox(buf, image.paint_bbox(&bbox));
-            buf.push_str(",\"imagePaintBBox\":");
-            write_bbox(
-                buf,
-                image
-                    .transform
-                    .effective_image_bbox(&image.paint_bbox(&bbox)),
-            );
-            buf.push_str(",\"mime\":");
-            write_json_str(buf, mime);
-            buf.push_str(",\"base64\":");
-            crate::document_core::helpers::write_json_base64(
-                buf,
-                image_bytes.as_deref().unwrap_or(&[]),
-            );
-            buf.push_str(",\"effect\":");
-            write_json_str(buf, effect_str(image.effect));
-            let _ = write!(
-                buf,
-                ",\"brightness\":{},\"contrast\":{},\"wrap\":",
-                image.brightness, image.contrast
-            );
-            write_json_str(buf, wrap_str(wrap));
-            let opacity = image.opacity.clamp(0.0, 1.0);
-            if opacity < 1.0 {
-                let _ = write!(buf, ",\"opacity\":{:.6}", opacity);
-            }
-
-            if let Some((left, top, right, bottom)) = image.crop {
-                let _ = write!(
-                    buf,
-                    ",\"crop\":{{\"left\":{},\"top\":{},\"right\":{},\"bottom\":{}}}",
-                    left, top, right, bottom
-                );
-            }
-
-            let attr = crate::model::image::ImageAttr {
-                brightness: image.brightness,
-                contrast: image.contrast,
-                effect: image.effect,
-                bin_data_id: image.bin_data_id,
-                transparency: 0,
-                external_path: None,
-            };
-            if let Some(preset) = attr.watermark_preset() {
-                let _ = write!(buf, ",\"watermark\":{{\"preset\":\"{}\"}}", preset);
-            }
-            if baked_watermark {
-                buf.push_str(",\"bakedWatermark\":true");
-            }
-
-            let _ = write!(
-                buf,
-                ",\"transform\":{{\"rotation\":{:.3},\"horzFlip\":{},\"vertFlip\":{}}}}}",
-                image.transform.rotation, image.transform.horz_flip, image.transform.vert_flip
-            );
-        }
-
-        #[allow(clippy::too_many_arguments)]
-        fn collect(
-            node: &LayerNode,
-            behind: &mut String,
-            front: &mut String,
-            image_count: &mut usize,
-            raw_svg_count: &mut usize,
-            flow_image_count: &mut usize,
-            flow_raw_svg_count: &mut usize,
-            has_behind: &mut bool,
-            has_front: &mut bool,
-            occlusion: &mut FlowStaticOcclusion,
-            page_background: &mut Option<(Option<String>, bool)>,
-            inherited_layer: Option<RenderLayerInfo>,
-        ) {
-            let active_layer = node.layer.or(inherited_layer);
-            match &node.kind {
-                LayerNodeKind::Group { children, .. } => {
-                    for child in children {
-                        collect(
-                            child,
-                            behind,
-                            front,
-                            image_count,
-                            raw_svg_count,
-                            flow_image_count,
-                            flow_raw_svg_count,
-                            has_behind,
-                            has_front,
-                            occlusion,
-                            page_background,
-                            active_layer,
-                        );
-                    }
-                }
-                LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-                    collect(
-                        child,
-                        behind,
-                        front,
-                        image_count,
-                        raw_svg_count,
-                        flow_image_count,
-                        flow_raw_svg_count,
-                        has_behind,
-                        has_front,
-                        occlusion,
-                        page_background,
-                        active_layer,
-                    )
-                }
-                LayerNodeKind::Leaf { ops } => {
-                    for op in ops {
-                        let plane = paint_op_replay_plane_with_layer(op, active_layer);
-                        match plane {
-                            PaintReplayPlane::BehindText => *has_behind = true,
-                            PaintReplayPlane::InFrontOfText => *has_front = true,
-                            _ => {}
-                        }
-                        // [#5763] flow-static 분리 가능 여부는 paint 순서에 달렸다 —
-                        // 여기서 순서대로 먹인다.
-                        occlusion.observe(plane, op);
-                        // [#5780] DOM flow 그림 갈래는 canvas 대신 DIV 라 Background
-                        // plane 을 실을 자리가 없다 — 쪽 배경을 요약으로 넘겨 소비자가
-                        // DIV 배경(단색) 또는 canvas 폴백(그라데이션/이미지)을 고른다.
-                        if let PaintOp::PageBackground { background, .. } = op {
-                            if page_background.is_none() {
-                                let css = background
-                                    .background_color
-                                    .map(crate::document_core::helpers::color_ref_to_css);
-                                let complex =
-                                    background.gradient.is_some() || background.image.is_some();
-                                *page_background = Some((css, complex));
-                            }
-                        }
-                        match op {
-                            PaintOp::Image {
-                                bbox,
-                                image,
-                                resolved,
-                            } => {
-                                *image_count += 1;
-                                match plane {
-                                    PaintReplayPlane::BehindText => {
-                                        write_overlay_image(
-                                            behind,
-                                            *bbox,
-                                            image,
-                                            resolved.as_deref(),
-                                            TextWrap::BehindText,
-                                        );
-                                    }
-                                    PaintReplayPlane::InFrontOfText => {
-                                        write_overlay_image(
-                                            front,
-                                            *bbox,
-                                            image,
-                                            resolved.as_deref(),
-                                            TextWrap::InFrontOfText,
-                                        );
-                                    }
-                                    PaintReplayPlane::Flow | PaintReplayPlane::Background => {
-                                        *flow_image_count += 1;
-                                    }
-                                }
-                            }
-                            // OLE/차트 미리보기 등은 RawSvg 로 emit 되며 web_canvas 의 draw_image
-                            // 경로(IMAGE_CACHE 비동기 디코드)를 그대로 탄다. scheduleReRender 재시도
-                            // 발화를 위해 별도 rawSvgCount 로 노출한다.
-                            PaintOp::RawSvg { .. } => {
-                                *raw_svg_count += 1;
-                                if plane == PaintReplayPlane::Flow {
-                                    *flow_raw_svg_count += 1;
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            }
-        }
-
-        let tree =
-            self.build_canvas_page_layer_tree_shared_with_profile(page_num, RenderProfile::Screen)?;
-        let mut behind = String::new();
-        let mut front = String::new();
-        let mut image_count = 0usize;
-        let mut raw_svg_count = 0usize;
-        let mut flow_image_count = 0usize;
-        let mut flow_raw_svg_count = 0usize;
-        let mut has_behind = false;
-        let mut has_front = false;
-        let mut occlusion = FlowStaticOcclusion::default();
-        let mut page_background: Option<(Option<String>, bool)> = None;
-        collect(
-            &tree.root,
-            &mut behind,
-            &mut front,
-            &mut image_count,
-            &mut raw_svg_count,
-            &mut flow_image_count,
-            &mut flow_raw_svg_count,
-            &mut has_behind,
-            &mut has_front,
-            &mut occlusion,
-            &mut page_background,
-            None,
-        );
-
-        // [#5780] 쪽 배경 요약: 단색이면 css 문자열, 그라데이션/이미지 배경이면
-        // complex 플래그 — DOM flow 그림 갈래가 배경을 잃지 않게 한다.
-        let (page_background_css, page_background_complex) = match &page_background {
-            Some((css, complex)) => (css.clone(), *complex),
-            None => (None, false),
-        };
-        let page_background_css_json = match &page_background_css {
-            Some(css) => format!("\"{}\"", crate::document_core::helpers::json_escape(css)),
-            None => "null".to_string(),
-        };
-
-        Ok(format!(
-            "{{\"behind\":[{}],\"front\":[{}],\"imageCount\":{},\"rawSvgCount\":{},\"flowImageCount\":{},\"flowRawSvgCount\":{},\"flowStaticOccluded\":{},\"hasBehind\":{},\"hasFront\":{},\"pageBackgroundCss\":{},\"pageBackgroundComplex\":{}}}",
-            behind,
-            front,
-            image_count,
-            raw_svg_count,
-            flow_image_count,
-            flow_raw_svg_count,
-            occlusion.occluded(),
-            has_behind,
-            has_front,
-            page_background_css_json,
-            page_background_complex
         ))
     }
 
@@ -6697,7 +6358,7 @@ impl DocumentCore {
                 )?
             } else {
                 use crate::renderer::pagination::{DeferredEndnote, EndnoteDeferral};
-                use crate::renderer::typeset::TypesetEngine;
+
                 // [미주 배치 — Hancom EndnoteEndOfSection vs EndnoteEndOfDocument]
                 // rhwp 는 지금까지 구역마다 미주를 그 구역 끝에 렌더했으나(END_OF_SECTION),
                 // 한컴 기본값은 END_OF_DOCUMENT(EACH_COLUMN)로 문서 끝에 모아 렌더한다.
@@ -8970,7 +8631,7 @@ impl DocumentCore {
             let extra_by_page = &ctx.extra_by_page;
             let typesetter = self.dump_section_typesetter(sec_idx);
 
-            for (local_idx, page) in pr.pages.iter().enumerate() {
+            for page in &pr.pages {
                 if let Some(pf) = page_filter {
                     if global_page != pf {
                         global_page += 1;
@@ -9755,7 +9416,7 @@ impl DocumentCore {
         let tree = Arc::new(self.build_page_tree(page_num)?);
         self.page_tree_cache
             .borrow_mut()
-            .insert(index, Arc::clone(&tree), page_bytes(&tree));
+            .insert(index, Arc::clone(&tree), page_cost(&tree));
         Ok(tree)
     }
 
@@ -10151,7 +9812,6 @@ impl DocumentCore {
                 &mut tree,
                 Some(*ext_mp),
                 &page_content.layout,
-                composed,
                 &self.styles,
                 &self.document.bin_data_content,
                 page_content.section_index,
@@ -11455,7 +11115,6 @@ mod tests {
         use crate::model::control::Control;
         use crate::model::document::{Document, Section};
         use crate::model::paragraph::Paragraph;
-        use crate::model::table::Table;
 
         let document = Document {
             sections: vec![Section {
@@ -11911,10 +11570,10 @@ mod tests {
         let mut partial_tree = core.shared_page_tree_cached(0).unwrap().as_ref().clone();
         let expected_section = remove_image_control_index(&mut partial_tree.root)
             .expect("fixture has an image with source section");
-        let bytes = crate::paint::input_cost::page_bytes(&partial_tree);
+        let cost = crate::paint::input_cost::page_cost(&partial_tree);
         core.page_tree_cache
             .borrow_mut()
-            .insert(0, Arc::new(partial_tree), bytes);
+            .insert(0, Arc::new(partial_tree), cost);
         let partial: serde_json::Value =
             serde_json::from_str(&core.get_page_control_layout_native(0).unwrap()).unwrap();
         assert!(

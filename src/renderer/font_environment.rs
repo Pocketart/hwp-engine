@@ -171,10 +171,6 @@ enum AvailableFontProgramInput {
     Legacy(Vec<AvailableFontProgram>),
 }
 
-fn is_false(value: &bool) -> bool {
-    !value
-}
-
 /// 같은 프로그램의 이름만 조회한다. 화면용 호환 fallback은 설치 증거가 아니다.
 pub(crate) fn program_names(name: &str) -> Vec<String> {
     let mut names: Vec<String> = std::iter::once(name)
@@ -197,19 +193,6 @@ pub(crate) fn program_names(name: &str) -> Vec<String> {
         }
     }
     names
-}
-
-/// HWP3에는 유형 필드가 없다. 확인된 HFT 이름은 유형 미상이라도 원 프로그램을 조회한다.
-fn may_select_hft_program(font: &crate::model::style::Font, language: usize) -> bool {
-    font.native_program.is_none()
-        && (font.alt_type == 2
-            || (font.alt_type == 0
-                && super::font_rule_layout_name_projection::find_font_rule_layout_name(
-                    "rust-style-resolution.hft",
-                    &font.name,
-                    language,
-                )
-                .is_some()))
 }
 
 /// 한컴이 설치되지 않은 TTF 선언을 그릴 때 쓰는 기본 대체 글꼴이다.

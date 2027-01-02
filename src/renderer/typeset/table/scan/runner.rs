@@ -144,12 +144,6 @@ impl TypesetEngine {
                     MIN_TOP_KEEP_PX,
                 ) {
                     if minimum > v.avail_for_rows {
-                        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                            eprintln!(
-                                "DIAG_SCAN SOURCE_SPAN_DEFER r={r} minimum={minimum:.3} avail={:.3}",
-                                v.avail_for_rows
-                            );
-                        }
                         break;
                     }
                 }
@@ -246,14 +240,6 @@ impl TypesetEngine {
                 if minimum - physical > roundoff && grow > roundoff && minimum <= v.avail_for_rows {
                     progress.scan.end_row_height_override = Some(height + grow);
                     progress.scan.consumed = minimum;
-                    if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                        eprintln!(
-                            "DIAG_SCAN SOURCE_SPAN_FRAME rows={}..{} physical={physical:.3} minimum={minimum:.3} last={:.3}",
-                            v.cursor_row,
-                            progress.scan.end_row,
-                            progress.scan.end_row_height_override.unwrap_or(height)
-                        );
-                    }
                 }
             }
         }

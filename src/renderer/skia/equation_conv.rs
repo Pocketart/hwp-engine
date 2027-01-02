@@ -8,9 +8,7 @@ use glyphs::{
 };
 
 use crate::renderer::equation::ast::MatrixStyle;
-use crate::renderer::equation::layout::{
-    is_integral_symbol, LayoutBox, LayoutKind, BIG_OP_SCALE, INTEGRAL_SCALE, SCRIPT_SCALE,
-};
+use crate::renderer::equation::layout::{is_integral_symbol, LayoutBox, LayoutKind, SCRIPT_SCALE};
 use crate::renderer::equation::symbols::{DecoKind, FontStyleKind};
 
 const EQ_FONT_FAMILY: &str =

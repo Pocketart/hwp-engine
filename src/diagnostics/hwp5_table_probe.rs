@@ -37,6 +37,7 @@ enum ProbeAxis {
 }
 
 impl ProbeAxis {
+    #[cfg(target_arch = "wasm32")]
     fn as_str(self) -> &'static str {
         match self {
             Self::CtrlOuterMargin => "ctrl_outer_margin",

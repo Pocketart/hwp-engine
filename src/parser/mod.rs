@@ -710,42 +710,6 @@ fn parse_hwp_with_cfb(
     Ok(doc)
 }
 
-/// [Task #554] HWP3 → HWP5/HWPX 변환본 식별 휴리스틱 + 페이지 여백 보정
-///
-/// 한컴이 HWP3 → HWP5 로 변환할 때 한글97의 "마지막 줄 tolerance" (1600 HU)
-/// 동작이 누락되어 페이지 수가 +1 ~ +4 증가한다. 변환본을 식별 후 모든
-/// SectionDef.page_def.margin_bottom 을 1600 HU 줄여 한글97 페이지네이션과 정합.
-///
-/// ## 식별 휴리스틱 (Task #554 진단 결과)
-///
-/// 한컴은 HWP3 → HWP5 변환 시 ParaShape/CharShape 를 거의 재사용하지 않고 매우
-/// 적은 수만 생성하여 paragraph 대비 비율이 극도로 낮다. 직접 작성본은 작성자가
-/// 다양한 스타일을 사용하므로 비율이 paragraph 와 비슷하거나 더 높다.
-///
-/// - **`ParaShape/Paragraph < 0.05` AND `CharShape/Paragraph < 0.15`** → 변환본
-/// - **`Paragraph > 50`** 가드: 매우 짧은 문서는 비율이 왜곡되므로 제외
-///
-/// 27 fixture 검증에서 100% 정확 분류 (Stage 1 보고서 §3.2 참조).
-/// [Task #1001] 변환본의 line_segs 단위 보정.
-/// vertical_pos 만 ParaShape spacing 누적 영향으로 변환본에서 2배 단위.
-/// 나머지 필드 (line_height/text_height/baseline_distance/line_spacing/column_start/
-/// segment_width) 는 단위 동일 (HWP3 와 같음) 이라 보정 불필요.
-fn fixup_line_segs_for_variant(paragraphs: &mut [crate::model::paragraph::Paragraph]) {
-    for para in paragraphs.iter_mut() {
-        for ls in para.line_segs.iter_mut() {
-            ls.vertical_pos /= 2;
-        }
-        // 표 셀 내부 paragraph 재귀
-        for control in para.controls.iter_mut() {
-            if let crate::model::control::Control::Table(table) = control {
-                for cell in table.cells.iter_mut() {
-                    fixup_line_segs_for_variant(&mut cell.paragraphs);
-                }
-            }
-        }
-    }
-}
-
 fn apply_hwp3_origin_fixup(doc: &mut Document, summary_hwp3_era: bool) {
     let external_realign = doc.layout_profile().hwp3_external_realign();
     // [#1880 v2] rhwp HWPX→HWP 변환본(is_hwpx_variant, #1886 마커)은 한컴

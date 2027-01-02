@@ -6,7 +6,7 @@ mod envelope;
 mod inventory;
 mod probe;
 
-use envelope::{envelope, load_core, parse_slot, print_json, write_stdout, EXIT_OK, EXIT_USAGE};
+use envelope::{envelope, load_core, parse_slot, print_json, write_stdout, EXIT_USAGE};
 use serde_json::json;
 
 fn print_help() {

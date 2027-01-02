@@ -17,42 +17,6 @@ pub(super) struct ParagraphBoundary<'a> {
     pub overlay_columndef_separator_break: bool,
 }
 impl TypesetEngine {
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn prepare_paragraph_boundary<'a>(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        para: &Paragraph,
-        paragraphs: &Body,
-        styles: &'a ResolvedStyleSet,
-        page_def: &PageDef,
-        column_def: &ColumnDef,
-        profile: crate::model::provenance::LayoutCompatibilityProfile,
-        variant_prev_para_idx: Option<usize>,
-        body_height_hu_for_variant: i32,
-        force_break_before: &std::collections::HashSet<usize>,
-        has_table: bool,
-    ) -> Option<ParagraphBoundary<'a>> {
-        match self.prepare_paragraph_boundary_with_storage(
-            st,
-            para_idx,
-            para,
-            paragraphs,
-            styles,
-            page_def,
-            column_def,
-            profile,
-            variant_prev_para_idx,
-            body_height_hu_for_variant,
-            force_break_before,
-            has_table,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn prepare_paragraph_boundary_with_storage<'a, S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,
@@ -61,12 +25,10 @@ impl TypesetEngine {
         paragraphs: &Body,
         styles: &'a ResolvedStyleSet,
         page_def: &PageDef,
-        column_def: &ColumnDef,
         profile: crate::model::provenance::LayoutCompatibilityProfile,
         variant_prev_para_idx: Option<usize>,
         body_height_hu_for_variant: i32,
         force_break_before: &std::collections::HashSet<usize>,
-        has_table: bool,
         storage: &S,
     ) -> Result<Option<ParagraphBoundary<'a>>, S::Error> {
         // [Task #702] 새 ColumnDef 검출. shortcut.hwp p2/p3 파일/미리보기/편집 등은

@@ -9,7 +9,7 @@ import { ZoomSessionObservation } from './zoom-session-observation';
 import { SurfaceMemoryObservation } from './surface-memory-observation';
 import { probeZoomInputState, probeZoomRasterPending } from './probe-zoom-compat';
 import { budgetProbeBoundaries, budgetProbePage } from './budget-probe-boundaries';
-import { admittedRetainedPages, currentImageRequest, flowImageState, imageCompletion, observeBoundary, renderSchedulerSettled, ScrollObservation, surfacePixels, viewportApplied,
+import { admittedRetainedPages, flowImageState, observeBoundary, renderSchedulerSettled, ScrollObservation, surfacePixels, viewportApplied,
   type BoundaryObservation, type ObservedViewport } from './scroll-observation';
 
 /** #6042 Stage 1 관찰 adapter. 제품 DPR/geometry/queue/renderer 결과를 수정하지 않는다. */
@@ -59,9 +59,7 @@ interface ProbeView {
     };
   };
   pageRenderer: {
-    reRenderJobs: Map<number, unknown>;
-    prefetchedImageSignatures: Map<number, { documentGeneration: number }>;
-    prefetchRequestTokens: Map<number, number>;
+    waitingPages: Map<number, unknown>;
   };
 }
 
@@ -126,7 +124,6 @@ export function installPageScrollProbe(
   const errors: { at: number; boundary: string; message: string }[] = [];
   const longTasks: { at: number; ms: number }[] = [];
   const layoutSamples: { at: number; traceId: number | null; zoom: number; width: number; height: number }[] = [];
-  const images = new Map<number, { scope: string; kind: 'none' | 'pending' | 'decoded' | 'cached' | 'failed' }>();
   const flowImages = new Map<number, { layer: HTMLElement; images: HTMLImageElement[] }>();
   let contentEpoch = 0;
   const now = () => performance.now();
@@ -137,7 +134,7 @@ export function installPageScrollProbe(
   const subscriptions = ['viewport-scroll', 'viewport-resize', 'zoom-changed', 'zoom-raster-ready', 'document-view-loaded', 'page-view-settings-changed']
     .map(event => events.on(event, () => { applied = viewport(); }));
   subscriptions.push(events.on('document-page-invalidated', () => {
-    contentEpoch++; applied = viewport(); images.clear(); flowImages.clear();
+    contentEpoch++; applied = viewport(); flowImages.clear();
     trace.finish('interrupted', 'content invalidated');
     pinchSession.interrupt(now(), 'content invalidated');
   }));
@@ -171,12 +168,11 @@ export function installPageScrollProbe(
     return Math.abs(Number(canvas.dataset.rhwpRenderedZoom) - vm.getZoom()) < 0.000001
       && Math.abs(Number(canvas.dataset.rhwpRenderScale) - scale) < 0.000001;
   };
-  const pending = (page: number) => cv.pageRenderer.reRenderJobs.has(page);
+  const pending = (page: number) => cv.pageRenderer.waitingPages.has(page);
   const flowState = (page: number) => {
     const entry = flowImages.get(page);
     return entry?.layer.isConnected ? flowImageState(entry.images) : 'ready';
   };
-  const imageState = (page: number) => imageCompletion(images.get(page)?.scope === scope() ? images.get(page)?.kind : undefined);
   const admittedRetained = () => admittedRetainedPages(
     cv.currentRetainedPages,
     page => cv.canvasPool.getCanvas(page) !== undefined,
@@ -193,20 +189,14 @@ export function installPageScrollProbe(
     if (vm.isZoomAnimating() || probeZoomRasterPending(vm) || !viewportApplied(viewport(), applied) || !geometry) return;
     const visible = cv.currentVisiblePages;
     if (visible.some(rendered)) trace.mark(id, 'visibleFirst', at);
-    const ready = (page: number) => rendered(page) && !pending(page) && flowState(page) === 'ready'
-      && imageState(page) !== 'pending';
-    const image = (page: number) => images.get(page);
+    const ready = (page: number) => rendered(page) && !pending(page) && flowState(page) === 'ready';
     const retained = admittedRetained();
-    const failed = retained.some(p => flowState(p) === 'failed'
-      || (image(p)?.scope === activeScope && image(p)?.kind === 'failed'));
-    if (failed && stable()) {
-      trace.finish('interrupted', 'image-prefetch-failed/fallback: sharp completion unproven');
+    if (retained.some(p => flowState(p) === 'failed') && stable()) {
+      trace.finish('interrupted', 'The browser cannot read a picture, so the page is never sharp.');
       return;
     }
     const focus = cv.editingPageIndex;
-    const knownImageReady = (page: number) => image(page)?.scope === activeScope
-      && ['none', 'decoded', 'cached'].includes(image(page)!.kind);
-    if (focus !== null && visible.includes(focus) && ready(focus) && knownImageReady(focus)) {
+    if (focus !== null && visible.includes(focus) && ready(focus)) {
       trace.mark(id, 'focusedSharp', at);
     }
     // These two are known-render-work boundaries, not compositor presentation timestamps.
@@ -222,7 +212,7 @@ export function installPageScrollProbe(
     inspectMilestones();
     if (trace.id === null) return;
     settledFrames = stable() && geometry && admittedRetained().every(p => flowState(p) === 'ready'
-      && imageState(p) !== 'pending') ? settledFrames + 1 : 0;
+      && !pending(p)) ? settledFrames + 1 : 0;
     if (settledFrames >= 2) {
       trace.finish('complete', 'known render work only; presentation and decoder completeness are separate evidence');
     } else if (now() - activeAt > 12_000) {
@@ -257,7 +247,7 @@ export function installPageScrollProbe(
     if (call.failed) { diagnostic(call.error, name); trace.finish('interrupted', name); }
     if (name === 'document.begin' || name === 'document.blank' || name === 'document.refresh') {
       contentEpoch++;
-      images.clear(); flowImages.clear();
+      flowImages.clear();
       trace.finish('interrupted', name);
       pinchSession.interrupt(call.endedAt, name);
       if (name === 'document.refresh') applied = viewport();
@@ -274,25 +264,6 @@ export function installPageScrollProbe(
       if (flowImages.size >= 512 && !flowImages.has(page)) flowImages.delete(flowImages.keys().next().value!);
       // DOM 열거는 layer 생성 경계에만 한정한다. rAF는 보유 참조의 complete/naturalWidth만 읽는다.
       flowImages.set(page, { layer: call.result, images: [...call.result.querySelectorAll('img')] });
-    }
-    if (name === 'image.schedule' && page !== null) {
-      if (images.size >= 512 && !images.has(page)) images.delete(images.keys().next().value!);
-      const count = Number(call.args[3]);
-      const cached = cv.pageRenderer.prefetchedImageSignatures.get(page)?.documentGeneration === wasm.documentGeneration;
-      images.set(page, { scope: scope(), kind: count <= 0 ? 'none' : pending(page) ? 'pending' : cached ? 'cached' : 'pending' });
-    }
-    if (name === 'image.prefetch' && page !== null && call.result instanceof Promise) {
-      const capturedScope = scope();
-      const token = Number(call.args[2]);
-      // 원 Promise를 반환한다. 추가 관찰 reaction의 비용은 A/B에서 별도로 확인한다.
-      void call.result.then((decoded: unknown) => {
-        if (disposed || !enabled || !currentImageRequest(scope(), capturedScope,
-          cv.pageRenderer.prefetchRequestTokens.get(page), token)) return;
-        images.set(page, { scope: capturedScope, kind: decoded ? 'decoded' : 'failed' });
-      }, () => {
-        if (!disposed && enabled && currentImageRequest(scope(), capturedScope,
-          cv.pageRenderer.prefetchRequestTokens.get(page), token)) images.set(page, { scope: capturedScope, kind: 'failed' });
-      });
     }
   };
 
@@ -315,9 +286,8 @@ export function installPageScrollProbe(
     [cv, 'onZoomChanged', 'geometry.zoom'], [cv, 'prepareDocumentLoad', 'document.begin'],
     [cv, 'showBlankPage', 'document.blank'], [cv, 'refreshPages', 'document.refresh'],
     [cv.canvasPool, 'release', 'pool.release'], [cv.canvasPool, 'acquire', 'pool.acquire'],
-    [cv.pageRenderer, 'reRenderPageCanvases', 'raster.image'],
-    [cv.pageRenderer, 'scheduleReRender', 'image.schedule'],
-    [cv.pageRenderer, 'prefetchLayerImages', 'image.prefetch'],
+    [cv.pageRenderer, 'paint', 'raster.plane'],
+    [cv.pageRenderer, 'showPicturesWhenLoaded', 'image.schedule'],
     [cv.pageRenderer, 'createOrReuseFlowImageLayer', 'image.flowLayer'],
     [wasm, 'renderPageToCanvasFiltered', 'wasm.layerRaster'],
     [wasm, 'getPageInfo', 'wasm.pageInfo'],
@@ -337,7 +307,7 @@ export function installPageScrollProbe(
     if (frameId) cancelAnimationFrame(frameId);
     frameId = 0;
     for (const restore of restores.reverse()) restore();
-    restores = []; images.clear(); flowImages.clear(); enabled = false;
+    restores = []; flowImages.clear(); enabled = false;
     if (next) {
       try {
         for (const [target, key, name] of boundaries) {
@@ -382,7 +352,7 @@ export function installPageScrollProbe(
       const box = main.getBoundingClientRect();
       return { page, visible: cv.currentVisiblePages.includes(page), dpr: Number(main.dataset.rhwpEffectiveDpr),
         scale: Number(main.dataset.rhwpRenderScale), surfaces, pixels: surfacePixels(surfaces),
-        box: { x: box.x, y: box.y, width: box.width, height: box.height }, image: images.get(page) ?? null,
+        box: { x: box.x, y: box.y, width: box.width, height: box.height }, waitsForPictures: pending(page),
         flowImages: flowState(page) };
     });
     const pool = cv.canvasPool.available.map(c => ({ width: c.width, height: c.height }));
@@ -404,7 +374,7 @@ export function installPageScrollProbe(
       detachedCache: cache,
       scheduler,
       totalAllocatedPixels: activePixels + surfacePixels(pool) + cache.cachedPixels,
-      pendingImages: cv.pageRenderer.reRenderJobs.size,
+      pendingImages: cv.pageRenderer.waitingPages.size,
       pendingPrefetch: scheduler.prefetchQueued, traces: trace.snapshot(), errors, longTasks,
       pinchSession: pinchSession.snapshot(),
       surfaceMemory: memory?.snapshot() ?? null,
@@ -441,7 +411,7 @@ export function installPageScrollProbe(
       missingBitmapPages: cv.currentVisiblePages.filter(p => !cv.canvasPool.getCanvas(p)?.parentElement),
       currentRasterPages: cv.currentVisiblePages.filter(rendered),
       visibleQueued: scheduler.visibleQueued, prefetchQueued: scheduler.prefetchQueued,
-      pendingImages: cv.pageRenderer.reRenderJobs.size,
+      pendingImages: cv.pageRenderer.waitingPages.size,
     } : {}) });
     if (pinchSession.recording) pinchFrameId = requestAnimationFrame(pinchTick);
     else status('핀치 기록 중단/20초 상한 — 관찰 결과에서 확인');

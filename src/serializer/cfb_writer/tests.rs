@@ -1071,21 +1071,6 @@ fn test_cfb_structure_comparison() {
     eprintln!("  원본 첫 Dir 섹터: {}", orig_first_dir);
     eprintln!("  저장본 첫 Dir 섹터: {}", saved_first_dir);
 
-    // 각 디렉토리 엔트리 상세 비교
-    fn read_entry_name(entry: &[u8]) -> String {
-        let name_size = u16::from_le_bytes([entry[64], entry[65]]) as usize;
-        if name_size <= 2 {
-            return "(empty)".to_string();
-        }
-        let char_count = (name_size / 2) - 1;
-        let mut chars = Vec::new();
-        for j in 0..char_count {
-            let ch = u16::from_le_bytes([entry[j * 2], entry[j * 2 + 1]]);
-            chars.push(ch);
-        }
-        String::from_utf16_lossy(&chars)
-    }
-
     fn read_entry_at(data: &[u8], off: usize) -> Option<(String, u8)> {
         if off + 128 > data.len() {
             return None;
@@ -1573,7 +1558,7 @@ fn test_bodytext_reserialization_diff() {
 
 /// cfb 크레이트를 사용하여 원본 HWP의 모든 스트림을 새 CFB로 복사
 fn write_hwp_with_cfb_crate(orig_data: &[u8]) -> Vec<u8> {
-    use std::io::{Cursor, Read as IoRead, Write as IoWrite};
+    use std::io::{Cursor, Write as IoWrite};
 
     let doc = crate::parser::parse_hwp(orig_data).unwrap();
     let compressed = doc.header.compressed;

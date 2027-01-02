@@ -18,6 +18,7 @@ pub(crate) fn is_nonprinting_cluster(text: &str) -> bool {
 
 /// A printable sign with no glyph uses a visible missing-glyph mark at its
 /// original advance. Controls, spaces, combining marks and PUA have their own owners.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn visible_missing_sign(ch: char) -> bool {
     use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
     matches!(

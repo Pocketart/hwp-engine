@@ -11,8 +11,8 @@ mod source_line_frame;
 mod textbox_reflow;
 
 use super::super::composer::{
-    captioned_shape_height_px, compose_paragraph, reflow_line_segs, shape_caption_for_layout,
-    ComposedParagraph, ParagraphBox,
+    captioned_shape_height_px, compose_paragraph, shape_caption_for_layout, ComposedParagraph,
+    ParagraphBox,
 };
 use super::super::page_layout::LayoutRect;
 use super::super::pagination::PageItem;
@@ -81,9 +81,10 @@ fn offset_group_textbox_sources(node: &mut RenderNode, depth: usize, offset: usi
 use crate::model::bin_data::BinDataContent;
 use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
-use crate::model::shape::{Caption, CommonObjAttr, DrawingObjAttr, ShapeObject, TextBox};
+use crate::model::shape::{CommonObjAttr, DrawingObjAttr, ShapeObject, TextBox};
 use crate::model::shape::{HorzAlign, HorzRelTo, TextWrap, VertAlign, VertRelTo};
-use crate::model::style::{Alignment, FillType};
+use crate::model::style::Alignment;
+use crate::renderer::picture_bytes::PictureBytes;
 
 /// 회전과 역회전이 저장 행렬에서 상쇄되어 최종 축 정렬 프레임을 이미 채운 사각형.
 fn rectangle_fills_saved_axes(rect: &crate::model::shape::RectangleShape) -> bool {
@@ -388,27 +389,6 @@ fn textbox_stored_topbottom_table_offset_px(
         })
 }
 
-fn push_placeholder_render_node(
-    tree: &mut PageLayoutContext,
-    parent: &mut RenderNode,
-    bbox: BoundingBox,
-    fill_color: u32,
-    stroke_color: u32,
-    label: String,
-) {
-    let node_id = tree.next_id();
-    let node = RenderNode::new(
-        node_id,
-        RenderNodeType::Placeholder(crate::renderer::render_tree::PlaceholderNode::new(
-            fill_color,
-            stroke_color,
-            label,
-        )),
-        bbox,
-    );
-    parent.children.push(node);
-}
-
 /// OLE와 묶음의 편집 주소에 셀 경로를 포함한다. 본문 직속 개체에는 경로가 없다.
 fn control_cell_context(
     parent_cell_path: &[CellPathEntry],
@@ -445,21 +425,6 @@ fn push_ole_placeholder_render_node(
             control_index,
             control_cell_context(parent_cell_path, para_index),
         )),
-        bbox,
-    );
-    parent.children.push(node);
-}
-
-fn push_raw_svg_render_node(
-    tree: &mut PageLayoutContext,
-    parent: &mut RenderNode,
-    bbox: BoundingBox,
-    svg: String,
-) {
-    let node_id = tree.next_id();
-    let node = RenderNode::new(
-        node_id,
-        RenderNodeType::RawSvg(crate::renderer::render_tree::RawSvgNode::new(svg)),
         bbox,
     );
     parent.children.push(node);
@@ -698,25 +663,6 @@ fn hidden_guide_object_rows_need_reflow(para: &Paragraph) -> bool {
     para.text.is_empty()
         && para.stored_rows_include_hidden_guide()
         && para.controls.iter().any(Control::is_treat_as_char_object)
-}
-
-/// A content-grown, unprotected inline textbox may retain a wrapped cache after
-/// its full text fits the unchanged width. Project both its text and host frame
-/// together; a paint-only collapse would leave the old height in pagination.
-pub(crate) fn normalized_single_line_inline_textbox_host(
-    host: &Paragraph,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<Paragraph> {
-    match normalized_single_line_inline_textbox_host_with_storage(
-        host,
-        styles,
-        dpi,
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
 }
 
 pub(crate) fn normalized_single_line_inline_textbox_host_with_storage<
@@ -1336,12 +1282,6 @@ impl LayoutEngine {
         let allow_header_footer_line_fallback =
             clamp_negative_para_offset && matches!(shape, ShapeObject::Line(_));
         if common.treat_as_char && inline_pos.is_none() && !allow_header_footer_line_fallback {
-            if crate::diagnostics::env::var("RHWP_DEBUG_LAYOUT").is_ok() {
-                eprintln!(
-                    "[#476 skip] inline Shape without inline_pos: sec={} para={} ci={}",
-                    section_index, para_index, control_index
-                );
-            }
             return;
         }
 
@@ -3088,7 +3028,7 @@ impl LayoutEngine {
                         opacity: pic.image_attr.opacity(),
                         text_wrap: Some(pic.common.text_wrap),
                         external_path: pic.image_attr.external_path.clone(),
-                        ..ImageNode::new(bin_data_id, image_data)
+                        ..ImageNode::with_shared_data(bin_data_id, image_data)
                     }),
                     BoundingBox::new(render_x, render_y, render_w, render_h),
                 );
@@ -3389,21 +3329,19 @@ impl LayoutEngine {
                                 if let Some((kind, bytes)) = container.native_image.as_ref() {
                                     use base64::Engine;
                                     // BMP → PNG 재인코딩 (SVG <image>는 data:image/bmp 미지원)
-                                    let (render_bytes, render_mime): (
-                                        std::borrow::Cow<[u8]>,
-                                        &str,
-                                    ) = if kind.mime() == "image/bmp" {
+                                    let (render_bytes, render_mime): (PictureBytes, &str) = if kind
+                                        .mime()
+                                        == "image/bmp"
+                                    {
                                         match crate::renderer::svg::bmp_bytes_to_png_bytes(bytes) {
-                                            Some(png) => {
-                                                (std::borrow::Cow::Owned(png), "image/png")
-                                            }
+                                            Some(png) => (PictureBytes::new(png), "image/png"),
                                             None => (
-                                                std::borrow::Cow::Borrowed(bytes.as_slice()),
+                                                PictureBytes::Borrowed(bytes.as_slice()),
                                                 kind.mime(),
                                             ),
                                         }
                                     } else {
-                                        (std::borrow::Cow::Borrowed(bytes.as_slice()), kind.mime())
+                                        (PictureBytes::Borrowed(bytes.as_slice()), kind.mime())
                                     };
                                     let b64 = base64::engine::general_purpose::STANDARD
                                         .encode(&*render_bytes);
@@ -3568,27 +3506,25 @@ impl LayoutEngine {
                                     {
                                         use base64::Engine;
                                         // BMP → PNG 재인코딩 (SVG <image>는 data:image/bmp 미지원)
-                                        let (render_bytes, render_mime): (
-                                            std::borrow::Cow<[u8]>,
-                                            &str,
-                                        ) = if kind.mime() == "image/bmp" {
-                                            match crate::renderer::svg::bmp_bytes_to_png_bytes(
-                                                &bytes,
-                                            ) {
-                                                Some(png) => {
-                                                    (std::borrow::Cow::Owned(png), "image/png")
+                                        let (render_bytes, render_mime): (PictureBytes, &str) =
+                                            if kind.mime() == "image/bmp" {
+                                                match crate::renderer::svg::bmp_bytes_to_png_bytes(
+                                                    &bytes,
+                                                ) {
+                                                    Some(png) => {
+                                                        (PictureBytes::new(png), "image/png")
+                                                    }
+                                                    None => (
+                                                        PictureBytes::Borrowed(bytes.as_slice()),
+                                                        kind.mime(),
+                                                    ),
                                                 }
-                                                None => (
-                                                    std::borrow::Cow::Borrowed(bytes.as_slice()),
+                                            } else {
+                                                (
+                                                    PictureBytes::Borrowed(bytes.as_slice()),
                                                     kind.mime(),
-                                                ),
-                                            }
-                                        } else {
-                                            (
-                                                std::borrow::Cow::Borrowed(bytes.as_slice()),
-                                                kind.mime(),
-                                            )
-                                        };
+                                                )
+                                            };
                                         let b64 = base64::engine::general_purpose::STANDARD
                                             .encode(&*render_bytes);
                                         let href = format!("data:{};base64,{}", render_mime, b64);
@@ -3752,7 +3688,7 @@ impl LayoutEngine {
                             3 => crate::model::image::ImageEffect::Pattern8x8,
                             _ => crate::model::image::ImageEffect::RealPic,
                         },
-                        ..ImageNode::new(bin_data_id, image_data)
+                        ..ImageNode::with_shared_data(bin_data_id, image_data)
                     }),
                     BoundingBox::new(base_x, base_y, w, h),
                 );
@@ -4884,36 +4820,31 @@ impl LayoutEngine {
             // run 만 보고 뒤에서 세면 로고 사이 4칸(26.7px)까지 걷어내 로고가
             // 그만큼 우측으로 밀리고 마지막 로고가 글상자 밖으로 잘린다.
             // paragraph_layout 의 셀-밖 Right 경로와 **같은 헬퍼**를 쓴다.
-            let trailing_ws_width: f64 =
-                if para_alignment == Alignment::Right && pi < composed_paras.len() {
-                    let comp = &composed_paras[pi];
-                    comp.lines
-                        .get(inline_line_idx)
-                        .map(|line| {
-                            let line_end = line.char_start
-                                + line
-                                    .runs
-                                    .iter()
-                                    .map(|r| r.text.chars().count())
-                                    .sum::<usize>();
-                            let last_obj = comp
-                                .tac_controls
+            let trailing_ws_width: f64 = if para_alignment == Alignment::Right
+                && pi < composed_paras.len()
+            {
+                let comp = &composed_paras[pi];
+                comp.lines
+                    .get(inline_line_idx)
+                    .map(|line| {
+                        let line_end = line.char_start
+                            + line
+                                .runs
                                 .iter()
-                                .map(|(pos, _, _)| *pos)
-                                .filter(|pos| *pos >= line.char_start && *pos <= line_end)
-                                .max();
-                            trailing_space_width_after_last_inline_object(
-                                line,
-                                last_obj,
-                                styles,
-                                false,
-                                estimate_text_width,
-                            )
-                        })
-                        .unwrap_or(0.0)
-                } else {
-                    0.0
-                };
+                                .map(|r| r.text.chars().count())
+                                .sum::<usize>();
+                        let last_obj = comp
+                            .tac_controls
+                            .iter()
+                            .map(|(pos, _, _)| *pos)
+                            .filter(|pos| *pos >= line.char_start && *pos <= line_end)
+                            .max();
+                        trailing_space_width_after_last_inline_object(line, last_obj, styles, false)
+                    })
+                    .unwrap_or(0.0)
+            } else {
+                0.0
+            };
             let total_line_width = total_inline_width + first_line_text_width - trailing_ws_width;
             let mut inline_x = match para_alignment {
                 Alignment::Center | Alignment::Distribute => {
@@ -5067,7 +4998,6 @@ impl LayoutEngine {
                                 last_inline_object_pos,
                                 styles,
                                 center_excludes_trailing_ws,
-                                estimate_text_width,
                             )
                         } else {
                             0.0
@@ -5661,8 +5591,6 @@ impl LayoutEngine {
         control_index: usize,
         parent_cell_path: &[CellPathEntry],
     ) {
-        use super::super::composer::compose_paragraph;
-
         // 1. line_seg 기반으로 composed lines를 열(column)로 변환
         struct CharInfo {
             ch: char,

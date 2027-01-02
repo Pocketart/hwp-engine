@@ -5,8 +5,7 @@ mod job;
 mod step;
 
 use crate::renderer::typeset::{
-    paragraph, table, ComposedParagraph, FootnoteFragment, MeasuredTable, Paragraph,
-    ResolvedStyleSet, TableCellFootnote, TypesetState,
+    FootnoteFragment, MeasuredTable, Paragraph, ResolvedStyleSet, TableCellFootnote, TypesetState,
 };
 use crate::renderer::watched::{Body, ComposedBody};
 

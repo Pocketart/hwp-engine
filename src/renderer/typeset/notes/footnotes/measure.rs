@@ -1,8 +1,7 @@
 //! 본문 각주 측정과 표 큐 최소 높이의 서로 다른 계약.
 
 use crate::renderer::typeset::{
-    compose_paragraph, hwpunit_to_px, Footnote, FootnoteFragment, ResolvedStyleSet, TypesetEngine,
-    TypesetState,
+    hwpunit_to_px, Footnote, FootnoteFragment, ResolvedStyleSet, TypesetEngine, TypesetState,
 };
 use crate::renderer::watched::Body;
 

@@ -57,40 +57,6 @@ fn rest_of_a_saved_page(
 }
 
 impl TypesetEngine {
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn apply_stored_paragraph_boundary(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        para: &Paragraph,
-        paragraphs: &Body,
-        styles: &ResolvedStyleSet,
-        has_table: bool,
-        hwp3_origin_page_tolerance: bool,
-        profile: crate::model::provenance::LayoutCompatibilityProfile,
-        body_height_hu_for_variant: i32,
-        measured_tables: &[MeasuredTable],
-        boundary: &super::entry::ParagraphBoundary<'_>,
-    ) {
-        match self.apply_stored_paragraph_boundary_with_storage(
-            st,
-            para_idx,
-            para,
-            paragraphs,
-            styles,
-            has_table,
-            hwp3_origin_page_tolerance,
-            profile,
-            body_height_hu_for_variant,
-            measured_tables,
-            boundary,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn apply_stored_paragraph_boundary_with_storage<S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,
@@ -98,7 +64,6 @@ impl TypesetEngine {
         para: &Paragraph,
         paragraphs: &Body,
         styles: &ResolvedStyleSet,
-        has_table: bool,
         hwp3_origin_page_tolerance: bool,
         profile: crate::model::provenance::LayoutCompatibilityProfile,
         body_height_hu_for_variant: i32,
@@ -550,13 +515,6 @@ impl TypesetEngine {
                         };
                         st.current_height + need <= st.available_height() + st.hangul2024_reclaimed
                     };
-                if crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok() && trigger {
-                    eprintln!(
-                        "DIAG_COMPAT24 reset-trigger pi={para_idx} refit={hangul2024_refit} \
-                             cur={:.1} reclaimed={:.1}",
-                        st.current_height, st.hangul2024_reclaimed,
-                    );
-                }
                 if trigger
                     && hangul2024_refit
                     && !para_has_visible_text(para)

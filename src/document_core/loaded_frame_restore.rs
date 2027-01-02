@@ -177,12 +177,6 @@ impl LoadedSection {
 }
 
 impl LoadedFrames {
-    fn capture(document: &Document) -> Self {
-        match Self::capture_with_storage(document, false, &crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     /// `just_sealed`: `seal_body_raw_provenance` ran and nothing changed the sections after it, so
     /// its hash of each section is the hash of the current model.
     fn capture_with_storage<S: crate::storage::Storage>(

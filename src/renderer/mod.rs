@@ -92,7 +92,11 @@ pub mod pdf;
 mod pdf_outline;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod pdf_raster_fidelity;
+pub(crate) mod pdf_synthetic_bold;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod pdf_synthetic_italic;
 mod physical_units;
+pub(crate) mod picture_bytes;
 pub(crate) mod print_picture_pen;
 pub(crate) mod pua_glyph;
 pub mod pua_oldhangul;
@@ -132,7 +136,6 @@ pub(crate) mod out_of_range_char_size;
 pub(crate) mod pdf_stroke;
 pub(crate) mod print_image_sampling;
 pub(crate) mod print_raster;
-#[allow(dead_code)]
 pub(crate) mod shaping_vertical;
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-skia"))]
 pub mod skia;
@@ -336,6 +339,7 @@ pub(crate) fn replay_positions_or_compute<'a>(
 pub(crate) use glyph_fit::glyph_fit_positions;
 
 // 출력 backend와 기존 unit 검사의 공통 진입점은 유지한다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn canvas_cluster_fit(
     style: &TextStyle,
     cluster: &str,
@@ -2468,48 +2472,6 @@ pub(crate) fn unstored_overlay_table_host_line_metrics(
     Some((height, leading, font_size))
 }
 
-/// 저장 줄 없는 host 의 글줄이 같은 문단의 자리차지 표 **아래**에서 시작하는지.
-///
-/// 자리차지 표는 자기 세로 구간에 글줄을 두지 않는다. 표 컨트롤이 글자보다 앞에 있고
-/// 표 상자(오프셋 + 바깥여백 위)가 첫 줄 높이 안에서 시작하면, 그 줄은 표 위에 들어갈
-/// 자리가 없어 표 아래로 내려간다.
-/// 표가 글자 뒤에 있거나 오프셋이 첫 줄보다 깊으면 글줄은 표 위(앵커)에 남는다(#1549).
-pub(crate) fn unstored_host_text_follows_topbottom_table(
-    p: &crate::model::paragraph::Paragraph,
-    styles: &style_resolver::ResolvedStyleSet,
-    dpi: f64,
-) -> bool {
-    use crate::model::control::Control;
-    use crate::model::shape::{TextWrap, VertAlign, VertRelTo};
-    if !para_has_no_stored_line_segs(p) {
-        return false;
-    }
-    let Some(first_ink) = p.text.chars().position(|c| !c.is_whitespace()) else {
-        return false;
-    };
-    let mut tables = p.controls.iter().enumerate().filter_map(|(i, c)| match c {
-        Control::Table(t) => Some((i, t)),
-        _ => None,
-    });
-    let (Some((table_index, t)), None) = (tables.next(), tables.next()) else {
-        return false;
-    };
-    let v_off = t.common.vertical_offset as i32;
-    if t.common.treat_as_char
-        || !matches!(t.common.text_wrap, TextWrap::TopAndBottom)
-        || !matches!(t.common.vert_rel_to, VertRelTo::Para)
-        || !matches!(t.common.vert_align, VertAlign::Top)
-        || v_off <= 0
-        || p.control_text_positions()
-            .get(table_index)
-            .is_none_or(|&pos| pos > first_ink)
-    {
-        return false;
-    }
-    section_head_overlay_host_font_size(p, styles)
-        .is_some_and(|font_size| hwpunit_to_px(v_off + t.outer_margin_top as i32, dpi) < font_size)
-}
-
 /// 저장 줄 없는 **빈** host 의 단독 어울림(Square) 표 기하 `(표 상단, 표 아래 추가분)` px.
 ///
 /// 표 상단은 host 시작에서 `세로 오프셋 + 바깥여백 위` 아래다(오프셋은 바깥여백 상자의
@@ -4440,6 +4402,7 @@ pub(crate) fn installed_render_font_aliases(font_family: &str) -> &'static [&'st
 
 /// Native paint와 진단이 같은 요청 사다리를 사용한다.
 /// 저장 줄이 없는 HFT 번호는 원 face의 설치 별칭을 함께 찾는다.
+#[cfg(feature = "native-skia")]
 pub(crate) fn native_font_family_for_style(style: &TextStyle) -> std::borrow::Cow<'_, str> {
     if !style.fixed_glyph_advances || style.glyph_fallback_advance_explicit {
         return std::borrow::Cow::Borrowed(&style.font_family);

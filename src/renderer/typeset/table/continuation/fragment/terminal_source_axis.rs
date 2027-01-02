@@ -82,9 +82,6 @@ impl TypesetEngine {
             .vertical_pos
             .checked_sub(base)
             .map(|end| hwpunit_to_px(end, self.dpi));
-        if crate::diagnostics::env::var_os("RHWP_DIAG_TERMINAL_AXIS").is_some() {
-            eprintln!("TERMINAL_AXIS pi={para_index} cut={cut} prefix={base} expected={expected:?} actual={}", st.current_height);
-        }
         if expected.is_none_or(|end| (end - st.current_height).abs() > hwpunit_to_px(2, self.dpi)) {
             return;
         }

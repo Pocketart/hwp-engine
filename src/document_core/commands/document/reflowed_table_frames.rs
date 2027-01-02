@@ -110,21 +110,6 @@ pub(super) fn write_reflowed_nested_source_frames(
     }
 }
 
-/// 여러 물리 유닛이 공유하는 빈 블록 표 호스트 줄은 부모 LINE_SEG 한 개로
-/// 내부 컷을 표현할 수 없다. 원본 사다리를 다른 컷에 이어 붙인 뒤에도 이 줄을
-/// 한컴 저장 프레임으로 신뢰하면, 존재하지 않는 닫힌 프레임의 뒤 간격을 복원한다.
-/// 실제 컷과 같은 cell_units의 줄 소유를 사용해 그런 재작성 줄만 구분한다.
-/// 글자 줄·인라인 표·단일 유닛은 원래 저장 줄의 조성 정보를 보존한다.
-pub(super) fn generated_block_host_lines(
-    cell: &Cell,
-    anchors: &[CellUnitLineAnchor],
-) -> Vec<(usize, usize)> {
-    match generated_block_host_lines_with_storage(cell, anchors, &crate::storage::Unbounded) {
-        Ok(v) => v,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn generated_block_host_lines_with_storage<S: crate::storage::Storage>(
     cell: &Cell,
     anchors: &[CellUnitLineAnchor],

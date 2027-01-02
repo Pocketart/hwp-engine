@@ -3,6 +3,7 @@
 /// 독립 2022·2024 Print 그림의 기준 장치다. 메타파일·비트맵의 재생 세대와 구분한다.
 pub(crate) const DEVICE_DPI: f64 = 600.0;
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn raster_width([band, outline]: [f64; 2], minimum: Option<f64>) -> Option<f64> {
     let minimum = minimum?;
     if ![band, outline, minimum]

@@ -84,7 +84,7 @@ fn help_names() -> BTreeSet<String> {
     let help = String::from_utf8_lossy(&output.stdout);
     commands()
         .iter()
-        .filter(|command| command.in_help())
+        .filter(|command| command.help_group().is_some())
         .filter(|command| {
             help.lines().any(|line| {
                 let Some(rest) = line.strip_prefix("  ") else {
@@ -176,7 +176,7 @@ fn capabilities_order_and_metadata_match_catalog() {
 fn help_and_mcp_participation_match_catalog() {
     let expected_help: BTreeSet<String> = commands()
         .iter()
-        .filter(|command| command.in_help())
+        .filter(|command| command.help_group().is_some())
         .map(|command| command.name.to_string())
         .collect();
     assert_eq!(help_names(), expected_help, "help↔catalog drift");

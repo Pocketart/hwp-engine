@@ -20,8 +20,7 @@ mod mcp_serve;
 mod policy_gate;
 mod settle;
 use cli::commands::edit::runtime::{
-    check_expect_sha256, edit_output_format, edit_serialize, edit_verify_report, finish_edit_write,
-    EditOutputFormat,
+    edit_output_format, edit_serialize, edit_verify_report, EditOutputFormat,
 };
 pub(crate) use cli::commands::edit::{
     measure_cell_overflow, recolor_cell_text_black, resolve_table_cell,
@@ -29,15 +28,9 @@ pub(crate) use cli::commands::edit::{
 };
 pub(crate) use cli::document_io::{
     classify_hwp_error, cli_output_password, cli_password, load_document,
-    load_document_before_layout, load_document_core, load_document_core_before_layout, LoadError,
+    load_document_before_layout, load_document_core, LoadError,
 };
-use cli::document_io::{
-    has_global_auth_option, is_batch_invocation, set_cli_output_password, set_cli_password,
-    strip_global_auth_options, strip_utf8_bom,
-};
-use cli::integrity::{
-    cas_test_mark_checked_and_wait, cas_test_synchronize_before_lock, sha256_hex_of, CasPathLock,
-};
+use cli::document_io::{has_global_auth_option, is_batch_invocation, strip_global_auth_options};
 pub(crate) use cli::units::{hu_to_mm, hu_to_mm_i};
 use rhwp::provenance;
 use rhwp::schema_registry::ENVELOPE_SCHEMA_VERSION;
@@ -1572,15 +1565,13 @@ fn display_safe(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use crate::cli::document_io::{set_cli_output_password, set_cli_password, strip_utf8_bom};
     use crate::cli::outputs::allows_implicit_sibling_resources;
     use crate::cli::protocol::{
         collect_audit_capsules, replay_scratch_dir, with_replay_input_snapshot,
     };
 
-    use super::{
-        cli_output_password, cli_password, set_cli_output_password, set_cli_password,
-        strip_global_auth_options, strip_utf8_bom, EXIT_USAGE,
-    };
+    use super::{cli_output_password, cli_password, strip_global_auth_options, EXIT_USAGE};
     use rhwp::parser::FileFormat;
 
     #[test]

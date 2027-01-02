@@ -296,17 +296,6 @@ impl TypesetState {
         if self.add_scoped_footnote_height(height, draw_separator) {
             return;
         }
-        // [#2097 진단] 각주 예약 시점 — 동작 불변.
-        if crate::diagnostics::env::var("RHWP_DIAG_FN").is_ok() {
-            eprintln!(
-                "DIAG_FN add h={:.1} cur_total={:.1} page={} cur_h={:.1} first={}",
-                height,
-                self.data.current_footnote_height,
-                self.data.pages.len() + 1,
-                self.data.current_height,
-                self.data.is_first_footnote_on_page
-            );
-        }
         if self.data.is_first_footnote_on_page {
             if draw_separator {
                 self.data.current_footnote_height += self.data.footnote_separator_overhead;
@@ -707,13 +696,6 @@ impl TypesetState {
             .cloned()
             .collect();
         for note in notes {
-            if crate::diagnostics::env::var_os("RHWP_DIAG_OWN_NOTES").is_some() {
-                eprintln!(
-                    "DIAG_OWN_NOTE_REG pi={para_idx} lines={lines:?} note_line={} number={} h={:.1} page={} cur_h={:.1} nlines={} stored={:?} deferred={}",
-                    note.line, note.number, note.content_height, self.data.pages.len(), self.data.current_height,
-                    note.lines.len(), note.stored_split.map(|s| (s.prefix.end_line, s.prefix_height)), self.has_deferred_body_footnotes()
-                );
-            }
             let source = FootnoteSource::Body {
                 para_index: para_idx,
                 control_index: note.control_index,

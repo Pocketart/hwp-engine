@@ -67,10 +67,7 @@ pub(super) fn resolve_picture_tone(
     base: Option<super::ResolvedImagePayload>,
 ) -> Option<super::ResolvedImagePayload> {
     if let Some((brightness, contrast, effect)) = picture_tone_parameters(image) {
-        let data = base
-            .as_ref()
-            .map(|p| p.data.as_slice())
-            .or(image.data.as_deref());
+        let data = base.as_ref().map(|p| &p.data[..]).or(image.data.as_deref());
         if let Some(data) = data.and_then(|data| {
             adjusted_picture_bytes(data, picture_tone_effect(effect)?, brightness, contrast)
         }) {
@@ -92,7 +89,7 @@ pub(crate) fn adjusted_picture_bytes(
     effect: ImageEffect,
     brightness: i8,
     contrast: i8,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     if !supports_adjustment(effect, brightness, contrast) {
         return None;
     }
@@ -109,7 +106,7 @@ pub fn effect_baked_picture_bytes(
     effect: ImageEffect,
     brightness: i8,
     contrast: i8,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     if supports_adjustment(effect, brightness, contrast) {
         return adjusted_picture_bytes(data, effect, brightness, contrast);
     }
@@ -127,7 +124,7 @@ fn baked_picture_bytes(
     effect: ImageEffect,
     brightness: i8,
     contrast: i8,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     let brightness = brightness.clamp(-100, 100);
     let contrast = contrast.clamp(-100, 100);
     memoized(

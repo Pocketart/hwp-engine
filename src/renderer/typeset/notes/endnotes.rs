@@ -8,7 +8,6 @@ use crate::renderer::typeset::{
     Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
 };
 pub(in crate::renderer::typeset) mod content;
-pub(in crate::renderer::typeset) mod debug;
 pub(in crate::renderer::typeset) mod emit;
 pub(in crate::renderer::typeset) mod fit;
 mod flow_table;
@@ -133,7 +132,6 @@ impl TypesetEngine {
             let mut prev_endnote_had_inline_object_vpos_overestimate = false;
             let mut cleared_single_line_internal_rewind_split = false;
             let mut emitted_endnote_separator = false;
-            let mut current_endnote_had_inline_object_vpos_overestimate = false;
             let mut emitted_endnote_count = 0usize;
             let mut last_render_endnote_para_local_idx: Option<usize> = None;
             // 이 플래그는 "시험지 미주 흐름"의 split/rewind 보정 사용 여부다.
@@ -158,7 +156,6 @@ impl TypesetEngine {
                             st,
                             paragraphs,
                             styles,
-                            section_index,
                             endnote_shape,
                             endnote_flow_profile,
                             compact_endnote_separator_profile,
@@ -175,7 +172,6 @@ impl TypesetEngine {
                                 prev_en_content_bottom_vpos,
                                 prev_endnote_had_vpos_rewind,
                                 emitted_endnote_separator,
-                                current_endnote_had_inline_object_vpos_overestimate,
                             },
                         );
                         vpos_offset = prep.vpos_offset;
@@ -183,14 +179,10 @@ impl TypesetEngine {
                         prev_en_content_bottom_vpos = prep.prev_en_content_bottom_vpos;
                         prev_endnote_had_vpos_rewind = prep.prev_endnote_had_vpos_rewind;
                         emitted_endnote_separator = prep.emitted_endnote_separator;
-                        current_endnote_had_inline_object_vpos_overestimate =
-                            prep.current_endnote_had_inline_object_vpos_overestimate;
                         let endnote_flow = self.typeset_endnote_paragraphs(
                             st,
                             paragraphs,
-                            composed,
                             styles,
-                            section_index,
                             page_def,
                             measured_tables,
                             endnote_shape,
@@ -207,7 +199,7 @@ impl TypesetEngine {
                                 emitted_endnote_count,
                                 last_render_endnote_para_local_idx,
                                 cleared_single_line_internal_rewind_split,
-                                current_endnote_had_inline_object_vpos_overestimate,
+                                current_endnote_had_inline_object_vpos_overestimate: false,
                             },
                         );
                         vpos_offset = endnote_flow.vpos_offset;
@@ -218,10 +210,8 @@ impl TypesetEngine {
                             endnote_flow.last_render_endnote_para_local_idx;
                         cleared_single_line_internal_rewind_split =
                             endnote_flow.cleared_single_line_internal_rewind_split;
-                        current_endnote_had_inline_object_vpos_overestimate =
-                            endnote_flow.current_endnote_had_inline_object_vpos_overestimate;
                         prev_endnote_had_inline_object_vpos_overestimate =
-                            current_endnote_had_inline_object_vpos_overestimate;
+                            endnote_flow.current_endnote_had_inline_object_vpos_overestimate;
                         emitted_endnote_count += 1;
                     }
                 }

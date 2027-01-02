@@ -9,7 +9,7 @@ use std::path::Path;
 use super::allows_implicit_sibling_resources;
 #[cfg(feature = "native-skia")]
 use crate::load_document_core_before_layout;
-use crate::{EXIT_OK, EXIT_RUNTIME, EXIT_USAGE};
+use crate::EXIT_USAGE;
 
 #[cfg(not(feature = "native-skia"))]
 pub(crate) fn export_png(_args: &[String]) -> i32 {

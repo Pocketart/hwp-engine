@@ -15,6 +15,15 @@
 //! 카운터는 프로세스 누적이므로 이 파일에는 테스트를 1개만 둔다.
 //! 생성 suite 병렬 묶음에서 빼 전용 cargo target 으로 돌린다 (#6308).
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 use std::fs;
 use std::path::Path;
 

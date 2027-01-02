@@ -16,9 +16,7 @@ use crate::model::paragraph::{CharShapeRef, LineSeg, Paragraph};
 use crate::model::shape::{common_obj_offsets, CommonObjAttr};
 use crate::model::table::{Cell, Table, TablePageBreak, VerticalAlign};
 use crate::model::Padding;
-use crate::scaffold::schema::{
-    Block, CellAlignSpec, OutlineLevel, PageSize, ScaffoldSpec, OUTLINE_DEFAULTS,
-};
+use crate::scaffold::schema::{Block, OutlineLevel, PageSize, ScaffoldSpec, OUTLINE_DEFAULTS};
 
 // 글자 모양 ID (doc_info.char_shapes 인덱스).
 const CS_NORMAL: u32 = 0;

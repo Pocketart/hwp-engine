@@ -25,11 +25,9 @@ pub(super) struct NewNoteFitInput<'a> {
     pub(super) emitted_endnote_count: usize,
     pub(super) this_first_offset: Option<i32>,
     pub(super) new_endnote_between_notes_px: Option<f64>,
-    pub(super) col_count: u16,
     pub(super) split_endnote_to_fit: Option<usize>,
     pub(super) available: f64,
     pub(super) en_col_w: f64,
-    pub(super) dpi: f64,
     pub(super) total_advance_fit: f64,
     pub(super) en_fit: f64,
     pub(super) new_endnote_advance_threshold: f64,
@@ -92,11 +90,9 @@ impl TypesetEngine {
             emitted_endnote_count,
             this_first_offset,
             new_endnote_between_notes_px,
-            col_count,
             split_endnote_to_fit,
             available,
             en_col_w,
-            dpi,
             total_advance_fit,
             en_fit,
             new_endnote_advance_threshold,
@@ -134,6 +130,7 @@ impl TypesetEngine {
             default_question_title_tail_fits_by_line_height,
             zero_question_title_tail_fits_by_line_height,
             large_between_zero_above_whole_note_small_bleed_fits,
+            ..
         } = input;
         let allow_default_question_title_tail = default_between_notes_gap
             && prev_endnote_had_inline_object_vpos_overestimate
@@ -277,7 +274,6 @@ impl TypesetEngine {
         let large_between_last_column_vpos_head_group_outside = self
             .judge_large_between_last_column_vpos_head_group_outside(
                 st,
-                paragraphs,
                 en_ctrl,
                 large_between_question_title_render_y,
                 endnote_start,

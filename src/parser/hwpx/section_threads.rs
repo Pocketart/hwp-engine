@@ -3,7 +3,11 @@
 use std::sync::{Mutex, MutexGuard};
 
 use super::reader::HwpxReader;
+
+#[cfg(not(target_arch = "wasm32"))]
 use super::section::{DefaultParaShapeScope, Hwp3OriginSourceGuard, Hwp5OriginSourceGuard};
+
+#[cfg(not(target_arch = "wasm32"))]
 use super::utils::RatioAlphaGuard;
 use super::HwpxError;
 

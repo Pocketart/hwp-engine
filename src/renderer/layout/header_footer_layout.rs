@@ -93,7 +93,6 @@ impl LayoutEngine {
         styles: &ResolvedStyleSet,
         area: &LayoutRect,
         table_area: Option<&LayoutRect>,
-        page_index: u32,
         page_number: u32,
         bin_data_content: &[BinDataContent],
         outer_section_index: Option<usize>,

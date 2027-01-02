@@ -176,12 +176,6 @@ impl TypesetEngine {
         );
         let full = full_extent.and_then(|(_, ink)| ink);
         let fits = |ink: Option<f64>| ink.is_none_or(|bottom| bottom <= limit);
-        if en_ssot_debug() {
-            eprintln!(
-                "EN_INKFIT pi={} avail={:.1} full_ink={:?} lines={}",
-                en_para_idx, available, full, line_count
-            );
-        }
         if full.is_none() {
             return EndnoteRenderInkFit::Unjudged;
         }
@@ -196,11 +190,6 @@ impl TypesetEngine {
                 },
             )
         });
-        if en_ssot_debug() && stored_cut.is_some() {
-            eprintln!(
-                "EN_SAVED_CUT pi={en_para_idx} cut={stored_cut:?} reissued_column={reissued_column}"
-            );
-        }
         if fits(full) && (stored_cut.is_none() || reissued_column) {
             return EndnoteRenderInkFit::Fits;
         }
@@ -213,12 +202,6 @@ impl TypesetEngine {
                 start_line: 0,
                 end_line: split,
             });
-            if en_ssot_debug() {
-                eprintln!(
-                    "EN_INKFIT_SPLIT pi={} split={} head_ink={:?}",
-                    en_para_idx, split, head
-                );
-            }
             if fits(head) {
                 return EndnoteRenderInkFit::SplitAt(split);
             }
@@ -275,7 +258,6 @@ impl TypesetEngine {
         en_col_w: f64,
         extra_item: Option<&PageItem>,
     ) -> Option<(f64, Option<f64>)> {
-        let ssot_debug = en_ssot_debug();
         // 본문 항목이 함께 있는 단은 렌더처럼 본문·구분선부터 단 위에서 차례로 그린다 — 누계가
         // 기록한 미주 시작점(`current_start_height`)은 본문 마지막 줄 간격 등을 렌더와 다르게
         // 실어 미주 영역이 몇 px 어긋난다. 본문 항목이 없는 단만 기록된 시작점에서 그린다.
@@ -657,16 +639,6 @@ impl TypesetEngine {
             resume_store.store_only(inputs, local_sources, point);
         }
         self.endnote_extent_replay_resume.replace(resume_store);
-        if ssot_debug {
-            eprintln!(
-                "EN_COLSIM start_h={:.1} avail={:.1} items={} bottom={:.1} ink={:?}",
-                st.current_start_height,
-                available,
-                local_indices.len(),
-                bottom,
-                ink_bottom,
-            );
-        }
         Some((bottom, ink_bottom))
     }
 }

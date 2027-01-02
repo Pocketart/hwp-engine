@@ -13,9 +13,7 @@ pub(crate) use decorated_tac_frame::{
     tac_in_front_decoration_fixed_line_spacing_deduction_hu,
 };
 
-use super::composer::{
-    compose_paragraph, effective_text_for_metrics, first_text_line, ComposedParagraph,
-};
+use super::composer::{effective_text_for_metrics, first_text_line, ComposedParagraph};
 use super::float_placement::{
     empty_host_physical_ladder_extras_hu, empty_offset_float_deferred_text_ladder_hu,
     flanking_successor_host_advance_hu, horizontal_range, is_para_topbottom_float,
@@ -32,30 +30,29 @@ use super::font_metrics_data;
 use super::height_cursor::HeightCursor;
 use super::height_measurer::MeasuredTable;
 use super::page_layout::{LayoutRect, PageLayoutInfo};
-use super::pagination::{
-    ColumnContent, EndnoteParaSource, FootnoteRef, FootnoteSource, PageContent, PageItem,
-};
+#[cfg(test)]
+use super::pagination::FootnoteSource;
+use super::pagination::{ColumnContent, EndnoteParaSource, FootnoteRef, PageContent, PageItem};
 use super::render_tree::*;
 pub(crate) use super::stored_page_origin::stored_first_margin_is_page_relative;
 use super::style_resolver::ResolvedStyleSet;
+#[cfg(test)]
+use super::NumberFormat as NumFmt;
 use super::{
-    format_number, hwpunit_to_px, px_to_hwpunit, ArrowStyle, AutoNumberCounter, LineStyle,
-    NumberFormat as NumFmt, PathCommand, ShapeStyle, StrokeDash, TextStyle, DEFAULT_DPI,
+    hwpunit_to_px, px_to_hwpunit, AutoNumberCounter, LineStyle, PathCommand, ShapeStyle,
+    StrokeDash, TextStyle, DEFAULT_DPI,
 };
 use crate::model::bin_data::BinDataContent;
 use crate::model::control::Control;
-use crate::model::footnote::{FootnoteShape, NumberFormat};
+use crate::model::footnote::FootnoteShape;
 use crate::model::header_footer::MasterPage;
 use crate::model::page::{PageBorderBasis, PageBorderFill};
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::{
-    Caption, CaptionDirection, CommonObjAttr, HorzAlign, HorzRelTo, ShapeObject, TextWrap,
-    VertAlign, VertRelTo,
+    CommonObjAttr, HorzAlign, HorzRelTo, ShapeObject, TextWrap, VertAlign, VertRelTo,
 };
-use crate::model::style::{
-    Alignment, BorderLine, BorderLineType, HeadType, Numbering, UnderlineType,
-};
-use crate::model::table::{TablePageBreak, VerticalAlign};
+use crate::model::style::{Alignment, BorderLine, BorderLineType, HeadType};
+use crate::model::table::TablePageBreak;
 
 /// 실제 부분 문단 컷이 원본 어울림 호스트의 물리 재시작을 소유한다.
 /// 통째 호스트나 일반 표 앞 텍스트는 어울림 렌더 경로가 계속 소유한다.
@@ -186,7 +183,6 @@ struct ColumnItemCtx<'a> {
     /// 권위값을 사용해야 한다.
     zone_column_count: usize,
     outline_numbering_id: u16,
-    multi_col_width: Option<i32>,
     prev_tac_seg_applied: bool,
     wrap_around_paras: &'a [super::pagination::WrapAroundPara],
     /// [Task #604 R3] anchor ↔ wrap text 매칭 메타데이터 (typeset 출력 → layout 소비)
@@ -1222,9 +1218,6 @@ struct TableControlVars {
     is_current_empty_square_sibling_float: bool,
     is_current_visible_para_float: bool,
     is_first_empty_para_float_control: bool,
-    /// [#6032] 빈-host anchor 가 저장 vpos 로 되감겨 스냅됐는지 — 이 경우 흐름도
-    /// 물리 사다리 여분(v_off+outer)을 계상해야 다음 문단이 표 위로 올라오지 않는다.
-    rewind_anchor_snapped: bool,
     para_index: usize,
     control_index: usize,
 }
@@ -2392,8 +2385,7 @@ fn is_single_rowbreak_table_with_trustworthy_declared_height(
 // [#7203] `stored_topbottom_object_span` · `stored_ladder_leaves_object_room` 은
 // `renderer::stored_float_anchor` 가 정본이다 — 조판(typeset)과 렌더가 같은 값을 쓴다.
 use crate::renderer::stored_float_anchor::{
-    stored_ladder_leaves_object_room, stored_single_topbottom_top_px,
-    stored_topbottom_flow_advance_hu, stored_topbottom_object_span,
+    stored_single_topbottom_top_px, stored_topbottom_flow_advance_hu,
 };
 
 /// empty-host TopAndBottom 그림 표가 native HWP의 raw page vpos와 선언 높이로
@@ -2884,18 +2876,7 @@ pub(crate) fn stored_single_visual_line(
 /// 다음 원본 줄이 닫는 빈 어울림 호스트의 실제 줄 공간.
 /// 가시 글자가 없어도 저장 줄과 다음 줄의 간격 등식은 흐름 전진을 증명한다.
 #[derive(Clone, Copy)]
-pub(crate) struct StoredTextlessSquareHostLine {
-    pub line_height: f64,
-    pub line_spacing: f64,
-    pub spacing_before: f64,
-    pub spacing_after: f64,
-}
-
-impl StoredTextlessSquareHostLine {
-    pub fn advance(self) -> f64 {
-        self.spacing_before + self.line_height + self.line_spacing + self.spacing_after
-    }
-}
+pub(crate) struct StoredTextlessSquareHostLine {}
 
 pub(crate) fn stored_textless_square_host_line(
     paragraphs: &[Paragraph],
@@ -2943,12 +2924,7 @@ pub(crate) fn stored_textless_square_host_line(
     if delta <= 0 || (delta - expected).abs() > 1 {
         return None;
     }
-    Some(StoredTextlessSquareHostLine {
-        line_height: hwpunit_to_px(height, dpi),
-        line_spacing: hwpunit_to_px(gap, dpi),
-        spacing_before: style.spacing_before,
-        spacing_after: style.spacing_after,
-    })
+    Some(StoredTextlessSquareHostLine {})
 }
 
 fn textless_host_ladder_line_advance(
@@ -3310,6 +3286,7 @@ const ENDNOTE_COLUMN_BOTTOM_OVERFLOW_LOG_TOLERANCE_PX: f64 = 48.0;
 const ENDNOTE_EQUATION_TAIL_LINE_BOX_OVERFLOW_LOG_TOLERANCE_PX: f64 = 68.0;
 const ZERO_ENDNOTE_COLUMN_BOTTOM_OVERFLOW_LOG_TOLERANCE_PX: f64 = 33.0;
 
+#[cfg(test)]
 pub(crate) fn is_tolerated_endnote_column_bottom_bleed(
     is_endnote_flow: bool,
     content_bottom: f64,
@@ -4691,10 +4668,7 @@ fn objects_in(items: &[PageItem]) -> std::collections::HashSet<(usize, usize)> {
 }
 pub(crate) use paragraph_layout::leading_endnote_prefix_geometry;
 pub(crate) use paragraph_layout::{assign_numbering_markers, list_marker_geometry};
-pub(crate) use shape_layout::{
-    normalized_single_line_inline_textbox_host,
-    normalized_single_line_inline_textbox_host_with_storage,
-};
+pub(crate) use shape_layout::normalized_single_line_inline_textbox_host_with_storage;
 pub(crate) use table_layout::border_style_has_diagonal;
 pub(crate) use table_layout::kept_measures::{
     paragraph_content_digest, KeptMeasures, KeptMeasuresPass, SettledTables,
@@ -4739,10 +4713,10 @@ pub use paragraph_layout::map_pua_bullet_char;
 // 에서 어울림 wrap 리드 계약을 직접 검증한다.
 pub use table_layout::para_relative_float_table_lead;
 pub(crate) use utils::{
-    default_outline_numbering, drawing_to_line_style, drawing_to_shape_style,
-    expand_numbering_format, find_bin_data, find_bin_data_bytes, find_bin_data_index,
-    format_page_number, layout_rect_to_bbox, picture_content_inset, picture_data_is_unusable,
-    picture_display_size_hu, picture_flow_frame_size_hu, resolve_numbering_id,
+    default_outline_numbering, expand_numbering_format, find_bin_data, find_bin_data_bytes,
+    find_bin_data_index, format_page_number, layout_rect_to_bbox, picture_content_inset,
+    picture_data_is_unusable, picture_display_size_hu, picture_flow_frame_size_hu,
+    resolve_numbering_id,
 };
 
 #[cfg(test)]
@@ -5153,7 +5127,6 @@ impl LayoutEngine {
     /// Q3-D internal command owner. The public native/WASM surface remains
     /// unopened until the activation matrix is approved. Validation and
     /// canonicalization complete before this mutates the request snapshot.
-    #[allow(dead_code)]
     pub(crate) fn set_horizontal_shaping_instance_request_dormant(
         &mut self,
         slot: crate::renderer::kerning::ExactFontSlot,
@@ -5196,12 +5169,6 @@ impl LayoutEngine {
         slot: crate::renderer::kerning::ExactFontSlot,
     ) -> Option<&crate::renderer::kerning::ExactFontSourceHandle> {
         self.exact_font_sources.handle_for_slot(slot)
-    }
-
-    pub(crate) fn exact_font_source_session(
-        &self,
-    ) -> crate::renderer::kerning::KerningSourceSession<'_> {
-        crate::renderer::kerning::KerningSourceSession::new(&self.exact_font_sources)
     }
 
     pub(crate) fn exact_font_layout_session(
@@ -5385,36 +5352,6 @@ impl LayoutEngine {
             common.z_order,
             Self::object_stable_index(para_index, control_index),
         )
-    }
-
-    fn render_layer_from_control(
-        control: &Control,
-        para_index: usize,
-        control_index: usize,
-    ) -> Option<RenderLayerInfo> {
-        match control {
-            Control::Shape(shape) => Some(Self::render_layer_from_common(
-                shape.common(),
-                para_index,
-                control_index,
-            )),
-            Control::Picture(picture) => Some(Self::render_layer_from_common(
-                &picture.common,
-                para_index,
-                control_index,
-            )),
-            Control::Table(table) => Some(Self::render_layer_from_common(
-                &table.common,
-                para_index,
-                control_index,
-            )),
-            Control::Equation(equation) => Some(Self::render_layer_from_common(
-                &equation.common,
-                para_index,
-                control_index,
-            )),
-            _ => None,
-        }
     }
 
     fn control_common_attr(control: &Control) -> Option<&CommonObjAttr> {
@@ -6052,7 +5989,6 @@ impl LayoutEngine {
                 &mut tree,
                 active_master_page,
                 layout,
-                composed,
                 styles,
                 bin_data_content,
                 page_content.section_index,
@@ -6849,7 +6785,6 @@ impl LayoutEngine {
         source_hft: bool,
         source_descent_em: Option<f64>,
     ) -> f64 {
-        let font_size = style.font_size;
         let margin_footer = (layout.page_height - (footer_area.y + footer_area.height)).max(0.0);
         let band_bottom = if margin_footer > 1e-6 {
             footer_area.y + margin_footer
@@ -6961,15 +6896,6 @@ impl LayoutEngine {
                 // [Task #1029] PR #1003 cherry-pick `--theirs` 충돌 해소로 본 로직이
                 // PR #987 attr 비트 해석으로 revert 되어 HWP3 native (attr=0) 만
                 // body-edge 로 좁아진 시각 회귀 발생 — 본 task 에서 PR #1011 상태 복원.
-                let paper_based = matches!(pbf.basis, PageBorderBasis::PaperBased);
-                if crate::diagnostics::env::var("RHWP_DEBUG_PAGE_BORDER").is_ok() {
-                    eprintln!(
-                        "PAGE_BORDER: attr=0x{:08x} bit0={} bit1={} bit2={} paper_based={} bfid={} spacing(L={},R={},T={},B={})",
-                        pbf.attr, pbf.attr & 0x01, (pbf.attr >> 1) & 0x01, (pbf.attr >> 2) & 0x01,
-                        paper_based, pbf.border_fill_id,
-                        pbf.spacing_left, pbf.spacing_right, pbf.spacing_top, pbf.spacing_bottom,
-                    );
-                }
                 let borders = &bs.borders;
                 let rect = page_border_rect(pbf, layout, self.dpi);
                 let (bx, by, bw, bh) = (rect.x, rect.y, rect.width, rect.height);
@@ -7040,7 +6966,6 @@ impl LayoutEngine {
         tree: &mut PageRenderTree,
         active_master_page: Option<&MasterPage>,
         layout: &PageLayoutInfo,
-        composed: &[ComposedParagraph],
         styles: &ResolvedStyleSet,
         bin_data_content: &[BinDataContent],
         section_index: usize,
@@ -7050,7 +6975,6 @@ impl LayoutEngine {
             tree,
             active_master_page,
             layout,
-            composed,
             styles,
             bin_data_content,
             section_index,
@@ -7064,7 +6988,6 @@ impl LayoutEngine {
         tree: &mut PageRenderTree,
         active_master_page: Option<&MasterPage>,
         layout: &PageLayoutInfo,
-        composed: &[ComposedParagraph],
         styles: &ResolvedStyleSet,
         bin_data_content: &[BinDataContent],
         section_index: usize,
@@ -7490,7 +7413,6 @@ impl LayoutEngine {
                                 styles,
                                 &layout.header_area,
                                 header_table_area.as_ref(),
-                                page_content.page_index,
                                 page_content.page_number,
                                 bin_data_content,
                                 Some(hf_ref.source_section_index),
@@ -7632,7 +7554,6 @@ impl LayoutEngine {
                                 styles,
                                 &layout.footer_area,
                                 None,
-                                page_content.page_index,
                                 page_content.page_number,
                                 bin_data_content,
                                 Some(hf_ref.source_section_index),
@@ -9536,7 +9457,6 @@ impl LayoutEngine {
         };
         let zone_column_count = zone_layout.column_areas.len();
 
-        let col_width_hu = (col_area.width / self.dpi * 7200.0).round() as i32;
         let mut prev_tac_seg_applied = false;
         let mut tac_seg_applied_para: Option<usize> = None;
         let mut paragraph_line_box_end = super::endnote_spacing::ParagraphLineBoxEnd::default();
@@ -10180,7 +10100,6 @@ impl LayoutEngine {
                         col_area,
                         zone_column_count,
                         outline_numbering_id,
-                        multi_col_width,
                         y_offset,
                         prev_tac_seg_applied,
                         column_wrap_around_paras,
@@ -10788,12 +10707,6 @@ impl LayoutEngine {
                 } - hcursor.stored_boundary_spacing_before;
                 if y_offset < guard {
                     y_offset = guard;
-                }
-                if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
-                    eprintln!(
-                        "DBG5699 pi={} y_before={:.1} y_now={:.1} floor={:.1}",
-                        item_para, y_before_vpos_adjust, y_offset, hcursor.min_flow_floor
-                    );
                 }
             }
             // [#7696] 쪽·종이 기준 자리차지 그림·도형의 밴드가 민 문단은 측정이 확정한 시작
@@ -11568,20 +11481,6 @@ impl LayoutEngine {
                                 if *para_index == item_para)
                 });
                 let same_owner_table_precedes = owner_has_coanchored_stack && own_table_precedes;
-                // 저장 줄 없는 host 의 첫 글줄이 자기 자리차지 표 아래에서 시작하는 형상은
-                // 그 표의 exclusion 바닥에서 줄을 놓는다(typeset 과 같은 판별). 저장 줄이
-                // 없어 잉크 probe 가 0 이므로 겹침 판정 대신 바닥으로 바로 보낸다.
-                let owner_line_below_own_table = own_table_precedes
-                    && matches!(
-                        item,
-                        PageItem::FullParagraph { .. }
-                            | PageItem::PartialParagraph { start_line: 0, .. }
-                    )
-                    && paragraphs.get(item_para).is_some_and(|owner| {
-                        crate::renderer::unstored_host_text_follows_topbottom_table(
-                            owner, styles, self.dpi,
-                        )
-                    });
                 // [#4613 · #4599 밴드-플로우] 잉크 없는(공백 전용·컨트롤 없음) 문단은 밴드와
                 // 충돌할 잉크가 없다 — 한글 2022 는 이런 빈 줄을 자리차지 표 밴드에
                 // 겹친 채 그대로 두고, 다음 잉크 줄부터 표 아래에서 재개한다
@@ -11796,33 +11695,7 @@ impl LayoutEngine {
                 }
             }
 
-            let _dbg_tac = crate::diagnostics::env::var("RHWP_DEBUG_TAC_CURSOR").is_ok();
-            let _y_in = y_offset;
-            let _item_desc = if _dbg_tac {
-                match item {
-                    PageItem::FullParagraph { para_index } => format!("FullPara pi={}", para_index),
-                    PageItem::PartialParagraph { para_index, .. } => {
-                        format!("PartialPara pi={}", para_index)
-                    }
-                    PageItem::Table {
-                        para_index,
-                        control_index,
-                    } => format!("Table pi={} ci={}", para_index, control_index),
-                    PageItem::PartialTable {
-                        para_index,
-                        control_index,
-                        ..
-                    } => format!("PartialTable pi={} ci={}", para_index, control_index),
-                    PageItem::Shape {
-                        para_index,
-                        control_index,
-                        ..
-                    } => format!("Shape pi={} ci={}", para_index, control_index),
-                    PageItem::EndnoteSeparator { .. } => "EndnoteSeparator".to_string(),
-                }
-            } else {
-                String::new()
-            };
+            let y_before = y_offset;
             // [Task #1046 Stage 3 Class B] 표 콘텐츠 하단 기록을 항목마다 리셋 —
             // 표 항목 렌더에서만 설정되므로, 비-표 항목/다른 표에 stale 값이 새지 않는다.
             self.last_item_content_bottom.set(f64::NAN);
@@ -12223,14 +12096,6 @@ impl LayoutEngine {
                             .map_or(0.0, |style| style.spacing_before);
                         hcursor
                             .seed_stored_flow_origin(first.vertical_pos, y_offset + spacing_before);
-                        if crate::diagnostics::env::var_os("RHWP_VPOS_DEBUG").is_some() {
-                            eprintln!(
-                                "VPOS_RESTART pi={item_para} source={} origin={:.3} base={:?}",
-                                first.vertical_pos,
-                                y_offset + spacing_before,
-                                hcursor.vpos_lazy_base
-                            );
-                        }
                     }
                 }
             }
@@ -12253,21 +12118,6 @@ impl LayoutEngine {
                 y_offset = col_area.y + hwpunit_to_px(line.vertical_pos, self.dpi);
             }
             let item_start_y_for_band = y_offset;
-            if crate::diagnostics::env::var_os("RHWP_DIAG_FLOW_ORIGIN").is_some() {
-                eprintln!(
-                    "FLOW_ORIGIN sec={} pi={} before={} start={} end={:?} plans={:?}",
-                    page_content.section_index,
-                    item_para,
-                    y_before_vpos_adjust,
-                    y_offset,
-                    col_content.stored_paragraph_flow_ends.get(&item_para),
-                    col_content
-                        .paragraph_float_placements
-                        .iter()
-                        .filter(|((owner, _), _)| *owner == item_para)
-                        .collect::<Vec<_>>()
-                );
-            }
             let (mut new_y, was_tac) = self.layout_column_item(
                 tree,
                 &mut col_node,
@@ -12288,7 +12138,6 @@ impl LayoutEngine {
                 col_area,
                 zone_column_count,
                 outline_numbering_id,
-                multi_col_width,
                 y_offset,
                 prev_tac_seg_applied,
                 column_wrap_around_paras,
@@ -12328,13 +12177,6 @@ impl LayoutEngine {
                 paragraph_line_box_end.after_item(item, is_inline_control, measured_line_bottom);
             self.last_item_flow_line_bottom
                 .set(owned_line_bottom.unwrap_or(f64::NAN));
-            if col_content.endnote_flow
-                && crate::diagnostics::env::var_os("RHWP_EN_SSOT_DEBUG").is_some()
-            {
-                eprintln!(
-                    "EN_LINE_OWNER pi={item_para} inline={is_inline_control} measured={measured_line_bottom:.3} owned={owned_line_bottom:?}"
-                );
-            }
             // 명시적 부분 본문이 이미 줄 흐름을 소비한 확정 Exclusion 표는
             // 기하만 출력한다. 표의 시각 하단을 본문 전진으로 다시 더하지 않는다.
             if matches!(item, PageItem::Table { .. })
@@ -12345,7 +12187,7 @@ impl LayoutEngine {
                     self.dpi,
                 )
             {
-                new_y = _y_in;
+                new_y = y_before;
             }
             if let Some(flow_end) = saved_picture_empty_flow_end {
                 new_y = flow_end;
@@ -12359,29 +12201,7 @@ impl LayoutEngine {
                 // 미주 사이 0에서 직전 미주의 마지막 수식 tail을 앞 단에 남기고
                 // 비TAC 그림만 다음 단으로 넘긴 경우, 한컴은 그림 뒤 bottom margin을
                 // 새 문항 앞 빈 줄처럼 소비하지 않는다.
-                new_y = (new_y - zero_between_shape_tail_margin_px).max(_y_in);
-            }
-            if _dbg_tac {
-                eprintln!(
-                    "TAC_CURSOR  {} y_in={:.1} y_out={:.1} dy={:.1} was_tac={}",
-                    _item_desc,
-                    _y_in,
-                    new_y,
-                    new_y - _y_in,
-                    was_tac,
-                );
-            }
-            if col_content.endnote_flow
-                && crate::diagnostics::env::var("RHWP_EN_SSOT_DEBUG").is_ok()
-            {
-                eprintln!(
-                    "EN_RENDER pi={} y_in_rel={:.1} y_out_rel={:.1} dy={:.1} col_h={:.1}",
-                    item_para,
-                    _y_in - col_area.y,
-                    new_y - col_area.y,
-                    new_y - _y_in,
-                    col_area.height,
-                );
+                new_y = (new_y - zero_between_shape_tail_margin_px).max(y_before);
             }
             // [#5699 H2] TopAndBottom(위·아래 어울림) 비-tac 그림/도형 Shape 아이템은
             // 단 흐름을 후퇴시키지 못한다 — Square 는 후속 텍스트가 개체 옆으로
@@ -12390,7 +12210,7 @@ impl LayoutEngine {
             // 지운다. 베트남노동시장1125 p75 실측: host 문단의 TopAndBottom 차트
             // Shape 아이템이 841.7→307.6 으로 흐름을 되감아 후속 문단들이 방금
             // 페인트한 표(307..549)를 관통했다.
-            if new_y < _y_in {
+            if new_y < y_before {
                 if let PageItem::Shape {
                     para_index,
                     control_index,
@@ -12415,13 +12235,7 @@ impl LayoutEngine {
                             })
                         });
                     if topbottom_nontac {
-                        if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
-                            eprintln!(
-                                "DBG5699_H2 pi={} ci={} rewind {:.1}→{:.1} 금지",
-                                para_index, control_index, _y_in, new_y
-                            );
-                        }
-                        new_y = _y_in;
+                        new_y = y_before;
                     }
                 }
             }
@@ -12429,7 +12243,7 @@ impl LayoutEngine {
             // 않는다. `#409` 의 전진은 밴드가 앵커에서 시작할 때의 계약이고, 양수
             // `vertOffset` 이 밴드를 아래로 내려 놓으면 그 사이 콘텐츠는 밀릴 이유가 없다.
             // 조판과 같은 판별을 써야 `#409` 가 막으려던 desync 가 안 생긴다.
-            if new_y > _y_in {
+            if new_y > y_before {
                 if let PageItem::Shape {
                     para_index,
                     control_index,
@@ -12454,7 +12268,7 @@ impl LayoutEngine {
                             })
                     });
                     if displaced {
-                        new_y = _y_in;
+                        new_y = y_before;
                     }
                 }
             }
@@ -12508,7 +12322,7 @@ impl LayoutEngine {
                         .max(0);
                         (total > 1.0 && host_lh < total * 0.25 && table_w_hu > 0).then_some((
                             host_lh,
-                            _y_in + total,
+                            y_before + total,
                             left_hu,
                             left_hu.saturating_add(table_w_hu),
                         ))
@@ -12535,8 +12349,8 @@ impl LayoutEngine {
                         });
                     // 렌더가 host 줄보다 많이 태웠을 때만 되돌린다. 이미 host 줄만
                     // 전진했다면 손댈 것이 없다.
-                    if next_is_lane && new_y > _y_in + advance + 0.5 {
-                        new_y = _y_in + advance;
+                    if next_is_lane && new_y > y_before + advance + 0.5 {
+                        new_y = y_before + advance;
                         square_beside_band = Some((band_bottom, lane_left_hu, lane_right_hu));
                     } else if let Some(stored_y) = col_content
                         .items
@@ -12709,12 +12523,6 @@ impl LayoutEngine {
             }
             if owns_flow_floor {
                 hcursor.min_flow_floor = hcursor.min_flow_floor.max(new_y);
-            }
-            if crate::diagnostics::env::var_os("RHWP_DIAG_FLOW_ORIGIN").is_some() {
-                eprintln!(
-                    "FLOW_END sec={} pi={} from={} to={}",
-                    page_content.section_index, item_para, item_start_y_for_band, new_y
-                );
             }
             y_offset = new_y;
             if was_tac {
@@ -13043,9 +12851,6 @@ impl LayoutEngine {
                 {
                     let content_bottom = self.last_item_content_bottom.get();
                     if content_bottom.is_finite() {
-                        if crate::diagnostics::env::var("RHWP_5699_DBG").is_ok() {
-                            eprintln!("DBG5699_LY pi={} floor→{:.1}", para_index, content_bottom);
-                        }
                         hcursor.min_flow_floor = hcursor.min_flow_floor.max(content_bottom);
                     }
                 }
@@ -13176,7 +12981,6 @@ impl LayoutEngine {
                 col_area,
                 zone_column_count: zone_layout.column_areas.len(),
                 outline_numbering_id,
-                multi_col_width: None,
                 prev_tac_seg_applied: false,
                 wrap_around_paras: column_wrap_around_paras,
                 wrap_anchors: &col_content.wrap_anchors,
@@ -13481,7 +13285,6 @@ impl LayoutEngine {
         col_area: &LayoutRect,
         zone_column_count: usize,
         outline_numbering_id: u16,
-        multi_col_width: Option<i32>,
         mut y_offset: f64,
         prev_tac_seg_applied: bool,
         wrap_around_paras: &[super::pagination::WrapAroundPara],
@@ -13523,7 +13326,6 @@ impl LayoutEngine {
             col_area,
             zone_column_count,
             outline_numbering_id,
-            multi_col_width,
             prev_tac_seg_applied,
             wrap_around_paras,
             wrap_anchors,
@@ -13945,8 +13747,6 @@ impl LayoutEngine {
                                         para,
                                         Some(comp),
                                         styles,
-                                        styles.hwp3_variant
-                                            && self.endnote_para_source_for(*para_index).is_none(),
                                         col_area,
                                         y_offset,
                                         start_line,
@@ -14111,8 +13911,6 @@ impl LayoutEngine {
                             para,
                             final_comp,
                             styles,
-                            styles.hwp3_variant
-                                && self.endnote_para_source_for(*para_index).is_none(),
                             col_area,
                             paint_y,
                             paragraph_layout::ParagraphLineRange::Whole,
@@ -14597,7 +14395,6 @@ impl LayoutEngine {
                         para,
                         comp.as_ref(),
                         styles,
-                        styles.hwp3_variant && self.endnote_para_source_for(*para_index).is_none(),
                         col_area,
                         pp_y_in,
                         paragraph_layout::ParagraphLineRange::Partial {
@@ -14837,7 +14634,6 @@ impl LayoutEngine {
         tree: &mut PageLayoutContext,
         col_node: &mut RenderNode,
         paper_images: &mut Vec<RenderNode>,
-        para_start_y: &mut std::collections::HashMap<usize, f64>,
         para_float_lanes: &mut ParaFloatLanes,
         visible_float_exclusions: &mut Vec<VisibleFloatExclusion>,
         ctx: &ColumnItemCtx,
@@ -14855,10 +14651,7 @@ impl LayoutEngine {
             col_area,
             zone_column_count,
             outline_numbering_id,
-            multi_col_width,
-            prev_tac_seg_applied,
             wrap_around_paras,
-            wrap_anchors,
             ..
         } = ctx;
         let TableControlVars {
@@ -14871,9 +14664,9 @@ impl LayoutEngine {
             is_current_empty_square_sibling_float,
             is_current_visible_para_float,
             is_first_empty_para_float_control,
-            rewind_anchor_snapped,
             para_index,
             control_index,
+            ..
         } = v;
         let inline_placement = ctx
             .inline_placements
@@ -15307,24 +15100,6 @@ impl LayoutEngine {
                     }
                     _ => base_x,
                 };
-                if crate::diagnostics::env::var("RHWP_DIAG_TACX").is_ok() {
-                    eprintln!(
-                        "DIAG_TACX pi={} ci={} align={:?} base_x={:.2} aligned_x={:.2} tblw={:.2} om_l={} om_r={} col_x={:.2} col_w={:.2} eff_ml={:.2} mr={:.2} leading={:.2}",
-                        para_index,
-                        control_index,
-                        alignment,
-                        base_x,
-                        aligned_x,
-                        hwpunit_to_px(t.common.width as i32, self.dpi),
-                        t.outer_margin_left,
-                        t.outer_margin_right,
-                        col_area.x,
-                        col_area.width,
-                        effective_margin,
-                        margin_right,
-                        leading,
-                    );
-                }
                 Some(aligned_x)
             } else {
                 None
@@ -17282,14 +17057,6 @@ impl LayoutEngine {
                 y_offset = painted_bottom;
             }
         }
-        if crate::diagnostics::env::var("RHWP_DIAG_5701").is_ok() {
-            eprintln!(
-                "DIAG5701_TBL_EXIT pi={} y_out={:.1} content_bottom={:.1}",
-                para_index,
-                y_offset,
-                self.last_item_content_bottom.get(),
-            );
-        }
         TableControlOut {
             y_offset,
             tac_seg_applied,
@@ -17323,7 +17090,6 @@ impl LayoutEngine {
             layout,
             col_area,
             outline_numbering_id,
-            multi_col_width,
             prev_tac_seg_applied,
             wrap_around_paras,
             wrap_anchors,
@@ -18102,8 +17868,6 @@ impl LayoutEngine {
                                     para,
                                     Some(comp),
                                     styles,
-                                    styles.hwp3_variant
-                                        && self.endnote_para_source_for(para_index).is_none(),
                                     col_area,
                                     y_offset,
                                     start_line,
@@ -18125,7 +17889,6 @@ impl LayoutEngine {
                 tree,
                 col_node,
                 paper_images,
-                para_start_y,
                 para_float_lanes,
                 visible_float_exclusions,
                 ctx,
@@ -18140,7 +17903,6 @@ impl LayoutEngine {
                     is_current_empty_square_sibling_float,
                     is_current_visible_para_float,
                     is_first_empty_para_float_control,
-                    rewind_anchor_snapped,
                     para_index,
                     control_index,
                 },
@@ -19381,7 +19143,6 @@ impl LayoutEngine {
             measured_tables,
             col_area,
             outline_numbering_id,
-            multi_col_width,
             wrap_around_paras,
             wrap_anchors,
             ..
@@ -19501,8 +19262,6 @@ impl LayoutEngine {
                                     para,
                                     Some(comp),
                                     styles,
-                                    styles.hwp3_variant
-                                        && self.endnote_para_source_for(para_index).is_none(),
                                     col_area,
                                     y_offset,
                                     start_line,
@@ -19731,8 +19490,6 @@ impl LayoutEngine {
                                 para,
                                 Some(comp),
                                 styles,
-                                styles.hwp3_variant
-                                    && self.endnote_para_source_for(para_index).is_none(),
                                 col_area,
                                 y_offset,
                                 start_line,

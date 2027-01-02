@@ -165,10 +165,14 @@ pub(crate) struct HorizontalShapingParagraphTargetMeasurement {
 
 #[derive(Debug, Clone)]
 pub(crate) struct HorizontalShapingParagraphMeasurement {
+    #[cfg_attr(not(test), expect(dead_code))]
     pub activation: HorizontalShapingActivationDecision,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub fallback_owner: HorizontalShapingFallbackOwner,
     pub code_point_count: usize,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub fallback_total_width_px: f64,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub total_width_px: f64,
     pub targets: Vec<HorizontalShapingParagraphTargetMeasurement>,
     fallback_positions: Vec<f64>,
@@ -227,6 +231,7 @@ impl HorizontalShapingParagraphMeasurement {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone)]
 pub(crate) struct HorizontalShapingParagraphOutcome {
     pub activation: HorizontalShapingActivationDecision,
@@ -281,6 +286,7 @@ pub(crate) struct HorizontalShapingLineTrace {
 pub(crate) struct HorizontalShapingLineOutcome {
     pub trace: HorizontalShapingLineTrace,
     pub attempts: Vec<ShapingAttemptTrace>,
+    #[cfg_attr(not(test), expect(dead_code))]
     pub paragraph_measurement: Option<Arc<HorizontalShapingParagraphMeasurement>>,
     pub lines: Vec<HorizontalShapingFinalLine>,
 }
@@ -728,6 +734,7 @@ fn explicit_instance_segment(
     )
 }
 
+#[cfg(test)]
 pub(crate) fn decide_horizontal_shaping_activation(
     request: &HorizontalShapingParagraphRequest<'_>,
 ) -> HorizontalShapingActivationDecision {
@@ -926,6 +933,7 @@ fn prepare_paragraph_with_budget<S: HorizontalShapingMeasurementSession>(
     }))
 }
 
+#[cfg(test)]
 pub(crate) fn prepare_horizontal_shaping_paragraph(
     transaction: &mut HorizontalShapingTransaction<'_>,
     request: &HorizontalShapingParagraphRequest<'_>,

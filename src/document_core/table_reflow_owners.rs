@@ -5,7 +5,7 @@ use crate::model::control::Control;
 use crate::model::edited_layout::{KeptRows, RemeasuredTable, StateOfScreen};
 use crate::model::paragraph::Paragraph;
 use crate::model::table::Table;
-use crate::renderer::height_measurer::{MeasuredSection, MeasuredTable, RowsOfMeasure};
+use crate::renderer::height_measurer::{MeasuredSection, MeasuredTable};
 use crate::renderer::render_normalization::RenderPath;
 use std::{
     collections::{HashMap, HashSet},
@@ -177,7 +177,7 @@ impl DocumentCore {
 
     /// Call this before the first layout of an opened file, and after the last step that replaces tables.
     pub(crate) fn restore_states_of_tables(&mut self) {
-        for (index, section) in self.document.sections.iter().enumerate() {
+        for section in &self.document.sections {
             let seal = section.raw_provenance.as_ref();
             let Some(state) = seal.and_then(|seal| seal.state_of_screen.as_ref()) else {
                 continue;

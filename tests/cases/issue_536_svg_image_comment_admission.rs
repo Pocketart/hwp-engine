@@ -25,7 +25,7 @@ fn state(contents: &str) -> (CanvasKitReplayStatus, bool) {
                     border_width: 0.0,
                     gradient: None,
                     image: Some(PageBackgroundImage {
-                        data: svg.into_bytes(),
+                        data: svg.into_bytes().into(),
                         fill_mode: Default::default(),
                         brightness: 0,
                         contrast: 0,

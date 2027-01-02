@@ -6,6 +6,15 @@
 //! 흔들린다. 전용 cargo target 으로 격리한다 (#6308). 상한 자체는 올리지 않는다.
 //! nextest 전체 실행에서는 모든 테스트 슬롯도 예약해 다른 프로세스와의 동시 실행을 막는다.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 use rhwp::parser::hml::parse_hml;
 use std::time::Instant;
 

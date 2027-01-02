@@ -607,7 +607,7 @@ mod image_adjustment_regressions {
         image.effect = ImageEffect::BlackWhite;
         image.brightness = 10;
         let background = PageBackgroundImage {
-            data: issue_4764_png_rgba(4, 4, [170, 170, 170, 255]),
+            data: issue_4764_png_rgba(4, 4, [170, 170, 170, 255]).into(),
             fill_mode: ImageFillMode::FitToSize,
             // 쪽 배경은 저장 순서이므로 화면 밝기10은 contrast에 들어간다.
             brightness: 0,
@@ -645,7 +645,7 @@ mod image_adjustment_regressions {
         // 같은 입력의 밝기0·대비8은 독립 Print에서도 다른 RGB가 나온다.
         let source = [80, 100, 120];
         let image = PageBackgroundImage {
-            data: issue_4764_png_rgba(4, 4, [source[0], source[1], source[2], 255]),
+            data: issue_4764_png_rgba(4, 4, [source[0], source[1], source[2], 255]).into(),
             fill_mode: ImageFillMode::FitToSize,
             brightness: 0,
             contrast: 8,
@@ -708,7 +708,7 @@ mod image_adjustment_regressions {
         use rhwp::renderer::pdf::layer_trees_to_pdf;
         use rhwp::renderer::render_tree::PageBackgroundImage;
         let image = PageBackgroundImage {
-            data: issue_4764_png_rgba(4, 4, [80, 100, 120, 255]),
+            data: issue_4764_png_rgba(4, 4, [80, 100, 120, 255]).into(),
             fill_mode: ImageFillMode::FitToSize,
             brightness: -50,
             contrast: 70,
@@ -740,7 +740,7 @@ mod image_adjustment_regressions {
             panic!("image paint op")
         };
         *resolved = Some(Box::new(ResolvedImagePayload {
-            data: issue_4764_png_rgba(4, 4, [baked[0], baked[1], baked[2], 255]),
+            data: issue_4764_png_rgba(4, 4, [baked[0], baked[1], baked[2], 255]).into(),
             mime: "image/png",
             kind: ResolvedImageKind::BakedWatermark,
             suppress_effects: true,

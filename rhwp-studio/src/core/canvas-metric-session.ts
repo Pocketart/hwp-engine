@@ -28,7 +28,6 @@ export interface CanvasMetricDocument {
   /** Frees the layout that `selectCanvasMetrics` keeps for the way back. */
   forgetKeptLayout?(): void;
   getCanvasPageFlowImageOps?(page: number): string;
-  getCanvasPageOverlayImages?(page: number): string;
   getCanvasPageLayerTree(page: number, profile: string, omitFontBytes: boolean): string;
 }
 

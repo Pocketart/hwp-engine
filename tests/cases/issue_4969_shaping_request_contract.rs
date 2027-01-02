@@ -1,6 +1,15 @@
 //! Issue #4969 W10-Q1/Q4-A~C: exact-source shaping request는 bounded·fail-closed하고,
 //! vertical output과 dormant geometry는 하나의 결정적 glyph/position/bbox owner를 가져야 한다.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "../../src/renderer/kerning.rs"]
 mod kerning;
 #[path = "../../src/renderer/shaping.rs"]

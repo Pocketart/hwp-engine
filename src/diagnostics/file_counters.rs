@@ -1,4 +1,4 @@
-//! Counters for the work of the current thread when it opens or saves a file. Tests compare them.
+//! Counters for the work of the current thread with files and their pictures. Tests compare them.
 
 use std::cell::Cell;
 
@@ -6,6 +6,8 @@ thread_local! {
     static LETTERS_MEASURED_FOR_HALF_WIDTH: Cell<u64> = const { Cell::new(0) };
     static SECTION_HASHES: Cell<u64> = const { Cell::new(0) };
     static IMAGES_DECOMPRESSED: Cell<u64> = const { Cell::new(0) };
+    static PICTURES_CONVERTED: Cell<u64> = const { Cell::new(0) };
+    static PICTURE_BYTES_READ: Cell<u64> = const { Cell::new(0) };
     static DOCUMENTS_COPIED: Cell<u64> = const { Cell::new(0) };
     static CELLS_VISITED_FOR_ROWS: Cell<u64> = const { Cell::new(0) };
     static FILES_COPIED: Cell<u64> = const { Cell::new(0) };
@@ -42,6 +44,24 @@ pub fn thread_images_decompressed() -> u64 {
 
 pub(crate) fn record_image_decompressed() {
     add_one(&IMAGES_DECOMPRESSED);
+}
+
+/// How many times the engine changed a picture into another form, for example BMP to PNG or JPEG to gray PNG.
+pub fn thread_pictures_converted() -> u64 {
+    PICTURES_CONVERTED.with(Cell::get)
+}
+
+pub(crate) fn record_picture_converted() {
+    add_one(&PICTURES_CONVERTED);
+}
+
+/// How many bytes of pictures the engine read to recognize a picture that it knows.
+pub fn thread_picture_bytes_read() -> u64 {
+    PICTURE_BYTES_READ.with(Cell::get)
+}
+
+pub(crate) fn record_picture_read(bytes: usize) {
+    PICTURE_BYTES_READ.with(|count| count.set(count.get().saturating_add(bytes as u64)));
 }
 
 /// How many times a save copied the full document.

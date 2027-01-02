@@ -39,13 +39,6 @@ pub struct BinDataPruneReport {
     pub after: usize,
 }
 
-impl BinDataPruneReport {
-    /// How many items went away.
-    pub fn removed(&self) -> usize {
-        self.before.saturating_sub(self.after)
-    }
-}
-
 /// Makes a function that visits all `u16` references to an image or object in a document. The second argument says
 /// that the save writes this reference as its original record, which is possible in a master page.
 ///

@@ -6922,7 +6922,6 @@ impl DocumentCore {
             char_positions: Vec<f64>,
             bbox_x: f64,
             bbox_y: f64,
-            bbox_h: f64,
             baseline: f64,
             font_size: f64,
         }
@@ -6943,7 +6942,6 @@ impl DocumentCore {
                             char_positions: positions,
                             bbox_x: node.bbox.x,
                             bbox_y: node.bbox.y,
-                            bbox_h: node.bbox.height,
                             baseline: tr.baseline,
                             font_size: tr.style.font_size,
                         });
@@ -7910,8 +7908,8 @@ mod tests {
                 column.children.push(area);
             }
             tree.root.children.insert(0, column);
-            let bytes = crate::paint::input_cost::page_bytes(tree);
-            cache.insert(0, retained, bytes);
+            let cost = crate::paint::input_cost::page_cost(tree);
+            cache.insert(0, retained, cost);
         }
 
         // 이미 채운 캐시를 읽는 동안에도 좌표를 얻을 수 있어야 한다.

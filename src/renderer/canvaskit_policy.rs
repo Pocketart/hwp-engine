@@ -1811,7 +1811,6 @@ impl CanvasKitReplayPlanBuilder {
             PaintOp::TextDecoration {
                 bbox,
                 run,
-                kind,
                 paint_geometry,
                 ..
             } => {
@@ -2560,8 +2559,8 @@ mod tests {
     use crate::model::control::FormType;
     use crate::model::style::ImageFillMode;
     use crate::paint::{GroupKind, LayerNode, ResolvedImageKind, ResolvedImagePayload};
+    use crate::renderer::composer::expand_pua_render_text;
     use crate::renderer::composer::CharOverlapInfo;
-    use crate::renderer::composer::{expand_pua_display_text, expand_pua_render_text};
     use crate::renderer::equation::layout::{LayoutBox, LayoutKind};
     use crate::renderer::render_tree::{
         BoundingBox, EllipseNode, EquationNode, FieldMarkerType, FootnoteMarkerNode,
@@ -2898,7 +2897,7 @@ mod tests {
             bbox(),
             image,
             Some(ResolvedImagePayload {
-                data: fixture_png(),
+                data: fixture_png().into(),
                 mime: "image/png",
                 kind: ResolvedImageKind::BakedWatermark,
                 suppress_effects: true,
@@ -3069,7 +3068,7 @@ mod tests {
     fn page_background_image_and_gradient_are_policy_visible() {
         let image_background = page_background(
             Some(PageBackgroundImage {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 fill_mode: ImageFillMode::FitToSize,
                 brightness: 0,
                 contrast: 0,

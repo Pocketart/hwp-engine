@@ -27,16 +27,6 @@ impl TypesetEngine {
         // 원본 호스트·선언 상자에서 인증한 같은 종료선을 그대로 소비한다.
         let has_source_bottom = input.start.stored_fragment_body_bottom_inset.is_some()
             || (scan.split_block_start.is_some() && budget.source_frame_bottom.is_some());
-        if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some()
-            && scan.split_block_start.is_some()
-        {
-            eprintln!(
-                "DIAG_SCAN BLOCK_CLOSING_SOURCE rows={}..{} inset={:?} source={} start_block={} bottom={:?}",
-                input.start.cursor_row, scan.end_row,
-                input.start.stored_fragment_body_bottom_inset, has_source_bottom,
-                input.start.start_cut_is_block, budget.source_frame_bottom,
-            );
-        }
         // 앞 조각에서 잘려 넘어온 블록으로 시작한 조각도 다른 블록의 컷으로 끝나면 같은
         // 종료선에서 닫힌다. 시작 블록의 남은 행은 스캔이 수용한 상자를 그대로 쓴다
         // (민원처리기준표 2020 Print 19·20쪽 23×5 표: 행 7–8 → 11–12, 11–12 → 16–18).
@@ -192,12 +182,6 @@ impl TypesetEngine {
                 last
             };
         let height = before + last;
-        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-            eprintln!(
-                "DIAG_SCAN BODY_CLOSING_FRAME rows={}..{} accepted_start={:?} frame={height:.6} prefix={before:.6} last={last:.6} selected={selected:.6}",
-                first, scan.end_row, scan.accepted_start_row_box,
-            );
-        }
         (last >= selected).then_some((height, last))
     }
 

@@ -1,3 +1,5 @@
+use std::fmt::{self, Write};
+
 use crate::paint::paint_op::PaintOp;
 use crate::paint::profile::RenderProfile;
 use crate::paint::resources::ResourceArena;
@@ -154,7 +156,7 @@ impl TextSourceEntry {
             && self.utf8_range == source.utf8_range
             && self.utf16_range == source.utf16_range
             && self.stable_source_key == source.stable_source_key
-            && self.stable_source_key == stable_text_source_key(run)
+            && has_stable_text_source_key(run, self.stable_source_key.as_deref())
             && self.text == run.text
             && self.utf8_range == utf8_range
             && self.utf16_range == utf16_range
@@ -216,7 +218,7 @@ impl TextSourceTable {
                             TextSourceRange::new(0, run.text.encode_utf16().count() as u32);
                         self.entries.push(TextSourceEntry {
                             id: source.id,
-                            stable_source_key: stable_text_source_key(run),
+                            stable_source_key: source.stable_source_key,
                             text: run.text.clone(),
                             utf8_range,
                             utf16_range,
@@ -254,34 +256,43 @@ pub(crate) fn bind_text_run_sources(node: &mut LayerNode, next_id: &mut u32) {
                     }
                 }
             }
-            let mut active_fallback = None;
-            for op in &mut *ops {
-                match op {
-                    PaintOp::TextRun {
+            let mut last_text = None;
+            for number in 0..ops.len() {
+                let (before, rest) = ops.split_at_mut(number);
+                match &mut rest[0] {
+                    PaintOp::TextRun { .. } => last_text = Some(number),
+                    PaintOp::CharOverlap {
                         bbox,
                         run,
-                        source: Some(source),
+                        source: source @ None,
                         ..
-                    } => active_fallback = Some((*bbox, run.clone(), source.clone())),
-                    PaintOp::CharOverlap {
-                        bbox, run, source, ..
                     }
-                    | PaintOp::TextControlMark { bbox, run, source }
-                    | PaintOp::TabLeader { bbox, run, source }
+                    | PaintOp::TextControlMark {
+                        bbox,
+                        run,
+                        source: source @ None,
+                    }
+                    | PaintOp::TabLeader {
+                        bbox,
+                        run,
+                        source: source @ None,
+                    }
                     | PaintOp::TextDecoration {
-                        bbox, run, source, ..
+                        bbox,
+                        run,
+                        source: source @ None,
+                        ..
                     } => {
-                        if source.is_none()
-                            && active_fallback.as_ref().is_some_and(
-                                |(fallback_bbox, fallback_run, _)| {
-                                    same_bounds(*fallback_bbox, *bbox)
-                                        && fallback_run.as_ref() == run.as_ref()
-                                },
-                            )
+                        if let Some(PaintOp::TextRun {
+                            bbox: text_bbox,
+                            run: text_run,
+                            source: text_source,
+                            ..
+                        }) = last_text.map(|last: usize| &before[last])
                         {
-                            *source = active_fallback
-                                .as_ref()
-                                .map(|(_, _, source)| source.clone());
+                            if same_bounds(*text_bbox, *bbox) && text_run == run {
+                                source.clone_from(text_source);
+                            }
                         }
                     }
                     _ => {}
@@ -299,31 +310,52 @@ fn same_bounds(left: BoundingBox, right: BoundingBox) -> bool {
 }
 
 pub(crate) fn stable_text_source_key(run: &TextRunNode) -> Option<String> {
+    let mut key = String::new();
+    write_stable_text_source_key(run, &mut key)?.ok()?;
+    Some(key)
+}
+
+/// Writes the place of a text in the document. A text with no place has no key.
+fn write_stable_text_source_key(run: &TextRunNode, key: &mut impl Write) -> Option<fmt::Result> {
     let section = run.section_index?;
     let para = run.para_index?;
     let char_start = run.char_start.unwrap_or(0);
-    let mut key = format!("section:{section}/para:{para}/char:{char_start}");
-    if let Some(cell) = &run.cell_context {
-        let path = cell
-            .path
-            .iter()
-            .map(|entry| {
-                format!(
+    Some((|| {
+        write!(key, "section:{section}/para:{para}/char:{char_start}")?;
+        if let Some(cell) = &run.cell_context {
+            write!(key, "/cell:{}:", cell.parent_para_index)?;
+            for (index, entry) in cell.path.iter().enumerate() {
+                if index > 0 {
+                    key.write_char('.')?;
+                }
+                write!(
+                    key,
                     "{}:{}:{}:{}",
                     entry.control_index,
                     entry.cell_index,
                     entry.cell_para_index,
                     entry.text_direction
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(".");
-        key.push_str("/cell:");
-        key.push_str(&cell.parent_para_index.to_string());
-        key.push(':');
-        key.push_str(&path);
+                )?;
+            }
+        }
+        Ok(())
+    })())
+}
+
+/// Compares the key of a text with another one. It makes no new string.
+fn has_stable_text_source_key(run: &TextRunNode, key: Option<&str>) -> bool {
+    struct Rest<'a>(&'a str);
+    impl Write for Rest<'_> {
+        fn write_str(&mut self, part: &str) -> fmt::Result {
+            self.0 = self.0.strip_prefix(part).ok_or(fmt::Error)?;
+            Ok(())
+        }
     }
-    Some(key)
+    let mut rest = Rest(key.unwrap_or_default());
+    match write_stable_text_source_key(run, &mut rest) {
+        Some(written) => key.is_some() && written.is_ok() && rest.0.is_empty(),
+        None => key.is_none(),
+    }
 }
 
 fn text_source_annotations(
@@ -508,6 +540,7 @@ pub enum GroupKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::layout::{CellContext, CellPathEntry};
     use crate::renderer::render_tree::TextRunNode;
     use crate::renderer::TextStyle;
 
@@ -560,6 +593,45 @@ mod tests {
         // BMP 밖 이모지 = UTF-8 4바이트, UTF-16 2유닛(서로게이트 쌍)
         assert_eq!(table.entries[2].utf8_range, TextSourceRange::new(0, 4));
         assert_eq!(table.entries[2].utf16_range, TextSourceRange::new(0, 2));
+    }
+
+    #[test]
+    fn a_text_recognizes_only_its_own_key() {
+        let mut run = text_run("A");
+        assert!(has_stable_text_source_key(&run, None));
+        assert!(!has_stable_text_source_key(&run, Some("")));
+        run.section_index = Some(1);
+        run.para_index = Some(23);
+        run.char_start = Some(4);
+        let entry = |control_index| CellPathEntry {
+            control_index,
+            cell_index: 5,
+            cell_para_index: 6,
+            text_direction: 1,
+        };
+        for (cell, key) in [
+            (None, "section:1/para:23/char:4"),
+            (
+                Some(vec![entry(7), entry(8)]),
+                "section:1/para:23/char:4/cell:9:7:5:6:1.8:5:6:1",
+            ),
+        ] {
+            run.cell_context = cell.map(|path| CellContext {
+                parent_para_index: 9,
+                path,
+                in_textbox: false,
+            });
+            assert_eq!(stable_text_source_key(&run).as_deref(), Some(key));
+            assert!(has_stable_text_source_key(&run, Some(key)));
+            for other in [
+                None,
+                Some(&key[..key.len() - 1]),
+                Some(&format!("{key}0")[..]),
+                Some(&key.replace("para:23", "para:24")[..]),
+            ] {
+                assert!(!has_stable_text_source_key(&run, other), "{other:?}");
+            }
+        }
     }
 
     /// 트리 재귀는 Group·ClipRect 를 뚫고 중첩된 TextRun 까지 닿아야 한다.

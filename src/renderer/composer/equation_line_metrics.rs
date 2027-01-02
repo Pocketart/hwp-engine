@@ -4,14 +4,6 @@ use super::{ComposedLine, ComposedParagraph, ResolvedStyleSet};
 use crate::model::{control::Control, paragraph::Paragraph};
 use crate::renderer::{hwpunit_to_px, px_to_hwpunit, DEFAULT_DPI};
 
-pub(super) fn refresh_equation_rows(
-    composed: &mut ComposedParagraph,
-    para: &Paragraph,
-    styles: &ResolvedStyleSet,
-) {
-    refresh_rows(composed, para, styles, false);
-}
-
 pub(super) fn try_refresh_equation_rows<S: crate::storage::Storage>(
     composed: &mut ComposedParagraph,
     para: &Paragraph,

@@ -303,18 +303,6 @@ impl TypesetState {
         } else {
             available
         };
-        // [#3707 진단] 가용 높이의 차감 내역과 최종 물리 경계를 함께 기록한다.
-        if crate::diagnostics::env::var("RHWP_DIAG_AVAIL").is_ok() {
-            eprintln!(
-                "DIAG_AVAIL base={:.1} fn_h={:.1} penalty={:.1} zone_y={:.1} bottom_fixed={:.1} → {:.1}",
-                base,
-                self.data.current_footnote_height,
-                footnote_penalty,
-                self.data.current_zone_y_offset,
-                self.data.current_bottom_fixed_exclusion,
-                available,
-            );
-        }
         available
     }
 
@@ -1015,16 +1003,6 @@ impl TypesetState {
         Ok(())
     }
 
-    /// deferred Square picture는 layout의 z/order상 이 column의 첫 item이어야 하지만,
-    /// typeset 중에는 height·vpos·fit에 관여하면 안 된다. 실제 column을 flush할 때만
-    /// 앞에 materialize해 두 성질을 함께 보존한다.
-    pub(in crate::renderer::typeset) fn take_current_page_items(&mut self) -> Vec<PageItem> {
-        match self.take_current_page_items_with_storage(&crate::storage::Unbounded) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(in crate::renderer::typeset) fn take_current_page_items_with_storage<
         S: crate::storage::Storage,
     >(
@@ -1342,16 +1320,6 @@ impl TypesetState {
         &mut self,
         storage: &S,
     ) -> Result<(), S::Error> {
-        if crate::diagnostics::env::var("RHWP_FLOW_BREAK_DEBUG").is_ok() {
-            eprintln!(
-                "FLOW_BREAK caller={} page={} column={} height={} next_note={:?}",
-                std::panic::Location::caller(),
-                self.data.pages.len(),
-                self.data.current_column,
-                self.data.current_height,
-                self.data.endnote_para_sources.last()
-            );
-        }
         // In parallel columns, text that fills its column goes on in the same column of the next page.
         if self.data.current_zone_column_type == ColumnType::Parallel && self.data.col_count > 1 {
             let column = self.data.current_column;
@@ -1390,14 +1358,6 @@ impl TypesetState {
             // [#5699 H1] 밴드 교정 바닥은 단 흐름 좌표 — 새 단에서 리셋.
             self.data.ladder_band_floor = 0.0;
             // [compat 2024] 앵커 줄 회수 누계는 단 단위 — 새 단에서 리셋.
-            if self.data.hangul2024_reclaimed > 0.0
-                && crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok()
-            {
-                eprintln!(
-                    "DIAG_COMPAT24 clear@column-advance reclaimed={:.1}",
-                    self.data.hangul2024_reclaimed
-                );
-            }
             self.data.hangul2024_reclaimed = 0.0;
             self.data.column_had_compact_endnote_rewind = false;
             self.reset_vpos_cursor();
@@ -1571,14 +1531,6 @@ impl TypesetState {
         // [#5699 H1] 밴드 교정 바닥은 쪽 단위.
         self.data.ladder_band_floor = 0.0;
         // [compat 2024] 앵커 줄 회수 누계는 쪽 단위 — 새 쪽에서 리셋.
-        if self.data.hangul2024_reclaimed > 0.0
-            && crate::diagnostics::env::var("RHWP_DIAG_COMPAT24").is_ok()
-        {
-            eprintln!(
-                "DIAG_COMPAT24 clear@new-page reclaimed={:.1}",
-                self.data.hangul2024_reclaimed
-            );
-        }
         self.data.hangul2024_reclaimed = 0.0;
         self.data.current_endnote_flow = false;
         self.data.column_had_compact_endnote_rewind = false;

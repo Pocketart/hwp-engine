@@ -410,7 +410,7 @@ pub(super) fn lower(
     }
 
     for (source_image, image) in page.images.iter().enumerate() {
-        let b = image.bbox().ok_or("image has no placement geometry")?;
+        image.bbox().ok_or("image has no placement geometry")?;
         let matrix = image.matrix();
         if !matrix.iter().all(|value| value.is_finite())
             || matrix[0] <= 0.0

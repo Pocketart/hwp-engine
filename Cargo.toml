@@ -391,7 +391,7 @@ libc = "0.2"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # #8174: root patch는 외부 Rust 소비자에게 전달되지 않는다. 보정 fork를 직접 연결한다.
 svg2pdf = { package = "rhwp-svg2pdf", path = "vendor/svg2pdf", version = "=0.13.0-rhwp.1" }
-usvg = "0.45"
+usvg = "0.47"
 pdf-writer = "0.12"
 read-fonts = "0.47"
 skera = "0.10"
@@ -420,10 +420,7 @@ web-sys = { version = "0.3", features = [
     "DomMatrix",
     "CanvasGradient",
     "CanvasPattern",
-    "DomMatrix",
     "DomMatrixReadOnly",
-    "CanvasGradient",
-    "CanvasPattern",
     "HtmlCanvasElement",
     "OffscreenCanvas",
     "OffscreenCanvasRenderingContext2d",
@@ -516,13 +513,6 @@ manual_pattern_char_comparison = "allow"
 large_enum_variant = "warn"
 
 [lints.rust]
-# dead_code, unused 계열 — 리팩토링 과정에서 정리
-dead_code = "allow"
-unused_variables = "allow"
-unused_imports = "allow"
-unused_mut = "allow"
-unused_assignments = "allow"
-unused_macros = "allow"
 # wmf 모듈의 tracing feature cfg 경고 억제
 unexpected_cfgs = { level = "allow", check-cfg = ['cfg(feature, values("tracing", "svg"))'] }
 

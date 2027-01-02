@@ -23,6 +23,7 @@ struct PdfExportArgs<'a> {
     target_page: Option<u32>,
     pdf_backend: rhwp::renderer::pdf::PdfBackend,
     pdf_options: rhwp::renderer::pdf::PdfExportOptions,
+    #[cfg_attr(not(feature = "native-skia"), allow(dead_code))]
     direct_pdf_options: rhwp::renderer::pdf::DirectPdfExportOptions,
     render_profile: Option<rhwp::paint::RenderProfile>,
     hangul2024_compat: bool,
@@ -361,9 +362,11 @@ pub(crate) fn export_pdf(args: &[String]) -> i32 {
             target_page,
             pdf_backend,
             mut pdf_options,
-            // PDF raster feature 빌드가 아래에서 font_paths 를 대입한다 — 기본
-            // 빌드에서만 미사용 mut 로 보이는 자리다 (CI Canvas visual diff 잡 기준).
+            // Only the build with Skia writes a PDF directly from the layers.
+            #[cfg(feature = "native-skia")]
             mut direct_pdf_options,
+            #[cfg(not(feature = "native-skia"))]
+                direct_pdf_options: _,
             render_profile,
             hangul2024_compat,
             json_mode,

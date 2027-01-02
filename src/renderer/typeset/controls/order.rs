@@ -381,28 +381,6 @@ pub(in crate::renderer::typeset) fn declared_float_band_overlaps_preceding(
         .any(|earlier| earlier.0 < band.1 && band.0 < earlier.1)
 }
 
-/// 세로 오프셋 키가 꺼져도 기존 TAC/비-TAC 보조 키는 유지한다.
-/// 같은 키의 선언 순서는 sort_by_key의 안정 정렬로 보존한다.
-pub(in crate::renderer::typeset) fn for_paragraph(
-    para: &Paragraph,
-    fmt: &FormattedParagraph,
-    flow: TacFlowQuery<'_>,
-    column_height: f64,
-) -> ControlPlacementOrder {
-    match for_paragraph_with_storage(
-        para,
-        fmt,
-        flow,
-        column_height,
-        false,
-        &[],
-        &crate::storage::Unbounded,
-    ) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(in crate::renderer::typeset) fn for_paragraph_with_storage<S: crate::storage::Storage>(
     para: &Paragraph,
     fmt: &FormattedParagraph,

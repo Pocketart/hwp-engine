@@ -288,17 +288,6 @@ impl FormattedParagraph {
         let sa_trim = self.spacing_after > 0.5;
         let sb_trim =
             allow_spacing_before_only && self.spacing_before > 0.5 && !(lazy_base && !sa_trim);
-        if crate::diagnostics::env::var("RHWP_DIAG_LAZYBLK").is_ok()
-            && allow_spacing_before_only
-            && self.spacing_before > 0.5
-            && lazy_base
-            && !sa_trim
-        {
-            eprintln!(
-                "DIAG_LAZYBLK sb={:.1} total={:.1} h4f={:.1}",
-                self.spacing_before, self.total_height, self.height_for_fit
-            );
-        }
         // Normalization's rebuilt ladder no longer restores the original
         // outside spacing. Preserve its actual composed advances rather than
         // trimming against an anchor in a different coordinate frame.

@@ -9,7 +9,7 @@ use std::path::Path;
 use rhwp::provenance;
 use rhwp::schema_registry::ENVELOPE_SCHEMA_VERSION;
 
-use crate::{ConversionVerifyOptions, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE};
+use crate::{ConversionVerifyOptions, EXIT_RUNTIME, EXIT_USAGE};
 
 pub(crate) mod ordered;
 mod query;

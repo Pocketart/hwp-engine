@@ -19,10 +19,14 @@ use crate::model::document::{DocInfo, DocProperties, Document};
 use crate::model::document_compatibility::DocumentCompatibility;
 use crate::model::style::{
     border_width_mm_str, para_line_wrap_str, Alignment, BorderFill, BorderLine, BorderLineType,
-    CenterLine, CharShape, DiagonalLine, FillType, Font, HeadType, LineSpacingType, Numbering,
-    ParaShape, Style, SubstFont, TabDef,
+    CenterLine, DiagonalLine, Font, HeadType, LineSpacingType, Numbering, ParaShape, Style,
+    SubstFont, TabDef,
 };
+#[cfg(test)]
+use crate::model::style::{CharShape, FillType};
 use crate::model::ColorRef;
+
+#[cfg(test)]
 use crate::parser::tags;
 
 use super::canonical_defaults::FONTFACE_LANG_NAMES;
@@ -740,6 +744,7 @@ where
     Ok(())
 }
 
+#[cfg(test)]
 fn write_char_pr<W: Write, S: crate::storage::Storage>(
     w: &mut Writer<W>,
     id: u32,
@@ -762,6 +767,7 @@ fn bool01(b: bool) -> &'static str {
 }
 
 // [#3038] 예약값 3 은 NONE. 표는 char_shape_tables 가 정본이다.
+#[cfg(test)]
 fn shadow_type_str(t: u8) -> &'static str {
     super::char_shape_tables::shadow_type_str(t)
 }

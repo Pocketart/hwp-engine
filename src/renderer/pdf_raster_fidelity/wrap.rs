@@ -1,6 +1,8 @@
 //! Stage 73 wrap-exclusion detector, without gym / visual_sweep.
 
 use super::fingerprint::RasterFingerprint;
+
+#[cfg(target_arch = "wasm32")]
 use super::ResidualClass;
 
 /// Minimum PDF left-strip ink density (Stage 73 used 0.025).
@@ -69,6 +71,7 @@ pub fn left_strip_text_deficit(
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 pub fn wrap_residual(sample: WrapStripSample) -> ResidualClass {
     if sample.flagged {
         ResidualClass::WrapFlow

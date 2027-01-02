@@ -18,7 +18,7 @@ const watch = (page) => page.evaluate((names) => {
   window.__work = {};
   for (const name of names) count(Object.getPrototypeOf(window.__wasm.doc), name);
   const engine = Object.getPrototypeOf(window.__wasm.doc);
-  const { flushDeferredPagination: flush, getPageOverlayImages: images, prepareFirstEdit: prepare } = engine;
+  const { flushDeferredPagination: flush, getPagePlaneSummary: summary, prepareFirstEdit: prepare } = engine;
   window.__prepared = [];
   engine.prepareFirstEdit = function (section, inObject) {
     window.__prepared.push(`${section} ${inObject}`);
@@ -32,11 +32,11 @@ const watch = (page) => page.evaluate((names) => {
     setTimeout(() => { inTask = false; });
     return flush.apply(this, args);
   };
-  engine.getPageOverlayImages = function (page, ...args) {
+  engine.getPagePlaneSummary = function (page, ...args) {
     if (inTask && !window.__canvasView.currentVisiblePages.includes(page)) {
       window.__work['a hidden page'] = (window.__work['a hidden page'] ?? 0) + 1;
     }
-    return images.call(this, page, ...args);
+    return summary.call(this, page, ...args);
   };
   for (const id of ['h-ruler', 'v-ruler']) count(document.getElementById(id).getContext('2d'), 'setTransform', id);
 }, LARGE);

@@ -6,7 +6,7 @@ use crate::renderer::typeset::notes::endnotes::profile::{
 };
 use crate::renderer::typeset::{
     hwpunit_to_px, line_has_visible_text, line_has_visible_text_or_tac_equation,
-    line_is_equation_tac_text_run_only, page_item_para_index, para_has_non_tac_picture_or_shape,
+    page_item_para_index, para_has_non_tac_picture_or_shape,
     para_has_treat_as_char_picture_or_shape, para_has_visible_text,
     para_has_visible_text_and_treat_as_char_equation, para_has_visible_text_or_equation,
     para_is_short_auto_endnote_marker, para_is_treat_as_char_picture_only,
@@ -348,7 +348,6 @@ impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
     pub(in crate::renderer::typeset) fn judge_zero_between_large_separator_tail_group_fits(
         &self,
-        zero_between_large_separator_margin: bool,
         st: &TypesetState,
         fmt: &FormattedParagraph,
         en_para: &Paragraph,
@@ -985,7 +984,6 @@ impl TypesetEngine {
     pub(in crate::renderer::typeset) fn judge_zero_question_intro_tail_before_rewind_fits(
         &self,
         st: &TypesetState,
-        paragraphs: &[Paragraph],
         fmt: &FormattedParagraph,
         en_para: &Paragraph,
         en_ctrl: &crate::model::footnote::Endnote,
@@ -1176,7 +1174,6 @@ impl TypesetEngine {
     pub(in crate::renderer::typeset) fn judge_large_between_last_column_vpos_head_group_outside(
         &self,
         st: &TypesetState,
-        paragraphs: &[Paragraph],
         en_ctrl: &crate::model::footnote::Endnote,
         large_between_question_title_render_y: Option<f64>,
         endnote_start: i32,

@@ -944,7 +944,7 @@ fn test_pcx_to_png_maps_white_to_transparent() {
 #[test]
 fn test_page_background_image_pcx_converts_to_png() {
     let image = PageBackgroundImage {
-        data: make_minimal_pcx_2x1(),
+        data: make_minimal_pcx_2x1().into(),
         fill_mode: ImageFillMode::FitToSize,
         brightness: 0,
         contrast: 0,
@@ -982,7 +982,7 @@ fn test_image_node_tiff_converts_to_png_for_svg() {
 fn test_page_background_image_fit_to_size_preserves_bbox_output() {
     let png = bmp_bytes_to_png_bytes(&make_minimal_bmp_2x2()).expect("BMP->PNG 변환 실패");
     let image = PageBackgroundImage {
-        data: png,
+        data: png.into(),
         fill_mode: ImageFillMode::FitToSize,
         brightness: 0,
         contrast: 0,
@@ -1007,7 +1007,7 @@ fn test_page_background_image_fit_to_size_preserves_bbox_output() {
 fn test_page_background_image_center_uses_original_image_size() {
     let png = bmp_bytes_to_png_bytes(&make_minimal_bmp_2x2()).expect("BMP->PNG 변환 실패");
     let image = PageBackgroundImage {
-        data: png,
+        data: png.into(),
         fill_mode: ImageFillMode::Center,
         brightness: 0,
         contrast: 0,
@@ -1038,7 +1038,7 @@ fn test_page_background_image_center_uses_original_image_size() {
 fn test_page_background_image_realpic_watermark_preserves_color_with_opacity() {
     let png = bmp_bytes_to_png_bytes(&make_minimal_bmp_2x2()).expect("BMP->PNG 변환 실패");
     let image = PageBackgroundImage {
-        data: png,
+        data: png.into(),
         fill_mode: ImageFillMode::Center,
         brightness: -50,
         contrast: 70,
@@ -1082,7 +1082,7 @@ fn test_page_background_image_realpic_watermark_preserves_color_with_opacity() {
 fn test_page_background_image_non_realpic_watermark_uses_legacy_opacity() {
     let png = bmp_bytes_to_png_bytes(&make_minimal_bmp_2x2()).expect("BMP->PNG 변환 실패");
     let image = PageBackgroundImage {
-        data: png,
+        data: png.into(),
         fill_mode: ImageFillMode::FitToSize,
         brightness: -50,
         contrast: 70,
@@ -1121,7 +1121,7 @@ fn test_page_background_image_non_realpic_watermark_uses_legacy_opacity() {
 fn test_page_background_image_uses_display_brightness_contrast_order() {
     let png = bmp_bytes_to_png_bytes(&make_minimal_bmp_2x2()).expect("BMP->PNG 변환 실패");
     let image = PageBackgroundImage {
-        data: png,
+        data: png.into(),
         fill_mode: ImageFillMode::Center,
         // HWP5 공통 IR의 raw storage order. 화면에서는 bright=50, contrast=-15다.
         brightness: -15,
@@ -1149,7 +1149,7 @@ fn test_page_background_image_uses_display_brightness_contrast_order() {
 #[test]
 fn test_background_image_realpic_watermark_fill_preserves_color_with_opacity() {
     let png = bmp_bytes_to_png_bytes(&make_minimal_bmp_2x2()).expect("BMP->PNG 변환 실패");
-    let mut image = ImageNode::new(1, Some(png));
+    let mut image = ImageNode::with_shared_data(1, Some(png));
     image.fill_mode = Some(ImageFillMode::FitToSize);
     // [#6895] `ImageNode` 의 두 필드는 **화면 순서**다 — 한컴 워터마크 프리셋은
     // 밝기 70 · 대비 −50 이다. 종전 값 `(-50, 70)` 은 이진 저장 순서였는데, 채움

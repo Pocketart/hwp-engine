@@ -2,7 +2,7 @@
 
 use crate::model::{
     control::Control,
-    paragraph::{ColumnBreakType, LineSeg, Paragraph},
+    paragraph::{ColumnBreakType, LineSeg},
     shape::VertRelTo,
 };
 use crate::renderer::pagination::PageItem;

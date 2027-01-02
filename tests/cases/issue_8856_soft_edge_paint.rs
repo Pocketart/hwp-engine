@@ -40,7 +40,7 @@ fn paint(image: ImageNode) -> (ImageNode, image::RgbaImage) {
                     image.as_ref(),
                     resolved
                         .as_ref()
-                        .map_or_else(|| image.data.as_deref().unwrap(), |p| p.data.as_slice()),
+                        .map_or_else(|| image.data.as_deref().unwrap(), |p| &p.data[..]),
                 )),
                 _ => None,
             }),

@@ -78,26 +78,6 @@ impl TypesetEngine {
             <= top.saturating_add(height).saturating_add(283)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn keep_heading_with_following_block(
-        &self,
-        st: &mut TypesetState,
-        para_idx: usize,
-        para: &Paragraph,
-        paragraphs: &Body,
-    ) {
-        match self.keep_heading_with_following_block_with_storage(
-            st,
-            para_idx,
-            para,
-            paragraphs,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
-
     pub(super) fn keep_heading_with_following_block_with_storage<S: crate::storage::Storage>(
         &self,
         st: &mut TypesetState,

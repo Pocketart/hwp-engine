@@ -481,6 +481,7 @@ pub(crate) fn declared_original_glyph_advance_em(
 ///
 /// - 한양중고딕 U+2219: `pdf/issue547/online-search-rfp-2022.pdf` /T14 HFT115의
 ///   `d1 1000`, 잉크 x 335~665(중심 500/1000).
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn declared_original_centered_glyph_advance_em(
     face: &str,
     bold: bool,

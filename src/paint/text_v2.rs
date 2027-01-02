@@ -10,13 +10,14 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
+use super::leaves::Leaves;
 use crate::document_core::helpers::json_escape as raw_json_escape;
 use crate::model::style::UnderlineType;
 use crate::paint::{
     GlyphOutlinePayloadKind, GlyphRunDiagnostics, GlyphRunOrientation, GlyphRunReplayEligibility,
-    LayerGlyphOutlinePaint, LayerGlyphRunPaint, LayerNode, LayerNodeKind, PageLayerTree, PaintOp,
-    ResourceArena, TextDirection, TextVariantKind, TextVariantQuality, WritingMode,
-    MAX_PORTABLE_FONT_BLOB_BYTES, RESOURCE_KEY_ALGORITHM,
+    LayerGlyphOutlinePaint, LayerGlyphRunPaint, PageLayerTree, PaintOp, ResourceArena,
+    TextDirection, TextVariantKind, TextVariantQuality, WritingMode, MAX_PORTABLE_FONT_BLOB_BYTES,
+    RESOURCE_KEY_ALGORITHM,
 };
 use crate::renderer::render_tree::{FieldMarkerType, TextRunNode};
 
@@ -143,17 +144,19 @@ impl TextV2Diagnostics {
         tree: &PageLayerTree,
         profile: TextV2CompatibilityProfile,
     ) -> Self {
+        Self::from_leaves(tree, &Leaves::of(&tree.root), profile)
+    }
+
+    pub(super) fn from_leaves(
+        tree: &PageLayerTree,
+        leaves: &Leaves<'_>,
+        profile: TextV2CompatibilityProfile,
+    ) -> Self {
         let mut slots = Vec::new();
         let mut line_break_risks = Vec::new();
-        collect_node(
-            &tree.root,
-            &tree.resources,
-            "root".to_string(),
-            &mut slots,
-            &mut line_break_risks,
-        );
+        collect_slots(leaves, &tree.resources, &mut slots, &mut line_break_risks);
         let mut validation_issues = Vec::new();
-        if let Err(error) = crate::paint::validate_text_variant_scope(tree) {
+        if let Err(error) = crate::paint::text_variants::validate_leaves(tree, leaves) {
             validation_issues.push(TextV2ValidationIssue {
                 severity: TextV2ValidationSeverity::Error,
                 code: "schemaV1VariantScopeInvalid",
@@ -348,139 +351,116 @@ fn json_string(value: &str) -> String {
     format!("\"{}\"", raw_json_escape(value))
 }
 
-fn collect_node(
-    node: &LayerNode,
+fn collect_slots(
+    leaves: &Leaves<'_>,
     resources: &ResourceArena,
-    path: String,
     slots: &mut Vec<TextV2SlotDiagnostic>,
     line_break_risks: &mut Vec<TextV2LineBreakRisk>,
 ) {
-    match &node.kind {
-        LayerNodeKind::Group { children, .. } => {
-            for (index, child) in children.iter().enumerate() {
-                collect_node(
-                    child,
-                    resources,
-                    format!("{path}/group[{index}]"),
-                    slots,
-                    line_break_risks,
-                );
-            }
-        }
-        LayerNodeKind::ClipRect { child, .. } | LayerNodeKind::ClipPath { child, .. } => {
-            collect_node(
-                child,
-                resources,
-                format!("{path}/clip"),
-                slots,
-                line_break_risks,
-            );
-        }
-        LayerNodeKind::Leaf { ops } => {
-            let text_fallback_present = ops.iter().any(|op| matches!(op, PaintOp::TextRun { .. }));
-            let mut groups = BTreeMap::<String, BTreeMap<String, VariantAccumulator>>::new();
-            for op in ops {
-                match op {
-                    PaintOp::TextRun { run, .. } => {
-                        if let Some(risk) = line_break_risk_for_run(&path, run) {
-                            line_break_risks.push(risk);
-                        }
+    for (leaf, ops) in leaves.iter() {
+        let text_fallback_present = ops.iter().any(|op| matches!(op, PaintOp::TextRun { .. }));
+        let mut groups = BTreeMap::<String, BTreeMap<String, VariantAccumulator>>::new();
+        for op in ops {
+            match op {
+                PaintOp::TextRun { run, .. } => {
+                    if let Some(risk) = line_break_risk_for_run(|| leaves.path(leaf), run) {
+                        line_break_risks.push(risk);
                     }
-                    PaintOp::GlyphRun { run, .. } => {
-                        let variant = &run.variant;
-                        let group = groups.entry(variant.equivalence_group.clone()).or_default();
-                        let entry = group.entry(variant.variant_id.clone()).or_insert_with(|| {
-                            VariantAccumulator {
-                                variant_id: variant.variant_id.clone(),
-                                variant_kind: variant.variant_kind,
-                                required_features: variant
-                                    .requires
-                                    .iter()
-                                    .cloned()
-                                    .collect::<BTreeSet<_>>(),
-                                part_count: variant.part_count,
-                                present_parts: BTreeSet::new(),
-                                strict_parts: BTreeSet::new(),
-                                quality: variant.quality,
-                                fallback_reason: None,
-                            }
-                        });
-                        entry
-                            .required_features
-                            .extend(variant.requires.iter().cloned());
-                        entry.part_count = entry.part_count.max(variant.part_count);
-                        entry.present_parts.insert(variant.part_index);
-                        entry.quality = entry.quality.or(variant.quality);
-                        if glyph_run_is_strict(run, resources) {
-                            entry.strict_parts.insert(variant.part_index);
-                        }
-                        entry.merge_fallback_reason(glyph_run_fallback_reason(run, resources));
-                    }
-                    PaintOp::GlyphOutline { outline, .. } => {
-                        let variant = &outline.variant;
-                        let group = groups.entry(variant.equivalence_group.clone()).or_default();
-                        let entry = group.entry(variant.variant_id.clone()).or_insert_with(|| {
-                            VariantAccumulator {
-                                variant_id: variant.variant_id.clone(),
-                                variant_kind: variant.variant_kind,
-                                required_features: variant
-                                    .requires
-                                    .iter()
-                                    .cloned()
-                                    .collect::<BTreeSet<_>>(),
-                                part_count: variant.part_count,
-                                present_parts: BTreeSet::new(),
-                                strict_parts: BTreeSet::new(),
-                                quality: variant.quality,
-                                fallback_reason: None,
-                            }
-                        });
-                        entry
-                            .required_features
-                            .extend(variant.requires.iter().cloned());
-                        entry.part_count = entry.part_count.max(variant.part_count);
-                        entry.present_parts.insert(variant.part_index);
-                        entry.quality = entry.quality.or(variant.quality);
-                        let resource_reason =
-                            glyph_outline_resource_fallback_reason(outline, resources);
-                        if glyph_outline_is_strict(outline) && resource_reason.is_none() {
-                            entry.strict_parts.insert(variant.part_index);
-                        }
-                        entry.merge_fallback_reason(
-                            resource_reason.or_else(|| glyph_outline_fallback_reason(outline)),
-                        );
-                    }
-                    _ => {}
                 }
+                PaintOp::GlyphRun { run, .. } => {
+                    let variant = &run.variant;
+                    let group = groups.entry(variant.equivalence_group.clone()).or_default();
+                    let entry = group.entry(variant.variant_id.clone()).or_insert_with(|| {
+                        VariantAccumulator {
+                            variant_id: variant.variant_id.clone(),
+                            variant_kind: variant.variant_kind,
+                            required_features: variant
+                                .requires
+                                .iter()
+                                .cloned()
+                                .collect::<BTreeSet<_>>(),
+                            part_count: variant.part_count,
+                            present_parts: BTreeSet::new(),
+                            strict_parts: BTreeSet::new(),
+                            quality: variant.quality,
+                            fallback_reason: None,
+                        }
+                    });
+                    entry
+                        .required_features
+                        .extend(variant.requires.iter().cloned());
+                    entry.part_count = entry.part_count.max(variant.part_count);
+                    entry.present_parts.insert(variant.part_index);
+                    entry.quality = entry.quality.or(variant.quality);
+                    if glyph_run_is_strict(run, resources) {
+                        entry.strict_parts.insert(variant.part_index);
+                    }
+                    entry.merge_fallback_reason(glyph_run_fallback_reason(run, resources));
+                }
+                PaintOp::GlyphOutline { outline, .. } => {
+                    let variant = &outline.variant;
+                    let group = groups.entry(variant.equivalence_group.clone()).or_default();
+                    let entry = group.entry(variant.variant_id.clone()).or_insert_with(|| {
+                        VariantAccumulator {
+                            variant_id: variant.variant_id.clone(),
+                            variant_kind: variant.variant_kind,
+                            required_features: variant
+                                .requires
+                                .iter()
+                                .cloned()
+                                .collect::<BTreeSet<_>>(),
+                            part_count: variant.part_count,
+                            present_parts: BTreeSet::new(),
+                            strict_parts: BTreeSet::new(),
+                            quality: variant.quality,
+                            fallback_reason: None,
+                        }
+                    });
+                    entry
+                        .required_features
+                        .extend(variant.requires.iter().cloned());
+                    entry.part_count = entry.part_count.max(variant.part_count);
+                    entry.present_parts.insert(variant.part_index);
+                    entry.quality = entry.quality.or(variant.quality);
+                    let resource_reason =
+                        glyph_outline_resource_fallback_reason(outline, resources);
+                    if glyph_outline_is_strict(outline) && resource_reason.is_none() {
+                        entry.strict_parts.insert(variant.part_index);
+                    }
+                    entry.merge_fallback_reason(
+                        resource_reason.or_else(|| glyph_outline_fallback_reason(outline)),
+                    );
+                }
+                _ => {}
             }
-            for (equivalence_group, variants) in groups {
-                let variant_diagnostics = variants
-                    .into_values()
-                    .map(|variant| variant.finish())
-                    .collect::<Vec<_>>();
-                let strict_variant_available = variant_diagnostics
+        }
+        for (equivalence_group, variants) in groups {
+            let variant_diagnostics = variants
+                .into_values()
+                .map(|variant| variant.finish())
+                .collect::<Vec<_>>();
+            let strict_variant_available = variant_diagnostics
+                .iter()
+                .any(|variant| variant.strict_visual_eligible);
+            let fallback_reason = if !text_fallback_present {
+                Some("missingTextRunFallback".to_string())
+            } else if !strict_variant_available {
+                variant_diagnostics
                     .iter()
-                    .any(|variant| variant.strict_visual_eligible);
-                let fallback_reason = if !text_fallback_present {
-                    Some("missingTextRunFallback".to_string())
-                } else if !strict_variant_available {
-                    variant_diagnostics
-                        .iter()
-                        .find_map(|variant| variant.fallback_reason.clone())
-                        .or_else(|| Some("strictVariantUnavailable".to_string()))
-                } else {
-                    None
-                };
-                slots.push(TextV2SlotDiagnostic {
-                    paint_order_slot_id: equivalence_group.clone(),
-                    equivalence_group,
-                    leaf_path: path.clone(),
-                    fallback_present: text_fallback_present,
-                    strict_variant_available,
-                    variants: variant_diagnostics,
-                    fallback_reason,
-                });
-            }
+                    .find_map(|variant| variant.fallback_reason.clone())
+                    .or_else(|| Some("strictVariantUnavailable".to_string()))
+            } else {
+                None
+            };
+            slots.push(TextV2SlotDiagnostic {
+                paint_order_slot_id: equivalence_group.clone(),
+                equivalence_group,
+                leaf_path: leaves.path(leaf),
+                fallback_present: text_fallback_present,
+                strict_variant_available,
+                variants: variant_diagnostics,
+                fallback_reason,
+            });
         }
     }
 }
@@ -801,7 +781,10 @@ fn glyph_outline_fallback_reason(outline: &LayerGlyphOutlinePaint) -> Option<Str
     None
 }
 
-fn line_break_risk_for_run(leaf_path: &str, run: &TextRunNode) -> Option<TextV2LineBreakRisk> {
+fn line_break_risk_for_run(
+    leaf_path: impl FnOnce() -> String,
+    run: &TextRunNode,
+) -> Option<TextV2LineBreakRisk> {
     let mut reasons = Vec::new();
     if run.char_overlap.is_some() {
         reasons.push("charOverlap");
@@ -860,7 +843,7 @@ fn line_break_risk_for_run(leaf_path: &str, run: &TextRunNode) -> Option<TextV2L
         TextV2LineBreakRiskLevel::ChangePossible
     };
     Some(TextV2LineBreakRisk {
-        leaf_path: leaf_path.to_string(),
+        leaf_path: leaf_path(),
         text_preview: run.text.chars().take(32).collect(),
         risk,
         reasons,

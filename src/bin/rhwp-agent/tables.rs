@@ -60,10 +60,6 @@ pub fn run_table_count(args: &[String]) -> i32 {
     EXIT_OK
 }
 
-pub fn run_table_dims(args: &[String]) -> i32 {
-    run_tables(args)
-}
-
 /// 레시피 2 1단계 — 표 격자·병합·셀 텍스트. `extract_tables` 만 부른다.
 pub fn run_table_inspect(args: &[String]) -> i32 {
     let usage = "rhwp-agent table-inspect <파일> [--table <N>] [--json]";

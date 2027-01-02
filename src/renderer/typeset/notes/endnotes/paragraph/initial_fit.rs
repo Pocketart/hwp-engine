@@ -1,14 +1,13 @@
 //! 미주 내부 문단 흐름 조정. 준비·조회·상태 반영의 기존 순서를 보존한다.
 
 use crate::renderer::typeset::notes::endnotes::content::prepend_endnote_marker_text;
-use crate::renderer::typeset::notes::endnotes::profile::EnSsotLevel;
 use crate::renderer::typeset::{
     endnote_last_column_tail_overflows_frame, hwpunit_to_px, line_has_visible_text_or_tac_equation,
     page_item_para_index, para_has_non_tac_picture_or_shape, para_has_visible_text_or_equation,
-    para_is_treat_as_char_picture_only, paragraph_by_global_index, ComposedParagraph, Control,
-    EndnoteRef, FormattedParagraph, MeasuredTable, PageItem, Paragraph, ResolvedStyleSet,
-    TypesetEngine, TypesetState, ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX,
-    ENDNOTE_LAST_COLUMN_SPLIT_BLEED_PX, ENDNOTE_PAGE_OFFCANVAS_GUARD_PX,
+    paragraph_by_global_index, ComposedParagraph, EndnoteRef, FormattedParagraph, MeasuredTable,
+    PageItem, Paragraph, ResolvedStyleSet, TypesetEngine, TypesetState,
+    ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX, ENDNOTE_LAST_COLUMN_SPLIT_BLEED_PX,
+    ENDNOTE_PAGE_OFFCANVAS_GUARD_PX,
 };
 
 /// 호출 시점의 관측값. 페이지 상태를 변경할 수 없는 Query 입력이다.
@@ -30,12 +29,9 @@ pub(super) struct InitialFitInput<'a> {
     pub(super) this_first_offset: Option<i32>,
     pub(super) this_content_bottom_offset: Option<i32>,
     pub(super) non_tac_object_height: Option<f64>,
-    pub(super) ssot_level: EnSsotLevel,
-    pub(super) col_count: u16,
     pub(super) available: f64,
     pub(super) en_col_w: f64,
     pub(super) dpi: f64,
-    pub(super) line_advances_sum: f64,
     pub(super) total_advance_fit: f64,
     pub(super) en_fit: f64,
     pub(super) compact_endnote_separator_profile: bool,
@@ -56,7 +52,6 @@ pub(super) struct InitialFitInput<'a> {
 /// 기존 순서로 계산한 후보. 적용은 문단 조정자가 담당한다.
 pub(super) struct InitialFitResult {
     pub(super) remaining_height: f64,
-    pub(super) a2_overflow_with_para: Option<bool>,
     pub(super) page_offcanvas_with_para: bool,
     pub(super) no_separator_visible_multiline_tail_fits_with_bleed: bool,
     pub(super) next_endnote_title_fit_height: Option<f64>,
@@ -92,12 +87,9 @@ impl TypesetEngine {
             this_first_offset,
             this_content_bottom_offset,
             non_tac_object_height,
-            ssot_level,
-            col_count,
             available,
             en_col_w,
             dpi,
-            line_advances_sum,
             total_advance_fit,
             en_fit,
             compact_endnote_separator_profile,
@@ -113,23 +105,9 @@ impl TypesetEngine {
             zero_endnote_spacing_profile,
             compact_between_notes_gap,
             has_treat_as_char_picture_shape,
+            ..
         } = input;
         let remaining_height = (available - st.current_height).max(0.0);
-        // [#3707 진단] 미주 단 전환 판정의 입력. 동작 불변.
-        // 높이 누적(EN_ACC)은 두 문서가 소수점까지 같은데 단 전환만 갈리므로,
-        // 남는 후보는 여기 `available`/`en_col_w`/`current_height` 다.
-        if crate::diagnostics::env::var("RHWP_DIAG_ENCOL").is_ok() {
-            eprintln!(
-                "DIAG_ENCOL pi={} avail={:.1} cur_h={:.1} remain={:.1} col_w={:.1} fit={:.1} adv={:.1}",
-                en_para_idx,
-                available,
-                st.current_height,
-                remaining_height,
-                en_col_w,
-                en_fit,
-                total_advance_fit,
-            );
-        }
         // [Task #1363 v2 Stage 3] A2: 새 para 를 이어붙인 렌더-정합 시뮬
         // bottom 으로 fit 판정 (saved line_segs 기반 → 렌더와 일치).
         // [#5886] 기본 B 에서는 문단-사이 되감김이 용지 밖(+56px)으로
@@ -150,7 +128,7 @@ impl TypesetEngine {
                 // 841.17pt(용지 841.9)에 닿는다. 누계가 이미 가용을 넘었으면
                 // 신호와 무관하게 시뮬로 확인한다.
                 || st.current_height > available);
-        let simulated_endnote_bottom = if ssot_level >= EnSsotLevel::A2 || page_offcanvas_sim {
+        let simulated_endnote_bottom = if page_offcanvas_sim {
             self.simulate_endnote_column_bottom_y(
                 &st,
                 paragraphs,
@@ -158,14 +136,8 @@ impl TypesetEngine {
                 available,
                 en_col_w,
                 Some(en_para_idx),
-                ssot_level < EnSsotLevel::A2,
+                true,
             )
-        } else {
-            None
-        };
-        let a2_overflow_with_para = if ssot_level >= EnSsotLevel::A2 {
-            simulated_endnote_bottom
-                .map(|bottom| bottom > available + ENDNOTE_COLUMN_BOTTOM_BLEED_TOLERANCE_PX)
         } else {
             None
         };
@@ -269,31 +241,6 @@ impl TypesetEngine {
             })
         } else {
             None
-        };
-        let next_endnote_head_has_large_tac_picture = if ep_idx + 1 == en_ctrl.paragraphs.len() {
-            endnote_refs
-                .get(en_ref_idx + 1)
-                .and_then(|next_ref| {
-                    let next_ctrl = next_ref.resolve(paragraphs)?;
-                    Some(next_ctrl.paragraphs.iter().take(8).any(|next_para| {
-                        if !para_is_treat_as_char_picture_only(next_para) {
-                            return false;
-                        }
-                        let next_comp = crate::renderer::composer::compose_paragraph_in_context(
-                            next_para, styles,
-                        );
-                        let next_fmt = self.format_endnote_paragraph(
-                            next_para,
-                            Some(&next_comp),
-                            &styles,
-                            Some(en_col_w),
-                        );
-                        next_fmt.height_for_fit > 80.0
-                    }))
-                })
-                .unwrap_or(false)
-        } else {
-            false
         };
         let compact_endnote_own_vpos_span_fits = self.judge_compact_endnote_own_vpos_span_fits(
             dpi,
@@ -410,10 +357,8 @@ impl TypesetEngine {
             && !local_vpos_rewind
             && st.current_height < available
             && !compact_endnote_own_vpos_span_fits_for_flow
-            && a2_overflow_with_para.unwrap_or(
-                st.current_height + en_fit > available
-                    || st.current_height + total_advance_fit > available,
-            )
+            && (st.current_height + en_fit > available
+                || st.current_height + total_advance_fit > available)
             && fmt.line_heights.len() > 1
             && endnote_has_visible_payload
         {
@@ -618,7 +563,6 @@ impl TypesetEngine {
         } else {
             split_endnote_to_fit
         };
-        let split_before_style_check = split_endnote_to_fit;
         let mut split_endnote_to_fit = split_endnote_to_fit.filter(|&split| {
             // 한 줄을 남길 수 있는지는 미주 간격이 아니라 원본 묶음 속성이다.
             styles
@@ -685,18 +629,11 @@ impl TypesetEngine {
                 | super::reflow_fit::ReflowedEndnoteFit::Overflow => None,
             };
         }
-        if crate::diagnostics::env::var_os("RHWP_FLOW_BREAK_DEBUG").is_some() {
-            eprintln!(
-                "EN_CUT_FIT pi={en_para_idx} before_style={split_before_style_check:?} actual={reflowed_fit:?} cut={split_endnote_to_fit:?} column={} items={} height={:.3}",
-                st.current_column, st.current_items.len(), st.current_height,
-            );
-        }
         // [Task #1363 v2 Stage 3] A2: split 불가(단일줄 등) para 가 단을
         // 넘으면 먼저 단 advance (fit-or-advance). sim 이 렌더-정합이므로
         // overflow 판정이 신뢰 가능.
         InitialFitResult {
             remaining_height,
-            a2_overflow_with_para,
             page_offcanvas_with_para,
             no_separator_visible_multiline_tail_fits_with_bleed,
             next_endnote_title_fit_height,

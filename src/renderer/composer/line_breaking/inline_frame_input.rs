@@ -21,17 +21,6 @@ pub(super) fn is_nonflow_anchor(control: &Control) -> bool {
         )
 }
 
-pub(super) fn project(
-    source: &Paragraph,
-    styles: &ResolvedStyleSet,
-    dpi: f64,
-) -> Option<(Paragraph, Vec<FlowInlineControl>)> {
-    match project_with_storage(source, styles, dpi, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
-
 pub(crate) fn project_with_storage<S: crate::storage::Storage>(
     source: &Paragraph,
     styles: &ResolvedStyleSet,

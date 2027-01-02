@@ -41,10 +41,11 @@ pub(crate) fn find_bin_data_index(
 pub(crate) fn find_bin_data_bytes(
     bin_data_content: &[BinDataContent],
     bin_data_id: u16,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     find_bin_data(bin_data_content, bin_data_id).and_then(|c| {
         c.data
-            .load_limited(crate::model::bin_data::MAX_BIN_DATA_BYTES)
+            .load_limited_shared(crate::model::bin_data::MAX_BIN_DATA_BYTES)
+            .inspect(crate::renderer::picture_bytes::remember)
     })
 }
 

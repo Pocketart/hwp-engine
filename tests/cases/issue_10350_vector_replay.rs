@@ -554,17 +554,19 @@ fn print_intersects_unscaled_bitmap_only_when_both_crop_axes_overflow() {
     explicit.original_size_hu = Some((16500, 2800));
     unchanged(explicit);
     let mut truncated = logo.clone();
-    truncated.data.as_mut().unwrap().truncate(14);
+    truncated.data = truncated.data.map(|data| data[..14].into());
     unchanged(truncated);
     // IHDR와 IDAT 사이에 단위가 미터인 물리 해상도를 넣는다.
-    let data = rotated.data.as_mut().unwrap();
+    let mut data = rotated.data.as_ref().unwrap().to_vec();
     let mut density = b"pHYs\x00\x00\x0e\xc4\x00\x00\x0e\xc4\x01".to_vec();
     density.extend(crc32fast::hash(&density).to_be_bytes());
     data.splice(33..33, 9_u32.to_be_bytes().into_iter().chain(density));
+    rotated.data = Some(data.into());
     unchanged(rotated);
-    let data = logo.data.as_mut().unwrap();
+    let mut data = logo.data.as_ref().unwrap().to_vec();
     assert_eq!(&data[6..11], b"JFIF\0");
-    data[13] = 1; // 단위가 인치인 JFIF
+    data[13] = 1; // The unit of this JFIF file is the inch.
+    logo.data = Some(data.into());
     unchanged(logo);
 }
 

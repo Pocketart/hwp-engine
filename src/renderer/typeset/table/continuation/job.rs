@@ -1,9 +1,8 @@
 //! 표 도메인 조정. 기존 평가·상태 쓰기 순서를 보존한다.
 
 use crate::renderer::typeset::{
-    column_def_design_spacing_px, controls, footnote_between_notes_margin_px,
-    footnote_separator_overhead_px, hwpunit_to_px, is_synthetic_line_seg, para_has_visible_text,
-    paragraph, state, table, BlockTableContinuationSource, ColumnDef, ComposedParagraph, Control,
+    column_def_design_spacing_px, footnote_between_notes_margin_px, is_synthetic_line_seg,
+    para_has_visible_text, BlockTableContinuationSource, ColumnDef, ComposedParagraph, Control,
     FootnoteShape, MeasuredTable, PageDef, PageLayoutInfo, PaginationResult, Paragraph,
     ResolvedStyleSet, ResumablePaginationStep, ResumableTablePaginationJob, TypesetEngine,
     TypesetState,

@@ -1,17 +1,14 @@
 //! 그림/캡션 레이아웃 + 각주 영역 레이아웃
 
-use super::super::composer::{compose_paragraph, ComposedLine, ComposedParagraph};
+use super::super::composer::{ComposedLine, ComposedParagraph};
 use super::super::page_layout::LayoutRect;
 use super::super::pagination::{FootnoteFragment, FootnoteRef, FootnoteSource};
 use super::super::render_tree::*;
 use super::super::style_resolver::ResolvedStyleSet;
-use super::super::{hwpunit_to_px, PathCommand, StrokeDash, TextStyle};
+use super::super::{hwpunit_to_px, TextStyle};
 use super::border_rendering::border_width_to_px;
 use super::text_measurement::{estimate_text_width, resolved_to_text_style};
-use super::utils::{
-    extract_picture_transform, find_bin_data_bytes, picture_data_is_unusable,
-    picture_display_size_hu,
-};
+use super::utils::{find_bin_data_bytes, picture_data_is_unusable, picture_display_size_hu};
 use super::{footnote_separator_length_px, LayoutEngine, ParagraphVerticalSpacing};
 use crate::model::bin_data::BinDataContent;
 use crate::model::control::Control;
@@ -775,7 +772,7 @@ impl LayoutEngine {
                 outer_table_control_index: otci,
                 // [Task #1161] 전체 다단계 경로 보존(스칼라는 위 innermost 투영).
                 cell_context: cell_ctx.cloned(),
-                ..ImageNode::new(bin_data_id, image_data)
+                ..ImageNode::with_shared_data(bin_data_id, image_data)
             }),
             rotated_frame_node_box(pic_x, pic_y, pic_width, pic_height, node_box_size),
         );
@@ -1111,7 +1108,7 @@ impl LayoutEngine {
                     picture,
                 ),
                 source_rect: crate::renderer::image_geometry::picture_source_rect(picture),
-                ..ImageNode::new(bin_data_id, image_data)
+                ..ImageNode::with_shared_data(bin_data_id, image_data)
             })
         };
         let mut img_node = RenderNode::new(
@@ -2611,7 +2608,6 @@ impl LayoutEngine {
                         Some(para),
                         Some(bin_data_content),
                         None, // 각주 컨텍스트 — wrap zone 무관
-                        false,
                         false,
                         Some(placement.spacing),
                         None,

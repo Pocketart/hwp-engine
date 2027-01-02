@@ -38,10 +38,13 @@ mod page_cache;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod range_history;
 mod shared_snapshot;
+pub(crate) use page_cache::{Cost, SharedPicture};
 use page_cache::{OutputCache, PageCache};
 
-// 문서별 보유 입력 상한. 레이어 트리에는 Native 스냅샷 한 건까지 담을 수 있다.
+// The limits of the stores of a document. The paint trees have place for one snapshot for other programs.
 const PAGE_TREE_BUDGET: usize = 64 << 20;
+/// The same for the pages and their pictures. The paint trees of the pages share these pictures and have the same limit.
+const PAGE_PICTURE_BUDGET: usize = LAYER_TREE_BUDGET;
 const LAYER_JSON_BUDGET: usize = 64 << 20;
 const LAYER_TREE_BUDGET: usize = crate::paint::input_cost::MAX_SNAPSHOT_PAYLOAD_BYTES;
 
@@ -540,6 +543,8 @@ pub struct DocumentCore {
     /// HWPX 비표준 감지 등 문서 검증 경고.
     /// `from_bytes` 에서 자동 생성되며, 사용자 고지·선택적 reflow 에 사용 (#177).
     pub(crate) validation_report: validation::ValidationReport,
+    /// The last field, because it looks for pictures that no other field has.
+    pub(crate) _closed_pictures: crate::renderer::picture_bytes::ForgetClosedPictures,
 }
 
 impl DocumentCore {
@@ -954,7 +959,10 @@ impl DocumentCore {
             pending_pagination_job: None,
             viewport_layout: None,
             page_generations: Default::default(),
-            page_tree_cache: RefCell::new(PageCache::new(PAGE_TREE_BUDGET)),
+            page_tree_cache: RefCell::new(PageCache::with_pictures(
+                PAGE_TREE_BUDGET,
+                PAGE_PICTURE_BUDGET,
+            )),
             with_endnotes: RefCell::new(None),
             print_page_tree_cache: RefCell::new(None),
             header_footer_preview_tree_cache: RefCell::new(None),
@@ -990,6 +998,7 @@ impl DocumentCore {
             #[cfg(feature = "pdf-import")]
             pdf_metadata: None,
             validation_report: validation::ValidationReport::new(),
+            _closed_pictures: Default::default(),
         }
     }
 

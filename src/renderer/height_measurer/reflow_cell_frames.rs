@@ -4,26 +4,6 @@ use super::{HeightMeasurer, MeasuredCell, MeasuredTable, ResolvedStyleSet, Table
 use crate::renderer::{float_placement::ReflowExternalTableFlow, hwpunit_to_px};
 
 impl HeightMeasurer {
-    pub(super) fn reflow_cell_frame_rows(
-        &self,
-        table: &Table,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        source_rows: &[f64],
-        measured_cells: &[MeasuredCell],
-    ) -> Option<Vec<f64>> {
-        match self.reflow_cell_frame_rows_with_storage(
-            table,
-            styles,
-            depth,
-            source_rows,
-            measured_cells,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     pub(super) fn reflow_cell_frame_rows_with_storage<S: crate::storage::Storage>(
         &self,
         table: &Table,
@@ -114,26 +94,6 @@ impl HeightMeasurer {
         })
     }
 
-    /// 자식의 물리 행과 그 밖으로 이어지는 자손의 점유를 재귀해서 구분한다.
-    /// 배치도 같은 집계 함수를 사용하며 부모 prefix를 자식 끝에 합산하지 않는다.
-    pub(super) fn measured_reflow_external_flow(
-        &self,
-        table: &Table,
-        styles: &ResolvedStyleSet,
-        depth: usize,
-        measured: &MeasuredTable,
-    ) -> Option<ReflowExternalTableFlow> {
-        match self.measured_reflow_external_flow_with_storage(
-            table,
-            styles,
-            depth,
-            measured,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(value) => value,
-            Err(never) => match never {},
-        }
-    }
     pub(super) fn measured_reflow_external_flow_with_storage<S: crate::storage::Storage>(
         &self,
         table: &Table,
@@ -147,7 +107,7 @@ impl HeightMeasurer {
             let parent_height =
                 frames.iter().sum::<f64>() + measured.cell_spacing * (frames.len() + 1) as f64;
             crate::storage::optional(
-                crate::renderer::float_placement::reflow_external_table_flow_with_storage(
+                crate::renderer::float_placement::reflow_external_table_flow_with_storage::<S>(
                     table,
                     self.dpi,
                     parent_height,
@@ -169,7 +129,6 @@ impl HeightMeasurer {
                             )?
                         })
                     },
-                    storage,
                 ),
                 failure,
             )?

@@ -467,7 +467,7 @@ pub fn roundtrip_geom(data: &[u8], via: Via) -> Result<DocGeomDiff, HwpError> {
     let rt_bytes = match via {
         Via::Hwpx => core_a.export_hwpx_native()?,
         Via::Hwp => {
-            let mut c = DocumentCore::from_bytes(data)?;
+            let c = DocumentCore::from_bytes(data)?;
             c.export_hwp_with_adapter()?
         }
     };

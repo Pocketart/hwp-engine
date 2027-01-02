@@ -3,10 +3,12 @@
 #[path = "print_image_sampling_core.rs"]
 mod core;
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) use core::{rasterize, DeviceRaster};
 
 /// encoded PNG의 straight RGB를 먼저 보존한 뒤 색·마스크를 독립 표본화한다.
 /// Skia/Canvas 디코딩의 premultiplication과 결합 RGBA 필터를 거치지 않는다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn rasterize_masked(
     encoded: &[u8],
     rectangle: (f64, f64, f64, f64),
@@ -25,6 +27,7 @@ pub(crate) fn rasterize_masked(
     rasterize_planes(colors, rectangle, page, scale)
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 fn rasterize_planes(
     mut colors: image::RgbaImage,
     rectangle: (f64, f64, f64, f64),
@@ -56,6 +59,7 @@ pub(super) fn device_band_height(width: u32, height: u32) -> u32 {
     u64::from(height).div_ceil(count.max(1)) as u32
 }
 
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 fn rasterize_device_bands(
     source: &image::RgbaImage,
     (x, y, width, height): (f64, f64, f64, f64),

@@ -47,7 +47,7 @@ mod native_pua_fonts;
 #[path = "text_shadow_fonts.rs"]
 mod text_shadow_fonts;
 use super::font_lookup::{
-    collect_system_families, font_style_for_text, legacy_typeface_for_style, match_supplied_family,
+    collect_system_families, legacy_typeface_for_style, match_supplied_family,
     match_system_family_style, SystemFontFamilies,
 };
 use super::glyph_replay::{
@@ -159,10 +159,12 @@ pub struct NativeGlyphReplayRejectReport {
     pub failure: NativeGlyphPreparationFailure,
 }
 
+#[cfg(test)]
 fn native_skia_can_replay_glyph_run(run: &LayerGlyphRunPaint, resources: &ResourceArena) -> bool {
     native_skia_glyph_run_replay_proof(run, resources).typeface_constructible
 }
 
+#[cfg(test)]
 fn native_skia_glyph_run_contract_is_replayable(
     run: &LayerGlyphRunPaint,
     resources: &ResourceArena,
@@ -2307,19 +2309,6 @@ impl SkiaLayerRenderer {
                             if line.transform.has_transform() {
                                 open_shape_transform(line.transform, bbox);
                             }
-                            let minimum_width = cache_context
-                                .policy
-                                .print_stroke_adjustment()
-                                .then(|| canvas.local_to_device_as_3x3())
-                                .filter(|matrix| !matrix.has_perspective())
-                                .and_then(|matrix| {
-                                    crate::renderer::raster_stroke::minimum_width([
-                                        f64::from(matrix.scale_x()),
-                                        f64::from(matrix.skew_y()),
-                                        f64::from(matrix.skew_x()),
-                                        f64::from(matrix.scale_y()),
-                                    ])
-                                });
                             draw_line(
                                 canvas,
                                 line,
@@ -3827,7 +3816,7 @@ mod tests {
                         border_width: 0.0,
                         gradient: None,
                         image: Some(PageBackgroundImage {
-                            data: solid_png([0, 0, 255, 255]),
+                            data: solid_png([0, 0, 255, 255]).into(),
                             fill_mode: ImageFillMode::FitToSize,
                             brightness: 0,
                             contrast: 0,

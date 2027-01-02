@@ -1026,7 +1026,9 @@ impl LayerBuilder {
                                 },
                                 self.layout_dpi,
                             ) {
-                                frame.attach(&mut payload.data);
+                                crate::renderer::picture_bytes::edit(&mut payload.data, |bytes| {
+                                    frame.attach(bytes)
+                                });
                             }
                         }
                         if self.profile == RenderProfile::Print && !has_device_alpha {

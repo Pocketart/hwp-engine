@@ -343,7 +343,6 @@ impl TypesetEngine {
         }
         if !row_cells_hold_only_text_lines(table, row) {
             return self.legacy_crossing_span_page_end_band(
-                st,
                 cursor,
                 input,
                 cut,
@@ -451,7 +450,6 @@ impl TypesetEngine {
     #[allow(clippy::too_many_arguments)]
     fn legacy_crossing_span_page_end_band(
         &self,
-        st: &TypesetState,
         cursor: &TableContinuationCursor,
         input: FragmentInput<'_>,
         cut: (usize, &[usize], &[usize]),
@@ -514,35 +512,13 @@ impl TypesetEngine {
                 } else {
                     row_floor
                 };
-                let slack = hwpunit_to_px(cell.height as i32, self.dpi)
-                    - prefix - owned_row_floor - after;
-                if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-                    eprintln!(
-                        "DIAG_SPAN_BAND_OWNER sec={} pi={} row={} first={} end={} declared={:.6} prefix={:.6} current={:.6} row_floor={:.6} after={:.6} slack={:.6}",
-                        st.section_index, source.para_index, row, first, end,
-                        hwpunit_to_px(cell.height as i32, self.dpi), prefix,
-                        current, owned_row_floor, after, slack,
-                    );
-                }
+                let slack =
+                    hwpunit_to_px(cell.height as i32, self.dpi) - prefix - owned_row_floor - after;
                 Some(slack)
             })
             .try_fold(f64::INFINITY, |least, slack| Some(least.min(slack?)))
             .filter(|slack| slack.is_finite())
             .unwrap_or(f64::NEG_INFINITY);
-        if crate::diagnostics::env::var("RHWP_DIAG_SCAN").is_ok() {
-            eprintln!(
-                "DIAG_SPAN_BAND_RESULT sec={} pi={} row={} current={:.6} remaining={:.6} whole={:.6} row_slack={:.6} span_slack={:.6} available={:.6}",
-                st.section_index, source.para_index, row, current, remaining,
-                whole_row, row_slack, slack, band,
-            );
-            eprintln!(
-                "DIAG_SPAN_BAND_BOUNDARY sec={} pi={} row={} cut={:?} original_reset={} zero_frame={} stored_reset={}",
-                st.section_index, source.para_index, row, end_cut,
-                layout.row_cut_ends_at_original_plain_text_reset(table, row, &[], end_cut, source.styles),
-                layout.row_cut_ends_at_saved_zero_origin_frame(table, row, &[], end_cut, source.styles),
-                layout.row_cut_ends_at_stored_page_reset(table, row, &[], end_cut, source.styles),
-            );
-        }
         let slack = slack.max(row_slack);
         (slack > 0.5).then(|| band.min(slack))
     }

@@ -1,16 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  collectFlowImagePaintOps,
-  flowImageOpsFromNarrowQuery,
-} from '../src/view/flow-image-clip.ts';
+import { flowImageOpsFromNarrowQuery } from '../src/view/flow-image-clip.ts';
 import { FlowImageUrlCache } from '../src/view/flow-image-url-cache.ts';
 
-// [#3315] 좁은 질의 경로와 전체 트리 경로는 같은 `FlowImagePaintOp` 를 내는 두 생산자다.
-// 둘이 어긋나면 화면이 갈리므로, 여기서는 ①필드 옮김이 맞는지 ②쓸 수 없을 때 부분 결과를
-// 내놓지 않고 전부 포기하는지를 고정한다. Rust 쪽 등가성은
-// tests/issue_3315_flow_image_narrow_query.rs 가 실문서로 잡는다.
+// `tests/issue_3315_flow_image_narrow_query.rs` compares the answer of the engine with the layer tree of real documents.
 
 const narrowResponse = (overrides: Record<string, unknown> = {}) => JSON.stringify({
   cacheable: true,
@@ -33,16 +27,10 @@ const narrowResponse = (overrides: Record<string, unknown> = {}) => JSON.stringi
 
 const resolveOk = (key: string) => `blob:${key}`;
 
-test('full and narrow image transports retain source sampling and ignore invalid flags', () => {
+test('A picture keeps its sampling, and an unknown sampling is ignored', () => {
   for (const imageInterpolation of ['nearest', 'linear', 'invalid']) {
-    const narrow = flowImageOpsFromNarrowQuery(narrowResponse({ imageInterpolation }), resolveOk);
-    const full = collectFlowImagePaintOps({ kind: 'leaf', ops: [{
-      type: 'image', bbox: { x: 0, y: 0, width: 10, height: 10 },
-      mime: 'image/png', base64: 'AA==', imageInterpolation,
-    }] }, (op) => op.type === 'image');
-    const expected = imageInterpolation === 'invalid' ? undefined : imageInterpolation;
-    assert.equal(narrow?.[0].imageInterpolation, expected);
-    assert.equal(full[0].imageInterpolation, expected);
+    const images = flowImageOpsFromNarrowQuery(narrowResponse({ imageInterpolation }), resolveOk);
+    assert.equal(images?.[0].imageInterpolation, imageInterpolation === 'invalid' ? undefined : imageInterpolation);
   }
 });
 
@@ -62,23 +50,6 @@ test('좁은 질의 응답을 FlowImagePaintOp 로 옮긴다', () => {
   assert.equal(image.vertFlip, false);
   // 효과는 값으로 받아 studio 가 조립한다 — canvas 경로와 같은 문자열이어야 한다.
   assert.equal(image.filter, 'grayscale(100%) brightness(1.1000) contrast(0.9000)');
-});
-
-test('전체 트리 경로는 data URL 을, 좁은 질의 경로는 키별 URL 을 같은 필드에 담는다', () => {
-  const fromTree = collectFlowImagePaintOps(
-    {
-      kind: 'leaf',
-      ops: [
-        { type: 'image', bbox: { x: 1, y: 2, width: 3, height: 4 }, mime: 'image/png', base64: 'AA==' },
-      ],
-    },
-    (op) => op.type === 'image',
-  );
-  assert.equal(fromTree[0].src, 'data:image/png;base64,AA==');
-
-  const fromNarrow = flowImageOpsFromNarrowQuery(narrowResponse(), resolveOk);
-  assert.ok(fromNarrow);
-  assert.match(fromNarrow[0].src, /^blob:/);
 });
 
 test('cacheable 이 아니면 이 경로를 쓰지 않는다', () => {

@@ -21,7 +21,7 @@ pub(super) fn adjusted_wmf_picture_svg(
     brightness: i8,
     contrast: i8,
     grayscale: bool,
-) -> Option<Vec<u8>> {
+) -> Option<std::sync::Arc<[u8]>> {
     let brightness = brightness.clamp(-100, 100);
     let contrast = contrast.clamp(-100, 100);
     memoized(

@@ -79,6 +79,7 @@ pub(crate) fn layer_families<'a>(
 
 /// CSS와 인쇄 윤곽이 같은 글꼴을 사용하도록 낱글자 그리기용 스타일을 공유한다.
 /// 원본 스타일은 줄의 전진과 배치 계산에 그대로 사용한다.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn canvas_paint(style: &TextStyle, text: &str) -> Option<(TextStyle, String)> {
     let family = family(style, text)?;
     let mut paint_style = style.clone();

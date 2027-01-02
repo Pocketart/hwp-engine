@@ -6,25 +6,6 @@
 use crate::model::paragraph::Paragraph;
 use crate::renderer::watched::Body;
 
-/// 실제 현재 흐름에서 이미 무효가 된 자동 저장 경계를 조기 흡수도 공유한다.
-pub(in crate::renderer::typeset) fn stored_page_boundary_invalidated_at_current_flow(
-    st: &super::super::TypesetState,
-    paragraphs: &Body,
-    index: usize,
-    styles: &crate::renderer::style_resolver::ResolvedStyleSet,
-) -> bool {
-    stored_frame_prefix_consumed_before_page(st, paragraphs, index, styles)
-        || stored_page_boundary_invalidated_by_reflow(
-            st.profile,
-            st.col_count,
-            &st.current_items,
-            paragraphs,
-            index,
-            st.current_height,
-            st.layout.dpi,
-        )
-}
-
 /// A blank at an automatic reset may fit at the end of a shortened body frame.
 /// The blank still consumes its entire stored advance. The following paragraph
 /// keeps the new source page and enters it with its own stored origin.

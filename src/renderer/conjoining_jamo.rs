@@ -68,12 +68,6 @@ pub(crate) fn is_mark(c: char) -> bool {
     is_hangul_jungseong(c) || is_hangul_jongseong(c)
 }
 
-pub(crate) fn isolated_positions(chars: &[char]) -> Vec<bool> {
-    match isolated_positions_with_storage(chars, &crate::storage::Unbounded) {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
-}
 pub(crate) fn isolated_positions_with_storage<S: crate::storage::Storage>(
     chars: &[char],
     storage: &S,

@@ -1632,7 +1632,6 @@ impl HeightCursor {
             let untrimmed_y_offset = y_offset + self.trimmed_prev_spacing_before_px;
             let y_delta_hu =
                 ((untrimmed_y_offset - self.col_area_y) / self.dpi * 7200.0).round() as i32;
-            let lazy_base_corrected = prev_vpos_end - (y_delta_hu + trailing_ls_hu);
             // 누적 HWPX 좌표와 원본의 쪽 내부 좌표가 동일한 차이로
             // 이어지고 현재 흐름도 원본 시작점에 도착했다면, 빈 줄의
             // 후행 간격을 역산 기준에서 다시 빼지 않는다.
@@ -1645,7 +1644,9 @@ impl HeightCursor {
                 && vpos_continuous)
                 .then(|| {
                     let curr_para = paragraphs.get(item_para)?;
-                    if curr_para.stored_text_partition_is_dirty() || curr_para.cell_format_vpos_dirty {
+                    if curr_para.stored_text_partition_is_dirty()
+                        || curr_para.cell_format_vpos_dirty
+                    {
                         return None;
                     }
                     let curr_model = curr_para.line_segs.first()?;
@@ -1689,15 +1690,6 @@ impl HeightCursor {
                         // 측정/배치가 수용한 줄 상자 끝과 확정 원점이 모두 같은
                         // 간격을 증언할 때만 후행 bridge를 제거한다.
                         && rendered_spent_trailing;
-                    if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
-                        eprintln!(
-                            "VPOS_SOURCE_CONTINUOUS: pi={} prev_pi={} prev_snapshot={} curr_snapshot={} source_base={} plain_line_consumed={}",
-                            item_para, prev_pi,
-                            prev_para.source_line_seg_vertical_pos.is_some(),
-                            curr_para.source_line_seg_vertical_pos.is_some(),
-                            base, plain_line_consumed,
-                        );
-                    }
                     // A complete inline table can clear the active lazy/page
                     // base even though its physical end still agrees with the
                     // previously accepted column axis. In that case its
@@ -1775,12 +1767,6 @@ impl HeightCursor {
                 // 역산 무효(자리차지 표 등): 이전 개체 높이가 sequential y 에 이미
                 // 반영된 상태다. 여기서 vpos 보정을 적용하면 단 상단으로 되감겨
                 // 본문 표와 뒤따르는 미주가 겹친다.
-                if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
-                    eprintln!(
-                        "VPOS_CORR_SKIP: pi={} prev_pi={} y_in={:.2} prev_vpos_end={} lazy_base_corrected={} lazy_base={}",
-                        item_para, prev_pi, y_offset, prev_vpos_end, lazy_base_corrected, lazy_base,
-                    );
-                }
                 let compact_endnote_question_title = self.suppress_large_forward_jump
                     && self.starts_endnote(item_para)
                     && seg.line_spacing > 1000;
@@ -3010,34 +2996,6 @@ impl HeightCursor {
                 .map(|cap| end_y - cap > 8.0)
                 .unwrap_or(false)
             || compact_no_separator_large_title_tail_gap;
-        if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
-            if current_is_endnote_title {
-                eprintln!(
-                    "VPOS_NOTE_GAP pi={} gap_hu={} prev_content={:?} prev_flow={:?} gap_cap={:?} tall={} carries_gap={} title_regular={} title_upper={} page_mid={} page_default={}",
-                    item_para, self.endnote_between_notes_hu, measured_prev_content_bottom_y,
-                    self.prev_item_flow_line_bottom_y, bottom_new_note_gap_cap,
-                    follows_tall_inline_item, prev_line_carries_note_gap,
-                    compact_endnote_question_title_after_tall_regular_gap,
-                    compact_endnote_question_title_after_tall_upper_flow,
-                    compact_endnote_page_title_mid_stale_gap,
-                    compact_endnote_page_title_default_mid_gap,
-                );
-            }
-            let path = if is_page_path { "page" } else { "lazy" };
-            eprintln!(
-                "VPOS_CORR: path={} pi={} prev_pi={} prev_vpos={} prev_lh={} prev_ls={} vpos_end={} base={} col_y={:.17} y_in={:.17} end_y={:.17} result={:.17} stale_forward={} large_gap_body_stale={} current_title={} title_bottom={} page_tail={} single_tail={} zero_gap_title={} compact_new_note={} compact_stale_note_gap={} compact_tac_pic_gap={} compact_bottom_rewind={} compact_deep_backtrack={} compact_safe_backtrack={} applied={}",
-                path, item_para, prev_pi, seg.vertical_pos, seg.line_height, seg.line_spacing,
-                vpos_end, base, self.col_area_y, y_offset, end_y, result, stale_forward,
-                compact_endnote_large_gap_body_stale_forward, current_is_endnote_title, compact_endnote_title_bottom_backtrack,
-                compact_endnote_page_tail_backtrack,
-                compact_endnote_single_line_tail_backtrack,
-                compact_endnote_zero_gap_title_forward,
-                compact_endnote_new_note_jump, compact_endnote_stale_note_gap,
-                compact_endnote_tac_picture_gap, compact_endnote_bottom_rewind,
-                compact_endnote_deep_backtrack, compact_endnote_safe_vpos_backtrack,
-                (applied || compact_endnote_deep_backtrack || compact_endnote_safe_vpos_backtrack) && !stale_forward && !compact_endnote_new_note_jump && !compact_endnote_tac_picture_gap,
-            );
-        }
         let prev_is_multiline = prev_para.line_segs.len() > 1;
         let stored_gap_px = result - y_offset;
         // [Task #1256/#1261] 단일 줄 prev(빈 separator)로 끝나는 미주 제목 경계: y_offset 은
@@ -3150,12 +3108,6 @@ impl HeightCursor {
             self.shift_vpos_base_for_rendered_backtrack(result - y_offset);
             self.synthetic_forward_rejected_hu +=
                 ((result - y_offset) / self.dpi * 7200.0).round().max(0.0) as i32;
-            if crate::diagnostics::env::var("RHWP_VPOS_DEBUG").is_ok() {
-                eprintln!(
-                    "VPOS_SYNTH_FWD_SKIP: pi={} prev_pi={} y_in={:.2} result={:.2}",
-                    item_para, prev_pi, y_offset, result,
-                );
-            }
             return y_offset;
         }
         // [편집 세션] 전방 점프 목적지가 쪽 말미(하단 15%)면 낡은 저장 좌표다 —

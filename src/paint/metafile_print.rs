@@ -7,7 +7,6 @@ mod device_stroke;
 mod frame;
 pub(super) mod gray_mask;
 mod images;
-mod masks;
 mod metrics;
 #[cfg(any(feature = "native-skia", target_arch = "wasm32"))]
 mod replay;
@@ -84,8 +83,8 @@ pub(super) fn payload(
     } else {
         // ROP 마스크의 작은 조각은 사진 자원이 아니다. 원본 격자로 합성한
         // 결과에는 표식을 남겨 JPEG 전달로 다시 압축하지 않는다.
-        let pictures =
-            masks::flatten_bitmap_masks(&source.svg).unwrap_or_else(|| source.svg.as_ref().clone());
+        let pictures = super::metafile_masks::flatten_bitmap_masks(&source.svg)
+            .unwrap_or_else(|| source.svg.as_ref().clone());
         let pictures = images::prepare(&pictures, frame, viewport, catalogue)?;
         let outlines = text::prepare(&pictures, frame, source.preceding_polygon?, fonts)?;
         let outlines = if source.embedded_wmf_fallback {
@@ -108,7 +107,7 @@ pub(super) fn payload(
         data
     };
     Some(ResolvedImagePayload {
-        data,
+        data: data.into(),
         mime: "image/svg+xml",
         kind: ResolvedImageKind::OutputDevice,
         suppress_effects: false,

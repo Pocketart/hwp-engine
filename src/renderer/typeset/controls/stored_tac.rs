@@ -1095,15 +1095,6 @@ pub(super) fn prepare(
                     (valid && gap >= 0)
                         .then(|| content_end + hwpunit_to_px(gap, dpi) + spacing_delta)
                 });
-                // 저장 축과 실제 내용 하단이 갈리는 경계를 같은 진단에서 추적한다.
-                if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
-                    eprintln!(
-                        "DIAG_STORED_TAC pi={para_idx} current={} saved={} same_frame={same_frame} inherited={inherited_origin:?} previous={:?} page_base={:?} lazy_base={:?} anchor={} text_frame={:?}",
-                        page.current_height, saved_origin, page.previous_content_bottom,
-                        page.vpos_page_base, page.vpos_lazy_base, page.vpos_col_anchor,
-                        page.stored_text_column_frame,
-                    );
-                }
                 if !same_frame && inherited_origin.is_none() {
                     return None;
                 }
@@ -1156,13 +1147,6 @@ pub(super) fn prepare(
                         let residual = physical_height
                             - hwpunit_to_px(table.common.height as i32, dpi)
                             - caption_extent;
-                        if crate::diagnostics::env::var("RHWP_DIAG_FLOW").is_ok() {
-                            eprintln!(
-                                "DIAG_STORED_TAC_FIT pi={para_idx} control={} measured={} physical={} declared={} caption={} residual={}",
-                                line.control, m.total_height, physical_height,
-                                table.common.height, caption_extent, residual,
-                            );
-                        }
                         residual.abs() <= 0.5
                     })
             });

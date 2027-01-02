@@ -5,7 +5,7 @@ mod nested_row_trims;
 mod row_band;
 mod tail_alignment;
 
-use super::super::composer::{compose_paragraph, ComposedParagraph};
+use super::super::composer::ComposedParagraph;
 use super::super::float_placement::{
     is_para_topbottom_float, native_hwp5_stored_reset_fragment_paint_geometry,
     topbottom_flow_vertical_offset_hu,
@@ -31,7 +31,7 @@ use super::table_layout::{
     native_terminal_child_host_line_spacing, translate_render_subtree_y, unwrapped_table_cell_ctx,
     NestedTableSplit, StoredNestedHostFlow, INLINE_WRAP_WIDTH_EPSILON_PX,
 };
-use super::text_measurement::{estimate_text_width, resolved_to_text_style};
+use super::text_measurement::estimate_text_width;
 use super::{
     repeats_native_empty_host_rowbreak_fragment_margin, CellContext, CellPathEntry, LayoutEngine,
 };
@@ -39,7 +39,7 @@ use crate::model::bin_data::BinDataContent;
 use crate::model::control::Control;
 use crate::model::paragraph::Paragraph;
 use crate::model::shape::{CaptionDirection, CommonObjAttr, HorzRelTo};
-use crate::model::style::{Alignment, BorderLine, BorderLineType};
+use crate::model::style::{Alignment, BorderLineType};
 use crate::model::table::{Cell, Table};
 use crate::renderer::float_placement::native_multirow_internal_reset_rowbreak_anchor_advance_hu;
 
@@ -2953,36 +2953,6 @@ impl LayoutEngine {
                 })
                 .unwrap_or(text_y_start);
 
-            super::table_layout::unit_diagnostics::trace_alignment(
-                cell,
-                (cell_y, text_y_start),
-                (
-                    cell_h,
-                    pad_top + pad_bottom,
-                    total_content_height,
-                    centered_content_height,
-                ),
-                effective_align,
-                &[
-                    ("mixed_declared", mixed_opening_frame.is_some()),
-                    ("declared_opening", declared_opening_frame_owns_alignment),
-                    ("atomic_opening", atomic_opening_frame_owns_alignment),
-                    ("atomic_suffix", atomic_suffix_content_height.is_some()),
-                    ("frame", frame_owns_alignment),
-                    ("ordinary", ordinary_source_frame_owns_alignment),
-                    ("opening", align_saved_opening_frame),
-                    ("closing", closing_source_frame_owns_alignment),
-                    ("full_width", full_width_row_frame_owns_alignment),
-                    ("restart_span", original_restart_span_owns_alignment),
-                    ("complete_suffix", complete_suffix_frame),
-                    ("reflow_content", reflow_content_height.is_some()),
-                    ("stored_page_content", stored_page_content_height.is_some()),
-                    ("stored_mixed", stored_mixed_opening_frame.is_some()),
-                    ("cut_frame", cut_frame_owns_alignment),
-                ],
-                cut_units,
-            );
-
             // 세로쓰기 셀: 별도 레이아웃 경로 (가로 레이아웃 루프 대신)
             if cell.text_direction != 0 {
                 // [#4149] 프로브가 세로쓰기 셀을 대상으로 삼는 일은 게이트로 막지만,
@@ -3658,26 +3628,6 @@ impl LayoutEngine {
                 }
 
                 let stored_host_flow_entry = para_y;
-                // [#3637 진단] 조각 셀에서 실제로 배치되는 문단과 그 y. 컷 범위 밖
-                // 문단이 예외 경로(중첩 표 보유 등)로 새는지 직접 본다. 동작 불변.
-                if crate::diagnostics::env::var("RHWP_DIAG_CELLPARA").is_ok() {
-                    eprintln!(
-                        "DIAG_CELLPARA pi={} cell=({},{}) cp={} lines={}..{} cut={:?} nested={:?} mixed={} nonline={} para_y={:.1} cell_bot={:.1} owned_before={:?}",
-                        para_index,
-                        cell.row,
-                        cell.col,
-                        cp_idx,
-                        start_line,
-                        end_line,
-                        cut_units,
-                        nested_cut_rows,
-                        mixed_nested_split.is_some(),
-                        visible_non_inline_controls,
-                        para_y,
-                        cell_content_bottom(cell_y, cell_h, pad_bottom),
-                        stored_linear_spacing_before,
-                    );
-                }
                 let cell_context = if let Some(context) = enclosing_cell_ctx {
                     let mut context = context.clone();
                     if let Some(last) = context.path.last_mut() {
@@ -3700,8 +3650,6 @@ impl LayoutEngine {
                 };
                 let cell_context_opt = Some(cell_context.clone());
 
-                // 인라인 이미지가 있는 문단: compose 전 위치를 저장
-                let paragraph_has_preceding_content = has_preceding_text;
                 if start_line < end_line {
                     if let Some(frame) = &stored_picture_cut_frame {
                         if let Some(line) = para.line_segs.get(start_line) {
@@ -4009,7 +3957,6 @@ impl LayoutEngine {
                         Some(para),
                         Some(bin_data_content),
                         wrap_anchor.as_ref(),
-                        false,
                         false,
                         (picture_closing_line.is_some()
                             || crate::renderer::cell_paragraph_spacing::nested_closing_line_fills_frame(
@@ -6451,9 +6398,6 @@ cell_y + pad_top + match cell.vertical_align {
                                         })
                                         .map(|split| split.flow_height)
                                         .unwrap_or(table_h_rendered);
-                                    if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                                        eprintln!("DIAG_SCAN INLINE_SLOT parent_pi={} cp={cp_idx} ctrl={ctrl_idx} tac={} table_only={table_host_line_only_fragment} empty_runs={all_runs_empty} alignment={para_alignment:?} recursive={} line={} line_widths={tac_line_widths:?} prepared_x={empty_tac_x:.3} area_x={:.3} area_w={:.3} nested_w={nested_w:.3} painted={:?}", cell_context.parent_para_index, nested_table.common.treat_as_char, split_info.as_ref().is_some_and(|split| split.recursive_cut.is_some()), empty_tac_current_line, ctrl_area.x, ctrl_area.width, cell_node.children.get(first_new_child).map(|child| child.bbox));
-                                    }
                                     if empty_inline_table {
                                         empty_tac_x += nested_w
                                             + hwpunit_to_px(
@@ -6892,9 +6836,6 @@ cell_y + pad_top + match cell.vertical_align {
                     // 행 컷이 수용한 같은 문단 유닛의 끝을 다음 흐름으로 전달한다.
                     // 자식의 반환 높이는 부모 종료 줄이나 예약 간격을 소유하지 않는다.
                     para_y = stored_host_flow_entry + height;
-                    if crate::diagnostics::env::var_os("RHWP_DIAG_SCAN").is_some() {
-                        eprintln!("DIAG_STORED_NESTED_HOST_FLOW cp={cp_idx} entry={stored_host_flow_entry:.6} height={height:.6} end={para_y:.6}");
-                    }
                 }
             }
             // [#8686] 조각 내용은 흐름을 전진시키지 않은 자리차지 표의 띠 끝까지다.
@@ -8704,9 +8645,6 @@ cell_y + pad_top + match cell.vertical_align {
             }
         }
 
-        if crate::diagnostics::env::var_os("RHWP_DIAG_NESTED_FRAME").is_some() {
-            eprintln!("NESTED_FRAME rows={} cols={} range={:?} start={:?} end={:?} block={} start_block={} measured={} resolved={:?} actual={:?} start_override={:?} end_override={:?}", table.row_count, table.col_count, start_row..end_row, start_cut, end_cut, is_block_split, start_cut_is_block, measured_table.is_some(), resolved_row_heights, row_heights, start_row_height_override, end_row_height_override);
-        }
         // ── 3. 누적 위치 계산 ──
         let mut col_x = vec![cell_spacing; col_count + 1];
         for i in 0..col_count {
@@ -9474,13 +9412,6 @@ cell_y + pad_top + match cell.vertical_align {
                     *last_edge -= fold;
                 }
                 table_node.bbox.height -= fold;
-                // [#6976 진단] 접은 조각과 두 상한. 동작 불변.
-                if crate::diagnostics::env::var("RHWP_DIAG_FOLD").is_ok() {
-                    eprintln!(
-                        "DIAG_FOLD pi={} rows={}..{} trail={:.2} slack={:.2} fold={:.2}",
-                        para_index, start_row, end_row, trail, fold_slack, fold
-                    );
-                }
             }
         }
 
@@ -10133,25 +10064,6 @@ cell_y + pad_top + match cell.vertical_align {
             // Left/Right 캡션은 표 높이에 영향 없음
             0.0
         };
-        // [#3637 진단] 조각 렌더 높이 vs 페이지네이터 컷 예산. 동작 불변.
-        // TABLE_SPLIT_RESULT 의 consumed 와 짝지어 보면 두 공간의 발산이 보인다.
-        if crate::diagnostics::env::var("RHWP_DIAG_FRAG").is_ok() {
-            eprintln!(
-                "DIAG_FRAG pi={} ci={} rows={}..{} cont={} blk={} start_cut={:?} end_cut={:?} y_start={:.1} tbl_h={:.1} logical_delta={:.1} cap={:.1}",
-                para_index,
-                control_index,
-                start_row,
-                end_row,
-                is_continuation,
-                is_block_split,
-                start_cut,
-                end_cut,
-                y_start,
-                partial_table_height,
-                stored_reset_logical_height_delta,
-                caption_total,
-            );
-        }
         // 후속 흐름을 이동하거나 PageItem 소유를 바꾸지 않는다. Stage 120은 그리는 프레임과 클립만 바꾼다.
         // 쪽 나누기는 원래 구성한 컷 높이를 소비했다.
         let caption_outer_bottom =

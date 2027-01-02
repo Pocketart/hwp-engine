@@ -51,7 +51,7 @@ const PICTURES: usize = 2;
 
 #[derive(Debug, PartialEq)]
 struct Pic {
-    data: Option<Vec<u8>>,
+    data: Option<std::sync::Arc<[u8]>>,
     dim: Option<(u32, u32)>,
     crop: Option<(i32, i32, i32, i32)>,
     opacity: f64,

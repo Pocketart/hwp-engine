@@ -423,11 +423,11 @@ test('CanvasView는 원본 논리 크기를 유지하며 공통 Print 종이 표
     const contentRenderer = Object.create(PageRenderer.prototype) as Record<string, any>;
     Object.assign(contentRenderer, {
       layerSummaryCache: new Map(),
-      wasm: { getPageOverlayImages: () => {
+      wasm: { getPagePlaneSummary: () => {
         if (!summaryAvailable) throw new Error('메타데이터 확인 불가');
         return JSON.stringify({ hasBehind: false, hasFront: false,
           imageCount: rasterContent ? 1 : 0, rawSvgCount, pageBackgroundComplex: backgroundComplex });
-      }, getPageLayerTree: () => JSON.stringify({ root: null }) },
+      } },
     });
     view.pageRenderer = { getRenderProfile: () => profile,
       hasRasterContent: (page: number) => contentRenderer.hasRasterContent(page), cancelAll() {} };

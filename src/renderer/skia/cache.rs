@@ -191,13 +191,13 @@ pub(super) fn inline_resource_estimate(node: &LayerNode, scale: f32) -> usize {
                             resolved,
                         } => resolved
                             .as_ref()
-                            .map(|resolved| resolved.data.as_slice())
+                            .map(|resolved| &resolved.data[..])
                             .or(image.data.as_deref())
                             .map(|data| (*bbox, data)),
                         PaintOp::PageBackground { bbox, background } => background
                             .image
                             .as_ref()
-                            .map(|image| (*bbox, image.data.as_slice())),
+                            .map(|image| (*bbox, &image.data[..])),
                         PaintOp::RawSvg { bbox, raw } => Some((*bbox, raw.svg.as_bytes())),
                         _ => None,
                     };

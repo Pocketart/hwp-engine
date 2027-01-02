@@ -1,7 +1,7 @@
 //! Keep the tree of a page when a letter changes one plain line of its body.
 
 use super::{
-    page_bytes, Arc, BoundingBox, FocusedPageTreePatch, PageRenderTree, RenderNode, RenderNodeType,
+    page_cost, Arc, BoundingBox, FocusedPageTreePatch, PageRenderTree, RenderNode, RenderNodeType,
     FOCUSED_PAGE_REPAINT_PAD,
 };
 use crate::document_core::DocumentCore;
@@ -89,10 +89,10 @@ impl DocumentCore {
                     rect.height + FOCUSED_PAGE_REPAINT_PAD * 2.0,
                 ),
             });
-        let bytes = page_bytes(&tree);
+        let cost = page_cost(&tree);
         self.page_tree_cache
             .borrow_mut()
-            .insert(page as usize, tree, bytes);
+            .insert(page as usize, tree, cost);
         part
     }
 }

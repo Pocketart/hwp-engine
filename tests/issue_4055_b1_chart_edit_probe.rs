@@ -28,6 +28,15 @@
 //! 따라서 트레일러를 찾아 그 **직전 8바이트**를 읽으면 값이고, 그 위치가 곧
 //! in-place 패치 대상 오프셋이다.
 
+// Each test uses only a part of the shared helpers and of the engine files that it includes.
+#![allow(
+    dead_code,
+    unused_imports,
+    unused_variables,
+    unused_mut,
+    unused_assignments
+)]
+
 #[path = "support/issue_4055_chart_probe.rs"]
 mod chart_probe_support;
 

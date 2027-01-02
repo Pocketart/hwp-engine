@@ -3,9 +3,7 @@
 use rhwp::model::control::Control;
 use serde_json::{json, Value};
 
-use super::envelope::{
-    envelope, load_core, parse_one_file, print_json, write_stdout, EXIT_OK, EXIT_RUNTIME,
-};
+use super::envelope::{envelope, load_core, parse_one_file, print_json, write_stdout};
 
 fn walk_kind(
     doc: &rhwp::model::document::Document,

@@ -2,8 +2,8 @@
 use crate::model::paragraph::LineSeg;
 use crate::renderer::typeset::{
     column_def_design_spacing_px, hwpunit_to_px, paper_overlay_object_bottom_abs_px,
-    ColumnBreakType, Control, PageDef, PageItem, PageLayoutInfo, Paragraph, ResolvedStyleSet,
-    TypesetEngine, TypesetState,
+    ColumnBreakType, Control, PageDef, PageItem, PageLayoutInfo, ResolvedStyleSet, TypesetEngine,
+    TypesetState,
 };
 use crate::renderer::watched::Body;
 impl TypesetEngine {

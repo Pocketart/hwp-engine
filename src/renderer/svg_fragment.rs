@@ -126,6 +126,7 @@ pub(crate) fn is_svg_prefix(data: &[u8]) -> bool {
 
 /// Keep chart strokes and text in the page's integer raster window. This avoids
 /// rendering a fractional object-sized image and resampling it onto the page.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn chart_print_window(
     fragment: &str,
     x: f64,
@@ -155,6 +156,7 @@ pub(crate) fn chart_print_window(
 /// stroke belongs to the chart object and stays at its stored page coordinates,
 /// including where the object meets the body clip. Keep vertical page positions
 /// of the bands intact.
+#[cfg(any(target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn wrap_chart_print_fragment(
     fragment: &str,
     x: f64,
@@ -180,6 +182,7 @@ pub(crate) fn wrap_chart_print_fragment(
 /// 이므로, 외부 `<svg>` 의 viewBox 를 bbox 에 맞추고 width/height 도 bbox 크기로
 /// 설정하면, 나중에 canvas `drawImage(img, bbox.x, bbox.y, bbox.w, bbox.h)` 로
 /// 그릴 때 정확히 원본 좌표 위치에 렌더된다.
+#[cfg(any(test, target_arch = "wasm32", feature = "native-skia"))]
 pub(crate) fn wrap_svg_fragment(fragment: &str, x: f64, y: f64, w: f64, h: f64) -> String {
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" \

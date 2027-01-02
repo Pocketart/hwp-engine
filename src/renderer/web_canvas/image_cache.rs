@@ -11,13 +11,15 @@ pub(super) type Key = [u8; 32];
 pub(super) struct Source<'a> {
     bytes: &'a [u8],
     key: OnceCell<Key>,
+    digest: fn(&[u8]) -> Key,
 }
 
 impl<'a> Source<'a> {
-    pub(super) fn new(bytes: &'a [u8]) -> Self {
+    pub(super) fn new(bytes: &'a [u8], digest: fn(&[u8]) -> Key) -> Self {
         Self {
             bytes,
             key: OnceCell::new(),
+            digest,
         }
     }
 
@@ -26,9 +28,7 @@ impl<'a> Source<'a> {
     }
 
     pub(super) fn key(&self) -> Key {
-        *self
-            .key
-            .get_or_init(|| *blake3::hash(self.bytes).as_bytes())
+        *self.key.get_or_init(|| (self.digest)(self.bytes))
     }
 }
 

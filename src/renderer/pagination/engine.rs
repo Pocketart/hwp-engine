@@ -7,7 +7,7 @@ use crate::model::header_footer::HeaderFooterApply;
 use crate::model::page::{ColumnDef, PageDef};
 use crate::model::paragraph::{ColumnBreakType, LineSeg, Paragraph};
 use crate::model::shape::CaptionDirection;
-use crate::renderer::height_measurer::{HeightMeasurer, MeasuredSection};
+use crate::renderer::height_measurer::MeasuredSection;
 use crate::renderer::page_layout::PageLayoutInfo;
 
 fn para_has_visible_text(para: &Paragraph) -> bool {
@@ -319,33 +319,6 @@ impl Paginator {
         )
     }
 
-    pub(crate) fn paginate_with_measured_profile(
-        &self,
-        paragraphs: &[Paragraph],
-        measured: &MeasuredSection,
-        page_def: &PageDef,
-        column_def: &ColumnDef,
-        section_index: usize,
-        para_styles: &[crate::renderer::style_resolver::ResolvedParaStyle],
-        opts: PaginationOpts,
-        profile: crate::model::provenance::LayoutCompatibilityProfile,
-    ) -> PaginationResult {
-        match self.paginate_with_measured_profile_with_storage(
-            paragraphs,
-            measured,
-            page_def,
-            column_def,
-            section_index,
-            para_styles,
-            opts,
-            profile,
-            &crate::storage::Unbounded,
-        ) {
-            Ok(v) => v,
-            Err(never) => match never {},
-        }
-    }
-
     pub(crate) fn paginate_with_measured_profile_with_storage<S: crate::storage::Storage>(
         &self,
         paragraphs: &[Paragraph],
@@ -390,7 +363,6 @@ impl Paginator {
         let source_uses_inline_field_reset = source_context.source_uses_inline_field_reset;
         let hwp3_converted_missing_lineseg = source_context.hwp3_converted_missing_lineseg;
         let saved_vertical_ladder = source_context.saved_vertical_ladder;
-        let stored_geometry_policy = source_context.stored_geometry_policy;
         // [Task #1007] 페이지 본문 영역 높이 (HWPUNIT) — variant cross-paragraph
         // vpos reset 감지 THRESHOLD 계산용.
         let body_height_hu_for_variant = if is_hwp3_variant {
@@ -408,9 +380,6 @@ impl Paginator {
         let layout =
             PageLayoutInfo::from_page_def_with_storage(page_def, column_def, self.dpi, storage)?;
         let tac_seg_width_fallback_hu = layout.column_width_hu();
-        let measurer = HeightMeasurer::new(self.dpi)
-            .with_hwp3_variant(is_hwp3_variant)
-            .with_stored_geometry_policy(stored_geometry_policy);
 
         // 머리말/꼬리말/쪽 번호 위치/새 번호 지정 컨트롤 수집
         let (hf_entries, page_number_pos) =
@@ -1083,7 +1052,6 @@ impl Paginator {
                     para_height,
                     base_available_height,
                     respect_vpos_reset,
-                    is_hwp3_variant,
                     source_uses_inline_field_reset,
                     hwp3_converted_missing_lineseg,
                     storage,
@@ -1100,11 +1068,8 @@ impl Paginator {
                 para_idx,
                 para,
                 measured,
-                &measurer,
                 para_height,
-                para_height_for_fit,
                 base_available_height,
-                page_def,
                 height_before_controls,
                 tac_seg_width_fallback_hu,
                 storage,
@@ -1427,7 +1392,6 @@ impl Paginator {
         para_height: f64,
         base_available_height: f64,
         respect_vpos_reset: bool,
-        is_hwp3_variant: bool,
         source_uses_inline_field_reset: bool,
         hwp3_converted_missing_lineseg: bool,
         storage: &S,
@@ -1946,11 +1910,8 @@ impl Paginator {
         para_idx: usize,
         para: &Paragraph,
         measured: &MeasuredSection,
-        measurer: &HeightMeasurer,
         para_height: f64,
-        para_height_for_fit: f64,
         base_available_height: f64,
-        page_def: &PageDef,
         para_start_height: f64,
         tac_seg_width_fallback_hu: i32,
         storage: &S,
@@ -2036,9 +1997,7 @@ impl Paginator {
                         ctrl_idx,
                         para,
                         measured,
-                        measurer,
                         para_height,
-                        para_height_for_fit,
                         base_available_height,
                         para_start_height,
                         storage,
@@ -2177,9 +2136,7 @@ impl Paginator {
         ctrl_idx: usize,
         para: &Paragraph,
         measured: &MeasuredSection,
-        measurer: &HeightMeasurer,
         para_height: f64,
-        para_height_for_fit: f64,
         base_available_height: f64,
         para_start_height: f64,
         storage: &S,
@@ -2424,8 +2381,6 @@ impl Paginator {
                 measured,
                 table,
                 table_total_height,
-                para_height,
-                para_height_for_fit,
                 is_tac_table,
                 para_start_height,
                 effective_height,
@@ -2445,8 +2400,6 @@ impl Paginator {
                 measured,
                 table,
                 table_total_height,
-                para_height,
-                para_height_for_fit,
                 is_tac_table,
                 para_start_height,
                 effective_height,
@@ -2461,7 +2414,6 @@ impl Paginator {
                 ctrl_idx,
                 para,
                 measured,
-                measurer,
                 mt,
                 table,
                 table_available_height,
@@ -2518,8 +2470,6 @@ impl Paginator {
         measured: &MeasuredSection,
         table: &crate::model::table::Table,
         table_total_height: f64,
-        para_height: f64,
-        para_height_for_fit: f64,
         is_tac_table: bool,
         para_start_height: f64,
         effective_height: f64,
@@ -2693,7 +2643,6 @@ impl Paginator {
         ctrl_idx: usize,
         para: &Paragraph,
         measured: &MeasuredSection,
-        measurer: &HeightMeasurer,
         mt: &crate::renderer::height_measurer::MeasuredTable,
         table: &crate::model::table::Table,
         table_available_height: f64,
@@ -2894,7 +2843,7 @@ impl Paginator {
             };
 
             // 현재 페이지에 들어갈 행 범위 결정
-            let mut end_row = cursor_row;
+            let mut end_row;
             let mut split_end_limit: f64 = 0.0;
 
             {
@@ -3171,23 +3120,6 @@ impl Paginator {
         let mut active_hf = crate::renderer::pagination::ActiveHeaderFooter::default();
         // 머리말/꼬리말은 정의된 문단이 등장하는 페이지부터 적용
         // (전체 스캔 초기 등록 제거 — 각 페이지의 범위 내 머리말만 누적)
-        // 각 페이지의 다음 페이지 첫 문단 인덱스 사전 계산 (borrow 충돌 방지)
-        let next_page_first_paras: Vec<usize> = storage.collect((0..pages.len()).map(|i| {
-            pages
-                .get(i + 1)
-                .and_then(|p| p.column_contents.first())
-                .and_then(|cc| {
-                    cc.items.iter().find_map(|item| match item {
-                        PageItem::FullParagraph { para_index } => Some(*para_index),
-                        PageItem::PartialParagraph { para_index, .. } => Some(*para_index),
-                        PageItem::Table { para_index, .. } => Some(*para_index),
-                        PageItem::PartialTable { para_index, .. } => Some(*para_index),
-                        PageItem::Shape { para_index, .. } => Some(*para_index),
-                        PageItem::EndnoteSeparator { .. } => None,
-                    })
-                })
-                .unwrap_or(usize::MAX)
-        }))?;
         let carried_hosts = crate::renderer::pagination::header_footer_carried_hosts_with_storage(
             pages, paragraphs, storage,
         )?;
@@ -3240,26 +3172,6 @@ impl Paginator {
         }
 
         Ok(())
-    }
-
-    /// 문단 인덱스가 해당 페이지에 속하는지 확인
-    fn para_in_page(page: &PageContent, para_idx: usize) -> bool {
-        for col in &page.column_contents {
-            for item in &col.items {
-                let pi = match item {
-                    PageItem::FullParagraph { para_index } => *para_index,
-                    PageItem::PartialParagraph { para_index, .. } => *para_index,
-                    PageItem::Table { para_index, .. } => *para_index,
-                    PageItem::PartialTable { para_index, .. } => *para_index,
-                    PageItem::Shape { para_index, .. } => *para_index,
-                    PageItem::EndnoteSeparator { .. } => continue,
-                };
-                if pi == para_idx {
-                    return true;
-                }
-            }
-        }
-        false
     }
 
     /// Decode the signed offset before both comparisons and height arithmetic.

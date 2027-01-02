@@ -3370,6 +3370,7 @@ impl NumberingState {
         restart: Option<crate::model::paragraph::NumberingRestart>,
     ) -> [u32; crate::model::style::NUMBERING_LEVELS] {
         use crate::model::paragraph::NumberingRestart;
+        crate::diagnostics::perf_counters::record_number_counted();
         let level = (level as usize).min(crate::model::style::NUMBERING_LEVELS - 1);
 
         if self.current_id != Some(numbering_id) {
@@ -5909,13 +5910,6 @@ impl LayoutEngine {
         if let Some(owner) = image_owner(node, para_index, control_index) {
             offset_frame(node, owner, dy);
         }
-    }
-
-    /// 번호 카운터를 진행시킨다 (이전 페이지 문단의 번호 재계산용).
-    pub fn advance_numbering(&self, numbering_id: u16, level: u8) {
-        self.numbering_state
-            .borrow_mut()
-            .advance(numbering_id, level, None);
     }
 
     /// 잘림 보기 여부를 설정한다.
@@ -13916,24 +13910,6 @@ impl LayoutEngine {
                             .map(|c| c.para_style_id as usize)
                             .unwrap_or(para.para_shape_id as usize);
                         if let Some(para_style) = styles.para_styles.get(para_style_id) {
-                            // 번호 카운터 전진 (후속 문단의 번호 연속성 유지)
-                            // Bullet은 카운터를 사용하지 않으므로 제외
-                            if para_style.head_type == HeadType::Outline
-                                || para_style.head_type == HeadType::Number
-                            {
-                                let nid = resolve_numbering_id(
-                                    para_style.head_type,
-                                    para_style.numbering_id,
-                                    outline_numbering_id,
-                                );
-                                if nid > 0 {
-                                    self.numbering_state.borrow_mut().advance(
-                                        nid,
-                                        para_style.para_level,
-                                        para.numbering_restart,
-                                    );
-                                }
-                            }
                             if para_style.spacing_before > 0.0 {
                                 y_offset += para_style.spacing_before;
                             }

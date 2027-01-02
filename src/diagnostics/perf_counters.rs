@@ -39,6 +39,8 @@ thread_local! {
     static THREAD_BODY_PARAGRAPHS_COMPOSED: Cell<u64> = const { Cell::new(0) };
     static THREAD_CELL_PARAGRAPHS_FILLED: Cell<u64> = const { Cell::new(0) };
     static THREAD_STYLES_RESOLVED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_NUMBERS_COUNTED: Cell<u64> = const { Cell::new(0) };
+    static THREAD_PARAGRAPHS_JOINED_WITH_ENDNOTES: Cell<u64> = const { Cell::new(0) };
     static THREAD_LETTERS_MEASURED: Cell<u64> = const { Cell::new(0) };
     static THREAD_TABLE_PARTS_EXAMINED: Cell<u64> = const { Cell::new(0) };
     static THREAD_PAGE_TREE_LINES_REPLACED: Cell<u64> = const { Cell::new(0) };
@@ -289,6 +291,25 @@ pub fn thread_styles_resolved() -> u64 {
 
 pub(crate) fn record_styles_resolved() {
     THREAD_STYLES_RESOLVED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Numbered paragraphs that this thread counted to find their numbers.
+pub fn thread_numbers_counted() -> u64 {
+    THREAD_NUMBERS_COUNTED.with(Cell::get)
+}
+
+pub(crate) fn record_number_counted() {
+    THREAD_NUMBERS_COUNTED.with(|count| count.set(count.get().saturating_add(1)));
+}
+
+/// Paragraphs that this thread copied to put the endnotes of a section behind its body.
+pub fn thread_paragraphs_joined_with_endnotes() -> u64 {
+    THREAD_PARAGRAPHS_JOINED_WITH_ENDNOTES.with(Cell::get)
+}
+
+pub(crate) fn record_paragraphs_joined_with_endnotes(paragraphs: usize) {
+    THREAD_PARAGRAPHS_JOINED_WITH_ENDNOTES
+        .with(|count| count.set(count.get().saturating_add(paragraphs as u64)));
 }
 
 /// Letters that this thread measured to break lines. A letter with a known width is not counted.

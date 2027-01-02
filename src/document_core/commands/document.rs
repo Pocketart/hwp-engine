@@ -597,6 +597,7 @@ impl DocumentCore {
             viewport_layout: None,
             page_generations: Default::default(),
             page_tree_cache: RefCell::new(PageCache::new(PAGE_TREE_BUDGET)),
+            with_endnotes: RefCell::new(None),
             print_page_tree_cache: RefCell::new(None),
             header_footer_preview_tree_cache: RefCell::new(None),
             layer_tree_json_cache: RefCell::new(PageCache::new(LAYER_JSON_BUDGET)),

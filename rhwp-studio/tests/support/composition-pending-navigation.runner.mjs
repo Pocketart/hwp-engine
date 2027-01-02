@@ -109,9 +109,9 @@ function createHandler(mode = 'body') {
   return { handler, cursor, calls };
 }
 
-function commitWithKey(state, code, modifiers = {}, { earlyKeyup = false, forwarded = true, handled = true } = {}) {
+function commitWithKey(state, code, modifiers = {}, { earlyKeyup = false, forwarded = true, handled = true, mac = false } = {}) {
   state.handler.onKeyDown({
-    key: 'Process', code, keyCode: 229, isComposing: true,
+    key: 'Process', code, keyCode: 229, isComposing: true, timeStamp: 1000,
     shiftKey: false, ctrlKey: false, metaKey: false, altKey: false,
     preventDefault() {}, ...modifiers,
   });
@@ -133,7 +133,8 @@ function commitWithKey(state, code, modifiers = {}, { earlyKeyup = false, forwar
   });
   const replayed = snapshot();
   let prevented = false;
-  // Linux fcitx의 같은 물리 키가 compositionend 뒤 일반 keydown으로 다시 전달된다.
+  // fcitx sends the same key again as a normal keydown. Chrome on a Mac sends a keyup of the same time before it.
+  if (mac) state.handler._imeNavigationGuard.release({ code, timeStamp: 1000 });
   state.handler.onKeyDown({
     key: code, code, keyCode: 37, isComposing: false, repeat: false,
     shiftKey: false, ctrlKey: false, metaKey: false, altKey: false,
@@ -256,20 +257,29 @@ for (const mode of ['body', 'header', 'footnote']) {
   }
 }
 
-// 조합을 확정하는 Enter는 추가 문단을 만들지 않고 pagination barrier만 유지한다.
-{
+// On a Mac, one Tab and one arrow key do their work one time.
+for (const key of ['ArrowLeft', 'Tab']) {
   const state = createHandler();
-  commitWithKey(state, 'Enter');
+  commitWithKey(state, key, {}, { mac: true });
+  if (key === 'ArrowLeft') assert.equal(state.cursor.getPosition().charOffset, 41);
+  else assert.equal(state.calls.commands.filter(operation => operation.kind === 'command').length, 1);
+}
+
+// The end of the composition makes no paragraph. If the browser sends Return again, this event makes one.
+for (const mac of [false, true]) {
+  const state = createHandler();
+  commitWithKey(state, 'Enter', {}, { forwarded: false });
   assert.deepEqual(state.cursor.getPosition(), BODY_POSITION);
   assert.equal(state.calls.commands.filter(operation => operation.kind === 'command').length, 0);
   assert.equal(state.calls.barriers.length, 1);
+  if (mac) state.handler._imeNavigationGuard.release({ code: 'Enter', timeStamp: 1000 });
   state.handler.onKeyDown({
     key: 'Enter', code: 'Enter', keyCode: 13, isComposing: false,
     shiftKey: false, ctrlKey: false, metaKey: false, altKey: false,
     preventDefault() {},
   });
   const commands = state.calls.commands.filter(operation => operation.kind === 'command');
-  assert.equal(commands.length, 1, 'keyup 뒤 다음 Enter는 일반 줄바꿈을 실행한다');
+  assert.equal(commands.length, 1, 'one Return makes one paragraph');
   assert.equal(commands[0].command.constructor.name, 'SplitParagraphCommand');
 }
 

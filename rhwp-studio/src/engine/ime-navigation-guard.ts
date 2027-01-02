@@ -1,14 +1,17 @@
 import type { NavigationKeyInput } from './navigation-keymap';
 
 type KeyInput = NavigationKeyInput & { isComposing?: boolean; keyCode?: number; repeat?: boolean };
+type TimedKey = Pick<NavigationKeyInput, 'code' | 'key'> & { timeStamp?: number };
 
 /** One physical IME navigation key can be forwarded again after compositionend. */
 export class ImeNavigationGuard {
   private held: NavigationKeyInput | null = null;
   private replayed = false;
+  private time?: number;
 
-  queue(input: NavigationKeyInput): void {
+  queue(input: NavigationKeyInput, time?: number): void {
     this.held = { ...input };
+    this.time = time;
     this.replayed = false;
   }
 
@@ -29,12 +32,16 @@ export class ImeNavigationGuard {
       && input.altKey === held.altKey;
   }
 
-  release(input: Pick<NavigationKeyInput, 'code' | 'key'>): void {
+  release(input: TimedKey): void {
+    // Chrome on a Mac makes three events of one key: a keydown for the input method, a keyup after the syllable, and then the
+    // real keydown. All three have the same time. The person still holds the key, so the real keydown is not a new one.
+    if (this.replayed && this.time !== undefined && input.timeStamp === this.time) return;
     if (this.held && (input.code || input.key) === (this.held.code || this.held.key)) this.reset();
   }
 
   reset(): void {
     this.held = null;
+    this.time = undefined;
     this.replayed = false;
   }
 }

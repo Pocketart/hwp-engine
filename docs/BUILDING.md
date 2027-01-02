@@ -182,11 +182,11 @@ count if its real speed is more than 5 percent lower.
 
 The complete case uses one browser, and nothing else can work on the computer. Each part waits until the other programs use less than half a
 processor for ten seconds. If they use more while the part runs, the case measures the part again. The programs take turns with each
-part. It needs about 30 minutes for each program.
+part. It needs about 20 minutes for each program. The checks of the saved files come after the last part, and the computer can be busy then.
 
 `WORK_KEEP=FOLDER` keeps the result of each part, and the next run does not measure it again. With `WORK_MINUTES`, the run ends before a part
 that needs more time, and its exit code is 3. Run the same command again until the exit code is 0. Then add `--save` one time, to write the
-results, the tables and the charts.
+results, the tables and the charts. To measure one part of one program again, delete its file in the folder, and run the command again.
 
 **One edit at a time**: `edits` measures each type of edit: letters, Return, tables, pictures, pastes, undo, and the same 14 formats.
 It uses the engine without a browser. It also makes random edits, and compares the pages with a full layout. `check` writes one line

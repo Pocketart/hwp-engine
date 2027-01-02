@@ -938,27 +938,27 @@ const photoTable = (file, before) => async (c) => {
 
 const AUTOSAVE = { autosave: { recoveryEnabled: true, recoveryIntervalMinutes: 1, idleSaveEnabled: false, idleDelaySeconds: 10 } }
 /**
- * `seconds` is about how long the full part needs at the normal speed, and `slow` how long the short part needs with the slow
- * processor. `quick` is a part of the quick case, and it also runs with the slow processor. `small` always does the quick work, because
- * another part does all of it.
+ * `seconds` is how long the full part needs at the normal speed, and `slow` how long the short part needs with the slow processor. Both are
+ * the times of the slower program. `quick` is a part of the quick case, and it also runs with the slow processor. `small` always does the
+ * quick work, because another part does all of it.
  */
 export const PARTS = [
-  { name: 'session', quick: true, scene: 'session', seconds: 200, slow: 30, settings: AUTOSAVE, run: session },
-  { name: 'write-new', scene: 'write', seconds: 95, run: writeNew },
-  { name: 'write-report', quick: true, scene: 'write', seconds: 95, slow: 70, run: writeReport },
-  { name: 'write-columns', scene: 'write', seconds: 55, run: writeColumns },
-  { name: 'write-cell', scene: 'write', seconds: 40, run: writeCell },
+  { name: 'session', quick: true, scene: 'session', seconds: 195, slow: 35, settings: AUTOSAVE, run: session },
+  { name: 'write-new', scene: 'write', seconds: 60, run: writeNew },
+  { name: 'write-report', quick: true, scene: 'write', seconds: 92, slow: 76, run: writeReport },
+  { name: 'write-columns', scene: 'write', seconds: 49, run: writeColumns },
+  { name: 'write-cell', scene: 'write', seconds: 36, run: writeCell },
   { name: 'write-table', scene: 'write', seconds: 27, run: writeTable },
-  { name: 'format-text', scene: 'format', seconds: 50, run: formatText },
-  { name: 'format-table', quick: true, scene: 'format', seconds: 80, slow: 50, run: formatTable },
-  { name: 'rework', quick: true, scene: 'rework', seconds: 40, slow: 95, run: rework },
-  { name: 'first', quick: true, scene: 'first', seconds: 20, slow: 28, run: first },
-  { name: 'tables-small', quick: true, scene: 'tables', seconds: 30, slow: 15, run: tables(SMALL, smallPlaces) },
-  { name: 'tables-rich', scene: 'tables', seconds: 23, run: tables(RICH, richPlaces) },
-  { name: 'tables-large', scene: 'tables', seconds: 30, run: tables(LARGE, largePlaces) },
+  { name: 'format-text', scene: 'format', seconds: 45, run: formatText },
+  { name: 'format-table', quick: true, scene: 'format', seconds: 74, slow: 45, run: formatTable },
+  { name: 'rework', quick: true, scene: 'rework', seconds: 41, slow: 94, run: rework },
+  { name: 'first', quick: true, scene: 'first', seconds: 20, slow: 25, run: first },
+  { name: 'tables-small', quick: true, scene: 'tables', seconds: 30, slow: 14, run: tables(SMALL, smallPlaces) },
+  { name: 'tables-rich', scene: 'tables', seconds: 25, run: tables(RICH, richPlaces) },
+  { name: 'tables-large', scene: 'tables', seconds: 27, run: tables(LARGE, largePlaces) },
   { name: 'tables-part', scene: 'tables', seconds: 18, run: tablesPart },
-  { name: 'photos-plan', quick: true, small: true, scene: 'photos', seconds: 60, slow: 165, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
-  { name: 'photos-report', scene: 'photos', seconds: 145, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
+  { name: 'photos-plan', quick: true, small: true, scene: 'photos', seconds: 60, slow: 66, run: photoTable(DOCUMENTS.plan, PLACES.plan.photos) },
+  { name: 'photos-report', scene: 'photos', seconds: 131, run: photoTable(DOCUMENTS.report, PLACES.report.photos) },
 ]
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(JSON.stringify({ speed: { words: WORDS, pace: PACE, fast: FAST }, scripts: scripts(), texts: { ...TEXTS, captions: Array.from({ length: 42 }, (_, i) => TEXTS.caption(i + 1)) }, places: PLACES, main: MAIN, files: Object.fromEntries(Object.entries(DOCUMENTS).map(([name, one]) => [name, path.relative(ROOT, one.path)])) }))

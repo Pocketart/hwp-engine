@@ -396,7 +396,9 @@ def session(work, texts, places, files, seconds=180):
                 one.press('command+z', kind='edit')
                 one.press('command+shift+z', kind='edit')
             if n % 3 == 2 and (n - 2) // 3 < len(place['rows']):
-                one.caret(place['rows'][(n - 2) // 3])
+                # These cells are so low that each click is near a line and selects the cell. Escape ends this, and the caret stays there.
+                one.caret(place['rows'][(n - 2) // 3], middle=True)
+                one.press('Escape')
                 one.press('Tab')
                 one.type('letter', f'{n} 확인')
                 one.caret(f'{n}) ' + visible(sentences[n * 3 % len(sentences)])[:20], after=True)
@@ -499,7 +501,8 @@ PARTS = {'write-new': write_new, 'write-report': write_report, 'write-columns': 
 
 def main():
     pictures, keep = option('--pictures'), option('--keep')
-    out, parts = sys.argv[1], sys.argv[2:] or list(PARTS)
+    # The editors fill only a part of the table in the plan, and all of it in the report. So HWP does only the report, if nobody names the plan.
+    out, parts = sys.argv[1], sys.argv[2:] or [name for name in PARTS if name != 'photos-plan']
     tool = os.path.join(WORK, 'screen_times')
     os.makedirs(WORK, exist_ok=True)
     source = os.path.join(HERE, 'screen_times.swift')

@@ -289,16 +289,48 @@ fn a_letter_beside_a_note_a_mark_or_a_field_makes_no_page_layout() {
     assert!(slow.is_empty(), "{slow:#?}");
 }
 
+/// A paragraph with an object of this kind. All its objects stand in the line.
+fn in_the_line(paragraph: &Paragraph, kind: &str) -> bool {
+    let kinds = kinds(paragraph);
+    kinds.contains(&kind)
+        && (paragraph.controls.iter().zip(&kinds)).all(|(control, kind)| {
+            *kind != kind.to_uppercase() || control.is_treat_as_char_object()
+        })
+}
+
 #[test]
-fn a_letter_beside_an_object_makes_a_page_layout() {
+fn a_letter_beside_an_object_in_the_line_makes_no_page_layout() {
+    let mut slow = Vec::new();
+    for (kind, path) in [
+        ("EQUATION", "samples/exam_math.hwp"),
+        ("EQUATION", "samples/exam_science.hwp"),
+        ("EQUATION", "samples/issue10149/paren-control.hwpx"),
+        ("PICTURE", "samples/3-10월_교육_통합_2022.hwp"),
+        ("PICTURE", "samples/hwpspec.hwp"),
+        ("SHAPE", "samples/exam-kor-4p.hwp"),
+        ("SHAPE", "samples/issue8167/tac_rectangle_inline.hwpx"),
+    ] {
+        let mut doc = open(path);
+        let place = place_near_the_middle(&doc, path, |paragraph| in_the_line(paragraph, kind));
+        let work = letters_after_the_first_edits(&mut doc, place);
+        if work != [[0; 4]; 3] {
+            slow.push(format!("{kind} {path}: {place:?} {work:?}"));
+        }
+        assert_pages_of_a_full_layout(&doc, path);
+    }
+    assert!(slow.is_empty(), "{slow:#?}");
+}
+
+#[test]
+fn a_letter_beside_an_object_that_is_not_in_the_line_makes_a_page_layout() {
     for (kind, path) in [
         (
             "TABLE",
             "samples/anchor_char_line_height/anchor_char_height.hwpx",
         ),
-        ("SHAPE", "samples/issue8167/tac_rectangle_inline.hwpx"),
+        ("SHAPE", "samples/복학원서.hwp"),
         ("PICTURE", "samples/issue7484/wrap-repro.hwpx"),
-        ("EQUATION", "samples/issue10149/paren-control.hwpx"),
+        ("EQUATION", "samples/issue9670/equation-square.hwp"),
         ("TEXT ABOVE TEXT", "samples/dutmal/hancom-mac-dutmal.hwp"),
         (
             "LETTERS ON EACH OTHER",

@@ -78,6 +78,8 @@ const EDIT = {
   bold: (d, x, i) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 2, JSON.stringify({ bold: i % 2 === 0 })),
   format: (d, x, i) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 2, formats[i % formats.length]),
 }
+/** An equation in the line counts as one place for a split and a new table, but not for the text. So the paragraph can end before the place. */
+const toEnd = (d, x) => { x.offset = Math.min(x.offset, d.getParagraphLength(x.sec, x.para)) }
 /** The steps of one person. A step gets the document, the person and `move`, which makes the edit and moves the places after it. */
 const step = {
   letter: (d, x, move) => { move(x.para, () => insert(d, { ...x, path: undefined }, '가')); x.offset += 1 },
@@ -85,11 +87,12 @@ const step = {
   bold: (d, x) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 1, '{"bold":true}'),
   // Each person uses another format, and the first one is italic.
   format: (d, x) => d.applyCharFormat(x.sec, x.para, x.offset - 1, x.offset + 1, formats[(x.person + 1) % formats.length]),
-  split: (d, x, move) => move(x.para, () => d.splitParagraph(x.sec, x.para, x.offset)),
+  split: (d, x, move) => { move(x.para, () => d.splitParagraph(x.sec, x.para, x.offset)); toEnd(d, x) },
   join: (d, x, move) => move(x.para, () => d.mergeParagraph(x.sec, x.para + 1)),
   table: (d, x, move) => {
     const made = JSON.parse(move(x.para, () => d.createTable(x.sec, x.para, x.offset, 8, 4)))
     x.table = { sec: x.sec, para: made.paraIdx, control: made.controlIdx ?? 0 }
+    toEnd(d, x)
   },
   cell: (d, x) => d.insertTextInCell(x.sec, x.table.para, x.table.control, 5, 0, 0, '가'),
   row: (d, x) => d.insertTableRow(x.sec, x.table.para, x.table.control, 3, true),

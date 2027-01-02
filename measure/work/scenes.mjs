@@ -173,9 +173,13 @@ async function writeCell(c) {
 async function writeColumns(c) {
   const script = scripts(!c.full).exam
   await c.open(DOCUMENTS.exam)
+  // Each Return moves the equations and the other column, so the report shows its own time.
+  c.facts.returns = {}
   for (const [language, place] of Object.entries(PLACES.exam)) {
     await caret(c, place)
+    const from = c.count('new paragraph')
     c.change(typedAt(place, await c.type('letter', script[language])))
+    c.facts.returns[language] = c.times('new paragraph', from)
   }
   await c.keep('two columns')
 }
@@ -692,14 +696,21 @@ async function pasteHere(c, { what, before, copied, text, nth = 0, count = 1, ot
     await me.press('Home')
   } else if (count > 1) await caretAt(c, text, nth, count)
   else await caret(c, text)
-  await c.step('letter in the new table', () => me.press('Q'))
+  // The letter must be in the new table. Its paragraph is the one that the person saw there.
+  const inTable = (paragraphs) => { const { list, index } = place(paragraphs, before); return [...every([list[index - 1]])].map((one) => one.para) }
+  const letterIn = (paragraphs) => inTable(paragraphs).findIndex((para, i) => i > 0 && para.text.startsWith('Q'))
+  // If the new table lies over the text of its cell, a click on it can go to this text. Then the letter is there, and its time does not count.
+  let below = false
+  const still = async () => { below = letterIn(await c.contentOf((await me.save()).bytes)) < 0; return !below }
+  await c.step('letter in the new table', () => me.press('Q'), inside ? { still } : {})
+  if (below) c.cannot('set the caret in a large table that it pasted into a cell. The click goes to the text below the table')
   c.change((doc, found) => {
     if (!inside) { const { para, at } = place(doc, text, nth); return insert(para, at, 'Q') }
-    // The letter must be in the new table. Its paragraph is the one that the person saw there.
-    const inTable = (paragraphs) => { const { list, index } = place(paragraphs, before); return [...every([list[index - 1]])].map((one) => one.para) }
-    const at = inTable(found).findIndex((para, i) => i > 0 && para.text.startsWith('Q'))
-    if (at < 0) return c.problem(`${what}: the letter is not in the new table`)
-    insert(inTable(doc)[at], 0, 'Q')
+    const at = letterIn(found)
+    if (at >= 0) return insert(inTable(doc)[at], 0, 'Q')
+    if (!below) return c.problem(`${what}: the letter is not in the new table`)
+    const now = [...every(found)].map((one) => one.para.text)
+    for (const [i, { para }] of [...every(doc)].entries()) if (now[i] !== para.text && now[i]?.replace('Q', '') === para.text) return insert(para, now[i].indexOf('Q'), 'Q')
   })
   for (let i = 0; i < 2; i++) await c.step('undo', () => me.press('z', 'mod'), { limit: 60000 })
   for (let i = 0; i < 2; i++) await c.step('redo', () => me.press('z', 'mod', 'shift'), { limit: 60000 })

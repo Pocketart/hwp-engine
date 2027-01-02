@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" font-family='-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
 <title>Up to 12x faster. An agent edits a document of 252 pages. Compared with rhwp.</title>
-<desc>1,000 × formats: 12x faster. 1,000 × bold letters: 10x faster. 1,000 × a word in a cell: 5.5x faster. 1,000 × a word in text: 1.5x faster. rhwp is 1x</desc>
+<desc>1,000 × formats: 12x faster. 1,000 × bold letters: 10x faster. 1,000 × a word in a cell: 4.0x faster. 1,000 × a word in text: 1.5x faster. rhwp is 1x</desc>
 <defs><linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="314" x2="758" y1="0" y2="0"><stop offset="0" stop-color="#ff3b2f"/><stop offset="0.5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffb52e"/></linearGradient></defs>
 <rect width="960" height="500" rx="28" fill="#f5f5f7"/>
 <text x="52.0" y="82.0" font-size="42" fill="#1d1d1f" font-weight="700" letter-spacing="-1">Up to 12x faster.</text>
@@ -17,21 +17,21 @@
 <line x1="758.0" x2="758.0" y1="20" y2="278" stroke="#dcdce1" stroke-width="1.5"/>
 <text x="758.0" y="12.0" font-size="14" fill="#6e6e73" text-anchor="middle" font-weight="500">20x</text>
 <text x="52.0" y="52.5" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × formats</text>
-<path d="M314 32h357.3a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="699.3" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">12x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="699.3" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">12x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<path d="M314 32h353.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="695.8" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">12x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="695.8" y="55" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">12x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
 <text x="52.0" y="104.5" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × bold letters</text>
-<path d="M314 84h332.9a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="674.9" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="674.9" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<path d="M314 84h333.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="675.8" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="675.8" y="107" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">10x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
 <text x="52.0" y="156.5" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × a word in a cell</text>
-<path d="M314 136h239.7a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="581.7" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="581.7" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">5.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<path d="M314 136h192.8a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="534.8" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">4.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="534.8" y="159" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">4.0x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
 <text x="52.0" y="208.5" font-size="19" fill="#1d1d1f" font-weight="600">1,000 × a word in text</text>
-<path d="M314 188h43.2a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
-<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="385.2" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
-<text x="385.2" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<path d="M314 188h45.4a14.0 14 0 0 1 0 28H314z" fill="url(#fire)"/>
+<text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="387.4" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
+<text x="387.4" y="211" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#1d1d1f">1.5x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> faster</tspan></text>
 <text x="52.0" y="260.5" font-size="19" fill="#6e6e73" font-weight="600">rhwp</text>
 <path d="M314 240h0.0a3.0 14 0 0 1 0 28H314z" fill="#a1a1a6"/>
 <text aria-hidden="true" stroke="#f5f5f7" stroke-width="8" stroke-linejoin="round" x="328.0" y="263" font-size="26" font-weight="700" letter-spacing="-0.5" fill="#6e6e73">1x<tspan font-size="17" font-weight="500" letter-spacing="0" fill="#6e6e73"> </tspan></text>

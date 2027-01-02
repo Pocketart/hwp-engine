@@ -108,6 +108,8 @@ export async function play(part, { me, folder, size = 'full', rate = 1, kept = f
       return time
     },
     count: (kind) => steps[kind]?.length ?? 0,
+    /** The times of the steps of a kind after the first `from` ones. */
+    times: (kind, from = 0) => (steps[kind] ?? []).slice(from),
     /** The middle time of the steps of a kind after the first `from` ones. */
     middle: (kind, from = 0) => { const list = (steps[kind] ?? []).slice(from).sort((a, b) => a - b); return list[list.length >> 1] },
     problem: (text) => problems.push(text),

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { ROOT } from './browser.mjs'
 import { FORMATS } from './cases/formats.mjs'
 import { median } from './engine.mjs'
-import { overviewOf, read } from './report.mjs'
+import { overviewOf, read, waitsOf } from './report.mjs'
 
 const FOLDER = 'docs/charts'
 /** This fork has the colors of the brand. Only Hancom's program has a second color, and rhwp is gray, so the eye goes to the result. */
@@ -219,20 +219,12 @@ export function charts(speed, batch, program, formats, work, correctness) {
     }
   }
   if (work) {
-    const names = { write: 'Type a letter', format: 'Format a selection', rework: 'Move or change text', session: 'Mixed work', first: 'Open, and type', tables: 'Paste a table', photos: 'Paste a photo' }
-    const hancom = read('hancom-mac-work.json')
-    const [programs] = work.results
     for (const rate of [1, 4]) {
-      const value = (round, scene) => (round.scenes[scene] ? round.scenes[scene][rate]?.main?.median : null)
-      // Return in the paragraphs moves all text below, so it has its own line.
-      const returns = (scenes) => scenes.write?.steps?.['new paragraph']?.median ?? scenes.write?.[rate]?.steps['new paragraph']?.median ?? null
-      const theirs = rate === 1 && hancom
-      const where = 'Medians from the key or the click to the screen, in a browser.'
-      all[rate > 1 ? 'work-slow' : 'work'] = { title: `Work with a report of 252 pages${rate > 1 ? ', slow processor' : ''}`,
-        ...both(`${where}${rate > 1 ? ' The processor is four times slower.' : ''}`), unit: 'ms', programs: [...work.packages.map((one) => one.name), ...(theirs ? ['HWP for Mac'] : [])],
-        rows: Object.entries(names).filter(([scene]) => programs.some(([round]) => round.scenes[scene]))
-          .flatMap(([scene, name]) => [{ name, values: [...programs.map(([round]) => value(round, scene)), ...(theirs ? [theirs.scenes[scene]?.median ?? null] : [])] },
-            ...(scene === 'write' ? [{ name: 'Start a paragraph', values: [...programs.map(([round]) => returns(round.scenes)), ...(theirs ? [returns(theirs.scenes)] : [])] }] : [])]) }
+      const { programs, rows } = waitsOf(work, rate)
+      // The slow steps are those that a person feels. The tables have the medians too.
+      const where = `95 % of the steps take less time than this, from the key or the click to the screen.${rate > 1 ? ' The processor is four times slower.' : ''}`
+      all[rate > 1 ? 'work-slow' : 'work'] = { title: `200 words in a minute${rate > 1 ? ', slow processor' : ''}`, what: `A person at work, 200 words in a minute${rate > 1 ? ', slow processor' : ''}`,
+        ...both(where), unit: 'ms', programs, rows: rows.map(({ name, values }) => ({ name, values: values.map((one) => one && one.slow) })) }
     }
   }
   if (correctness) {
